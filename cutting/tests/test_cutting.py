@@ -384,6 +384,30 @@ def test_overlapping_tramos_by_time_keep_the_repeated_part():
     assert [(segment.start, segment.end) for segment in placed] == [(0.0, 5.0), (3.0, 8.0)], placed
 
 
+def test_a_tramo_never_starts_inside_the_breath_before_its_first_word():
+    words = _words([("antes", 1.0, 1.30), ("dale", 2.0, 2.4)])
+    breath = (1.70, 1.99)
+    masks = PlacementMasks(_mask(3.0, [(1.0, 1.30), breath, (2.0, 2.4)]), _mask(3.0, [(1.0, 1.30), (2.0, 2.4)]))
+    placed = place_segments(words, resolve_all(words, [TextRequest("dale", "dale")]), masks, FPS, 3.0)
+    start = placed[0].start
+    assert 1.30 < start <= breath[0] + 1e-9, start
+    assert abs(start * FPS - round(start * FPS)) < 1e-6
+    glued = PlacementMasks(_mask(3.0, [(1.0, 2.4)]), _mask(3.0, [(1.0, 1.30), (2.0, 2.4)]))
+    try:
+        place_segments(words, resolve_all(words, [TextRequest("dale", "dale")]), glued, FPS, 3.0)
+        raise AssertionError("sin silencio entre «antes» y «dale» no se puede empezar el tramo")
+    except PlacementError as error:
+        assert "no hay silencio" in str(error), str(error)
+
+
+def test_a_tramo_never_ends_inside_the_tail_of_its_last_word():
+    # La misma clase que el principio: una «s» larga que sigue sonando más allá del aire de siempre
+    words = _words([("técnicos.", 0.6, 1.0), ("La", 2.0, 2.3)])
+    masks = PlacementMasks(_mask(3.0, [(0.6, 1.42), (2.0, 2.3)]), _mask(3.0, [(0.6, 1.0), (2.0, 2.3)]))
+    placed = place_segments(words, resolve_all(words, [TextRequest("técnicos", "técnicos")]), masks, FPS, 3.0)
+    assert 1.42 <= placed[0].end < 2.0 - 0.02 + 1e-9, placed[0]
+
+
 # ── Los comandos, de punta a punta ──────────────────────────────────────────────
 
 def test_without_tramos_under_an_agent_it_exits_2_and_names_everything_missing():

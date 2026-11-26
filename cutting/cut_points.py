@@ -118,6 +118,38 @@ def snap_to_frame(seconds, frames_per_second, lower, upper, prefer_earlier):
     return seconds, False
 
 
+def is_silent_at(mask, seconds):
+    """¿No suena nada en la ventana de 10 ms donde cae seconds?"""
+    index = _window(seconds)
+    return index < 0 or index >= len(mask) or not mask[index]
+
+
+def latest_silence(mask, lower, upper):
+    """El último momento en silencio entre lower y upper (el principio de su ventana o lower), o None."""
+    for index in range(min(len(mask) - 1, _window(upper)), max(-1, _window(lower) - 1), -1):
+        if not mask[index]:
+            return max(lower, index * ENERGY_WINDOW_SECONDS)
+    return None
+
+
+def earliest_silence(mask, lower, upper):
+    """El primer momento en silencio entre lower y upper (el principio de su ventana o lower), o None."""
+    for index in range(max(0, _window(lower)), min(len(mask), _window(upper) + 1)):
+        if not mask[index]:
+            return min(upper, max(lower, index * ENERGY_WINDOW_SECONDS))
+    return None
+
+
+def snap_to_silent_frame(seconds, frames_per_second, lower, upper, mask, prefer_earlier=True):
+    """Como snap_to_frame, pero el borde de cuadro también tiene que caer en silencio; si ninguno, (seconds, False)."""
+    earlier = math.floor(seconds * frames_per_second + SNAP_EPSILON) / frames_per_second
+    later = math.ceil(seconds * frames_per_second - SNAP_EPSILON) / frames_per_second
+    for candidate in ((earlier, later) if prefer_earlier else (later, earlier)):
+        if lower - SNAP_EPSILON <= candidate <= upper + SNAP_EPSILON and is_silent_at(mask, candidate):
+            return candidate, True
+    return seconds, False
+
+
 def place_start(words, index, masks, frames_per_second):
     """Inicio del tramo que arranca en words[index]."""
     word = words[index]
@@ -138,7 +170,16 @@ def place_start(words, index, masks, frames_per_second):
         raise PlacementError(f"«{word.text}» ({_decimal(word.start)} s) arranca pegada a {before}: no hay silencio para "
                              "empezar el tramo sin restos de lo anterior. Empezá el tramo una palabra antes o después")
     start = min(max(onset - IN_LEAD_SECONDS, lower), upper)
-    return snap_to_frame(start, frames_per_second, lower, upper, prefer_earlier=True)
+    if not is_silent_at(masks.not_silent, start):
+        # Entre la palabra anterior y esta suena algo (una respiración): el borde va en el último silencio antes
+        silent = latest_silence(masks.not_silent, lower, start)
+        if silent is None:
+            before = f"«{words[index - 1].text}»" if index > 0 else "el principio del crudo"
+            raise PlacementError(f"entre {before} y «{word.text}» ({_decimal(word.start)} s) no hay silencio para empezar "
+                                 "el tramo (suena algo, como una respiración, pegado a la palabra): empezá el tramo una "
+                                 "palabra antes o después, o pedilo con --tiempos")
+        start = silent
+    return snap_to_silent_frame(start, frames_per_second, lower, upper, masks.not_silent)
 
 
 def place_end(words, index, masks, frames_per_second, duration, is_last):
@@ -153,8 +194,11 @@ def place_end(words, index, masks, frames_per_second, duration, is_last):
         after = f"«{words[index + 1].text}»" if index + 1 < len(words) else "el final del crudo"
         raise PlacementError(f"después de «{word.text}» ({_decimal(word.end)} s) no queda silencio antes de {after}: "
                              "terminá el tramo una palabra antes o después")
-    end = min(word.end + OUT_TAIL_SECONDS, upper)
-    return snap_to_frame(max(end, lower), frames_per_second, lower, upper, prefer_earlier=False)
+    end = max(min(word.end + OUT_TAIL_SECONDS, upper), lower)
+    if not is_silent_at(masks.not_silent, end):
+        # Todavía suena la cola de la palabra (una «s» larga): el borde va en el primer silencio después
+        end = earliest_silence(masks.not_silent, end, upper) or end
+    return snap_to_silent_frame(end, frames_per_second, lower, upper, masks.not_silent, prefer_earlier=False)
 
 
 def _place_times(request, frames_per_second, duration):
