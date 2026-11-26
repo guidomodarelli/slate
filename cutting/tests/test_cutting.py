@@ -370,6 +370,14 @@ def test_a_failure_after_rendering_leaves_the_previous_cut_and_its_list_untouche
     assert not leftovers, leftovers
 
 
+def test_a_glossary_replacement_with_spaces_is_found_word_by_word():
+    words = _words([("pedirle", 0.0, 0.3), ("a", 0.35, 0.4), ("la IA", 0.45, 0.9), ("que", 1.0, 1.2), ("hoy", 1.3, 1.5)])
+    first = resolve(words, TextRequest("la IA", "hoy"))
+    second = resolve(words, TextRequest("a la", "IA que"))
+    assert (first.first_index, first.last_index) == (2, 4)
+    assert (second.first_index, second.last_index) == (1, 3)
+
+
 # ── Los comandos, de punta a punta ──────────────────────────────────────────────
 
 def test_without_tramos_under_an_agent_it_exits_2_and_names_everything_missing():

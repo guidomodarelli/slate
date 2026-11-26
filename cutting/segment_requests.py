@@ -78,6 +78,20 @@ def parse_query(text):
     return tokens, occurrence
 
 
+def tokenize(words):
+    """(palabras normalizadas, a qué palabra de la transcripción pertenece cada una). Se tokeniza igual que el pedido:
+    el glosario junta un reemplazo con espacios en una sola palabra («la ella» → «la IA»), y así se encuentra con
+    «la IA» igual que si fueran dos."""
+    tokens, owners = [], []
+    for index, word in enumerate(words):
+        for part in word.text.split():
+            token = normalize_token(part)
+            if token:
+                tokens.append(token)
+                owners.append(index)
+    return tokens, owners
+
+
 def find_occurrences(word_tokens, tokens, from_index=0):
     """Índices donde empieza la secuencia de palabras tokens, desde from_index."""
     size = len(tokens)
@@ -90,9 +104,12 @@ def context(words, index, size=CONTEXT_WORDS):
     return f"{_decimal(words[index].start)} s «{piece}{'…' if index + size < len(words) else ''}»"
 
 
-def _choose(words, word_tokens, text, from_index, role):
+def _choose(words, word_tokens, owners, text, from_word, role):
+    """(palabra donde empieza, palabra donde termina) de la aparición pedida, buscando desde la palabra from_word."""
     tokens, occurrence = parse_query(text)
-    found = find_occurrences(word_tokens, tokens, from_index)
+    first_token = next((index for index, owner in enumerate(owners) if owner >= from_word), len(owners))
+    found = [(owners[index], owners[index + len(tokens) - 1])
+             for index in find_occurrences(word_tokens, tokens, first_token)]
     query = OCCURRENCE.sub("", text).strip()
     if not found:
         where = "en la transcripción" if role == "principio" else "después del principio del tramo"
@@ -100,14 +117,14 @@ def _choose(words, word_tokens, text, from_index, role):
                            "tildes y signos no importan)")
     if occurrence is None:
         if len(found) > 1 and role == "principio":
-            options = "; ".join(f"[{number}] {context(words, index)}" for number, index in enumerate(found, start=1))
+            options = "; ".join(f"[{number}] {context(words, first)}" for number, (first, _) in enumerate(found, start=1))
             raise RequestError(f"«{query}» aparece {len(found)} veces: {options}. Sumá palabras para que sea una sola "
                                f"o elegí la que va con «{query} [n]»")
-        return found[0], len(tokens)
+        return found[0]
     if occurrence > len(found):
         raise RequestError(f"«{query}» aparece {len(found)} vez/veces {'' if role == 'principio' else 'desde el principio del tramo '}"
                            f"y pediste la [{occurrence}]")
-    return found[occurrence - 1], len(tokens)
+    return found[occurrence - 1]
 
 
 def resolve(words, request):
@@ -116,10 +133,10 @@ def resolve(words, request):
         if request.start < 0 or request.end <= request.start:
             raise RequestError(f"el tramo {request.describe()} no sirve: el inicio tiene que ser ≥ 0 y menor que el fin")
         return ResolvedRequest(request)
-    word_tokens = [normalize_token(word.text) for word in words]
-    first, _ = _choose(words, word_tokens, request.start_text, 0, "principio")
-    last_start, size = _choose(words, word_tokens, request.end_text, first, "final")
-    return ResolvedRequest(request, first, last_start + size - 1)
+    word_tokens, owners = tokenize(words)
+    first, _ = _choose(words, word_tokens, owners, request.start_text, 0, "principio")
+    _, last = _choose(words, word_tokens, owners, request.end_text, first, "final")
+    return ResolvedRequest(request, first, last)
 
 
 def resolve_all(words, requests):
