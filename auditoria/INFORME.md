@@ -4,7 +4,7 @@
 **Alcance:** `Estilos/estilo_kinetico/`, `Verificacion/`, `.claude/settings.json`, `CLAUDE.md`; el contrato con el kit
 (`doom.py`, `escala.py`, `estudio.py`, `placas.py`, `reel.py`, `instalar.py` en `~/editar-con-ia/`) y el único consumidor del
 motor, `3 Editados/EXEN6302/reel_plan.py` en su versión 5 (la que renderizó `reel_v5.mp4`).
-No se cambió código: todo lo de esta carpeta es nuevo y queda **sin commitear**.
+La auditoría no cambió código: todo lo de esta carpeta es nuevo (se commiteó después, en `ea6c298`).
 
 > El árbol de trabajo cambió durante la auditoría (otra sesión sumó `robot.py`, tocó `constants.py`, `graphics.py` y
 > `CLAUDE.md`, y pasó `reel_plan.py` a la v6). Por eso las reproducciones no usan el árbol de trabajo: exportan `ba018ef`
@@ -236,8 +236,8 @@ Lo mismo pasa al capturar la salida desde Claude (Git Bash o PowerShell, que la 
 auditoría, con las dos suites en rojo.
 
 **Por qué importa:** la red de seguridad da rojo falso en cuanto la salida se redirige, y la primera excepción tapa el
-resultado real. En el render, el ✔ final rompería con código 1 *después* de escribir el mp4 (deducido del código; no se
-corrió el render sin la variable).
+resultado real. En el render, el ✔ final rompe con código 1 *después* de escribir el mp4: al principio lo deduje del
+código, y después lo confirmó la prueba nueva del motor (ver «Después de los arreglos»).
 
 **Arreglo mínimo:** el mismo `reconfigure(encoding="utf-8", errors="replace")` de `verificar_reel.py:25-29` al principio de
 los dos runners y de `render.py`.
@@ -453,13 +453,17 @@ carpeta (hallazgo 5), los videos sin audio (hallazgo 3), `Push-Location`, el vid
 - **El perfil usa cProfile**, que agrega algo de tiempo a las funciones de Python (poco en este código, que pasa casi
   todo el tiempo en PIL, numpy y ffmpeg).
 
-## Después de los arreglos (commit `894cb91`)
+## Después de los arreglos
 
 Guido pidió arrancar por los arreglos de impacto alto del hook y del verificador, y después sumar el runner de la suite
-del motor. Quedaron commiteados en `894cb91` (sin subir a GitHub): `Verificacion/` (hook, chequeos, umbrales,
-verificar_reel y tests), `.claude/settings.json` y `Estilos/estilo_kinetico/tests/test_estilo_kinetico.py`. Los dos
-bullets de «Verificar siempre» en `CLAUDE.md` siguen en el árbol de trabajo, para commitearlos junto con lo que otra
-sesión cambió en ese archivo:
+del motor y el ✔ final de `render.py`. Quedaron en tres commits:
+- `894cb91`: `Verificacion/` (hook, chequeos, umbrales, verificar_reel y tests), `.claude/settings.json` y el runner de
+  `Estilos/estilo_kinetico/tests/test_estilo_kinetico.py`.
+- `450d3fe`: los dos bullets de «Verificar siempre» en `CLAUDE.md`, junto con lo que otra sesión cambió en ese archivo.
+- El commit que sigue a `ea6c298` («Evitar que el render kinético falle con la salida por un pipe»): el arreglo de
+  `render.py` y su prueba.
+
+Así quedó cada hallazgo:
 
 | Hallazgo | Arreglo | Antes (`ba018ef`) | Después |
 |---|---|---|---|
@@ -469,7 +473,7 @@ sesión cambió en ese archivo:
 | 4. `escala.py` | `escala.py hacer --video X` se verifica; sin `--video` se bloquea con el camino verificable (`unir` → verificar → `hacer --video`) | pasa sin verificar | se verifica o se bloquea |
 | 5. Carpeta movida | `settings.json` lanza el hook con `"shell": "bash"`, `${CLAUDE_PROJECT_DIR}` y el Python del kit de cualquier usuario o sistema | traba todos los comandos (código 2) | avisa y no traba (código 1) |
 | 7. Excepciones | `main()` bloquea ante cualquier error si el comando sube algo (y deja pasar los demás comandos) | código 1: la subida pasa | código 2: se bloquea |
-| 8. Codificación (parcial) | Los runners de `Verificacion/tests` y de la suite del motor reconfiguran stdout y stderr | se caen con la salida redirigida | 17/17 y 36/36 redirigidas |
+| 8. Codificación | Los runners de las dos suites reconfiguran stdout y stderr; `render.py` también, al renderizar | las suites se caen con la salida redirigida; el render sale con código 1 después de escribir el reel | 17/17 y 37/37 redirigidas; el render sale con 0 |
 
 **Cómo se comprobó:**
 - `Verificacion/tests` pasó de 13 a 17 pruebas. Contra el código viejo, 6 de las 7 nuevas fallan; la otra protege un
@@ -482,15 +486,20 @@ sesión cambió en ese archivo:
 - Suite del motor: antes del arreglo, con la salida redirigida y sin `PYTHONIOENCODING`, se caía en la primera prueba
   (`UnicodeEncodeError` en el ✘, código 1); después, 36/36 con código 0. `pytest` no está en el Python del kit, así que
   esa forma de correrla no se probó.
+- Render: la prueba nueva `test_render_ends_cleanly_when_its_output_goes_through_a_pipe` renderiza un crudo sintético de
+  1 s (el reel entero y un cuadro suelto) en un proceso aparte, con la salida por un pipe y sin `PYTHONIOENCODING`. Sin
+  el arreglo falla: `reel.mp4` queda escrito y el render sale con código 1 (`UnicodeEncodeError` en `render.py:136`).
+  Con el arreglo, 37/37. En una copia del motor, sacar la llamada de `render()` o la de `render_stills()` la hace
+  fallar (2 de 2 mutaciones detectadas). No se corrió el plan real de un proyecto, para no escribir en «3 Editados».
 - Salidas en `auditoria/salidas/despues/`.
 
-**Queda pendiente (no entraba en esta tanda):** el ✔ final de `render.py` (el resto del hallazgo 8: el mismo
-`reconfigure`), las fuentes y el manifiesto con `\` de `render.py` (hallazgo 10), los supuestos del crudo (11), el rendimiento (12 y 13),
+**Queda pendiente (no entraba en esta tanda):** las fuentes y el manifiesto con `\` de `render.py` (hallazgo 10), los supuestos del crudo (11), el rendimiento (12 y 13),
 el plan (14), el lector de cuadros (15), los literales (16) y tests de umbrales cerca del límite (9). Lo que sube
 `escala.py` por su cuenta (el ayudante, `cortado`) y el Estudio sigue sin pasar por el hook; ahora `CLAUDE.md` lo dice.
 
-## Archivos de esta auditoría (sin commitear)
+## Archivos de esta auditoría
 
 - `auditoria/INFORME.md`: este informe.
 - `auditoria/repro/*.py`: las reproducciones; `auditoria/repro/datos/reel_plan_v5.py`: copia exacta del plan v5.
-- `auditoria/salidas/*.txt`: la salida de `correr_todo.py` (commit `ba018ef`); `auditoria/salidas/despues/`: lo mismo con los arreglos.
+- `auditoria/salidas/*.txt`: la salida de `correr_todo.py` (commit `ba018ef`); `auditoria/salidas/despues/`: lo mismo con
+  los arreglos. No se versionan: se rearman con `correr_todo.py`.

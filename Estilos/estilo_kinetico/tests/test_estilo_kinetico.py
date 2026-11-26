@@ -5,6 +5,7 @@ Si pytest está instalado, también las encuentra:     python -m pytest Estilos/
 """
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import traceback
@@ -12,10 +13,11 @@ import traceback
 import numpy as np
 from PIL import Image, ImageDraw
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+ENGINE_FOLDER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, ENGINE_FOLDER)
 
-from constants import (BLOCK_EXIT_SECONDS, CANVAS_SIZE, FACE_SOURCE_POINT, FOLLOW_BLUE, FONT_UI, INK,  # noqa: E402
-                       SOCIAL_DARK_BACKGROUND, WHITE, WORD_SPACE_EM, YELLOW)
+from constants import (BLOCK_EXIT_SECONDS, CANVAS_SIZE, FACE_SOURCE_POINT, FOLLOW_BLUE, FONT_UI,  # noqa: E402
+                       FRAMES_PER_SECOND, INK, SOCIAL_DARK_BACKGROUND, WHITE, WORD_SPACE_EM, YELLOW)
 from effects import LightLeak, Pixelate  # noqa: E402
 from framing import Framing, FramingTimeline, apply_framing, coverage_zoom, map_point  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
@@ -31,6 +33,7 @@ from typography import (GROTESK_ON_LIGHT, draw_text_with_emoji, load_font, rende
                         text_length_with_emoji, wrap_text_with_emoji)
 from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, ProfileFlowTimes,  # noqa: E402
                          format_count, load_instagram_profile, make_document, make_follow_button, make_hand_pointer)
+from video_io import FFMPEG  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -43,6 +46,13 @@ COLOR_TOLERANCE = 30
 
 PIXEL_TOLERANCE = 2
 FLOAT_TOLERANCE = 1e-6
+
+# Variables que hacen que Python escriba en UTF-8 por su cuenta: sin ellas, un pipe en Windows usa cp1252
+ENCODING_VARIABLES = ("PYTHONIOENCODING", "PYTHONUTF8")
+PIPE_RENDER_SECONDS = 1.0
+PIPE_RENDER_TIMEOUT_SECONDS = 180
+RAW_TONE_HZ = 220
+ERROR_TAIL_CHARACTERS = 600
 
 
 def _raises(error_type, function, *arguments, **keyword_arguments):
@@ -430,6 +440,59 @@ def test_new_sounds_are_stereo_and_bounded():
         assert np.isfinite(sound).all() and np.abs(sound).max() <= 1.0 + FLOAT_TOLERANCE
     for kind in ("chime", "pop", "tick"):
         assert SoundEvent(1.0, kind).gain_db < 0
+
+
+# Lo que corre el proceso aparte: el reel entero si la salida es un .mp4, o un cuadro suelto si es una carpeta
+RENDER_THROUGH_A_PIPE = """
+import sys
+engine_folder, video, output, seconds = sys.argv[1:5]
+sys.path.insert(0, engine_folder)
+from constants import FACE_SOURCE_POINT
+from framing import Framing, FramingTimeline
+from render import ReelPlan, render, render_stills
+from scenes import TalkingScene
+timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+plan = ReelPlan(video_path=video, output_path=output, scenes=[TalkingScene(0.0, float(seconds), timeline)], text_blocks=[],
+                framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT), defocus_intro=False)
+if output.endswith(".mp4"):
+    render(plan)
+else:
+    render_stills(plan, [0.0], output)
+"""
+
+
+def _synthetic_raw_video(path, seconds):
+    """Un crudo vertical de prueba (cuadros que cambian y un tono de fondo), hecho con el ffmpeg del kit."""
+    width, height = CANVAS_SIZE
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={width}x{height}:d={seconds}:r={FRAMES_PER_SECOND}",
+                    "-f", "lavfi", "-i", f"sine=frequency={RAW_TONE_HZ}:duration={seconds}", "-map", "0:v", "-map", "1:a",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", str(seconds), path],
+                   check=True, capture_output=True)
+
+
+def _wrote_something(path):
+    if os.path.isdir(path):
+        return bool(os.listdir(path))
+    return os.path.isfile(path) and os.path.getsize(path) > 0
+
+
+def test_render_ends_cleanly_when_its_output_goes_through_a_pipe():
+    """Claude lee la salida del render por un pipe (en Windows, cp1252): el ✔ final no puede hacerlo terminar con error
+    después de haber escrito el reel o los cuadros sueltos."""
+    environment = {name: value for name, value in os.environ.items() if name not in ENCODING_VARIABLES}
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "crudo.mp4")
+        _synthetic_raw_video(video, PIPE_RENDER_SECONDS)
+        for output_name in ("reel.mp4", "cuadros"):
+            output = os.path.join(folder, output_name)
+            result = subprocess.run([sys.executable, "-c", RENDER_THROUGH_A_PIPE, ENGINE_FOLDER, video, output,
+                                     str(PIPE_RENDER_SECONDS)], capture_output=True, env=environment,
+                                    timeout=PIPE_RENDER_TIMEOUT_SECONDS)
+            error_tail = result.stderr.decode("utf-8", errors="replace")[-ERROR_TAIL_CHARACTERS:]
+            assert _wrote_something(output), f"{output_name}: el render no llegó a escribir nada\n{error_tail}"
+            assert result.returncode == 0, \
+                f"{output_name}: quedó escrito, pero el render salió con código {result.returncode}\n{error_tail}"
+            assert "✔" in result.stdout.decode("utf-8", errors="replace"), f"{output_name}: el ✔ final no llegó entero"
 
 
 def run_all():

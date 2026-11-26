@@ -1,6 +1,7 @@
 """Arma un reel con el estilo kinético a partir de un plan (escenas, textos, transiciones y sonidos)."""
 import json
 import os
+import sys
 import time as clock
 from dataclasses import dataclass, field
 
@@ -34,6 +35,17 @@ class ReelPlan:
     pixelates: list = field(default_factory=list)
     sound_events: list = field(default_factory=list)
     defocus_intro: bool = True
+
+
+def _use_utf8_output():
+    """Claude lee la salida del render por un pipe, que en Windows es cp1252 y no tiene el ✔: sin esto, el render
+    termina con código 1 después de haber escrito el reel. Se hace al renderizar (no al importar) para no cambiarle la
+    salida a quien solo importa el motor."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
 
 
 def _scene_at(scenes, time):
@@ -115,6 +127,7 @@ def _copy_cuts_manifest(video_path, output_path):
 
 
 def render(plan):
+    _use_utf8_output()
     started = clock.time()
     frame_count, eye_track = _prepare(plan)
     print("[2/3] Mezclando tu voz con los efectos de sonido…", flush=True)
@@ -138,6 +151,7 @@ def render(plan):
 
 def render_stills(plan, times, output_folder):
     """Cuadros sueltos en PNG para revisar el diseño sin renderizar todo el video."""
+    _use_utf8_output()
     os.makedirs(output_folder, exist_ok=True)
     frame_count, eye_track = _prepare(plan)
     wanted = {min(frame_count - 1, int(round(time * FRAMES_PER_SECOND))): time for time in times}
