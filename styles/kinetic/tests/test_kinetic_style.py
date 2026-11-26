@@ -1,0 +1,536 @@
+"""Pruebas de comportamiento del motor kinético (encuadre, textos animados, transiciones, máscara y sonido).
+
+Correr con el Python del kit (no necesita pytest):  python styles/kinetic/tests/test_kinetic_style.py
+Si pytest está instalado, también las encuentra:     python -m pytest styles/kinetic/tests
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import traceback
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+ENGINE_FOLDER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, ENGINE_FOLDER)
+
+from constants import (BLOCK_EXIT_SECONDS, CANVAS_SIZE, FACE_SOURCE_POINT, FOLLOW_BLUE, FONT_UI,  # noqa: E402
+                       FRAMES_PER_SECOND, INK, SOCIAL_DARK_BACKGROUND, WHITE, WORD_SPACE_EM, YELLOW)
+from effects import LightLeak, Pixelate  # noqa: E402
+from framing import Framing, FramingTimeline, apply_framing, coverage_zoom, map_point  # noqa: E402
+from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
+from pixel_assets import make_pixel_hand, make_pixel_text  # noqa: E402
+from pixel_robot import PIXEL_LOOKS, pixel_size_for, render_pixel_robot  # noqa: E402
+from robot import ROBOT_STYLES, RobotPose, render_robot  # noqa: E402
+from scenes import ANALYSIS_HIGHLIGHT_WORDS, AnalysisColumn, FrameContext  # noqa: E402
+from segmentation import person_mask  # noqa: E402
+from sound import SoundEvent, chime, click, impact, pop, tick, whoosh  # noqa: E402
+from text_layers import (BEHIND_LAYER, FRONT_LAYER, TitleLine, WordBlock, WordSpec, build_karaoke,  # noqa: E402
+                         build_stack, build_title)
+from typography import (GROTESK_ON_LIGHT, draw_text_with_emoji, load_font, render_sprite,  # noqa: E402
+                        text_length_with_emoji, wrap_text_with_emoji)
+from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, ProfileFlowTimes,  # noqa: E402
+                         format_count, load_instagram_profile, make_document, make_follow_button, make_hand_pointer)
+from video_io import FFMPEG  # noqa: E402
+
+# Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+COLOR_TOLERANCE = 30
+
+PIXEL_TOLERANCE = 2
+FLOAT_TOLERANCE = 1e-6
+
+# Variables que hacen que Python escriba en UTF-8 por su cuenta: sin ellas, un pipe en Windows usa cp1252
+ENCODING_VARIABLES = ("PYTHONIOENCODING", "PYTHONUTF8")
+PIPE_RENDER_SECONDS = 1.0
+PIPE_RENDER_TIMEOUT_SECONDS = 180
+RAW_TONE_HZ = 220
+ERROR_TAIL_CHARACTERS = 600
+
+
+def _raises(error_type, function, *arguments, **keyword_arguments):
+    try:
+        function(*arguments, **keyword_arguments)
+    except error_type:
+        return True
+    return False
+
+
+def _marker_source(point, radius=6):
+    image = Image.new("RGB", CANVAS_SIZE, (0, 0, 0))
+    ImageDraw.Draw(image).ellipse([point[0] - radius, point[1] - radius, point[0] + radius, point[1] + radius], fill=WHITE)
+    return image
+
+
+def _bright_centroid(image):
+    pixels = np.asarray(image.convert("L"), dtype=np.float32)
+    rows, columns = np.nonzero(pixels > 128)
+    return columns.mean(), rows.mean()
+
+
+def _alpha_sum(canvas):
+    return int(np.asarray(canvas.getchannel("A"), dtype=np.int64).sum())
+
+
+def test_framing_puts_the_face_where_requested():
+    framing = Framing(1.3, 420, 900, rotation_deg=2.0)
+    framed = apply_framing(_marker_source(FACE_SOURCE_POINT), framing, framing.zoom)
+    center_x, center_y = _bright_centroid(framed)
+    assert abs(center_x - 420) < PIXEL_TOLERANCE and abs(center_y - 900) < PIXEL_TOLERANCE
+
+
+def test_map_point_matches_the_rendered_image():
+    framing = Framing(1.5, 600, 700, rotation_deg=-3.0)
+    source_point = (800, 900)
+    framed = apply_framing(_marker_source(source_point), framing, framing.zoom)
+    expected_x, expected_y = map_point(framing, framing.zoom, source_point)
+    center_x, center_y = _bright_centroid(framed)
+    assert abs(center_x - expected_x) < PIXEL_TOLERANCE and abs(center_y - expected_y) < PIXEL_TOLERANCE
+
+
+def test_coverage_zoom_never_leaves_black_borders():
+    framing = Framing(1.0, 300, 500, rotation_deg=3.0)
+    zoom = coverage_zoom(framing, framing.zoom)
+    framed = np.asarray(apply_framing(Image.new("RGB", CANVAS_SIZE, WHITE), framing, zoom))
+    assert zoom > framing.zoom
+    assert framed.min() > 200
+
+
+def test_framing_timeline_switches_on_cuts_and_reports_distance_to_next_cut():
+    timeline = FramingTimeline([(0.0, Framing(1.1, 640, 690)), (2.0, Framing(1.4, 700, 790))])
+    first, _, _, until_cut = timeline.at(1.5)
+    second, _, since_cut, _ = timeline.at(2.25)
+    assert first.face_x == 640 and second.face_x == 700
+    assert abs(until_cut - 0.5) < FLOAT_TOLERANCE and abs(since_cut - 0.25) < FLOAT_TOLERANCE
+    assert timeline.cut_times() == [2.0]
+
+
+def test_word_block_draws_only_between_its_start_and_its_exit():
+    block = WordBlock(build_stack([[WordSpec("hola", 1.0), WordSpec("mundo", 1.4, YELLOW)]], size=100),
+                      anchor=(100, 800), end=2.0, exit_style="fade")
+    after_exit = 2.0 + BLOCK_EXIT_SECONDS + 0.01
+    drawn = {}
+    for time in (0.5, 1.2, 1.8, after_exit):
+        canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+        block.draw(canvas, time)
+        drawn[time] = _alpha_sum(canvas)
+    assert drawn[0.5] == 0
+    assert drawn[1.2] > 0
+    assert drawn[1.8] > drawn[1.2]
+    assert drawn[after_exit] == 0
+
+
+def test_word_block_rejects_unknown_exit_style():
+    assert _raises(ValueError, WordBlock, build_stack([[WordSpec("hola", 0.0)]], size=80), anchor=(0, 0), end=1.0,
+                   exit_style="explode")
+
+
+def _gaps_between(placed_words):
+    """Hueco horizontal entre cada palabra y la siguiente de una misma línea (entre sus cajas de texto)."""
+    return [(right.center_x - right.width / 2) - (left.center_x + left.width / 2)
+            for left, right in zip(placed_words, placed_words[1:])]
+
+
+def test_title_lines_keep_normal_word_spacing_even_under_a_wide_heavy_line():
+    serif_size = 76
+    placed = build_title([TitleLine("serif", [WordSpec("usá", 0.0), WordSpec("la", 0.1), WordSpec("IA", 0.2),
+                                              WordSpec("para", 0.3)]),
+                          TitleLine("heavy", [WordSpec("potenciar", 0.4, YELLOW)]),
+                          TitleLine("serif", [WordSpec("tu", 0.5), WordSpec("trabajo", 0.6)])],
+                         max_width=960, serif_size=serif_size)
+    normal_space = WORD_SPACE_EM * serif_size
+    for line in (placed[0:4], placed[5:7]):
+        for gap in _gaps_between(line):
+            assert abs(gap - normal_space) < 1.0, f"hueco de {gap:.0f}px entre palabras (debería ser {normal_space:.0f}px)"
+    assert placed[4].entrance == "slam" and placed[0].entrance == "fade"
+
+
+def _glyph_rows(placed_words, anchor):
+    """Filas con letra blanca sólida (sin sombra ni brillo) al dibujar solo esas palabras, ya quietas."""
+    canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+    WordBlock(placed_words, anchor, end=10.0).draw(canvas, 5.0)
+    pixels = np.asarray(canvas, dtype=np.int16)
+    solid = (pixels[..., 3] > 230) & (pixels[..., :3].min(axis=2) > 230)
+    return np.nonzero(solid.any(axis=1))[0]
+
+
+def test_title_lines_never_overlap_each_other():
+    """Cada línea, dibujada sola, tiene que quedar entera por debajo de la anterior (sin compartir filas)."""
+    lines = [TitleLine("serif", [WordSpec("usá", 0.0), WordSpec("la", 0.0), WordSpec("IA", 0.0), WordSpec("para", 0.0)]),
+             TitleLine("heavy", [WordSpec("potenciar", 0.0)]),
+             TitleLine("serif", [WordSpec("tu", 0.0), WordSpec("trabajo", 0.0)])]
+    placed = build_title(lines, max_width=960, serif_size=76)
+    previous_bottom = -1
+    first_word = 0
+    for line_number, line in enumerate(lines, start=1):
+        rows = _glyph_rows(placed[first_word:first_word + len(line.words)], anchor=(540, 300))
+        first_word += len(line.words)
+        assert rows.size > 0
+        assert rows.min() > previous_bottom, f"la línea {line_number} se encima con la anterior"
+        previous_bottom = rows.max()
+
+
+def test_stack_lines_keep_normal_word_spacing():
+    size = 120
+    placed = build_stack([[WordSpec("si", 0.0), WordSpec("aprendieras", 0.1)], [WordSpec("a", 0.2), WordSpec("aprovechar", 0.3)]],
+                         size=size, align="right")
+    for line in (placed[0:2], placed[2:4]):
+        for gap in _gaps_between(line):
+            assert abs(gap - WORD_SPACE_EM * size) < 1.0
+
+
+def test_a_title_line_can_go_behind_the_subject_while_the_rest_stays_in_front():
+    block = WordBlock(build_title([TitleLine("heavy", [WordSpec("potenciar", 0.0, YELLOW)], behind_subject=True),
+                                   TitleLine("serif", [WordSpec("tu", 0.0), WordSpec("trabajo", 0.0)])], max_width=900),
+                      anchor=(540, 200), end=5.0)
+    behind_canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+    front_canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+    block.draw(behind_canvas, 1.0, BEHIND_LAYER)
+    block.draw(front_canvas, 1.0, FRONT_LAYER)
+    assert block.has_words_behind()
+    assert _alpha_sum(behind_canvas) > _alpha_sum(front_canvas) > 0
+    front_only = WordBlock(build_stack([[WordSpec("hola", 0.0)]], size=80), anchor=(100, 100), end=5.0)
+    empty = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+    front_only.draw(empty, 1.0, BEHIND_LAYER)
+    assert not front_only.has_words_behind() and _alpha_sum(empty) == 0
+
+
+def test_karaoke_shows_one_word_at_a_time():
+    blocks = build_karaoke([WordSpec("una", 0.0), WordSpec("palabra", 0.5), WordSpec("sola", 1.0)], anchor=(540, 900),
+                           size=60, end=1.5)
+    visible_at = {time: [index for index, block in enumerate(blocks) if block.is_visible(time) and time < block.end]
+                  for time in (0.2, 0.7, 1.2)}
+    assert visible_at == {0.2: [0], 0.7: [1], 1.2: [2]}
+
+
+def test_light_leak_peaks_at_its_time_and_disappears_away_from_it():
+    leak = LightLeak(5.0)
+    assert abs(leak.intensity(5.0) - 1.0) < FLOAT_TOLERANCE
+    assert leak.intensity(4.0) == 0.0 and leak.intensity(6.0) == 0.0
+    assert leak.intensity(4.95) < leak.intensity(4.99)
+    frame = np.full((CANVAS_SIZE[1], CANVAS_SIZE[0], 3), 60, np.uint8)
+    assert leak.apply(frame, 5.0).mean() > frame.mean() + 80
+    assert leak.apply(frame, 7.0) is frame
+
+
+def test_pixelate_only_acts_near_its_peak():
+    gradient = np.tile(np.arange(CANVAS_SIZE[0], dtype=np.uint8)[None, :, None], (CANVAS_SIZE[1], 1, 3))
+    pixelate = Pixelate(2.0)
+    assert pixelate.apply(gradient, 3.0) is gradient
+    assert len(np.unique(pixelate.apply(gradient, 2.0)[0, :, 0])) < len(np.unique(gradient[0, :, 0]))
+
+
+def test_person_mask_separates_a_saturated_person_from_a_grey_wall():
+    analysis = np.full((960, 540, 3), 120, np.uint8)
+    analysis[260:960, 170:370] = (200, 40, 40)
+    analysis[150:260, 190:350] = (60, 45, 35)
+    mask = np.asarray(person_mask(analysis, (540, 600)), dtype=np.float32) / 255
+    assert mask[1400, 540] > 0.9
+    assert mask[400, 540] > 0.9
+    assert mask[400, 100] < 0.1 and mask[1400, 1000] < 0.1
+
+
+def test_synthesized_sounds_are_stereo_and_bounded():
+    for sound in (whoosh(), impact(), click()):
+        assert sound.ndim == 2 and sound.shape[1] == 2
+        assert np.isfinite(sound).all() and np.abs(sound).max() <= 1.5
+
+
+def test_sound_event_uses_default_gain_and_rejects_unknown_kinds():
+    assert SoundEvent(1.0, "whoosh").gain_db < 0
+    assert _raises(ValueError, SoundEvent, 1.0, "explosion")
+
+
+def _pixels_near(image, color):
+    pixels = np.asarray(image.convert("RGBA"), dtype=np.int16)
+    close = np.all(np.abs(pixels[..., :3] - np.array(color)) < COLOR_TOLERANCE, axis=2) & (pixels[..., 3] > 200)
+    return int(close.sum())
+
+
+def test_robot_renders_every_style_at_the_requested_height_with_its_yellow_eyes():
+    for style in ROBOT_STYLES:
+        robot = render_robot(RobotPose(), 300, style)
+        assert robot.height == 300 and _alpha_sum(robot) > 0
+    assert _pixels_near(render_robot(RobotPose(), 300, "clasico"), YELLOW) > 50
+    assert _raises(ValueError, render_robot, RobotPose(), 300, "carnaval")
+
+
+def test_marker_puts_a_highlight_behind_the_word_only_when_asked():
+    plain = render_sprite("cuenta", GROTESK_ON_LIGHT, 80, INK).image
+    marked = render_sprite("cuenta", GROTESK_ON_LIGHT, 80, INK, False, YELLOW).image
+    assert _pixels_near(plain, YELLOW) == 0
+    assert _pixels_near(marked, YELLOW) > 500
+
+
+def test_follow_button_goes_from_blue_seguir_to_grey_siguiendo():
+    follow = make_follow_button(400, 100)
+    following = make_follow_button(400, 100, following=True)
+    assert _pixels_near(follow, FOLLOW_BLUE) > 10000
+    assert _pixels_near(following, FOLLOW_BLUE) == 0
+
+
+def test_documents_have_a_colored_badge_per_kind():
+    for kind, (_, color) in DOCUMENT_STYLES.items():
+        assert _pixels_near(make_document(kind, 200), color) > 200
+
+
+PROFILE_TIMES = ProfileFlowTimes(typing_start=0.1, typing_end=0.4, result_show=0.3, result_tap=0.5, profile_in=0.6,
+                                 reel_tap=1.2, reel_open_end=1.5)
+REEL_COLOR = (200, 30, 40)
+
+
+def _profile_flow(theme, photo_path=None):
+    profile = InstagramProfile("guidoasesor.ia", "Guido | IA para profesionales", ("🚀 Potenciá tu trabajo.",), posts=1,
+                               followers=7, following=1, photo_path=photo_path)
+    screen = ProfileFlowScreen(profile, (("usá la IA", WHITE),), "caption", PROFILE_TIMES, theme=theme)
+    context = FrameContext(0.0, Image.new("RGB", CANVAS_SIZE, (200, 160, 140)), None, (540, 640))
+    return screen, context, Image.new("RGB", (560, 1212), REEL_COLOR)
+
+
+def test_profile_flow_goes_from_search_to_profile_to_playing_reel():
+    screen, context, reel_frame = _profile_flow("claro")
+    search = screen.render(context, 0.2, reel_frame)
+    profile = screen.render(context, 1.0, reel_frame)
+    reel = screen.render(context, 2.0, reel_frame)
+    assert search.getpixel((280, 700)) == WHITE
+    assert _pixels_near(profile, FOLLOW_BLUE) > 2000
+    assert _pixels_near(reel, REEL_COLOR) > 0.5 * 560 * 1212
+
+
+def test_dark_profile_shows_the_real_photo_and_only_the_real_posts():
+    photo_color = (20, 200, 60)
+    with tempfile.TemporaryDirectory() as folder:
+        photo_path = os.path.join(folder, "foto.png")
+        Image.new("RGB", (64, 64), photo_color).save(photo_path)
+        screen, context, reel_frame = _profile_flow("oscuro", photo_path)
+        profile = screen.render(context, 1.0, reel_frame)
+    left, top, right, bottom = screen.first_tile_box
+    assert profile.getpixel((560 - 10, 1212 - 10)) == SOCIAL_DARK_BACKGROUND
+    assert _pixels_near(profile, photo_color) > 2000
+    assert _pixels_near(profile.crop(screen.first_tile_box), REEL_COLOR) > 0.3 * (right - left) * (bottom - top)
+    assert profile.getpixel((int(right + (right - left) / 2), int((top + bottom) / 2))) == SOCIAL_DARK_BACKGROUND
+
+
+def test_instagram_profile_loads_from_json_with_spanish_keys():
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "profile.json")
+        with open(path, "w", encoding="utf-8") as profile_file:
+            json.dump({"usuario": "guidoasesor.ia", "nombre": "Guido", "bio": ["🤖 hola"], "seguidores": 7,
+                       "foto": "foto.png"}, profile_file)
+        profile = load_instagram_profile(path)
+        assert (profile.handle, profile.followers, profile.posts) == ("guidoasesor.ia", 7, 0)
+        assert profile.photo_path == os.path.join(folder, "foto.png")
+        with open(path, "w", encoding="utf-8") as profile_file:
+            json.dump({"usuario": "guidoasesor.ia"}, profile_file)
+        assert _raises(ValueError, load_instagram_profile, path)
+
+
+def test_counts_look_like_instagram_in_spanish():
+    assert [format_count(value) for value in (7, 1234, 12500, 1_200_000)] == ["7", "1.234", "12,5 mil", "1,2 M"]
+
+
+def test_bio_emojis_are_drawn_in_color_next_to_the_text():
+    image = Image.new("RGB", (420, 70), (0, 0, 0))
+    font = load_font(FONT_UI, 30)
+    end = draw_text_with_emoji(image, (10, 10), "🚀 hola", font, WHITE)
+    pixels = np.asarray(image, dtype=np.int16)
+    colorful = (np.abs(pixels[..., 0] - pixels[..., 1]) > 40) | (np.abs(pixels[..., 1] - pixels[..., 2]) > 40)
+    assert colorful.sum() > 30
+    assert abs(end - (10 + text_length_with_emoji("🚀 hola", font))) < 1
+
+
+def test_long_bio_lines_wrap_by_words_within_the_width():
+    font = load_font(FONT_UI, 21)
+    text = "🤖 Potenciá tu trabajo con inteligencia artificial y mucho más todavía."
+    rows = wrap_text_with_emoji(text, font, 200)
+    assert len(rows) > 1 and " ".join(rows) == text
+    assert all(text_length_with_emoji(row, font) <= 200 for row in rows)
+
+
+def _max_white_runs(image):
+    """Cuántos tramos blancos separados hay como mucho en una fila (dedos separados por rayitas o bordes)."""
+    pixels = np.asarray(image.convert("RGBA"), dtype=np.int16)
+    white = np.all(pixels[..., :3] > 225, axis=2) & (pixels[..., 3] > 200)
+    best = 0
+    for row in white[: int(white.shape[0] * 0.6)]:
+        runs = int(np.count_nonzero(row[1:] & ~row[:-1])) + int(row[0])
+        best = max(best, runs)
+    return best
+
+
+def test_hands_show_four_separate_fingers():
+    for hand, (tip_x, tip_y) in (make_pixel_hand(230), make_hand_pointer(230)):
+        assert _max_white_runs(hand) >= 4
+        assert hand.getpixel((int(tip_x), int(tip_y) + 2))[3] > 200
+
+
+def test_pixel_robot_looks_use_whole_pixels_and_reject_unknown_names():
+    for name, look in PIXEL_LOOKS.items():
+        image = render_pixel_robot(RobotPose(), 400, name)
+        pixel_size = pixel_size_for(name, 400)
+        assert image.size == (look.canvas[0] * pixel_size, look.canvas[1] * pixel_size)
+        assert _pixels_near(image, YELLOW) > 0
+    assert _raises(ValueError, render_pixel_robot, RobotPose(), 400, "acuarela")
+    assert _raises(ValueError, render_pixel_robot, RobotPose(), 400, "16bits", "pijama")
+
+
+def test_pixel_robot_runs_on_legs_floats_otherwise_and_dresses_as_teacher():
+    shoe_red = (214, 40, 54)
+    floating = render_pixel_robot(RobotPose(), 480, "16bits")
+    running = render_pixel_robot(RobotPose(legs_deg=(126, 54)), 480, "16bits")
+    bottom = (0, int(floating.height * 0.86), floating.width, floating.height)
+    assert _pixels_near(running.crop(bottom), shoe_red) > 0 and _pixels_near(floating.crop(bottom), shoe_red) == 0
+    cap = (30, 32, 42)
+    teacher = render_pixel_robot(RobotPose(), 480, "16bits", "profesor")
+    assert _pixels_near(teacher, cap) > _pixels_near(floating, cap)
+
+
+def test_pixel_text_only_uses_letters_it_knows():
+    assert make_pixel_text("LEVEL UP!", 4).width > 0
+    assert _raises(ValueError, make_pixel_text, "HOLA", 4)
+
+
+def test_level_up_bar_fills_one_step_per_word_and_completes_at_the_level():
+    burst = LevelUpBurst(1.0, 2.0, 2.5, (540, 300), step_times=(1.1, 1.3, 1.5))
+    ratios = [burst.fill_ratio(time) for time in (1.05, 1.28, 1.48, 1.7)]
+    assert ratios[0] < ratios[1] < ratios[2] < ratios[3] < 1.0
+    assert abs(burst.fill_ratio(2.3) - 1.0) < FLOAT_TOLERANCE
+
+
+def test_stopwatch_turns_faster_and_faster():
+    watch = StopwatchSpin(0.0, 1.0, (540, 900))
+    first_half, second_half = watch.turns(0.5) - watch.turns(0.0), watch.turns(1.0) - watch.turns(0.5)
+    assert second_half > first_half > 0
+
+
+def test_robot_teach_rejects_missing_taps_and_unknown_sides():
+    assert _raises(ValueError, RobotTeach, 1.0, (), 2.0, (900, 900), 300, (500, 400))
+    assert _raises(ValueError, RobotTeach, 1.0, (1.3,), 2.0, (900, 900), 300, (500, 400), side="arriba")
+
+
+def test_overlays_only_draw_inside_their_time_window():
+    for overlay in (RobotWave(1.0, 2.0, (540, 1500), 300), LevelUpBurst(1.0, 1.5, 2.0, (540, 900), step_times=(1.1,)),
+                    FollowTap(1.0, 1.4, 2.0, (540, 1200), "@guidoasesor.ia"),
+                    RobotTeach(1.0, (1.3,), 2.0, (900, 900), 300, (500, 400)), RobotRun(1.0, 2.0, 1700, 288),
+                    StopwatchSpin(1.0, 2.0, (540, 900))):
+        before, during = (Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0)) for _ in range(2))
+        overlay.draw(before, 0.5)
+        overlay.draw(during, 1.6)
+        assert _alpha_sum(before) == 0 and _alpha_sum(during) > 0
+        assert not overlay.has_words_behind()
+
+
+def test_analysis_lines_repeat_exactly_and_highlight_the_key_words():
+    column = AnalysisColumn(40, 22, 60.0, seed=5)
+    lines = [column.line(index) for index in range(200)]
+    assert lines == [column.line(index) for index in range(200)]
+    assert any(any(word in line for word in ANALYSIS_HIGHLIGHT_WORDS) for line in lines)
+
+
+def test_new_sounds_are_stereo_and_bounded():
+    for sound in (chime(), pop(), tick()):
+        assert sound.ndim == 2 and sound.shape[1] == 2
+        assert np.isfinite(sound).all() and np.abs(sound).max() <= 1.0 + FLOAT_TOLERANCE
+    for kind in ("chime", "pop", "tick"):
+        assert SoundEvent(1.0, kind).gain_db < 0
+
+
+# Lo que corre el proceso aparte: el reel entero si la salida es un .mp4, o un cuadro suelto si es una carpeta
+RENDER_THROUGH_A_PIPE = """
+import sys
+engine_folder, video, output, seconds = sys.argv[1:5]
+sys.path.insert(0, engine_folder)
+from constants import FACE_SOURCE_POINT
+from framing import Framing, FramingTimeline
+from render import ReelPlan, render, render_stills
+from scenes import TalkingScene
+timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+plan = ReelPlan(video_path=video, output_path=output, scenes=[TalkingScene(0.0, float(seconds), timeline)], text_blocks=[],
+                framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT), defocus_intro=False)
+if output.endswith(".mp4"):
+    render(plan)
+else:
+    render_stills(plan, [0.0], output)
+"""
+
+
+def _synthetic_raw_video(path, seconds):
+    """Un crudo vertical de prueba (cuadros que cambian y un tono de fondo), hecho con el ffmpeg del kit."""
+    width, height = CANVAS_SIZE
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={width}x{height}:d={seconds}:r={FRAMES_PER_SECOND}",
+                    "-f", "lavfi", "-i", f"sine=frequency={RAW_TONE_HZ}:duration={seconds}", "-map", "0:v", "-map", "1:a",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", str(seconds), path],
+                   check=True, capture_output=True)
+
+
+def _wrote_something(path):
+    if os.path.isdir(path):
+        return bool(os.listdir(path))
+    return os.path.isfile(path) and os.path.getsize(path) > 0
+
+
+def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():
+    import render
+    with tempfile.TemporaryDirectory() as folder:
+        project = os.path.join(folder, "3 Editados", "X")
+        os.makedirs(project)
+        cut_video = os.path.join(project, "x_cut.mp4")
+        output = os.path.join(project, "reel_v1.mp4")
+        with open(os.path.join(project, "x_cut" + render.LEGACY_CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as legacy:
+            json.dump({"fuente": "..\\..\\2 Crudos\\crudo.mp4" if os.sep == "\\" else "../../2 Crudos/crudo.mp4",
+                       "transcripcion_fuente": "crudo.words.json", "segmentos": [[0.0, 1.0]]}, legacy)
+        render._copy_cuts_manifest(cut_video, output)
+        with open(os.path.join(project, "reel_v1" + render.CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
+            manifest = json.load(copied)
+        assert manifest["fuente"] == "../../2 Crudos/crudo.mp4", manifest["fuente"]
+        assert not os.path.exists(os.path.join(project, "reel_v1" + render.LEGACY_CUTS_MANIFEST_SUFFIX))
+        with open(os.path.join(project, "x_cut" + render.CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as current:
+            json.dump({"fuente": "../../2 Crudos/crudo.mp4", "transcripcion_fuente": "crudo.words.json",
+                       "segmentos": [[0.0, 2.0]]}, current)
+        render._copy_cuts_manifest(cut_video, output)
+        with open(os.path.join(project, "reel_v1" + render.CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
+            assert json.load(copied)["segmentos"] == [[0.0, 2.0]], "si están las dos listas, gana la del nombre nuevo"
+
+
+def test_render_ends_cleanly_when_its_output_goes_through_a_pipe():
+    """Claude lee la salida del render por un pipe (en Windows, cp1252): el ✔ final no puede hacerlo terminar con error
+    después de haber escrito el reel o los cuadros sueltos."""
+    environment = {name: value for name, value in os.environ.items() if name not in ENCODING_VARIABLES}
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "crudo.mp4")
+        _synthetic_raw_video(video, PIPE_RENDER_SECONDS)
+        for output_name in ("reel.mp4", "frames"):
+            output = os.path.join(folder, output_name)
+            result = subprocess.run([sys.executable, "-c", RENDER_THROUGH_A_PIPE, ENGINE_FOLDER, video, output,
+                                     str(PIPE_RENDER_SECONDS)], capture_output=True, env=environment,
+                                    timeout=PIPE_RENDER_TIMEOUT_SECONDS)
+            error_tail = result.stderr.decode("utf-8", errors="replace")[-ERROR_TAIL_CHARACTERS:]
+            assert _wrote_something(output), f"{output_name}: el render no llegó a escribir nada\n{error_tail}"
+            assert result.returncode == 0, \
+                f"{output_name}: quedó escrito, pero el render salió con código {result.returncode}\n{error_tail}"
+            assert "✔" in result.stdout.decode("utf-8", errors="replace"), f"{output_name}: el ✔ final no llegó entero"
+
+
+def run_all():
+    tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
+    failures = 0
+    for name, function in tests:
+        try:
+            function()
+            print(f"  ✔ {name}")
+        except Exception:
+            failures += 1
+            print(f"  ✘ {name}\n{traceback.format_exc()}")
+    print(f"{len(tests) - failures}/{len(tests)} pruebas pasaron")
+    return failures
+
+
+if __name__ == "__main__":
+    sys.exit(1 if run_all() else 0)

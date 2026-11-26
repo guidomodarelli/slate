@@ -1,0 +1,58 @@
+# Assets de Guido
+
+Todo lo que se dibujó para los videos de Guido, en PNG con fondo transparente, listo para reusar en otros videos o en
+cualquier editor (CapCut, Premiere, Canva…). Los PNG salen del código del motor (`styles/kinetic`): si
+cambia un dibujo, se regeneran todos con
+
+    python assets/export_assets.py        (con el Python del kit)
+
+Su estilo es el **pixel art**: lo nuevo (mascota, manitos, íconos, cosas de juego) se dibuja en pixel art.
+
+Los nombres de archivo van en inglés y en minúsculas. Adentro del motor las poses y vestuarios siguen en castellano
+(`traje`, `saluda`…): el exportador los traduce con las tablas `OUTFIT_FILE_NAMES`, `PIXEL_ROBOT_POSES`,
+`LOOK_FILE_NAMES` y `DRAWN_STYLE_FILE_NAMES` de `export_assets.py`.
+
+## Robotito (la mascota de Guido): `robot/`
+Versión elegida: **pixel art de 16 bits con sombras, de traje con corbata** (2026-11-26).
+- `robot/pixel/robot_<vestuario>_<pose>.png`: vestuarios `suit` (traje) y `teacher` (profesor: birrete y anteojos);
+  poses `idle` (parado), `wave` (saluda), `run_1` y `run_2` (los dos pasos de la corrida) y `point` (brazo arriba, para
+  el puntero). Cada píxel del dibujo mide 10 píxeles.
+- `robot/pixel/1x/`: los mismos en tamaño original (40×48). Para agrandarlos sin que se vean borrosos, usá
+  «vecino más cercano» (nearest neighbor).
+- `robot/pixel/other_versions/`: las otras opciones que se probaron (`robot_8bit`, `robot_big_head` cabezón y
+  `robot_black_yellow` negro y amarillo).
+- `robot/drawn/`: la versión dibujada anterior, con disfraces (`classic`, `christmas`, `valentines`, `easter`,
+  `teacher`) y `robot_classic_wave.png` (saludando).
+
+En el estilo kinético se anima con código (`styles/kinetic/overlays.py`): `RobotWave` (saluda),
+`RobotTeach` (de profe, toca palabras con un puntero) y `RobotRun` (cruza corriendo). El dibujo está en
+`pixel_robot.py` (`render_pixel_robot`).
+
+## Manitos: `hands/`
+- `hands/hand_pixel.png`: la manito pixel que toca (la de los videos).
+- `hands/hand.png`: la versión dibujada, con los cuatro dedos.
+- `hands/hand_pointing_at_you.png`: manito dibujada que señala a quien mira.
+
+## Juego (pixel art): `game/`
+- `game/level_up.png`, `game/plus_xp.png`, `game/star.png`, `game/xp_bar.png`: el «level up». Animado
+  con `LevelUpBurst` (la barra sube un bloque por palabra y estalla en «LEVEL UP!»).
+- `game/stopwatch_pixel.png`: cronómetro pixel. Animado con `StopwatchSpin` (la aguja gira cada vez más rápido).
+
+## Objetos e interfaz: `objects/`
+- `objects/document_doc.png`, `document_pdf.png`, `document_xls.png`, `document_ppt.png`: documentos genéricos
+  (sin la cara de nadie).
+- `objects/follow_button.png` y `objects/following_button.png`: el botón «Seguir» / «Siguiendo» de Instagram
+  (`FollowTap` lo anima con la manito pixel).
+- `objects/stopwatch.png`: cronómetro dibujado. `objects/cursor.png`: flechita del mouse.
+
+## Perfil de Instagram de Guido: `guido/instagram/`
+- `guido/instagram/profile.json`: usuario, nombre, bio, números y foto, tal como están en Instagram (al 2026-11-26:
+  0 publicaciones, 7 seguidores, 1 seguido). Las claves van en castellano (`usuario`, `seguidores`…), que es lo que lee
+  `load_instagram_profile`. **Antes de usarlo en un video nuevo, actualizá los números** (`publicaciones`,
+  `seguidores`, `seguidos`) y, si cambió, la bio o la foto.
+- `guido/instagram/profile_photo.png`: su foto de perfil (la nombra `"foto"` en `profile.json`).
+
+El celular lo muestra con `ProfileFlowScreen` y `load_instagram_profile` (ejemplo: `3 Editados/EXEN6302/reel_plan.py`).
+
+## Pruebas
+`python assets/tests/test_export_assets.py`

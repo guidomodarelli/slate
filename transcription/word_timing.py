@@ -1,0 +1,178 @@
+"""De los pedazos que devuelve el modelo a palabras con su inicio y su fin de verdad.
+
+Parakeet devuelve pedazos de palabra («▁prof», «esi», «ón», «.») con el momento en que empiezan, cuánto duran y qué
+tan seguro está de cada uno. Acá se juntan en palabras y se ajustan los tiempos con la voz medida en el audio:
+
+- **Fin:** donde la voz se apaga después del último pedazo de la palabra. El kit ponía el inicio de la palabra
+  siguiente o, antes de una pausa, 0,30 s fijos: «profesión.» terminaba en 35,38 s y la voz sigue hasta 35,59 s.
+- **Inicio:** si en el inicio que da el modelo todavía no suena la voz (pasa después de una pausa: el modelo suele
+  adelantarse hasta 0,4 s), el inicio se corre hasta donde arranca la voz, con un poco de aire.
+- **Confianza:** la más baja de los pedazos con letras (la puntuación no cuenta).
+"""
+import math
+from dataclasses import dataclass, replace
+
+WORD_START_MARKERS = ("▁", " ")
+PUNCTUATION_CHARACTERS = set(".,;:!?¿¡…\"'«»()[]-–—")
+OPENING_PUNCTUATION = set("¿¡«\"'([")
+
+
+@dataclass(frozen=True)
+class Piece:
+    """Un pedazo de palabra como lo devuelve el modelo, con tiempos en segundos del tramo."""
+    text: str
+    start: float
+    duration: float
+    log_probability: float
+
+
+@dataclass(frozen=True)
+class TranscribedWord:
+    """Una palabra con tiempos en segundos del archivo.
+
+    last_piece_start y model_end son los del modelo (el inicio del último pedazo con letras y su fin): sirven para
+    ajustar el fin con la voz."""
+    text: str
+    start: float
+    end: float
+    confidence: float
+    last_piece_start: float
+    model_end: float
+
+
+def is_punctuation(text):
+    stripped = text.strip()
+    return bool(stripped) and all(character in PUNCTUATION_CHARACTERS for character in stripped)
+
+
+def assemble_words(pieces, offset_seconds):
+    """Junta los pedazos de un tramo en palabras. offset_seconds: dónde empieza el tramo en el archivo."""
+    drafts = []
+    for piece in pieces:
+        text = piece.text.lstrip("".join(WORD_START_MARKERS))
+        if not text:
+            continue
+        starts_word = piece.text[:1] in WORD_START_MARKERS or not drafts
+        start = offset_seconds + piece.start
+        if starts_word:
+            drafts.append({"text": text, "start": start, "confidence": 1.0, "last_piece_start": None, "model_end": None})
+        else:
+            drafts[-1]["text"] += text
+        if not is_punctuation(text):
+            draft = drafts[-1]
+            draft["confidence"] = min(draft["confidence"], math.exp(piece.log_probability))
+            draft["last_piece_start"] = start
+            draft["model_end"] = start + piece.duration
+    return _attach_loose_punctuation(drafts)
+
+
+def _attach_loose_punctuation(drafts):
+    """Un signo suelto («¿» o «.» como palabra aparte) se pega a la palabra que corresponde."""
+    words = []
+    pending_prefix = ""
+    for draft in drafts:
+        if draft["last_piece_start"] is None:   # solo puntuación
+            if set(draft["text"]) <= OPENING_PUNCTUATION:
+                pending_prefix += draft["text"]
+            elif words:
+                words[-1] = replace(words[-1], text=words[-1].text + draft["text"])
+            continue
+        words.append(TranscribedWord(pending_prefix + draft["text"], draft["start"], draft["model_end"],
+                                     draft["confidence"], draft["last_piece_start"], draft["model_end"]))
+        pending_prefix = ""
+    return words
+
+
+def close_short_gaps(voiced, max_gap_windows):
+    """Rellena los huecos sin voz de hasta max_gap_windows ventanas que quedan entre dos ventanas con voz."""
+    filled = list(bool(value) for value in voiced)
+    index = 0
+    total = len(filled)
+    while index < total:
+        if filled[index]:
+            index += 1
+            continue
+        first = index
+        while index < total and not filled[index]:
+            index += 1
+        if 0 < first and index < total and index - first <= max_gap_windows:
+            filled[first:index] = [True] * (index - first)
+    return filled
+
+
+def drop_short_runs(voiced, min_run_windows):
+    """Saca los ratitos de «voz» más cortos que min_run_windows ventanas: un chasquido de labios o un roce no son
+    una palabra (en EXEN6302, un chasquido de 20 ms antes de «¿Te» cortaba esa palabra a la mitad)."""
+    solid = list(voiced)
+    index = 0
+    total = len(solid)
+    while index < total:
+        if not solid[index]:
+            index += 1
+            continue
+        first = index
+        while index < total and solid[index]:
+            index += 1
+        if index - first < min_run_windows:
+            solid[first:index] = [False] * (index - first)
+    return solid
+
+
+@dataclass(frozen=True)
+class VoiceTiming:
+    """Parámetros del ajuste con la voz (en segundos), para no depender de constantes globales en las pruebas."""
+    window_seconds: float
+    max_end_extension: float
+    max_onset_delay: float
+    min_onset_run: float
+    onset_lead: float
+    min_word: float
+
+
+def _window(seconds, timing):
+    return int(math.floor(seconds / timing.window_seconds + 1e-9))
+
+
+def _refined_start(word, next_model_start, voiced, timing):
+    first = _window(word.start, timing)
+    if first >= len(voiced) or voiced[first]:
+        return word.start
+    latest = min(word.start + timing.max_onset_delay, word.model_end - timing.min_word, next_model_start - timing.min_word)
+    for index in range(first, min(_window(latest, timing), len(voiced) - 1) + 1):
+        if voiced[index]:
+            return max(word.start, index * timing.window_seconds - timing.onset_lead)
+    return word.start
+
+
+def _refined_end(word, start, next_start, voiced, timing):
+    limit = min(next_start, word.model_end + timing.max_end_extension)
+    if limit - start <= timing.min_word:
+        return limit
+    last_piece = _window(word.last_piece_start, timing)
+    last_voiced = None
+    for index in range(_window(start, timing), min(_window(limit, timing), len(voiced))):
+        if voiced[index]:
+            last_voiced = index
+        elif index >= last_piece and last_voiced is not None:
+            break
+    end = (last_voiced + 1) * timing.window_seconds if last_voiced is not None else word.model_end
+    return min(max(end, start + timing.min_word), limit)
+
+
+def refine_with_voice(words, voiced, timing):
+    """Ajusta inicio y fin de cada palabra con la voz por ventana (voiced, con los huecos cortos ya rellenos)."""
+    voiced = drop_short_runs(voiced, max(1, int(round(timing.min_onset_run / timing.window_seconds))))
+    model_starts = [word.start for word in words] + [math.inf]
+    starts = [_refined_start(word, model_starts[index + 1], voiced, timing) for index, word in enumerate(words)]
+    starts.append(math.inf)
+    refined = []
+    for index, word in enumerate(words):
+        end = _refined_end(word, starts[index], starts[index + 1], voiced, timing)
+        refined.append(replace(word, start=starts[index], end=end))
+    return refined
+
+
+def to_json_items(words, time_decimals, confidence_decimals):
+    """Forma del .words.json del kit ({word, start, end}) más «conf», la confianza de la palabra."""
+    return [{"word": word.text, "start": round(word.start, time_decimals), "end": round(word.end, time_decimals),
+             "conf": round(word.confidence, confidence_decimals)} for word in words]
