@@ -84,12 +84,17 @@ AFWTDN_SIGMA = 0.01
 # contra el original y se corrige, si no los fundidos de las pausas caerían corridos y el audio se adelantaría al video
 MAX_DENOISER_DELAY_SECONDS = 0.05
 DELAY_PROBE_SECONDS = 1.0
-# RNNoise (arnndn): el modelo no tiene licencia declarada, así que no va al repo. Vive en el home y se comprueba su
-# sha256 antes de usarlo (github.com/richardpl/arnndn-models, std.rnnn, blob 2c940d1).
+# RNNoise (arnndn): el modelo no tiene licencia declarada, así que no va al repo. Vive en el home, lo instala
+# cutting/install_models.py (una vez por compu) y se comprueba su sha256 antes de usarlo. Fuente fija: el commit
+# 0fda24c de github.com/richardpl/arnndn-models (std.rnnn, blob 2c940d1, 302 903 bytes).
 ARNNDN_MODEL_VARIABLE = "SLATE_ARNNDN_MODEL"
 ARNNDN_MODEL_FOLDER = "~/.slate/models/arnndn"
 ARNNDN_MODEL_FILENAME = "std.rnnn"
 ARNNDN_MODEL_SHA256 = "6b8943dc4a9b6b24425873992a44f29c0577503276456af46a8854774faeb294"
+ARNNDN_MODEL_URL = ("https://raw.githubusercontent.com/richardpl/arnndn-models/"
+                    "0fda24c46d78f0207d820bb970fbe85c1971b39c/std.rnnn")
+ARNNDN_MODEL_BYTES = 302903
+MODEL_DOWNLOAD_TIMEOUT_SECONDS = 60
 
 # Códigos de salida
 EXIT_OK = 0

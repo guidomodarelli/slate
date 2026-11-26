@@ -23,6 +23,7 @@ from thresholds import ENERGY_WINDOW_SECONDS, FFMPEG  # noqa: E402
 
 RAW_AUDIO_FORMAT = "f32le"
 ARNNDN_PREFIX = "arnndn"
+INSTALL_COMMAND = "python cutting/install_models.py"
 ERROR_PREVIEW_CHARACTERS = 400
 HASH_CHUNK_BYTES = 1 << 20
 
@@ -67,11 +68,11 @@ def check_arnndn_model(path=None):
     path = path or arnndn_model_path()
     if not os.path.isfile(path):
         raise DenoiserError(f"arnndn necesita el modelo «{ARNNDN_MODEL_FILENAME}» en «{path}» (o la variable "
-                            f"{ARNNDN_MODEL_VARIABLE}); no se baja solo: pedíselo a Guido")
+                            f"{ARNNDN_MODEL_VARIABLE}): instalalo una vez con {INSTALL_COMMAND}")
     actual = sha256_of(path)
     if actual != ARNNDN_MODEL_SHA256:
         raise DenoiserError(f"el modelo «{path}» no es el esperado (sha256 {actual[:12]}…, se esperaba "
-                            f"{ARNNDN_MODEL_SHA256[:12]}…)")
+                            f"{ARNNDN_MODEL_SHA256[:12]}…): reinstalalo con {INSTALL_COMMAND} --force")
     return path
 
 

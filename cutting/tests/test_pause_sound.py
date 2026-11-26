@@ -22,7 +22,8 @@ import cutting_paths  # noqa: E402
 from checks import check_cuts  # noqa: E402
 from cli_common import use_utf8_output  # noqa: E402
 from cut_words import Word  # noqa: E402
-from denoisers import DenoiserError, align, check_arnndn_model, estimate_delay, read_denoised  # noqa: E402
+from denoisers import (DenoiserError, align, arnndn_model_path, check_arnndn_model, estimate_delay,  # noqa: E402
+                       read_denoised)
 from media_probe import probe  # noqa: E402
 from pause_audio import apply_plan  # noqa: E402
 from quiet_pauses import plan_pauses  # noqa: E402
@@ -32,6 +33,7 @@ from voice_analysis import analyze, load_mono  # noqa: E402
 use_utf8_output()
 
 PROGRAM = os.path.join(CUTTING_FOLDER, "cut.py")
+INSTALL_PROGRAM = os.path.join(CUTTING_FOLDER, "install_models.py")
 AB_PROGRAM = os.path.join(CUTTING_FOLDER, "voice_ab.py")
 RAW_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "2 Crudos")
 SAMPLE_RATE = 48000
@@ -157,19 +159,38 @@ def test_the_background_of_the_pauses_goes_down_but_not_to_digital_silence():
     assert np.array_equal(_segment(processed, 0.95, 1.65), _segment(audio, 0.95, 1.65))
 
 
+def _video_project(folder):
+    """Un crudo de video sintético (la imagen de prueba de ffmpeg con el audio de _audio) y su proyecto con la
+    transcripción. Devuelve (crudo, carpeta del proyecto)."""
+    crudos, project = os.path.join(folder, "crudos"), os.path.join(folder, "proyecto")
+    os.makedirs(crudos)
+    os.makedirs(project)
+    raw = _write_crudo(crudos, _audio(), "clip.wav")
+    video = os.path.join(crudos, "clip.mp4")
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1080x1920:rate=30", "-i", raw,
+                    "-t", str(SECONDS), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                    "-b:a", "256k", video], check=True)
+    with open(os.path.join(project, "clip.words.json"), "w", encoding="utf-8") as words_file:
+        json.dump([{"word": word.text, "start": word.start, "end": word.end, "conf": word.confidence} for word in WORDS],
+                  words_file)
+    return video, project
+
+
+def _installed_model():
+    """El modelo de arnndn instalado en esta compu (python cutting/install_models.py), o Skipped."""
+    try:
+        return check_arnndn_model(arnndn_model_path())
+    except DenoiserError as error:
+        raise Skipped(f"el modelo de arnndn no está instalado en esta compu ({error})")
+
+
+def _level_db(samples, start, end):
+    return 10 * np.log10(np.mean(samples[int(start * 16000):int(end * 16000)] ** 2) + 1e-20)
+
+
 def test_the_plan_of_the_cut_lists_the_breaths_and_can_leave_them():
     with tempfile.TemporaryDirectory() as folder:
-        crudos, project = os.path.join(folder, "crudos"), os.path.join(folder, "proyecto")
-        os.makedirs(crudos)
-        os.makedirs(project)
-        raw = _write_crudo(crudos, _audio(), "clip.wav")
-        _video_crudo = os.path.join(crudos, "clip.mp4")
-        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1080x1920:rate=30", "-i", raw,
-                        "-t", str(SECONDS), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac",
-                        "-b:a", "256k", _video_crudo], check=True)
-        with open(os.path.join(project, "clip.words.json"), "w", encoding="utf-8") as words_file:
-            json.dump([{"word": word.text, "start": word.start, "end": word.end, "conf": word.confidence} for word in WORDS],
-                      words_file)
+        _video_crudo, project = _video_project(folder)
         lowered = _run(PROGRAM, _video_crudo, "--salida", project, "--tramo", "hola", "dale", "--json")
         document = json.loads(lowered.stdout)
         cut_audio = load_mono(document["salidas"]["video"])
@@ -234,12 +255,42 @@ def test_arnndn_needs_its_model_and_checks_it():
         fake = os.path.join(folder, "std.rnnn")
         with open(fake, "w", encoding="utf-8") as model_file:
             model_file.write("rnnoise-nu model file version 1\n")
-        for path, expected in ((os.path.join(folder, "no-esta.rnnn"), "no se baja solo"), (fake, "no es el esperado")):
+        for path, expected in ((os.path.join(folder, "no-esta.rnnn"), "install_models.py"), (fake, "no es el esperado")):
             try:
                 check_arnndn_model(path)
                 raise AssertionError(f"tenía que fallar con «{path}»")
             except DenoiserError as error:
                 assert expected in str(error), str(error)
+
+
+# ── El modelo de arnndn ─────────────────────────────────────────────────────────
+
+def test_the_installer_refuses_a_file_with_another_sha256_and_installs_nothing():
+    with tempfile.TemporaryDirectory() as folder:
+        fake = os.path.join(folder, "std.rnnn")
+        with open(fake, "w", encoding="utf-8") as model_file:
+            model_file.write("rnnoise-nu model file version 1" + chr(10))
+        target = os.path.join(folder, "models", "arnndn", "std.rnnn")
+        result = _run(INSTALL_PROGRAM, "--desde", fake, "--json", environment={"SLATE_ARNNDN_MODEL": target})
+        document = json.loads(result.stdout)
+        leftovers = os.listdir(os.path.dirname(target)) if os.path.isdir(os.path.dirname(target)) else []
+        check = _run(INSTALL_PROGRAM, "--check", environment={"SLATE_ARNNDN_MODEL": target})
+    assert result.returncode == 1 and not document["ok"] and "no es el modelo esperado" in document["error"]["message"]
+    assert not leftovers, leftovers
+    assert check.returncode == 1 and "no está" in check.stderr
+
+
+def test_the_installer_copies_the_real_model_checking_its_sha256():
+    model = _installed_model()
+    with tempfile.TemporaryDirectory() as folder:
+        target = os.path.join(folder, "models", "arnndn", "std.rnnn")
+        installed = _run(INSTALL_PROGRAM, "--desde", model, environment={"SLATE_ARNNDN_MODEL": target})
+        again = _run(INSTALL_PROGRAM, "--json", environment={"SLATE_ARNNDN_MODEL": target})
+        check = _run(INSTALL_PROGRAM, "--check", environment={"SLATE_ARNNDN_MODEL": target})
+        same = check_arnndn_model(target) == target
+    assert installed.returncode == 0 and same, installed.stderr
+    assert json.loads(again.stdout)["estado"] == "ya estaba", again.stdout
+    assert check.returncode == 0
 
 
 def run_all():
