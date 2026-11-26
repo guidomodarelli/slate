@@ -20,6 +20,8 @@ OPTIONS_KEY = "opciones"
 PATH_KEYS = (MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY)
 TEXT_EXTENSION = ".txt"
 TOOL_LABEL = f"cutting/cut.py {TOOL_VERSION}"
+STAGING_PREFIX = ".armando-"
+PUBLISH_ORDER = ("video", "words", "txt")   # la lista de cortes va aparte, última
 
 
 class ManifestError(ValueError):
@@ -47,6 +49,29 @@ def same_file(first, second):
     if os.path.exists(first) and os.path.exists(second):
         return os.path.samefile(first, second)
     return os.path.normcase(os.path.realpath(first)) == os.path.normcase(os.path.realpath(second))
+
+
+def staging_paths(outputs):
+    """Dónde se arma cada salida antes de publicarla: al lado, con un prefijo (mismo disco, así publicar es renombrar)."""
+    return {key: os.path.join(os.path.dirname(path), STAGING_PREFIX + os.path.basename(path)) for key, path in outputs.items()}
+
+
+def publish(staged, outputs):
+    """Pone las salidas armadas en su lugar. Primero saca la lista de cortes vieja: si un paso falla a mitad de camino,
+    nunca queda una lista vieja pegada a un video nuevo. La lista nueva va última: si está, el corte está entero."""
+    if os.path.exists(outputs["cuts"]):
+        os.remove(outputs["cuts"])
+    for key in PUBLISH_ORDER:
+        os.replace(staged[key], outputs[key])
+    os.replace(staged["cuts"], outputs["cuts"])
+
+
+def discard(staged):
+    """Borra lo que haya quedado armado y sin publicar (si algo falló)."""
+    for path in staged.values():
+        for leftover in (path, path + TEMPORARY_SUFFIX):
+            if os.path.exists(leftover):
+                os.remove(leftover)
 
 
 def default_base(raw_path):

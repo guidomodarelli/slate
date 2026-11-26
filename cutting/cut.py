@@ -22,8 +22,8 @@ from voice_analysis import analyze, load_mono  # noqa: E402
 from transcriber import voice_masks_from_analysis  # noqa: E402
 from cut_settings import (AGENT_OVERRIDE_VARIABLE, DURATION_TOLERANCE_SECONDS, EXIT_CANCELLED, EXIT_FAILED,  # noqa: E402
                           EXIT_OK, EXIT_USAGE, TOOL_NAME, TOOL_VERSION)
-from cut_manifest import (build_manifest, default_base, output_paths, same_file, write_json_atomically,  # noqa: E402
-                          write_text_atomically)
+from cut_manifest import (build_manifest, default_base, discard, output_paths, publish, same_file,  # noqa: E402
+                          staging_paths, write_json_atomically, write_text_atomically)
 from cut_points import PlacementError, check_with_verifier, ignore_clicks, join_adjacent, place_segments  # noqa: E402
 from cut_render import RenderError, render_cut  # noqa: E402
 from cut_words import TranscriptionError, load_precise_words, plain_text, remap_words, to_json_items  # noqa: E402
@@ -243,21 +243,33 @@ def render_plan(plan, paths, options, reporter, plain_progress):
         if plain_progress:
             reporter.line(f"    … tramo {done}/{total}")
 
-    render_cut(plan.media, segments, paths.outputs["video"], on_segment=progress)
-    reporter.step("Revisando el resultado y escribiendo la lista de cortes")
-    video_seconds, audio_seconds = stream_durations(paths.outputs["video"])
-    if abs(video_seconds - plan.duration) > DURATION_TOLERANCE_SECONDS or abs(audio_seconds - plan.duration) > DURATION_TOLERANCE_SECONDS:
-        raise RenderError(f"el corte salió de {_decimal(video_seconds)} s de video y {_decimal(audio_seconds)} s de audio, "
-                          f"y los tramos suman {_decimal(plan.duration)} s")
-    write_json_atomically(paths.outputs["words"], to_json_items(plan.cut_words))
-    write_text_atomically(paths.outputs["txt"], plain_text(plan.cut_words) + "\n")
-    options_record = {"hdr_a_sdr": plan.media.is_hdr,
-                      "cuadros_por_segundo": str(plan.media.frames_per_second)}
-    manifest = build_manifest(os.path.basename(paths.outputs["video"]), paths.raw, paths.raw_words, paths.folder,
-                              [[segment.start, segment.end] for segment in plan.placed],
-                              [segment.request for segment in plan.placed], options_record)
-    write_json_atomically(paths.outputs["cuts"], manifest)   # al final: si está la lista, el corte está entero
+    # Todo se arma en temporales al lado de las salidas y se controla antes de publicar: con --force, un fallo no
+    # deja nunca un video nuevo con la lista de cortes vieja (ni al revés)
+    staged = staging_paths(paths.outputs)
+    try:
+        render_cut(plan.media, segments, staged["video"], on_segment=progress)
+        reporter.step("Revisando el resultado y escribiendo la lista de cortes")
+        check_rendered(staged["video"], plan.duration)
+        write_json_atomically(staged["words"], to_json_items(plan.cut_words))
+        write_text_atomically(staged["txt"], plain_text(plan.cut_words) + "\n")
+        options_record = {"hdr_a_sdr": plan.media.is_hdr,
+                          "cuadros_por_segundo": str(plan.media.frames_per_second)}
+        manifest = build_manifest(os.path.basename(paths.outputs["video"]), paths.raw, paths.raw_words, paths.folder,
+                                  [[segment.start, segment.end] for segment in plan.placed],
+                                  [segment.request for segment in plan.placed], options_record)
+        write_json_atomically(staged["cuts"], manifest)
+        publish(staged, paths.outputs)
+    finally:
+        discard(staged)
     plan.written = dict(paths.outputs)
+
+
+def check_rendered(video_path, expected_seconds):
+    """RenderError si el video escrito no dura lo que suman los tramos (en video o en audio)."""
+    video_seconds, audio_seconds = stream_durations(video_path)
+    if max(abs(video_seconds - expected_seconds), abs(audio_seconds - expected_seconds)) > DURATION_TOLERANCE_SECONDS:
+        raise RenderError(f"el corte salió de {_decimal(video_seconds)} s de video y {_decimal(audio_seconds)} s de audio, "
+                          f"y los tramos suman {_decimal(expected_seconds)} s")
 
 
 def _segment_text(words, segment):

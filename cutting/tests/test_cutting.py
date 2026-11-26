@@ -344,6 +344,32 @@ def test_attaching_a_cut_to_itself_is_refused():
     assert result.returncode == 2 and "el mismo archivo" in result.stderr and after == before, result.stderr
 
 
+def test_a_failure_after_rendering_leaves_the_previous_cut_and_its_list_untouched():
+    import io as text_io
+    import cut
+    from terminal_report import Reporter
+    with tempfile.TemporaryDirectory() as folder:
+        raw, project, _ = _synthetic_project(folder)
+        first = _run(PROGRAM, raw, "--salida", project, "--tramo", "Hola, soy [1]", "Guido.", "--json")
+        outputs = json.loads(first.stdout)["salidas"]
+        before = {key: open(path, "rb").read() for key, path in outputs.items()}
+        options = cut.build_parser().parse_args([raw, "--salida", project, "--force", "--tramo", "Hola, soy [2]", "IA."])
+        reporter = Reporter(text_io.StringIO(), force_plain=True)
+        paths = cut.resolve_paths(options)
+        plan = cut.build_plan(paths, options, reporter)
+        plan.duration += 1.0          # el video armado no va a durar lo esperado: falla después de renderizar
+        try:
+            cut.render_plan(plan, paths, options, reporter, plain_progress=False)
+            raise AssertionError("tenía que fallar el control de duración")
+        except cut.RenderError:
+            pass
+        after = {key: open(path, "rb").read() for key, path in outputs.items()}
+        leftovers = [name for name in os.listdir(project) if name.startswith(".")]
+    assert first.returncode == 0
+    assert after == before, "el corte anterior y su lista quedan como estaban"
+    assert not leftovers, leftovers
+
+
 # ── Los comandos, de punta a punta ──────────────────────────────────────────────
 
 def test_without_tramos_under_an_agent_it_exits_2_and_names_everything_missing():
