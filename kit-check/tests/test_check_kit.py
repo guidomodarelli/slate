@@ -92,8 +92,18 @@ def _work_folder(root, skills):
     return work, installed
 
 
-def _install_with_real_installer(installer_text, previous_text, platform_flag="ES_WINDOWS"):
-    """Lo que deja el instalador real del kit al actualizar una skill (instalar.py, función «skills»)."""
+INSTALLER_ADAPTATIONS = {"win32": "installer.adaptar_a_windows(folder)\n",
+                         "linux": "installer.adaptar_a_linux(folder)\n",
+                         "darwin": ""}       # en Mac el instalador deja las skills como vienen
+
+
+def _platform_key(platform):
+    return next((key for key in INSTALLER_ADAPTATIONS if platform.startswith(key)), "darwin")
+
+
+def _install_with_real_installer(installer_text, previous_text, platform="win32"):
+    """Lo que deja el instalador real del kit al actualizar una skill (instalar.py, función «skills»), con la
+    adaptación del sistema que se pide (la del instalador real para ese sistema)."""
     if not os.path.exists(REAL_INSTALLER):
         raise Skipped("no está instalador/instalar.py en esta carpeta")
     with tempfile.TemporaryDirectory() as root:
@@ -106,7 +116,7 @@ def _install_with_real_installer(installer_text, previous_text, platform_flag="E
             "installer = importlib.util.module_from_spec(spec); spec.loader.exec_module(installer)\n"
             f"kept = installer.reglas_guardadas({old_skill!r})\n"
             f"folder = {os.path.dirname(new_skill)!r}\n"
-            "installer.adaptar_a_windows(folder)\n"
+            + INSTALLER_ADAPTATIONS[_platform_key(platform)] +
             "if kept:\n"
             f"    text = open({new_skill!r}, encoding='utf-8').read()\n"
             f"    open({new_skill!r}, 'w', encoding='utf-8', newline='\\n').write(text.rstrip() + '\\n' + kept + '\\n')\n")
@@ -130,10 +140,11 @@ def test_the_fingerprint_does_not_depend_on_line_endings():
 
 
 def test_the_real_installer_duplicates_a_skill_that_names_the_section_in_a_sentence_and_the_check_repairs_it():
-    adapted = skill_copies.adapt(SENTENCE_SKILL, "win32")
-    broken = _install_with_real_installer(SENTENCE_SKILL, adapted)
+    # El comando compara con la adaptación del sistema en el que corre: la skill se instala con esa misma.
+    adapted = skill_copies.adapt(SENTENCE_SKILL, sys.platform)
+    broken = _install_with_real_installer(SENTENCE_SKILL, adapted, sys.platform)
     assert len(broken) > len(adapted), "el instalador real ya no repite el texto: K1 se puede cerrar"
-    comparison = skill_copies.compare("feedback-doom", SENTENCE_SKILL, broken, "win32")
+    comparison = skill_copies.compare("feedback-doom", SENTENCE_SKILL, broken, sys.platform)
     assert comparison.outcome == skill_copies.DUPLICATED_TAIL, comparison
     assert comparison.repaired_text == adapted, "la reparación deja la skill igual a la copia del instalador"
     with tempfile.TemporaryDirectory() as root:
@@ -152,10 +163,20 @@ def test_the_real_installer_duplicates_a_skill_that_names_the_section_in_a_sente
 
 
 def test_a_skill_with_its_rules_section_survives_the_real_installer_with_the_pointer():
-    previous = skill_copies.adapt(SECTION_SKILL, "win32") + POINTER + "\n"
-    updated = _install_with_real_installer(SECTION_SKILL, previous)
-    assert POINTER in updated
-    assert skill_copies.compare("editar-reels", SECTION_SKILL, updated, "win32").outcome == skill_copies.SAME
+    for platform in ("win32", "linux", "darwin"):
+        previous = skill_copies.adapt(SECTION_SKILL, platform) + POINTER + "\n"
+        updated = _install_with_real_installer(SECTION_SKILL, previous, platform)
+        assert POINTER in updated, platform
+        assert skill_copies.compare("editar-reels", SECTION_SKILL, updated, platform).outcome == skill_copies.SAME, platform
+
+
+def test_the_duplicated_tail_is_detected_with_every_system_adaptation():
+    # Codex en el PR 1: en Mac o Linux, una skill adaptada a Windows salía «distinta» y no se reparaba.
+    for platform in ("win32", "linux", "darwin"):
+        adapted = skill_copies.adapt(SENTENCE_SKILL, platform)
+        broken = _install_with_real_installer(SENTENCE_SKILL, adapted, platform)
+        comparison = skill_copies.compare("feedback-doom", SENTENCE_SKILL, broken, platform)
+        assert comparison.outcome == skill_copies.DUPLICATED_TAIL and comparison.repaired_text == adapted, platform
 
 
 def test_the_adaptation_matches_what_the_real_installer_writes_on_windows():
