@@ -33,7 +33,7 @@ from typography import (GROTESK_ON_LIGHT, draw_text_with_emoji, load_font, rende
                         text_length_with_emoji, wrap_text_with_emoji)
 from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, ProfileFlowTimes,  # noqa: E402
                          format_count, load_instagram_profile, make_document, make_follow_button, make_hand_pointer)
-from video_io import FFMPEG  # noqa: E402
+from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -461,13 +461,54 @@ else:
 """
 
 
-def _synthetic_raw_video(path, seconds):
-    """Un crudo vertical de prueba (cuadros que cambian y un tono de fondo), hecho con el ffmpeg del kit."""
+def _synthetic_raw_video(path, seconds, faststart=False):
+    """Un crudo vertical de prueba (cuadros que cambian y un tono de fondo), hecho con el ffmpeg del kit.
+
+    faststart pone el índice del mp4 al principio: así un archivo cortado a la mitad se puede decodificar a medias."""
     width, height = CANVAS_SIZE
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={width}x{height}:d={seconds}:r={FRAMES_PER_SECOND}",
                     "-f", "lavfi", "-i", f"sine=frequency={RAW_TONE_HZ}:duration={seconds}", "-map", "0:v", "-map", "1:a",
-                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", str(seconds), path],
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", str(seconds)]
+                   + (["-movflags", "+faststart"] if faststart else []) + [path],
                    check=True, capture_output=True)
+
+
+SMALL_FRAME_SIZE = (108, 192)
+SHORT_VIDEO_SECONDS = 1.0
+
+
+def test_frame_reader_fails_instead_of_freezing_when_the_video_ends_early():
+    """Pedirle más cuadros de los que tiene el video era repetir el último sin avisar (el reel quedaba congelado)."""
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "corto.mp4")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        real_frames = int(SHORT_VIDEO_SECONDS * FRAMES_PER_SECOND)
+        reader = FrameReader(video, SMALL_FRAME_SIZE, FRAMES_PER_SECOND)
+        frames = [reader.read().copy() for _ in range(real_frames + TRAILING_REPEAT_LIMIT)]
+        assert not np.array_equal(frames[0], frames[real_frames - 1]), "los cuadros reales cambian"
+        assert np.array_equal(frames[-1], frames[real_frames - 1]), "el redondeo del final repite el último"
+        assert _raises(VideoReadError, reader.read), "un cuadro más ya es un video cortado: tiene que fallar"
+        reader.close()
+
+
+def test_frame_reader_fails_with_a_video_cut_in_half():
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "entero.mp4")
+        _synthetic_raw_video(video, 2 * SHORT_VIDEO_SECONDS, faststart=True)
+        broken = os.path.join(folder, "roto.mp4")
+        with open(video, "rb") as whole, open(broken, "wb") as half:
+            data = whole.read()
+            half.write(data[:len(data) // 2])
+        reader = FrameReader(broken, SMALL_FRAME_SIZE, FRAMES_PER_SECOND)
+        requested = int(2 * SHORT_VIDEO_SECONDS * FRAMES_PER_SECOND)
+
+        def read_everything():
+            try:
+                for _ in range(requested):
+                    reader.read()
+            finally:
+                reader.close()
+        assert _raises(VideoReadError, read_everything), "el video cortado a la mitad tiene que fallar, no congelarse"
 
 
 def _wrote_something(path):

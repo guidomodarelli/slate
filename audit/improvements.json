@@ -519,9 +519,16 @@
       "title": "El lector de cuadros congela el video sin avisar",
       "area": "kinetic_engine",
       "impact": "low",
-      "status": "pending",
+      "status": "done",
       "source": "Auditoría, hallazgo 15",
-      "evidence": "Con un mp4 cortado a la mitad devuelve los últimos cuadros repetidos sin error."
+      "evidence": "Con un mp4 cortado a la mitad devuelve los últimos cuadros repetidos sin error.",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "styles/kinetic/tests/test_kinetic_style.py: con un video de 1 s (25 cuadros), los 2 cuadros de redondeo del final se completan repitiendo el último y el siguiente falla con VideoReadError; con el mp4 (índice al principio) cortado a la mitad, leer los 50 cuadros falla en vez de devolver los últimos 26 congelados. close() también falla si ffmpeg terminó con error después de llegar al final. Con los videos reales no cambia nada: EXEN6302_corte_v3.mp4 da sus 932 cuadros sin repetir, EXEN6302_corte.mp4 repite 1 y el crudo 0.",
+      "files": [
+        "styles/kinetic/video_io.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     },
     {
       "id": "M6",
