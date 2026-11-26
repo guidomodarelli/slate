@@ -12,7 +12,7 @@ import cutting_paths  # noqa: F401
 from cli_common import SpanishParser, UsageError, add_standard_options, use_utf8_output  # noqa: E402
 from cli_support import display_path, decimal, fail, make_reporter  # noqa: E402
 from checks import probe_video  # noqa: E402
-from cut_manifest import ManifestError, attach_to_reel  # noqa: E402
+from cut_manifest import ManifestError, attach_to_reel, same_file  # noqa: E402
 from cut_settings import EXIT_FAILED, EXIT_OK, EXIT_USAGE, TOOL_VERSION  # noqa: E402
 
 use_utf8_output()
@@ -69,6 +69,8 @@ def main(arguments=None):
             raise UsageError("falta --corte (el video cortado que usó el reel); tampoco hay un <reel>.config.json con «input»")
         if not os.path.isfile(cut):
             raise UsageError(f"no encuentro el video cortado «{cut}»")
+        if same_file(options.reel, cut):
+            raise UsageError("el reel y el corte son el mismo archivo: la lista del reel pisaría la del corte")
         reel_seconds, cut_seconds = probe_video(options.reel)["duration"], probe_video(cut)["duration"]
         if abs(reel_seconds - cut_seconds) > MAX_DURATION_DIFFERENCE_SECONDS:
             return fail(reporter, json_mode, document, "duracion",

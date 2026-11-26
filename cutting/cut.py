@@ -22,7 +22,8 @@ from voice_analysis import analyze, load_mono  # noqa: E402
 from transcriber import voice_masks_from_analysis  # noqa: E402
 from cut_settings import (AGENT_OVERRIDE_VARIABLE, DURATION_TOLERANCE_SECONDS, EXIT_CANCELLED, EXIT_FAILED,  # noqa: E402
                           EXIT_OK, EXIT_USAGE, TOOL_NAME, TOOL_VERSION)
-from cut_manifest import build_manifest, default_base, output_paths, write_json_atomically, write_text_atomically  # noqa: E402
+from cut_manifest import (build_manifest, default_base, output_paths, same_file, write_json_atomically,  # noqa: E402
+                          write_text_atomically)
 from cut_points import PlacementError, check_with_verifier, ignore_clicks, join_adjacent, place_segments  # noqa: E402
 from cut_render import RenderError, render_cut  # noqa: E402
 from cut_words import TranscriptionError, load_precise_words, plain_text, remap_words, to_json_items  # noqa: E402
@@ -191,6 +192,12 @@ def resolve_paths(options):
         raise UsageError("la salida es la carpeta del crudo, y los crudos no se tocan: pasá --salida "
                          "\"3 Editados/<proyecto>\"")
     outputs = output_paths(folder, options.nombre or default_base(options.crudo))
+    inputs = {"el crudo": options.crudo, "la transcripción del crudo": raw_words}
+    for label, source in inputs.items():
+        clash = next((path for path in outputs.values() if same_file(path, source)), None)
+        if clash:
+            raise UsageError(f"la salida «{os.path.basename(clash)}» sería {label}: con ese --nombre el corte pisaría su "
+                             "entrada (ni con --force). Elegí otro, por ejemplo <crudo>_cut")
     existing = [path for path in outputs.values() if os.path.exists(path)]
     if existing and not options.force and not options.plan:
         raise UsageError("ya existe " + ", ".join(f"«{os.path.basename(path)}»" for path in existing) +

@@ -42,6 +42,13 @@ def output_paths(folder, base):
             "txt": stem + TEXT_EXTENSION}
 
 
+def same_file(first, second):
+    """¿Las dos rutas son el mismo archivo (aunque se escriban distinto, o en Windows con otras mayúsculas)?"""
+    if os.path.exists(first) and os.path.exists(second):
+        return os.path.samefile(first, second)
+    return os.path.normcase(os.path.realpath(first)) == os.path.normcase(os.path.realpath(second))
+
+
 def default_base(raw_path):
     return os.path.splitext(os.path.basename(raw_path))[0] + CUT_SUFFIX
 

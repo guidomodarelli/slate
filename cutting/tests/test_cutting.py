@@ -317,6 +317,33 @@ def test_paths_in_the_list_are_relative_with_forward_slashes():
     assert rebased == {"fuente": "../../../2 Crudos/clip.MP4", "transcripcion_fuente": "../clip.words.json"}
 
 
+# ── Lo que marcó la revisión del PR #5 ─────────────────────────────────────────
+
+def test_a_name_that_would_overwrite_the_raw_transcription_is_refused_even_with_force():
+    with tempfile.TemporaryDirectory() as folder:
+        raw, project, words_path = _synthetic_project(folder)
+        with open(words_path, "rb") as words_file:
+            before = words_file.read()
+        result = _run(PROGRAM, raw, "--salida", project, "--nombre", "PRUEBA", "--force", "--tramo", "Hola, soy [2]", "IA.")
+        with open(words_path, "rb") as words_file:
+            after = words_file.read()
+        written = sorted(os.listdir(project))
+    assert result.returncode == 2 and "pisaría su entrada" in result.stderr, result.stderr
+    assert after == before and written == ["PRUEBA.words.json"], written
+
+
+def test_attaching_a_cut_to_itself_is_refused():
+    with tempfile.TemporaryDirectory() as folder:
+        raw, project, _ = _synthetic_project(folder)
+        video = json.loads(_run(PROGRAM, raw, "--salida", project, "--tramo", "Hola, soy [2]", "IA.", "--json").stdout)["salidas"]["video"]
+        with open(video[:-len(".mp4")] + ".cuts.json", "rb") as list_file:
+            before = list_file.read()
+        result = _run(ATTACH_PROGRAM, video, "--corte", video)
+        with open(video[:-len(".mp4")] + ".cuts.json", "rb") as list_file:
+            after = list_file.read()
+    assert result.returncode == 2 and "el mismo archivo" in result.stderr and after == before, result.stderr
+
+
 # ── Los comandos, de punta a punta ──────────────────────────────────────────────
 
 def test_without_tramos_under_an_agent_it_exits_2_and_names_everything_missing():
