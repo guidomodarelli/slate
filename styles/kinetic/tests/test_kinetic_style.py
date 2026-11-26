@@ -738,6 +738,85 @@ def test_the_example_plan_resolves_against_its_versioned_transcript_and_draws_ev
         assert frame.shape == (CANVAS_SIZE[1], CANVAS_SIZE[0], 3), type(scene).__name__
 
 
+LAYOUT_TOLERANCE_PX = 16
+
+
+def test_the_render_writes_where_each_text_graphic_and_the_face_went():
+    """V3: al lado del reel queda <reel>.layout.json con la caja de tinta de cada elemento en cada cuadro donde se ve,
+    para que el verificador controle zonas, encimados y la cara."""
+    import render
+    from scenes import TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        video = os.path.join(folder, "crudo.mp4")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+        word_block = WordBlock(build_stack([[WordSpec("hola", 0.0)]], size=120), anchor=(100, 300), end=0.9)
+        stopwatch = StopwatchSpin(0.2, 0.8, center=(800, 600), pixel_size=6)
+        plan = render.ReelPlan(video_path=video, output_path=os.path.join(folder, "reel.mp4"),
+                               scenes=[TalkingScene(0.0, SHORT_VIDEO_SECONDS, timeline)], text_blocks=[word_block, stopwatch],
+                               framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT), defocus_intro=False)
+        render.render(plan)
+        with open(os.path.join(folder, "reel.layout.json"), encoding="utf-8") as layout_file:
+            layout = json.load(layout_file)
+        frame_count, eye_track = render._prepare(plan)
+        frame = int(0.5 * FRAMES_PER_SECOND)
+        context = next(context for index, context in render._frames(plan, frame + 1, eye_track) if index == frame)
+        with_text = render._compose(plan, context).astype(np.int16)
+        plan.text_blocks = [stopwatch]
+        without_text = render._compose(plan, context).astype(np.int16)
+    assert layout["schema"] == "slate.reel_layout/1" and layout["size"] == list(CANVAS_SIZE)
+    assert layout["fps"] == FRAMES_PER_SECOND and layout["frame_count"] == frame_count
+    elements = {element["id"]: element for element in layout["elements"]}
+    text, graphic, face = elements["text-0001-01"], elements["stopwatch-spin-0002"], elements["face"]
+    assert (text["kind"], text["label"]) == ("text", "hola"), "cada palabra tiene su caja (text-<bloque>-<palabra>)"
+    assert graphic["kind"] == "graphic" and graphic["scene"] == "cronometro" and face["kind"] == "face"
+    text_frames = [box[0] for box in text["boxes"]]
+    graphic_frames = [box[0] for box in graphic["boxes"]]
+    assert min(graphic_frames) >= int(0.2 * FRAMES_PER_SECOND) and max(graphic_frames) < int(0.8 * FRAMES_PER_SECOND) + 1
+    assert max(text_frames) <= int((0.9 + BLOCK_EXIT_SECONDS) * FRAMES_PER_SECOND) + 1
+    assert len(face["boxes"]) == frame_count, "la cara está en todos los cuadros de una escena a cámara"
+    rows, columns = np.nonzero(np.abs(with_text - without_text).max(axis=2) > 60)
+    drawn = (columns.min(), rows.min(), columns.max() + 1, rows.max() + 1)
+    recorded = next(box[1:] for box in text["boxes"] if box[0] == frame)
+    assert all(abs(a - b) <= LAYOUT_TOLERANCE_PX for a, b in zip(drawn, recorded)), (drawn, recorded)
+
+
+def test_drawing_in_several_processes_gives_the_same_reel_and_layout_as_in_one():
+    """M3: el render reparte los cuadros entre procesos; el video y el layout tienen que salir iguales que en uno solo."""
+    import render
+    from scenes import TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        video = os.path.join(folder, "crudo.mp4")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        outputs = {}
+        for workers in ("1", "3"):
+            timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+            plan = render.ReelPlan(video_path=video, output_path=os.path.join(folder, f"reel_{workers}.mp4"),
+                                   scenes=[TalkingScene(0.0, SHORT_VIDEO_SECONDS, timeline)],
+                                   text_blocks=[WordBlock(build_stack([[WordSpec("hola", 0.0), WordSpec("vos", 0.3)]],
+                                                                      size=120), anchor=(100, 300), end=0.9),
+                                                StopwatchSpin(0.2, 0.8, center=(700, 600), pixel_size=6)],
+                                   framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                                   defocus_intro=False)
+            previous = os.environ.get(render.RENDER_WORKERS_VARIABLE)
+            os.environ[render.RENDER_WORKERS_VARIABLE] = workers
+            try:
+                render.render(plan)
+            finally:
+                if previous is None:
+                    os.environ.pop(render.RENDER_WORKERS_VARIABLE, None)
+                else:
+                    os.environ[render.RENDER_WORKERS_VARIABLE] = previous
+            reader = FrameReader(plan.output_path, SMALL_FRAME_SIZE, FRAMES_PER_SECOND)
+            frames = [reader.read().copy() for _ in range(int(SHORT_VIDEO_SECONDS * FRAMES_PER_SECOND))]
+            reader.close()
+            with open(os.path.splitext(plan.output_path)[0] + ".layout.json", encoding="utf-8") as layout_file:
+                outputs[workers] = (frames, json.load(layout_file))
+    (one_frames, one_layout), (many_frames, many_layout) = outputs["1"], outputs["3"]
+    assert all(np.array_equal(first, second) for first, second in zip(one_frames, many_frames)), "los cuadros cambian"
+    assert one_layout == many_layout, "el layout cambia según cuántos procesos dibujan"
+
+
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():
     import render
     with tempfile.TemporaryDirectory() as folder:

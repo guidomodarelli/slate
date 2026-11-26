@@ -23,6 +23,7 @@ from typography import load_font
 from ui_elements import make_document
 
 FRAME_SECONDS = 1 / FRAMES_PER_SECOND
+FRAME_TIME_EPSILON = 1e-6
 CARD_ENTRANCE_SECONDS = 0.32
 PILL_ENTRANCE_SECONDS = 0.18
 PATH_WIDTH_PX = 10
@@ -35,6 +36,11 @@ DOCUMENT_FALL_SECONDS = 0.34
 DOCUMENT_FALL_DISTANCE_PX = 1000
 FOLDER_BOUNCE_SECONDS = 0.16
 FOLDER_BOUNCE_AMOUNT = 0.04
+# Caja aproximada de la cara para el layout, en distancias entre los ojos: media cara a cada lado, la frente arriba y
+# el mentón abajo (medido a ojo en EXEN6302; alcanza para saber si un texto le pasa por encima).
+FACE_HALF_WIDTH_EYE_SPANS = 1.1
+FACE_ABOVE_EYES_EYE_SPANS = 0.9
+FACE_BELOW_EYES_EYE_SPANS = 1.6
 
 
 @dataclass
@@ -73,6 +79,18 @@ class Scene:
     def subject_mask(self, context):
         return None
 
+    def face_box(self, context):
+        """Dónde queda la cara en el cuadro (x0, y0, x1, y1), o None si en esta escena no se ve a cámara."""
+        return None
+
+
+def _face_box_around(eye_x, eye_y, source_to_canvas):
+    """Caja aproximada de la cara (de la frente al mentón) alrededor del centro de los ojos, con la escala del crudo
+    al cuadro. Las proporciones salen de la distancia entre los ojos (EYE_SPAN_SOURCE_PX)."""
+    span = EYE_SPAN_SOURCE_PX * source_to_canvas
+    return (eye_x - FACE_HALF_WIDTH_EYE_SPANS * span, eye_y - FACE_ABOVE_EYES_EYE_SPANS * span,
+            eye_x + FACE_HALF_WIDTH_EYE_SPANS * span, eye_y + FACE_BELOW_EYES_EYE_SPANS * span)
+
 
 class TalkingScene(Scene):
     """Vos hablando, con cortes entre «ángulos» (zoom, posición y giro) y un zoom con desenfoque en cada corte."""
@@ -99,6 +117,10 @@ class TalkingScene(Scene):
         framing, zoom, _, _ = self.timeline.at(context.time)
         return apply_framing(context.source_mask(), framing, zoom, source_scale=context.source_mask_scale())
 
+    def face_box(self, context):
+        framing, zoom, _, _ = self.timeline.at(context.time)
+        return _face_box_around(*map_point(framing, zoom, context.eye_center), zoom)
+
 
 class IntroWindowScene(Scene):
     """Presentación: el video en una ventana con barras negras, un círculo oscuro detrás de la cabeza y
@@ -117,9 +139,26 @@ class IntroWindowScene(Scene):
         self.drift_from, self.drift_to = drift_from, drift_to
         self.backdrop_radius = backdrop_radius
 
+    def _zoom(self, time):
+        return self.base_zoom + self.framing.push_per_second * (time - self.start)
+
+    def _band_placement(self, time):
+        """(escala de la franja, izquierda, arriba): dónde queda la ventana en el cuadro en ese momento."""
+        scale = lerp(self.scale_from, self.scale_to, ease_out_cubic(self.progress(time)))
+        width, height = int(CANVAS_WIDTH * scale), int(self.band_height * scale)
+        left = (CANVAS_WIDTH - width) // 2
+        top = int((CANVAS_HEIGHT - height) // 2 + lerp(self.drift_from, self.drift_to, self.progress(time)))
+        return scale, left, top
+
+    def face_box(self, context):
+        zoom = self._zoom(context.time)
+        eye_x, eye_y = map_point(self.framing, zoom, context.eye_center)
+        scale, left, top = self._band_placement(context.time)
+        return _face_box_around(left + eye_x * scale, top + (eye_y - self.band_top) * scale, zoom * scale)
+
     def render(self, context):
         time = context.time
-        zoom = self.base_zoom + self.framing.push_per_second * (time - self.start)
+        zoom = self._zoom(time)
         content = apply_framing(context.display, self.framing, zoom)
         subject = apply_framing(context.source_mask(), self.framing, zoom, source_scale=context.source_mask_scale())
         eye_x, eye_y = map_point(self.framing, zoom, context.eye_center)
@@ -130,12 +169,9 @@ class IntroWindowScene(Scene):
         backdrop = ImageChops.multiply(circle.filter(ImageFilter.GaussianBlur(4)), ImageChops.invert(subject))
         content = Image.composite(ImageEnhance.Brightness(content).enhance(0.45), content, backdrop)
         band = content.crop((0, self.band_top, CANVAS_WIDTH, self.band_top + self.band_height))
-        eased = ease_out_cubic(self.progress(time))
-        scale = lerp(self.scale_from, self.scale_to, eased)
+        scale, left, top = self._band_placement(time)
         band = band.resize((int(CANVAS_WIDTH * scale), int(self.band_height * scale)), Image.Resampling.BILINEAR)
         canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 255))
-        left = (CANVAS_WIDTH - band.width) // 2
-        top = int((CANVAS_HEIGHT - band.height) // 2 + lerp(self.drift_from, self.drift_to, self.progress(time)))
         canvas.paste(band, (left, top))
         eye_on_canvas = (left + eye_x * scale, top + (eye_y - self.band_top) * scale)
         draw_eye_boxes(canvas, eye_on_canvas, EYE_SPAN_SOURCE_PX * zoom * scale, -3 - self.framing.rotation_deg,
@@ -176,11 +212,24 @@ class PhoneScene(Scene):
         middle = clamp01((elapsed - self.entrance_seconds) / max(1e-6, self.end - self.start - self.entrance_seconds - self.exit_seconds))
         return lerp(self.scale_settled, self.scale_hold, middle), 0.0
 
+    def _screen(self, display, time):
+        """Tu video encuadrado y recortado al tamaño de la pantalla del celular."""
+        zoom = self.base_zoom + self.screen_framing.push_per_second * (time - self.start)
+        framed = apply_framing(display, self.screen_framing, zoom)
+        return crop_center(framed, PHONE_SCREEN_SIZE[0] / PHONE_SCREEN_SIZE[1]).resize(PHONE_SCREEN_SIZE, Image.Resampling.BILINEAR)
+
+    def prime(self, read_display):
+        """Antes de dibujar: lo que la pantalla guarda de un cuadro fijo (la miniatura del reel) se arma acá, con el
+        cuadro de ese momento (read_display(tiempo) → imagen), y no con el primero que toque dibujar."""
+        renderer = self.screen_renderer
+        if renderer is None or not hasattr(renderer, "prime"):
+            return
+        time = math.ceil(renderer.thumbnail_time * FRAMES_PER_SECOND - FRAME_TIME_EPSILON) / FRAMES_PER_SECOND
+        renderer.prime(self._screen(read_display(time), time))
+
     def render(self, context):
         time = context.time
-        zoom = self.base_zoom + self.screen_framing.push_per_second * (time - self.start)
-        framed = apply_framing(context.display, self.screen_framing, zoom)
-        screen = crop_center(framed, PHONE_SCREEN_SIZE[0] / PHONE_SCREEN_SIZE[1]).resize(PHONE_SCREEN_SIZE, Image.Resampling.BILINEAR)
+        screen = self._screen(context.display, time)
         if self.screen_renderer is not None:
             screen = self.screen_renderer.render(context, time, screen)
         screen = screen.convert("RGBA")

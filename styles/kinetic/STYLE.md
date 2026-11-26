@@ -15,6 +15,7 @@
 ## Cómo se aplica
 - Con el motor de esta carpeta y un plan por reel: un `reel_plan.py` en la carpeta del proyecto. El ejemplo completo es `3 Editados/EXEN6302/reel_plan.py`: copialo a la carpeta del proyecto nuevo y cambiá el video, las palabras, los encuadres, las escenas y los textos.
 - `python reel_plan.py cuadros 1.5 8.2` saca cuadros sueltos para revisar el diseño (en `frames_v<VERSION>/`); sin argumentos renderiza el reel (unos 3 minutos para 37 s). Cada corrección sube `VERSION` en el plan: nunca se pisa la versión anterior.
+- El render dibuja los cuadros en varios procesos a la vez (hasta 6; `KINETIC_WORKERS=1` para uno solo) y deja al lado del reel su `<reel>.layout.json`: dónde quedó cada palabra, cada gráfico y la cara en cada cuadro. El verificador lo usa para controlar las zonas de Instagram, los textos encimados y la cara.
 - El render deja al lado del reel su `<reel>.cuts.json` (si el video de entrada tiene el suyo: `<video>.cuts.json`, o `<video>.cortes.json` en proyectos anteriores), con las rutas escritas con «/». Lo usa el verificador. Si el video de entrada no tiene lista, el reel sale sin ella y el hook bloquea la subida: guardala antes de renderizar.
 - Pruebas del motor: `python styles/kinetic/tests/test_kinetic_style.py`.
 - La primera prueba de este estilo, más simple (frases apiladas sin escenas ni transiciones), es `3 Editados/EXEN6302/estilo_referencia.py`.

@@ -520,10 +520,19 @@
       "title": "Render completo más rápido",
       "area": "kinetic_engine",
       "impact": "low",
-      "status": "in_progress",
+      "status": "done",
       "source": "Auditoría, hallazgo 13",
       "evidence": "≈32–35 s menos de 185 s con los arreglos medidos uno por uno (auditoría, sobre el plan v5). Aplicados al motor con el plan v7, el dibujo de cada cuadro baja apenas de 164 a 161 ms (mejor de 3 rondas, 1 de cada 10 cuadros): en la v7 lo que más cuesta es la transformación afín del cuadro entero (10,6 de 26,5 s del perfil).",
-      "next_step": "Repartir el dibujo de los cuadros entre varios procesos (cada cuadro no depende del anterior): encuadrar el cuadro entero es el 40 % del tiempo y no se puede sacar."
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "El reel v7 completo con la compu cargada por otras sesiones: 209,6–254,6 s en un solo proceso y 95,7–110,3 s repartido en 6 procesos (render en paralelo); los cinco arreglos de la auditoría solos bajaban el dibujo de cada cuadro de 164 a 161 ms. Los 932 cuadros salen iguales en paralelo y en un solo proceso (la palabra achicada y la miniatura del perfil ya no dependen del orden); styles/kinetic: video y layout iguales con 1 y con 3 procesos.",
+      "files": [
+        "styles/kinetic/render.py",
+        "styles/kinetic/text_layers.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/ui_elements.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     },
     {
       "id": "M4",
@@ -841,6 +850,27 @@
         "Q1"
       ],
       "next_step": "Guido escucha el A/B (EXEN6302 12–27 s e IMG_4554 28–52 s, A tal cual y B con las respiraciones bajadas, a -14 LUFS; se rearma con cutting/voice_ab.py --variantes tal_cual,respiraciones)."
+    },
+    {
+      "id": "M9",
+      "title": "El motor escribe <reel>.layout.json: dónde quedó cada texto, cada gráfico y la cara en cada cuadro",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "V3, lado del motor (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": null,
+      "evidence": "El motor sabía la caja de cada texto en cada cuadro y no la guardaba: el verificador no tenía cómo controlar zonas de Instagram, textos encimados ni la cara (V3).",
+      "verified_by": "styles/kinetic/tests: un render de prueba deja reel.layout.json con el contrato slate.reel_layout/1 (size, fps, frame_count y una caja por cuadro donde se ve cada elemento); la caja del texto coincide con lo que de verdad cambia en el cuadro al dibujarlo (±16 px), el cronómetro solo figura en sus cuadros y la cara en todos los de la escena a cámara. Con el plan v7, el layout (1 de cada 5 cuadros) muestra que 33 de sus 38 textos y gráficos tocan una zona de Instagram o el aire del borde: 21 la de abajo, 13 el borde, 9 la barra de arriba y 8 la columna de íconos.",
+      "files": [
+        "styles/kinetic/layout_record.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/motion.py",
+        "styles/kinetic/overlays.py",
+        "styles/kinetic/text_layers.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     }
   ],
   "renamed_paths": [

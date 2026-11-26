@@ -4,6 +4,8 @@ import math
 import numpy as np
 from PIL import Image, ImageFilter
 
+from layout_record import note_paste
+
 MIN_DIRECTIONAL_BLUR_PX = 1.5
 MIN_GAUSSIAN_BLUR_PX = 0.4
 ALPHA_EPSILON = 1e-4
@@ -90,8 +92,10 @@ def multiply_alpha(image, opacity):
 
 
 def paste_rgba(canvas, image, left, top):
-    """alpha_composite que acepta posiciones negativas o fuera del lienzo (recorta lo que no entra)."""
+    """alpha_composite que acepta posiciones negativas o fuera del lienzo (recorta lo que no entra). Si el render
+    está registrando el layout, avisa dónde quedó la tinta (sin recortar)."""
     left, top = int(round(left)), int(round(top))
+    note_paste(canvas, image, left, top)
     crop_left, crop_top = max(0, -left), max(0, -top)
     right = min(image.width, canvas.width - left)
     bottom = min(image.height, canvas.height - top)

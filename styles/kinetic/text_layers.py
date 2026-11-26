@@ -7,6 +7,7 @@ from PIL import Image
 from constants import (BLOCK_EXIT_SECONDS, ENTRANCE_BLUR_PX, ENTRANCE_DISTANCE_PX, EXIT_BLUR_RADIUS_PX, EXIT_DROP_PX,
                        FADE_BLUR_RADIUS_PX, RECEDE_SECONDS, SLAM_BLUR_RADIUS_PX, SLAM_START_SCALE,
                        STACK_LINE_ADVANCE_EM, TITLE_LINE_GAP_EM, WHITE, WORD_ENTRANCE_SECONDS, WORD_SPACE_EM)
+from layout_record import word_part
 from motion import (clamp01, directional_blur, ease_in_cubic, ease_in_out_cubic, ease_out_back, ease_out_cubic,
                     gaussian_blur_rgba, lerp, multiply_alpha, paste_rgba)
 from typography import (GROTESK, GROTESK_ON_LIGHT, HEAVY, HEAVY_ON_LIGHT, SERIF, SERIF_ON_LIGHT, fit_size, ink_extent,
@@ -55,6 +56,7 @@ class PlacedWord:
     entrance: str
     width: float = 0.0
     behind_subject: bool = False
+    text: str = ""
 
 
 @dataclass
@@ -102,6 +104,10 @@ class WordBlock:
     def has_words_behind(self):
         return any(word.behind_subject for word in self.words)
 
+    def layout_label(self):
+        """Lo que dice el bloque, para el layout del reel (y para los avisos de la zona segura)."""
+        return " ".join(word.text for word in self.words if word.text) or "texto"
+
     def is_visible(self, time):
         exit_seconds = 0 if self.exit_style == "cut" else BLOCK_EXIT_SECONDS
         return self.start - EARLY_VISIBILITY_SECONDS <= time < self.end + exit_seconds
@@ -118,9 +124,12 @@ class WordBlock:
         return lerp(anchor_x, target_x, eased), lerp(anchor_y, target_y, eased), lerp(1.0, self.recede.scale, eased), blur
 
     def _scaled(self, word_index, image, scale):
+        """La palabra achicada, con la escala redondeada a centésimos: así la imagen es la misma venga del cuadro que
+        venga (antes se guardaba la del primer cuadro que pasaba por ahí y el resultado dependía del orden)."""
         if abs(scale - 1) < 0.01:
             return image
-        key = (word_index, round(scale, 2))
+        scale = round(scale, 2)
+        key = (word_index, scale)
         if key not in self._scaled_cache:
             size = (max(1, int(image.width * scale)), max(1, int(image.height * scale)))
             self._scaled_cache[key] = image.resize(size, Image.Resampling.BICUBIC)
@@ -143,7 +152,9 @@ class WordBlock:
                 continue
             if (layer == BEHIND_LAYER and not word.behind_subject) or (layer == FRONT_LAYER and word.behind_subject):
                 continue
-            self._draw_word(canvas, word_index, word, time, anchor_x, anchor_y, block_scale, exit_progress, recede_blur)
+            with word_part(word_index + 1, word.text or "palabra"):
+                self._draw_word(canvas, word_index, word, time, anchor_x, anchor_y, block_scale, exit_progress,
+                                recede_blur)
 
     def _draw_word(self, canvas, word_index, word, time, anchor_x, anchor_y, block_scale, exit_progress, recede_blur):
         image = self._scaled(word_index, word.image, block_scale)
@@ -207,10 +218,10 @@ def _rotate_point(x, y, tilt_deg):
     return x * math.cos(radians) + y * math.sin(radians), -x * math.sin(radians) + y * math.cos(radians)
 
 
-def _place(sprite, center_x, center_y, start, entrance, tilt_deg, behind_subject=False):
+def _place(sprite, center_x, center_y, start, entrance, tilt_deg, behind_subject=False, text=""):
     image = sprite.image if abs(tilt_deg) < 0.05 else sprite.image.rotate(tilt_deg, Image.Resampling.BICUBIC, expand=True)
     rotated_x, rotated_y = _rotate_point(center_x, center_y, tilt_deg)
-    return PlacedWord(image, rotated_x, rotated_y, start, entrance, sprite.width, behind_subject)
+    return PlacedWord(image, rotated_x, rotated_y, start, entrance, sprite.width, behind_subject, text)
 
 
 def _word_centers_x(sprites, space, align):
@@ -240,7 +251,8 @@ def build_stack(lines, size, align="left", tilt_deg=0.0, entrances=DEFAULT_STACK
         line_height = max(sprite.height for sprite in sprites)
         for word, sprite, center_x in zip(line, sprites, _word_centers_x(sprites, WORD_SPACE_EM * line_size, align)):
             center_y = y_cursor + line_height - sprite.height / 2
-            placed.append(_place(sprite, center_x, center_y, word.start, entrances[entrance_index % len(entrances)], tilt_deg))
+            placed.append(_place(sprite, center_x, center_y, word.start, entrances[entrance_index % len(entrances)], tilt_deg,
+                                 text=word.text))
             entrance_index += 1
         y_cursor += line_size * line_advance_em
     return placed
@@ -275,7 +287,7 @@ def build_title(lines, max_width, heavy_max_size=190, serif_size=74, grotesk_siz
         sprites = [_sprite(word, style, size) for word in line.words]
         for word, sprite, center_x in zip(line.words, sprites, _word_centers_x(sprites, WORD_SPACE_EM * size, "center")):
             placed.append(_place(sprite, center_x, box_top + sprite.height / 2, word.start, TITLE_ENTRANCES[line.kind],
-                                 tilt_deg, line.behind_subject))
+                                 tilt_deg, line.behind_subject, word.text))
         previous_ink_bottom = box_top + ink_bottom
         previous_size = size
     return placed
@@ -287,6 +299,6 @@ def build_karaoke(words, anchor, size, end, style=GROTESK, entrance="pop"):
     for index, word in enumerate(words):
         word_end = words[index + 1].start if index + 1 < len(words) else end
         sprite = _sprite(word, style, size)
-        placed = [PlacedWord(sprite.image, 0.0, 0.0, word.start, entrance, sprite.width)]
+        placed = [PlacedWord(sprite.image, 0.0, 0.0, word.start, entrance, sprite.width, text=word.text)]
         blocks.append(WordBlock(placed, anchor, word_end, exit_style="cut", entrance_seconds=0.10))
     return blocks

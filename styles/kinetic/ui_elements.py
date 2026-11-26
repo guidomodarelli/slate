@@ -494,6 +494,17 @@ class ProfileFlowScreen:
             self._photo = source.resize((PROFILE_PHOTO_SIZE, PROFILE_PHOTO_SIZE), Image.Resampling.LANCZOS)
         return self._photo
 
+    @property
+    def thumbnail_time(self):
+        """Desde cuándo se ve la grilla del perfil: de ese momento sale la miniatura del reel (ver prime)."""
+        return self.times.profile_in
+
+    def prime(self, reel_frame):
+        """Arma la miniatura del reel con la pantalla de thumbnail_time, antes de dibujar: así no depende de qué cuadro
+        se dibuja primero (en el render en paralelo cada proceso empieza por otro)."""
+        self._thumbnail = None
+        self._reel_thumbnail(reel_frame)
+
     def _reel_thumbnail(self, reel_frame):
         """Miniatura del reel en la grilla: un cuadro de tu video con el texto de tapa."""
         if self._thumbnail is None:
