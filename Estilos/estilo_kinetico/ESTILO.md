@@ -1,0 +1,42 @@
+# Kinético (copia de zache.fs)
+
+**En una línea:** textos grandes apilados que entran con movimiento, la palabra clave en amarillo con brillo, clima oscuro y escenas gráficas.
+**Para:** reels verticales 1080×1920 a cámara.
+**Referencia:** https://www.instagram.com/p/DehkOI3qX6d/ (zache.fs)
+
+## Cómo se ve
+- **Tipografías:** grotesca negrita apretada (Arial Bold) para lo que se dice, serif fina (Times) para los conectores y mayúscula pesada (Arial Black) amarilla o roja para la palabra fuerte, a veces detrás de la cabeza.
+- **Textos:** frases de 2 a 4 palabras apiladas, grandes, alternando de lado a la altura del pecho, en vez de subtítulos chicos palabra por palabra. Las palabras entran deslizándose con desenfoque de movimiento y un leve giro; lo anterior se achica.
+- **Transiciones:** destello amarillo-naranja con pinceladas en los cortes, zoom con desenfoque entre «ángulos» del mismo plano y pixelado.
+- **Escenas gráficas:** ventana con recuadros que siguen los ojos al presentarse, celular (con un recorrido de perfil y reel: `ProfileFlowScreen`), tarjetas con etiquetas sobre un mapa con línea roja, pantalla oscura «analizando» con texto que corre (`AnalysisScene`), carpeta a la que le caen documentos, «level up» con barra de experiencia (`LevelUpBurst`) y botón «Seguir» con manito (`FollowTap`).
+- **Gráficos en pixel art** (`overlays.py`, `pixel_robot.py`, `pixel_assets.py`): robotito que saluda (`RobotWave`), enseña con un puntero (`RobotTeach`) o cruza corriendo (`RobotRun`), cronómetro (`StopwatchSpin`), «level up» por bloques y manito pixel. Los PNG para reusar están en `Assets/` (catálogo en `Assets/LEEME.md`).
+- **Color y sonido:** imagen más oscura con viñeta y grano suave; efectos suaves (whoosh, golpe grave, click) y volumen normalizado a −14 LUFS.
+
+## Cómo se aplica
+- Con el motor de esta carpeta y un plan por reel: un `reel_plan.py` en la carpeta del proyecto. El ejemplo completo es `3 Editados/EXEN6302/reel_plan.py`: copialo a la carpeta del proyecto nuevo y cambiá el video, las palabras, los encuadres, las escenas y los textos.
+- `python reel_plan.py cuadros 1.5 8.2` saca cuadros sueltos para revisar el diseño; sin argumentos renderiza el reel (unos 3 minutos para 37 s). Cada corrección sube `VERSION` en el plan: nunca se pisa la versión anterior.
+- El render deja al lado del reel su `.cortes.json` (si el video de entrada tiene el suyo), que usa el verificador. Si el video de entrada no tiene `<video>.cortes.json`, el reel sale sin lista y el hook bloquea la subida: guardala antes de renderizar.
+- Pruebas del motor: `python Estilos/estilo_kinetico/tests/test_estilo_kinetico.py`.
+- La primera prueba de este estilo, más simple (frases apiladas sin escenas ni transiciones), es `3 Editados/EXEN6302/estilo_referencia.py`.
+
+## Antes de usarlo con otra grabación
+- El motor supone la cara del crudo cerca de (650, 650) (`FACE_SOURCE_POINT` en `constants.py`): con otra grabación, revisá con `cuadros` que los encuadres dejen la cara donde querés.
+- El texto «detrás de la cabeza» funciona con paredes lisas y poco saturadas (gris, blanco). Con una pared de color, mirá los cuadros: si la máscara se come el fondo, poné ese texto adelante.
+- Usa fuentes de Windows (Arial Bold, Arial Black, Times y Segoe UI de `C:/Windows/Fonts`): en Mac o Linux no anda tal cual.
+
+## Reglas del estilo
+(Lo que se aprende del feedback de los videos con este estilo, con la fecha. Si alguna choca con lo de arriba, gana la regla.)
+- 2026-11-25 · Copiar la referencia «al máximo» (v4 de EXEN6302): tipografías, transiciones, escenas gráficas y sonidos de la referencia, con el motor de esta carpeta.
+- 2026-11-25 · Nunca separar palabras con huecos grandes: las líneas van con el espacio normal; si una línea tiene que llenar el ancho, se agranda la letra (en el motor ya no existe la opción de abrir líneas a lo ancho, y una prueba lo controla).
+- 2026-11-26 · **No usar la cara de la persona en elementos gráficos** (papeles, documentos, miniaturas sueltas): en la carpeta caen documentos genéricos (DOC, PDF, XLS) que «se importan», no tarjetas con su cara. Su video va en tarjetas grandes, en el celular o a pantalla completa.
+- 2026-11-26 · **No repetir una escena gráfica en el mismo video:** si ya hubo mapa, la segunda vez va otra cosa y tiene que pasar algo (por ejemplo, la pantalla «analizando» con texto que corre y una línea que escanea).
+- 2026-11-26 · **Cuando dice «esta cuenta» o habla de su perfil:** en el celular se busca su usuario, se entra al perfil, se toca su reel y el video sigue adentro como reel; al final la cámara entra en la pantalla y sigue a pantalla completa. Títulos arriba del celular en negro con resaltador amarillo (sobre fondo claro el amarillo con brillo no se lee).
+- 2026-11-26 · **El «seguime» es un botón azul «Seguir» con su usuario arriba,** que una manito toca y pasa a «Siguiendo»; no una palabra amarilla.
+- 2026-11-26 · **«Siguiente nivel» / subir de nivel:** barra de experiencia que se llena y estalla en «LEVEL UP!» con estrellas, arriba de la cabeza (fuera de la zona donde Instagram pone sus botones).
+- 2026-11-26 · **Los gráficos van en pixel art** (robotito, manitos, cronómetro, «level up»), con contorno oscuro y creciendo de a píxeles enteros para que no se deformen. Lo que imita a Instagram (perfil, botón «Seguir») queda como en la app.
+- 2026-11-26 · **El perfil del celular es el real** (`Assets/<persona>/instagram/perfil.json` con `load_instagram_profile`), en modo oscuro como lo ve Guido, y la grilla solo con sus publicaciones reales más el reel que se publica.
+- 2026-11-26 · **El «level up» empieza en la primera palabra de la frase** («llevar»), no en «siguiente nivel»: la barra sube un bloque por palabra con un «+XP» y estalla en «nivel». Así dura más de un segundo y se entiende.
+- 2026-11-26 · **El robotito nunca señala a la cámara.** Para marcar algo, de profe y al costado, toca las palabras con un puntero de maestro (`RobotTeach`); la palabra que toca va un poco más grande.
+- 2026-11-26 · **«Más productivo» / rapidez:** el robotito cruza corriendo de izquierda a derecha (piernitas, polvo y rayitas de velocidad) por una franja libre, antes de que entren las palabras de abajo.
+- 2026-11-26 · **«Menos tiempo»:** un solo cronómetro pixel con la aguja cada vez más rápida, al costado de la cabeza. Dos relojes comparados no se llegan a leer en el segundo que dura la frase.
+- 2026-11-26 · **Las manitos tienen los cuatro dedos bien separados** (índice, tres doblados con su rayita y el pulgar): la anterior parecía que le faltaba uno. Una prueba lo controla.

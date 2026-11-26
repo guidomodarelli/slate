@@ -26,7 +26,6 @@ Las skills están escritas para Mac. **En Windows,** el Python del kit es `~/edi
 - `1 Referencias/`: videos que le gustan y pares de crudo + final. Miralos antes de editar algo nuevo.
 - `2 Crudos/`: sus grabaciones. **Nunca se modifican ni se borran.**
 - `3 Editados/`: cada versión que hacés, en una subcarpeta por proyecto (`reel_v1.mp4`, `reel_v2.mp4`…).
-- **Git:** la carpeta es un repo privado (`slate` en GitHub). Solo van el código (`Estilos/`, `Verificacion/`), este CLAUDE.md, `.claude/settings.json` y `.gitignore`. Los proyectos (`3 Editados/`), los crudos, las referencias, los videos, los audios y el kit **nunca** se suben (ver `.gitignore`). Commitear y subir solo cuando la persona lo pida, agregando archivos por ruta.
 
 ## Reglas que no se rompen
 - **Nunca modificar un archivo original:** siempre un archivo nuevo al lado.
@@ -39,15 +38,6 @@ Las skills están escritas para Mac. **En Windows,** el Python del kit es `~/edi
 - **Cada versión se sube a DOOM** para revisar (skill `feedback-doom`). Pasá el link y la ruta completa del archivo, y ofrecé abrir la carpeta (`open "<carpeta>"` en Mac, `explorer "<carpeta>"` en Windows, `xdg-open "<carpeta>"` en Linux).
 - **Después de cada ronda de feedback**, guardar lo aprendido en la skill que corresponde (sección «Mis reglas»), avisando qué guardaste.
 - **Sus propias skills:** si crea una skill y quiere elegirla en DOOM, sumala con `doom.py skills sumar` (skill `feedback-doom`). Nunca cambies el código de DOOM para eso: cada actualización del kit lo reemplaza.
-
-## Verificar siempre, en cada paso (obligatorio)
-Nada se muestra ni se sube sin verificar. Después de cada paso (cortar, renderizar, corregir), revisá el resultado real, no lo que se supone que salió:
-- **Que ninguna palabra se corte.** Al cortar el crudo, cada tramo empieza antes de la primera palabra y termina con aire después de la última (al menos 0,3 s, o en silencio). Guardá los tramos en `<corte>.cortes.json` (`fuente`, `transcripcion_fuente`, `segmentos`) junto al video cortado: el verificador lo usa.
-- **Que el final del video no corte la última palabra:** tiene que sonar completa, con un poco de aire.
-- **Que los textos se vean bien:** espacio normal entre palabras (nunca palabras repartidas a lo ancho), líneas que no se enciman, nada cortado en los bordes, nada tapando la cara. Mirá la hoja de cuadros y los cuadros de cada texto.
-- **Correr el verificador** sobre cada versión antes de mostrarla: `~/editar-con-ia/python/Scripts/python.exe Verificacion/verificar_reel.py "<reel.mp4>"` (en PowerShell, `$HOME` en vez de `~`). Revisa formato, peso, volumen, cortes y final, y arma la hoja de cuadros en `<carpeta del reel>/revision/`. Si da error, se corrige en una versión nueva.
-- **El hook lo vuelve a revisar solo:** `.claude/settings.json` corre `Verificacion/hook_antes_de_subir.py` antes de cada `doom.py subir` y bloquea la subida si hay errores. No lo desactives para subir igual.
-- **Al entregar, contá qué verificaste y qué no** (por ejemplo: el sonido se midió, pero no se escuchó).
 
 ## Skills del kit (criterio de Emi)
 | Skill | Para qué |
@@ -97,10 +87,35 @@ Anotá las respuestas en «Mi estilo» y mirá lo que haya en `1 Referencias/`.
 
 ## Mi estilo
 (Claude completa esta sección con lo que vaya aprendiendo: nombre, tipo de contenido, redes, tono, colores, tipografías, música, lo que no le gusta.)
-- Nombre: Guido.
-- Contenido: reels verticales para Instagram y TikTok, sobre cómo usar la inteligencia artificial para potenciar el trabajo.
-- Le habla a: profesionales de un rubro.
-- Referencia de estilo: https://www.instagram.com/p/DehkOI3qX6d/ (zache.fs): textos cinéticos grandes apilados, palabras clave en amarillo con brillo y un clima oscuro.
-- Para copiar ese estilo al máximo (tipografías, transiciones, escenas gráficas y sonidos) está el motor `Estilos/estilo_kinetico/`; el ejemplo es `3 Editados/EXEN6302/reel_plan.py` (ver skill `editar-reels`, «Mis reglas»).
-- No le gusta: palabras separadas con huecos grandes (líneas repartidas a lo ancho). Siempre espacio normal entre palabras.
-- Quiere mejorar: más ritmo (cortar silencios y pausas), subtítulos palabra por palabra claros y lindos, ganchos más fuertes en los primeros segundos y un look más prolijo y coherente (colores, tipografías, textos).
+
+El dueño de esta carpeta es Guido, pero los videos pueden ser para cualquier persona: él, su familia, amigos o clientes. Cada una tiene su ficha en `Personas/<nombre>.md` (la de Guido es `Personas/guido.md`), y lo de una persona vale solo para sus videos, nunca para los de otra.
+- **Persona nueva:** si el video es para alguien sin ficha, antes de su primer video hacé «La primera vez que editamos juntos» sobre esa persona (las preguntas se las hacés a quien está en Claude, que puede ser ella o quien le edita) y creá su ficha con las mismas partes que `Personas/guido.md`: quién es, redes, contenido, a quién le habla, estilo de siempre, lo que le gusta y lo que no, su marca y reglas aprendidas. Su estilo de siempre es el que elija para ese primer video; si después elige otro varias veces seguidas, preguntá con un botón si lo cambiamos.
+- **En la ficha va solo lo que sirve para editar:** nada de teléfonos, mails, precios ni datos de contratos (el repo se sube a GitHub).
+- **En DOOM,** las versiones de cada persona que no sea Guido van en una carpeta con su nombre (por ejemplo «Juan · Reels»), así su feedback queda junto.
+
+## Estilos guardados
+Cada estilo es una carpeta en `Estilos/` con su ficha `ESTILO.md`: en una línea, para qué videos es, cómo se ve, cómo se aplica y las reglas que se aprendieron con él. Hoy hay dos, los dos para reels: `estilo_emi_clasico` (el del kit) y `estilo_kinetico` (la copia de zache.fs). Cualquier persona puede usar cualquier estilo.
+- **Aplicar un estilo:** leé su ficha entera antes de empezar y seguí su «Cómo se aplica». La ficha manda sobre la estética de la skill (tipografías, gancho, subtítulos, colores, transiciones); el método no cambia: borrador primero, 3 ganchos para elegir, verificar y subir a DOOM.
+- **Guardar un estilo nuevo** (copiar un video de referencia, «como el de X», o uno que armaron y les gustó): creá `Estilos/estilo_<nombre>/ESTILO.md` con las mismas partes que las otras fichas, y pedí con un botón el nombre que quieren verle. Si se aplica con `reel.py` del kit, guardá en esa carpeta un `config_reel.json` solo con los valores que cambia (por ejemplo `hook_color`, `boxed`, `sub_size`), y en cada video sumale `input`, `words`, `output` y `hook`. Si necesita un motor propio, va en esa misma carpeta, como `estilo_kinetico`.
+
+## Antes de editar un video
+- **Preguntá con botones, en una sola ventana:**
+  - «¿Para quién es este video?»: una opción por ficha de `Personas/` (si hay más de tres, las tres con las que trabajaste más hace poco; las demás se eligen escribiendo en «Otro») y «Alguien nuevo».
+  - «¿Qué estilo le aplicamos?»: una opción por ficha de estilo cuyo «Para» sea ese tipo de video (su nombre y su línea), con el estilo de siempre de esa persona primero y «(Recomendado)», y «Uno nuevo». Si hay más fichas que botones, mostrá las que más usa esa persona.
+  - No preguntes lo que ya se sabe: si lo dijeron en el pedido, o si es una versión nueva de un proyecto que ya tiene `proyecto.txt`. Si no hay fichas de estilo para ese tipo de video (por ejemplo, un podcast), no preguntes el estilo: seguí la skill tal cual.
+- **Leé la ficha de la persona y la del estilo** antes de proponer los ganchos: sus gustos, su marca y sus reglas valen para todo el video.
+- **Anotá en el proyecto para quién es y con qué estilo**, en `3 Editados/<proyecto>/proyecto.txt`, con dos líneas: `para: <nombre de su ficha>` y `estilo: <carpeta del estilo>` (por ejemplo `para: guido` y `estilo: estilo_kinetico`). Así cada versión sale igual y otra sesión sabe de quién es.
+- **Lo que se aprende del feedback** (además de lo que dice «Reglas que no se rompen»): si es del estilo (cómo se ven sus textos, colores o transiciones), va a «Reglas del estilo» de su ficha; si es de la persona (sus gustos, su marca), a «Reglas aprendidas» de su ficha en `Personas/`; si vale para cualquier video, a «Mis reglas» de la skill. Avisá dónde lo guardaste.
+
+## Este repo (slate)
+- **Git:** la carpeta es un repo privado (`slate` en GitHub). Solo van el código y los estilos (`Estilos/`: motores y fichas), los assets para reusar (`Assets/`: PNG, catálogo y el perfil de Instagram), las fichas de las personas (`Personas/`), `Verificacion/`, este CLAUDE.md, `.claude/settings.json` y `.gitignore`. Los proyectos (`3 Editados/`), los crudos, las referencias, los videos, los audios y el kit **nunca** se suben (ver `.gitignore`). Commitear y subir solo cuando la persona lo pida, agregando archivos por ruta.
+- **Lo propio de esta carpeta va de «Mi estilo» para abajo:** cuando el kit se actualiza, reemplaza todo lo que está antes de «Mi estilo» y conserva desde ahí hasta el final.
+
+## Verificar siempre, en cada paso (obligatorio)
+Nada se muestra ni se sube sin verificar. Después de cada paso (cortar, renderizar, corregir), revisá el resultado real, no lo que se supone que salió:
+- **Que ninguna palabra se corte.** Al cortar el crudo, cada tramo empieza antes de la primera palabra y termina con aire después de la última (al menos 0,3 s, o en silencio). Guardá los tramos en `<corte>.cortes.json` junto al video cortado y **copialo al lado de cada versión como `<reel>.cortes.json`** (el motor kinético lo copia solo; `reel.py` del kit no): sin esa lista, el verificador y el hook dan error. Forma: `{"fuente": "<crudo, relativo a la lista>", "transcripcion_fuente": "<crudo>.words.json", "segmentos": [[inicio, fin], …]}`, en segundos del crudo; si no hubo cortes, un solo tramo `[0, duración del crudo]`. Si el reel se armó con piezas de varios videos y no se pueden revisar los cortes: `{"sin_cortes_verificables": "<por qué>"}`.
+- **Que el final del video no corte la última palabra:** tiene que sonar completa, con un poco de aire.
+- **Que los textos se vean bien:** espacio normal entre palabras (nunca palabras repartidas a lo ancho), líneas que no se enciman, nada cortado en los bordes, nada tapando la cara. Mirá la hoja de cuadros y los cuadros de cada texto.
+- **Correr el verificador** sobre cada versión antes de mostrarla: `~/editar-con-ia/python/Scripts/python.exe Verificacion/verificar_reel.py "<reel.mp4>"` (en PowerShell, `$HOME` en vez de `~`). Revisa formato, peso, volumen, cortes y final, y arma la hoja de cuadros en `<carpeta del reel>/revision/`. Si da error, se corrige en una versión nueva.
+- **El hook lo vuelve a revisar solo:** `.claude/settings.json` corre `Verificacion/hook_antes_de_subir.py` antes de cada `doom.py subir` (y de `escala.py hacer --video`) y bloquea si un reel tiene errores, si no encuentra el video (pasá la ruta entera y entre comillas) o si no lo puede verificar. Revisa solo reels (`--skill reel`, o 1080×1920 con audio): carruseles, historias y videos horizontales pasan sin revisar. `escala.py hacer` sin `--video` se bloquea: armá el video con `escala.py unir … --salida <video>`, verificalo y subilo con `--video <video>`. Lo que sube `escala.py` por su cuenta (el ayudante, `cortado`) y el Estudio no pasa por el hook. No lo desactives para subir igual.
+- **Al entregar, contá qué verificaste y qué no** (por ejemplo: el sonido se midió, pero no se escuchó).

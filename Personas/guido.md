@@ -1,0 +1,22 @@
+# Guido
+
+**Quién es:** el dueño de esta carpeta.
+**Redes:** Instagram y TikTok. Usuario: @guidoasesor.ia (va en el botón «Seguir» y en el perfil del celular).
+**Contenido:** reels verticales sobre cómo usar la inteligencia artificial para potenciar el trabajo.
+**Le habla a:** profesionales de un rubro.
+**Estilo de siempre:** `estilo_kinetico` (copia de zache.fs).
+
+## Lo que le gusta y lo que no
+- No le gusta: palabras separadas con huecos grandes (líneas repartidas a lo ancho). Siempre espacio normal entre palabras. Tampoco su cara en elementos gráficos (documentos, papeles).
+- **Le gusta mucho el pixel art:** los gráficos de sus videos (robotito, manitos, íconos, cosas de juego) van en pixel art.
+- No le gusta que el robotito señale hacia el frente (a la cámara): cuando señala algo, que sea al costado (palabras, objetos).
+- Quiere mejorar: más ritmo (cortar silencios y pausas), subtítulos palabra por palabra claros y lindos, ganchos más fuertes en los primeros segundos y un look más prolijo y coherente (colores, tipografías, textos).
+
+## Su marca
+- **Su robotito, en pixel art** (`Estilos/estilo_kinetico/pixel_robot.py`, versión «16 bits con sombras» que eligió el 2026-11-26): mascota propia, original (no es EVA ni ningún personaje con derechos), de **traje con corbata** (es asesor), con auriculares rojos con micrófono, mechón de pelo oscuro, ojos y cejas de luz amarilla y un propulsor con fueguito abajo (le salen piernitas para correr). Vestuarios: `traje` (el de siempre) y `profesor` (birrete y anteojos). Lo acompaña **en todos sus videos**. En EXEN6302: saluda al presentarse, de profe toca «tu trabajo» con un puntero y cruza corriendo en «más productivo». La versión dibujada anterior (`robot.py`, con disfraces de fechas) quedó como alternativa. Los PNG están en `Assets/robotito/`.
+- **Su perfil de Instagram real** (`Assets/guido/instagram/perfil.json` y `foto_perfil.png`): «Guido | IA para profesionales», bio de tres renglones con emojis. Lo ve en modo oscuro. Antes de usarlo en un video nuevo, actualizá los números (publicaciones, seguidores, seguidos).
+
+## Reglas aprendidas
+(Lo que se aprende del feedback de sus videos, con la fecha. Lo que es de un estilo va a la ficha de ese estilo.)
+- 2026-11-26 · Cuando aparece su cuenta, se muestra su **perfil real** (foto, nombre, bio, números), no uno inventado; con solo las publicaciones que tiene de verdad (más el reel que se está publicando).
+- 2026-11-26 · **Todo asset que se crea se guarda para reusar:** el PNG en `Assets/` (con su lugar en el catálogo `Assets/LEEME.md`, regenerable con `python Assets/exportar_assets.py`) y el código en el motor; y se sube al repo.
