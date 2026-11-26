@@ -3,7 +3,7 @@ auriculares rojos con micrófono y mechón oscuro), de traje con corbata, dibuja
 
 Hay varias versiones (PIXEL_LOOKS) que cambian la resolución, las proporciones, los colores y las sombras, y
 varios vestuarios (PIXEL_OUTFITS): el traje de siempre, el de profesor y los de fechas (Navidad, San Valentín y
-Pascua). Las poses vienen de RobotPose (robot.py): brazos, piernitas para correr, hacia dónde mira, ojos.
+Pascua). Las poses vienen de RobotPose (robot.py): brazos, piernitas para correr, hacia dónde mira, ojos, fueguito.
 Cada parte lleva su propio contorno oscuro, así los brazos se separan del cuerpo como en los juegos.
 """
 import math

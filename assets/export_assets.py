@@ -25,14 +25,12 @@ from graphics import make_cursor  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
 from overlays import LevelUpBurst  # noqa: E402
 from pixel_assets import make_pixel_hand, make_pixel_star, make_pixel_stopwatch, make_pixel_text  # noqa: E402
-from pixel_robot import (DEFAULT_LOOK, PIXEL_LOOKS, PIXEL_OUTFITS, grid_to_image, palette_for,  # noqa: E402
-                         pixel_robot_grid)
-from robot import ROBOT_STYLES, RobotPose, render_robot  # noqa: E402
-from ui_elements import (DOCUMENT_STYLES, draw_stopwatch_hand, make_document, make_follow_button,  # noqa: E402
-                         make_hand_pointer, make_hand_pointing_at_viewer, make_stopwatch)
+from pixel_robot import (DEFAULT_LOOK, DEFAULT_OUTFIT, PIXEL_LOOKS, PIXEL_OUTFITS, grid_to_image,  # noqa: E402
+                         palette_for, pixel_robot_grid)
+from robot import RobotPose  # noqa: E402
+from ui_elements import DOCUMENT_STYLES, make_document, make_follow_button  # noqa: E402
 
 PIXEL_EXPORT_SIZE = 10
-DRAWN_ROBOT_HEIGHT = 600
 HAND_HEIGHT = 240
 CANVAS_FOR_EFFECTS = (1080, 1920)
 PIXEL_ROBOT_POSES = {
@@ -42,20 +40,14 @@ PIXEL_ROBOT_POSES = {
     "run_2": RobotPose(left_arm_deg=65, right_arm_deg=25, legs_deg=(51, 129), look=1.0),
     "point": RobotPose(left_arm_deg=-141, right_arm_deg=68, happy_eyes=True),
 }
-WAVING_POSE = "wave"
 # Claves del motor (en castellano) → nombre en inglés para los archivos
 OUTFIT_FILE_NAMES = {"traje": "suit", "profesor": "teacher", "navidad": "christmas", "san_valentin": "valentines",
                      "pascuas": "easter"}
 LOOK_FILE_NAMES = {"8bits": "8bit", "16bits": "16bit", "cabezon": "big_head", "negro_amarillo": "black_yellow"}
-DRAWN_STYLE_FILE_NAMES = {"clasico": "classic", "navidad": "christmas", "san_valentin": "valentines", "pascuas": "easter",
-                          "profesor": "teacher"}
-DEFAULT_OUTFIT = "traje"
-DEFAULT_DRAWN_STYLE = "clasico"
 ROBOT_FOLDER = "robot"
 PIXEL_FOLDER = os.path.join(ROBOT_FOLDER, "pixel")
 ORIGINAL_SIZE_FOLDER = os.path.join(PIXEL_FOLDER, "1x")
 OTHER_VERSIONS_FOLDER = os.path.join(PIXEL_FOLDER, "other_versions")
-DRAWN_FOLDER = os.path.join(ROBOT_FOLDER, "drawn")
 HANDS_FOLDER = "hands"
 GAME_FOLDER = "game"
 OBJECTS_FOLDER = "objects"
@@ -118,25 +110,10 @@ def export_pixel_robot(output_dir):
     return written
 
 
-def export_drawn_robot(output_dir):
-    """La versión dibujada anterior del robotito, con sus disfraces."""
-    written = []
-    for style in ROBOT_STYLES:
-        written.append(_save(render_robot(RobotPose(), DRAWN_ROBOT_HEIGHT, style), output_dir,
-                             os.path.join(DRAWN_FOLDER, f"robot_{english_name(DRAWN_STYLE_FILE_NAMES, style)}.png")))
-    classic = english_name(DRAWN_STYLE_FILE_NAMES, DEFAULT_DRAWN_STYLE)
-    written.append(_save(render_robot(PIXEL_ROBOT_POSES[WAVING_POSE], DRAWN_ROBOT_HEIGHT, DEFAULT_DRAWN_STYLE), output_dir,
-                         os.path.join(DRAWN_FOLDER, f"robot_{classic}_{WAVING_POSE}.png")))
-    return written
-
-
 def export_hands(output_dir):
+    """La manito pixel que toca (la de los videos)."""
     pixel_hand, _ = make_pixel_hand(HAND_HEIGHT)
-    drawn_hand, _ = make_hand_pointer(HAND_HEIGHT)
-    pointing_hand, _ = make_hand_pointing_at_viewer(HAND_HEIGHT)
-    return [_save(pixel_hand, output_dir, os.path.join(HANDS_FOLDER, "hand_pixel.png")),
-            _save(drawn_hand, output_dir, os.path.join(HANDS_FOLDER, "hand.png")),
-            _save(pointing_hand, output_dir, os.path.join(HANDS_FOLDER, "hand_pointing_at_you.png"))]
+    return [_save(pixel_hand, output_dir, os.path.join(HANDS_FOLDER, "hand_pixel.png"))]
 
 
 def export_game(output_dir):
@@ -153,24 +130,20 @@ def export_game(output_dir):
 
 
 def export_objects(output_dir):
-    """Documentos, botón «Seguir», cronómetro dibujado y flechita del mouse."""
+    """Lo que imita una interfaz y no va en pixel art: documentos, botón «Seguir» de Instagram y flechita del mouse
+    (los usan FolderScene y FollowTap del motor)."""
     written = [_save(make_document(kind, 300), output_dir, os.path.join(OBJECTS_FOLDER, f"document_{kind}.png"))
                for kind in DOCUMENT_STYLES]
     written.append(_save(make_follow_button(560, 140), output_dir, os.path.join(OBJECTS_FOLDER, "follow_button.png")))
     written.append(_save(make_follow_button(560, 140, following=True), output_dir,
                          os.path.join(OBJECTS_FOLDER, "following_button.png")))
-    stopwatch, center, face = make_stopwatch(320)
-    stopwatch = stopwatch.copy()
-    draw_stopwatch_hand(stopwatch, center, face, 60, 140)
-    written.append(_save(stopwatch, output_dir, os.path.join(OBJECTS_FOLDER, "stopwatch.png")))
     cursor, _ = make_cursor()
     written.append(_save(cursor, output_dir, os.path.join(OBJECTS_FOLDER, "cursor.png")))
     return written
 
 
-EXPORT_GROUPS = (("Robotito en pixel art", export_pixel_robot), ("Robotito dibujado (versión anterior)", export_drawn_robot),
-                 ("Manitos", export_hands), ("Cosas de juego (level up, cronómetro)", export_game),
-                 ("Objetos e interfaz", export_objects))
+EXPORT_GROUPS = (("Robotito en pixel art", export_pixel_robot), ("Manito pixel", export_hands),
+                 ("Cosas de juego (level up, cronómetro)", export_game), ("Objetos e interfaz", export_objects))
 
 
 def export_all(output_dir=ASSETS_DIR):

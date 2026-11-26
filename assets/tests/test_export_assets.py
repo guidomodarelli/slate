@@ -121,8 +121,8 @@ def test_pixel_robot_is_exported_big_and_in_its_original_size():
 
 
 def test_file_names_are_in_english_even_though_the_engine_keys_are_in_spanish():
-    from export_assets import DRAWN_STYLE_FILE_NAMES, LOOK_FILE_NAMES, OUTFIT_FILE_NAMES
-    spanish_keys = set(OUTFIT_FILE_NAMES) | set(DRAWN_STYLE_FILE_NAMES) | (set(LOOK_FILE_NAMES) - {"8bits", "16bits"})
+    from export_assets import LOOK_FILE_NAMES, OUTFIT_FILE_NAMES
+    spanish_keys = set(OUTFIT_FILE_NAMES) | (set(LOOK_FILE_NAMES) - {"8bits", "16bits"})
     spanish_words = spanish_keys | {"robotito", "manito", "saluda", "apunta", "corre", "parado", "juego", "objetos",
                                     "boton", "documento", "cronometro", "dibujado", "otras_versiones"}
     with tempfile.TemporaryDirectory() as folder:

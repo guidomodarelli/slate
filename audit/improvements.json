@@ -933,6 +933,26 @@
       "date": "2026-11-26",
       "commit": null,
       "verified_by": "En la v7 con zona segura, el motor sube «NO IMPORTA» 80 px (dentro de la barra de arriba, marcado margin_tradeoff) y «importa» pasa de no leerse nunca (0 de 51 cuadros medidos) a leerse el 53 % del tiempo en el reel (99 cuadros; en el primer ángulo todavía la tapa a ratos); «POTENCIAR» ya se leía y queda igual. Curva medida para «importa»: subiéndolo 50 px se lee el 24 % del tiempo, 110 px el 55 %, 140 px el 94 %. El reel entero pasa por verify_reel.py con Legible, Instagram, Bordes, Encimados, Cara y Huecos en verde. styles/kinetic 63/63 y verification 44/44, con un caso como la captura de Guido («importa» entre 30 y 71 %: aviso «Legible»)."
+    },
+    {
+      "id": "N3",
+      "title": "Assets solo en pixel art: disfraces de fechas del robotito pixel y fuera lo dibujado que no se usaba",
+      "area": "styles",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido (26/11/2026): «conservar solo los de pixel art» y pasar antes a pixel art los disfraces de San Valentín, Pascua y Navidad del robotito",
+      "evidence": "Inventario de assets/ (75 PNG con los disfraces nuevos). Borrados, 9 PNG que no eran pixel art y no usaba el motor (solo el exportador): assets/robot/drawn/ (robot_classic, robot_classic_wave, robot_christmas, robot_valentines, robot_easter y robot_teacher; antes Assets/robotito/dibujado/), assets/hands/hand.png (antes Assets/manitos/manito.png), assets/hands/hand_pointing_at_you.png (antes Assets/manitos/manito_te_senala.png) y assets/objects/stopwatch.png (antes Assets/objetos/cronometro.png); esos cuatro pares salieron de renamed_paths. Con ellos se borró el código que solo los dibujaba: el robotito dibujado de styles/kinetic/robot.py (render_robot, ROBOT_STYLES, disfraces, right_hand_position y squash; queda RobotPose, que usan el robotito pixel y sus animaciones) y la manito y el cronómetro dibujados de styles/kinetic/ui_elements.py (_GlovePainter, make_hand_pointer, make_hand_pointing_at_viewer, make_stopwatch y draw_stopwatch_hand). Antes, los disfraces de fechas pasaron al robotito pixel (navidad: gorro de Papá Noel y bufanda; san_valentin: ojos de corazón y corazoncitos; pascuas: orejas de conejo y huevo), siempre sobre el traje; «clasico» (remera roja con la G) no tiene equivalente porque el traje lo reemplazó. Conservados: todo el pixel art (robotito en 5 vestuarios y 5 poses, en 10x y 1x; las 3 versiones de other_versions/; manito pixel; level up, +XP, estrellita, barra de XP y cronómetro pixel) y, sin ser pixel art, lo que imita una interfaz real y usa el motor: botón «Seguir»/«Siguiendo» (FollowTap), los 4 documentos y la flechita del mouse (FolderScene, en EXEN6302 v7), más la foto de perfil real de assets/guido/instagram/. Quedan 66 PNG.",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "assets/tests/test_export_assets.py 7/7: el exportador escribe exactamente los PNG versionados, byte a byte (los 45 de antes de los disfraces no cambiaron; después de borrar, 66 = 75 − 9), y cada disfraz de fecha se reconoce en las 5 poses. styles/kinetic 37/37 (sin la prueba del robotito dibujado; la de los cuatro dedos sigue con la manito pixel). Búsqueda en styles/kinetic, assets/, audit/ y el plan de EXEN6302: nadie más importaba render_robot, ROBOT_STYLES, make_hand_pointer, make_hand_pointing_at_viewer, make_stopwatch ni draw_stopwatch_hand. Hoja con los 5 vestuarios en las 5 poses mirada en 6x y 1x.",
+      "files": [
+        "styles/kinetic/pixel_robot.py",
+        "styles/kinetic/robot.py",
+        "styles/kinetic/ui_elements.py",
+        "assets/export_assets.py",
+        "assets/tests/test_export_assets.py",
+        "assets/README.md"
+      ]
     }
   ],
   "renamed_paths": [
@@ -1077,10 +1097,6 @@
       "assets/robot/"
     ],
     [
-      "Assets/robotito/dibujado/",
-      "assets/robot/drawn/"
-    ],
-    [
       "Assets/robotito/pixel/otras_versiones/",
       "assets/robot/pixel/other_versions/"
     ],
@@ -1091,14 +1107,6 @@
     [
       "Assets/manitos/manito_pixel.png",
       "assets/hands/hand_pixel.png"
-    ],
-    [
-      "Assets/manitos/manito.png",
-      "assets/hands/hand.png"
-    ],
-    [
-      "Assets/manitos/manito_te_senala.png",
-      "assets/hands/hand_pointing_at_you.png"
     ],
     [
       "Assets/juego/level_up.png",
@@ -1127,10 +1135,6 @@
     [
       "Assets/objetos/boton_siguiendo.png",
       "assets/objects/following_button.png"
-    ],
-    [
-      "Assets/objetos/cronometro.png",
-      "assets/objects/stopwatch.png"
     ],
     [
       "Assets/objetos/cursor.png",
