@@ -21,8 +21,9 @@ from terminal_report import SYMBOLS as SUMMARY_SYMBOLS  # noqa: E402
 from voice_analysis import analyze, load_mono  # noqa: E402
 from transcriber import voice_masks_from_analysis  # noqa: E402
 from cleanup import Cleanup, clean_audio, plan_for  # noqa: E402
-from cut_settings import (AGENT_OVERRIDE_VARIABLE, DURATION_TOLERANCE_SECONDS, EXIT_CANCELLED, EXIT_FAILED,  # noqa: E402
-                          EXIT_OK, EXIT_USAGE, TOOL_NAME, TOOL_VERSION)
+from cut_settings import (AGENT_OVERRIDE_VARIABLE, DEFAULT_BACKGROUND_DB, DURATION_TOLERANCE_SECONDS,  # noqa: E402
+                          EXIT_CANCELLED, EXIT_FAILED, EXIT_OK, EXIT_USAGE, TOOL_NAME, TOOL_VERSION)
+from denoisers import ARNNDN_PREFIX, DENOISERS, DenoiserError, check_arnndn_model  # noqa: E402
 from quiet_pauses import breaths_inside, sustained_voice  # noqa: E402
 from cut_manifest import (build_manifest, default_base, discard, output_paths, publish, same_file,  # noqa: E402
                           staging_paths, write_json_atomically, write_text_atomically)
@@ -62,7 +63,8 @@ dónde va cada corte:
 el sonido de las pausas:
   Las respiraciones (agudos sin voz, separados de la voz por un silencio) se bajan hasta el nivel del ruido de la
   habitación, con fundidos (--dejar-respiraciones lo apaga). Nunca se toca una palabra, la voz ni una «s» pegada a
-  ella.
+  ella. --bajar-fondo DB baja el fondo de las pausas y --quitar-ruido NOMBRE pasa un reductor de ruido de FFmpeg:
+  los dos están apagados hasta que Guido elija en el A/B (cutting/voice_ab.py).
 
 qué escribe (en --salida; si no, en la carpeta de la transcripción):
   <crudo>_cut.mp4         el video cortado (HDR de iPhone pasado a SDR, solo la pista de audio AAC)
@@ -94,6 +96,14 @@ def parse_seconds(text):
         raise UsageError(f"«{text}» no es un tiempo en segundos (por ejemplo 25,7)") from error
 
 
+def parse_decibels(text):
+    """dB a bajar, 0 o más («8» o «8,5»)."""
+    value = parse_seconds(text)
+    if value < 0:
+        raise UsageError(f"--bajar-fondo «{text}»: cuántos dB bajar, 0 o más")
+    return value
+
+
 class AppendText(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
         namespace.requests = (namespace.requests or []) + [TextRequest(values[0], values[1])]
@@ -118,6 +128,10 @@ def build_parser():
     parser.add_argument("--nombre", metavar="BASE", help="nombre de las salidas sin extensión (por defecto, <crudo>_cut)")
     parser.add_argument("--dejar-respiraciones", action="store_true",
                         help="no baja las respiraciones de las pausas (por defecto se bajan al nivel del fondo)")
+    parser.add_argument("--bajar-fondo", type=parse_decibels, default=DEFAULT_BACKGROUND_DB, metavar="DB",
+                        help="cuántos dB baja el fondo de las pausas (por defecto no se toca)")
+    parser.add_argument("--quitar-ruido", choices=sorted(DENOISERS), metavar="NOMBRE",
+                        help="reductor de ruido de FFmpeg: " + ", ".join(sorted(DENOISERS)) + " (por defecto ninguno)")
     parser.add_argument("-n", "--plan", action="store_true", help="muestra dónde va cada corte sin escribir nada")
     parser.add_argument("-f", "--force", action="store_true", help="pisa las salidas si ya existen")
     parser.add_argument("--json", action="store_true", help="un solo documento JSON en stdout (para scripts y agentes)")
@@ -244,7 +258,10 @@ def build_plan(paths, options, reporter):
     plan.cut_words = remap_words(plan.words, segments)
     plan.fillers = fillers_inside(find_fillers(plan.words, sustained_voice(analysis)), plan.placed)
     plan.duration = sum(segment.duration for segment in plan.placed)
-    plan.cleanup = Cleanup(lower_breaths=not options.dejar_respiraciones)
+    plan.cleanup = Cleanup(lower_breaths=not options.dejar_respiraciones, background_db=options.bajar_fondo,
+                           denoiser=options.quitar_ruido)
+    if plan.cleanup.denoiser and plan.cleanup.denoiser.startswith(ARNNDN_PREFIX):
+        check_arnndn_model()    # antes de cortar: que no falle a mitad de camino
     plan.pause_plan = plan_for(analysis, plan.words, plan.cleanup)
     plan.breaths = breaths_inside(plan.pause_plan, segments)
     return plan
@@ -336,6 +353,8 @@ def print_plan(plan, paths, options, stream):
                          f"({_decimal(breath.duration)} s, sus agudos {_decimal(breath.excess_db, 0)} dB sobre el fondo)\n")
     elif plan.cleanup and not plan.cleanup.lower_breaths:
         stream.write("Respiraciones: no se tocan (--dejar-respiraciones)\n")
+    if plan.cleanup and (plan.cleanup.background_db or plan.cleanup.denoiser):
+        stream.write(f"Sonido: {plan.cleanup.describe()}\n")
     doubtful = doubtful_words(plan)
     if doubtful:
         stream.write(f"Dudosas en el corte ({len(doubtful)}, confianza menor a {_decimal(DOUBTFUL_CONFIDENCE)}): "
@@ -389,6 +408,10 @@ def equivalent_command(options):
             parts += [flag, quote(value)]
     if options.dejar_respiraciones:
         parts.append("--dejar-respiraciones")
+    if options.bajar_fondo:
+        parts += ["--bajar-fondo", f"{options.bajar_fondo:g}"]
+    if options.quitar_ruido:
+        parts += ["--quitar-ruido", options.quitar_ruido]
     if options.plan:
         parts.append("--plan")
     return " ".join(parts)
@@ -427,7 +450,7 @@ def main(arguments=None):
         return failure("request", f"no pude ubicar los tramos:\n{error}", EXIT_USAGE)
     except PlacementError as error:
         return failure("placement", f"no corté nada:\n{error}", EXIT_FAILED)
-    except MediaError as error:
+    except (MediaError, DenoiserError) as error:
         return failure("media", str(error), EXIT_FAILED)
     except RenderError as error:
         return failure("render", f"no se escribió el corte: {error}", EXIT_FAILED)
