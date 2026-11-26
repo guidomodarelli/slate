@@ -33,6 +33,7 @@ from segmentation import person_mask  # noqa: E402
 from sound import SoundEvent, chime, click, impact, pop, tick, whoosh  # noqa: E402
 from text_layers import (BEHIND_LAYER, FRONT_LAYER, TitleLine, WordBlock, WordSpec, build_karaoke,  # noqa: E402
                          build_stack, build_title)
+from transcript import CutList, Transcript, TranscriptError  # noqa: E402
 from typography import (GROTESK_ON_LIGHT, draw_text_with_emoji, load_font, render_sprite,  # noqa: E402
                         text_length_with_emoji, wrap_text_with_emoji)
 from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, ProfileFlowTimes,  # noqa: E402
@@ -648,6 +649,93 @@ def test_stills_match_the_frames_of_the_full_render():
         for index, path in zip(wanted, paths):
             delta = np.abs(np.asarray(Image.open(path).convert("RGB"), np.int16) - in_order[index].astype(np.int16))
             assert delta.max() <= 1 and delta.mean() < 0.5, (index, delta.max(), delta.mean())
+
+
+EXAMPLES_FOLDER = os.path.join(ENGINE_FOLDER, "examples")
+EXAMPLE_PLAN = os.path.join(EXAMPLES_FOLDER, "account_intro_plan.py")
+EXAMPLE_WORDS = os.path.join(EXAMPLES_FOLDER, "account_intro.words.json")
+SAMPLE_WORDS = [{"word": text, "start": start, "end": start + 0.3} for text, start in (
+    ("¿Te", 0.1), ("pasó", 0.5), ("que", 0.9), ("tu", 1.3), ("trabajo", 1.7), ("se", 2.1), ("trabó?", 2.5),
+    ("Hola,", 3.4), ("soy", 3.8), ("Guido.", 4.2), ("Tu", 4.9), ("trabajo", 5.3), ("importa.", 5.7))]
+
+
+def test_words_are_found_by_text_ignoring_case_accents_and_punctuation():
+    script = Transcript(SAMPLE_WORDS)
+    hello = script.phrase("hola soy guido")
+    assert [word.index for word in hello] == [7, 8, 9] and hello.start == 3.4
+    assert hello["Guido"].display_text({"guido": "Guido"}) == "Guido" and hello["soy"].display_text() == "soy"
+    assert script.phrase("¿te pasó")[0].display_text() == "¿te", "la puntuación del final se va, la pregunta queda"
+    assert script.phrase("se trabo").end == 2.8, "sin tildes ni signos también la encuentra"
+    assert [word.text for word in script.phrase("tu trabajo", after=hello)] == ["Tu", "trabajo"]
+    assert script.phrase("tu trabajo", occurrence=2)[0].index == 10
+    assert [word.index for word in script.phrase("¿Te pasó que tu trabajo se trabó?").span("tu trabajo")] == [3, 4]
+
+
+def test_a_missing_or_repeated_reference_fails_saying_what_there_is():
+    script = Transcript(SAMPLE_WORDS, "prueba.words.json")
+    try:
+        script.phrase("tu laburo")
+        raise AssertionError("una frase que no está tiene que fallar")
+    except TranscriptError as error:
+        assert "no aparece" in str(error) and "Lo más parecido: «tu trabajo» en 1.30 s" in str(error), error
+    try:
+        script.phrase("trabajo")
+        raise AssertionError("una frase repetida tiene que fallar")
+    except TranscriptError as error:
+        assert "aparece 2 veces" in str(error) and "1.70 s" in str(error) and "5.30 s" in str(error), error
+    question = script.phrase("¿te pasó que tu trabajo se trabó?")
+    assert _raises(TranscriptError, question.__getitem__, "guido"), "una palabra que no está en la frase"
+    assert _raises(TranscriptError, Transcript(SAMPLE_WORDS + SAMPLE_WORDS[:1]).phrase("hola soy guido").__getitem__, ("soy", 2))
+
+
+def test_a_new_filler_word_does_not_move_the_words_the_plan_picked():
+    """Con números, un «eh» nuevo al principio corría todas las palabras sin error. Por texto, cada referencia sigue
+    en su palabra, y si el «eh» cae adentro de una frase del plan, la frase deja de aparecer y falla."""
+    with_filler = SAMPLE_WORDS[:2] + [{"word": "eh", "start": 0.75, "end": 0.85}] + SAMPLE_WORDS[2:]
+    before, after = Transcript(SAMPLE_WORDS), Transcript(with_filler)
+    by_number = [before.words[index].text for index in (4, 9)], [after.words[index].text for index in (4, 9)]
+    assert by_number[0] != by_number[1], "por número cambian de palabra sin avisar"
+    for text, pick in (("hola soy guido", "guido"), ("que tu trabajo se", "trabajo")):
+        assert before.phrase(text)[pick].start == after.phrase(text)[pick].start, text
+    assert _raises(TranscriptError, after.phrase, "¿te pasó que"), "el «eh» quedó adentro de la frase: tiene que fallar"
+
+
+def test_cut_times_come_from_the_cuts_list_and_need_a_cut_right_there():
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "x_cut.mp4")
+        with open(os.path.join(folder, "x_cut.cortes.json"), "w", encoding="utf-8") as legacy:
+            json.dump({"segmentos": [[0.0, 3.2], [4.0, 7.5]]}, legacy)
+        assert CutList.load_for(video).boundaries == [3.2], "lee la lista vieja si no hay otra"
+        with open(os.path.join(folder, "x_cut.cuts.json"), "w", encoding="utf-8") as current:
+            json.dump({"segmentos": [[0.0, 3.3], [4.0, 7.5], [8.0, 9.0]]}, current)
+        cuts = CutList.load_for(video)
+    assert cuts.boundaries == [3.3, 6.8] and cuts.duration == 7.8, "si están las dos, gana la del nombre nuevo"
+    script = Transcript(SAMPLE_WORDS)
+    assert cuts.before(script.phrase("hola soy")) == 3.3
+    assert _raises(TranscriptError, cuts.before, script.phrase("soy guido")), "entre «Hola» y «soy» no hay corte"
+    assert _raises(TranscriptError, CutList.load_for, os.path.join(tempfile.gettempdir(), "no_existe_x.mp4"))
+
+
+def test_the_example_plan_resolves_against_its_versioned_transcript_and_draws_every_scene():
+    """El plan de ejemplo del repo se arma sin el video: sus frases están en la transcripción versionada y cada
+    escena dibuja un cuadro."""
+    import importlib.util
+    import render
+    from scenes import FrameContext
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        spec = importlib.util.spec_from_file_location("account_intro_plan", EXAMPLE_PLAN)
+        example = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(example)
+    potenciar = Transcript.load(EXAMPLE_WORDS).words[34]
+    assert potenciar.text == "potenciar" and example.HELLO["potenciar"] == potenciar
+    assert [round(cut, 4) for cut in (example.CUT_HELLO, example.CUT_CONTENT, example.CUT_CLOSING)] == [6.18, 12.9134, 32.9467]
+    assert [scene.start for scene in example.SCENES][1] == example.CUT_HELLO
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    for scene in example.SCENES[:-1]:
+        middle = (scene.start + scene.end) / 2
+        frame = render._compose(example.PLAN, FrameContext(middle, display, analysis, example.EYE_TRACKING_START[1]))
+        assert frame.shape == (CANVAS_SIZE[1], CANVAS_SIZE[0], 3), type(scene).__name__
 
 
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():

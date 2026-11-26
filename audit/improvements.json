@@ -483,9 +483,18 @@
       "title": "Plan del reel por texto y no por número de palabra; tiempos desde la lista de cortes",
       "area": "kinetic_engine",
       "impact": "high",
-      "status": "pending",
+      "status": "done",
       "source": "Auditoría, hallazgo 14",
-      "evidence": "146 referencias por número de palabra: un «eh» nuevo corre 140. Los 7 cortes están copiados a mano como números."
+      "evidence": "146 referencias por número de palabra: un «eh» nuevo corre 140. Los 7 cortes están copiados a mano como números.",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "El reel v7 escrito en el formato nuevo (styles/kinetic/examples/account_intro_plan.py) contra el plan viejo por número, objeto por objeto (escenas, textos, encuadres, destellos y sonidos): las 146 referencias a palabras dan lo mismo; solo cambian 27 valores que salen de los cortes, como mucho 3,4 ms (el plan viejo los tenía copiados con 2 decimales, el nuevo los suma de la lista de cortes). Con los cortes redondeados a 2 decimales, 26 de 27 cuadros de prueba salen idénticos al plan viejo y el otro difiere en 1 nivel en 0,001 % (9,6 − 0,30 en vez de 9,30). Con los cortes exactos, la pantalla «analizando» se corre 3,4 ms (su texto que sube se mueve un píxel). styles/kinetic/tests: palabras por texto sin tildes ni puntuación, errores con lo más parecido y dónde se repite, un «eh» nuevo no mueve las palabras elegidas (por número sí) y los cortes salen de la lista (.cuts.json o .cortes.json).",
+      "files": [
+        "styles/kinetic/transcript.py",
+        "styles/kinetic/examples/account_intro_plan.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     },
     {
       "id": "M2",
@@ -609,9 +618,17 @@
       "title": "Un plan de ejemplo del motor dentro del repo",
       "area": "styles",
       "impact": "low",
-      "status": "pending",
+      "status": "done",
       "source": "Auditoría, hallazgo 14",
-      "evidence": "El único ejemplo vive en 3 Editados/, que git ignora: un clon de slate no tiene cómo usar el motor."
+      "evidence": "El único ejemplo vive en 3 Editados/, que git ignora: un clon de slate no tiene cómo usar el motor.",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "styles/kinetic/examples/ tiene el plan del reel de EXEN6302 en el formato nuevo, con su transcripción (account_intro.words.json) y sus tramos (account_intro.cuts.json). Una prueba lo arma sin el video y dibuja un cuadro de cada escena con cuadros grises; con el video, sus cuadros son los de la v7 (ver M1).",
+      "files": [
+        "styles/kinetic/examples/account_intro_plan.py",
+        "styles/kinetic/examples/account_intro.words.json",
+        "styles/kinetic/examples/account_intro.cuts.json"
+      ]
     },
     {
       "id": "E4",
