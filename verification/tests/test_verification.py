@@ -572,6 +572,50 @@ def test_layout_warns_when_a_text_covers_the_face_unless_it_goes_behind_the_pers
     assert hidden.status == OK and without_face.status == INFO, (hidden, without_face)
 
 
+def _visible(fractions_by_span):
+    """«visible» del layout: [[cuadro, fracción], …] a partir de [(segundos, fracción), …]."""
+    return [[frame, fraction] for frames, fraction in fractions_by_span for frame in frames]
+
+
+def test_layout_warns_when_a_text_behind_the_person_is_never_readable():
+    """Como la captura de Guido (v8, 26/11/2026): «IMPORTA» detrás de la cabeza se ve entre el 30 y el 71 % y nunca
+    se lee; «NO», arriba, se ve casi entero."""
+    box = (60, 420, 1020, 570)
+    never = _element("text-32-behind-02", "text", "importa", [(_seconds(0, 4), box)], behind_person=True,
+                     visible=_visible([(_seconds(0, 0.3), 0.71), (_seconds(0.3, 2.0), 0.30), (_seconds(2.0, 4.0), 0.46)]))
+    no = _element("text-32-behind-01", "text", "no", [(_seconds(0, 4), (420, 290, 640, 410))], behind_person=True,
+                  visible=_visible([(_seconds(0, 4), 0.99)]))
+    lifted = _element("text-32-behind-02", "text", "importa", [(_seconds(0, 4), box)], behind_person=True,
+                      visible=_visible([(_seconds(0, 2.0), 0.40), (_seconds(2.0, 4.0), 0.82)]))
+    flicker = _element("text-32-behind-02", "text", "importa", [(_seconds(0, 4), box)], behind_person=True,
+                       visible=_visible([(_seconds(0, 0.2), 0.90), (_seconds(0.2, 4.0), 0.40)]))
+    unmeasured = _element("text-32-behind-02", "text", "importa", [(_seconds(0, 4), box)], behind_person=True)
+    with tempfile.TemporaryDirectory() as folder:
+        hidden = _layout_results(folder, [never, no])["Legible"]
+        readable = _layout_results(folder, [lifted, no])["Legible"]
+        too_short = _layout_results(folder, [flicker])["Legible"]
+        without_data = _layout_results(folder, [unmeasured])["Legible"]
+    assert hidden.status == WARNING and "importa" in hidden.detail and "71 %" in hidden.detail, hidden
+    assert "«no»" not in hidden.detail, "«NO» se ve entero"
+    assert readable.status == OK, readable
+    assert too_short.status == WARNING, "0,2 s a la vista no alcanzan para leerla"
+    assert without_data.status == INFO, without_data
+
+
+def test_a_text_lifted_into_the_top_bar_to_be_read_is_not_an_instagram_warning():
+    lifted_box = (200, 150, 880, 300)
+    with tempfile.TemporaryDirectory() as folder:
+        on_purpose = _layout_results(folder, [_element("text-1-behind-02", "text", "importa", [(_seconds(0, 2), lifted_box)],
+                                                       behind_person=True, margin_tradeoff=True)])["Instagram"]
+        unmarked = _layout_results(folder, [_element("text-1", "text", "importa",
+                                                     [(_seconds(0, 2), lifted_box)])])["Instagram"]
+        too_high = _layout_results(folder, [_element("text-1-behind-02", "text", "importa", [(_seconds(0, 2), (200, 90, 880, 240))],
+                                                     behind_person=True, margin_tradeoff=True)])["Instagram"]
+    assert on_purpose.status == OK and "a propósito" in on_purpose.detail, on_purpose
+    assert unmarked.status == WARNING and "barra de arriba" in unmarked.detail, unmarked
+    assert too_high.status == WARNING, "más arriba del tope sigue siendo aviso"
+
+
 def test_layout_warns_about_repeated_or_too_short_graphic_scenes():
     # Reglas del estilo kinético: una escena no se repite y se ve al menos un segundo (el «level up» dura más de 1 s).
     scenes = [_element("map-1", "graphic", "mapa", [(_seconds(0, 1.5), (300, 600, 780, 1000))], scene="mapa"),
