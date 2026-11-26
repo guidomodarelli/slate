@@ -19,6 +19,9 @@
 **/revision/
 **/cuadros_v*/
 
+# Salidas de la auditoría: las rearma auditoria/repro/correr_todo.py y traen rutas de esta compu
+auditoria/salidas/
+
 # Kit de Emi: se reinstala y se actualiza solo
 instalador/
 .kit/
