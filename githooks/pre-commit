@@ -4,6 +4,10 @@
 # Corre los chequeos rápidos que es fácil olvidar: que el registro de mejoras y su Markdown estén al día
 # (audit/improvements.py --check) y que no queden reglas de las skills del kit fuera del repo
 # (skill-rules/link_skill_rules.py --check). Si el kit de Emi no es el que se probó con slate, solo avisa.
+#
+# Revisa lo que se va a commitear, no lo que hay en el disco: copia el index (el de este commit, también con
+# «git commit -a» o «git commit <archivos>», que usan su propio GIT_INDEX_FILE) a una carpeta temporal y corre los
+# chequeos ahí. Así no pasa un Markdown viejo que está en el index aunque el del disco esté bien.
 set -u
 
 root=$(git rev-parse --show-toplevel) || exit 1
@@ -23,17 +27,29 @@ if [ -z "$python_bin" ]; then
   exit 1
 fi
 
+snapshot=$(mktemp -d) || { echo "✘ pre-commit: no pude crear una carpeta temporal para revisar el commit" >&2; exit 1; }
+trap 'rm -rf "$snapshot"' EXIT INT TERM
+if ! git checkout-index --all --force --prefix="$snapshot/"; then
+  echo "✘ pre-commit: no pude copiar lo que se va a commitear (git checkout-index)" >&2
+  exit 1
+fi
+
 export PYTHONIOENCODING=utf-8 NO_COLOR=1
 failed=0
-"$python_bin" audit/improvements.py --check || failed=1
-"$python_bin" skill-rules/link_skill_rules.py --check || failed=1
-if ! "$python_bin" kit-check/check_kit.py --check >/dev/null 2>&1; then
+"$python_bin" "$snapshot/audit/improvements.py" --check || failed=1
+"$python_bin" "$snapshot/skill-rules/link_skill_rules.py" --check || failed=1
+# El kit no depende de lo que se commitea: se compara contra la carpeta principal del repo, que es la que tiene
+# instalador/ (en un worktree, --git-common-dir apunta al .git de esa carpeta).
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || common_dir="$root/.git"
+main_folder=$(dirname "$common_dir")
+if ! "$python_bin" kit-check/check_kit.py --check --carpeta "$main_folder" >/dev/null 2>&1; then
   echo "⚠ pre-commit: el kit de Emi cambió desde que se probó slate: corré python kit-check/check_kit.py" >&2
 fi
 
 if [ "$failed" -ne 0 ]; then
   echo "✘ pre-commit: no se commiteó nada. python audit/improvements.py regenera el Markdown y" >&2
-  echo "  python skill-rules/link_skill_rules.py pasa las reglas al repo; después volvé a commitear" >&2
+  echo "  python skill-rules/link_skill_rules.py pasa las reglas al repo; después agregalos con git add y" >&2
+  echo "  volvé a commitear (se revisa lo que está en el index, no lo que hay en el disco)" >&2
   exit 1
 fi
 exit 0

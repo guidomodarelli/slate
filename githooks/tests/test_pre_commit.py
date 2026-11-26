@@ -68,13 +68,51 @@ def test_a_commit_with_the_registry_up_to_date_goes_through():
 def test_a_stale_markdown_blocks_the_commit_and_says_how_to_fix_it():
     with tempfile.TemporaryDirectory() as root:
         repo = _temporary_repo(root)
-        with open(os.path.join(repo, "audit", "IMPROVEMENTS.md"), "a", encoding="utf-8") as markdown:
-            markdown.write("\nuna línea escrita a mano\n")
+        _append_to_markdown(repo, "\nuna línea escrita a mano\n")
+        _git(repo, "add", "audit/IMPROVEMENTS.md")
         result = _commit_a_change(repo, "con el Markdown viejo")
         log = _git(repo, "log", "--oneline").stdout
     assert result.returncode != 0, "el hook tendría que frenar el commit"
     assert "no está al día" in result.stderr and "python audit/improvements.py" in result.stderr, result.stderr
     assert "con el Markdown viejo" not in log
+
+
+def _append_to_markdown(repo, text):
+    with open(os.path.join(repo, "audit", "IMPROVEMENTS.md"), "a", encoding="utf-8") as markdown:
+        markdown.write(text)
+
+
+def test_a_stale_markdown_in_the_index_blocks_the_commit_even_if_the_disk_copy_is_fine():
+    # Lo que se commitea es el index: un Markdown viejo agregado con git add no pasa aunque en el disco esté bien.
+    with tempfile.TemporaryDirectory() as root:
+        repo = _temporary_repo(root)
+        _append_to_markdown(repo, "\nuna línea escrita a mano\n")
+        _git(repo, "add", "audit/IMPROVEMENTS.md")
+        restored = _git(repo, "restore", "--source=HEAD", "--worktree", "--", "audit/IMPROVEMENTS.md")
+        assert restored.returncode == 0, restored.stderr                                 # el disco vuelve a estar bien
+        result = _git(repo, "commit", "-q", "-m", "con el Markdown viejo en el index")
+        log = _git(repo, "log", "--oneline").stdout
+    assert result.returncode != 0 and "no está al día" in result.stderr, result.stderr
+    assert "con el Markdown viejo en el index" not in log
+
+
+def test_only_what_is_committed_counts_a_stale_disk_copy_left_out_does_not_block():
+    with tempfile.TemporaryDirectory() as root:
+        repo = _temporary_repo(root)
+        _append_to_markdown(repo, "\ncambio sin agregar\n")       # queda fuera del commit
+        result = _commit_a_change(repo, "solo la nota")
+        log = _git(repo, "log", "--oneline").stdout
+    assert result.returncode == 0, result.stderr
+    assert "solo la nota" in log
+
+
+def test_git_commit_all_checks_the_files_it_adds():
+    # «git commit -a» arma su propio index (GIT_INDEX_FILE): el hook tiene que revisar ese.
+    with tempfile.TemporaryDirectory() as root:
+        repo = _temporary_repo(root)
+        _append_to_markdown(repo, "\nuna línea escrita a mano\n")
+        result = _git(repo, "commit", "-q", "-a", "-m", "todo junto")
+    assert result.returncode != 0 and "no está al día" in result.stderr, result.stderr
 
 
 def test_an_invalid_registry_blocks_the_commit():
@@ -85,6 +123,7 @@ def test_an_invalid_registry_blocks_the_commit():
             text = source.read()
         with open(registry, "w", encoding="utf-8", newline="\n") as target:
             target.write(text.replace('"impact": "high"', '"impact": "altísimo"', 1))
+        _git(repo, "add", "audit/improvements.json")
         result = _commit_a_change(repo, "con el registro roto")
     assert result.returncode != 0 and "problema" in result.stderr, result.stderr
 

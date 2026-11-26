@@ -595,7 +595,7 @@
       "evidence": "Las pruebas solo corren cuando alguien se acuerda. En esta sesión R3 quedó sin su commit en el registro hasta la tanda siguiente, y una regla escrita en la skill solo se detecta si se corre la suite de skill-rules.",
       "date": "2026-11-26",
       "commit": "de8459f",
-      "verified_by": "githooks/tests/test_pre_commit.py 3/3, con commits de verdad en una copia del repo: con todo al día el commit pasa; con IMPROVEMENTS.md tocado a mano o un impacto inválido en el JSON, git no commitea y dice cómo arreglarlo. Activado en esta compu con git config core.hooksPath githooks.",
+      "verified_by": "githooks/tests/test_pre_commit.py 6/6, con commits de verdad en una copia del repo: con todo al día el commit pasa; con IMPROVEMENTS.md viejo o un impacto inválido en el index, git no commitea y dice cómo arreglarlo. Revisa lo que está en el index (copia de git checkout-index, también con git commit -a), no el disco: la prueba del Markdown viejo en el index con el disco arreglado falla con el hook anterior y pasa con este (lo marcó Codex en el PR 1). Activado en esta compu con git config core.hooksPath githooks (ruta relativa: cada worktree corre su copia).",
       "files": [
         "githooks/pre-commit",
         "githooks/tests/test_pre_commit.py",
