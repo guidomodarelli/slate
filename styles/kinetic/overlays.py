@@ -75,6 +75,11 @@ class Overlay:
     LAYOUT_KIND = KIND_GRAPHIC
     layout_label = "gráfico"
     layout_scene = None     # nombre de la escena gráfica que forma (para avisar si se repite o dura muy poco)
+    crosses_frame = False   # True si a propósito entra por un costado y sale por el otro (no se acomoda a lo ancho)
+
+    def translate(self, delta_x, delta_y):
+        """Corre el gráfico entero: cada gráfico sabe qué puntos lo ubican (pie, centro, piso…)."""
+        raise NotImplementedError(f"{type(self).__name__}.translate: falta decir cómo se corre este gráfico")
 
     def __init__(self, start, end):
         self.start = start
@@ -126,6 +131,10 @@ class RobotWave(Overlay):
     layout_label = "robotito que saluda"
     layout_scene = "robotito_saluda"
 
+    def translate(self, delta_x, delta_y):
+        """Corre el gráfico entero (para la zona segura)."""
+        self.foot = (self.foot[0] + delta_x, self.foot[1] + delta_y)
+
     def __init__(self, start, end, foot, height, outfit="traje"):
         super().__init__(start, end)
         self.foot = foot
@@ -152,6 +161,11 @@ class RobotTeach(Overlay):
     izquierda o el de la derecha de la pantalla)."""
     layout_label = "robotito profe con puntero"
     layout_scene = "robotito_profe"
+
+    def translate(self, delta_x, delta_y):
+        """Corre el gráfico entero (para la zona segura)."""
+        self.foot = (self.foot[0] + delta_x, self.foot[1] + delta_y)
+        self.target = (self.target[0] + delta_x, self.target[1] + delta_y)
 
     def __init__(self, start, tap_times, end, foot, height, target, side="left", outfit="profesor"):
         super().__init__(start, end)
@@ -229,6 +243,11 @@ class RobotRun(Overlay):
     adelante, estela, rayitas de velocidad y nubecitas de polvo en cada paso."""
     layout_label = "robotito que corre"
     layout_scene = "robotito_corre"
+    crosses_frame = True
+
+    def translate(self, delta_x, delta_y):
+        """Corre el gráfico entero (para la zona segura)."""
+        self.ground_y += delta_y   # cruza el cuadro entero: a lo ancho no se corre
 
     def __init__(self, start, end, ground_y, height, from_x=-260, to_x=1340, outfit="traje"):
         super().__init__(start, end)
@@ -289,6 +308,10 @@ class StopwatchSpin(Overlay):
     layout_label = "cronómetro"
     layout_scene = "cronometro"
 
+    def translate(self, delta_x, delta_y):
+        """Corre el gráfico entero (para la zona segura)."""
+        self.center = (self.center[0] + delta_x, self.center[1] + delta_y)
+
     def __init__(self, start, end, center, pixel_size=8, turns_per_second=(1.2, 5.0)):
         super().__init__(start, end)
         self.center = center
@@ -333,6 +356,10 @@ class LevelUpBurst(Overlay):
     """
     layout_label = "barra de XP y «LEVEL UP!»"
     layout_scene = "level_up"
+
+    def translate(self, delta_x, delta_y):
+        """Corre el gráfico entero (para la zona segura)."""
+        self.center = (self.center[0] + delta_x, self.center[1] + delta_y)
 
     def __init__(self, start, level_time, end, center, pixel_size=8, title_pixel_size=12, step_times=()):
         super().__init__(start, end)
@@ -457,6 +484,10 @@ class FollowTap(Overlay):
     layout_label = "botón «Seguir» con manito"
     layout_scene = "boton_seguir"
 
+    def translate(self, delta_x, delta_y):
+        """Corre el gráfico entero (para la zona segura)."""
+        self.center = (self.center[0] + delta_x, self.center[1] + delta_y)
+
     def __init__(self, start, tap_time, end, center, handle, size=(560, 140), hand_height=230):
         super().__init__(start, end)
         self.tap_time = tap_time
@@ -479,6 +510,10 @@ class FollowTap(Overlay):
         label = multiply_alpha(label, presence)
         paste_rgba(canvas, label, self.center[0] - label.width / 2,
                    self.center[1] - self.size[1] / 2 - 130 + 20 * (1 - ease_out_cubic(presence)))
+
+    def layout_window(self):
+        """Para la zona segura cuenta desde que la manito llega al botón (antes viene subiendo desde abajo)."""
+        return self.tap_time, self.end
 
     def _draw(self, canvas, time):
         self._handle_label(canvas, time)

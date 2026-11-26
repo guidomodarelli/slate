@@ -890,6 +890,26 @@
         "styles/kinetic/scenes.py",
         "styles/kinetic/tests/test_kinetic_style.py"
       ]
+    },
+    {
+      "id": "M10",
+      "title": "El motor ubica textos y gráficos adentro del área segura de Instagram",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido (26/11/2026): los márgenes de Instagram en pantalla completa",
+      "date": "2026-11-26",
+      "commit": null,
+      "evidence": "Con el plan v7 de EXEN6302, 33 de sus 38 textos y gráficos tocaban una zona de Instagram (21 la descripción de abajo, 13 el aire del borde, 9 la barra de arriba, 8 la columna de íconos), y el verificador nuevo da 75 avisos de zona.",
+      "verified_by": "El mismo reel con el plan de ejemplo en la zona segura (posiciones con safe_layout: SAFE_*, pin y keep_inside), renderizado entero (75–170 s en 6 procesos, según la carga): verification/layout_checks.py da Bordes, Encimados, Instagram y Cara en verde (antes, 75 avisos de Instagram). styles/kinetic: pin pega la tinta a los bordes pedidos (±1 px), keep_inside corre lo mínimo y avisa lo que no entra, el cronómetro en pixel art queda adentro y el robotito que corre solo se corre a lo alto; todos los textos y gráficos del plan de ejemplo quedan adentro. Lo que se movió está en la hoja de cuadros de antes y después.",
+      "next_step": "Que Guido mire la hoja: con la barra de arriba de 270 px, «POTENCIAR» y «NO IMPORTA», que van detrás de la cabeza, quedan más tapados que en la v7. Opciones: ponerlos adelante, achicarlos, o medir la barra real en su iPhone (V4) por si es más baja.",
+      "files": [
+        "styles/kinetic/safe_layout.py",
+        "styles/kinetic/overlays.py",
+        "styles/kinetic/examples/account_intro_plan.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     }
   ],
   "renamed_paths": [

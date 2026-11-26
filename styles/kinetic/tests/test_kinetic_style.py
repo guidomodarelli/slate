@@ -42,6 +42,7 @@ from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, P
 from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError, read_frame_at  # noqa: E402
 import disk_cache  # noqa: E402
 import fonts  # noqa: E402
+import safe_layout  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -899,6 +900,55 @@ def test_a_colored_wall_is_detected_before_the_text_behind_the_head_gets_lost():
         with contextlib.redirect_stdout(printed):
             render._prepare(plan)
     assert "la pared del fondo tiene color" in printed.getvalue(), printed.getvalue()
+
+
+def _bottom_stack(anchor):
+    return WordBlock(build_stack([[WordSpec("todo", 0.0), WordSpec("lo", 0.1)], [WordSpec("trabajo", 0.2, YELLOW)]],
+                                 size=122, tilt_deg=3), anchor=anchor, end=3.0)
+
+
+def test_pin_puts_the_ink_of_a_block_against_the_requested_safe_edges():
+    block = safe_layout.pin(_bottom_stack((60, 1290)), left=safe_layout.SAFE_LEFT, bottom=safe_layout.SAFE_BOTTOM)
+    x0, _, _, y1 = safe_layout.block_box(block)
+    assert abs(x0 - safe_layout.SAFE_LEFT) <= 1 and abs(y1 - safe_layout.SAFE_BOTTOM) <= 1, (x0, y1)
+    assert not safe_layout.intrusions(safe_layout.block_box(block))
+
+
+def test_keep_inside_moves_what_instagram_would_cover_and_reports_what_does_not_fit():
+    """La zona segura (pedido de Guido): lo que cae bajo la descripción, los íconos o el borde se corre lo mínimo;
+    lo que es más grande que lo libre no se toca y se avisa."""
+    low = _bottom_stack((60, 1440))
+    assert {zone.name for zone in safe_layout.intrusions(safe_layout.block_box(low))} >= {"bottom_caption"}
+    huge = WordBlock(build_title([TitleLine("heavy", [WordSpec("INTELIGENCIA", 0.0)])], max_width=1400,
+                                 heavy_max_size=260), anchor=(540, 600), end=3.0)
+    watch = StopwatchSpin(0.5, 2.0, center=(1040, 600), pixel_size=8)
+    run = RobotRun(0.5, 1.5, ground_y=1760, height=200)
+    huge_anchor = huge.anchor
+    messages = []
+    safe_layout.keep_inside([low, huge, watch, run], report=messages.append)
+    assert not safe_layout.intrusions(safe_layout.block_box(low)), "el bloque de abajo quedó adentro"
+    assert safe_layout.block_box(low)[3] == safe_layout.SAFE_BOTTOM, "se corrió lo justo"
+    assert huge.anchor == huge_anchor and any("no entra" in message for message in messages), messages
+    assert not safe_layout.intrusions(safe_layout.graphic_box(watch)), "el cronómetro se corrió adentro"
+    run_box = safe_layout.graphic_box(run)
+    assert run_box[3] <= safe_layout.SAFE_BOTTOM and run_box[0] < 0, "el que corre sube, pero sigue cruzando el cuadro"
+
+
+def test_every_text_and_graphic_of_the_example_plan_is_inside_the_safe_area():
+    import importlib.util
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
+        spec = importlib.util.spec_from_file_location("account_intro_plan_safe", EXAMPLE_PLAN)
+        example = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(example)
+    for element in example.TEXT_BLOCKS:
+        box = safe_layout.element_box(element)
+        if box is None:
+            continue
+        if getattr(element, "crosses_frame", False):
+            box = (safe_layout.SAFE_LEFT, box[1], safe_layout.SAFE_LEFT + 1, box[3])
+        touched = [zone.name for zone in safe_layout.intrusions(box)]
+        label = element.layout_label() if callable(element.layout_label) else element.layout_label
+        assert not touched, f"«{label}» toca {touched} en {box}"
 
 
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():
