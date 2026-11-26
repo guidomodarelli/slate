@@ -112,9 +112,10 @@ def build_ab(media, words, names, start, end, folder, on_variant=None):
     stem = os.path.splitext(os.path.basename(media.path))[0]
     first_window, windows = int(start / ENERGY_WINDOW_SECONDS), int((end - start) / ENERGY_WINDOW_SECONDS)
     masks = masks_from_plan(plan_pauses(analysis, words), analysis, first_window, windows)
-    rows, reference = [], None
-    ordered = names if REFERENCE in names else [REFERENCE] + names
-    for name in ordered:
+    # La referencia (tal cual) se arma primero, se haya pedido o no y en el lugar que sea: el timbre de cada variante
+    # se mide contra ella. Las letras siguen el orden pedido.
+    built = {}
+    for name in [REFERENCE] + [name for name in names if name != REFERENCE]:
         if on_variant:
             on_variant(name)
         plan = plan_for(analysis, words, VARIANTS[name])
@@ -123,12 +124,13 @@ def build_ab(media, words, names, start, end, folder, on_variant=None):
         letter = string.ascii_uppercase[names.index(name)] if listened else "ref"
         path = os.path.join(folder, f"{stem}_{letter}_{name}.wav") if listened else os.path.join(folder, f"{stem}_ref.wav")
         _write_excerpt(audio, media, start, end, path)
-        measured = measure(load_mono(path), masks)
-        if name == REFERENCE:
-            reference = measured
+        built[name] = (letter, path, plan, measure(load_mono(path), masks))
         if not listened:
             os.remove(path)
-            continue
+    reference = built[REFERENCE][3]
+    rows = []
+    for name in names:
+        letter, path, plan, measured = built[name]
         deltas, largest = timbre_change(reference, measured)
         rows.append({"letra": letter, "variante": name, "que_hace": VARIANTS[name].describe(), "archivo": path,
                      "ruido_pausas_db": round(measured.pause_db, 1), "voz_db": round(measured.voice_db, 1),

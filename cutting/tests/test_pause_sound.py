@@ -226,6 +226,22 @@ def test_the_ab_lowers_the_breath_and_keeps_the_timbre():
     assert rows["pausas"]["ruido_pausas_db"] <= rows["respiraciones"]["ruido_pausas_db"] - 6, rows
 
 
+def test_the_ab_measures_against_the_reference_even_when_it_is_not_first():
+    with tempfile.TemporaryDirectory() as folder:
+        raw = _write_crudo(folder, _audio())
+        words_path = os.path.join(folder, "crudo.words.json")
+        with open(words_path, "w", encoding="utf-8") as words_file:
+            json.dump([{"word": word.text, "start": word.start, "end": word.end, "conf": word.confidence} for word in WORDS],
+                      words_file)
+        result = _run(AB_PROGRAM, raw, "--transcripcion", words_path, "--salida", os.path.join(folder, "ab"), "--hasta", "6",
+                      "--variantes", "respiraciones,tal_cual", "--json")
+        document = json.loads(result.stdout)
+    assert result.returncode == 0, result.stdout + result.stderr
+    rows = document["variantes"]
+    assert [(row["letra"], row["variante"]) for row in rows] == [("A", "respiraciones"), ("B", "tal_cual")], rows
+    assert rows[1]["timbre_cambio_maximo_db"] == 0 and rows[0]["archivo"].endswith("_A_respiraciones.wav")
+
+
 def test_a_late_denoiser_is_put_back_in_time():
     generator = np.random.default_rng(3)
     reference = generator.normal(0, 0.1, SAMPLE_RATE * 3).astype(np.float32)
