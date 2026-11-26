@@ -21,9 +21,10 @@ from terminal_report import SYMBOLS as SUMMARY_SYMBOLS  # noqa: E402
 from voice_analysis import analyze, load_mono  # noqa: E402
 from transcriber import voice_masks_from_analysis  # noqa: E402
 from cleanup import Cleanup, clean_audio, plan_for  # noqa: E402
-from cut_settings import (AGENT_OVERRIDE_VARIABLE, DEFAULT_BACKGROUND_DB, DURATION_TOLERANCE_SECONDS,  # noqa: E402
+from cut_settings import (AGENT_OVERRIDE_VARIABLE, DEFAULT_BACKGROUND_DB, DEFAULT_DENOISER, DURATION_TOLERANCE_SECONDS,  # noqa: E402
+                          NO_DENOISER,
                           EXIT_CANCELLED, EXIT_FAILED, EXIT_OK, EXIT_USAGE, TOOL_NAME, TOOL_VERSION)
-from denoisers import ARNNDN_PREFIX, DENOISERS, DenoiserError, check_arnndn_model  # noqa: E402
+from denoisers import ARNNDN_PREFIX, DENOISERS, INSTALL_COMMAND, DenoiserError, check_arnndn_model  # noqa: E402
 from quiet_pauses import breaths_inside, sustained_voice  # noqa: E402
 from cut_manifest import (build_manifest, default_base, discard, output_paths, publish, same_file,  # noqa: E402
                           staging_paths, write_json_atomically, write_text_atomically)
@@ -63,8 +64,10 @@ dónde va cada corte:
 el sonido de las pausas:
   Las respiraciones (agudos sin voz, separados de la voz por un silencio) se bajan hasta el nivel del ruido de la
   habitación, con fundidos (--dejar-respiraciones lo apaga). Nunca se toca una palabra, la voz ni una «s» pegada a
-  ella. --bajar-fondo DB baja el fondo de las pausas y --quitar-ruido NOMBRE pasa un reductor de ruido de FFmpeg:
-  los dos están apagados hasta que Guido elija en el A/B (cutting/voice_ab.py).
+  ella. Además, lo que Guido eligió en el A/B (la D, 26/11/2026): el fondo de las pausas baja 8 dB (--bajar-fondo 0
+  lo apaga) y la voz pasa por arnndn al 50 % (--quitar-ruido ninguno lo apaga). arnndn necesita su modelo, que se
+  instala una vez por compu con python cutting/install_models.py; si no está, el corte sale igual sin ese reductor,
+  con un aviso, y la lista de cortes lo anota.
 
 qué escribe (en --salida; si no, en la carpeta de la transcripción):
   <crudo>_cut.mp4         el video cortado (HDR de iPhone pasado a SDR, solo la pista de audio AAC)
@@ -129,9 +132,10 @@ def build_parser():
     parser.add_argument("--dejar-respiraciones", action="store_true",
                         help="no baja las respiraciones de las pausas (por defecto se bajan al nivel del fondo)")
     parser.add_argument("--bajar-fondo", type=parse_decibels, default=DEFAULT_BACKGROUND_DB, metavar="DB",
-                        help="cuántos dB baja el fondo de las pausas (por defecto no se toca)")
-    parser.add_argument("--quitar-ruido", choices=sorted(DENOISERS), metavar="NOMBRE",
-                        help="reductor de ruido de FFmpeg: " + ", ".join(sorted(DENOISERS)) + " (por defecto ninguno)")
+                        help=f"cuántos dB baja el fondo de las pausas (por defecto {DEFAULT_BACKGROUND_DB:g}; 0 lo apaga)")
+    parser.add_argument("--quitar-ruido", choices=sorted(DENOISERS) + [NO_DENOISER], default=DEFAULT_DENOISER,
+                        metavar="NOMBRE", help="reductor de ruido de FFmpeg: " + ", ".join(sorted(DENOISERS)) +
+                        f" (por defecto {DEFAULT_DENOISER}; {NO_DENOISER} lo apaga)")
     parser.add_argument("-n", "--plan", action="store_true", help="muestra dónde va cada corte sin escribir nada")
     parser.add_argument("-f", "--force", action="store_true", help="pisa las salidas si ya existen")
     parser.add_argument("--json", action="store_true", help="un solo documento JSON en stdout (para scripts y agentes)")
@@ -236,10 +240,26 @@ class Plan:
     cut_words: list = field(default_factory=list)
     fillers: list = field(default_factory=list)
     cleanup: object = None
+    warnings: list = field(default_factory=list)
     pause_plan: object = None
     breaths: list = field(default_factory=list)
     written: dict = field(default_factory=dict)
     duration: float = 0.0
+
+
+def choose_cleanup(options):
+    """(la limpieza que se va a aplicar, avisos). Si el reductor pedido necesita el modelo de arnndn y no está (o no
+    es el esperado), el corte sale igual sin ese reductor y se avisa cómo instalarlo: nunca falla en silencio."""
+    denoiser = None if options.quitar_ruido == NO_DENOISER else options.quitar_ruido
+    warnings = []
+    if denoiser and denoiser.startswith(ARNNDN_PREFIX):
+        try:
+            check_arnndn_model()
+        except DenoiserError as error:
+            warnings.append(f"sin quitar ruido ({denoiser}): {error}. El resto (respiraciones y fondo) se aplica igual")
+            denoiser = None
+    return Cleanup(lower_breaths=not options.dejar_respiraciones, background_db=options.bajar_fondo,
+                   denoiser=denoiser), warnings
 
 
 def build_plan(paths, options, reporter):
@@ -258,10 +278,7 @@ def build_plan(paths, options, reporter):
     plan.cut_words = remap_words(plan.words, segments)
     plan.fillers = fillers_inside(find_fillers(plan.words, sustained_voice(analysis)), plan.placed)
     plan.duration = sum(segment.duration for segment in plan.placed)
-    plan.cleanup = Cleanup(lower_breaths=not options.dejar_respiraciones, background_db=options.bajar_fondo,
-                           denoiser=options.quitar_ruido)
-    if plan.cleanup.denoiser and plan.cleanup.denoiser.startswith(ARNNDN_PREFIX):
-        check_arnndn_model()    # antes de cortar: que no falle a mitad de camino
+    plan.cleanup, plan.warnings = choose_cleanup(options)
     plan.pause_plan = plan_for(analysis, plan.words, plan.cleanup)
     plan.breaths = breaths_inside(plan.pause_plan, segments)
     return plan
@@ -286,7 +303,8 @@ def render_plan(plan, paths, options, reporter, plain_progress):
         write_json_atomically(staged["words"], to_json_items(plan.cut_words))
         write_text_atomically(staged["txt"], plain_text(plan.cut_words) + "\n")
         options_record = {"hdr_a_sdr": plan.media.is_hdr, "cuadros_por_segundo": str(plan.media.frames_per_second),
-                          "respiraciones_bajadas": len(plan.breaths), **plan.cleanup.as_dict()}
+                          "respiraciones_bajadas": len(plan.breaths), **plan.cleanup.as_dict(),
+                          "avisos_del_sonido": plan.warnings}
         manifest = build_manifest(os.path.basename(paths.outputs["video"]), paths.raw, paths.raw_words, paths.folder,
                                   [[segment.start, segment.end] for segment in plan.placed],
                                   [segment.request for segment in plan.placed], options_record)
@@ -353,8 +371,10 @@ def print_plan(plan, paths, options, stream):
                          f"({_decimal(breath.duration)} s, sus agudos {_decimal(breath.excess_db, 0)} dB sobre el fondo)\n")
     elif plan.cleanup and not plan.cleanup.lower_breaths:
         stream.write("Respiraciones: no se tocan (--dejar-respiraciones)\n")
-    if plan.cleanup and (plan.cleanup.background_db or plan.cleanup.denoiser):
+    if plan.cleanup:
         stream.write(f"Sonido: {plan.cleanup.describe()}\n")
+    for warning in plan.warnings:
+        stream.write(f"⚠ {warning}\n")
     doubtful = doubtful_words(plan)
     if doubtful:
         stream.write(f"Dudosas en el corte ({len(doubtful)}, confianza menor a {_decimal(DOUBTFUL_CONFIDENCE)}): "
@@ -391,7 +411,8 @@ def json_document(plan, paths, options, error=None):
                         for word in doubtful_words(plan)],
             "respiraciones": [{"tramo": number, "inicio": round(breath.start, 2), "fin": round(breath.end, 2),
                                "sobre_el_fondo_db": round(breath.excess_db, 1)} for number, breath in plan.breaths],
-            "sonido": plan.cleanup.as_dict() if plan.cleanup else None})
+            "sonido": plan.cleanup.as_dict() if plan.cleanup else None,
+            "avisos": plan.warnings})
     return document
 
 
@@ -408,9 +429,9 @@ def equivalent_command(options):
             parts += [flag, quote(value)]
     if options.dejar_respiraciones:
         parts.append("--dejar-respiraciones")
-    if options.bajar_fondo:
+    if options.bajar_fondo != DEFAULT_BACKGROUND_DB:
         parts += ["--bajar-fondo", f"{options.bajar_fondo:g}"]
-    if options.quitar_ruido:
+    if options.quitar_ruido != DEFAULT_DENOISER:
         parts += ["--quitar-ruido", options.quitar_ruido]
     if options.plan:
         parts.append("--plan")
@@ -466,7 +487,9 @@ def main(arguments=None):
     message = (f"Plan de {len(plan.placed)} tramos ({_decimal(plan.duration, 1)} s): ningún corte se come una palabra"
                if options.plan else f"Corte listo: {len(plan.placed)} tramos, {_decimal(plan.duration, 1)} s, "
                                     "ningún corte se come una palabra")
-    style = "aviso" if plan.fillers else "ok"
+    if plan.warnings:
+        message += f" · sin quitar ruido: el modelo de arnndn no está listo ({INSTALL_COMMAND})"
+    style = "aviso" if plan.fillers or plan.warnings else "ok"
     if agent:   # bajo un agente, una línea: el recuadro es decoración que se paga en tokens
         reporter.line(f"\n{SUMMARY_SYMBOLS[style]} {message}")
     else:

@@ -66,8 +66,11 @@ BREATH_TIME_SMOOTHING_FRAMES = 3     # y en el tiempo (3 cuadros de 5 ms de salt
 BREATH_ROOM_HEADROOM_DB = 3.0        # margen sobre el promedio del fondo, para no cavar un agujero en el ruido
 MIN_ROOM_FRAMES = 10           # cuadros de pausa sin respiración para conocer el ruido de la habitación
 
-# Fondo de las pausas y A/B de la voz (S1)
-DEFAULT_BACKGROUND_DB = 0.0    # el fondo de las pausas no se toca hasta que Guido elija en el A/B (S1)
+# Fondo de las pausas y A/B de la voz (S1). Guido escuchó el A/B/C/D el 26/11/2026 y eligió la D («usa la D»): el
+# fondo de las pausas 8 dB más bajo y arnndn al 50 %. Es lo de siempre en cutting/cut.py.
+DEFAULT_BACKGROUND_DB = 8.0
+DEFAULT_DENOISER = "arnndn_50"
+NO_DENOISER = "ninguno"            # --quitar-ruido ninguno: sin reductor
 AB_TRIAL_BACKGROUND_DB = 8.0   # cuánto baja el fondo en las variantes «pausas» del A/B (cutting/voice_ab.py)
 AB_DEFAULT_SECONDS = 15.0
 AB_LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1.5:LRA=11"    # el A/B se escucha con el volumen igualado, como en los motores
@@ -75,7 +78,7 @@ AB_LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1.5:LRA=11"    # el A/B se escucha con 
 # referencia de un cambio de timbre que se oye, en voice_ab.py (variante graves_100).
 VOICE_HIGHPASS_FILTER = "highpass=f=100:poles=2"
 
-# Reductores de ruido de FFmpeg (S1, cutting/denoisers.py): apagados hasta que Guido elija en el A/B
+# Reductores de ruido de FFmpeg (S1, cutting/denoisers.py)
 AFFTDN_NOISE_REDUCTION_DB = 20      # con EXEN6302, 30 o 40 no bajan más que 20 (ni bajando el piso residual)
 MIN_NOISE_SAMPLE_SECONDS = 0.4      # pausa mínima para que afftdn aprenda el ruido
 ANLMDN_STRENGTH = 0.001

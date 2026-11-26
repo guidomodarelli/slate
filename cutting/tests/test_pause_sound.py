@@ -263,7 +263,46 @@ def test_arnndn_needs_its_model_and_checks_it():
                 assert expected in str(error), str(error)
 
 
-# ── El modelo de arnndn ─────────────────────────────────────────────────────────
+# ── Lo que eligió Guido (la D) y el modelo de arnndn ───────────────────────────
+
+def test_the_d_that_guido_chose_is_what_the_cut_does_by_default():
+    model = _installed_model()
+    import cut
+    options = cut.build_parser().parse_args(["clip.mp4"])
+    assert options.bajar_fondo == 8 and options.quitar_ruido == "arnndn_50" and not options.dejar_respiraciones
+    with tempfile.TemporaryDirectory() as folder:
+        video, project = _video_project(folder)
+        environment = {"SLATE_ARNNDN_MODEL": model}
+        chosen = json.loads(_run(PROGRAM, video, "--salida", project, "--tramo", "hola", "dale", "--json",
+                                 environment=environment).stdout)
+        plain = json.loads(_run(PROGRAM, video, "--salida", project, "--nombre", "clip_tal_cual", "--tramo", "hola", "dale",
+                                "--bajar-fondo", "0", "--quitar-ruido", "ninguno", "--json", environment=environment).stdout)
+        with open(chosen["salidas"]["cuts"], encoding="utf-8") as manifest_file:
+            recorded = json.load(manifest_file)["opciones"]
+        offset = chosen["tramos"][0]["inicio"]
+        pause = (3.2 - offset, 3.5 - offset)    # entre «che» y «vos», lejos de las dos
+        chosen_level = _level_db(load_mono(chosen["salidas"]["video"]), *pause)
+        plain_level = _level_db(load_mono(plain["salidas"]["video"]), *pause)
+    assert chosen["ok"] and not chosen["avisos"], chosen
+    assert recorded["bajar_fondo_db"] == 8 and recorded["reductor_de_ruido"] == "arnndn_50" and recorded["bajar_respiraciones"]
+    assert not recorded["avisos_del_sonido"]
+    assert chosen_level <= plain_level - 8, (chosen_level, plain_level)
+
+
+def test_without_the_model_the_cut_still_comes_out_with_a_clear_warning():
+    with tempfile.TemporaryDirectory() as folder:
+        video, project = _video_project(folder)
+        result = _run(PROGRAM, video, "--salida", project, "--tramo", "hola", "dale", "--json",
+                      environment={"SLATE_ARNNDN_MODEL": os.path.join(folder, "no-esta.rnnn")})
+        document = json.loads(result.stdout)
+        with open(document["salidas"]["cuts"], encoding="utf-8") as manifest_file:
+            recorded = json.load(manifest_file)["opciones"]
+        written = os.path.exists(document["salidas"]["video"])
+    assert result.returncode == 0 and written, result.stdout
+    assert len(document["avisos"]) == 1 and "install_models.py" in document["avisos"][0], document["avisos"]
+    assert recorded["reductor_de_ruido"] is None and recorded["bajar_fondo_db"] == 8
+    assert "install_models.py" in recorded["avisos_del_sonido"][0]
+
 
 def test_the_installer_refuses_a_file_with_another_sha256_and_installs_nothing():
     with tempfile.TemporaryDirectory() as folder:

@@ -8,7 +8,6 @@ from dataclasses import dataclass
 
 import cutting_paths  # noqa: F401
 from cut_render import read_audio  # noqa: E402
-from cut_settings import DEFAULT_BACKGROUND_DB  # noqa: E402
 from denoisers import read_denoised  # noqa: E402
 from pause_audio import apply_plan  # noqa: E402
 from quiet_pauses import plan_pauses  # noqa: E402
@@ -20,7 +19,7 @@ class Cleanup:
     pausas. denoiser: un reductor de ruido de denoisers.DENOISERS. prefilter: un filtro de ffmpeg antes de todo (solo
     para comparar, como el filtro de graves que se descartó)."""
     lower_breaths: bool = True
-    background_db: float = DEFAULT_BACKGROUND_DB
+    background_db: float = 0.0
     denoiser: str = None
     prefilter: str = None
 
