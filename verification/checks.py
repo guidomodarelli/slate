@@ -10,12 +10,13 @@ from dataclasses import dataclass
 from contact_sheet import make_contact_sheet
 from layout_checks import check_layout, layout_path_for, load_layout
 from results import ERROR, INFO, OK, WARNING, CheckResult  # noqa: F401  (los usan el hook y las pruebas)
-from thresholds import (CUT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX, ENDING_PROBE_SECONDS, EXPECTED_SIZE, FFMPEG, FFPROBE,
-                        LEGACY_CUTS_MANIFEST_SUFFIX, LOUDNESS_TOLERANCE_LU, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,
-                        MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY, MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS,
-                        MIN_END_TAIL_SECONDS, MIN_LEAD_BEFORE_WORD_SECONDS, MIN_ROOM_MARGIN_DB,
-                        MIN_TAIL_AFTER_WORD_SECONDS, SIBILANT_EXCESS_DB, SILENCE_MARGIN_DB, TARGET_LOUDNESS_LUFS,
-                        VOICE_EXCESS_DB, WARN_FILE_MEGABYTES, WORD_DECAY_DB, WORD_EDGE_TOLERANCE_SECONDS, WORDS_SUFFIX)
+from thresholds import (CUT_PROBE_SECONDS, CUT_SIBILANT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX, ENDING_PROBE_SECONDS,
+                        EXPECTED_SIZE, FFMPEG, FFPROBE, LEGACY_CUTS_MANIFEST_SUFFIX, LOUDNESS_TOLERANCE_LU,
+                        MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY,
+                        MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS, MIN_LEAD_BEFORE_WORD_SECONDS,
+                        MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, SIBILANT_EXCESS_DB, SILENCE_MARGIN_DB,
+                        TARGET_LOUDNESS_LUFS, VOICE_EXCESS_DB, WARN_FILE_MEGABYTES, WORD_DECAY_DB,
+                        WORD_EDGE_TOLERANCE_SECONDS, WORDS_SUFFIX)
 from voice_analysis import AFTER_THE_WORD, BEFORE_THE_WORD, analyze, is_breath, load_mono, mean_db, room_margin_db
 
 LOUDNESS_PATTERN = re.compile(r"I:\s+(-?\d+(?:\.\d+)?) LUFS")
@@ -119,17 +120,19 @@ def check_loudness(loudness_lufs):
     return CheckResult("Volumen", WARNING, f"{detail}: para reels conviene {TARGET_LOUDNESS_LUFS:.0f} LUFS (normalizar con loudnorm)")
 
 
-def _voice_is_on(analysis, start, end, word=None, at_cut=False, breath_side=None):
+def _voice_is_on(analysis, start, end, word=None, cut=None, breath_side=None):
     """¿Se sigue escuchando la voz en ese tramo?
 
     Tiene que sonar a voz: energía en la banda de la voz o en la de las «s». Un golpe grave o el zumbido no cuentan.
     La banda de la voz cuenta si además hay volumen (por encima del ruido y sin haber caído mucho respecto de la
     palabra): así se puede cortar en la cola que se apaga.
 
-    at_cut (un corte del crudo): la «s» no tiene que superar el ruido total de la habitación, solo el de su banda (y no
-    haberse apagado respecto de la palabra). En una habitación ruidosa la «s» final de «técnicos» (EXEN6302) queda
-    3 dB sobre el ruido total y 24 dB sobre el de su banda: con la exigencia de volumen total, cortarla pasaba sin
-    aviso. Sin at_cut (el final del video, con música y efectos) la «s» pide volumen igual que la voz.
+    cut (el segundo del corte, en uno de los dos bordes del tramo): la «s» se mide en los CUT_SIBILANT_PROBE_SECONDS
+    pegados al corte (si se apagó antes, el corte no se la come) y no tiene que superar el ruido total de la
+    habitación, solo el de su banda (y no haberse apagado respecto de la palabra). En una habitación ruidosa la «s»
+    final de «técnicos» (EXEN6302) queda 3 dB sobre el ruido total y 24 dB sobre el de su banda: con la exigencia de
+    volumen total, cortarla pasaba sin aviso. Sin cut (el final del video, con música y efectos) la «s» se mide en
+    todo el tramo y pide volumen igual que la voz.
     breath_side (corte en el borde, fuera de la palabra): AFTER_THE_WORD o BEFORE_THE_WORD. Ahí unos agudos que son
     una respiración separada de la voz por un silencio no cuentan (is_breath).
     """
@@ -139,10 +142,14 @@ def _voice_is_on(analysis, start, end, word=None, at_cut=False, breath_side=None
     still_sounding = level > word_level - WORD_DECAY_DB
     loud = above_room and still_sounding
     voice_excess = mean_db(analysis.voice_band, start, end) - analysis.room_voice_db
-    sibilant_excess = mean_db(analysis.sibilant_band, start, end) - analysis.room_sibilant_db
+    if cut is None:
+        sibilant_excess = mean_db(analysis.sibilant_band, start, end) - analysis.room_sibilant_db
+    else:
+        near_cut = (cut - CUT_SIBILANT_PROBE_SECONDS, cut) if cut >= end else (cut, cut + CUT_SIBILANT_PROBE_SECONDS)
+        sibilant_excess = mean_db(analysis.sibilant_band, *near_cut) - analysis.room_sibilant_db
     description = f"voz +{voice_excess:.0f} dB y «s» +{sibilant_excess:.0f} dB sobre el ruido de la habitación"
     voiced = voice_excess >= VOICE_EXCESS_DB and loud
-    hissing = sibilant_excess >= SIBILANT_EXCESS_DB and (still_sounding if at_cut else loud)
+    hissing = sibilant_excess >= SIBILANT_EXCESS_DB and (still_sounding if cut is not None else loud)
     if not voiced and hissing and breath_side and is_breath(analysis, start, end, breath_side):
         return False, description + ", que es una respiración separada de la voz"
     return voiced or hissing, description
@@ -163,7 +170,7 @@ def _out_point_problem(analysis, words, cut):
     margin = cut - last.end
     if not inside and margin >= MIN_TAIL_AFTER_WORD_SECONDS:
         return None
-    voice_on, description = _voice_is_on(analysis, cut - CUT_PROBE_SECONDS, cut, last, at_cut=True,
+    voice_on, description = _voice_is_on(analysis, cut - CUT_PROBE_SECONDS, cut, last, cut=cut,
                                          breath_side=None if inside else AFTER_THE_WORD)
     if not voice_on:
         return None
@@ -183,7 +190,7 @@ def _in_point_problem(analysis, words, cut):
     lead = first.start - cut
     if not inside and lead >= MIN_LEAD_BEFORE_WORD_SECONDS:
         return None
-    voice_on, description = _voice_is_on(analysis, cut, cut + CUT_PROBE_SECONDS, first, at_cut=True,
+    voice_on, description = _voice_is_on(analysis, cut, cut + CUT_PROBE_SECONDS, first, cut=cut,
                                          breath_side=None if inside else BEFORE_THE_WORD)
     if not voice_on:
         return None

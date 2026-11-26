@@ -358,10 +358,10 @@
       "impact": "medium",
       "status": "done",
       "source": "Prueba del transcriptor con el verificador (26/11/2026)",
-      "evidence": "_voice_is_on contaba como voz +12 dB de agudos: una inhalación da +12 a +17 en EXEN6302 (14,14–14,42 s) y hasta +30 en IMG_4554, donde la habitación está 22 dB más silenciosa. El nivel no las separa de una «s»; el silencio sí. Medido en las dos grabaciones (agudos sin voz y su distancia a la voz sostenida): la «s» final arranca hasta 0,07 s después de la vocal («técnicos.») y las respiraciones después de hablar desde 0,17 s; antes de hablar, la «s» o la consonante inicial llega a la voz con hasta 0,04 s de silencio y las respiraciones dejan desde 0,06 s. En el borde de un tramo (fuera de la palabra), unos agudos separados de la voz por más de 0,12 s (después) o 0,05 s (antes) son una respiración y no cuentan; una respiración pegada a la voz se sigue contando (no se distingue de una «s» larga). De paso apareció un agujero: la «s» de un corte pedía volumen total sobre la habitación, y en EXEN6302 cortar la «s» final de «técnicos.» (+24 dB en su banda, 3 dB sobre el volumen total) pasaba sin aviso. Ahora en un corte la «s» solo tiene que superar el ruido de su banda y no haberse apagado respecto de la palabra; el final del video, con música y efectos, sigue pidiendo volumen.",
+      "evidence": "_voice_is_on contaba como voz +12 dB de agudos: una inhalación da +12 a +17 en EXEN6302 (14,14–14,42 s) y hasta +30 en IMG_4554, donde la habitación está 22 dB más silenciosa. El nivel no las separa de una «s»; el silencio sí. Medido en las dos grabaciones (agudos sin voz y su distancia a la voz sostenida): la «s» final arranca hasta 0,07 s después de la vocal («técnicos.») y las respiraciones después de hablar desde 0,17 s; antes de hablar, la «s» o la consonante inicial llega a la voz con hasta 0,04 s de silencio y las respiraciones dejan desde 0,06 s. En el borde de un tramo (fuera de la palabra), unos agudos separados de la voz por más de 0,12 s (después) o 0,05 s (antes) son una respiración y no cuentan; una respiración pegada a la voz se sigue contando (no se distingue de una «s» larga). De paso apareció un agujero: la «s» de un corte pedía volumen total sobre la habitación, y en EXEN6302 cortar la «s» final de «técnicos.» (+24 dB en su banda, 3 dB sobre el volumen total) pasaba sin aviso. Ahora en un corte la «s» solo tiene que superar el ruido de su banda y no haberse apagado respecto de la palabra, y se mide en los 20 ms pegados al corte (una «s» que se apagó antes no se corta: cortar 50 ms después del fin de «técnicos.» daba +12 dB de promedio en 40 ms y se marcaba). El final del video, con música y efectos, sigue igual.",
       "date": "2026-11-26",
       "commit": null,
-      "verified_by": "verification/tests 28/28 (pruebas nuevas cerca de los límites: respiración 0,18 s después de la palabra pasa y «s» 0,08 s después se marca; respiración con 0,10 s de silencio antes de la voz pasa y «s» inicial a 0,03 s se marca; «s» final en una habitación con zumbido se marca). audit/benchmarks/verifier_margins.py con EXEN6302 e IMG_4554 (cortes simulados en cada pausa de la transcripción precisa): EXEN6302 salidas malas marcadas 5/7 → 6/7, buenos sin marcar 7/7 y 7/7; IMG_4554 entradas buenas 20/22 → 19/22 (la nueva marca es una inhalación de 0,35 s pegada a «Podés», que la transcripción pone como principio de la palabra: X3) y el resto igual. Los cortes reales de EXEN6302 (con la transcripción del kit y con la precisa): v3, v5 y v7 sin problemas, v2 marcada en «profesión». transcription/tests 28/28 con el crudo real.",
+      "verified_by": "verification/tests 39/39 (pruebas nuevas cerca de los límites: respiración 0,18 s después de la palabra pasa y «s» 0,08 s después se marca; respiración con 0,10 s de silencio antes de la voz pasa y «s» inicial a 0,03 s se marca; «s» final en una habitación con zumbido se marca; un corte 30 ms después de una «s» que ya se apagó pasa). audit/benchmarks/verifier_margins.py con EXEN6302 e IMG_4554 (cortes simulados en cada pausa de la transcripción precisa): EXEN6302 salidas malas marcadas 5/7 → 6/7 y los 14 cortes buenos sin marcar; IMG_4554 entradas buenas 20/22 → 18/22 (las dos marcas nuevas son inhalaciones pegadas a la voz que la transcripción pone como principio de la palabra, «Podés» 24,04 s y «En» 148,48 s: X3) y el resto igual. Los cortes reales de EXEN6302 (con la transcripción del kit y con la precisa): v3, v5 y v7 sin problemas, v2 marcada en «profesión». transcription/tests 28/28 con el crudo real.",
       "files": [
         "verification/checks.py",
         "verification/voice_analysis.py",
@@ -375,12 +375,16 @@
       "title": "El aire mínimo de 0,30 s después de una palabra compensaba el fin inventado",
       "area": "verification",
       "impact": "low",
-      "status": "pending",
+      "status": "done",
       "source": "Revisión del flujo completo (26/11/2026)",
-      "evidence": "MIN_TAIL_AFTER_WORD_SECONDS = 0,30 y la regla «dejar 0,4 s después de -sión» de la skill editar-reels existen porque el fin de palabra del kit era falso. Con T1, el fin es el real.",
-      "next_step": "Cuando todos los proyectos usen la transcripción precisa, recalibrar el aire mínimo con los cortes reales.",
-      "depends_on": [
-        "T1"
+      "evidence": "MIN_TAIL_AFTER_WORD_SECONDS = 0,30 y la regla «dejar 0,4 s después de -sión» de la skill editar-reels existían porque el fin de palabra del kit era falso. Con la transcripción precisa, en EXEN6302 e IMG_4554 (29 palabras antes de una pausa de 0,4 s o más), cortando 0,04 s después del fin que marca el verificador no marca 28 de 29 (la que queda, «sistema...», tiene después una palabra que no se transcribió); cortando justo en el fin, marca 10. La regla de la skill pasa a «con la transcripción precisa alcanza con 0,10 s y correr el verificador» (los 0,4 s quedan para los proyectos con la del kit). MIN_TAIL_AFTER_WORD_SECONDS sigue en 0,30: no compensa nada (es hasta dónde el verificador mira si la voz sigue sonando) y entre 0,04 y 0,30 s todavía encuentra palabras sin transcribir y respiraciones pegadas.",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "audit/benchmarks/verifier_margins.py (sección «aire después del fin de la palabra»): EXEN6302 0/7 marcadas desde 0,04 s; IMG_4554 1/22 («sistema...») desde 0,04 s.",
+      "files": [
+        "verification/thresholds.py",
+        "skill-rules/editar-reels.md",
+        "audit/benchmarks/verifier_margins.py"
       ]
     },
     {
@@ -638,10 +642,13 @@
       "title": "Calibrar los umbrales con más grabaciones que EXEN6302",
       "area": "verification",
       "impact": "high",
-      "status": "pending",
+      "status": "in_progress",
       "source": "Revisión de lo pendiente (26/11/2026)",
-      "evidence": "Todos los umbrales se calibraron con un solo crudo (una voz, un micrófono, una habitación): la «s» de +22 dB y la confianza de 0,85 de la transcripción, y la voz de +9 dB y las «s» de +12 dB del verificador. Los videos son también para la familia, amigos y clientes de Guido, con otras voces y otros lugares. La auditoría ya mostró que el margen más chico es de 1,9 dB (el corte bueno después de «trabajar.»).",
-      "next_step": "Juntar 3 o 4 crudos distintos (otra persona, otro micrófono, una habitación con eco o ruido) y repetir la medición de audit/benchmarks/transcription_vs_kit.py y la calibración del verificador con cada uno."
+      "evidence": "Todos los umbrales se calibraron con un solo crudo (una voz, un micrófono, una habitación): la «s» de +22 dB y la confianza de 0,85 de la transcripción, y la voz de +9 dB y las «s» de +12 dB del verificador. Los videos son también para la familia, amigos y clientes de Guido, con otras voces y otros lugares. La auditoría ya mostró que el margen más chico es de 1,9 dB (el corte bueno después de «trabajar.»). Primera grabación distinta (26/11/2026): IMG_4554 (iPhone 17 Pro Max, 2:35, HEVC 10 bits HLG, 60 fps, estéreo; la voz está 26 dB sobre la habitación contra 12 de EXEN6302; parece la misma persona). Transcripción (audit/benchmarks/transcription_vs_kit.py, cortando 50 ms después del fin que da cada una): la del kit se come el final en 45 de 66 cortes y la precisa en 2 de 30 («algo.», con una cola de agudos que sigue 70 ms, y «sistema...», seguida de una palabra que no se transcribió); bordes de tramo adentro de una palabra: 0 de 20. Dudosas: 37 de 250, con los errores evidentes adentro («teología» por «tecnología» 0,58; «la ella» por «la IA» 0,71 y 0,65), pero «conversi» (0,99) y «pero» sobre un susurro sin voz (1,00) no salen. El +22 dB para ubicar palabras no alcanza en una habitación silenciosa: las respiraciones llegan a +30 (X3), y la primera palabra de una frase a veces queda en el silencio (Q3). Verificador (audit/benchmarks/verifier_margins.py --barrer, cortes simulados en las pausas de las dos grabaciones): moviendo la voz a +7/+11 y la «s» a +10/+14/+16, los resultados casi no cambian (EXEN6302: 0–1 de 35 salidas buenas marcadas y 15–17 de 20 malas; IMG_4554: 5–7 de 110 y 38 de 64): +9 y +12 están en una meseta y no se movieron. Lo que sí cambió con IMG_4554: las respiraciones y la «s» en una habitación ruidosa (Q1). El margen más chico sigue siendo de EXEN6302: la «r» final de «trabajar.» (+10,9 dB, 1,1 debajo del umbral; cortarla pasa). En IMG_4554 se marcan 38 de 64 cortes que se comen 40–120 ms del final: los demás caen en colas que están 10 dB o más debajo de la palabra, que el verificador deja cortar a propósito (WORD_DECAY_DB); falta escuchar si en una habitación silenciosa ese corte se nota.",
+      "next_step": "Falta otra persona, otro micrófono (de solapa o de computadora) y un lugar con eco o ruido. Con cada crudo nuevo: transcribirlo con transcription/transcribe.py y correr audit/benchmarks/verifier_margins.py --barrer y audit/benchmarks/transcription_vs_kit.py. Escuchar en IMG_4554 dos o tres cortes en colas 10 dB debajo de la palabra para decidir WORD_DECAY_DB.",
+      "files": [
+        "audit/benchmarks/verifier_margins.py"
+      ]
     },
     {
       "id": "X2",

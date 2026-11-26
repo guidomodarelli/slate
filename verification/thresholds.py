@@ -50,10 +50,18 @@ BREATH_SEARCH_SECONDS = 0.50
 BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.12
 BREATH_PAUSE_BEFORE_VOICE_SECONDS = 0.05
 
-# Cortes: cuánto aire tiene que quedar alrededor de las palabras
+# Cortes: cuánto aire tiene que quedar alrededor de las palabras. Hasta MIN_TAIL_AFTER_WORD_SECONDS después del fin
+# de la última palabra se mira si la voz sigue sonando; más allá, el corte se acepta sin mirar. Con la transcripción
+# precisa la voz se apaga a más tardar 0,06 s después del fin (28 de 29 pausas de EXEN6302 e IMG_4554, Q2); se deja
+# en 0,30 porque entre 0,06 y 0,30 s todavía aparecen palabras que la transcripción no escribió y respiraciones
+# pegadas, y los proyectos viejos tienen el fin inventado de la transcripción del kit.
 MIN_TAIL_AFTER_WORD_SECONDS = 0.30
 MIN_LEAD_BEFORE_WORD_SECONDS = 0.04
 CUT_PROBE_SECONDS = 0.04
+# La «s» de un corte se mide en los 20 ms pegados al corte: una «s» que se apaga 20 ms antes ya no se corta. Con
+# los 40 ms enteros, cortar 50 ms después del fin de «técnicos.» (la cola de la «s» termina 30 ms antes del corte)
+# daba +12 dB de promedio y se marcaba.
+CUT_SIBILANT_PROBE_SECONDS = 0.02
 WORD_EDGE_TOLERANCE_SECONDS = 0.03
 
 # Final del video: la última palabra tiene que sonar completa

@@ -86,9 +86,11 @@ MUTATIONS = [
              "una respiración con 0,1 s de silencio antes de la voz vuelve a contar como voz"),
     Mutation("respiraciones", CHECKS, "if not voiced and hissing and breath_side and is_breath(analysis, start, end, breath_side):",
              "if False:", "deja de reconocer las respiraciones"),
-    Mutation("respiraciones", CHECKS, "hissing = sibilant_excess >= SIBILANT_EXCESS_DB and (still_sounding if at_cut else loud)",
+    Mutation("respiraciones", CHECKS, "hissing = sibilant_excess >= SIBILANT_EXCESS_DB and (still_sounding if cut is not None else loud)",
              "hissing = sibilant_excess >= SIBILANT_EXCESS_DB and loud",
              "la «s» de un corte vuelve a pedir volumen total (en una habitación ruidosa se escapa)"),
+    Mutation("respiraciones", THRESHOLDS, "CUT_SIBILANT_PROBE_SECONDS = 0.02", "CUT_SIBILANT_PROBE_SECONDS = 0.04",
+             "una «s» que se apagó 30 ms antes del corte vuelve a contar como cortada"),
     # Final del video
     Mutation("final", THRESHOLDS, "MIN_END_TAIL_SECONDS = 0.15", "MIN_END_TAIL_SECONDS = 0.0",
              "acepta que la última palabra termine en el último cuadro"),

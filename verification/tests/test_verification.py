@@ -177,6 +177,13 @@ def test_a_strong_final_s_is_caught_by_its_own_band_even_without_voice():
     assert len(problems) == 1 and "profesión" in problems[0], problems
 
 
+def test_a_cut_just_after_an_s_that_already_faded_is_fine():
+    # Como «técnicos.» cortado 50 ms después del fin de la transcripción precisa: la «s» se apagó 30 ms antes del corte.
+    analysis = _audio(4.0, [(1.0, 1.5, "voice"), (1.5, 1.62, "s", 0.04)])
+    assert find_cut_problems(analysis, [Word("técnicos", 1.0, 1.62)], [[0.5, 1.65]]) == []
+    assert len(find_cut_problems(analysis, [Word("técnicos", 1.0, 1.62)], [[0.5, 1.60]])) == 1   # adentro de la «s», sí
+
+
 def test_a_final_s_in_a_noisy_room_is_caught_although_the_total_volume_barely_rises():
     # Como «técnicos.» en EXEN6302: con zumbido de fondo, la «s» sube 24 dB en su banda y 3 dB en el volumen total.
     analysis = _audio(4.0, [(1.0, 1.5, "voice"), (1.5, 1.65, "s", 0.02)], hum=0.03)
