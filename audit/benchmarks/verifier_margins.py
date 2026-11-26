@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(REPO_FOLDER, "transcription"))
 
 import repo_paths  # noqa: E402,F401  (pone verification/ y las herramientas del kit en sys.path)
 import checks  # noqa: E402
-from checks import Word, find_cut_problems, load_words  # noqa: E402
+from checks import Word, find_cut_problems, load_words, sibilant_probe_window  # noqa: E402
 from thresholds import CUT_PROBE_SECONDS, ENERGY_WINDOW_SECONDS, SIBILANT_EXCESS_DB, VOICE_EXCESS_DB  # noqa: E402
 from voice_analysis import analyze, load_mono, mean_db, room_margin_db  # noqa: E402
 
@@ -44,9 +44,10 @@ TAIL_AIRS_SECONDS = (0.0, 0.02, 0.04, 0.06, 0.10)   # Q2: cuánto aire hace falt
 WORDS_SUFFIX = ".words.json"
 
 
-def _probe_excess(analysis, start, end):
+def _probe_excess(analysis, start, end, cut):
+    """Lo mismo que mide el detector en ese corte: la voz en toda la ventana y la «s» solo pegada al corte."""
     voice = mean_db(analysis.voice_band, start, end) - analysis.room_voice_db
-    sibilant = mean_db(analysis.sibilant_band, start, end) - analysis.room_sibilant_db
+    sibilant = mean_db(analysis.sibilant_band, *sibilant_probe_window(cut, end)) - analysis.room_sibilant_db
     return voice, sibilant
 
 
@@ -103,7 +104,7 @@ def report(raw, words_path):
         is_out = label.startswith("salida")
         cut = segment[1] if is_out else segment[0]
         probe = (cut - CUT_PROBE_SECONDS, cut) if is_out else (cut, cut + CUT_PROBE_SECONDS)
-        voice, sibilant = _probe_excess(analysis, *probe)
+        voice, sibilant = _probe_excess(analysis, *probe, cut)
         distance = max(voice - VOICE_EXCESS_DB, sibilant - SIBILANT_EXCESS_DB)
         row = (distance, label, cut, word.text, voice, sibilant, flagged)
         (weakest_bad if should_flag else closest_good).append(row)

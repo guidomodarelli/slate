@@ -145,14 +145,22 @@ def _voice_is_on(analysis, start, end, word=None, cut=None, breath_side=None):
     if cut is None:
         sibilant_excess = mean_db(analysis.sibilant_band, start, end) - analysis.room_sibilant_db
     else:
-        near_cut = (cut - CUT_SIBILANT_PROBE_SECONDS, cut) if cut >= end else (cut, cut + CUT_SIBILANT_PROBE_SECONDS)
-        sibilant_excess = mean_db(analysis.sibilant_band, *near_cut) - analysis.room_sibilant_db
+        sibilant_excess = mean_db(analysis.sibilant_band, *sibilant_probe_window(cut, end)) - analysis.room_sibilant_db
     description = f"voz +{voice_excess:.0f} dB y «s» +{sibilant_excess:.0f} dB sobre el ruido de la habitación"
     voiced = voice_excess >= VOICE_EXCESS_DB and loud
     hissing = sibilant_excess >= SIBILANT_EXCESS_DB and (still_sounding if cut is not None else loud)
     if not voiced and hissing and breath_side and is_breath(analysis, start, end, breath_side):
         return False, description + ", que es una respiración separada de la voz"
     return voiced or hissing, description
+
+
+def sibilant_probe_window(cut, probe_end):
+    """Los CUT_SIBILANT_PROBE_SECONDS pegados al corte donde se mide la «s»: antes del corte si es una salida (la
+    ventana de la voz termina en el corte) y después si es una entrada. Lo usa también la calibración
+    (audit/benchmarks/verifier_margins.py), así mide lo mismo que el detector."""
+    if cut >= probe_end:
+        return cut - CUT_SIBILANT_PROBE_SECONDS, cut
+    return cut, cut + CUT_SIBILANT_PROBE_SECONDS
 
 
 def _word_at(words, cut):

@@ -18,14 +18,14 @@ from voice_analysis import analyze, mean_db, room_margin_db  # noqa: E402
 from PIL import Image  # noqa: E402
 
 from checks import (ERROR, INFO, OK, WARNING, Word, check_format, check_loudness, check_room_tone,  # noqa: E402
-                    find_cut_problems, find_ending_problems, verify_reel)
+                    find_cut_problems, find_ending_problems, sibilant_probe_window, verify_reel)
 from contact_sheet import choose_frames, make_contact_sheet  # noqa: E402
 from layout_checks import check_layout, load_layout  # noqa: E402
 from instagram_zones import EDGE_MARGIN_PX, EDGE_ZONE_NAME, FRAME_SIZE, ZONES, intrusions, safe_area  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
-from thresholds import (ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUTS_MANIFEST_SUFFIX, FFMPEG,  # noqa: E402
-                        LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_UNVERIFIABLE_KEY, REVIEW_FOLDER, WORDS_SUFFIX)
+from thresholds import (ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUT_SIBILANT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX,  # noqa: E402
+                        FFMPEG, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_UNVERIFIABLE_KEY, REVIEW_FOLDER, WORDS_SUFFIX)
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ del resumen rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -651,6 +651,25 @@ def test_the_contact_sheet_shows_every_time_an_element_appears():
         layout = load_layout(os.path.join(folder, "reel.layout.json"))
     frames = choose_frames(LAYOUT_FPS, 100, layout=layout)
     assert any(frame < 25 for frame in frames) and any(frame >= 75 for frame in frames), frames
+
+
+def test_the_contact_sheet_draws_a_text_box_narrower_than_a_tile_pixel():
+    # Codex en el PR 3: (600, 800, 601, 900) achicado a 180×320 quedaba con el borde derecho antes que el izquierdo y
+    # Pillow cortaba toda la verificación.
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_layout(folder, [_element("i", "text", "i", [(range(0, 50), (600, 800, 601, 900))]),
+                               _element("raya", "text", "-", [(range(0, 50), (200, 1000, 800, 1001))])], frame_count=50)
+        layout = load_layout(os.path.join(folder, "reel.layout.json"))
+        sheet = make_contact_sheet(reel, LAYOUT_FPS, 50, (1080, 1920), layout=layout)
+        drawn = os.path.exists(sheet.pages[0])
+    assert drawn and sheet.frames, sheet
+
+
+def test_the_sibilant_is_measured_right_next_to_the_cut_on_both_sides():
+    # La calibración (audit/benchmarks/verifier_margins.py) usa la misma ventana que el detector.
+    assert sibilant_probe_window(10.0, 10.0) == (10.0 - CUT_SIBILANT_PROBE_SECONDS, 10.0)       # salida
+    assert sibilant_probe_window(10.0, 10.04) == (10.0, 10.0 + CUT_SIBILANT_PROBE_SECONDS)      # entrada
 
 
 def test_plain_report_has_no_color_codes():

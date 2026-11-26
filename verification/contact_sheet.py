@@ -105,7 +105,10 @@ def _decorate(tile, frame, fps, frame_size, text_boxes, font):
     scale_x, scale_y = tile.width / frame_size[0], tile.height / frame_size[1]
 
     def scaled(box):
-        return (box[0] * scale_x, box[1] * scale_y, box[2] * scale_x - 1, box[3] * scale_y - 1)
+        # x1/y1 son exclusivos: se resta un píxel de destino, pero una caja de pocos píxeles no puede quedar al revés
+        # (Pillow no dibuja un rectángulo con el borde derecho antes que el izquierdo).
+        left, top = box[0] * scale_x, box[1] * scale_y
+        return (left, top, max(left, box[2] * scale_x - 1), max(top, box[3] * scale_y - 1))
 
     overlay = Image.new("RGBA", tile.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
