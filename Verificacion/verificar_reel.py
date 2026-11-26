@@ -3,6 +3,7 @@
 Revisa: formato y peso, volumen, que ningún corte se coma el principio o el final de una palabra (con la lista
 de cortes <reel>.cortes.json), que la última palabra suene completa, y arma una hoja de cuadros en
 <carpeta del reel>/revision/ para revisar a ojo los textos (espacios entre palabras, textos cortados).
+Sin lista de cortes da error, salvo que la lista diga «sin_cortes_verificables» con el motivo.
 
 Uso:
   python verificar_reel.py <reel.mp4> [--transcripcion <reel>.words.json] [--cortes <reel>.cortes.json]

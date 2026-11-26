@@ -18,9 +18,26 @@ from audio_voz import analyze  # noqa: E402
 from chequeos import ERROR, OK, Word, find_cut_problems, find_ending_problems, verify_reel  # noqa: E402
 from hook_antes_de_subir import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from informe import Reporter  # noqa: E402
-from umbrales import ANALYSIS_SAMPLE_RATE, FFMPEG  # noqa: E402
+from umbrales import (ANALYSIS_SAMPLE_RATE, CUTS_MANIFEST_SUFFIX, FFMPEG, MANIFEST_UNVERIFIABLE_KEY,  # noqa: E402
+                      WORDS_SUFFIX)
+
+# Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ del resumen rompe la suite aunque las pruebas pasen.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
 
 ROOM_TONE_AMPLITUDE = 0.002
+HOOK_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "hook_antes_de_subir.py"))
+KIT_PYTHON = "~/editar-con-ia/python/Scripts/python.exe"
+KIT_TOOLS = "~/editar-con-ia/herramientas"
+POWERSHELL_PYTHON = '"$HOME\\editar-con-ia\\python\\Scripts\\python.exe"'
+POWERSHELL_TOOLS = "$HOME\\editar-con-ia\\herramientas"
+CUT_REEL_SPANS = [(0.2, 0.8), (1.3, 2.0)]      # la voz suena hasta el último cuadro: la última palabra queda cortada
+GOOD_REEL_SPANS = [(0.2, 0.8), (1.0, 1.4)]
+GOOD_REEL_WORDS = [("hola", 0.2, 0.8), ("chau", 1.0, 1.4)]
+CLAUDE_CODE_BLOCKING_EXIT = 2                   # el único código de salida con el que Claude Code bloquea un comando
 
 
 def _audio(duration, events):
@@ -90,51 +107,217 @@ def test_ending_must_leave_the_last_word_complete():
     assert find_ending_problems(with_air, duration, [Word("seguime", 2.0, 2.5)]) == []
 
 
-def test_finds_uploads_in_the_bash_commands_claude_uses():
-    command = ('cd "/c/Users/guido/Documents/Editar con IA/3 Editados/EXEN6302" && cp a.json reel_v5.words.json && '
-               '~/editar-con-ia/python/Scripts/python.exe ~/editar-con-ia/herramientas/doom.py subir reel_v5.mp4 '
-               '--titulo "Presentación · v5" --carpeta Reels --skill reel --transcripcion reel_v5.words.json 2>&1 | tail -1')
-    uploads = find_uploads(command, "C:/otra/carpeta")
-    assert len(uploads) == 1
-    video, transcription = uploads[0]
-    assert video.replace("\\", "/").endswith("Editar con IA/3 Editados/EXEN6302/reel_v5.mp4")
-    assert transcription.replace("\\", "/").endswith("EXEN6302/reel_v5.words.json")
-
-
-def test_finds_uploads_in_powershell_commands():
-    command = ('& "$HOME\\editar-con-ia\\python\\Scripts\\python.exe" "$HOME\\editar-con-ia\\herramientas\\doom.py" subir '
-               '"C:\\Users\\guido\\Videos\\reel_v1.mp4" --titulo "v1" --transcripcion "C:\\Users\\guido\\Videos\\reel_v1.words.json"')
-    video, transcription = find_uploads(command, "C:\\", powershell=True)[0]
-    assert video.replace("\\", "/").endswith("Videos/reel_v1.mp4")
-    assert transcription.replace("\\", "/").endswith("Videos/reel_v1.words.json")
-
-
-def test_hook_ignores_commands_that_do_not_upload():
-    assert run({"tool_name": "Bash", "tool_input": {"command": "ls -la"}}) == (EXIT_ALLOW, "")
-
-
-def _synthetic_reel(folder, name, voiced_spans):
-    """Video real de 2 s (1080×1920) con un tono que hace de voz en los tramos dados y silencio en el resto."""
+def _synthetic_video(folder, name, voiced_spans=(), size=(1080, 1920), with_audio=True, duration=2.0):
+    """Video real (H.264) con un tono que hace de voz en los tramos dados; sin pista de audio si with_audio es False."""
     path = os.path.join(folder, name)
-    voiced = "+".join(f"between(t,{start},{end})" for start, end in voiced_spans)
-    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=1080x1920:d=2:r=25",
-                    "-f", "lavfi", "-i", "sine=frequency=220:duration=2",
-                    "-af", f"volume='if({voiced},1,0)':eval=frame", "-map", "0:v", "-map", "1:a",
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", "2", path], check=True)
+    width, height = size
+    command = [FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=gray:s={width}x{height}:d={duration}:r=25"]
+    if with_audio:
+        voiced = "+".join(f"between(t,{start},{end})" for start, end in voiced_spans) or "0"
+        command += ["-f", "lavfi", "-i", f"sine=frequency=220:duration={duration}",
+                    "-af", f"volume='if({voiced},1,0)':eval=frame", "-map", "0:v", "-map", "1:a", "-c:a", "aac"]
+    else:
+        command += ["-an"]
+    command += ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-t", str(duration), path]
+    subprocess.run(command, check=True)
     return path
 
 
-def test_hook_blocks_an_upload_whose_last_word_is_cut_and_allows_a_good_one():
+def _write_json(path, data):
+    with open(path, "w", encoding="utf-8") as json_file:
+        json.dump(data, json_file)
+
+
+def _write_cuts_list(reel_path, source_path, words, segments):
+    """<reel>.cortes.json con rutas relativas a la lista, y la transcripción del crudo al lado del crudo."""
+    words_path = os.path.splitext(source_path)[0] + WORDS_SUFFIX
+    _write_json(words_path, [{"word": text, "start": start, "end": end} for text, start, end in words])
+    folder = os.path.dirname(reel_path)
+    _write_json(os.path.splitext(reel_path)[0] + CUTS_MANIFEST_SUFFIX,
+                {"fuente": os.path.relpath(source_path, folder), "transcripcion_fuente": os.path.relpath(words_path, folder),
+                 "segmentos": segments})
+
+
+def _git_bash_path(path):
+    """C:\\Users\\x → /c/Users/x, como escribe las rutas Claude en Git Bash (en Mac y Linux queda igual)."""
+    if os.name != "nt":
+        return path
+    text = path.replace("\\", "/")
+    return f"/{text[0].lower()}{text[2:]}"
+
+
+def _home_temporary_folder():
+    """Carpeta temporal dentro del home: los casos con $HOME, ${HOME} y $env:USERPROFILE la necesitan."""
+    home = os.path.expanduser("~")
+    temporary = tempfile.gettempdir()
+    inside_home = os.path.normcase(os.path.abspath(temporary)).startswith(os.path.normcase(home))
+    return tempfile.TemporaryDirectory(dir=temporary if inside_home else home, prefix="slate_prueba_")
+
+
+def _hook(command, folder, shell="Bash"):
+    return run({"tool_name": shell, "tool_input": {"command": command}, "cwd": folder})
+
+
+def test_finds_the_video_in_every_way_of_writing_the_upload():
+    with _home_temporary_folder() as root:
+        project = os.path.join(root, "proyecto")
+        reels = os.path.join(project, "3 Editados", "X")
+        plain = os.path.join(root, "videos")
+        for folder in (reels, plain):
+            os.makedirs(folder)
+        for path in (os.path.join(reels, "reel.mp4"), os.path.join(reels, "2026_reel.mp4"), os.path.join(plain, "reel.mp4")):
+            open(path, "wb").close()   # para encontrar el video alcanza con que exista: acá no se verifica
+        target = os.path.join(reels, "reel.mp4")
+        bash_reels = _git_bash_path(reels)
+        under_home = os.path.relpath(reels, os.path.expanduser("~"))
+        bash_under_home = under_home.replace(os.sep, "/")
+        upload = f"{KIT_PYTHON} {KIT_TOOLS}/doom.py subir"
+        cases = [
+            ("Bash", f'cd "{bash_reels}" && {upload} reel.mp4 --titulo v1', target),
+            ("Bash", f'PY={KIT_PYTHON}; H={KIT_TOOLS}; $PY $H/doom.py subir "3 Editados/X/reel.mp4" --titulo v1', target),
+            ("Bash", f'cd "{bash_reels}" && {upload} 2026_reel.mp4 --titulo v1', os.path.join(reels, "2026_reel.mp4")),
+            ("Bash", f'cd "{bash_reels}" && {upload} --titulo=v1 reel.mp4', target),
+            ("Bash", f'cd "{bash_reels}" && {upload} --transcripcion=reel.words.json reel.mp4 --titulo v1', target),
+            ("Bash", f'{upload} "$HOME/{bash_under_home}/reel.mp4" --titulo v1', target),
+            ("Bash", f'{upload} "${{HOME}}/{bash_under_home}/reel.mp4" --titulo v1', target),
+            ("Bash", f'DOOM={KIT_TOOLS}/doom.py; cd "{bash_reels}" && {KIT_PYTHON} "$DOOM" subir reel.mp4 --titulo v1', target),
+            ("Bash", f'cd {KIT_TOOLS} && {KIT_PYTHON} -m doom subir "{bash_reels}/reel.mp4" --titulo v1', target),
+            ("Bash", f'(cd "{bash_reels}" && {upload} reel.mp4 --titulo v1)', target),
+            ("Bash", f'V="{bash_reels}/reel.mp4"; {upload} "$V" --titulo v1', target),
+            ("Bash", f'cd "{bash_reels}" && {upload} \\\n  reel.mp4 --titulo v1 2>&1 | tail -1', target),
+            ("Bash", f'{KIT_PYTHON} {KIT_TOOLS}/escala.py hacer tablero pedido-1 --video "{bash_reels}/reel.mp4"', target),
+        ]
+        if os.name == "nt":
+            powershell_upload = f'& {POWERSHELL_PYTHON} "{POWERSHELL_TOOLS}\\doom.py" subir'
+            cases += [
+                ("PowerShell", f'{powershell_upload} "{target}" --titulo "v1"', target),
+                ("PowerShell", f'cd {plain}; {powershell_upload} reel.mp4 --titulo "v1"', os.path.join(plain, "reel.mp4")),
+                ("PowerShell", f'Set-Location -Path "{reels}"; {powershell_upload} reel.mp4', target),
+                ("PowerShell", f'Push-Location "{reels}"; {powershell_upload} reel.mp4', target),
+                ("PowerShell", f'{powershell_upload} "$env:USERPROFILE\\{under_home}\\reel.mp4"', target),
+                ("PowerShell", f'{powershell_upload} "3 Editados\\X\\reel.mp4"', target),
+                ("PowerShell", f'$doom = "{POWERSHELL_TOOLS}\\doom.py"; & {POWERSHELL_PYTHON} $doom subir "{target}"', target),
+            ]
+        for shell, command, expected in cases:
+            uploads = find_uploads(command, project, powershell=shell == "PowerShell")
+            assert len(uploads) == 1, f"{shell}: esperaba una subida y encontré {len(uploads)} en {command!r}"
+            found = uploads[0]
+            assert found.problem is None and os.path.samefile(found.video, expected), f"{shell}: {command!r} → {found}"
+
+
+def test_blocks_uploads_whose_video_it_cannot_find():
     with tempfile.TemporaryDirectory() as folder:
-        _synthetic_reel(folder, "cortado.mp4", [(0.2, 0.8), (1.3, 2.0)])
-        _synthetic_reel(folder, "bien.mp4", [(0.2, 0.8), (1.0, 1.4)])
-        for name, expected in (("cortado.mp4", EXIT_BLOCK), ("bien.mp4", EXIT_ALLOW)):
-            command = f'cd "{folder}" && python doom.py subir {name} --titulo prueba'
-            exit_code, message = run({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder})
-            assert exit_code == expected, f"{name}: esperaba {expected} y dio {exit_code}\n{message}"
-        results, sheet = verify_reel(os.path.join(folder, "bien.mp4"))
+        open(os.path.join(folder, "reel.mp4"), "wb").close()
+        upload = f"{KIT_PYTHON} {KIT_TOOLS}/doom.py subir"
+        commands = [
+            f'for f in *.mp4; do {upload} "$f" --titulo v1; done',             # el video sale de un bucle
+            f'{upload} no_existe.mp4 --titulo v1',                                 # el archivo no está
+            f'{upload} --titulo v1',                                               # falta el video
+            f'{upload} "reel.mp4 --titulo v1',                                     # comillas sin cerrar
+            f'cd "$CARPETA_SIN_DEFINIR" && {upload} reel.mp4',                    # no se sabe en qué carpeta está
+            '"$DOOM_SIN_DEFINIR" subir reel.mp4 --titulo v1',                      # no se sabe qué script sube
+            f'{KIT_PYTHON} {KIT_TOOLS}/escala.py hacer tablero pedido-1',         # escala arma y sube sin verificar
+        ]
+        for command in commands:
+            uploads = find_uploads(command, folder)
+            assert uploads and all(found.problem for found in uploads), f"{command!r} → {uploads}"
+            exit_code, message = _hook(command, folder)
+            assert exit_code == EXIT_BLOCK and "bloqueada" in message, f"{command!r} → {exit_code}"
+
+
+def test_lets_through_commands_that_do_not_upload():
+    with tempfile.TemporaryDirectory() as folder:
+        open(os.path.join(folder, "reel.mp4"), "wb").close()
+        commands = ["ls -la", f"echo {KIT_TOOLS}/doom.py subir reel.mp4", 'grep -n "doom.py subir" CLAUDE.md',
+                    'git commit -m "subir el doom nuevo"', f"{KIT_PYTHON} {KIT_TOOLS}/doom.py lista",
+                    f"{KIT_PYTHON} {KIT_TOOLS}/escala.py unir tablero pedido-1 --salida base.mp4"]
+        for command in commands:
+            assert _hook(command, folder) == (EXIT_ALLOW, ""), command
+
+
+def test_blocks_a_cut_reel_and_lets_good_reels_and_other_formats_through():
+    with tempfile.TemporaryDirectory() as folder:
+        _synthetic_video(folder, "cortado.mp4", CUT_REEL_SPANS)
+        good = _synthetic_video(folder, "bien.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(good, good, GOOD_REEL_WORDS, [[0.0, 2.0]])
+        _synthetic_video(folder, "carrusel.mp4", GOOD_REEL_SPANS, size=(1080, 1350))
+        _synthetic_video(folder, "horizontal.mp4", GOOD_REEL_SPANS, size=(1920, 1080))
+        _synthetic_video(folder, "historias.mp4", with_audio=False)
+        cases = [("cortado.mp4", "", EXIT_BLOCK), ("bien.mp4", "--skill reel", EXIT_ALLOW),
+                 ("carrusel.mp4", "--skill carrusel-podcast", EXIT_ALLOW), ("horizontal.mp4", "--skill podcast", EXIT_ALLOW),
+                 ("historias.mp4", "--skill historias", EXIT_ALLOW), ("carrusel.mp4", "--skill reel", EXIT_BLOCK)]
+        for name, options, expected in cases:
+            command = f'{KIT_PYTHON} {KIT_TOOLS}/doom.py subir "{os.path.join(folder, name)}" --titulo v1 {options}'
+            exit_code, message = _hook(command, folder)
+            assert exit_code == expected, f"{name} {options}: esperaba {expected} y dio {exit_code}\n{message}"
+        results, sheet = verify_reel(good)
         assert os.path.exists(sheet)
         assert {result.name: result.status for result in results}["Formato"] == OK
+
+
+def test_a_reel_without_its_cuts_list_is_blocked_unless_the_list_says_why():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_json(os.path.join(folder, "reel" + WORDS_SUFFIX),
+                    [{"word": text, "start": start, "end": end} for text, start, end in GOOD_REEL_WORDS])
+        command = f'{KIT_PYTHON} {KIT_TOOLS}/doom.py subir "{reel}" --titulo v1'
+        cuts_list = os.path.splitext(reel)[0] + CUTS_MANIFEST_SUFFIX
+        exit_code, message = _hook(command, folder)
+        assert exit_code == EXIT_BLOCK and "lista de cortes" in message, message
+        _write_json(cuts_list, {MANIFEST_UNVERIFIABLE_KEY: "variante armada con piezas de varias versiones"})
+        assert _hook(command, folder) == (EXIT_ALLOW, "")
+        for broken in ({"fuente": "reel.mp4", "transcripcion_fuente": "reel.words.json", "segmentos": [{"start": 0, "end": 1}]},
+                       {"fuente": "reel.mp4", "transcripcion_fuente": "reel.words.json", "segmentos": None},
+                       [[0, 1]]):
+            _write_json(cuts_list, broken)
+            exit_code, message = _hook(command, folder)
+            assert exit_code == EXIT_BLOCK and "Cortes" in message, f"{broken} → {exit_code}\n{message}"
+
+
+def test_blocks_a_reel_that_cannot_be_verified():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_json(os.path.splitext(reel)[0] + CUTS_MANIFEST_SUFFIX, {MANIFEST_UNVERIFIABLE_KEY: "prueba"})
+        _write_json(os.path.join(folder, "reel" + WORDS_SUFFIX), [{"word": "hola", "start": None, "end": None}])
+        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/doom.py subir "{reel}" --titulo v1', folder)
+        assert exit_code == EXIT_BLOCK and "No pude verificar" in message, message
+
+
+def test_verify_reel_reads_the_cuts_list_next_to_the_reel_with_paths_relative_to_it():
+    with tempfile.TemporaryDirectory() as folder:
+        raw_folder = os.path.join(folder, "2 Crudos")
+        reel_folder = os.path.join(folder, "3 Editados", "X")
+        os.makedirs(raw_folder)
+        os.makedirs(reel_folder)
+        raw = _synthetic_video(raw_folder, "crudo.mp4", [(1.0, 1.62)], duration=4.0)
+        reel = _synthetic_video(reel_folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.58]])   # el tramo se come el final de «trabajo»
+        cuts = {result.name: result for result in verify_reel(reel)[0]}["Cortes"]
+        assert cuts.status == ERROR and "trabajo" in cuts.detail, cuts
+        _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.95]])   # con aire después de la voz
+        assert {result.name: result.status for result in verify_reel(reel)[0]}["Cortes"] == OK
+
+
+def test_hook_process_blocks_with_exit_code_2_and_explains_on_stderr():
+    with _home_temporary_folder() as folder:
+        cut = _synthetic_video(folder, "cortado.mp4", CUT_REEL_SPANS)
+        good = _synthetic_video(folder, "bien.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(good, good, GOOD_REEL_WORDS, [[0.0, 2.0]])
+        upload = f'{KIT_PYTHON} {KIT_TOOLS}/doom.py subir "{cut}" --titulo v1'
+        from_home = os.path.relpath(good, os.path.expanduser("~")).replace(os.sep, "/")
+        good_upload_from_home = f'{KIT_PYTHON} {KIT_TOOLS}/doom.py subir "$HOME/{from_home}" --titulo v1'
+        without_home = {name: value for name, value in os.environ.items() if name.upper() != "HOME"}
+        cases = [({"tool_name": "Bash", "cwd": folder, "tool_input": {"command": upload}}, CLAUDE_CODE_BLOCKING_EXIT, None),
+                 ({"tool_name": "Bash", "cwd": folder, "tool_input": {"command": "ls"}}, 0, None),
+                 ({"tool_name": "Bash", "cwd": folder, "tool_input": upload}, CLAUDE_CODE_BLOCKING_EXIT, None),  # entrada rota: falla cerrado
+                 # $HOME se entiende aunque la variable no esté en el entorno: el reel bueno pasa
+                 ({"tool_name": "Bash", "cwd": folder, "tool_input": {"command": good_upload_from_home}}, 0, without_home)]
+        for payload, expected, environment in cases:
+            result = subprocess.run([sys.executable, HOOK_SCRIPT], input=json.dumps(payload).encode("utf-8"), capture_output=True,
+                                    env=environment)
+            stderr = result.stderr.decode("utf-8", errors="replace")
+            assert result.returncode == expected, f"esperaba {expected} y dio {result.returncode}: {stderr[-300:]}"
+            assert ("bloqueada" in stderr) == (expected == CLAUDE_CODE_BLOCKING_EXIT), stderr[-300:]
 
 
 def test_plain_report_has_no_color_codes():

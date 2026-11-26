@@ -49,4 +49,13 @@ CONTACT_SHEET_TILE = (180, 320)
 REVIEW_FOLDER = "revision"
 CONTACT_SHEET_SUFFIX = "_cuadros.jpg"
 
+# Lista de cortes (<reel>.cortes.json): la escribe quien corta el crudo y la lee el chequeo de cortes
 CUTS_MANIFEST_SUFFIX = ".cortes.json"
+MANIFEST_SOURCE_KEY = "fuente"
+MANIFEST_TRANSCRIPTION_KEY = "transcripcion_fuente"
+MANIFEST_SEGMENTS_KEY = "segmentos"
+# Única forma de subir un reel sin revisar sus cortes: decir por qué (por ejemplo, piezas de varios videos)
+MANIFEST_UNVERIFIABLE_KEY = "sin_cortes_verificables"
+
+# Transcripción del reel con sus tiempos (reel.py del kit la deja al lado del reel)
+WORDS_SUFFIX = ".words.json"

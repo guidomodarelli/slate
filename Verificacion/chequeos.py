@@ -9,16 +9,24 @@ from dataclasses import dataclass
 from audio_voz import analyze, load_mono, mean_db
 from umbrales import (CONTACT_SHEET_COLUMNS, CONTACT_SHEET_ROWS, CONTACT_SHEET_SUFFIX, CONTACT_SHEET_TILE,
                       CUT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX, ENDING_PROBE_SECONDS, EXPECTED_SIZE, FFMPEG, FFPROBE,
-                      LOUDNESS_TOLERANCE_LU, MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS,
+                      LOUDNESS_TOLERANCE_LU, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
+                      MANIFEST_UNVERIFIABLE_KEY, MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS,
                       MIN_LEAD_BEFORE_WORD_SECONDS, MIN_TAIL_AFTER_WORD_SECONDS, REVIEW_FOLDER, SIBILANT_EXCESS_DB,
                       SILENCE_MARGIN_DB, TARGET_LOUDNESS_LUFS, VOICE_EXCESS_DB, WARN_FILE_MEGABYTES, WORD_DECAY_DB,
-                      WORD_EDGE_TOLERANCE_SECONDS)
+                      WORD_EDGE_TOLERANCE_SECONDS, WORDS_SUFFIX)
 
 OK = "ok"
 WARNING = "aviso"
 ERROR = "error"
 LOUDNESS_PATTERN = re.compile(r"I:\s+(-?\d+(?:\.\d+)?) LUFS")
 BYTES_PER_MEGABYTE = 1024 * 1024
+PREVIEW_CHARACTERS = 80
+CUTS_MANIFEST_HELP = (
+    f"Cómo arreglarlo: copiá la lista de cortes del video cortado (<corte>{CUTS_MANIFEST_SUFFIX}) al lado del reel, con el "
+    f"nombre del reel (<reel>{CUTS_MANIFEST_SUFFIX}). Forma: {{\"{MANIFEST_SOURCE_KEY}\": \"<crudo, relativo a la lista>\", "
+    f"\"{MANIFEST_TRANSCRIPTION_KEY}\": \"<crudo>{WORDS_SUFFIX}\", \"{MANIFEST_SEGMENTS_KEY}\": [[inicio, fin], …]}}, en "
+    f"segundos del crudo. Si el reel no tiene cortes, un solo tramo [0, duración del crudo]. Si se armó con piezas de "
+    f"varios videos y no se puede, {{\"{MANIFEST_UNVERIFIABLE_KEY}\": \"<por qué>\"}}.")
 
 
 @dataclass
@@ -37,7 +45,17 @@ class Word:
 
 def load_words(path):
     with open(path, encoding="utf-8") as words_file:
-        return [Word(item["word"], float(item["start"]), float(item["end"])) for item in json.load(words_file)]
+        items = json.load(words_file)
+    if not isinstance(items, list):
+        raise ValueError(f"chequeos.load_words: «{path}» tiene que ser una lista de palabras con «word», «start» y «end»")
+    words = []
+    for index, item in enumerate(items):
+        try:
+            words.append(Word(str(item["word"]), float(item["start"]), float(item["end"])))
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"chequeos.load_words: la palabra {index} de «{path}» no tiene «word», «start» y «end» con "
+                             f"tiempos en segundos ({str(item)[:PREVIEW_CHARACTERS]})") from error
+    return words
 
 
 def probe_video(path):
@@ -52,6 +70,11 @@ def probe_video(path):
             "has_audio": any(stream.get("codec_type") == "audio" for stream in data.get("streams", [])),
             "duration": float(data.get("format", {}).get("duration", 0)),
             "size_bytes": int(data.get("format", {}).get("size", 0))}
+
+
+def looks_like_reel(info):
+    """Un reel es vertical 1080×1920 y tiene audio: carruseles, historias sin audio y videos horizontales no lo son."""
+    return (info["width"], info["height"]) == EXPECTED_SIZE and info["has_audio"]
 
 
 def check_format(info):
@@ -161,15 +184,54 @@ def find_cut_problems(analysis, words, segments):
     return problems
 
 
+def _is_segment(segment):
+    """Un tramo es un par [inicio, fin] de números (segundos del crudo) con inicio < fin."""
+    return (isinstance(segment, (list, tuple)) and len(segment) == 2
+            and all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in segment)
+            and segment[0] < segment[1])
+
+
+def load_cuts_manifest(path):
+    """Lee la lista de cortes y revisa su forma. ValueError con lo que está mal, para mostrárselo a Claude."""
+    name = os.path.basename(path)
+    try:
+        with open(path, encoding="utf-8") as manifest_file:
+            manifest = json.load(manifest_file)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"la lista de cortes «{name}» no es un JSON válido ({error.msg}, línea {error.lineno})") from error
+    if not isinstance(manifest, dict):
+        raise ValueError(f"la lista de cortes «{name}» tiene que ser un objeto con «{MANIFEST_SOURCE_KEY}», "
+                         f"«{MANIFEST_TRANSCRIPTION_KEY}» y «{MANIFEST_SEGMENTS_KEY}»")
+    if MANIFEST_UNVERIFIABLE_KEY in manifest:
+        reason = manifest[MANIFEST_UNVERIFIABLE_KEY]
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError(f"en «{name}», «{MANIFEST_UNVERIFIABLE_KEY}» tiene que decir por qué no se pueden revisar los cortes")
+        return manifest
+    for key in (MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY):
+        if not isinstance(manifest.get(key), str) or not manifest[key].strip():
+            raise ValueError(f"a la lista de cortes «{name}» le falta «{key}» (una ruta relativa a la lista)")
+    segments = manifest.get(MANIFEST_SEGMENTS_KEY)
+    if not isinstance(segments, list) or not segments or not all(_is_segment(segment) for segment in segments):
+        raise ValueError(f"en «{name}», «{MANIFEST_SEGMENTS_KEY}» tiene que ser una lista de pares [inicio, fin] en segundos "
+                         f"del crudo, con inicio < fin (por ejemplo [[0.42, 6.6], [6.93, 13.67]])")
+    return manifest
+
+
 def check_cuts(manifest_path):
-    if not manifest_path or not os.path.exists(manifest_path):
-        return CheckResult("Cortes", WARNING, "no hay lista de cortes (<reel>.cortes.json): no pude revisar que ningún corte se coma una palabra")
-    with open(manifest_path, encoding="utf-8") as manifest_file:
-        manifest = json.load(manifest_file)
+    """Que ningún corte se coma una palabra. Sin lista de cortes es un error: sin ella no se puede revisar nada."""
+    if not os.path.exists(manifest_path):
+        return CheckResult("Cortes", ERROR, f"no está la lista de cortes «{os.path.basename(manifest_path)}» al lado del reel: "
+                                            f"sin ella no puedo revisar que ningún corte se coma una palabra.\n{CUTS_MANIFEST_HELP}")
+    try:
+        manifest = load_cuts_manifest(manifest_path)
+    except ValueError as error:
+        return CheckResult("Cortes", ERROR, f"{error}.\n{CUTS_MANIFEST_HELP}")
+    if MANIFEST_UNVERIFIABLE_KEY in manifest:
+        return CheckResult("Cortes", WARNING, f"cortes sin revisar: {manifest[MANIFEST_UNVERIFIABLE_KEY]}")
     folder = os.path.dirname(os.path.abspath(manifest_path))
-    source = os.path.normpath(os.path.join(folder, manifest["fuente"]))
-    words = load_words(os.path.normpath(os.path.join(folder, manifest["transcripcion_fuente"])))
-    segments = manifest["segmentos"]
+    source = os.path.normpath(os.path.join(folder, manifest[MANIFEST_SOURCE_KEY]))
+    words = load_words(os.path.normpath(os.path.join(folder, manifest[MANIFEST_TRANSCRIPTION_KEY])))
+    segments = manifest[MANIFEST_SEGMENTS_KEY]
     problems = find_cut_problems(analyze(load_mono(source)), words, segments)
     if problems:
         return CheckResult("Cortes", ERROR, "\n".join(problems))
@@ -226,9 +288,12 @@ def default_companion(reel_path, suffix):
 
 
 def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None):
-    """Corre todos los chequeos. on_step(nombre) se llama antes de cada uno (para mostrar el avance)."""
-    transcription_path = transcription_path or default_companion(reel_path, ".words.json")
-    cuts_path = cuts_path or default_companion(reel_path, CUTS_MANIFEST_SUFFIX)
+    """Corre todos los chequeos. on_step(nombre) se llama antes de cada uno (para mostrar el avance).
+
+    La lista de cortes es la de cuts_path o, si no se pasa, <reel>.cortes.json al lado del reel; si no existe, el
+    chequeo de cortes da error."""
+    transcription_path = transcription_path or default_companion(reel_path, WORDS_SUFFIX)
+    cuts_path = cuts_path or os.path.splitext(reel_path)[0] + CUTS_MANIFEST_SUFFIX
     notify = on_step or (lambda name: None)
     results = []
     notify("Formato y peso")
