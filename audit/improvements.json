@@ -535,7 +535,7 @@
       "status": "done",
       "source": "Pedido de Guido (26/11/2026)",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "1ebb246",
       "evidence": "Las 5 reglas de «Mis reglas» de editar-reels estaban solo en ~/.claude/skills (fuera de git): se perdían con una compu nueva. Ahora su fuente única es skill-rules/editar-reels.md y en la skill queda una línea que apunta al repo (el instalador conserva «Mis reglas» al actualizar). Las otras 12 skills del kit no tenían reglas propias (solo la ruta de Python que adapta el instalador). El glosario del kit no tenía agregados y no hay skills propias sumadas a DOOM. La skill completa no se copia al repo: es de Emi, el kit la actualiza y una copia quedaría congelada y duplicada.",
       "verified_by": "skill-rules/tests/test_link_skill_rules.py 6/6 (incluye el caso de feedback-doom, que nombra «## Mis reglas» en una oración, y un --check sobre las skills instaladas de verdad). El contenido del kit de editar-reels quedó idéntico al del instalador.",
       "files": [
@@ -562,6 +562,26 @@
       "source": "Pregunta de Guido sobre guardar el instalador en el repo (26/11/2026)",
       "evidence": "El instalador, los «Abrir DOOM en …», EMPEZÁ ACÁ.txt y QUÉ SE INSTALA.txt son del kit: el actualizador los reemplaza en cada versión (instalar.py, «ARCHIVOS_DE_LA_CARPETA» y la carpeta instalador/), así que versionarlos llenaría git de cambios ajenos. Lo que sí importa es qué versión del kit usa slate: el hook copia la gramática de doom.py subir, la transcripción usa ff.py y el modelo, el registro de reglas depende de cómo el instalador conserva «Mis reglas». Hoy el kit está en 2.7.4 (actualizar.py revisar).",
       "next_step": "Guardar la versión probada en el repo y que una prueba avise si el kit instalado es otro, con la lista de cosas a revisar."
+    },
+    {
+      "id": "X1",
+      "title": "Calibrar los umbrales con más grabaciones que EXEN6302",
+      "area": "verification",
+      "impact": "high",
+      "status": "pending",
+      "source": "Revisión de lo pendiente (26/11/2026)",
+      "evidence": "Todos los umbrales se calibraron con un solo crudo (una voz, un micrófono, una habitación): la «s» de +22 dB y la confianza de 0,85 de la transcripción, y la voz de +9 dB y las «s» de +12 dB del verificador. Los videos son también para la familia, amigos y clientes de Guido, con otras voces y otros lugares. La auditoría ya mostró que el margen más chico es de 1,9 dB (el corte bueno después de «trabajar.»).",
+      "next_step": "Juntar 3 o 4 crudos distintos (otra persona, otro micrófono, una habitación con eco o ruido) y repetir la medición de audit/benchmarks/transcription_vs_kit.py y la calibración del verificador con cada uno."
+    },
+    {
+      "id": "X2",
+      "title": "Que git no deje commitear con el registro viejo o con reglas fuera del repo",
+      "area": "tests",
+      "impact": "low",
+      "status": "pending",
+      "source": "Revisión de lo pendiente (26/11/2026)",
+      "evidence": "Las pruebas solo corren cuando alguien se acuerda. En esta sesión R3 quedó sin su commit en el registro hasta la tanda siguiente, y una regla escrita en la skill solo se detecta si se corre la suite de skill-rules.",
+      "next_step": "Un hook pre-commit versionado (core.hooksPath) que corra los chequeos rápidos: python audit/improvements.py --check y python skill-rules/link_skill_rules.py --check."
     }
   ],
   "renamed_paths": [
