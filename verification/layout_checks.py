@@ -109,8 +109,8 @@ def load_layout(path):
     return Layout(tuple(size), float(fps), frame_count, elements)
 
 
-def _runs(frames):
-    """Cuadros consecutivos agrupados: [(primero, último), …]."""
+def visibility_runs(frames):
+    """Cuadros consecutivos agrupados: [(primero, último), …] (un elemento puede verse, irse y volver)."""
     runs = []
     for frame in sorted(frames):
         if runs and frame == runs[-1][1] + 1:
@@ -122,7 +122,7 @@ def _runs(frames):
 
 def _long_runs(frames, fps):
     minimum = max(1, math.ceil(MIN_LAYOUT_ISSUE_SECONDS * fps - 1e-9))
-    return [run for run in _runs(frames) if run[1] - run[0] + 1 >= minimum]
+    return [run for run in visibility_runs(frames) if run[1] - run[0] + 1 >= minimum]
 
 
 def _span(run, fps):
@@ -262,39 +262,49 @@ def check_graphic_scenes(layout):
     problems = []
     gap_frames = REPEATED_SCENE_GAP_SECONDS * layout.fps
     for scene, frames in sorted(frames_by_scene.items()):
-        appearances = []
-        for run in _runs(frames):
+        appearances = []   # (primer cuadro, último cuadro, cuadros en que se ve de verdad)
+        for run in visibility_runs(frames):
+            visible = run[1] - run[0] + 1
             if appearances and run[0] - appearances[-1][1] - 1 < gap_frames:
-                appearances[-1] = (appearances[-1][0], run[1])
+                appearances[-1] = (appearances[-1][0], run[1], appearances[-1][2] + visible)
             else:
-                appearances.append(run)
+                appearances.append((run[0], run[1], visible))
         for first, second in zip(appearances, appearances[1:]):
             gap_seconds = (second[0] - first[1] - 1) / layout.fps
             if gap_seconds >= REPEATED_SCENE_GAP_SECONDS:
                 problems.append(f"la escena «{scene}» se repite: a los {first[0] / layout.fps:.2f} s y otra vez a los "
                                 f"{second[0] / layout.fps:.2f} s (la segunda vez tiene que ser otra cosa)")
-        for appearance in appearances:
-            seconds = (appearance[1] - appearance[0] + 1) / layout.fps
+        for start, _end, visible_frames in appearances:
+            seconds = visible_frames / layout.fps     # los cuadros en que no se ve no cuentan
             if MIN_GRAPHIC_SECONDS > seconds:
-                problems.append(f"la escena «{scene}» se ve {seconds:.2f} s a los {appearance[0] / layout.fps:.2f} s: con "
+                problems.append(f"la escena «{scene}» se ve {seconds:.2f} s a los {start / layout.fps:.2f} s: con "
                                 f"menos de {MIN_GRAPHIC_SECONDS:.0f} s no se llega a entender")
     return _result("Escenas", WARNING, problems, f"{len(frames_by_scene)} escena(s) gráfica(s), sin repetir y de al menos "
                                                  f"{MIN_GRAPHIC_SECONDS:.0f} s")
+
+
+def _same_line(first_box, second_box):
+    """Dos cajas comparten al menos SAME_LINE_OVERLAP_RATIO del alto de la más baja: están en la misma línea."""
+    shared_height = min(first_box[3], second_box[3]) - max(first_box[1], second_box[1])
+    smaller_height = min(first_box[3] - first_box[1], second_box[3] - second_box[1])
+    return shared_height >= SAME_LINE_OVERLAP_RATIO * smaller_height
 
 
 def check_word_gaps(layout):
     """Palabras de una misma línea separadas por un hueco más grande que MAX_WORD_GAP_HEIGHTS veces su alto (aviso)."""
     gaps = defaultdict(dict)
     for frame, items in _frames_by_kind(layout, TEXT_KIND).items():
-        for index, (first, first_box) in enumerate(items):
-            for second, second_box in items[index + 1:]:
-                shared_height = min(first_box[3], second_box[3]) - max(first_box[1], second_box[1])
-                smaller_height = min(first_box[3] - first_box[1], second_box[3] - second_box[1])
-                if shared_height < SAME_LINE_OVERLAP_RATIO * smaller_height:
-                    continue
-                gap = max(first_box[0], second_box[0]) - min(first_box[2], second_box[2])
-                if gap > MAX_WORD_GAP_HEIGHTS * smaller_height:
-                    gaps[(first, second)][frame] = gap
+        for first, first_box in items:
+            # Solo contra la palabra que sigue en la línea: con tres o más, las de en medio no son hueco.
+            following = [(second, second_box) for second, second_box in items
+                         if second is not first and second_box[0] > first_box[0] and _same_line(first_box, second_box)]
+            if not following:
+                continue
+            second, second_box = min(following, key=lambda item: item[1][0])
+            smaller_height = min(first_box[3] - first_box[1], second_box[3] - second_box[1])
+            gap = second_box[0] - first_box[2]
+            if gap > MAX_WORD_GAP_HEIGHTS * smaller_height:
+                gaps[(first, second)][frame] = gap
     problems = []
     for (first, second), frames in gaps.items():
         for run in _long_runs(frames, layout.fps):

@@ -19,7 +19,7 @@ from PIL import Image  # noqa: E402
 
 from checks import (ERROR, INFO, OK, WARNING, Word, check_format, check_loudness, check_room_tone,  # noqa: E402
                     find_cut_problems, find_ending_problems, verify_reel)
-from contact_sheet import make_contact_sheet  # noqa: E402
+from contact_sheet import choose_frames, make_contact_sheet  # noqa: E402
 from layout_checks import check_layout, load_layout  # noqa: E402
 from instagram_zones import EDGE_MARGIN_PX, EDGE_ZONE_NAME, FRAME_SIZE, ZONES, intrusions, safe_area  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
@@ -586,6 +586,15 @@ def test_layout_warns_about_repeated_or_too_short_graphic_scenes():
     assert "level up" not in result.detail and unnamed.status == INFO, (result.detail, unnamed)
 
 
+def test_a_scene_that_flashes_twice_close_together_counts_only_the_frames_it_is_seen():
+    # Cuadros 0–4 y 40–44 a 25 fps: se juntan en una aparición, pero se ve 0,40 s, no los 1,8 s de punta a punta.
+    flashes = [_element("clock", "graphic", "cronómetro", [(range(0, 5), (700, 400, 900, 600)),
+                                                            (range(40, 45), (700, 400, 900, 600))], scene="reloj")]
+    with tempfile.TemporaryDirectory() as folder:
+        result = _layout_results(folder, flashes, frame_count=100)["Escenas"]
+    assert result.status == WARNING and "«reloj» se ve 0.40 s" in result.detail, result
+
+
 def test_layout_warns_about_big_gaps_between_words_of_a_line():
     # La v4: «usá la IA para» repartida a lo ancho. El espacio normal es ≈ 0,3 em; la caja de tinta mide ≈ 0,7 em.
     spread = [_element("w1", "text", "usá", [(_seconds(0, 1), (100, 800, 260, 880))]),
@@ -596,6 +605,16 @@ def test_layout_warns_about_big_gaps_between_words_of_a_line():
         wide = _layout_results(folder, spread)["Huecos"]
         fine = _layout_results(folder, normal)["Huecos"]
     assert wide.status == WARNING and "220 px" in wide.detail and fine.status == OK, (wide, fine)
+
+
+def test_word_gaps_are_measured_only_between_neighbouring_words():
+    # Cuatro palabras de 100×80 px con 30 px entre cada una: ningún hueco real pasa el límite, aunque la primera y la
+    # cuarta estén a 290 px.
+    line = [_element(f"w{index}", "text", f"palabra{index}",
+                     [(_seconds(0, 1), (100 + 130 * index, 800, 200 + 130 * index, 880))]) for index in range(4)]
+    with tempfile.TemporaryDirectory() as folder:
+        result = _layout_results(folder, line)["Huecos"]
+    assert result.status == OK, result
 
 
 def test_a_broken_layout_is_an_error_that_says_what_is_wrong():
@@ -621,6 +640,17 @@ def test_the_contact_sheet_has_a_frame_per_text_change_and_marks_the_instagram_z
     assert image.size == (6 * 180, 320) and len(sheet.pages) == 1
     assert top_band[0] > top_band[1] + 30 and abs(middle[0] - middle[1]) < 15, (top_band, middle)   # zona de Instagram en rojo
     assert by_words.frames == (2, 12, 27, 42), by_words.frames
+
+
+def test_the_contact_sheet_shows_every_time_an_element_appears():
+    # Un gráfico que se ve en los cuadros 0–24 y otra vez en 75–99: la hoja tiene que mostrar las dos veces.
+    elements = [_element("g", "graphic", "barra de XP", [(range(0, 25), (300, 600, 780, 700)),
+                                                         (range(75, 100), (300, 600, 780, 700))])]
+    with tempfile.TemporaryDirectory() as folder:
+        _write_layout(folder, elements, frame_count=100)
+        layout = load_layout(os.path.join(folder, "reel.layout.json"))
+    frames = choose_frames(LAYOUT_FPS, 100, layout=layout)
+    assert any(frame < 25 for frame in frames) and any(frame >= 75 for frame in frames), frames
 
 
 def test_plain_report_has_no_color_codes():

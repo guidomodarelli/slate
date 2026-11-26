@@ -18,6 +18,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from instagram_zones import safe_area, zones
+from layout_checks import visibility_runs
 from thresholds import (CONTACT_SHEET_COLUMNS, CONTACT_SHEET_MAX_TILES, CONTACT_SHEET_ROWS, CONTACT_SHEET_SUFFIX,
                       CONTACT_SHEET_TILE, FFMPEG, REVIEW_FOLDER)
 
@@ -55,7 +56,8 @@ def _change_frames(fps, frame_count, layout=None, words=None):
         changes = set()
         for element in layout.elements:
             if element.kind != "face" and element.boxes:
-                changes |= {min(element.boxes), max(element.boxes) + 1}
+                for first, last in visibility_runs(element.boxes):   # cada vez que aparece y se va
+                    changes |= {first, last + 1}
         return changes
     if words:
         return {round(word.start * fps) for word in words}
