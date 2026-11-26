@@ -61,9 +61,38 @@ def coverage_zoom(framing, zoom, source_size=(CANVAS_WIDTH, CANVAS_HEIGHT)):
     return zoom
 
 
-def apply_framing(image, framing, zoom, resample=Image.Resampling.BILINEAR):
-    return image.transform((CANVAS_WIDTH, CANVAS_HEIGHT), Image.Transform.AFFINE, _inverse_coefficients(framing, zoom),
+def apply_framing(image, framing, zoom, resample=Image.Resampling.BILINEAR, source_scale=1.0):
+    """El encuadre sobre el lienzo de 1080×1920. source_scale dice qué tamaño tiene la imagen respecto del crudo
+    (0,5 para una máscara a media resolución): la escala va dentro de la misma transformación, sin agrandarla antes."""
+    coefficients = tuple(value * source_scale for value in _inverse_coefficients(framing, zoom))
+    return image.transform((CANVAS_WIDTH, CANVAS_HEIGHT), Image.Transform.AFFINE, coefficients,
                            resample=resample, fillcolor=0 if image.mode == "L" else (0, 0, 0))
+
+
+def _crop_box(size, aspect_ratio, center_y=None):
+    """La caja (izquierda, arriba, derecha, abajo) que recorta crop_center sobre una imagen de ese tamaño."""
+    width, height = size
+    if width / height > aspect_ratio:
+        new_width = int(height * aspect_ratio)
+        left = (width - new_width) // 2
+        return left, 0, left + new_width, height
+    new_height = int(width / aspect_ratio)
+    middle = height // 2 if center_y is None else int(center_y)
+    top = int(np.clip(middle - new_height // 2, 0, height - new_height))
+    return 0, top, width, top + new_height
+
+
+def apply_framing_to_size(image, framing, zoom, size):
+    """Lo mismo que encuadrar en el lienzo, recortar al centro con la proporción de size y achicar a size (para las
+    tarjetas de video), pero encuadrando solo la parte que se recorta: el mismo resultado (salvo algún redondeo de
+    1 nivel) con un tercio menos de píxeles. (Encuadrar directo al tamaño final sería más rápido, pero sin el filtro de achicar los bordes
+    finos se serruchan: hasta 55 niveles de diferencia en el pelo.)"""
+    left, top, right, bottom = _crop_box((CANVAS_WIDTH, CANVAS_HEIGHT), size[0] / size[1])
+    a, b, c, d, e, f = _inverse_coefficients(framing, zoom)
+    coefficients = (a, b, c + a * left + b * top, d, e, f + d * left + e * top)
+    cropped = image.transform((right - left, bottom - top), Image.Transform.AFFINE, coefficients,
+                              resample=Image.Resampling.BILINEAR, fillcolor=0 if image.mode == "L" else (0, 0, 0))
+    return cropped.resize(size, Image.Resampling.BILINEAR)
 
 
 class FramingTimeline:
@@ -92,12 +121,4 @@ class FramingTimeline:
 
 def crop_center(image, aspect_ratio, center_y=None):
     """Recorta al centro con la proporción ancho/alto pedida (para tarjetas y pantallas)."""
-    width, height = image.size
-    if width / height > aspect_ratio:
-        new_width = int(height * aspect_ratio)
-        left = (width - new_width) // 2
-        return image.crop((left, 0, left + new_width, height))
-    new_height = int(width / aspect_ratio)
-    middle = height // 2 if center_y is None else int(center_y)
-    top = int(np.clip(middle - new_height // 2, 0, height - new_height))
-    return image.crop((0, top, width, top + new_height))
+    return image.crop(_crop_box(image.size, aspect_ratio, center_y))

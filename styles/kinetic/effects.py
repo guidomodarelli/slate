@@ -137,15 +137,15 @@ def zoom_blur(image, strength, center):
     """Desenfoque radial de zoom (varias copias apenas agrandadas, promediadas)."""
     if strength < 0.004:
         return image
-    accumulator = np.zeros((image.height, image.width, 3), np.float32)
+    accumulator = np.asarray(image, np.uint16).copy()   # la copia sin agrandar (escala 1) es la imagen misma
     center_x, center_y = center
-    for sample in range(ZOOM_BLUR_SAMPLES):
+    for sample in range(1, ZOOM_BLUR_SAMPLES):
         scale = 1 + strength * sample / (ZOOM_BLUR_SAMPLES - 1)
         inverse = 1 / scale
         coefficients = (inverse, 0, center_x * (1 - inverse), 0, inverse, center_y * (1 - inverse))
         accumulator += np.asarray(image.transform(image.size, Image.Transform.AFFINE, coefficients,
-                                                  resample=Image.Resampling.BILINEAR), np.float32)
-    return Image.fromarray((accumulator / ZOOM_BLUR_SAMPLES).astype(np.uint8))
+                                                  resample=Image.Resampling.BILINEAR), np.uint16)
+    return Image.fromarray((accumulator // ZOOM_BLUR_SAMPLES).astype(np.uint8))
 
 
 def scale_about(image, scale, center, fill=(0, 0, 0)):

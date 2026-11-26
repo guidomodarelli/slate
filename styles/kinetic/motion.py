@@ -77,10 +77,8 @@ def gaussian_blur_rgba(image, radius):
     """Desenfoque gaussiano sin halos oscuros (trabaja con alfa premultiplicado)."""
     if radius < MIN_GAUSSIAN_BLUR_PX:
         return image
-    premultiplied = (to_premultiplied(image) * 255).astype(np.uint8)
-    channels = [Image.fromarray(premultiplied[..., index]).filter(ImageFilter.GaussianBlur(radius)) for index in range(4)]
-    blurred = np.stack([np.asarray(channel, dtype=np.float32) / 255 for channel in channels], axis=2)
-    return from_premultiplied(blurred)
+    # «RGBa» es RGBA con el color premultiplicado por el alfa: PIL desenfoca así sin halos y sin pasar por numpy.
+    return image.convert("RGBA").convert("RGBa").filter(ImageFilter.GaussianBlur(radius)).convert("RGBA")
 
 
 def multiply_alpha(image, opacity):

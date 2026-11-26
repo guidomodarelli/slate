@@ -19,15 +19,20 @@ HEAD_SEARCH_ABOVE_EYES_SOURCE_PX = 520
 SHOULDERS_BELOW_EYES_SOURCE_PX = 380
 EDGE_SMOOTHING_COLUMNS = 9
 EDGE_FEATHER_PX = 1.4
+PERCENT = 100
+MAX_CHANNEL = 255
 
 
 def _foreground(analysis_frame):
-    rgb = analysis_frame.astype(np.float32) / 255
-    value = rgb.max(axis=2)
-    saturation = (value - rgb.min(axis=2)) / np.maximum(value, 1e-4)
-    foreground = ((saturation > SATURATION_THRESHOLD) | (value < DARK_THRESHOLD)
-                  | ((saturation > MIXED_SATURATION_THRESHOLD) & (value < MIXED_DARK_THRESHOLD)))
-    cleaned = Image.fromarray(foreground.astype(np.uint8) * 255).filter(ImageFilter.MedianFilter(5))
+    """Persona = saturado, oscuro, o un poco de cada. En enteros sobre uint8 (la misma máscara que en float, más
+    rápido): saturación > umbral es (máx − mín) > umbral × máx."""
+    value = analysis_frame.max(axis=2).astype(np.int32)
+    spread = value - analysis_frame.min(axis=2).astype(np.int32)
+    saturated = spread * PERCENT > round(SATURATION_THRESHOLD * PERCENT) * value
+    dark = value * PERCENT < round(DARK_THRESHOLD * PERCENT) * MAX_CHANNEL
+    mixed = ((spread * PERCENT > round(MIXED_SATURATION_THRESHOLD * PERCENT) * value)
+             & (value * PERCENT < round(MIXED_DARK_THRESHOLD * PERCENT) * MAX_CHANNEL))
+    cleaned = Image.fromarray((saturated | dark | mixed).astype(np.uint8) * MAX_CHANNEL).filter(ImageFilter.MedianFilter(5))
     return np.asarray(cleaned) > 127
 
 
@@ -38,7 +43,8 @@ def _smooth_edge(first_rows):
 
 
 def person_mask(analysis_frame, eye_center_source):
-    """Máscara L del tamaño del crudo (blanco = persona) a partir del cuadro de análisis (media resolución)."""
+    """Máscara L (blanco = persona) del tamaño del cuadro de análisis (media resolución del crudo): se encuadra
+    con framing.apply_framing(..., source_scale=ancho de la máscara / 1080), sin agrandarla antes."""
     foreground = _foreground(analysis_frame)
     height, width = foreground.shape
     scale = width / CANVAS_SIZE[0]
@@ -56,5 +62,4 @@ def person_mask(analysis_frame, eye_center_source):
         first_rows = _smooth_edge(first_rows)
         rows = np.arange(columns.shape[0], dtype=np.float32)[:, None]
         mask[search_top:shoulders_row, head_left:head_right] |= rows >= first_rows[None, :]
-    image = Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(EDGE_FEATHER_PX))
-    return image.resize(CANVAS_SIZE, Image.Resampling.BILINEAR)
+    return Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(EDGE_FEATHER_PX))

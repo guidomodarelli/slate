@@ -29,6 +29,7 @@ FOLDER_MARGIN = 70
 FOLDER_LABEL_SIZE = 124
 EYE_BOX_STROKE_PX = 4
 EYE_BOX_TICK_PX = 18
+SHADOW_CACHE_SIZE = 64
 
 
 def _value_noise(rng, size, cell):
@@ -81,6 +82,12 @@ def vignette_mask(strength=0.55):
 
 
 @lru_cache(maxsize=None)
+def vignette_image(strength=0.55):
+    """La misma viñeta como imagen RGB (255 = sin oscurecer), para multiplicar con ImageChops sin pasar a float."""
+    return Image.fromarray(np.repeat((vignette_mask(strength) * 255 + 0.5).astype(np.uint8), 3, axis=2))
+
+
+@lru_cache(maxsize=None)
 def ui_background():
     """Fondo gris claro de las escenas de interfaz (celular, carpeta)."""
     width, height = CANVAS_SIZE
@@ -99,16 +106,24 @@ def rounded_mask(size, radius):
     return large.resize(size, Image.Resampling.LANCZOS)
 
 
-def with_shadow(image, radius, blur=CARD_SHADOW_BLUR, opacity=CARD_SHADOW_OPACITY, offset_y=16):
+@lru_cache(maxsize=SHADOW_CACHE_SIZE)
+def _shadow_layer(size, radius, blur, opacity, offset_y):
+    """La sombra sola, sobre transparente. Es igual para todas las tarjetas del mismo tamaño: se calcula una vez
+    (el desenfoque de 24 px era la mitad del costo de cada tarjeta)."""
     margin = CARD_SHADOW_MARGIN
-    canvas = Image.new("RGBA", (image.width + 2 * margin, image.height + 2 * margin), (0, 0, 0, 0))
-    shadow_alpha = Image.new("L", canvas.size, 0)
-    shadow_alpha.paste(rounded_mask(image.size, radius), (margin, margin + offset_y))
+    layer = Image.new("RGBA", (size[0] + 2 * margin, size[1] + 2 * margin), (0, 0, 0, 0))
+    shadow_alpha = Image.new("L", layer.size, 0)
+    shadow_alpha.paste(rounded_mask(size, radius), (margin, margin + offset_y))
     shadow_alpha = shadow_alpha.filter(ImageFilter.GaussianBlur(blur)).point(lambda value: int(value * opacity))
-    shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 255))
+    shadow = Image.new("RGBA", layer.size, (0, 0, 0, 255))
     shadow.putalpha(shadow_alpha)
-    canvas.alpha_composite(shadow)
-    canvas.alpha_composite(image, (margin, margin))
+    layer.alpha_composite(shadow)
+    return layer
+
+
+def with_shadow(image, radius, blur=CARD_SHADOW_BLUR, opacity=CARD_SHADOW_OPACITY, offset_y=16):
+    canvas = _shadow_layer(image.size, radius, blur, opacity, offset_y).copy()
+    canvas.alpha_composite(image, (CARD_SHADOW_MARGIN, CARD_SHADOW_MARGIN))
     return canvas
 
 

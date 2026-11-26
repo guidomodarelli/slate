@@ -511,9 +511,10 @@
       "title": "Render completo más rápido",
       "area": "kinetic_engine",
       "impact": "low",
-      "status": "pending",
+      "status": "in_progress",
       "source": "Auditoría, hallazgo 13",
-      "evidence": "≈32–35 s menos de 185 s con los arreglos medidos uno por uno."
+      "evidence": "≈32–35 s menos de 185 s con los arreglos medidos uno por uno (auditoría, sobre el plan v5). Aplicados al motor con el plan v7, el dibujo de cada cuadro baja apenas de 164 a 161 ms (mejor de 3 rondas, 1 de cada 10 cuadros): en la v7 lo que más cuesta es la transformación afín del cuadro entero (10,6 de 26,5 s del perfil).",
+      "next_step": "Repartir el dibujo de los cuadros entre varios procesos (cada cuadro no depende del anterior): encuadrar el cuadro entero es el 40 % del tiempo y no se puede sacar."
     },
     {
       "id": "M4",

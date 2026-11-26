@@ -19,8 +19,11 @@ sys.path.insert(0, ENGINE_FOLDER)
 
 from constants import (BLOCK_EXIT_SECONDS, CANVAS_SIZE, FACE_SOURCE_POINT, FOLLOW_BLUE, FONT_UI,  # noqa: E402
                        FRAMES_PER_SECOND, INK, SOCIAL_DARK_BACKGROUND, WHITE, WORD_SPACE_EM, YELLOW)
-from effects import LightLeak, Pixelate  # noqa: E402
-from framing import Framing, FramingTimeline, apply_framing, coverage_zoom, map_point  # noqa: E402
+from effects import LightLeak, Pixelate, zoom_blur  # noqa: E402
+from framing import (Framing, FramingTimeline, apply_framing, apply_framing_to_size, coverage_zoom,  # noqa: E402
+                     crop_center, map_point)
+from graphics import make_card  # noqa: E402
+from motion import gaussian_blur_rgba  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
 from pixel_assets import make_pixel_hand, make_pixel_text  # noqa: E402
 from pixel_robot import PIXEL_LOOKS, pixel_size_for, render_pixel_robot  # noqa: E402
@@ -233,7 +236,12 @@ def test_person_mask_separates_a_saturated_person_from_a_grey_wall():
     analysis = np.full((960, 540, 3), 120, np.uint8)
     analysis[260:960, 170:370] = (200, 40, 40)
     analysis[150:260, 190:350] = (60, 45, 35)
-    mask = np.asarray(person_mask(analysis, (540, 600)), dtype=np.float32) / 255
+    small = person_mask(analysis, (540, 600))
+    assert small.size == (540, 960), "la máscara queda a la resolución del cuadro de análisis"
+    # Encuadrada sin zoom (la cara del crudo en su mismo lugar) vuelve al tamaño del lienzo sin agrandarla antes
+    framed = apply_framing(small, Framing(1.0, *FACE_SOURCE_POINT), 1.0, source_scale=small.width / CANVAS_SIZE[0])
+    mask = np.asarray(framed, dtype=np.float32) / 255
+    assert framed.size == CANVAS_SIZE
     assert mask[1400, 540] > 0.9
     assert mask[400, 540] > 0.9
     assert mask[400, 100] < 0.1 and mask[1400, 1000] < 0.1
@@ -531,6 +539,58 @@ def _cache_in(folder):
             os.environ.pop(disk_cache.CACHE_FOLDER_VARIABLE, None)
         else:
             os.environ[disk_cache.CACHE_FOLDER_VARIABLE] = previous
+
+
+def _noise_image(size, seed=7):
+    return Image.fromarray(np.random.default_rng(seed).integers(0, 256, (size[1], size[0], 3), dtype=np.uint8))
+
+
+def test_framing_straight_to_a_card_gives_the_same_pixels_as_framing_the_whole_canvas():
+    """Las tarjetas encuadran solo la parte que recortan: tiene que dar lo mismo que encuadrar el lienzo entero,
+    recortar y achicar (salvo algún redondeo de 1 nivel por el orden de las cuentas)."""
+    source = _noise_image(CANVAS_SIZE)
+    for card_size, card_framing in (((560, 700), Framing(1.6, 540, 900, rotation_deg=-5)), ((600, 780), Framing(1.3, 560, 860))):
+        whole = apply_framing(source, card_framing, card_framing.zoom)
+        expected = crop_center(whole, card_size[0] / card_size[1]).resize(card_size, Image.Resampling.BILINEAR)
+        direct = apply_framing_to_size(source, card_framing, card_framing.zoom, card_size)
+        delta = np.abs(np.asarray(direct, np.int16) - np.asarray(expected, np.int16))
+        assert delta.max() <= 1 and (delta > 0).mean() < 0.001, (card_size, delta.max(), (delta > 0).mean())
+
+
+def test_zoom_blur_averages_the_slightly_enlarged_copies():
+    source = _noise_image((216, 384))
+    strength, center = 0.075, (100, 150)
+    expected = np.zeros((384, 216, 3), np.float32)
+    samples = 5
+    for sample in range(samples):
+        inverse = 1 / (1 + strength * sample / (samples - 1))
+        coefficients = (inverse, 0, center[0] * (1 - inverse), 0, inverse, center[1] * (1 - inverse))
+        expected += np.asarray(source.transform(source.size, Image.Transform.AFFINE, coefficients,
+                                                resample=Image.Resampling.BILINEAR), np.float32)
+    expected = (expected / samples).astype(np.uint8)
+    assert np.array_equal(np.asarray(zoom_blur(source, strength, center)), expected), "idéntico al promedio en float"
+    assert zoom_blur(source, 0.001, center) is source, "sin fuerza no toca la imagen"
+
+
+def test_gaussian_blur_keeps_the_color_of_the_word_without_dark_halos():
+    """Lo transparente de un sprite es negro transparente: sin premultiplicar, el borde se mezcla con ese negro."""
+    word = Image.new("RGBA", (120, 60), (0, 0, 0, 0))
+    ImageDraw.Draw(word).rectangle([40, 20, 80, 40], fill=(255, 208, 0, 255))
+    blurred = np.asarray(gaussian_blur_rgba(word, 6.0), np.float32)
+    alpha = blurred[..., 3:4] / 255
+    assert (alpha > 0.03).sum() > 41 * 21, "el desenfoque abre la palabra"
+    # Lo que se ve es el color por el alfa: comparado así, un borde oscurecido sale enseguida
+    visible_error = (np.abs(blurred[..., :3] - np.array((255, 208, 0), np.float32)) * alpha).max()
+    assert visible_error <= 2, f"el borde desenfocado se oscurece ({visible_error:.1f} niveles): falta premultiplicar"
+
+
+def test_cards_with_the_same_size_reuse_one_shadow_and_still_look_the_same():
+    content = _noise_image((560, 700))
+    first = make_card(content, (560, 700), rotation_deg=-5)
+    second = make_card(content, (560, 700), rotation_deg=-5)
+    assert np.array_equal(np.asarray(first), np.asarray(second))
+    alpha = np.asarray(first.getchannel("A"))
+    assert alpha.max() == 255 and alpha[0, 0] == 0, "la tarjeta es opaca y la esquina de la sombra, transparente"
 
 
 def test_reading_one_frame_directly_gives_the_same_frame_as_reading_in_order():
