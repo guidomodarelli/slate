@@ -14,8 +14,10 @@ import numpy as np
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from voice_analysis import analyze  # noqa: E402
-from checks import ERROR, OK, Word, find_cut_problems, find_ending_problems, verify_reel  # noqa: E402
+from voice_analysis import analyze, mean_db, room_margin_db  # noqa: E402
+from checks import (ERROR, OK, WARNING, Word, check_format, check_loudness, check_room_tone,  # noqa: E402
+                    find_cut_problems, find_ending_problems, verify_reel)
+from instagram_zones import EDGE_MARGIN_PX, EDGE_ZONE_NAME, FRAME_SIZE, ZONES, intrusions, safe_area  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
 from thresholds import (ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUTS_MANIFEST_SUFFIX, FFMPEG,  # noqa: E402
@@ -40,22 +42,48 @@ GOOD_REEL_WORDS = [("hola", 0.2, 0.8), ("chau", 1.0, 1.4)]
 CLAUDE_CODE_BLOCKING_EXIT = 2                   # el único código de salida con el que Claude Code bloquea un comando
 
 
-def _audio(duration, events):
+def _band_noise(rng, count, low_hz, high_hz):
+    """Ruido que suena solo entre low_hz y high_hz, con valor eficaz 1."""
+    spectrum = np.fft.rfft(rng.normal(0, 1, count))
+    frequencies = np.fft.rfftfreq(count, 1 / ANALYSIS_SAMPLE_RATE)
+    spectrum[(frequencies < low_hz) | (frequencies > high_hz)] = 0
+    noise = np.fft.irfft(spectrum, count)
+    return (noise / np.sqrt(np.mean(noise ** 2))).astype(np.float32)
+
+
+def _audio(duration, events, hum=0.0):
     """Audio sintético: ruido de habitación y tramos de «voice» (vocal con armónicos), «rumble» (golpe grave de
-    60 Hz) o «hiss» (una «s»: ruido agudo). events = [(inicio, fin, tipo)]."""
+    60 Hz), «hiss» (ruido agudo que también toca la banda de la voz), «s» (ruido solo entre 3 y 7,5 kHz: una «s» o
+    una respiración, según su nivel) o «tone200» (un tono de 200 Hz, en la banda de la voz).
+    events = [(inicio, fin, tipo)] o [(inicio, fin, tipo, ganancia)]. hum: zumbido de 50 y 100 Hz de fondo (una
+    habitación ruidosa en los graves, como la de EXEN6302)."""
     rng = np.random.default_rng(7)
     samples = rng.normal(0, ROOM_TONE_AMPLITUDE, int(duration * ANALYSIS_SAMPLE_RATE)).astype(np.float32)
     seconds = np.arange(len(samples)) / ANALYSIS_SAMPLE_RATE
-    for start, end, kind in events:
+    if hum:
+        samples += (hum * np.sin(2 * np.pi * 50 * seconds) + 0.7 * hum * np.sin(2 * np.pi * 100 * seconds + 1)).astype(np.float32)
+    for start, end, kind, *rest in events:
+        gain = rest[0] if rest else 1.0
         span = (seconds >= start) & (seconds < end)
         if kind == "voice":
-            samples[span] += sum(amplitude * np.sin(2 * np.pi * frequency * seconds[span])
-                                 for frequency, amplitude in ((220, 0.08), (440, 0.05), (660, 0.03)))
+            samples[span] += gain * sum(amplitude * np.sin(2 * np.pi * frequency * seconds[span])
+                                        for frequency, amplitude in ((220, 0.08), (440, 0.05), (660, 0.03)))
         elif kind == "rumble":
-            samples[span] += 0.08 * np.sin(2 * np.pi * 60 * seconds[span])
+            samples[span] += gain * 0.08 * np.sin(2 * np.pi * 60 * seconds[span])
         elif kind == "hiss":
-            samples[span] += np.diff(rng.normal(0, 0.05, span.sum() + 1)).astype(np.float32)
+            samples[span] += gain * np.diff(rng.normal(0, 0.05, span.sum() + 1)).astype(np.float32)
+        elif kind == "s":
+            samples[span] += gain * _band_noise(rng, int(span.sum()), 3000, 7500)
+        elif kind == "tone200":
+            samples[span] += gain * np.sin(2 * np.pi * 200 * seconds[span])
     return analyze(samples)
+
+
+def _excess(analysis, start, end):
+    """(banda de la voz, banda de las «s», volumen total), en dB sobre la habitación, entre esos dos tiempos."""
+    return (mean_db(analysis.voice_band, start, end) - analysis.room_voice_db,
+            mean_db(analysis.sibilant_band, start, end) - analysis.room_sibilant_db,
+            mean_db(analysis.energy, start, end) - analysis.floor_db)
 
 
 def test_flags_a_cut_right_after_a_word_whose_ending_still_sounds():
@@ -97,6 +125,88 @@ def test_flags_a_segment_that_starts_inside_a_word_and_accepts_one_with_lead():
     words = [Word("hola", 2.0, 2.6)]
     assert any("arranca" in problem for problem in find_cut_problems(analysis, words, [[2.3, 3.5]]))
     assert find_cut_problems(analysis, words, [[1.9, 3.5]]) == []
+
+
+QUIET_WORD_GAIN = 0.15      # una palabra 15 dB sobre la habitación: así una respiración no queda «apagada» al lado
+BREATH_GAIN = 0.01          # agudos +16 dB sobre la habitación, como las respiraciones de EXEN6302 (+12 a +17)
+
+
+def test_a_breath_after_the_word_is_not_taken_for_its_ending():
+    # Q1: después de «trabajo.» hay un silencio y una inhalación; el corte cae adentro de la inhalación.
+    word = [Word("trabajo", 1.0, 1.5)]
+    breath = _audio(4.0, [(1.0, 1.5, "voice", QUIET_WORD_GAIN), (1.68, 1.93, "s", BREATH_GAIN)])
+    assert 12 < _excess(breath, 1.72, 1.76)[1] < 22, "la inhalación suena en los agudos como una «s» suave"
+    assert find_cut_problems(breath, word, [[0.5, 1.76]]) == []
+    # La «s» final arranca hasta 0,07 s después de la vocal («técnicos.»): con 0,08 s de silencio todavía es la palabra.
+    final_s = _audio(4.0, [(1.0, 1.5, "voice", QUIET_WORD_GAIN), (1.58, 1.83, "s", BREATH_GAIN)])
+    problems = find_cut_problems(final_s, word, [[0.5, 1.66]])
+    assert len(problems) == 1 and "trabajo" in problems[0], problems
+
+
+def test_a_breath_before_the_word_is_not_taken_for_its_beginning():
+    # Q1: la transcripción pone el principio de «Vamos» en la inhalación que viene antes de la voz.
+    word = [Word("Vamos", 1.0, 1.8)]
+    breath = _audio(4.0, [(1.0, 1.25, "s", BREATH_GAIN), (1.35, 1.8, "voice", QUIET_WORD_GAIN)])
+    assert find_cut_problems(breath, word, [[1.01, 3.5]]) == []
+    # Una «s» inicial está pegada a la vocal: cortar ahí sí se come el principio.
+    initial_s = _audio(4.0, [(1.0, 1.25, "s", BREATH_GAIN), (1.28, 1.8, "voice", QUIET_WORD_GAIN)])
+    problems = find_cut_problems(initial_s, word, [[1.01, 3.5]])
+    assert len(problems) == 1 and "Vamos" in problems[0], problems
+
+
+def test_the_s_band_threshold_sits_between_a_faint_hiss_and_a_soft_s():
+    # Una palabra suave con una cola de agudos: +10,6 dB no es voz (umbral +12); +16,4 dB sí.
+    word = [Word("más", 1.0, 1.6)]
+    faint = _audio(4.0, [(1.0, 1.5, "voice", 0.1), (1.5, 1.7, "s", 0.005)])
+    soft_s = _audio(4.0, [(1.0, 1.5, "voice", 0.1), (1.5, 1.7, "s", 0.01)])
+    assert 9 < _excess(faint, 1.56, 1.60)[1] < 12 < _excess(soft_s, 1.56, 1.60)[1] < 18
+    assert find_cut_problems(faint, word, [[0.5, 1.60]]) == []
+    assert len(find_cut_problems(soft_s, word, [[0.5, 1.60]])) == 1
+
+
+def test_a_strong_final_s_is_caught_by_its_own_band_even_without_voice():
+    # Como la «-sión» cortada de la v2 (+32 dB de agudos y la banda de la voz quieta): la atrapa solo la banda de la «s».
+    analysis = _audio(4.0, [(1.0, 1.5, "voice"), (1.5, 1.7, "s", 0.04)])
+    voice, sibilant, _ = _excess(analysis, 1.56, 1.60)
+    assert voice < 9 and 20 < sibilant < 40, (voice, sibilant)
+    problems = find_cut_problems(analysis, [Word("profesión", 1.0, 1.52)], [[0.5, 1.60]])
+    assert len(problems) == 1 and "profesión" in problems[0], problems
+
+
+def test_a_final_s_in_a_noisy_room_is_caught_although_the_total_volume_barely_rises():
+    # Como «técnicos.» en EXEN6302: con zumbido de fondo, la «s» sube 24 dB en su banda y 3 dB en el volumen total.
+    analysis = _audio(4.0, [(1.0, 1.5, "voice"), (1.5, 1.65, "s", 0.02)], hum=0.03)
+    _, sibilant, total = _excess(analysis, 1.56, 1.60)
+    assert sibilant > 20 and total < 6, (sibilant, total)
+    problems = find_cut_problems(analysis, [Word("técnicos", 1.0, 1.65)], [[0.5, 1.60]])
+    assert len(problems) == 1 and "técnicos" in problems[0], problems
+
+
+def test_a_thump_that_barely_touches_the_voice_band_is_not_a_word():
+    # Como el golpe después de «trabajar» (v3): fuerte en los graves y +7 dB en la banda de la voz (umbral +9).
+    analysis = _audio(4.0, [(1.0, 1.5, "voice"), (1.6, 1.9, "rumble"), (1.6, 1.9, "tone200", 0.0015)])
+    voice, _, total = _excess(analysis, 1.73, 1.77)
+    assert 5 < voice < 9 and total > 6, (voice, total)
+    assert find_cut_problems(analysis, [Word("trabajar", 1.0, 1.5)], [[0.5, 1.77]]) == []
+
+
+def test_warns_when_the_room_noise_is_close_to_the_voice():
+    # S2: EXEN6302 tiene la voz 12 dB sobre el ruido de la habitación; conviene 20 o más.
+    speech = [(0.5, 1.5, "voice"), (2.0, 3.0, "voice")]
+    quiet, noisy = _audio(4.0, speech), _audio(4.0, speech, hum=0.03)
+    assert room_margin_db(quiet) > 25 and 5 < room_margin_db(noisy) < 15, (room_margin_db(quiet), room_margin_db(noisy))
+    assert check_room_tone(quiet).status == OK
+    warning = check_room_tone(noisy)
+    assert warning.status == WARNING and "ruido" in warning.detail, warning
+
+
+def test_format_and_loudness_follow_the_reel_standard():
+    reel = {"width": 1080, "height": 1920, "has_audio": True, "duration": 30.0, "size_bytes": 20 * 1024 * 1024}
+    assert check_format(reel).status == OK
+    for broken in ({**reel, "width": 1080, "height": 1350}, {**reel, "has_audio": False}, {**reel, "duration": 0.5}):
+        assert check_format(broken).status == ERROR, broken
+    assert check_loudness(-14.4).status == OK and check_loudness(-11.6).status == OK
+    assert check_loudness(-17.0).status == WARNING and check_loudness(-10.5).status == WARNING
 
 
 def test_ending_must_leave_the_last_word_complete():
@@ -297,7 +407,8 @@ def test_verify_reel_reads_the_cuts_list_next_to_the_reel_with_paths_relative_to
         assert cuts.status == ERROR and "trabajo" in cuts.detail, cuts
         _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.95]])   # con aire después de la voz
         results, sheet = verify_reel(reel)
-        assert {result.name: result.status for result in results}["Cortes"] == OK
+        statuses = {result.name: result.status for result in results}
+        assert statuses["Cortes"] == OK and statuses["Ruido"] == OK, statuses
         assert sheet == os.path.join(reel_folder, REVIEW_FOLDER, "reel" + CONTACT_SHEET_SUFFIX) and os.path.exists(sheet)
 
 
@@ -334,6 +445,37 @@ def test_hook_process_blocks_with_exit_code_2_and_explains_on_stderr():
             stderr = result.stderr.decode("utf-8", errors="replace")
             assert result.returncode == expected, f"esperaba {expected} y dio {result.returncode}: {stderr[-300:]}"
             assert ("bloqueada" in stderr) == (expected == CLAUDE_CODE_BLOCKING_EXIT), stderr[-300:]
+
+
+def test_the_safe_area_avoids_every_instagram_zone_and_the_edge_air():
+    x0, y0, x1, y1 = safe_area()
+    assert (x0, y0, x1, y1) == (65, 270, 853, 1500), (x0, y0, x1, y1)
+    assert intrusions((x0, y0, x1, y1)) == []
+    for name, box in (("top_bar", (300, y0 - 1, 500, y0 + 50)), ("right_buttons", (x1 - 10, 1200, x1 + 1, 1300)),
+                      ("bottom_caption", (300, y1 - 50, 500, y1 + 1))):
+        assert [zone.name for zone in intrusions(box)] == [name], (name, intrusions(box))
+    for zone in ZONES:
+        x_start, y_start, x_end, y_end = zone.box
+        assert 0 <= x_start < x_end <= FRAME_SIZE[0] and 0 <= y_start < y_end <= FRAME_SIZE[1], zone
+
+
+def test_content_may_reach_further_right_above_the_icon_column_but_never_the_edge_air():
+    beside_the_head = (700, 400, FRAME_SIZE[0] - EDGE_MARGIN_PX, 600)      # arriba de la columna de íconos
+    assert intrusions(beside_the_head) == []
+    stuck_to_the_edge = (700, 400, FRAME_SIZE[0] - EDGE_MARGIN_PX + 1, 600)
+    assert [zone.name for zone in intrusions(stuck_to_the_edge)] == [EDGE_ZONE_NAME]
+    stuck_left = (EDGE_MARGIN_PX - 1, 800, 400, 900)
+    assert [zone.name for zone in intrusions(stuck_left)] == [EDGE_ZONE_NAME]
+    under_the_buttons_and_the_caption = (900, 1700, 1000, 1800)
+    assert {zone.name for zone in intrusions(under_the_buttons_and_the_caption)} == {"right_buttons", "bottom_caption"}
+
+
+def test_zones_scale_with_the_frame_size():
+    half = safe_area(540, 960)
+    full = safe_area()
+    assert all(abs(half_value * 2 - full_value) <= 1 for half_value, full_value in zip(half, full)), (half, full)
+    assert intrusions((10, 10, 20, 20), 540, 960)[0].name == "top_bar"
+    assert intrusions(half, 540, 960) == []
 
 
 def test_plain_report_has_no_color_codes():

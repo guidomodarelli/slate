@@ -6,12 +6,13 @@ import re
 import subprocess
 from dataclasses import dataclass
 
-from voice_analysis import analyze, load_mono, mean_db
+from voice_analysis import AFTER_THE_WORD, BEFORE_THE_WORD, analyze, is_breath, load_mono, mean_db, room_margin_db
 from thresholds import (CONTACT_SHEET_COLUMNS, CONTACT_SHEET_ROWS, CONTACT_SHEET_SUFFIX, CONTACT_SHEET_TILE,
                       CUT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX, ENDING_PROBE_SECONDS, EXPECTED_SIZE, FFMPEG, FFPROBE,
                       LEGACY_CUTS_MANIFEST_SUFFIX, LOUDNESS_TOLERANCE_LU, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
                       MANIFEST_UNVERIFIABLE_KEY, MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS,
-                      MIN_LEAD_BEFORE_WORD_SECONDS, MIN_TAIL_AFTER_WORD_SECONDS, REVIEW_FOLDER, SIBILANT_EXCESS_DB,
+                      MIN_LEAD_BEFORE_WORD_SECONDS, MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, REVIEW_FOLDER,
+                      SIBILANT_EXCESS_DB,
                       SILENCE_MARGIN_DB, TARGET_LOUDNESS_LUFS, VOICE_EXCESS_DB, WARN_FILE_MEGABYTES, WORD_DECAY_DB,
                       WORD_EDGE_TOLERANCE_SECONDS, WORDS_SUFFIX)
 
@@ -116,20 +117,33 @@ def check_loudness(loudness_lufs):
     return CheckResult("Volumen", WARNING, f"{detail}: para reels conviene {TARGET_LOUDNESS_LUFS:.0f} LUFS (normalizar con loudnorm)")
 
 
-def _voice_is_on(analysis, start, end, word=None):
+def _voice_is_on(analysis, start, end, word=None, at_cut=False, breath_side=None):
     """¿Se sigue escuchando la voz en ese tramo?
 
-    Tiene que haber volumen (por encima del ruido y sin haber caído mucho respecto de la palabra) y, además,
-    sonar a voz: energía en la banda de la voz o en la de las «s». Un golpe grave o el zumbido no cuentan.
+    Tiene que sonar a voz: energía en la banda de la voz o en la de las «s». Un golpe grave o el zumbido no cuentan.
+    La banda de la voz cuenta si además hay volumen (por encima del ruido y sin haber caído mucho respecto de la
+    palabra): así se puede cortar en la cola que se apaga.
+
+    at_cut (un corte del crudo): la «s» no tiene que superar el ruido total de la habitación, solo el de su banda (y no
+    haberse apagado respecto de la palabra). En una habitación ruidosa la «s» final de «técnicos» (EXEN6302) queda
+    3 dB sobre el ruido total y 24 dB sobre el de su banda: con la exigencia de volumen total, cortarla pasaba sin
+    aviso. Sin at_cut (el final del video, con música y efectos) la «s» pide volumen igual que la voz.
+    breath_side (corte en el borde, fuera de la palabra): AFTER_THE_WORD o BEFORE_THE_WORD. Ahí unos agudos que son
+    una respiración separada de la voz por un silencio no cuentan (is_breath).
     """
     level = mean_db(analysis.energy, start, end)
     word_level = mean_db(analysis.energy, word.start, word.end) if word else level
-    loud = level > analysis.floor_db + SILENCE_MARGIN_DB and level > word_level - WORD_DECAY_DB
+    above_room = level > analysis.floor_db + SILENCE_MARGIN_DB
+    still_sounding = level > word_level - WORD_DECAY_DB
+    loud = above_room and still_sounding
     voice_excess = mean_db(analysis.voice_band, start, end) - analysis.room_voice_db
     sibilant_excess = mean_db(analysis.sibilant_band, start, end) - analysis.room_sibilant_db
-    sounds_like_voice = voice_excess >= VOICE_EXCESS_DB or sibilant_excess >= SIBILANT_EXCESS_DB
     description = f"voz +{voice_excess:.0f} dB y «s» +{sibilant_excess:.0f} dB sobre el ruido de la habitación"
-    return loud and sounds_like_voice, description
+    voiced = voice_excess >= VOICE_EXCESS_DB and loud
+    hissing = sibilant_excess >= SIBILANT_EXCESS_DB and (still_sounding if at_cut else loud)
+    if not voiced and hissing and breath_side and is_breath(analysis, start, end, breath_side):
+        return False, description + ", que es una respiración separada de la voz"
+    return voiced or hissing, description
 
 
 def _word_at(words, cut):
@@ -147,7 +161,8 @@ def _out_point_problem(analysis, words, cut):
     margin = cut - last.end
     if not inside and margin >= MIN_TAIL_AFTER_WORD_SECONDS:
         return None
-    voice_on, description = _voice_is_on(analysis, cut - CUT_PROBE_SECONDS, cut, last)
+    voice_on, description = _voice_is_on(analysis, cut - CUT_PROBE_SECONDS, cut, last, at_cut=True,
+                                         breath_side=None if inside else AFTER_THE_WORD)
     if not voice_on:
         return None
     if inside:
@@ -166,7 +181,8 @@ def _in_point_problem(analysis, words, cut):
     lead = first.start - cut
     if not inside and lead >= MIN_LEAD_BEFORE_WORD_SECONDS:
         return None
-    voice_on, description = _voice_is_on(analysis, cut, cut + CUT_PROBE_SECONDS, first)
+    voice_on, description = _voice_is_on(analysis, cut, cut + CUT_PROBE_SECONDS, first, at_cut=True,
+                                         breath_side=None if inside else BEFORE_THE_WORD)
     if not voice_on:
         return None
     if inside:
@@ -218,25 +234,53 @@ def load_cuts_manifest(path):
     return manifest
 
 
-def check_cuts(manifest_path):
-    """Que ningún corte se coma una palabra. Sin lista de cortes es un error: sin ella no se puede revisar nada."""
+def _cuts_with_source(manifest_path):
+    """(resultado de «Cortes», análisis de la voz del crudo o None si no se llegó a leer el crudo)."""
     if not os.path.exists(manifest_path):
         return CheckResult("Cortes", ERROR, f"no está la lista de cortes «{os.path.basename(manifest_path)}» al lado del reel: "
-                                            f"sin ella no puedo revisar que ningún corte se coma una palabra.\n{CUTS_MANIFEST_HELP}")
+                                            f"sin ella no puedo revisar que ningún corte se coma una palabra.\n{CUTS_MANIFEST_HELP}"), None
     try:
         manifest = load_cuts_manifest(manifest_path)
     except ValueError as error:
-        return CheckResult("Cortes", ERROR, f"{error}.\n{CUTS_MANIFEST_HELP}")
+        return CheckResult("Cortes", ERROR, f"{error}.\n{CUTS_MANIFEST_HELP}"), None
     if MANIFEST_UNVERIFIABLE_KEY in manifest:
-        return CheckResult("Cortes", WARNING, f"cortes sin revisar: {manifest[MANIFEST_UNVERIFIABLE_KEY]}")
+        return CheckResult("Cortes", WARNING, f"cortes sin revisar: {manifest[MANIFEST_UNVERIFIABLE_KEY]}"), None
     folder = os.path.dirname(os.path.abspath(manifest_path))
     source = os.path.normpath(os.path.join(folder, manifest[MANIFEST_SOURCE_KEY]))
     words = load_words(os.path.normpath(os.path.join(folder, manifest[MANIFEST_TRANSCRIPTION_KEY])))
     segments = manifest[MANIFEST_SEGMENTS_KEY]
-    problems = find_cut_problems(analyze(load_mono(source)), words, segments)
+    analysis = analyze(load_mono(source))
+    problems = find_cut_problems(analysis, words, segments)
     if problems:
-        return CheckResult("Cortes", ERROR, "\n".join(problems))
-    return CheckResult("Cortes", OK, f"{len(segments)} tramos: ninguna palabra cortada al principio ni al final")
+        return CheckResult("Cortes", ERROR, "\n".join(problems)), analysis
+    return CheckResult("Cortes", OK, f"{len(segments)} tramos: ninguna palabra cortada al principio ni al final"), analysis
+
+
+def check_cuts(manifest_path):
+    """Que ningún corte se coma una palabra. Sin lista de cortes es un error: sin ella no se puede revisar nada."""
+    return _cuts_with_source(manifest_path)[0]
+
+
+def check_room_tone(analysis):
+    """Cuánto está la voz del crudo sobre el ruido de la habitación (S2). Con menos de MIN_ROOM_MARGIN_DB el ruido se
+    escucha en las pausas y el chequeo de cortes tiene menos margen: con un soplido 15 dB debajo de la voz, el corte
+    de «profesión» de la v2 ya no se detecta (auditoría, hallazgo 11). EXEN6302 está a 12 dB; IMG_4554, a 26."""
+    margin = room_margin_db(analysis)
+    if margin is None:
+        return CheckResult("Ruido", WARNING, "no encontré voz en el crudo para medir el ruido de la habitación")
+    detail = f"la voz del crudo está {margin:.0f} dB sobre el ruido de la habitación"
+    if margin >= MIN_ROOM_MARGIN_DB:
+        return CheckResult("Ruido", OK, detail)
+    return CheckResult("Ruido", WARNING, f"{detail} (conviene {MIN_ROOM_MARGIN_DB:.0f} dB o más): en las pausas se escucha el "
+                                         f"ruido y el chequeo de cortes tiene menos margen (un soplido o un eco pueden tapar "
+                                         f"una palabra cortada). Escuchá los cortes y, si se puede, limpiá la voz o grabá en "
+                                         f"un lugar más silencioso")
+
+
+def check_cuts_and_room(manifest_path):
+    """El chequeo de cortes y, si se pudo leer el crudo, el del ruido de la habitación."""
+    cuts, analysis = _cuts_with_source(manifest_path)
+    return [cuts] if analysis is None else [cuts, check_room_tone(analysis)]
 
 
 def find_ending_problems(analysis, duration, words):
@@ -315,7 +359,7 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     notify("Final del audio")
     results.append(check_ending(reel_path, info["duration"], transcription_path))
     notify("Cortes")
-    results.append(check_cuts(cuts_path))
+    results += check_cuts_and_room(cuts_path)
     notify("Hoja de cuadros")
     sheet = make_contact_sheet(reel_path, info["duration"])
     results.append(CheckResult("Cuadros", OK, f"hoja para revisar a ojo los textos: {sheet}"))

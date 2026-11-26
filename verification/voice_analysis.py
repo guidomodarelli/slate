@@ -11,12 +11,15 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-from thresholds import (ANALYSIS_SAMPLE_RATE, ENERGY_SMOOTHING_WINDOWS, ENERGY_WINDOW_SECONDS, FFMPEG,
-                      NOISE_FLOOR_PERCENTILE, SIBILANT_BAND_HZ, SIBILANT_EXCESS_DB, SPECTRUM_FRAME_SAMPLES,
-                      VOICE_BAND_HZ, VOICE_EXCESS_DB)
+from thresholds import (ANALYSIS_SAMPLE_RATE, BREATH_PAUSE_AFTER_VOICE_SECONDS, BREATH_PAUSE_BEFORE_VOICE_SECONDS,
+                      BREATH_SEARCH_SECONDS, ENERGY_SMOOTHING_WINDOWS, ENERGY_WINDOW_SECONDS, FFMPEG,
+                      MIN_SUSTAINED_VOICE_SECONDS, NOISE_FLOOR_PERCENTILE, SIBILANT_BAND_HZ, SIBILANT_EXCESS_DB,
+                      SPECTRUM_FRAME_SAMPLES, VOICE_BAND_HZ, VOICE_EXCESS_DB)
 
 SILENT_DB = -120.0
 POWER_EPSILON = 1e-12
+BEFORE_THE_WORD = "antes"     # el agudo está antes de la palabra (principio de un tramo)
+AFTER_THE_WORD = "despues"    # el agudo está después de la palabra (final de un tramo)
 
 
 @dataclass
@@ -86,6 +89,66 @@ def voice_windows(analysis, sibilant_excess_db=SIBILANT_EXCESS_DB):
     sibilant_excess_db: con un valor más alto, una respiración (agudos sin voz) deja de contar como voz."""
     return ((analysis.voice_band - analysis.room_voice_db >= VOICE_EXCESS_DB)
             | (analysis.sibilant_band - analysis.room_sibilant_db >= sibilant_excess_db))
+
+
+def _window_index(seconds):
+    return int(round(seconds / ENERGY_WINDOW_SECONDS))
+
+
+def _sustained(mask, minimum_windows):
+    """La máscara sin las corridas más cortas que minimum_windows (un pico suelto no es voz)."""
+    kept = np.zeros_like(mask)
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(np.int8), [0]])))
+    for begin, finish in zip(edges[::2], edges[1::2]):
+        if finish - begin >= minimum_windows:
+            kept[begin:finish] = True
+    return kept
+
+
+def _longest_run(mask):
+    """Largo (en ventanas) de la corrida de True más larga."""
+    if not mask.any():
+        return 0
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(np.int8), [0]])))
+    return int((edges[1::2] - edges[::2]).max())
+
+
+def is_breath(analysis, start_seconds, end_seconds, side):
+    """¿Los agudos de ese tramo son una respiración y no una «s» de la palabra?
+
+    side dice dónde está la palabra: AFTER_THE_WORD si el tramo está después de ella (final de un corte) y
+    BEFORE_THE_WORD si está antes (principio de un corte). Es respiración si entre el tramo y la voz sostenida de la
+    palabra hay un silencio de al menos BREATH_PAUSE_AFTER_VOICE_SECONDS (o BREATH_PAUSE_BEFORE_VOICE_SECONDS): una «s»
+    está pegada a la vocal. Si no hay voz cerca (BREATH_SEARCH_SECONDS), no se sabe y no se toma como respiración.
+    """
+    voice_excess = analysis.voice_band - analysis.room_voice_db
+    sibilant_excess = analysis.sibilant_band - analysis.room_sibilant_db
+    sustained_voice = _sustained(voice_excess >= VOICE_EXCESS_DB,
+                                 max(1, _window_index(MIN_SUSTAINED_VOICE_SECONDS)))
+    silent = (voice_excess < VOICE_EXCESS_DB) & (sibilant_excess < SIBILANT_EXCESS_DB)
+    search = _window_index(BREATH_SEARCH_SECONDS)
+    if side == AFTER_THE_WORD:
+        first = _window_index(start_seconds)
+        lookback = sustained_voice[max(0, first - search):first]
+        if not lookback.any():
+            return False
+        voice_end = max(0, first - search) + int(np.flatnonzero(lookback)[-1]) + 1
+        return _longest_run(silent[voice_end:first]) >= _window_index(BREATH_PAUSE_AFTER_VOICE_SECONDS)
+    last = _window_index(end_seconds)
+    lookahead = sustained_voice[last:last + search]
+    if not lookahead.any():
+        return False
+    voice_start = last + int(np.flatnonzero(lookahead)[0])
+    return _longest_run(silent[last:voice_start]) >= _window_index(BREATH_PAUSE_BEFORE_VOICE_SECONDS)
+
+
+def room_margin_db(analysis):
+    """Cuántos dB está la voz (la mediana del volumen de las ventanas con voz) sobre el tono de la habitación, o None
+    si no hay voz."""
+    voiced = analysis.voice_band - analysis.room_voice_db >= VOICE_EXCESS_DB
+    if not voiced.any():
+        return None
+    return float(np.median(analysis.energy[voiced]) - analysis.floor_db)
 
 
 def mean_db(series, start_seconds, end_seconds):
