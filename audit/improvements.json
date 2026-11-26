@@ -535,7 +535,7 @@
       "status": "done",
       "source": "Pedido de Guido (26/11/2026)",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "1ebb246",
       "evidence": "Las 5 reglas de «Mis reglas» de editar-reels estaban solo en ~/.claude/skills (fuera de git): se perdían con una compu nueva. Ahora su fuente única es skill-rules/editar-reels.md y en la skill queda una línea que apunta al repo (el instalador conserva «Mis reglas» al actualizar). Las otras 12 skills del kit no tenían reglas propias (solo la ruta de Python que adapta el instalador). El glosario del kit no tenía agregados y no hay skills propias sumadas a DOOM. La skill completa no se copia al repo: es de Emi, el kit la actualiza y una copia quedaría congelada y duplicada.",
       "verified_by": "skill-rules/tests/test_link_skill_rules.py 6/6 (incluye el caso de feedback-doom, que nombra «## Mis reglas» en una oración, y un --check sobre las skills instaladas de verdad). El contenido del kit de editar-reels quedó idéntico al del instalador.",
       "files": [
@@ -548,20 +548,75 @@
       "title": "El instalador del kit duplica parte de feedback-doom al actualizar",
       "area": "repo",
       "impact": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "source": "Revisión de las reglas de las skills (26/11/2026)",
-      "evidence": "instalar.py «reglas_guardadas» busca «## Mis reglas» con find() en cualquier parte del texto. feedback-doom lo nombra en una oración (línea 60) y no tiene la sección: simulando esa función sobre la skill instalada, la próxima actualización le pegaría 25 líneas de su propio texto al final. Es código del kit (se reemplaza en cada versión), así que no se arregla acá; link_skill_rules.py no cae en ese error porque exige el título en su propia línea.",
-      "next_step": "Avisarle a Emi (buscar el título con ^## Mis reglas$). Mientras tanto, después de actualizar el kit, comparar feedback-doom con instalador/skills/feedback-doom/SKILL.md."
+      "evidence": "instalar.py «reglas_guardadas» busca «## Mis reglas» con find() en cualquier parte del texto. feedback-doom lo nombra en una oración (línea 60) y no tiene la sección: simulando esa función sobre la skill instalada, la próxima actualización le pegaría 25 líneas de su propio texto al final. Es código del kit (se reemplaza en cada versión), así que no se arregla acá; link_skill_rules.py no cae en ese error porque exige el título en su propia línea. Reproducido con el instalador real (instalar.py, reglas_guardadas y adaptar_a_windows) en kit-check/tests: la skill queda más larga que su copia del instalador.",
+      "next_step": "Ya está la red: después de actualizar el kit, python kit-check/check_kit.py detecta el texto repetido y --reparar lo saca (guarda antes una copia en ~/editar-con-ia/respaldos). Falta que Guido le avise a Emi: «En instalar.py, reglas_guardadas busca ## Mis reglas con find() en cualquier parte del texto; en feedback-doom la marca aparece en una oración (línea 60) y la actualización le pega al final 25 líneas de su propio texto. Buscar el título en su propia línea (^## Mis reglas$) lo arregla.»",
+      "files": [
+        "kit-check/skill_copies.py",
+        "kit-check/tests/test_check_kit.py"
+      ]
     },
     {
       "id": "K2",
       "title": "Anotar la versión del kit con la que se probó slate y avisar si cambia",
       "area": "repo",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Pregunta de Guido sobre guardar el instalador en el repo (26/11/2026)",
       "evidence": "El instalador, los «Abrir DOOM en …», EMPEZÁ ACÁ.txt y QUÉ SE INSTALA.txt son del kit: el actualizador los reemplaza en cada versión (instalar.py, «ARCHIVOS_DE_LA_CARPETA» y la carpeta instalador/), así que versionarlos llenaría git de cambios ajenos. Lo que sí importa es qué versión del kit usa slate: el hook copia la gramática de doom.py subir, la transcripción usa ff.py y el modelo, el registro de reglas depende de cómo el instalador conserva «Mis reglas». Hoy el kit está en 2.7.4 (actualizar.py revisar).",
-      "next_step": "Guardar la versión probada en el repo y que una prueba avise si el kit instalado es otro, con la lista de cosas a revisar."
+      "date": "2026-11-26",
+      "commit": "de8459f",
+      "verified_by": "kit-check/tests/test_check_kit.py 11/11: un kit falso con otra versión, otro doom.py y otro sherpa-onnx sale con 1 y dice qué revisar de cada uno; --anotar lo deja como probado y conserva qué revisar; sin kit no frena. Contra el kit real: 2.7.4, los 9 archivos y paquetes iguales y las 13 skills iguales a su copia del instalador. Sin --carpeta compara contra la carpeta que el kit anotó en ~/editar-con-ia/.instalado («kit=…»), así que también anda desde un worktree o un clon, que no tienen instalador/.",
+      "files": [
+        "kit-check/check_kit.py",
+        "kit-check/kit_state.py",
+        "kit-check/tested_kit.json",
+        "kit-check/tests/test_check_kit.py"
+      ]
+    },
+    {
+      "id": "X1",
+      "title": "Calibrar los umbrales con más grabaciones que EXEN6302",
+      "area": "verification",
+      "impact": "high",
+      "status": "pending",
+      "source": "Revisión de lo pendiente (26/11/2026)",
+      "evidence": "Todos los umbrales se calibraron con un solo crudo (una voz, un micrófono, una habitación): la «s» de +22 dB y la confianza de 0,85 de la transcripción, y la voz de +9 dB y las «s» de +12 dB del verificador. Los videos son también para la familia, amigos y clientes de Guido, con otras voces y otros lugares. La auditoría ya mostró que el margen más chico es de 1,9 dB (el corte bueno después de «trabajar.»).",
+      "next_step": "Juntar 3 o 4 crudos distintos (otra persona, otro micrófono, una habitación con eco o ruido) y repetir la medición de audit/benchmarks/transcription_vs_kit.py y la calibración del verificador con cada uno."
+    },
+    {
+      "id": "X2",
+      "title": "Que git no deje commitear con el registro viejo o con reglas fuera del repo",
+      "area": "tests",
+      "impact": "low",
+      "status": "done",
+      "source": "Revisión de lo pendiente (26/11/2026)",
+      "evidence": "Las pruebas solo corren cuando alguien se acuerda. En esta sesión R3 quedó sin su commit en el registro hasta la tanda siguiente, y una regla escrita en la skill solo se detecta si se corre la suite de skill-rules.",
+      "date": "2026-11-26",
+      "commit": "de8459f",
+      "verified_by": "githooks/tests/test_pre_commit.py 6/6, con commits de verdad en una copia del repo: con todo al día el commit pasa; con IMPROVEMENTS.md viejo o un impacto inválido en el index, git no commitea y dice cómo arreglarlo. Revisa lo que está en el index (copia de git checkout-index, también con git commit -a), no el disco: la prueba del Markdown viejo en el index con el disco arreglado falla con el hook anterior y pasa con este (lo marcó Codex en el PR 1). Activado en esta compu con git config core.hooksPath githooks (ruta relativa: cada worktree corre su copia).",
+      "files": [
+        "githooks/pre-commit",
+        "githooks/tests/test_pre_commit.py",
+        ".gitattributes"
+      ]
+    },
+    {
+      "id": "R4",
+      "title": "El registro fallaba en un clon nuevo porque nombra audit/outputs/, que git ignora",
+      "area": "repo",
+      "impact": "low",
+      "status": "done",
+      "source": "Prueba del hook de pre-commit (26/11/2026)",
+      "evidence": "renamed_paths nombra «audit/outputs/», que no se versiona (la arma audit/repro/run_all.py): en una copia del repo sin esa carpeta, improvements.py --check salía con 1 y el hook frenaba todos los commits.",
+      "date": "2026-11-26",
+      "commit": "de8459f",
+      "verified_by": "audit/tests/test_improvements.py 7/7 (prueba nueva con un clon sin audit/outputs/) y el primer commit de githooks/tests/test_pre_commit.py, que antes del arreglo fallaba con ese error.",
+      "files": [
+        "audit/improvements.py",
+        "audit/tests/test_improvements.py"
+      ]
     }
   ],
   "renamed_paths": [

@@ -6,7 +6,8 @@ fuente única es el repo: skill-rules/<skill>.md. En la skill instalada, «Mis r
 apunta al archivo del repo (y esa línea sobrevive a las actualizaciones del kit).
 
 Sin opciones: en cada skill del kit, pasa al repo las reglas que hayan quedado sueltas en «Mis reglas» (sin
-duplicarlas) y deja el puntero. Con --check no cambia nada: sale con 1 si hay reglas sueltas o falta un puntero.
+duplicarlas) y deja el puntero. Con --check no cambia nada: sale con 1 si hay reglas sueltas o falta un puntero. En
+una compu sin las skills del kit no hay nada que revisar (lo corre el hook de pre-commit, githooks/pre-commit).
 """
 import os
 import re
@@ -188,6 +189,9 @@ def main(arguments=None):
     except UsageError as error:
         sys.stderr.write(f"✘ {error}. Corré {PROGRAM} --help\n")
         return EXIT_USAGE
+    if not kit_skills(options.skills):
+        print(f"· No hay skills del kit instaladas en {options.skills}: nada que revisar en esta compu")
+        return EXIT_OK
     done, problems = sync(options.skills, options.reglas, options.check)
     for line in done:
         print(f"✔ {line}")

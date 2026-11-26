@@ -64,6 +64,16 @@ def test_a_valid_registry_has_no_problems():
     assert improvements.validate(VALID, improvements.REPO_FOLDER) == []
 
 
+def test_a_regenerated_folder_that_git_ignores_is_valid_in_a_fresh_clone():
+    # audit/outputs/ no se versiona (la arma audit/repro/run_all.py): en un clon nuevo no existe y el hook de
+    # pre-commit no tiene que frenar los commits por eso.
+    registry = _with(lambda registry: registry["renamed_paths"].append(["auditoria/salidas/", "audit/outputs/"]))
+    with tempfile.TemporaryDirectory() as fresh_clone:
+        _fake_audit_folder(fresh_clone)
+        problems = improvements.validate(registry, fresh_clone)
+    assert not any("audit/outputs/" in problem for problem in problems), problems
+
+
 def test_each_kind_of_mistake_is_reported():
     cases = [
         (lambda registry: registry["items"].append(copy.deepcopy(registry["items"][0])), "el id está repetido"),
