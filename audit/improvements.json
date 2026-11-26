@@ -566,7 +566,7 @@
       "source": "Pregunta de Guido sobre guardar el instalador en el repo (26/11/2026)",
       "evidence": "El instalador, los «Abrir DOOM en …», EMPEZÁ ACÁ.txt y QUÉ SE INSTALA.txt son del kit: el actualizador los reemplaza en cada versión (instalar.py, «ARCHIVOS_DE_LA_CARPETA» y la carpeta instalador/), así que versionarlos llenaría git de cambios ajenos. Lo que sí importa es qué versión del kit usa slate: el hook copia la gramática de doom.py subir, la transcripción usa ff.py y el modelo, el registro de reglas depende de cómo el instalador conserva «Mis reglas». Hoy el kit está en 2.7.4 (actualizar.py revisar).",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "de8459f",
       "verified_by": "kit-check/tests/test_check_kit.py 10/10: un kit falso con otra versión, otro doom.py y otro sherpa-onnx sale con 1 y dice qué revisar de cada uno; --anotar lo deja como probado y conserva qué revisar; sin kit no frena. Contra el kit real: 2.7.4, los 9 archivos y paquetes iguales y las 13 skills iguales a su copia del instalador.",
       "files": [
         "kit-check/check_kit.py",
@@ -594,7 +594,7 @@
       "source": "Revisión de lo pendiente (26/11/2026)",
       "evidence": "Las pruebas solo corren cuando alguien se acuerda. En esta sesión R3 quedó sin su commit en el registro hasta la tanda siguiente, y una regla escrita en la skill solo se detecta si se corre la suite de skill-rules.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "de8459f",
       "verified_by": "githooks/tests/test_pre_commit.py 3/3, con commits de verdad en una copia del repo: con todo al día el commit pasa; con IMPROVEMENTS.md tocado a mano o un impacto inválido en el JSON, git no commitea y dice cómo arreglarlo. Activado en esta compu con git config core.hooksPath githooks.",
       "files": [
         "githooks/pre-commit",
@@ -611,7 +611,7 @@
       "source": "Prueba del hook de pre-commit (26/11/2026)",
       "evidence": "renamed_paths nombra «audit/outputs/», que no se versiona (la arma audit/repro/run_all.py): en una copia del repo sin esa carpeta, improvements.py --check salía con 1 y el hook frenaba todos los commits.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "de8459f",
       "verified_by": "audit/tests/test_improvements.py 7/7 (prueba nueva con un clon sin audit/outputs/) y el primer commit de githooks/tests/test_pre_commit.py, que antes del arreglo fallaba con ese error.",
       "files": [
         "audit/improvements.py",
