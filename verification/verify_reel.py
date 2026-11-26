@@ -1,9 +1,10 @@
 """Verifica un reel terminado antes de mostrarlo o subirlo a DOOM.
 
 Revisa: formato y peso, volumen, que ningún corte se coma el principio o el final de una palabra (con la lista
-de cortes <reel>.cuts.json, o <reel>.cortes.json en proyectos anteriores), que la última palabra suene completa, y
-arma una hoja de cuadros en <carpeta del reel>/review/ para revisar a ojo los textos (espacios entre palabras,
-textos cortados).
+de cortes <reel>.cuts.json, o <reel>.cortes.json en proyectos anteriores) y el ruido de la habitación del crudo, que la
+última palabra suene completa y, si el motor dejó <reel>.layout.json, que ningún texto se salga del cuadro, se encime
+con otro, caiga en una zona de Instagram o tape la cara. Arma una hoja de cuadros en <carpeta del reel>/review/ con un
+cuadro por cada cambio de texto y las zonas de Instagram en rojo, para revisar a ojo los espacios entre palabras.
 Sin lista de cortes da error, salvo que la lista diga «sin_cortes_verificables» con el motivo.
 
 Uso:
@@ -20,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from checks import ERROR, verify_reel  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
 
-VERIFICATION_STEPS = 5
+VERIFICATION_STEPS = 6
 EXIT_OK = 0
 EXIT_PROBLEMS = 1
 

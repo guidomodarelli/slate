@@ -1,0 +1,323 @@
+"""Chequeos de dónde quedan los textos y los gráficos de un reel, con lo que el motor guardó en <reel>.layout.json.
+
+El motor kinético escribe, por cada cuadro de salida, la caja de tinta de cada texto, de cada gráfico y de la cara
+(contrato «slate.reel_layout/1»):
+    {"schema": "slate.reel_layout/1", "size": [1080, 1920], "fps": 25, "frame_count": N,
+     "elements": [{"id": "text-0001", "kind": "text", "label": "PROFESIÓN", "boxes": [[cuadro, x0, y0, x1, y1], …]},
+                  {"id": "xp-bar", "kind": "graphic", "label": "barra de XP", "boxes": […]},
+                  {"id": "face", "kind": "face", "label": "cara", "boxes": […]}]}
+Los cuadros van desde 0; x1 e y1 son exclusivos y una caja se puede salir del cuadro (eso es lo que se controla).
+Dos claves opcionales por elemento: «behind_person» (true si el texto va detrás de la persona: no tapa la cara) y
+«scene» (el nombre de la escena gráfica a la que pertenece: sirve para ver escenas repetidas o muy cortas).
+
+Qué se controla (un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS):
+  · Bordes (error): un texto que se sale del cuadro queda cortado.
+  · Encimados (error): dos textos que se pisan.
+  · Instagram (aviso): un texto o un gráfico debajo de la barra de arriba, la columna de íconos o la descripción de
+    abajo, o pegado al borde (instagram_zones.py).
+  · Cara (aviso): un texto que tapa la cara.
+  · Escenas y huecos (aviso, reglas del estilo kinético): una escena gráfica que se ve menos de un segundo o que se
+    repite, y palabras de una misma línea separadas por huecos grandes.
+"""
+import json
+import math
+import os
+from collections import defaultdict
+from dataclasses import dataclass
+
+from instagram_zones import EDGE_MARGIN_PX, EDGE_ZONE_NAME, intrusions
+from results import ERROR, INFO, OK, WARNING, CheckResult
+from thresholds import (FACE_COVER_RATIO, LAYOUT_SCHEMA, LAYOUT_SUFFIX, MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS,
+                      MIN_LAYOUT_ISSUE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX, REPEATED_SCENE_GAP_SECONDS,
+                      SAME_LINE_OVERLAP_RATIO, TEXT_OVERLAP_RATIO, ZONE_TOLERANCE_PX)
+
+TEXT_KIND, GRAPHIC_KIND, FACE_KIND = "text", "graphic", "face"
+KINDS = (TEXT_KIND, GRAPHIC_KIND, FACE_KIND)
+BOX_FIELDS = 5
+MAX_LISTED_PROBLEMS = 6
+SIDE_NAMES = ("izquierdo", "de arriba", "derecho", "de abajo")
+
+
+@dataclass(frozen=True, eq=False)
+class Element:
+    """Un texto, un gráfico o la cara, con su caja de tinta por cuadro (se compara por identidad: sirve de clave)."""
+    id: str
+    kind: str
+    label: str
+    boxes: dict          # cuadro → (x0, y0, x1, y1)
+    behind_person: bool = False
+    scene: str = ""
+
+
+@dataclass(frozen=True)
+class Layout:
+    size: tuple
+    fps: float
+    frame_count: int
+    elements: tuple
+
+
+def layout_path_for(reel_path):
+    return os.path.splitext(reel_path)[0] + LAYOUT_SUFFIX
+
+
+def _is_integer(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _parse_element(index, item, name):
+    where = f"en «{name}», el elemento {index}"
+    if not isinstance(item, dict):
+        raise ValueError(f"{where} tiene que ser un objeto con «id», «kind», «label» y «boxes»")
+    for key in ("id", "label"):
+        if not isinstance(item.get(key), str):
+            raise ValueError(f"{where} no tiene «{key}» (un texto)")
+    if item.get("kind") not in KINDS:
+        raise ValueError(f"{where} («{item['id']}») tiene «kind» = {item.get('kind')!r}; tiene que ser {', '.join(KINDS)}")
+    boxes = {}
+    for entry in item.get("boxes") if isinstance(item.get("boxes"), list) else [None]:
+        if not (isinstance(entry, list) and len(entry) == BOX_FIELDS and all(_is_integer(value) for value in entry)
+                and entry[0] >= 0 and entry[1] < entry[3] and entry[2] < entry[4]):
+            raise ValueError(f"{where} («{item['id']}») tiene una caja que no es [cuadro, x0, y0, x1, y1] con enteros, "
+                             f"cuadro desde 0, x0 < x1 e y0 < y1: {str(entry)[:80]}")
+        boxes[entry[0]] = tuple(entry[1:])
+    scene = item.get("scene", "")
+    return Element(item["id"], item["kind"], item["label"], boxes, bool(item.get("behind_person", False)),
+                   scene if isinstance(scene, str) else "")
+
+
+def load_layout(path):
+    """Lee y revisa la forma de <reel>.layout.json. ValueError con lo que está mal."""
+    name = os.path.basename(path)
+    try:
+        with open(path, encoding="utf-8") as layout_file:
+            data = json.load(layout_file)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"«{name}» no es un JSON válido ({error.msg}, línea {error.lineno})") from error
+    if not isinstance(data, dict) or data.get("schema") != LAYOUT_SCHEMA:
+        raise ValueError(f"«{name}» tiene que decir \"schema\": \"{LAYOUT_SCHEMA}\"")
+    size, fps, frame_count = data.get("size"), data.get("fps"), data.get("frame_count")
+    if not (isinstance(size, list) and len(size) == 2 and all(_is_integer(value) and value > 0 for value in size)):
+        raise ValueError(f"en «{name}», «size» tiene que ser [ancho, alto] en píxeles")
+    if not (isinstance(fps, (int, float)) and not isinstance(fps, bool) and fps > 0):
+        raise ValueError(f"en «{name}», «fps» tiene que ser un número mayor que 0")
+    if not (_is_integer(frame_count) and frame_count >= 0):
+        raise ValueError(f"en «{name}», «frame_count» tiene que ser un entero")
+    if not isinstance(data.get("elements"), list):
+        raise ValueError(f"en «{name}», «elements» tiene que ser una lista")
+    elements = tuple(_parse_element(index, item, name) for index, item in enumerate(data["elements"]))
+    return Layout(tuple(size), float(fps), frame_count, elements)
+
+
+def _runs(frames):
+    """Cuadros consecutivos agrupados: [(primero, último), …]."""
+    runs = []
+    for frame in sorted(frames):
+        if runs and frame == runs[-1][1] + 1:
+            runs[-1][1] = frame
+        else:
+            runs.append([frame, frame])
+    return [tuple(run) for run in runs]
+
+
+def _long_runs(frames, fps):
+    minimum = max(1, math.ceil(MIN_LAYOUT_ISSUE_SECONDS * fps - 1e-9))
+    return [run for run in _runs(frames) if run[1] - run[0] + 1 >= minimum]
+
+
+def _span(run, fps):
+    return f"entre {run[0] / fps:.2f} y {(run[1] + 1) / fps:.2f} s"
+
+
+def _area(box):
+    return max(0, box[2] - box[0]) * max(0, box[3] - box[1])
+
+
+def _intersection(first, second):
+    return (max(first[0], second[0]), max(first[1], second[1]), min(first[2], second[2]), min(first[3], second[3]))
+
+
+def _overlap_ratio(first, second):
+    """La parte común de dos cajas, como fracción de la más chica."""
+    smaller = min(_area(first), _area(second))
+    return _area(_intersection(first, second)) / smaller if smaller else 0.0
+
+
+def _outside_frame(box, width, height):
+    """Cuántos píxeles se sale la caja del cuadro, por lado (izquierdo, arriba, derecho, abajo)."""
+    return (max(0, -box[0]), max(0, -box[1]), max(0, box[2] - width), max(0, box[3] - height))
+
+
+def _shrunk(box, pixels):
+    """La caja achicada en «pixels» por lado (una caja muy chica queda como está)."""
+    if box[2] - box[0] <= 2 * pixels or box[3] - box[1] <= 2 * pixels:
+        return box
+    return (box[0] + pixels, box[1] + pixels, box[2] - pixels, box[3] - pixels)
+
+
+def _quoted(element):
+    return f"«{element.label}»" if element.label else f"«{element.id}»"
+
+
+def _result(name, status, problems, ok_detail):
+    if not problems:
+        return CheckResult(name, OK, ok_detail)
+    shown = problems[:MAX_LISTED_PROBLEMS]
+    more = len(problems) - len(shown)
+    return CheckResult(name, status, "\n".join(shown + ([f"… y {more} más"] if more else [])))
+
+
+def check_out_of_frame(layout):
+    """Textos que se salen del cuadro: quedan cortados en el borde (error)."""
+    width, height = layout.size
+    problems = []
+    for element in layout.elements:
+        if element.kind != TEXT_KIND:
+            continue
+        sides = {}
+        for frame, box in element.boxes.items():
+            outside = _outside_frame(box, width, height)
+            if max(outside) > OUT_OF_FRAME_TOLERANCE_PX:
+                sides[frame] = outside
+        for run in _long_runs(sides, layout.fps):
+            worst = [max(sides[frame][side] for frame in range(run[0], run[1] + 1) if frame in sides) for side in range(4)]
+            side = max(range(4), key=lambda index: worst[index])
+            problems.append(f"{_quoted(element)} se sale {worst[side]} px del borde {SIDE_NAMES[side]} {_span(run, layout.fps)}: "
+                            f"queda cortado (achicalo o movelo hacia adentro)")
+    return _result("Bordes", ERROR, problems, "ningún texto se sale del cuadro")
+
+
+def _frames_by_kind(layout, kind):
+    by_frame = defaultdict(list)
+    for element in layout.elements:
+        if element.kind == kind:
+            for frame, box in element.boxes.items():
+                by_frame[frame].append((element, box))
+    return by_frame
+
+
+def check_overlapping_texts(layout):
+    """Dos textos que se pisan (error): la parte común es al menos TEXT_OVERLAP_RATIO de la caja más chica."""
+    pairs = defaultdict(dict)
+    for frame, items in _frames_by_kind(layout, TEXT_KIND).items():
+        for index, (first, first_box) in enumerate(items):
+            for second, second_box in items[index + 1:]:
+                if _overlap_ratio(first_box, second_box) >= TEXT_OVERLAP_RATIO:
+                    pairs[(first, second)][frame] = _overlap_ratio(first_box, second_box)
+    problems = []
+    for (first, second), frames in pairs.items():
+        for run in _long_runs(frames, layout.fps):
+            worst = max(frames[frame] for frame in range(run[0], run[1] + 1) if frame in frames)
+            problems.append(f"{_quoted(first)} y {_quoted(second)} se enciman ({worst * 100:.0f} % del más chico) "
+                            f"{_span(run, layout.fps)}")
+    return _result("Encimados", ERROR, problems, "ningún texto se encima con otro")
+
+
+def check_instagram_zones(layout):
+    """Textos y gráficos debajo de lo que dibuja Instagram o pegados al borde (aviso)."""
+    width, height = layout.size
+    problems = []
+    for element in layout.elements:
+        if element.kind == FACE_KIND:
+            continue
+        touched = defaultdict(set)
+        labels = {}
+        for frame, box in element.boxes.items():
+            for zone in intrusions(_shrunk(box, ZONE_TOLERANCE_PX), width, height):
+                touched[zone.name].add(frame)
+                labels[zone.name] = zone.label
+        for zone_name, frames in touched.items():
+            for run in _long_runs(frames, layout.fps):
+                where = (f"queda pegado al borde (deja menos de {EDGE_MARGIN_PX} px de aire)" if zone_name == EDGE_ZONE_NAME
+                         else f"cae debajo de {labels[zone_name]}")
+                problems.append(f"{_quoted(element)} {where} {_span(run, layout.fps)}")
+    return _result("Instagram", WARNING, problems, "textos y gráficos adentro de la zona segura de Instagram")
+
+
+def check_face_cover(layout):
+    """Textos que tapan la cara (aviso): cubren al menos FACE_COVER_RATIO de la caja de la cara."""
+    faces = {frame: box for element in layout.elements if element.kind == FACE_KIND for frame, box in element.boxes.items()}
+    if not faces:
+        return CheckResult("Cara", INFO, "el layout no trae la cara: no se controló si un texto la tapa")
+    problems = []
+    for element in layout.elements:
+        if element.kind == TEXT_KIND and not element.behind_person:
+            covered = {frame: _area(_intersection(box, faces[frame])) / _area(faces[frame])
+                       for frame, box in element.boxes.items() if frame in faces and _area(faces[frame])}
+            covering = {frame: ratio for frame, ratio in covered.items() if ratio >= FACE_COVER_RATIO}
+            for run in _long_runs(covering, layout.fps):
+                worst = max(covering[frame] for frame in range(run[0], run[1] + 1) if frame in covering)
+                problems.append(f"{_quoted(element)} tapa el {worst * 100:.0f} % de la cara {_span(run, layout.fps)}")
+    return _result("Cara", WARNING, problems, "ningún texto tapa la cara")
+
+
+def check_graphic_scenes(layout):
+    """Reglas del estilo kinético (aviso): una escena gráfica dura al menos MIN_GRAPHIC_SECONDS y no se repite."""
+    frames_by_scene = defaultdict(set)
+    for element in layout.elements:
+        if element.kind == GRAPHIC_KIND and element.scene:
+            frames_by_scene[element.scene] |= set(element.boxes)
+    if not frames_by_scene:
+        return CheckResult("Escenas", INFO, "el layout no nombra escenas gráficas: no se controló si se repiten o duran poco")
+    problems = []
+    gap_frames = REPEATED_SCENE_GAP_SECONDS * layout.fps
+    for scene, frames in sorted(frames_by_scene.items()):
+        appearances = []
+        for run in _runs(frames):
+            if appearances and run[0] - appearances[-1][1] - 1 < gap_frames:
+                appearances[-1] = (appearances[-1][0], run[1])
+            else:
+                appearances.append(run)
+        for first, second in zip(appearances, appearances[1:]):
+            gap_seconds = (second[0] - first[1] - 1) / layout.fps
+            if gap_seconds >= REPEATED_SCENE_GAP_SECONDS:
+                problems.append(f"la escena «{scene}» se repite: a los {first[0] / layout.fps:.2f} s y otra vez a los "
+                                f"{second[0] / layout.fps:.2f} s (la segunda vez tiene que ser otra cosa)")
+        for appearance in appearances:
+            seconds = (appearance[1] - appearance[0] + 1) / layout.fps
+            if MIN_GRAPHIC_SECONDS > seconds:
+                problems.append(f"la escena «{scene}» se ve {seconds:.2f} s a los {appearance[0] / layout.fps:.2f} s: con "
+                                f"menos de {MIN_GRAPHIC_SECONDS:.0f} s no se llega a entender")
+    return _result("Escenas", WARNING, problems, f"{len(frames_by_scene)} escena(s) gráfica(s), sin repetir y de al menos "
+                                                 f"{MIN_GRAPHIC_SECONDS:.0f} s")
+
+
+def check_word_gaps(layout):
+    """Palabras de una misma línea separadas por un hueco más grande que MAX_WORD_GAP_HEIGHTS veces su alto (aviso)."""
+    gaps = defaultdict(dict)
+    for frame, items in _frames_by_kind(layout, TEXT_KIND).items():
+        for index, (first, first_box) in enumerate(items):
+            for second, second_box in items[index + 1:]:
+                shared_height = min(first_box[3], second_box[3]) - max(first_box[1], second_box[1])
+                smaller_height = min(first_box[3] - first_box[1], second_box[3] - second_box[1])
+                if shared_height < SAME_LINE_OVERLAP_RATIO * smaller_height:
+                    continue
+                gap = max(first_box[0], second_box[0]) - min(first_box[2], second_box[2])
+                if gap > MAX_WORD_GAP_HEIGHTS * smaller_height:
+                    gaps[(first, second)][frame] = gap
+    problems = []
+    for (first, second), frames in gaps.items():
+        for run in _long_runs(frames, layout.fps):
+            widest = max(frames[frame] for frame in range(run[0], run[1] + 1) if frame in frames)
+            problems.append(f"entre {_quoted(first)} y {_quoted(second)} hay un hueco de {widest} px {_span(run, layout.fps)}: "
+                            f"las palabras van con el espacio normal (si la línea tiene que llenar el ancho, se agranda la letra)")
+    return _result("Huecos", WARNING, problems, "las palabras de cada línea van con el espacio normal")
+
+
+def check_layout(reel_path, layout_path=None, reel_size=None):
+    """Todos los chequeos del layout. Sin layout, una sola línea informativa con lo que no se controló."""
+    path = layout_path or layout_path_for(reel_path)
+    if not os.path.exists(path):
+        return [CheckResult("Layout", INFO, f"sin «{os.path.basename(path)}»: no se controlaron bordes, textos encimados, "
+                                             f"zonas de Instagram ni la cara (el motor kinético lo escribe; con otros "
+                                             f"estilos, revisalos en la hoja de cuadros)")]
+    try:
+        layout = load_layout(path)
+    except ValueError as error:
+        return [CheckResult("Layout", ERROR, f"no pude leer el layout: {error}")]
+    results = []
+    if reel_size and tuple(reel_size) != layout.size:
+        results.append(CheckResult("Layout", WARNING, f"el layout es de {layout.size[0]}×{layout.size[1]} y el reel de "
+                                                       f"{reel_size[0]}×{reel_size[1]}: quizás es de otra versión"))
+    return results + [check_out_of_frame(layout), check_overlapping_texts(layout), check_instagram_zones(layout),
+                      check_face_cover(layout), check_graphic_scenes(layout), check_word_gaps(layout)]
