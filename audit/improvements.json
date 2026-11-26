@@ -567,7 +567,7 @@
       "evidence": "El instalador, los «Abrir DOOM en …», EMPEZÁ ACÁ.txt y QUÉ SE INSTALA.txt son del kit: el actualizador los reemplaza en cada versión (instalar.py, «ARCHIVOS_DE_LA_CARPETA» y la carpeta instalador/), así que versionarlos llenaría git de cambios ajenos. Lo que sí importa es qué versión del kit usa slate: el hook copia la gramática de doom.py subir, la transcripción usa ff.py y el modelo, el registro de reglas depende de cómo el instalador conserva «Mis reglas». Hoy el kit está en 2.7.4 (actualizar.py revisar).",
       "date": "2026-11-26",
       "commit": "de8459f",
-      "verified_by": "kit-check/tests/test_check_kit.py 10/10: un kit falso con otra versión, otro doom.py y otro sherpa-onnx sale con 1 y dice qué revisar de cada uno; --anotar lo deja como probado y conserva qué revisar; sin kit no frena. Contra el kit real: 2.7.4, los 9 archivos y paquetes iguales y las 13 skills iguales a su copia del instalador.",
+      "verified_by": "kit-check/tests/test_check_kit.py 11/11: un kit falso con otra versión, otro doom.py y otro sherpa-onnx sale con 1 y dice qué revisar de cada uno; --anotar lo deja como probado y conserva qué revisar; sin kit no frena. Contra el kit real: 2.7.4, los 9 archivos y paquetes iguales y las 13 skills iguales a su copia del instalador. Sin --carpeta compara contra la carpeta que el kit anotó en ~/editar-con-ia/.instalado («kit=…»), así que también anda desde un worktree o un clon, que no tienen instalador/.",
       "files": [
         "kit-check/check_kit.py",
         "kit-check/kit_state.py",

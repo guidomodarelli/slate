@@ -38,11 +38,9 @@ export PYTHONIOENCODING=utf-8 NO_COLOR=1
 failed=0
 "$python_bin" "$snapshot/audit/improvements.py" --check || failed=1
 "$python_bin" "$snapshot/skill-rules/link_skill_rules.py" --check || failed=1
-# El kit no depende de lo que se commitea: se compara contra la carpeta principal del repo, que es la que tiene
-# instalador/ (en un worktree, --git-common-dir apunta al .git de esa carpeta).
-common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || common_dir="$root/.git"
-main_folder=$(dirname "$common_dir")
-if ! "$python_bin" kit-check/check_kit.py --check --carpeta "$main_folder" >/dev/null 2>&1; then
+# El kit no depende de lo que se commitea. check_kit.py compara contra la carpeta donde se instaló el kit (la que
+# tiene instalador/), así que también anda desde un worktree.
+if ! "$python_bin" kit-check/check_kit.py --check >/dev/null 2>&1; then
   echo "⚠ pre-commit: el kit de Emi cambió desde que se probó slate: corré python kit-check/check_kit.py" >&2
 fi
 

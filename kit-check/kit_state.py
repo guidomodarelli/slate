@@ -14,6 +14,7 @@ from dataclasses import dataclass
 KIT_HOME = os.path.join(os.path.expanduser("~"), "editar-con-ia")
 INSTALLED_MARKER = ".instalado"                 # lo escribe el instalador del kit: «version=2.7.4 (2026-11-23)»
 VERSION_KEY = "version"
+WORK_FOLDER_KEY = "kit"                         # «kit=C:\Users\…\Editar con IA»: la carpeta de trabajo
 KIT_HOME_PREFIX = "~/editar-con-ia/"            # en tested_kit.json, las rutas del kit empiezan así
 SITE_PACKAGES_PATTERNS = ("python/Lib/site-packages", "python/lib/python*/site-packages")   # Windows / Mac y Linux
 DIST_INFO_PATTERN = re.compile(r"^(?P<name>.+?)-(?P<version>[^-]+)\.dist-info$")
@@ -38,6 +39,21 @@ def installed_version(kit_home=KIT_HOME):
             key, _, value = line.strip().partition("=")
             if key == VERSION_KEY and value:
                 return value.split(" ")[0]
+    return None
+
+
+def installed_work_folder(kit_home=KIT_HOME):
+    """La carpeta de trabajo donde se instaló el kit (la que tiene instalador/), según .instalado; None si no está.
+
+    Sirve para correr el chequeo desde un worktree o un clon, que no tienen instalador/ (git lo ignora)."""
+    path = os.path.join(kit_home, INSTALLED_MARKER)
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as marker:
+        for line in marker:
+            key, _, value = line.strip().partition("=")
+            if key == WORK_FOLDER_KEY and value and os.path.isdir(value):
+                return value
     return None
 
 

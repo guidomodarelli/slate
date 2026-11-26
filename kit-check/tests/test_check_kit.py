@@ -213,6 +213,19 @@ def test_a_changed_file_or_package_says_what_to_review_and_anotar_records_the_ne
     assert saved["files"]["~/editar-con-ia/herramientas/doom.py"]["review"] == "la gramática de doom.py subir"
 
 
+def test_without_carpeta_it_uses_the_work_folder_the_kit_wrote_in_its_marker():
+    # Desde un worktree o un clon no hay instalador/: vale la carpeta que anotó el kit al instalarse («kit=…»).
+    with tempfile.TemporaryDirectory() as root:
+        work, installed = _work_folder(root, {"feedback-doom": (SENTENCE_SKILL, skill_copies.adapt(SENTENCE_SKILL) + "x\n")})
+        kit_home = _fake_kit(root)
+        with open(os.path.join(kit_home, kit_state.INSTALLED_MARKER), "a", encoding="utf-8") as marker:
+            marker.write(f"kit={work}\n")
+        tested = _tested_file(root, kit_home)
+        result = _run("--check", "--kit", kit_home, "--skills", installed, "--probado", tested)
+    assert kit_state.installed_work_folder(kit_home) is None, "la carpeta temporal ya no existe"
+    assert result.returncode == 1 and "feedback-doom" in result.stdout and "instalador/skills" not in result.stdout, result.stdout
+
+
 def test_without_the_kit_there_is_nothing_to_compare_and_usage_errors_exit_2():
     with tempfile.TemporaryDirectory() as root:
         empty_kit = os.path.join(root, "sin-kit")

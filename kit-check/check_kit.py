@@ -112,8 +112,9 @@ def build_parser():
     parser.add_argument("--json", action="store_true", help="un solo documento JSON por la salida, sin decoración")
     parser.add_argument("--kit", default=kit_state.KIT_HOME, metavar="CARPETA",
                         help="dónde está instalado el kit (por defecto ~/editar-con-ia)")
-    parser.add_argument("--carpeta", default=REPO_FOLDER, metavar="CARPETA",
-                        help="la carpeta de trabajo, con instalador/ (por defecto la de este repo)")
+    parser.add_argument("--carpeta", default=None, metavar="CARPETA",
+                        help="la carpeta de trabajo, con instalador/ (por defecto la que anotó el kit al instalarse "
+                             "en .instalado; si no, la de este repo)")
     parser.add_argument("--skills", default=DEFAULT_SKILLS_FOLDER, metavar="CARPETA",
                         help="las skills instaladas (por defecto ~/.claude/skills)")
     parser.add_argument("--probado", default=TESTED_KIT_FILE, metavar="ARCHIVO",
@@ -159,6 +160,8 @@ def main(arguments=None):
     use_utf8_output()
     try:
         options = build_parser().parse_args(arguments)
+        # Desde un worktree o un clon no está instalador/ (git lo ignora): vale la carpeta donde se instaló el kit
+        options.carpeta = options.carpeta or kit_state.installed_work_folder(options.kit) or REPO_FOLDER
         for label, folder in (("--kit", options.kit), ("--carpeta", options.carpeta)):
             if not os.path.isdir(folder):
                 raise UsageError(f"{label} «{folder}» no es una carpeta")
