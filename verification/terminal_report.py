@@ -5,9 +5,9 @@ import sys
 import threading
 import time
 
-SYMBOLS = {"ok": "✔", "aviso": "⚠", "error": "✘"}
-COLORS = {"ok": "\033[32m", "aviso": "\033[33m", "error": "\033[31m", "title": "\033[1;36m", "dim": "\033[2m",
-          "bold": "\033[1m"}
+SYMBOLS = {"ok": "✔", "aviso": "⚠", "error": "✘", "info": "·"}
+COLORS = {"ok": "\033[32m", "aviso": "\033[33m", "error": "\033[31m", "info": "\033[2m", "title": "\033[1;36m",
+          "dim": "\033[2m", "bold": "\033[1m"}
 RESET = "\033[0m"
 HIDE_CURSOR = "\033[?25l"
 SHOW_CURSOR = "\033[?25h"

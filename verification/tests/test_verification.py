@@ -15,13 +15,17 @@ import numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from voice_analysis import analyze, mean_db, room_margin_db  # noqa: E402
-from checks import (ERROR, OK, WARNING, Word, check_format, check_loudness, check_room_tone,  # noqa: E402
-                    find_cut_problems, find_ending_problems, verify_reel)
+from PIL import Image  # noqa: E402
+
+from checks import (ERROR, INFO, OK, WARNING, Word, check_format, check_loudness, check_room_tone,  # noqa: E402
+                    find_cut_problems, find_ending_problems, sibilant_probe_window, verify_reel)
+from contact_sheet import choose_frames, make_contact_sheet  # noqa: E402
+from layout_checks import check_layout, load_layout  # noqa: E402
 from instagram_zones import EDGE_MARGIN_PX, EDGE_ZONE_NAME, FRAME_SIZE, ZONES, intrusions, safe_area  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
-from thresholds import (ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUTS_MANIFEST_SUFFIX, FFMPEG,  # noqa: E402
-                        LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_UNVERIFIABLE_KEY, REVIEW_FOLDER, WORDS_SUFFIX)
+from thresholds import (ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUT_SIBILANT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX,  # noqa: E402
+                        FFMPEG, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_UNVERIFIABLE_KEY, REVIEW_FOLDER, WORDS_SUFFIX)
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ del resumen rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -171,6 +175,13 @@ def test_a_strong_final_s_is_caught_by_its_own_band_even_without_voice():
     assert voice < 9 and 20 < sibilant < 40, (voice, sibilant)
     problems = find_cut_problems(analysis, [Word("profesión", 1.0, 1.52)], [[0.5, 1.60]])
     assert len(problems) == 1 and "profesión" in problems[0], problems
+
+
+def test_a_cut_just_after_an_s_that_already_faded_is_fine():
+    # Como «técnicos.» cortado 50 ms después del fin de la transcripción precisa: la «s» se apagó 30 ms antes del corte.
+    analysis = _audio(4.0, [(1.0, 1.5, "voice"), (1.5, 1.62, "s", 0.04)])
+    assert find_cut_problems(analysis, [Word("técnicos", 1.0, 1.62)], [[0.5, 1.65]]) == []
+    assert len(find_cut_problems(analysis, [Word("técnicos", 1.0, 1.62)], [[0.5, 1.60]])) == 1   # adentro de la «s», sí
 
 
 def test_a_final_s_in_a_noisy_room_is_caught_although_the_total_volume_barely_rises():
@@ -476,6 +487,189 @@ def test_zones_scale_with_the_frame_size():
     assert all(abs(half_value * 2 - full_value) <= 1 for half_value, full_value in zip(half, full)), (half, full)
     assert intrusions((10, 10, 20, 20), 540, 960)[0].name == "top_bar"
     assert intrusions(half, 540, 960) == []
+
+
+LAYOUT_FPS = 25
+
+
+def _element(identifier, kind, label, boxes, **extra):
+    """Un elemento del layout: boxes = {cuadro: (x0, y0, x1, y1)} o una lista de (cuadros, caja)."""
+    if not isinstance(boxes, dict):
+        boxes = {frame: box for frames, box in boxes for frame in frames}
+    return {"id": identifier, "kind": kind, "label": label,
+            "boxes": [[frame, *box] for frame, box in sorted(boxes.items())], **extra}
+
+
+def _write_layout(folder, elements, frame_count=100, name="reel"):
+    path = os.path.join(folder, name + ".layout.json")
+    _write_json(path, {"schema": "slate.reel_layout/1", "size": [1080, 1920], "fps": LAYOUT_FPS,
+                       "frame_count": frame_count, "elements": elements})
+    return os.path.join(folder, name + ".mp4")
+
+
+def _layout_results(folder, elements, frame_count=100):
+    reel = _write_layout(folder, elements, frame_count)
+    return {result.name: result for result in check_layout(reel)}
+
+
+def _seconds(start, end):
+    return range(round(start * LAYOUT_FPS), round(end * LAYOUT_FPS))
+
+
+def test_a_reel_without_layout_says_what_was_not_checked():
+    with tempfile.TemporaryDirectory() as folder:
+        results = check_layout(os.path.join(folder, "reel.mp4"))
+    assert [(result.name, result.status) for result in results] == [("Layout", INFO)], results
+    assert "no se controlaron" in results[0].detail
+
+
+def test_layout_flags_a_text_cut_at_the_edge_but_not_one_flying_in():
+    flying_in = {frame: (1080 - 60 * step, 600, 1400 - 60 * step, 700) for step, frame in enumerate(_seconds(0.0, 0.16))}
+    flying_in.update({frame: (700, 600, 1000, 700) for frame in _seconds(0.16, 2.0)})
+    with tempfile.TemporaryDirectory() as folder:
+        fine = _layout_results(folder, [_element("text-1", "text", "ENTRA", flying_in)])
+        cut = _layout_results(folder, [_element("text-1", "text", "PROFESIÓN", [(_seconds(1.0, 1.5), (600, 600, 1120, 700))])])
+    assert fine["Bordes"].status == OK, fine["Bordes"]
+    assert cut["Bordes"].status == ERROR and "PROFESIÓN" in cut["Bordes"].detail and "40 px" in cut["Bordes"].detail, cut["Bordes"]
+
+
+def test_layout_flags_overlapping_texts_but_not_well_stacked_lines():
+    # Dos líneas bien apiladas del motor comparten hasta el 36 % de sus cajas de tinta sin tocarse (thresholds.py).
+    stacked = [_element("text-1", "text", "tu trabajo", [(_seconds(0, 2), (200, 600, 800, 720))]),
+               _element("text-2", "text", "PROFESIÓN", [(_seconds(0, 2), (200, 680, 800, 800))])]
+    piled = [_element("text-1", "text", "TU", [(_seconds(0, 2), (200, 600, 800, 720))]),
+             _element("text-2", "text", "TRABAJO", [(_seconds(0, 2), (200, 640, 800, 760))])]
+    with tempfile.TemporaryDirectory() as folder:
+        fine = _layout_results(folder, stacked)["Encimados"]
+        broken = _layout_results(folder, piled)["Encimados"]
+    assert fine.status == OK, fine
+    assert broken.status == ERROR and "TU" in broken.detail and "TRABAJO" in broken.detail, broken
+
+
+def test_layout_warns_about_instagram_zones_and_the_edge_air():
+    with tempfile.TemporaryDirectory() as folder:
+        inside = _layout_results(folder, [_element("text-1", "text", "HOLA", [(_seconds(0, 2), (200, 800, 800, 900))])])
+        xp_bar = _layout_results(folder, [_element("xp", "graphic", "barra de XP", [(_seconds(0, 2), (300, 90, 780, 210))])])
+        buttons = _layout_results(folder, [_element("text-1", "text", "CHAU", [(_seconds(0, 2), (900, 1100, 1000, 1200))])])
+        caption = _layout_results(folder, [_element("text-1", "text", "SEGUIME", [(_seconds(0, 2), (200, 1450, 800, 1600))])])
+        edge = _layout_results(folder, [_element("text-1", "text", "PEGADO", [(_seconds(0, 2), (20, 800, 600, 900))])])
+    assert inside["Instagram"].status == OK, inside["Instagram"]
+    assert xp_bar["Instagram"].status == WARNING and "barra de arriba" in xp_bar["Instagram"].detail, xp_bar["Instagram"]
+    assert buttons["Instagram"].status == WARNING and "íconos" in buttons["Instagram"].detail, buttons["Instagram"]
+    assert caption["Instagram"].status == WARNING and "descripción" in caption["Instagram"].detail, caption["Instagram"]
+    assert edge["Instagram"].status == WARNING and "borde" in edge["Instagram"].detail, edge["Instagram"]
+
+
+def test_layout_warns_when_a_text_covers_the_face_unless_it_goes_behind_the_person():
+    face = _element("face", "face", "cara", [(_seconds(0, 2), (300, 500, 780, 1000))])
+    over = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (250, 600, 830, 800))])
+    behind = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (250, 600, 830, 800))], behind_person=True)
+    with tempfile.TemporaryDirectory() as folder:
+        covering = _layout_results(folder, [face, over])["Cara"]
+        hidden = _layout_results(folder, [face, behind])["Cara"]
+        without_face = _layout_results(folder, [over])["Cara"]
+    assert covering.status == WARNING and "HOLA" in covering.detail, covering
+    assert hidden.status == OK and without_face.status == INFO, (hidden, without_face)
+
+
+def test_layout_warns_about_repeated_or_too_short_graphic_scenes():
+    # Reglas del estilo kinético: una escena no se repite y se ve al menos un segundo (el «level up» dura más de 1 s).
+    scenes = [_element("map-1", "graphic", "mapa", [(_seconds(0, 1.5), (300, 600, 780, 1000))], scene="mapa"),
+              _element("map-2", "graphic", "mapa", [(_seconds(5, 6.5), (300, 600, 780, 1000))], scene="mapa"),
+              _element("clock", "graphic", "cronómetro", [(_seconds(2, 2.6), (700, 400, 900, 600))], scene="reloj"),
+              _element("level", "graphic", "level up", [(_seconds(3, 4.4), (300, 300, 780, 500))], scene="level up")]
+    with tempfile.TemporaryDirectory() as folder:
+        result = _layout_results(folder, scenes, frame_count=200)["Escenas"]
+        unnamed = _layout_results(folder, [_element("x", "graphic", "x", [(_seconds(0, 1), (300, 600, 780, 1000))])])["Escenas"]
+    assert result.status == WARNING, result
+    assert "«mapa» se repite" in result.detail and "«reloj» se ve 0.60 s" in result.detail, result.detail
+    assert "level up" not in result.detail and unnamed.status == INFO, (result.detail, unnamed)
+
+
+def test_a_scene_that_flashes_twice_close_together_counts_only_the_frames_it_is_seen():
+    # Cuadros 0–4 y 40–44 a 25 fps: se juntan en una aparición, pero se ve 0,40 s, no los 1,8 s de punta a punta.
+    flashes = [_element("clock", "graphic", "cronómetro", [(range(0, 5), (700, 400, 900, 600)),
+                                                            (range(40, 45), (700, 400, 900, 600))], scene="reloj")]
+    with tempfile.TemporaryDirectory() as folder:
+        result = _layout_results(folder, flashes, frame_count=100)["Escenas"]
+    assert result.status == WARNING and "«reloj» se ve 0.40 s" in result.detail, result
+
+
+def test_layout_warns_about_big_gaps_between_words_of_a_line():
+    # La v4: «usá la IA para» repartida a lo ancho. El espacio normal es ≈ 0,3 em; la caja de tinta mide ≈ 0,7 em.
+    spread = [_element("w1", "text", "usá", [(_seconds(0, 1), (100, 800, 260, 880))]),
+              _element("w2", "text", "la", [(_seconds(0, 1), (480, 800, 560, 880))])]
+    normal = [_element("w1", "text", "usá", [(_seconds(0, 1), (100, 800, 260, 880))]),
+              _element("w2", "text", "la", [(_seconds(0, 1), (290, 800, 370, 880))])]
+    with tempfile.TemporaryDirectory() as folder:
+        wide = _layout_results(folder, spread)["Huecos"]
+        fine = _layout_results(folder, normal)["Huecos"]
+    assert wide.status == WARNING and "220 px" in wide.detail and fine.status == OK, (wide, fine)
+
+
+def test_word_gaps_are_measured_only_between_neighbouring_words():
+    # Cuatro palabras de 100×80 px con 30 px entre cada una: ningún hueco real pasa el límite, aunque la primera y la
+    # cuarta estén a 290 px.
+    line = [_element(f"w{index}", "text", f"palabra{index}",
+                     [(_seconds(0, 1), (100 + 130 * index, 800, 200 + 130 * index, 880))]) for index in range(4)]
+    with tempfile.TemporaryDirectory() as folder:
+        result = _layout_results(folder, line)["Huecos"]
+    assert result.status == OK, result
+
+
+def test_a_broken_layout_is_an_error_that_says_what_is_wrong():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _write_layout(folder, [{"id": "t", "kind": "texto", "label": "x", "boxes": []}])
+        results = check_layout(reel)
+    assert [(result.name, result.status) for result in results] == [("Layout", ERROR)] and "kind" in results[0].detail
+
+
+def test_the_contact_sheet_has_a_frame_per_text_change_and_marks_the_instagram_zones():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)          # 2 s a 25 cuadros: 50 cuadros
+        _write_layout(folder, [_element("a", "text", "UNO", [(range(0, 20), (200, 800, 800, 900))]),
+                               _element("b", "text", "DOS", [(range(20, 35), (200, 800, 800, 900))]),
+                               _element("c", "text", "TRES", [(range(35, 50), (200, 800, 800, 900))])], frame_count=50)
+        layout = load_layout(os.path.join(folder, "reel.layout.json"))
+        sheet = make_contact_sheet(reel, LAYOUT_FPS, 50, (1080, 1920), layout=layout)
+        image = Image.open(sheet.pages[0]).convert("RGB")
+        top_band, middle = image.getpixel((90, 20)), image.getpixel((90, 160))
+        words = [Word("hola", 0.2, 0.7), Word("qué", 0.8, 1.3), Word("tal", 1.4, 1.9)]
+        by_words = make_contact_sheet(reel, LAYOUT_FPS, 50, (1080, 1920), words=words)
+    assert sheet.frames == (9, 27, 42), sheet.frames
+    assert image.size == (6 * 180, 320) and len(sheet.pages) == 1
+    assert top_band[0] > top_band[1] + 30 and abs(middle[0] - middle[1]) < 15, (top_band, middle)   # zona de Instagram en rojo
+    assert by_words.frames == (2, 12, 27, 42), by_words.frames
+
+
+def test_the_contact_sheet_shows_every_time_an_element_appears():
+    # Un gráfico que se ve en los cuadros 0–24 y otra vez en 75–99: la hoja tiene que mostrar las dos veces.
+    elements = [_element("g", "graphic", "barra de XP", [(range(0, 25), (300, 600, 780, 700)),
+                                                         (range(75, 100), (300, 600, 780, 700))])]
+    with tempfile.TemporaryDirectory() as folder:
+        _write_layout(folder, elements, frame_count=100)
+        layout = load_layout(os.path.join(folder, "reel.layout.json"))
+    frames = choose_frames(LAYOUT_FPS, 100, layout=layout)
+    assert any(frame < 25 for frame in frames) and any(frame >= 75 for frame in frames), frames
+
+
+def test_the_contact_sheet_draws_a_text_box_narrower_than_a_tile_pixel():
+    # Codex en el PR 3: (600, 800, 601, 900) achicado a 180×320 quedaba con el borde derecho antes que el izquierdo y
+    # Pillow cortaba toda la verificación.
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_layout(folder, [_element("i", "text", "i", [(range(0, 50), (600, 800, 601, 900))]),
+                               _element("raya", "text", "-", [(range(0, 50), (200, 1000, 800, 1001))])], frame_count=50)
+        layout = load_layout(os.path.join(folder, "reel.layout.json"))
+        sheet = make_contact_sheet(reel, LAYOUT_FPS, 50, (1080, 1920), layout=layout)
+        drawn = os.path.exists(sheet.pages[0])
+    assert drawn and sheet.frames, sheet
+
+
+def test_the_sibilant_is_measured_right_next_to_the_cut_on_both_sides():
+    # La calibración (audit/benchmarks/verifier_margins.py) usa la misma ventana que el detector.
+    assert sibilant_probe_window(10.0, 10.0) == (10.0 - CUT_SIBILANT_PROBE_SECONDS, 10.0)       # salida
+    assert sibilant_probe_window(10.0, 10.04) == (10.0, 10.0 + CUT_SIBILANT_PROBE_SECONDS)      # entrada
 
 
 def test_plain_report_has_no_color_codes():

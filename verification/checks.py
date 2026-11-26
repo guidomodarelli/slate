@@ -1,27 +1,28 @@
-"""Chequeos de un reel terminado: formato, peso, volumen, que ningún corte se coma una palabra, que la última
-palabra suene completa, y una hoja de cuadros para revisar a ojo los textos (espacios entre palabras, cortes)."""
+"""Chequeos de un reel terminado: formato, peso, volumen, que ningún corte se coma una palabra, el ruido de la
+habitación del crudo, que la última palabra suene completa, dónde quedan los textos (con el layout del motor: bordes,
+encimados, zonas de Instagram, la cara) y una hoja de cuadros para revisar a ojo (un cuadro por cada cambio de texto)."""
 import json
 import os
 import re
 import subprocess
 from dataclasses import dataclass
 
+from contact_sheet import make_contact_sheet
+from layout_checks import check_layout, layout_path_for, load_layout
+from results import ERROR, INFO, OK, WARNING, CheckResult  # noqa: F401  (los usan el hook y las pruebas)
+from thresholds import (CUT_PROBE_SECONDS, CUT_SIBILANT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX, ENDING_PROBE_SECONDS,
+                        EXPECTED_SIZE, FFMPEG, FFPROBE, LEGACY_CUTS_MANIFEST_SUFFIX, LOUDNESS_TOLERANCE_LU,
+                        MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY,
+                        MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS, MIN_LEAD_BEFORE_WORD_SECONDS,
+                        MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, SIBILANT_EXCESS_DB, SILENCE_MARGIN_DB,
+                        TARGET_LOUDNESS_LUFS, VOICE_EXCESS_DB, WARN_FILE_MEGABYTES, WORD_DECAY_DB,
+                        WORD_EDGE_TOLERANCE_SECONDS, WORDS_SUFFIX)
 from voice_analysis import AFTER_THE_WORD, BEFORE_THE_WORD, analyze, is_breath, load_mono, mean_db, room_margin_db
-from thresholds import (CONTACT_SHEET_COLUMNS, CONTACT_SHEET_ROWS, CONTACT_SHEET_SUFFIX, CONTACT_SHEET_TILE,
-                      CUT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX, ENDING_PROBE_SECONDS, EXPECTED_SIZE, FFMPEG, FFPROBE,
-                      LEGACY_CUTS_MANIFEST_SUFFIX, LOUDNESS_TOLERANCE_LU, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
-                      MANIFEST_UNVERIFIABLE_KEY, MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS,
-                      MIN_LEAD_BEFORE_WORD_SECONDS, MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, REVIEW_FOLDER,
-                      SIBILANT_EXCESS_DB,
-                      SILENCE_MARGIN_DB, TARGET_LOUDNESS_LUFS, VOICE_EXCESS_DB, WARN_FILE_MEGABYTES, WORD_DECAY_DB,
-                      WORD_EDGE_TOLERANCE_SECONDS, WORDS_SUFFIX)
 
-OK = "ok"
-WARNING = "aviso"
-ERROR = "error"
 LOUDNESS_PATTERN = re.compile(r"I:\s+(-?\d+(?:\.\d+)?) LUFS")
 BYTES_PER_MEGABYTE = 1024 * 1024
 PREVIEW_CHARACTERS = 80
+DEFAULT_SHEET_FPS = 25.0     # si ffprobe no dice los cuadros por segundo (los reels del kit van a 25)
 CUTS_MANIFEST_HELP = (
     f"Cómo arreglarlo: copiá la lista de cortes del video cortado (<corte>{CUTS_MANIFEST_SUFFIX}) al lado del reel, con el "
     f"nombre del reel (<reel>{CUTS_MANIFEST_SUFFIX}). Forma: {{\"{MANIFEST_SOURCE_KEY}\": \"<crudo, relativo a la lista>\", "
@@ -29,13 +30,6 @@ CUTS_MANIFEST_HELP = (
     f"segundos del crudo. Si el reel no tiene cortes, un solo tramo [0, duración del crudo]. Si se armó con piezas de "
     f"varios videos y no se puede, {{\"{MANIFEST_UNVERIFIABLE_KEY}\": \"<por qué>\"}}. En proyectos anteriores la lista "
     f"se llamaba <reel>{LEGACY_CUTS_MANIFEST_SUFFIX} y se sigue aceptando.")
-
-
-@dataclass
-class CheckResult:
-    name: str
-    status: str
-    detail: str
 
 
 @dataclass(frozen=True)
@@ -60,6 +54,15 @@ def load_words(path):
     return words
 
 
+def _frame_rate(text):
+    """«25/1» → 25.0 (None si ffprobe no la dio)."""
+    try:
+        numerator, denominator = (float(part) for part in str(text).split("/"))
+        return numerator / denominator if denominator else None
+    except ValueError:
+        return None
+
+
 def probe_video(path):
     result = subprocess.run([FFPROBE, "-v", "error", "-show_entries",
                              "stream=codec_type,width,height,r_frame_rate:format=duration,size", "-of", "json", path],
@@ -68,7 +71,7 @@ def probe_video(path):
         raise RuntimeError(f"checks.probe_video: ffprobe no pudo leer «{path}»: {result.stderr.strip()[:300]}")
     data = json.loads(result.stdout)
     video = next((stream for stream in data.get("streams", []) if stream.get("codec_type") == "video"), {})
-    return {"width": video.get("width"), "height": video.get("height"),
+    return {"width": video.get("width"), "height": video.get("height"), "fps": _frame_rate(video.get("r_frame_rate")),
             "has_audio": any(stream.get("codec_type") == "audio" for stream in data.get("streams", [])),
             "duration": float(data.get("format", {}).get("duration", 0)),
             "size_bytes": int(data.get("format", {}).get("size", 0))}
@@ -117,17 +120,19 @@ def check_loudness(loudness_lufs):
     return CheckResult("Volumen", WARNING, f"{detail}: para reels conviene {TARGET_LOUDNESS_LUFS:.0f} LUFS (normalizar con loudnorm)")
 
 
-def _voice_is_on(analysis, start, end, word=None, at_cut=False, breath_side=None):
+def _voice_is_on(analysis, start, end, word=None, cut=None, breath_side=None):
     """¿Se sigue escuchando la voz en ese tramo?
 
     Tiene que sonar a voz: energía en la banda de la voz o en la de las «s». Un golpe grave o el zumbido no cuentan.
     La banda de la voz cuenta si además hay volumen (por encima del ruido y sin haber caído mucho respecto de la
     palabra): así se puede cortar en la cola que se apaga.
 
-    at_cut (un corte del crudo): la «s» no tiene que superar el ruido total de la habitación, solo el de su banda (y no
-    haberse apagado respecto de la palabra). En una habitación ruidosa la «s» final de «técnicos» (EXEN6302) queda
-    3 dB sobre el ruido total y 24 dB sobre el de su banda: con la exigencia de volumen total, cortarla pasaba sin
-    aviso. Sin at_cut (el final del video, con música y efectos) la «s» pide volumen igual que la voz.
+    cut (el segundo del corte, en uno de los dos bordes del tramo): la «s» se mide en los CUT_SIBILANT_PROBE_SECONDS
+    pegados al corte (si se apagó antes, el corte no se la come) y no tiene que superar el ruido total de la
+    habitación, solo el de su banda (y no haberse apagado respecto de la palabra). En una habitación ruidosa la «s»
+    final de «técnicos» (EXEN6302) queda 3 dB sobre el ruido total y 24 dB sobre el de su banda: con la exigencia de
+    volumen total, cortarla pasaba sin aviso. Sin cut (el final del video, con música y efectos) la «s» se mide en
+    todo el tramo y pide volumen igual que la voz.
     breath_side (corte en el borde, fuera de la palabra): AFTER_THE_WORD o BEFORE_THE_WORD. Ahí unos agudos que son
     una respiración separada de la voz por un silencio no cuentan (is_breath).
     """
@@ -137,13 +142,25 @@ def _voice_is_on(analysis, start, end, word=None, at_cut=False, breath_side=None
     still_sounding = level > word_level - WORD_DECAY_DB
     loud = above_room and still_sounding
     voice_excess = mean_db(analysis.voice_band, start, end) - analysis.room_voice_db
-    sibilant_excess = mean_db(analysis.sibilant_band, start, end) - analysis.room_sibilant_db
+    if cut is None:
+        sibilant_excess = mean_db(analysis.sibilant_band, start, end) - analysis.room_sibilant_db
+    else:
+        sibilant_excess = mean_db(analysis.sibilant_band, *sibilant_probe_window(cut, end)) - analysis.room_sibilant_db
     description = f"voz +{voice_excess:.0f} dB y «s» +{sibilant_excess:.0f} dB sobre el ruido de la habitación"
     voiced = voice_excess >= VOICE_EXCESS_DB and loud
-    hissing = sibilant_excess >= SIBILANT_EXCESS_DB and (still_sounding if at_cut else loud)
+    hissing = sibilant_excess >= SIBILANT_EXCESS_DB and (still_sounding if cut is not None else loud)
     if not voiced and hissing and breath_side and is_breath(analysis, start, end, breath_side):
         return False, description + ", que es una respiración separada de la voz"
     return voiced or hissing, description
+
+
+def sibilant_probe_window(cut, probe_end):
+    """Los CUT_SIBILANT_PROBE_SECONDS pegados al corte donde se mide la «s»: antes del corte si es una salida (la
+    ventana de la voz termina en el corte) y después si es una entrada. Lo usa también la calibración
+    (audit/benchmarks/verifier_margins.py), así mide lo mismo que el detector."""
+    if cut >= probe_end:
+        return cut - CUT_SIBILANT_PROBE_SECONDS, cut
+    return cut, cut + CUT_SIBILANT_PROBE_SECONDS
 
 
 def _word_at(words, cut):
@@ -161,7 +178,7 @@ def _out_point_problem(analysis, words, cut):
     margin = cut - last.end
     if not inside and margin >= MIN_TAIL_AFTER_WORD_SECONDS:
         return None
-    voice_on, description = _voice_is_on(analysis, cut - CUT_PROBE_SECONDS, cut, last, at_cut=True,
+    voice_on, description = _voice_is_on(analysis, cut - CUT_PROBE_SECONDS, cut, last, cut=cut,
                                          breath_side=None if inside else AFTER_THE_WORD)
     if not voice_on:
         return None
@@ -181,7 +198,7 @@ def _in_point_problem(analysis, words, cut):
     lead = first.start - cut
     if not inside and lead >= MIN_LEAD_BEFORE_WORD_SECONDS:
         return None
-    voice_on, description = _voice_is_on(analysis, cut, cut + CUT_PROBE_SECONDS, first, at_cut=True,
+    voice_on, description = _voice_is_on(analysis, cut, cut + CUT_PROBE_SECONDS, first, cut=cut,
                                          breath_side=None if inside else BEFORE_THE_WORD)
     if not voice_on:
         return None
@@ -310,22 +327,6 @@ def check_ending(reel_path, duration, words_path):
     return CheckResult("Final", OK, detail)
 
 
-def make_contact_sheet(reel_path, duration):
-    """Grilla de cuadros parejos de todo el video, para revisar a ojo espacios entre palabras y textos cortados."""
-    folder = os.path.join(os.path.dirname(os.path.abspath(reel_path)), REVIEW_FOLDER)
-    os.makedirs(folder, exist_ok=True)
-    output = os.path.join(folder, os.path.splitext(os.path.basename(reel_path))[0] + CONTACT_SHEET_SUFFIX)
-    frames = CONTACT_SHEET_COLUMNS * CONTACT_SHEET_ROWS
-    width, height = CONTACT_SHEET_TILE
-    video_filter = (f"fps={frames / max(duration, 0.1):.6f},scale={width}:{height},"
-                    f"tile={CONTACT_SHEET_COLUMNS}x{CONTACT_SHEET_ROWS}")
-    result = subprocess.run([FFMPEG, "-v", "error", "-y", "-i", reel_path, "-vf", video_filter, "-frames:v", "1",
-                             "-update", "1", output], capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"checks.make_contact_sheet: ffmpeg no pudo armar la hoja de «{reel_path}»: {result.stderr.strip()[:300]}")
-    return output
-
-
 def default_companion(reel_path, suffix):
     """Archivo que acompaña al reel con el mismo nombre (por ejemplo reel_v5.words.json)."""
     path = os.path.splitext(reel_path)[0] + suffix
@@ -342,11 +343,26 @@ def cuts_manifest_for(reel_path):
     return os.path.splitext(reel_path)[0] + CUTS_MANIFEST_SUFFIX
 
 
+def _contact_sheet(reel_path, info, layout_path, words):
+    """La hoja de cuadros con el layout si se puede leer (si no, con la transcripción o cuadros parejos)."""
+    layout = None
+    if os.path.exists(layout_path):
+        try:
+            layout = load_layout(layout_path)
+        except ValueError:
+            layout = None       # el chequeo «Layout» ya avisa qué tiene mal
+    if layout is not None:
+        return make_contact_sheet(reel_path, layout.fps, layout.frame_count, layout.size, layout=layout)
+    fps = info["fps"] or DEFAULT_SHEET_FPS
+    return make_contact_sheet(reel_path, fps, max(1, int(info["duration"] * fps)), (info["width"], info["height"]), words=words)
+
+
 def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None):
     """Corre todos los chequeos. on_step(nombre) se llama antes de cada uno (para mostrar el avance).
 
     La lista de cortes es la de cuts_path o, si no se pasa, la que está al lado del reel (cuts_manifest_for); si no
-    existe, el chequeo de cortes da error."""
+    existe, el chequeo de cortes da error. Los textos y las zonas se controlan con <reel>.layout.json si está.
+    Devuelve (resultados, ruta de la primera página de la hoja de cuadros)."""
     transcription_path = transcription_path or default_companion(reel_path, WORDS_SUFFIX)
     cuts_path = cuts_path or cuts_manifest_for(reel_path)
     notify = on_step or (lambda name: None)
@@ -360,7 +376,13 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     results.append(check_ending(reel_path, info["duration"], transcription_path))
     notify("Cortes")
     results += check_cuts_and_room(cuts_path)
+    notify("Textos y zonas de Instagram")
+    layout_path = layout_path_for(reel_path)
+    results += check_layout(reel_path, layout_path, (info["width"], info["height"]))
     notify("Hoja de cuadros")
-    sheet = make_contact_sheet(reel_path, info["duration"])
-    results.append(CheckResult("Cuadros", OK, f"hoja para revisar a ojo los textos: {sheet}"))
-    return results, sheet
+    words = load_words(transcription_path) if transcription_path and os.path.exists(transcription_path) else None
+    sheet = _contact_sheet(reel_path, info, layout_path, words)
+    pages = ", ".join(sheet.pages)
+    results.append(CheckResult("Cuadros", OK, f"{len(sheet.frames)} cuadros (uno por cada cambio de texto) para revisar a "
+                                              f"ojo, con las zonas de Instagram en rojo: {pages}"))
+    return results, sheet.pages[0]

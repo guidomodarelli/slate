@@ -50,20 +50,30 @@ BREATH_SEARCH_SECONDS = 0.50
 BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.12
 BREATH_PAUSE_BEFORE_VOICE_SECONDS = 0.05
 
-# Cortes: cuánto aire tiene que quedar alrededor de las palabras
+# Cortes: cuánto aire tiene que quedar alrededor de las palabras. Hasta MIN_TAIL_AFTER_WORD_SECONDS después del fin
+# de la última palabra se mira si la voz sigue sonando; más allá, el corte se acepta sin mirar. Con la transcripción
+# precisa la voz se apaga a más tardar 0,06 s después del fin (28 de 29 pausas de EXEN6302 e IMG_4554, Q2); se deja
+# en 0,30 porque entre 0,06 y 0,30 s todavía aparecen palabras que la transcripción no escribió y respiraciones
+# pegadas, y los proyectos viejos tienen el fin inventado de la transcripción del kit.
 MIN_TAIL_AFTER_WORD_SECONDS = 0.30
 MIN_LEAD_BEFORE_WORD_SECONDS = 0.04
 CUT_PROBE_SECONDS = 0.04
+# La «s» de un corte se mide en los 20 ms pegados al corte: una «s» que se apaga 20 ms antes ya no se corta. Con
+# los 40 ms enteros, cortar 50 ms después del fin de «técnicos.» (la cola de la «s» termina 30 ms antes del corte)
+# daba +12 dB de promedio y se marcaba.
+CUT_SIBILANT_PROBE_SECONDS = 0.02
 WORD_EDGE_TOLERANCE_SECONDS = 0.03
 
 # Final del video: la última palabra tiene que sonar completa
 ENDING_PROBE_SECONDS = 0.12
 MIN_END_TAIL_SECONDS = 0.15
 
-# Hoja de cuadros para revisar a ojo (espacios entre palabras, textos cortados)
+# Hoja de cuadros para revisar a ojo (espacios entre palabras, textos cortados): un cuadro por cada cambio de texto,
+# 6 × 4 por página (una página es <reel>_frames.jpg; las siguientes, <reel>_frames_2.jpg…) y a lo sumo 4 páginas.
 CONTACT_SHEET_COLUMNS = 6
 CONTACT_SHEET_ROWS = 4
 CONTACT_SHEET_TILE = (180, 320)
+CONTACT_SHEET_MAX_TILES = 96
 REVIEW_FOLDER = "review"
 CONTACT_SHEET_SUFFIX = "_frames.jpg"
 
@@ -79,3 +89,28 @@ MANIFEST_UNVERIFIABLE_KEY = "sin_cortes_verificables"
 
 # Transcripción del reel con sus tiempos (reel.py del kit la deja al lado del reel)
 WORDS_SUFFIX = ".words.json"
+
+# Dónde dibuja el motor cada texto, gráfico y la cara (<reel>.layout.json, V3). Las zonas de Instagram están en
+# instagram_zones.py. Un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS: más que la transición más larga
+# del motor kinético (RECEDE_SECONDS = 0,24 s; las entradas y salidas duran 0,16 s), así una palabra que entra desde
+# afuera o se cruza con otra mientras sale no se marca.
+LAYOUT_SUFFIX = ".layout.json"
+LAYOUT_SCHEMA = "slate.reel_layout/1"
+MIN_LAYOUT_ISSUE_SECONDS = 0.30
+OUT_OF_FRAME_TOLERANCE_PX = 2
+ZONE_TOLERANCE_PX = 4
+# Dos textos encimados: la parte común es al menos esta fracción de la caja más chica. Dos líneas bien apiladas del
+# motor (0,80 em de avance) con una «j» o una «y» arriba y una mayúscula con tilde abajo ya comparten hasta el 36 % de
+# sus cajas de tinta sin que se toque la tinta (medido con Arial Bold, Arial Black y Times); media línea de avance da
+# alrededor del 70 %.
+TEXT_OVERLAP_RATIO = 0.50
+# Un texto tapa la cara si cubre al menos esta fracción de la caja de la cara (salvo que vaya detrás de la persona)
+FACE_COVER_RATIO = 0.25
+# Reglas del estilo kinético que se pueden medir (E1): una escena gráfica se tiene que poder entender (el «level up»
+# dura más de un segundo; dos relojes en el segundo de una frase no se leen) y no se repite en el mismo video.
+MIN_GRAPHIC_SECONDS = 1.0
+REPEATED_SCENE_GAP_SECONDS = 2.0
+# Palabras de una misma línea con huecos grandes («usá la IA para» repartida a lo ancho en la v4): el espacio normal
+# entre palabras es ≈ 0,3 em de tinta a tinta y la caja de tinta de una línea mide ≈ 0,7 em de alto.
+SAME_LINE_OVERLAP_RATIO = 0.60
+MAX_WORD_GAP_HEIGHTS = 1.0

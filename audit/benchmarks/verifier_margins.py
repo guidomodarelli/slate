@@ -11,8 +11,9 @@ También muestra qué tan cerca del umbral quedan (la ventana que mira el cheque
 habitación) y el margen entre la voz y el ruido de la habitación del crudo.
 
 Uso, desde la raíz del repo, con el Python del kit (lee el crudo; no escribe nada):
-  python audit/benchmarks/verifier_margins.py "<crudo>" ["<crudo>.words.json"] ["<otro crudo>" …]
-Si después de un crudo no va su .words.json, lo transcribe en memoria con transcription/.
+  python audit/benchmarks/verifier_margins.py [--barrer] "<crudo>" ["<crudo>.words.json"] ["<otro crudo>" …]
+Si después de un crudo no va su .words.json, lo transcribe en memoria con transcription/. Con --barrer repite la
+cuenta con umbrales vecinos (voz y «s»), para ver si los de hoy están en una meseta o al borde.
 """
 import json
 import os
@@ -22,7 +23,8 @@ REPO_FOLDER = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__
 sys.path.insert(0, os.path.join(REPO_FOLDER, "transcription"))
 
 import repo_paths  # noqa: E402,F401  (pone verification/ y las herramientas del kit en sys.path)
-from checks import Word, find_cut_problems, load_words  # noqa: E402
+import checks  # noqa: E402
+from checks import Word, find_cut_problems, load_words, sibilant_probe_window  # noqa: E402
 from thresholds import CUT_PROBE_SECONDS, ENERGY_WINDOW_SECONDS, SIBILANT_EXCESS_DB, VOICE_EXCESS_DB  # noqa: E402
 from voice_analysis import analyze, load_mono, mean_db, room_margin_db  # noqa: E402
 
@@ -38,12 +40,14 @@ GOOD_IN_LEAD_SECONDS = 0.02   # menos que MIN_LEAD_BEFORE_WORD_SECONDS: así el 
 BAD_OUT_INSIDE_SECONDS = 0.08
 BAD_IN_INSIDE_SECONDS = 0.10   # el principio de la precisa va 0,05 s antes de la voz (ONSET_LEAD_SECONDS)
 CLOSEST_SHOWN = 5
+TAIL_AIRS_SECONDS = (0.0, 0.02, 0.04, 0.06, 0.10)   # Q2: cuánto aire hace falta después del fin de la transcripción
 WORDS_SUFFIX = ".words.json"
 
 
-def _probe_excess(analysis, start, end):
+def _probe_excess(analysis, start, end, cut):
+    """Lo mismo que mide el detector en ese corte: la voz en toda la ventana y la «s» solo pegada al corte."""
     voice = mean_db(analysis.voice_band, start, end) - analysis.room_voice_db
-    sibilant = mean_db(analysis.sibilant_band, start, end) - analysis.room_sibilant_db
+    sibilant = mean_db(analysis.sibilant_band, *sibilant_probe_window(cut, end)) - analysis.room_sibilant_db
     return voice, sibilant
 
 
@@ -100,7 +104,7 @@ def report(raw, words_path):
         is_out = label.startswith("salida")
         cut = segment[1] if is_out else segment[0]
         probe = (cut - CUT_PROBE_SECONDS, cut) if is_out else (cut, cut + CUT_PROBE_SECONDS)
-        voice, sibilant = _probe_excess(analysis, *probe)
+        voice, sibilant = _probe_excess(analysis, *probe, cut)
         distance = max(voice - VOICE_EXCESS_DB, sibilant - SIBILANT_EXCESS_DB)
         row = (distance, label, cut, word.text, voice, sibilant, flagged)
         (weakest_bad if should_flag else closest_good).append(row)
@@ -120,9 +124,42 @@ def report(raw, words_path):
     for distance, label, cut, text, voice, sibilant, flagged in sorted(weakest_bad)[:CLOSEST_SHOWN]:
         print(f"    {distance:+5.1f}  {label} en {cut:7.2f} s adentro de «{text}»: voz {voice:+5.1f}, «s» {sibilant:+5.1f}"
               f"{'' if flagged else '  ← NO MARCADO (se escapa)'}")
+    before_pause = [word for word, following in zip(words, words[1:]) if following.start - word.end >= MIN_PAUSE_SECONDS]
+    print(f"  aire después del fin de la palabra (Q2), sobre {len(before_pause)} palabras antes de una pausa:")
+    for air in TAIL_AIRS_SECONDS:
+        flagged = [word for word in before_pause if find_cut_problems(analysis, words, [[0.0, word.end + air]])]
+        print(f"    {air:.2f} s: {len(flagged)} marcadas" + (": " + ", ".join(f"«{word.text}»" for word in flagged) if flagged else ""))
+
+
+SWEEP = ((VOICE_EXCESS_DB, SIBILANT_EXCESS_DB), (VOICE_EXCESS_DB - 2, SIBILANT_EXCESS_DB),
+         (VOICE_EXCESS_DB + 2, SIBILANT_EXCESS_DB), (VOICE_EXCESS_DB, SIBILANT_EXCESS_DB - 2),
+         (VOICE_EXCESS_DB, SIBILANT_EXCESS_DB + 2), (VOICE_EXCESS_DB, SIBILANT_EXCESS_DB + 4))
+SWEEP_GOOD_AIRS = (0.06, 0.10, 0.15, 0.20, 0.25)
+SWEEP_BAD_INSIDE = (0.04, 0.08, 0.12)
+
+
+def sweep(pairs):
+    """Cortes buenos (aire después del fin) y malos (adentro del final) con umbrales vecinos a los de hoy."""
+    loaded = [(os.path.basename(raw), analyze(load_mono(raw)), _words_for(raw, words_path)) for raw, words_path in pairs]
+    print("\nBarrido de umbrales (salidas buenas marcadas / salidas malas marcadas):")
+    try:
+        for voice, sibilant in SWEEP:
+            checks.VOICE_EXCESS_DB, checks.SIBILANT_EXCESS_DB = voice, sibilant
+            cells = []
+            for name, analysis, words in loaded:
+                ends = [word for word, following in zip(words, words[1:]) if following.start - word.end >= MIN_PAUSE_SECONDS]
+                good = sum(bool(find_cut_problems(analysis, words, [[0.0, word.end + air]])) for word in ends for air in SWEEP_GOOD_AIRS)
+                bad = [(word, inside) for word in ends for inside in SWEEP_BAD_INSIDE if word.end - word.start > 2 * inside]
+                caught = sum(bool(find_cut_problems(analysis, words, [[0.0, word.end - inside]])) for word, inside in bad)
+                cells.append(f"{name}: {good}/{len(ends) * len(SWEEP_GOOD_AIRS)} y {caught}/{len(bad)}")
+            print(f"  voz +{voice:.0f}, «s» +{sibilant:.0f}: " + " · ".join(cells))
+    finally:
+        checks.VOICE_EXCESS_DB, checks.SIBILANT_EXCESS_DB = VOICE_EXCESS_DB, SIBILANT_EXCESS_DB
 
 
 def main(arguments):
+    should_sweep = "--barrer" in arguments
+    arguments = [argument for argument in arguments if argument != "--barrer"]
     if not arguments:
         sys.exit(__doc__)
     pairs, index = [], 0
@@ -138,6 +175,8 @@ def main(arguments):
         if not os.path.exists(raw):
             sys.exit(f"verifier_margins: no encuentro el crudo «{raw}»")
         report(raw, words_path)
+    if should_sweep:
+        sweep(pairs)
     return 0
 
 
