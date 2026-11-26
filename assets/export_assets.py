@@ -44,7 +44,8 @@ PIXEL_ROBOT_POSES = {
 }
 WAVING_POSE = "wave"
 # Claves del motor (en castellano) → nombre en inglés para los archivos
-OUTFIT_FILE_NAMES = {"traje": "suit", "profesor": "teacher"}
+OUTFIT_FILE_NAMES = {"traje": "suit", "profesor": "teacher", "navidad": "christmas", "san_valentin": "valentines",
+                     "pascuas": "easter"}
 LOOK_FILE_NAMES = {"8bits": "8bit", "16bits": "16bit", "cabezon": "big_head", "negro_amarillo": "black_yellow"}
 DRAWN_STYLE_FILE_NAMES = {"clasico": "classic", "navidad": "christmas", "san_valentin": "valentines", "pascuas": "easter",
                           "profesor": "teacher"}
@@ -177,7 +178,18 @@ def export_all(output_dir=ASSETS_DIR):
     return {name: export(output_dir) for name, export in EXPORT_GROUPS}
 
 
+def use_utf8_output():
+    """En Windows, la salida por un pipe (como la lee Claude) es cp1252 y el recuadro del reporte rompe el programa
+    antes de exportar nada: se pasa a UTF-8."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main():
+    use_utf8_output()
     reporter = ExportReporter(total_steps=len(EXPORT_GROUPS))
     reporter.banner("Assets de Guido → PNG")
     groups = []

@@ -9,7 +9,7 @@
 - **Textos:** frases de 2 a 4 palabras apiladas, grandes, alternando de lado a la altura del pecho, en vez de subtítulos chicos palabra por palabra. Las palabras entran deslizándose con desenfoque de movimiento y un leve giro; lo anterior se achica.
 - **Transiciones:** destello amarillo-naranja con pinceladas en los cortes, zoom con desenfoque entre «ángulos» del mismo plano y pixelado.
 - **Escenas gráficas:** ventana con recuadros que siguen los ojos al presentarse, celular (con un recorrido de perfil y reel: `ProfileFlowScreen`), tarjetas con etiquetas sobre un mapa con línea roja, pantalla oscura «analizando» con texto que corre (`AnalysisScene`), carpeta a la que le caen documentos, «level up» con barra de experiencia (`LevelUpBurst`) y botón «Seguir» con manito (`FollowTap`).
-- **Gráficos en pixel art** (`overlays.py`, `pixel_robot.py`, `pixel_assets.py`): robotito que saluda (`RobotWave`), enseña con un puntero (`RobotTeach`) o cruza corriendo (`RobotRun`), cronómetro (`StopwatchSpin`), «level up» por bloques y manito pixel. Los PNG para reusar están en `assets/` (catálogo en `assets/README.md`).
+- **Gráficos en pixel art** (`overlays.py`, `pixel_robot.py`, `pixel_assets.py`): robotito que saluda (`RobotWave`), enseña con un puntero (`RobotTeach`) o cruza corriendo (`RobotRun`), con vestuario de traje, de profesor o de fechas (Navidad, San Valentín, Pascua: `outfit=`), cronómetro (`StopwatchSpin`), «level up» por bloques y manito pixel. Los PNG para reusar están en `assets/` (catálogo en `assets/README.md`).
 - **Color y sonido:** imagen más oscura con viñeta y grano suave; efectos suaves (whoosh, golpe grave, click) y volumen normalizado a −14 LUFS.
 
 ## Cómo se aplica

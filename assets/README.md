@@ -14,9 +14,14 @@ Los nombres de archivo van en inglés y en minúsculas. Adentro del motor las po
 
 ## Robotito (la mascota de Guido): `robot/`
 Versión elegida: **pixel art de 16 bits con sombras, de traje con corbata** (2026-11-26).
-- `robot/pixel/robot_<vestuario>_<pose>.png`: vestuarios `suit` (traje) y `teacher` (profesor: birrete y anteojos);
-  poses `idle` (parado), `wave` (saluda), `run_1` y `run_2` (los dos pasos de la corrida) y `point` (brazo arriba, para
-  el puntero). Cada píxel del dibujo mide 10 píxeles.
+- `robot/pixel/robot_<vestuario>_<pose>.png`: poses `idle` (parado), `wave` (saluda), `run_1` y `run_2` (los dos
+  pasos de la corrida) y `point` (brazo arriba, para el puntero). Cada píxel del dibujo mide 10 píxeles. Vestuarios
+  (siempre con el traje, que es su marca):
+  - `suit`: el de siempre, traje con corbata.
+  - `teacher`: profesor, con birrete y anteojos.
+  - `christmas`: Navidad, con gorro de Papá Noel (sin el mechón, que queda abajo del gorro) y bufanda verde a rayas.
+  - `valentines`: San Valentín, con ojos de corazón y corazoncitos flotando alrededor de la cabeza.
+  - `easter`: Pascua, con orejas de conejo y un huevo de Pascua celeste al lado de la mano.
 - `robot/pixel/1x/`: los mismos en tamaño original (40×48). Para agrandarlos sin que se vean borrosos, usá
   «vecino más cercano» (nearest neighbor).
 - `robot/pixel/other_versions/`: las otras opciones que se probaron (`robot_8bit`, `robot_big_head` cabezón y
@@ -25,8 +30,9 @@ Versión elegida: **pixel art de 16 bits con sombras, de traje con corbata** (20
   `teacher`) y `robot_classic_wave.png` (saludando).
 
 En el estilo kinético se anima con código (`styles/kinetic/overlays.py`): `RobotWave` (saluda),
-`RobotTeach` (de profe, toca palabras con un puntero) y `RobotRun` (cruza corriendo). El dibujo está en
-`pixel_robot.py` (`render_pixel_robot`).
+`RobotTeach` (de profe, toca palabras con un puntero) y `RobotRun` (cruza corriendo). Las tres aceptan
+`outfit=` con la clave del motor: `traje`, `profesor`, `navidad`, `san_valentin` o `pascuas`. El dibujo está en
+`pixel_robot.py` (`render_pixel_robot`; los vestuarios, en `PIXEL_OUTFITS`).
 
 ## Manitos: `hands/`
 - `hands/hand_pixel.png`: la manito pixel que toca (la de los videos).

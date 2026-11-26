@@ -1,8 +1,9 @@
 """Robotito de Guido en pixel art: el mismo personaje (cabeza blanca con visor negro, ojos de luz amarilla,
 auriculares rojos con micrófono y mechón oscuro), de traje con corbata, dibujado píxel por píxel.
 
-Hay varias versiones (PIXEL_LOOKS) que cambian la resolución, las proporciones, los colores y las sombras.
-Las poses son las mismas del robotito dibujado (RobotPose de robot.py): brazos, piernitas para correr, ojos.
+Hay varias versiones (PIXEL_LOOKS) que cambian la resolución, las proporciones, los colores y las sombras, y
+varios vestuarios (PIXEL_OUTFITS): el traje de siempre, el de profesor y los de fechas (Navidad, San Valentín y
+Pascua). Las poses vienen de RobotPose (robot.py): brazos, piernitas para correr, hacia dónde mira, ojos.
 Cada parte lleva su propio contorno oscuro, así los brazos se separan del cuerpo como en los juegos.
 """
 import math
@@ -41,6 +42,19 @@ HAIR_LIGHT = 23
 FLAME_CORE = 24
 FLAME = 25
 FLAME_EDGE = 26
+# Vestuarios de fechas
+SANTA_RED = 27
+SANTA_RED_SHADE = 28
+FUR = 29
+FUR_SHADE = 30
+SCARF = 31
+SCARF_SHADE = 32
+HEART = 33
+HEART_SHADE = 34
+HEART_LIGHT = 35
+BUNNY_PINK = 36
+EGG = 37
+EGG_SHADE = 38
 
 BASE_PALETTE = {
     OUTLINE: (22, 22, 30, 255), SHELL: (246, 248, 252, 255), SHELL_SHADE: (188, 197, 214, 255),
@@ -52,12 +66,30 @@ BASE_PALETTE = {
     SHOE: (214, 40, 54, 255), SHOE_SHADE: (140, 22, 34, 255), FRAME: (226, 230, 238, 255), CAP: (30, 32, 42, 255),
     HAIR_LIGHT: (104, 84, 78, 255), FLAME_CORE: (255, 240, 160, 255), FLAME: (255, 184, 0, 255),
     FLAME_EDGE: (238, 104, 20, 220),
+    SANTA_RED: (214, 34, 46, 255), SANTA_RED_SHADE: (138, 18, 30, 255), FUR: (250, 250, 252, 255),
+    FUR_SHADE: (196, 202, 214, 255), SCARF: (34, 146, 78, 255), SCARF_SHADE: (18, 96, 50, 255),
+    HEART: (255, 84, 136, 255), HEART_SHADE: (196, 36, 92, 255), HEART_LIGHT: (255, 196, 216, 255),
+    BUNNY_PINK: (252, 168, 192, 255), EGG: (130, 196, 255, 255), EGG_SHADE: (64, 120, 196, 255),
 }
 SHADES = {SHELL: SHELL_SHADE, SUIT: SUIT_SHADE, HEADSET: HEADSET_SHADE, SHIRT: SHIRT_SHADE, TIE: TIE_SHADE,
-          SHOE: SHOE_SHADE}
+          SHOE: SHOE_SHADE, SANTA_RED: SANTA_RED_SHADE, FUR: FUR_SHADE, SCARF: SCARF_SHADE, HEART: HEART_SHADE,
+          EGG: EGG_SHADE}
 NOT_OUTLINED = (TRANSPARENT, GLOW, FLAME_CORE, FLAME, FLAME_EDGE)
-PIXEL_OUTFITS = ("traje", "profesor")
 DEFAULT_LOOK = "16bits"
+DEFAULT_OUTFIT = "traje"
+# Corazones en pixel art (filas de arriba hacia abajo; «#» pinta, «.» queda vacío)
+HEART_SHAPE = (".#.#.", "#####", "#####", ".###.", "..#..")
+SMALL_HEART_SHAPE = ("#.#", "###", ".#.")
+# Gorro de Papá Noel, relativo a la caja de la cabeza: cada fila es (cuánto sube desde el borde de arriba de la
+# cabeza, cuánto entra desde la izquierda, cuánto sale a la derecha); la punta cae por el costado derecho.
+SANTA_HAT_ROWS = ((3, 1, 1), (4, 3, 2), (5, 6, 3), (6, 10, 4), (7, 15, 4))
+SANTA_TIP_COLUMNS = (4, 5)          # columnas de la punta, a la derecha de la cabeza
+SANTA_TIP_ROWS = (6, 2)             # desde cuánto sube hasta cuánto sube (la punta cae)
+SANTA_POMPOM_OFFSET = (4, -1)       # esquina de arriba a la izquierda del pompón (3×3), desde la cabeza
+# Orejas de conejo
+BUNNY_EAR_WIDTH = 4
+BUNNY_EAR_INSET = 2                 # cuánto entra cada oreja desde el borde de la cabeza
+BUNNY_EAR_LEAN_ROWS = 4             # cada cuántas filas la oreja se abre un píxel hacia afuera
 
 
 @dataclass(frozen=True)
@@ -198,7 +230,7 @@ class _Parts:
 
 # ---------------------------------------------------------------- partes del robotito
 
-def _head(parts, look, pose):
+def _hair(parts, look):
     x0, y0, x1, y1 = look.head
     hair = parts.new()
     base_y = y0 - 1
@@ -210,6 +242,15 @@ def _head(parts, look, pose):
         _set(hair, spike_x - 1, base_y - 1, HAIR_LIGHT)
         _set(hair, spike_x, base_y - look.hair_height + 1, HAIR_LIGHT)
     parts.add(hair)
+
+
+def _head(parts, look, pose, outfit):
+    """Pelo, lo que el vestuario pone detrás de la cabeza, auriculares, cabeza con visor y ojos, y la vincha."""
+    x0, y0, x1, y1 = look.head
+    if outfit.hair:
+        _hair(parts, look)
+    if outfit.behind_head:
+        outfit.behind_head(parts, look)
     cups = parts.new()
     for cup in look.ear_cups:
         _rounded_rect(cups, cup, HEADSET, 1)
@@ -221,7 +262,10 @@ def _head(parts, look, pose):
     _rounded_rect(head, visor_box, VISOR, look.visor_radius)
     _set(head, visor_box[0] + 1, visor_box[3] - 1, VISOR_SHINE)
     _set(head, visor_box[0] + 2, visor_box[3] - 1, VISOR_SHINE)
-    _eyes(head, look, pose, visor_box)
+    if outfit.heart_eyes:
+        _heart_eyes(head, look, pose, visor_box)
+    else:
+        _eyes(head, look, pose, visor_box)
     parts.add(head)
     _headband(parts, look)
 
@@ -376,28 +420,165 @@ def _teacher(parts, look):
     parts.add(cap)
 
 
+# ---------------------------------------------------------------- vestuarios de fechas
+
+def _stamp(grid, shape, left, top, color, light=None):
+    """Pinta una figura de texto («#» pinta) con la esquina de arriba a la izquierda en (left, top). light: el
+    brillo, en el primer píxel pintado de la segunda fila."""
+    for row, line in enumerate(shape):
+        for column, cell in enumerate(line):
+            if cell == "#":
+                _set(grid, left + column, top + row, color)
+    if light is not None and len(shape) > 1:
+        _set(grid, left + shape[1].index("#"), top + 1, light)
+
+
+def _santa_hat(parts, look):
+    """Gorro de Papá Noel: ala de piel blanca sobre la frente, gorro rojo que se va angostando hacia la derecha,
+    punta que cae al costado y pompón blanco."""
+    x0, y0, x1, _ = look.head
+    hat = parts.new()
+    for rise, left_offset, right_offset in SANTA_HAT_ROWS:
+        for x in range(x0 + left_offset, x1 + right_offset + 1):
+            _set(hat, x, y0 - rise, SANTA_RED)
+    tip_x0, tip_x1 = x1 + SANTA_TIP_COLUMNS[0], x1 + SANTA_TIP_COLUMNS[1]
+    for y in range(y0 - SANTA_TIP_ROWS[0], y0 - SANTA_TIP_ROWS[1] + 1):
+        for x in range(tip_x0, tip_x1 + 1):
+            _set(hat, x, y, SANTA_RED)
+    parts.add(hat)
+    fur = parts.new()
+    _rounded_rect(fur, (x0 - 1, y0 - 2, x1 + 1, y0), FUR, 1)
+    pompom_left, pompom_top = x1 + SANTA_POMPOM_OFFSET[0], y0 + SANTA_POMPOM_OFFSET[1]
+    _rounded_rect(fur, (pompom_left, pompom_top, pompom_left + 2, pompom_top + 2), FUR, 1)
+    parts.add(fur)
+
+
+def _christmas_scarf(parts, look):
+    """Bufanda verde con rayas blancas alrededor del cuello, con una punta que cae sobre el saco."""
+    neck_x0, neck_y0, neck_x1, _ = look.neck
+    body_x0, body_y0, body_x1, body_y1 = look.body
+    scarf = parts.new()
+    band = (body_x0 + 2, neck_y0, body_x1 - 2, body_y0)
+    _rounded_rect(scarf, band, SCARF, 1)
+    tail_left = neck_x1 + 1
+    tail = (tail_left, body_y0 + 1, tail_left + 2, body_y0 + (body_y1 - body_y0) // 2)
+    _rounded_rect(scarf, tail, SCARF, 0)
+    for x in range(band[0] + 1, band[2], 3):
+        for y in range(band[1], band[3] + 1):
+            _set(scarf, x, y, FUR)
+    for y in range(tail[1] + 1, tail[3], 3):
+        for x in range(tail[0], tail[2] + 1):
+            _set(scarf, x, y, FUR)
+    parts.add(scarf)
+
+
+def _christmas(parts, look):
+    _santa_hat(parts, look)
+
+
+def _heart_eyes(head, look, pose, visor_box):
+    """Ojos de corazón rosas (San Valentín), con un brillo claro; siguen la mirada como los ojos de siempre."""
+    eye_width = len(HEART_SHAPE[0])
+    visor_width = visor_box[2] - visor_box[0] + 1
+    gap = max(1, look.eye_gap // 2)
+    shift = int(round(pose.look * max(1, look.eye_size[0] // 2)))
+    left = visor_box[0] + (visor_width - (2 * eye_width + gap)) // 2 + shift
+    top = visor_box[1] + 2
+    for eye_left in (left, left + eye_width + gap):
+        _stamp(head, HEART_SHAPE, eye_left, top, HEART, HEART_LIGHT)
+        _set(head, eye_left + eye_width // 2, top + len(HEART_SHAPE) - 1, HEART_SHADE)
+
+
+def _floating_hearts(parts, look):
+    """Corazoncitos que flotan alrededor de la cabeza."""
+    x0, y0, x1, _ = look.head
+    hearts = parts.new()
+    big_width = len(HEART_SHAPE[0])
+    _stamp(hearts, HEART_SHAPE, max(0, x0 - big_width - 4), max(0, y0 - 5), HEART, HEART_LIGHT)
+    _stamp(hearts, SMALL_HEART_SHAPE, x1 + 5, max(0, y0 - 6), HEART)
+    _stamp(hearts, SMALL_HEART_SHAPE, x1 + 7, y0 + 1, HEART)
+    parts.add(hearts)
+
+
+def _bunny_ears(parts, look):
+    """Orejas de conejo blancas con el centro rosa, largas y un poco abiertas, por delante de la vincha (como una
+    vincha de orejas puesta arriba de la cabeza)."""
+    x0, y0, x1, _ = look.head
+    ears = parts.new()
+    bottom = y0 + 1
+    for base_left, lean in ((x0 + BUNNY_EAR_INSET, -1), (x1 - BUNNY_EAR_INSET - BUNNY_EAR_WIDTH + 1, 1)):
+        for y in range(0, bottom + 1):
+            # La punta se abre hacia afuera: un píxel cada BUNNY_EAR_LEAN_ROWS filas desde la base
+            left = base_left + lean * ((bottom - y) // BUNNY_EAR_LEAN_ROWS)
+            round_top = 1 if y == 0 else 0
+            for x in range(left + round_top, left + BUNNY_EAR_WIDTH - round_top):
+                _set(ears, x, y, SHELL)
+            if 1 <= y <= bottom - 2:
+                for x in range(left + 1, left + BUNNY_EAR_WIDTH - 1):
+                    _set(ears, x, y, BUNNY_PINK)
+    parts.add(ears)
+
+
+def _easter_egg(parts, look):
+    """Huevo de Pascua celeste con un zigzag amarillo, al lado de la mano izquierda."""
+    body_x0, _, _, body_y1 = look.body
+    egg = parts.new()
+    width, height = 6, 8
+    right = body_x0 - 5
+    bottom = min(look.canvas[1] - 2, body_y1 + 2)
+    box = (right - width + 1, bottom - height + 1, right, bottom)
+    _rounded_rect(egg, box, EGG, 2)
+    middle_y = (box[1] + box[3]) // 2
+    for index, x in enumerate(range(box[0], box[2] + 1)):
+        _set(egg, x, middle_y - (index % 2), GOLD)
+    parts.add(egg)
+
+
+@dataclass(frozen=True)
+class PixelOutfit:
+    """Lo que cambia en cada vestuario: si se ve el pelo, algo detrás de la cabeza (antes de los auriculares),
+    ojos de corazón, algo sobre el cuerpo (antes de los brazos) y algo encima de todo."""
+    hair: bool = True
+    behind_head: object = None
+    heart_eyes: bool = False
+    on_body: object = None
+    on_top: object = None
+
+
+PIXEL_OUTFITS = {
+    "traje": PixelOutfit(),
+    "profesor": PixelOutfit(on_top=_teacher),
+    "navidad": PixelOutfit(hair=False, on_body=_christmas_scarf, on_top=_christmas),
+    "san_valentin": PixelOutfit(heart_eyes=True, on_top=_floating_hearts),
+    "pascuas": PixelOutfit(on_body=_easter_egg, on_top=_bunny_ears),
+}
+
+
 @lru_cache(maxsize=256)
-def pixel_robot_grid(look_name, pose=RobotPose(), outfit="traje"):
-    """La grilla de colores (índices de la paleta) del robotito en esa pose."""
+def pixel_robot_grid(look_name, pose=RobotPose(), outfit=DEFAULT_OUTFIT):
+    """La grilla de colores (índices de la paleta) del robotito en esa pose y con ese vestuario."""
     if look_name not in PIXEL_LOOKS:
         raise ValueError(f"pixel_robot: versión «{look_name}» desconocida; usá una de {sorted(PIXEL_LOOKS)}")
     if outfit not in PIXEL_OUTFITS:
-        raise ValueError(f"pixel_robot: vestuario «{outfit}» desconocido; usá uno de {PIXEL_OUTFITS}")
+        raise ValueError(f"pixel_robot: vestuario «{outfit}» desconocido; usá uno de {sorted(PIXEL_OUTFITS)}")
     look = PIXEL_LOOKS[look_name]
+    costume = PIXEL_OUTFITS[outfit]
     parts = _Parts(look)
     if look.legs or pose.legs_deg:
         _legs(parts, look, pose)
     else:
         _thruster(parts, look, pose)
-    _head(parts, look, pose)
+    _head(parts, look, pose, costume)
     _mic(parts, look)
     joint = parts.new()
     _rounded_rect(joint, look.neck, JOINT)
     parts.add(joint)
     _suit(parts, look)
+    if costume.on_body:
+        costume.on_body(parts, look)
     _arms(parts, look, pose)
-    if outfit == "profesor":
-        _teacher(parts, look)
+    if costume.on_top:
+        costume.on_top(parts, look)
     return parts.grid
 
 
@@ -422,7 +603,7 @@ def palette_for(look_name):
 
 
 @lru_cache(maxsize=256)
-def render_pixel_robot(pose=RobotPose(), height_px=400, look_name=DEFAULT_LOOK, outfit="traje"):
+def render_pixel_robot(pose=RobotPose(), height_px=400, look_name=DEFAULT_LOOK, outfit=DEFAULT_OUTFIT):
     """El robotito en pixel art, agrandado sin suavizar (cada píxel un cuadrado) hasta unos height_px de alto."""
     grid = pixel_robot_grid(look_name, pose, outfit)
     return grid_to_image(grid, palette_for(look_name), pixel_size_for(look_name, height_px))

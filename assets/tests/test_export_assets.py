@@ -9,9 +9,15 @@ import traceback
 
 from PIL import Image
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+ASSETS_FOLDER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, ASSETS_FOLDER)
 
-from export_assets import EXPORT_GROUPS, export_all  # noqa: E402
+from export_assets import EXPORT_GROUPS, PIXEL_ROBOT_POSES, export_all  # noqa: E402
+import pixel_robot  # noqa: E402  (export_assets ya dejó importable styles/kinetic)
+
+# Lo que no sale del exportador: los datos reales de Instagram de Guido
+NOT_EXPORTED_FOLDERS = (os.path.join("guido", "instagram"),)
+DATE_OUTFITS = ("navidad", "san_valentin", "pascuas")
 
 # Sin esto, con la salida por un pipe (cp1252 en Windows, como la lee Claude) el ✔ rompe la suite aunque las
 # pruebas pasen: el error del ✔ cae en el except y el ✘ termina el programa con UnicodeEncodeError.
@@ -46,6 +52,62 @@ def test_export_writes_every_group_as_transparent_pngs():
                 alpha = image.getchannel("A")
                 assert alpha.getextrema()[1] == 255, f"{path} quedó vacío"
                 assert min(alpha.getpixel((0, 0)), alpha.getpixel((image.width - 1, 0))) < 255, f"{path} sin fondo transparente"
+
+
+def _versioned_pngs():
+    """Los PNG que están en assets/ (sin los datos de Instagram), como rutas relativas."""
+    found = set()
+    for folder, _, files in os.walk(ASSETS_FOLDER):
+        relative_folder = os.path.relpath(folder, ASSETS_FOLDER)
+        if any(relative_folder.startswith(excluded) for excluded in NOT_EXPORTED_FOLDERS):
+            continue
+        found |= {os.path.normpath(os.path.join(relative_folder, name)) for name in files if name.endswith(".png")}
+    return found
+
+
+def test_the_exporter_writes_exactly_the_versioned_pngs_byte_by_byte():
+    # Si un dibujo cambia sin regenerar, o queda un PNG que ya no sale del motor (un asset viejo), falla.
+    with tempfile.TemporaryDirectory() as folder:
+        written = {os.path.relpath(path, folder): path for paths in export_all(folder).values() for path in paths}
+        versioned = _versioned_pngs()
+        assert set(written) == versioned, (f"sobran en assets/: {sorted(versioned - set(written))}; "
+                                           f"faltan: {sorted(set(written) - versioned)}")
+        different = []
+        for relative, path in written.items():
+            with open(path, "rb") as exported, open(os.path.join(ASSETS_FOLDER, relative), "rb") as kept:
+                if exported.read() != kept.read():
+                    different.append(relative)
+    assert not different, f"distintos de lo que exporta el motor (corré python assets/export_assets.py): {different}"
+
+
+def _colors_in(grid, box=None):
+    if box:
+        x0, y0, x1, y1 = box
+        grid = grid[max(0, y0):y1 + 1, max(0, x0):x1 + 1]
+    return set(int(color) for color in set(grid.flatten().tolist()))
+
+
+def test_each_date_outfit_is_recognizable_in_every_pose():
+    look = pixel_robot.PIXEL_LOOKS[pixel_robot.DEFAULT_LOOK]
+    head_x0, head_y0, head_x1, _ = look.head
+    above_head = (0, 0, look.canvas[0] - 1, head_y0 - 1)
+    visor_left, visor_top, visor_right, visor_bottom = look.visor_inset
+    visor = (head_x0 + visor_left, head_y0 + visor_top, head_x1 - visor_right, look.head[3] - visor_bottom)
+    left_of_body = (0, look.body[1], look.body[0] - 1, look.canvas[1] - 1)
+    for pose_name, pose in PIXEL_ROBOT_POSES.items():
+        suit = pixel_robot.pixel_robot_grid(pixel_robot.DEFAULT_LOOK, pose, "traje")
+        grids = {outfit: pixel_robot.pixel_robot_grid(pixel_robot.DEFAULT_LOOK, pose, outfit) for outfit in DATE_OUTFITS}
+        for outfit, grid in grids.items():
+            assert grid.shape == suit.shape, f"{outfit} {pose_name}: otro tamaño de lienzo"
+            assert pixel_robot.SUIT in _colors_in(grid), f"{outfit} {pose_name}: perdió el traje (es su marca)"
+        christmas, valentines, easter = (grids[outfit] for outfit in DATE_OUTFITS)
+        assert {pixel_robot.SANTA_RED, pixel_robot.FUR} <= _colors_in(christmas, above_head), pose_name
+        assert pixel_robot.SCARF in _colors_in(christmas) and pixel_robot.HAIR not in _colors_in(christmas), pose_name
+        assert pixel_robot.HEART in _colors_in(valentines, visor), f"{pose_name}: sin ojos de corazón"
+        assert pixel_robot.EYE not in _colors_in(valentines), f"{pose_name}: quedaron los ojos amarillos"
+        assert pixel_robot.HEART in _colors_in(valentines, above_head), f"{pose_name}: sin corazones flotando"
+        assert pixel_robot.BUNNY_PINK in _colors_in(easter, above_head), f"{pose_name}: sin orejas de conejo"
+        assert pixel_robot.EGG in _colors_in(easter, left_of_body), f"{pose_name}: sin el huevo de Pascua"
 
 
 def test_pixel_robot_is_exported_big_and_in_its_original_size():
