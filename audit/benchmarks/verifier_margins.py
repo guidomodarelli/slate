@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(REPO_FOLDER, "transcription"))
 import repo_paths  # noqa: E402,F401  (pone verification/ y las herramientas del kit en sys.path)
 from checks import Word, find_cut_problems, load_words  # noqa: E402
 from thresholds import CUT_PROBE_SECONDS, ENERGY_WINDOW_SECONDS, SIBILANT_EXCESS_DB, VOICE_EXCESS_DB  # noqa: E402
-from voice_analysis import analyze, load_mono, mean_db  # noqa: E402
+from voice_analysis import analyze, load_mono, mean_db, room_margin_db  # noqa: E402
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -84,14 +84,6 @@ def simulated_cuts(analysis, words):
                 early_starts.append(following)
     return cuts, early_starts
 
-
-def room_margin_db(analysis):
-    """Cuánto está la voz (mediana de las ventanas con voz) por encima del tono de la habitación."""
-    import numpy as np
-    voiced = analysis.voice_band - analysis.room_voice_db >= VOICE_EXCESS_DB
-    if not voiced.any():
-        return float("nan")
-    return float(np.median(analysis.energy[voiced]) - analysis.floor_db)
 
 
 def report(raw, words_path):

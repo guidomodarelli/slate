@@ -14,9 +14,9 @@ import numpy as np
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from voice_analysis import analyze, mean_db  # noqa: E402
-from checks import (ERROR, OK, WARNING, Word, check_format, check_loudness, find_cut_problems,  # noqa: E402
-                    find_ending_problems, verify_reel)
+from voice_analysis import analyze, mean_db, room_margin_db  # noqa: E402
+from checks import (ERROR, OK, WARNING, Word, check_format, check_loudness, check_room_tone,  # noqa: E402
+                    find_cut_problems, find_ending_problems, verify_reel)
 from instagram_zones import EDGE_MARGIN_PX, EDGE_ZONE_NAME, FRAME_SIZE, ZONES, intrusions, safe_area  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
@@ -188,6 +188,16 @@ def test_a_thump_that_barely_touches_the_voice_band_is_not_a_word():
     voice, _, total = _excess(analysis, 1.73, 1.77)
     assert 5 < voice < 9 and total > 6, (voice, total)
     assert find_cut_problems(analysis, [Word("trabajar", 1.0, 1.5)], [[0.5, 1.77]]) == []
+
+
+def test_warns_when_the_room_noise_is_close_to_the_voice():
+    # S2: EXEN6302 tiene la voz 12 dB sobre el ruido de la habitación; conviene 20 o más.
+    speech = [(0.5, 1.5, "voice"), (2.0, 3.0, "voice")]
+    quiet, noisy = _audio(4.0, speech), _audio(4.0, speech, hum=0.03)
+    assert room_margin_db(quiet) > 25 and 5 < room_margin_db(noisy) < 15, (room_margin_db(quiet), room_margin_db(noisy))
+    assert check_room_tone(quiet).status == OK
+    warning = check_room_tone(noisy)
+    assert warning.status == WARNING and "ruido" in warning.detail, warning
 
 
 def test_format_and_loudness_follow_the_reel_standard():
@@ -397,7 +407,8 @@ def test_verify_reel_reads_the_cuts_list_next_to_the_reel_with_paths_relative_to
         assert cuts.status == ERROR and "trabajo" in cuts.detail, cuts
         _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.95]])   # con aire después de la voz
         results, sheet = verify_reel(reel)
-        assert {result.name: result.status for result in results}["Cortes"] == OK
+        statuses = {result.name: result.status for result in results}
+        assert statuses["Cortes"] == OK and statuses["Ruido"] == OK, statuses
         assert sheet == os.path.join(reel_folder, REVIEW_FOLDER, "reel" + CONTACT_SHEET_SUFFIX) and os.path.exists(sheet)
 
 

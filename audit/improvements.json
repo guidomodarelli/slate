@@ -338,10 +338,18 @@
       "title": "El verificador avisa si el ruido de la habitación está muy cerca de la voz",
       "area": "verification",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Auditoría, hallazgo 11",
-      "evidence": "Con un soplido 15 dB debajo de la voz el corte de «profesión» ya no se detecta; el crudo real está a ≈10 dB.",
-      "next_step": "Aviso cuando el tono de la habitación queda a menos de 20 dB de la voz."
+      "evidence": "Con un soplido 15 dB debajo de la voz el corte de «profesión» ya no se detecta (auditoría, hallazgo 11). Medido como la mediana del volumen con voz menos el piso de la habitación: EXEN6302 da 12 dB (el ruido se oye en las pausas) e IMG_4554, 26 dB. Ahora, cuando la voz del crudo queda a menos de 20 dB, el verificador da un aviso «Ruido» (no bloquea la subida) que dice que el chequeo de cortes tiene menos margen y que conviene escuchar los cortes y limpiar la voz.",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "verification/tests 29/29 (prueba nueva: habitación silenciosa > 25 dB da OK, con zumbido entre 5 y 15 dB da aviso; verify_reel suma el resultado «Ruido» del crudo de la lista de cortes). Con los crudos reales: EXEN6302 aviso (12 dB), IMG_4554 OK (26 dB). La mutación MIN_ROOM_MARGIN_DB 20 → 5 la detecta la suite.",
+      "files": [
+        "verification/checks.py",
+        "verification/voice_analysis.py",
+        "verification/thresholds.py",
+        "verification/tests/test_verification.py"
+      ]
     },
     {
       "id": "Q1",

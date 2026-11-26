@@ -41,6 +41,10 @@ SIBILANT_EXCESS_DB = 12.0
 #     respiraciones antes de hablar dejan desde 0,06 s (IMG_4554, 21,3 y 44,3 s) → 0,05 s o más = respiración.
 # Una respiración pegada a la voz (sin silencio en el medio) se sigue contando como voz: no se puede distinguir de una
 # «s» larga y es mejor marcar de más que dejar pasar una palabra cortada.
+# Ruido de la habitación (S2): cuánto tiene que estar la voz del crudo sobre el tono de la habitación (mediana del
+# volumen con voz menos el piso). EXEN6302 da 12 dB (se oye el ruido en las pausas) e IMG_4554, 26 dB.
+MIN_ROOM_MARGIN_DB = 20.0
+
 MIN_SUSTAINED_VOICE_SECONDS = 0.03
 BREATH_SEARCH_SECONDS = 0.50
 BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.12

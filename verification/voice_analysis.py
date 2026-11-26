@@ -142,6 +142,15 @@ def is_breath(analysis, start_seconds, end_seconds, side):
     return _longest_run(silent[last:voice_start]) >= _window_index(BREATH_PAUSE_BEFORE_VOICE_SECONDS)
 
 
+def room_margin_db(analysis):
+    """Cuántos dB está la voz (la mediana del volumen de las ventanas con voz) sobre el tono de la habitación, o None
+    si no hay voz."""
+    voiced = analysis.voice_band - analysis.room_voice_db >= VOICE_EXCESS_DB
+    if not voiced.any():
+        return None
+    return float(np.median(analysis.energy[voiced]) - analysis.floor_db)
+
+
 def mean_db(series, start_seconds, end_seconds):
     """Promedio (en potencia, devuelto en dB) de una serie por ventana entre dos tiempos."""
     first = max(0, int(start_seconds / ENERGY_WINDOW_SECONDS))
