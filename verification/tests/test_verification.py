@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from voice_analysis import analyze  # noqa: E402
 from checks import ERROR, OK, Word, find_cut_problems, find_ending_problems, verify_reel  # noqa: E402
+from instagram_zones import EDGE_MARGIN_PX, EDGE_ZONE_NAME, FRAME_SIZE, ZONES, intrusions, safe_area  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
 from thresholds import (ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUTS_MANIFEST_SUFFIX, FFMPEG,  # noqa: E402
@@ -334,6 +335,37 @@ def test_hook_process_blocks_with_exit_code_2_and_explains_on_stderr():
             stderr = result.stderr.decode("utf-8", errors="replace")
             assert result.returncode == expected, f"esperaba {expected} y dio {result.returncode}: {stderr[-300:]}"
             assert ("bloqueada" in stderr) == (expected == CLAUDE_CODE_BLOCKING_EXIT), stderr[-300:]
+
+
+def test_the_safe_area_avoids_every_instagram_zone_and_the_edge_air():
+    x0, y0, x1, y1 = safe_area()
+    assert (x0, y0, x1, y1) == (65, 270, 853, 1500), (x0, y0, x1, y1)
+    assert intrusions((x0, y0, x1, y1)) == []
+    for name, box in (("top_bar", (300, y0 - 1, 500, y0 + 50)), ("right_buttons", (x1 - 10, 1200, x1 + 1, 1300)),
+                      ("bottom_caption", (300, y1 - 50, 500, y1 + 1))):
+        assert [zone.name for zone in intrusions(box)] == [name], (name, intrusions(box))
+    for zone in ZONES:
+        x_start, y_start, x_end, y_end = zone.box
+        assert 0 <= x_start < x_end <= FRAME_SIZE[0] and 0 <= y_start < y_end <= FRAME_SIZE[1], zone
+
+
+def test_content_may_reach_further_right_above_the_icon_column_but_never_the_edge_air():
+    beside_the_head = (700, 400, FRAME_SIZE[0] - EDGE_MARGIN_PX, 600)      # arriba de la columna de íconos
+    assert intrusions(beside_the_head) == []
+    stuck_to_the_edge = (700, 400, FRAME_SIZE[0] - EDGE_MARGIN_PX + 1, 600)
+    assert [zone.name for zone in intrusions(stuck_to_the_edge)] == [EDGE_ZONE_NAME]
+    stuck_left = (EDGE_MARGIN_PX - 1, 800, 400, 900)
+    assert [zone.name for zone in intrusions(stuck_left)] == [EDGE_ZONE_NAME]
+    under_the_buttons_and_the_caption = (900, 1700, 1000, 1800)
+    assert {zone.name for zone in intrusions(under_the_buttons_and_the_caption)} == {"right_buttons", "bottom_caption"}
+
+
+def test_zones_scale_with_the_frame_size():
+    half = safe_area(540, 960)
+    full = safe_area()
+    assert all(abs(half_value * 2 - full_value) <= 1 for half_value, full_value in zip(half, full)), (half, full)
+    assert intrusions((10, 10, 20, 20), 540, 960)[0].name == "top_bar"
+    assert intrusions(half, 540, 960) == []
 
 
 def test_plain_report_has_no_color_codes():
