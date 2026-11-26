@@ -23,7 +23,7 @@
 ## Antes de usarlo con otra grabación
 - El motor supone la cara del crudo cerca de (650, 650) (`FACE_SOURCE_POINT` en `constants.py`): con otra grabación, revisá con `cuadros` que los encuadres dejen la cara donde querés.
 - El texto «detrás de la cabeza» funciona con paredes lisas y poco saturadas (gris, blanco). Con una pared de color, mirá los cuadros: si la máscara se come el fondo, poné ese texto adelante.
-- Usa fuentes de Windows (Arial Bold, Arial Black, Times y Segoe UI de `C:/Windows/Fonts`): en Mac o Linux no anda tal cual.
+- Las fuentes (Arial Bold, Arial Black, Times, Segoe UI, Consolas y Segoe UI Emoji) se buscan en Windows, Mac y Linux (`fonts.py`, o en la carpeta de `KINETIC_FONTS_DIR`); si falta una, el error dice cuál. En Mac y Linux no se probó un reel entero: Segoe UI y los emojis a color se reemplazan por Arial y Apple Color Emoji, mirá los cuadros la primera vez.
 
 ## Reglas del estilo
 (Lo que se aprende del feedback de los videos con este estilo, con la fecha. Si alguna choca con lo de arriba, gana la regla.)

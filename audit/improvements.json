@@ -564,9 +564,18 @@
       "title": "Portabilidad: fuentes de Windows",
       "area": "kinetic_engine",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Auditoría, hallazgo 10",
-      "evidence": "Las fuentes salen de C:/Windows/Fonts (en Mac o Linux no anda). La otra mitad ya está: desde el 26/11/2026 el motor escribe las rutas de la lista de cortes con «/» (antes, reel_v7.cortes.json decía «..\\\\..\\\\2 Crudos\\\\EXEN6302.MP4»)."
+      "evidence": "Las fuentes salen de C:/Windows/Fonts (en Mac o Linux no anda). La otra mitad ya está: desde el 26/11/2026 el motor escribe las rutas de la lista de cortes con «/» (antes, reel_v7.cortes.json decía «..\\\\..\\\\2 Crudos\\\\EXEN6302.MP4»).",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "styles/kinetic/tests: en esta compu (Windows) encuentra C:/Windows/Fonts/arialbd.ttf como siempre; con carpetas de prueba que imitan Mac («Arial Bold.ttf») y Linux (fuentes de Microsoft en subcarpetas) encuentra la misma fuente y PIL la abre; sin Arial Black falla diciendo cuál falta, qué archivos buscó, dónde y KINETIC_FONTS_DIR. Los 27 cuadros de prueba del plan v7 salen idénticos a los de antes. No se renderizó en una Mac ni en Linux de verdad: Segoe UI y los emojis a color de la bio se reemplazan por Arial y Apple Color Emoji, sin mirar.",
+      "files": [
+        "styles/kinetic/fonts.py",
+        "styles/kinetic/constants.py",
+        "styles/kinetic/typography.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     },
     {
       "id": "M7",

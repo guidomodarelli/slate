@@ -10,6 +10,7 @@ from constants import (FONT_EMOJI, FONT_GROTESK, FONT_HEAVY, FONT_SERIF, FONT_UI
                        SERIF_TRACKING_EM, SPRITE_PADDING_EM, TEXT_GLOW_CORE_OPACITY, TEXT_GLOW_CORE_RADIUS_EM,
                        TEXT_GLOW_OPACITY, TEXT_GLOW_RADIUS_EM, TEXT_SHADOW_OPACITY, TEXT_SHADOW_RADIUS_EM, UI_TRACKING_EM,
                        YELLOW)
+from fonts import resolve as resolve_font
 
 
 @dataclass(frozen=True)
@@ -43,7 +44,9 @@ class TextSprite:
 
 
 @lru_cache(maxsize=None)
-def load_font(path, size):
+def load_font(font, size):
+    """La fuente de un papel (FONT_GROTESK…, que fonts.py busca en el sistema) o de un archivo, a ese tamaño."""
+    path = resolve_font(font)
     try:
         return ImageFont.truetype(path, size)
     except OSError as error:

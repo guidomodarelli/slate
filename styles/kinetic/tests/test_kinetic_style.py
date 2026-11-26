@@ -40,6 +40,7 @@ from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, P
                          format_count, load_instagram_profile, make_document, make_follow_button, make_hand_pointer)
 from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError, read_frame_at  # noqa: E402
 import disk_cache  # noqa: E402
+import fonts  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -815,6 +816,35 @@ def test_drawing_in_several_processes_gives_the_same_reel_and_layout_as_in_one()
     (one_frames, one_layout), (many_frames, many_layout) = outputs["1"], outputs["3"]
     assert all(np.array_equal(first, second) for first, second in zip(one_frames, many_frames)), "los cuadros cambian"
     assert one_layout == many_layout, "el layout cambia según cuántos procesos dibujan"
+
+
+def test_fonts_are_found_with_their_windows_mac_or_linux_names():
+    """M6: el estilo ya no supone C:/Windows/Fonts. Con carpetas de prueba que imitan Mac (nombres largos) y Linux
+    (subcarpetas), encuentra la misma fuente; si falta, el error dice cuál, qué buscó y cómo arreglarlo."""
+    from PIL import ImageFont
+    windows_bold = fonts.find_font("grotesk", platform="win32")
+    assert os.path.basename(windows_bold).casefold() == "arialbd.ttf"
+    with tempfile.TemporaryDirectory() as folder:
+        mac = os.path.join(folder, "mac")
+        linux = os.path.join(folder, "linux", "truetype", "msttcorefonts")
+        empty = os.path.join(folder, "vacia")
+        for created in (mac, linux, empty):
+            os.makedirs(created)
+        with open(windows_bold, "rb") as source:
+            data = source.read()
+        for target in (os.path.join(mac, "Arial Bold.ttf"), os.path.join(linux, "arialbd.ttf")):
+            with open(target, "wb") as copy:
+                copy.write(data)
+        found_on_mac = fonts.find_font("grotesk", extra_folders=[mac], platform="darwin")
+        found_on_linux = fonts.find_font("grotesk", extra_folders=[os.path.join(folder, "linux")], platform="linux")
+        assert os.path.basename(found_on_mac) == "Arial Bold.ttf" and found_on_linux.startswith(linux)
+        assert ImageFont.truetype(found_on_mac, 40).getbbox("Hola")[2] > 0
+        try:
+            fonts.find_font("heavy", extra_folders=[empty], platform="darwin")
+            raise AssertionError("sin Arial Black tiene que fallar")
+        except fonts.FontNotFoundError as error:
+            assert "Arial Black" in str(error) and fonts.FONTS_FOLDER_VARIABLE in str(error), error
+    assert _raises(ValueError, fonts.find_font, "comic")
 
 
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():
