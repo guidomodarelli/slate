@@ -3,8 +3,10 @@
 Correr con el Python del kit (no necesita pytest):  python Estilos/estilo_kinetico/tests/test_estilo_kinetico.py
 Si pytest está instalado, también las encuentra:     python -m pytest Estilos/estilo_kinetico/tests
 """
+import json
 import os
 import sys
+import tempfile
 import traceback
 
 import numpy as np
@@ -12,13 +14,25 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from constants import BLOCK_EXIT_SECONDS, CANVAS_SIZE, FACE_SOURCE_POINT, WHITE, WORD_SPACE_EM, YELLOW  # noqa: E402
+from constants import (BLOCK_EXIT_SECONDS, CANVAS_SIZE, FACE_SOURCE_POINT, FOLLOW_BLUE, FONT_UI, INK,  # noqa: E402
+                       SOCIAL_DARK_BACKGROUND, WHITE, WORD_SPACE_EM, YELLOW)
 from effects import LightLeak, Pixelate  # noqa: E402
 from framing import Framing, FramingTimeline, apply_framing, coverage_zoom, map_point  # noqa: E402
+from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
+from pixel_assets import make_pixel_hand, make_pixel_text  # noqa: E402
+from pixel_robot import PIXEL_LOOKS, pixel_size_for, render_pixel_robot  # noqa: E402
+from robot import ROBOT_STYLES, RobotPose, render_robot  # noqa: E402
+from scenes import ANALYSIS_HIGHLIGHT_WORDS, AnalysisColumn, FrameContext  # noqa: E402
 from segmentation import person_mask  # noqa: E402
-from sound import SoundEvent, click, impact, whoosh  # noqa: E402
+from sound import SoundEvent, chime, click, impact, pop, tick, whoosh  # noqa: E402
 from text_layers import (BEHIND_LAYER, FRONT_LAYER, TitleLine, WordBlock, WordSpec, build_karaoke,  # noqa: E402
                          build_stack, build_title)
+from typography import (GROTESK_ON_LIGHT, draw_text_with_emoji, load_font, render_sprite,  # noqa: E402
+                        text_length_with_emoji, wrap_text_with_emoji)
+from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, ProfileFlowTimes,  # noqa: E402
+                         format_count, load_instagram_profile, make_document, make_follow_button, make_hand_pointer)
+
+COLOR_TOLERANCE = 30
 
 PIXEL_TOLERANCE = 2
 FLOAT_TOLERANCE = 1e-6
@@ -215,6 +229,200 @@ def test_synthesized_sounds_are_stereo_and_bounded():
 def test_sound_event_uses_default_gain_and_rejects_unknown_kinds():
     assert SoundEvent(1.0, "whoosh").gain_db < 0
     assert _raises(ValueError, SoundEvent, 1.0, "explosion")
+
+
+def _pixels_near(image, color):
+    pixels = np.asarray(image.convert("RGBA"), dtype=np.int16)
+    close = np.all(np.abs(pixels[..., :3] - np.array(color)) < COLOR_TOLERANCE, axis=2) & (pixels[..., 3] > 200)
+    return int(close.sum())
+
+
+def test_robot_renders_every_style_at_the_requested_height_with_its_yellow_eyes():
+    for style in ROBOT_STYLES:
+        robot = render_robot(RobotPose(), 300, style)
+        assert robot.height == 300 and _alpha_sum(robot) > 0
+    assert _pixels_near(render_robot(RobotPose(), 300, "clasico"), YELLOW) > 50
+    assert _raises(ValueError, render_robot, RobotPose(), 300, "carnaval")
+
+
+def test_marker_puts_a_highlight_behind_the_word_only_when_asked():
+    plain = render_sprite("cuenta", GROTESK_ON_LIGHT, 80, INK).image
+    marked = render_sprite("cuenta", GROTESK_ON_LIGHT, 80, INK, False, YELLOW).image
+    assert _pixels_near(plain, YELLOW) == 0
+    assert _pixels_near(marked, YELLOW) > 500
+
+
+def test_follow_button_goes_from_blue_seguir_to_grey_siguiendo():
+    follow = make_follow_button(400, 100)
+    following = make_follow_button(400, 100, following=True)
+    assert _pixels_near(follow, FOLLOW_BLUE) > 10000
+    assert _pixels_near(following, FOLLOW_BLUE) == 0
+
+
+def test_documents_have_a_colored_badge_per_kind():
+    for kind, (_, color) in DOCUMENT_STYLES.items():
+        assert _pixels_near(make_document(kind, 200), color) > 200
+
+
+PROFILE_TIMES = ProfileFlowTimes(typing_start=0.1, typing_end=0.4, result_show=0.3, result_tap=0.5, profile_in=0.6,
+                                 reel_tap=1.2, reel_open_end=1.5)
+REEL_COLOR = (200, 30, 40)
+
+
+def _profile_flow(theme, photo_path=None):
+    profile = InstagramProfile("guidoasesor.ia", "Guido | IA para profesionales", ("🚀 Potenciá tu trabajo.",), posts=1,
+                               followers=7, following=1, photo_path=photo_path)
+    screen = ProfileFlowScreen(profile, (("usá la IA", WHITE),), "caption", PROFILE_TIMES, theme=theme)
+    context = FrameContext(0.0, Image.new("RGB", CANVAS_SIZE, (200, 160, 140)), None, (540, 640))
+    return screen, context, Image.new("RGB", (560, 1212), REEL_COLOR)
+
+
+def test_profile_flow_goes_from_search_to_profile_to_playing_reel():
+    screen, context, reel_frame = _profile_flow("claro")
+    search = screen.render(context, 0.2, reel_frame)
+    profile = screen.render(context, 1.0, reel_frame)
+    reel = screen.render(context, 2.0, reel_frame)
+    assert search.getpixel((280, 700)) == WHITE
+    assert _pixels_near(profile, FOLLOW_BLUE) > 2000
+    assert _pixels_near(reel, REEL_COLOR) > 0.5 * 560 * 1212
+
+
+def test_dark_profile_shows_the_real_photo_and_only_the_real_posts():
+    photo_color = (20, 200, 60)
+    with tempfile.TemporaryDirectory() as folder:
+        photo_path = os.path.join(folder, "foto.png")
+        Image.new("RGB", (64, 64), photo_color).save(photo_path)
+        screen, context, reel_frame = _profile_flow("oscuro", photo_path)
+        profile = screen.render(context, 1.0, reel_frame)
+    left, top, right, bottom = screen.first_tile_box
+    assert profile.getpixel((560 - 10, 1212 - 10)) == SOCIAL_DARK_BACKGROUND
+    assert _pixels_near(profile, photo_color) > 2000
+    assert _pixels_near(profile.crop(screen.first_tile_box), REEL_COLOR) > 0.3 * (right - left) * (bottom - top)
+    assert profile.getpixel((int(right + (right - left) / 2), int((top + bottom) / 2))) == SOCIAL_DARK_BACKGROUND
+
+
+def test_instagram_profile_loads_from_json_with_spanish_keys():
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "perfil.json")
+        with open(path, "w", encoding="utf-8") as profile_file:
+            json.dump({"usuario": "guidoasesor.ia", "nombre": "Guido", "bio": ["🤖 hola"], "seguidores": 7,
+                       "foto": "foto.png"}, profile_file)
+        profile = load_instagram_profile(path)
+        assert (profile.handle, profile.followers, profile.posts) == ("guidoasesor.ia", 7, 0)
+        assert profile.photo_path == os.path.join(folder, "foto.png")
+        with open(path, "w", encoding="utf-8") as profile_file:
+            json.dump({"usuario": "guidoasesor.ia"}, profile_file)
+        assert _raises(ValueError, load_instagram_profile, path)
+
+
+def test_counts_look_like_instagram_in_spanish():
+    assert [format_count(value) for value in (7, 1234, 12500, 1_200_000)] == ["7", "1.234", "12,5 mil", "1,2 M"]
+
+
+def test_bio_emojis_are_drawn_in_color_next_to_the_text():
+    image = Image.new("RGB", (420, 70), (0, 0, 0))
+    font = load_font(FONT_UI, 30)
+    end = draw_text_with_emoji(image, (10, 10), "🚀 hola", font, WHITE)
+    pixels = np.asarray(image, dtype=np.int16)
+    colorful = (np.abs(pixels[..., 0] - pixels[..., 1]) > 40) | (np.abs(pixels[..., 1] - pixels[..., 2]) > 40)
+    assert colorful.sum() > 30
+    assert abs(end - (10 + text_length_with_emoji("🚀 hola", font))) < 1
+
+
+def test_long_bio_lines_wrap_by_words_within_the_width():
+    font = load_font(FONT_UI, 21)
+    text = "🤖 Potenciá tu trabajo con inteligencia artificial y mucho más todavía."
+    rows = wrap_text_with_emoji(text, font, 200)
+    assert len(rows) > 1 and " ".join(rows) == text
+    assert all(text_length_with_emoji(row, font) <= 200 for row in rows)
+
+
+def _max_white_runs(image):
+    """Cuántos tramos blancos separados hay como mucho en una fila (dedos separados por rayitas o bordes)."""
+    pixels = np.asarray(image.convert("RGBA"), dtype=np.int16)
+    white = np.all(pixels[..., :3] > 225, axis=2) & (pixels[..., 3] > 200)
+    best = 0
+    for row in white[: int(white.shape[0] * 0.6)]:
+        runs = int(np.count_nonzero(row[1:] & ~row[:-1])) + int(row[0])
+        best = max(best, runs)
+    return best
+
+
+def test_hands_show_four_separate_fingers():
+    for hand, (tip_x, tip_y) in (make_pixel_hand(230), make_hand_pointer(230)):
+        assert _max_white_runs(hand) >= 4
+        assert hand.getpixel((int(tip_x), int(tip_y) + 2))[3] > 200
+
+
+def test_pixel_robot_looks_use_whole_pixels_and_reject_unknown_names():
+    for name, look in PIXEL_LOOKS.items():
+        image = render_pixel_robot(RobotPose(), 400, name)
+        pixel_size = pixel_size_for(name, 400)
+        assert image.size == (look.canvas[0] * pixel_size, look.canvas[1] * pixel_size)
+        assert _pixels_near(image, YELLOW) > 0
+    assert _raises(ValueError, render_pixel_robot, RobotPose(), 400, "acuarela")
+    assert _raises(ValueError, render_pixel_robot, RobotPose(), 400, "16bits", "pijama")
+
+
+def test_pixel_robot_runs_on_legs_floats_otherwise_and_dresses_as_teacher():
+    shoe_red = (214, 40, 54)
+    floating = render_pixel_robot(RobotPose(), 480, "16bits")
+    running = render_pixel_robot(RobotPose(legs_deg=(126, 54)), 480, "16bits")
+    bottom = (0, int(floating.height * 0.86), floating.width, floating.height)
+    assert _pixels_near(running.crop(bottom), shoe_red) > 0 and _pixels_near(floating.crop(bottom), shoe_red) == 0
+    cap = (30, 32, 42)
+    teacher = render_pixel_robot(RobotPose(), 480, "16bits", "profesor")
+    assert _pixels_near(teacher, cap) > _pixels_near(floating, cap)
+
+
+def test_pixel_text_only_uses_letters_it_knows():
+    assert make_pixel_text("LEVEL UP!", 4).width > 0
+    assert _raises(ValueError, make_pixel_text, "HOLA", 4)
+
+
+def test_level_up_bar_fills_one_step_per_word_and_completes_at_the_level():
+    burst = LevelUpBurst(1.0, 2.0, 2.5, (540, 300), step_times=(1.1, 1.3, 1.5))
+    ratios = [burst.fill_ratio(time) for time in (1.05, 1.28, 1.48, 1.7)]
+    assert ratios[0] < ratios[1] < ratios[2] < ratios[3] < 1.0
+    assert abs(burst.fill_ratio(2.3) - 1.0) < FLOAT_TOLERANCE
+
+
+def test_stopwatch_turns_faster_and_faster():
+    watch = StopwatchSpin(0.0, 1.0, (540, 900))
+    first_half, second_half = watch.turns(0.5) - watch.turns(0.0), watch.turns(1.0) - watch.turns(0.5)
+    assert second_half > first_half > 0
+
+
+def test_robot_teach_rejects_missing_taps_and_unknown_sides():
+    assert _raises(ValueError, RobotTeach, 1.0, (), 2.0, (900, 900), 300, (500, 400))
+    assert _raises(ValueError, RobotTeach, 1.0, (1.3,), 2.0, (900, 900), 300, (500, 400), side="arriba")
+
+
+def test_overlays_only_draw_inside_their_time_window():
+    for overlay in (RobotWave(1.0, 2.0, (540, 1500), 300), LevelUpBurst(1.0, 1.5, 2.0, (540, 900), step_times=(1.1,)),
+                    FollowTap(1.0, 1.4, 2.0, (540, 1200), "@guidoasesor.ia"),
+                    RobotTeach(1.0, (1.3,), 2.0, (900, 900), 300, (500, 400)), RobotRun(1.0, 2.0, 1700, 288),
+                    StopwatchSpin(1.0, 2.0, (540, 900))):
+        before, during = (Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0)) for _ in range(2))
+        overlay.draw(before, 0.5)
+        overlay.draw(during, 1.6)
+        assert _alpha_sum(before) == 0 and _alpha_sum(during) > 0
+        assert not overlay.has_words_behind()
+
+
+def test_analysis_lines_repeat_exactly_and_highlight_the_key_words():
+    column = AnalysisColumn(40, 22, 60.0, seed=5)
+    lines = [column.line(index) for index in range(200)]
+    assert lines == [column.line(index) for index in range(200)]
+    assert any(any(word in line for word in ANALYSIS_HIGHLIGHT_WORDS) for line in lines)
+
+
+def test_new_sounds_are_stereo_and_bounded():
+    for sound in (chime(), pop(), tick()):
+        assert sound.ndim == 2 and sound.shape[1] == 2
+        assert np.isfinite(sound).all() and np.abs(sound).max() <= 1.0 + FLOAT_TOLERANCE
+    for kind in ("chime", "pop", "tick"):
+        assert SoundEvent(1.0, kind).gain_db < 0
 
 
 def run_all():

@@ -9,7 +9,8 @@ from constants import (BLOCK_EXIT_SECONDS, ENTRANCE_BLUR_PX, ENTRANCE_DISTANCE_P
                        STACK_LINE_ADVANCE_EM, TITLE_LINE_GAP_EM, WHITE, WORD_ENTRANCE_SECONDS, WORD_SPACE_EM)
 from motion import (clamp01, directional_blur, ease_in_cubic, ease_in_out_cubic, ease_out_back, ease_out_cubic,
                     gaussian_blur_rgba, lerp, multiply_alpha, paste_rgba)
-from typography import GROTESK, HEAVY, SERIF, fit_size, ink_extent, is_glowing, render_sprite
+from typography import (GROTESK, GROTESK_ON_LIGHT, HEAVY, HEAVY_ON_LIGHT, SERIF, SERIF_ON_LIGHT, fit_size, ink_extent,
+                        is_glowing, render_sprite)
 
 # De dónde viene cada palabra al entrar (vector unitario hacia su punto de partida).
 ENTRANCE_DIRECTIONS = {
@@ -20,6 +21,7 @@ ENTRANCE_DIRECTIONS = {
 }
 DEFAULT_STACK_ENTRANCES = ("from_right", "from_below", "from_left", "from_below")
 LINE_STYLES = {"serif": SERIF, "heavy": HEAVY, "grotesk": GROTESK}
+LINE_STYLES_ON_LIGHT = {"serif": SERIF_ON_LIGHT, "heavy": HEAVY_ON_LIGHT, "grotesk": GROTESK_ON_LIGHT}
 TITLE_ENTRANCES = {"serif": "fade", "heavy": "slam", "grotesk": "from_below"}
 EXIT_STYLES = ("drop", "rise", "blur", "fade", "cut")
 EARLY_VISIBILITY_SECONDS = 0.05
@@ -31,11 +33,16 @@ LAYERS = (ALL_LAYERS, BEHIND_LAYER, FRONT_LAYER)
 
 @dataclass
 class WordSpec:
-    """Una palabra a mostrar y cuándo entra."""
+    """Una palabra a mostrar y cuándo entra. marker: color de un resaltador detrás (para fondos claros)."""
     text: str
     start: float
     color: tuple = WHITE
     scale: float = 1.0
+    marker: tuple = None
+
+
+def _sprite(word, style, size):
+    return render_sprite(word.text, style, int(size * word.scale), word.color, is_glowing(word.color), word.marker)
 
 
 @dataclass
@@ -229,7 +236,7 @@ def build_stack(lines, size, align="left", tilt_deg=0.0, entrances=DEFAULT_STACK
     entrance_index = 0
     for line in lines:
         line_size = int(size * max(word.scale for word in line))
-        sprites = [render_sprite(word.text, style, int(size * word.scale), word.color, is_glowing(word.color)) for word in line]
+        sprites = [_sprite(word, style, size) for word in line]
         line_height = max(sprite.height for sprite in sprites)
         for word, sprite, center_x in zip(line, sprites, _word_centers_x(sprites, WORD_SPACE_EM * line_size, align)):
             center_y = y_cursor + line_height - sprite.height / 2
@@ -240,7 +247,7 @@ def build_stack(lines, size, align="left", tilt_deg=0.0, entrances=DEFAULT_STACK
 
 
 def build_title(lines, max_width, heavy_max_size=190, serif_size=74, grotesk_size=110, tilt_deg=0.0,
-                fit_each_heavy_line=False):
+                fit_each_heavy_line=False, on_light_background=False):
     """Título centrado: líneas serif finas y líneas en mayúscula pesada, con el espacio normal entre palabras.
 
     Las líneas pesadas comparten tamaño (el de la más ancha) o, con fit_each_heavy_line, cada una llena el ancho
@@ -252,7 +259,7 @@ def build_title(lines, max_width, heavy_max_size=190, serif_size=74, grotesk_siz
     previous_ink_bottom = None
     previous_size = None
     for line in lines:
-        style = LINE_STYLES[line.kind]
+        style = (LINE_STYLES_ON_LIGHT if on_light_background else LINE_STYLES)[line.kind]
         line_text = " ".join(word.text for word in line.words)
         if line.kind == "heavy" and fit_each_heavy_line and not line.size:
             size = fit_size([line_text], HEAVY, max_width, heavy_max_size)
@@ -265,8 +272,7 @@ def build_title(lines, max_width, heavy_max_size=190, serif_size=74, grotesk_siz
             box_top = 0.0
         else:
             box_top = previous_ink_bottom + TITLE_LINE_GAP_EM * min(size, previous_size) - ink_top
-        sprites = [render_sprite(word.text, style, int(size * word.scale), word.color, is_glowing(word.color))
-                   for word in line.words]
+        sprites = [_sprite(word, style, size) for word in line.words]
         for word, sprite, center_x in zip(line.words, sprites, _word_centers_x(sprites, WORD_SPACE_EM * size, "center")):
             placed.append(_place(sprite, center_x, box_top + sprite.height / 2, word.start, TITLE_ENTRANCES[line.kind],
                                  tilt_deg, line.behind_subject))
@@ -280,7 +286,7 @@ def build_karaoke(words, anchor, size, end, style=GROTESK, entrance="pop"):
     blocks = []
     for index, word in enumerate(words):
         word_end = words[index + 1].start if index + 1 < len(words) else end
-        sprite = render_sprite(word.text, style, int(size * word.scale), word.color, is_glowing(word.color))
+        sprite = _sprite(word, style, size)
         placed = [PlacedWord(sprite.image, 0.0, 0.0, word.start, entrance, sprite.width)]
         blocks.append(WordBlock(placed, anchor, word_end, exit_style="cut", entrance_seconds=0.10))
     return blocks

@@ -1,14 +1,16 @@
 """Escenas: cada una dibuja la base de un tramo del reel (vos hablando, la ventana de presentación, el celular,
-el mapa con tarjetas o la carpeta)."""
+el mapa con tarjetas, la pantalla «analizando» o la carpeta)."""
 import bisect
 import math
+import random
 from dataclasses import dataclass, field
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
-from constants import (CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, EYE_SPAN_SOURCE_PX, FRAMES_PER_SECOND, PATH_RED,
-                       ZOOM_BLUR_FRAMES, ZOOM_BLUR_STRENGTH)
+from constants import (ANALYSIS_BACKGROUND_BOTTOM, ANALYSIS_BACKGROUND_TOP, ANALYSIS_SCAN, ANALYSIS_TEXT_BRIGHT,
+                       ANALYSIS_TEXT_DIM, CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, EYE_SPAN_SOURCE_PX, FONT_MONO,
+                       FRAMES_PER_SECOND, PATH_RED, YELLOW, ZOOM_BLUR_FRAMES, ZOOM_BLUR_STRENGTH)
 from effects import directional_blur_frame, scale_about, zoom_blur
 from framing import apply_framing, coverage_zoom, crop_center, map_point
 from graphics import (PHONE_SCREEN_SIZE, PhoneMockup, draw_eye_boxes, draw_folder, draw_folder_caption, make_card,
@@ -16,6 +18,8 @@ from graphics import (PHONE_SCREEN_SIZE, PhoneMockup, draw_eye_boxes, draw_folde
 from motion import (clamp01, ease_in_cubic, ease_in_out_cubic, ease_out_back, ease_out_cubic, gaussian_blur_rgba,
                     lerp, multiply_alpha, paste_rgba)
 from segmentation import person_mask
+from typography import load_font
+from ui_elements import make_document
 
 FRAME_SECONDS = 1 / FRAMES_PER_SECOND
 CARD_ENTRANCE_SECONDS = 0.32
@@ -23,9 +27,13 @@ PILL_ENTRANCE_SECONDS = 0.18
 PATH_WIDTH_PX = 10
 PATH_SAMPLES_PER_SEGMENT = 24
 OFFSCREEN_MARGIN_PX = 900
-FOLDER_HEADROOM_PX = 320
 CAMERA_BLUR_SHUTTER = 0.4
 CAMERA_BLUR_MAX_PX = 45
+DOCUMENT_HEADROOM_PX = 1100
+DOCUMENT_FALL_SECONDS = 0.34
+DOCUMENT_FALL_DISTANCE_PX = 1000
+FOLDER_BOUNCE_SECONDS = 0.16
+FOLDER_BOUNCE_AMOUNT = 0.04
 
 
 @dataclass
@@ -131,14 +139,20 @@ class IntroWindowScene(Scene):
 
 class PhoneScene(Scene):
     """El video adentro de un celular sobre fondo claro: entra chico y desenfocado, crece, y al final la pantalla
-    se agranda hasta llenar el cuadro (zoom hacia adentro del celular)."""
+    se agranda hasta llenar el cuadro (zoom hacia adentro del celular).
+
+    Con screen_renderer, la pantalla muestra otra cosa (por ejemplo, tu perfil y tu reel); recibe tu video ya
+    encuadrado para usarlo adentro.
+    """
 
     def __init__(self, start, end, screen_framing, inner_blocks, center=(540, 980), entrance_seconds=0.45,
-                 exit_seconds=0.24, scale_from=0.50, scale_settled=0.84, scale_hold=0.90, scale_fill=2.06):
+                 exit_seconds=0.24, scale_from=0.50, scale_settled=0.84, scale_hold=0.90, scale_fill=2.06,
+                 screen_renderer=None):
         super().__init__(start, end)
         self.screen_framing = screen_framing
         self.base_zoom = coverage_zoom(screen_framing, screen_framing.zoom)
         self.inner_blocks = inner_blocks
+        self.screen_renderer = screen_renderer
         self.center = center
         self.entrance_seconds = entrance_seconds
         self.exit_seconds = exit_seconds
@@ -161,6 +175,8 @@ class PhoneScene(Scene):
         zoom = self.base_zoom + self.screen_framing.push_per_second * (time - self.start)
         framed = apply_framing(context.display, self.screen_framing, zoom)
         screen = crop_center(framed, PHONE_SCREEN_SIZE[0] / PHONE_SCREEN_SIZE[1]).resize(PHONE_SCREEN_SIZE, Image.Resampling.BILINEAR)
+        if self.screen_renderer is not None:
+            screen = self.screen_renderer.render(context, time, screen)
         screen = screen.convert("RGBA")
         for block in self.inner_blocks:
             block.draw(screen, time)
@@ -207,6 +223,33 @@ def _catmull_rom(points, samples):
     return curve
 
 
+def draw_video_card(canvas, card, zoom, context, center_x, center_y):
+    """Tarjeta redondeada con tu video (entra con rebote y desenfoque) y su etiqueta tipo píldora."""
+    time = context.time
+    if not (-OFFSCREEN_MARGIN_PX < center_y < CANVAS_HEIGHT + OFFSCREEN_MARGIN_PX):
+        return
+    progress = clamp01((time - card.start) / CARD_ENTRANCE_SECONDS)
+    framed = apply_framing(context.display, card.content_framing, zoom)
+    content = crop_center(framed, card.size[0] / card.size[1]).resize(card.size, Image.Resampling.BILINEAR).convert("RGBA")
+    for block in card.inner_blocks:
+        block.draw(content, time)
+    image = make_card(content, card.size, rotation_deg=card.rotation_deg * lerp(2.2, 1.0, ease_out_cubic(progress)))
+    scale = lerp(0.72, 1.0, ease_out_back(progress))
+    if abs(scale - 1) > 0.01:
+        image = image.resize((int(image.width * scale), int(image.height * scale)), Image.Resampling.BILINEAR)
+    if progress < 1:
+        image = multiply_alpha(gaussian_blur_rgba(image, 10 * (1 - progress)), clamp01(progress * 2.5))
+    paste_rgba(canvas, image, center_x - image.width / 2, center_y - image.height / 2)
+    if card.label and time >= card.label_start:
+        pill_progress = clamp01((time - card.label_start) / PILL_ENTRANCE_SECONDS)
+        pill = make_pill(card.label)
+        pill_scale = lerp(0.6, 1.0, ease_out_back(pill_progress))
+        pill = pill.resize((max(1, int(pill.width * pill_scale)), max(1, int(pill.height * pill_scale))), Image.Resampling.BILINEAR)
+        pill = multiply_alpha(pill, clamp01(pill_progress * 3))
+        pill_center_y = center_y + card.size[1] * scale / 2 + 6
+        paste_rgba(canvas, pill, center_x - pill.width / 2, pill_center_y - pill.height / 2)
+
+
 class MapScene(Scene):
     """Pergamino tipo mapa que la cámara recorre, con una línea roja que se dibuja y tarjetas con etiquetas."""
 
@@ -249,33 +292,6 @@ class MapScene(Scene):
             points = [(x - camera_x, y - camera_y) for x, y in segment[:count]]
             draw.line(points, fill=PATH_RED + (255,), width=PATH_WIDTH_PX, joint="curve")
 
-    def _draw_card(self, canvas, card, zoom, context, camera_x, camera_y):
-        time = context.time
-        center_x = card.world_center[0] - camera_x
-        center_y = card.world_center[1] - camera_y
-        if not (-OFFSCREEN_MARGIN_PX < center_y < CANVAS_HEIGHT + OFFSCREEN_MARGIN_PX):
-            return
-        progress = clamp01((time - card.start) / CARD_ENTRANCE_SECONDS)
-        framed = apply_framing(context.display, card.content_framing, zoom)
-        content = crop_center(framed, card.size[0] / card.size[1]).resize(card.size, Image.Resampling.BILINEAR).convert("RGBA")
-        for block in card.inner_blocks:
-            block.draw(content, time)
-        image = make_card(content, card.size, rotation_deg=card.rotation_deg * lerp(2.2, 1.0, ease_out_cubic(progress)))
-        scale = lerp(0.72, 1.0, ease_out_back(progress))
-        if abs(scale - 1) > 0.01:
-            image = image.resize((int(image.width * scale), int(image.height * scale)), Image.Resampling.BILINEAR)
-        if progress < 1:
-            image = multiply_alpha(gaussian_blur_rgba(image, 10 * (1 - progress)), clamp01(progress * 2.5))
-        paste_rgba(canvas, image, center_x - image.width / 2, center_y - image.height / 2)
-        if card.label and time >= card.label_start:
-            pill_progress = clamp01((time - card.label_start) / PILL_ENTRANCE_SECONDS)
-            pill = make_pill(card.label)
-            pill_scale = lerp(0.6, 1.0, ease_out_back(pill_progress))
-            pill = pill.resize((max(1, int(pill.width * pill_scale)), max(1, int(pill.height * pill_scale))), Image.Resampling.BILINEAR)
-            pill = multiply_alpha(pill, clamp01(pill_progress * 3))
-            pill_center_y = center_y + card.size[1] * scale / 2 + 6
-            paste_rgba(canvas, pill, center_x - pill.width / 2, pill_center_y - pill.height / 2)
-
     def render(self, context):
         time = context.time
         camera_x, camera_y = self._camera(time)
@@ -284,44 +300,155 @@ class MapScene(Scene):
         self._draw_path(canvas, time, camera_x, camera_y)
         for card, zoom in zip(self.cards, self.card_zooms):
             if time >= card.start - 0.02:
-                self._draw_card(canvas, card, zoom, context, camera_x, camera_y)
+                draw_video_card(canvas, card, zoom, context, card.world_center[0] - camera_x, card.world_center[1] - camera_y)
         frame = np.asarray(canvas.convert("RGB"))
         blur_x = float(np.clip((camera_x - previous_x) * CAMERA_BLUR_SHUTTER, -CAMERA_BLUR_MAX_PX, CAMERA_BLUR_MAX_PX))
         blur_y = float(np.clip((camera_y - previous_y) * CAMERA_BLUR_SHUTTER, -CAMERA_BLUR_MAX_PX, CAMERA_BLUR_MAX_PX))
         return Image.fromarray(directional_blur_frame(frame, blur_x, blur_y))
 
 
-class FolderScene(Scene):
-    """Carpeta de escritorio: su nombre cambia con lo que decís, el cursor la abre y la cámara entra en ella."""
+ANALYSIS_TEMPLATES = (
+    "> analizando contexto... {percent}%",
+    "> detectando tareas repetitivas [{count}]",
+    "> procesando ideas... ok",
+    "> aplicando IA a tu flujo de trabajo",
+    "> optimizando tiempo: -{percent}%",
+    "> conectando herramientas... ok",
+    "> aprendiendo de ejemplos prácticos",
+    "> generando propuestas ({count})",
+    "  0x{first:04X} 0x{second:04X} 0x{third:04X}",
+    "  [{seconds:.2f}s] tokens: {tokens}",
+    "> evaluando tu profesión...",
+    "> listo para aplicar",
+)
+ANALYSIS_HIGHLIGHT_WORDS = ("aplicar", "profesión")
+ANALYSIS_SCAN_PERIOD_SECONDS = 1.8
+ANALYSIS_SCAN_HALF_HEIGHT = 90
 
-    def __init__(self, start, end, label_words, caption, meta, click_time, open_time, zoom_start, paper_framing,
+
+@dataclass(frozen=True)
+class AnalysisColumn:
+    """Columna de texto que sube como un registro de análisis."""
+    left: int
+    font_size: int
+    speed_px_per_second: float
+    seed: int
+
+    def line(self, index):
+        rng = random.Random(self.seed * 100003 + index)
+        template = ANALYSIS_TEMPLATES[rng.randrange(len(ANALYSIS_TEMPLATES))]
+        return template.format(percent=rng.randint(12, 99), count=rng.randint(3, 48), first=rng.randrange(65536),
+                               second=rng.randrange(65536), third=rng.randrange(65536), seconds=rng.uniform(0.1, 9.9),
+                               tokens=rng.randint(120, 9800))
+
+
+class AnalysisScene(Scene):
+    """Fondo oscuro con texto chiquito que corre «analizando» (en vez de un segundo mapa), una línea de luz que
+    escanea y la tarjeta con tu video encima."""
+
+    def __init__(self, start, end, cards, seed=5):
+        super().__init__(start, end)
+        self.cards = cards
+        self.card_zooms = [coverage_zoom(card.content_framing, card.content_framing.zoom) for card in cards]
+        rows = np.linspace(0, 1, CANVAS_HEIGHT, dtype=np.float32)[:, None, None]
+        top, bottom = (np.array(color, np.float32) for color in (ANALYSIS_BACKGROUND_TOP, ANALYSIS_BACKGROUND_BOTTOM))
+        gradient = (top + (bottom - top) * rows).astype(np.uint8)
+        self.background = Image.fromarray(np.repeat(gradient, CANVAS_WIDTH, axis=1))
+        self.columns = (AnalysisColumn(40, 23, 64.0, seed), AnalysisColumn(560, 21, 48.0, seed + 1))
+
+    def _text(self, canvas, time):
+        draw = ImageDraw.Draw(canvas)
+        elapsed = time - self.start
+        for column in self.columns:
+            font = load_font(FONT_MONO, column.font_size)
+            line_height = column.font_size * 1.55
+            offset = elapsed * column.speed_px_per_second
+            first = int(offset // line_height)
+            for row in range(int(CANVAS_HEIGHT / line_height) + 2):
+                index = first + row
+                y = row * line_height - offset % line_height
+                text = column.line(index)
+                if any(word in text for word in ANALYSIS_HIGHLIGHT_WORDS):
+                    color = YELLOW + (200,)
+                elif index % 5 == 0:
+                    color = ANALYSIS_TEXT_BRIGHT + (190,)
+                else:
+                    color = ANALYSIS_TEXT_DIM + (170,)
+                draw.text((column.left, y), text, font=font, fill=color)
+
+    def _scan(self, canvas, time):
+        progress = ((time - self.start) % ANALYSIS_SCAN_PERIOD_SECONDS) / ANALYSIS_SCAN_PERIOD_SECONDS
+        center_y = progress * (CANVAS_HEIGHT + 2 * ANALYSIS_SCAN_HALF_HEIGHT) - ANALYSIS_SCAN_HALF_HEIGHT
+        band = np.zeros((2 * ANALYSIS_SCAN_HALF_HEIGHT, CANVAS_WIDTH, 4), np.uint8)
+        band[..., :3] = ANALYSIS_SCAN
+        rows = np.abs(np.arange(2 * ANALYSIS_SCAN_HALF_HEIGHT) - ANALYSIS_SCAN_HALF_HEIGHT) / ANALYSIS_SCAN_HALF_HEIGHT
+        band[..., 3] = (np.clip(1 - rows, 0, 1) ** 3 * 70).astype(np.uint8)[:, None]
+        band[ANALYSIS_SCAN_HALF_HEIGHT - 1:ANALYSIS_SCAN_HALF_HEIGHT + 1, :, 3] = 200
+        paste_rgba(canvas, Image.fromarray(band, "RGBA"), 0, center_y - ANALYSIS_SCAN_HALF_HEIGHT)
+
+    def render(self, context):
+        time = context.time
+        canvas = self.background.convert("RGBA")
+        self._text(canvas, time)
+        self._scan(canvas, time)
+        for card, zoom in zip(self.cards, self.card_zooms):
+            if time >= card.start - 0.02:
+                draw_video_card(canvas, card, zoom, context, card.world_center[0], card.world_center[1])
+        frame = np.asarray(canvas.convert("RGB")).astype(np.float32) * vignette_mask(0.45)
+        return Image.fromarray(frame.astype(np.uint8))
+
+
+@dataclass(frozen=True)
+class DocumentDrop:
+    """Documento que entra volando a la carpeta (se «importa»): tipo DOC, PDF, XLS o PPT."""
+    start: float
+    kind: str
+    offset_x: float
+    rotation_deg: float
+
+
+class FolderScene(Scene):
+    """Carpeta de escritorio: su nombre cambia con lo que decís, le caen documentos adentro, el cursor la abre y
+    la cámara entra en ella."""
+
+    def __init__(self, start, end, label_words, caption, meta, click_time, open_time, zoom_start, documents,
                  center=(540, 860)):
         super().__init__(start, end)
         self.label_times = [time for time, _ in label_words]
         self.labels = [text for _, text in label_words]
         self.caption, self.meta = caption, meta
         self.click_time, self.open_time, self.zoom_start = click_time, open_time, zoom_start
-        self.paper_framing = paper_framing
-        self.paper_zoom = coverage_zoom(paper_framing, paper_framing.zoom)
+        self.documents = documents
         self.center = center
 
     def _label(self, time):
         index = bisect.bisect_right(self.label_times, time) - 1
         return self.labels[index] if index >= 0 else ""
 
-    def _papers(self, folder, open_progress, context):
-        """Papeles (con tu video) que salen de la carpeta al abrirse, en abanico."""
-        if open_progress <= 0:
-            return
-        framed = apply_framing(context.display, self.paper_framing, self.paper_zoom)
-        content = crop_center(framed, 0.78)
-        rise = ease_out_back(open_progress)
-        resting_center_y = FOLDER_HEADROOM_PX + 260
-        for offset_x, lift, rotation in ((-120, 150, 14), (120, 170, -12), (0, 210, 2)):
-            paper = make_card(content, (230, 295), radius=22, rotation_deg=rotation * rise)
-            left = folder.width / 2 + offset_x * rise - paper.width / 2
-            top = resting_center_y - lift * rise - paper.height / 2
-            paste_rgba(folder, paper, left, top)
+    def _bounce(self, time):
+        """La carpeta rebota un poquito cada vez que le cae un documento."""
+        amount = 0.0
+        for document in self.documents:
+            since_landing = time - (document.start + DOCUMENT_FALL_SECONDS)
+            if 0 <= since_landing < FOLDER_BOUNCE_SECONDS:
+                amount = max(amount, math.sin(math.pi * since_landing / FOLDER_BOUNCE_SECONDS))
+        return 1 + FOLDER_BOUNCE_AMOUNT * amount
+
+    def _documents(self, folder, time, open_progress):
+        resting_center_y = DOCUMENT_HEADROOM_PX + 278
+        rise = ease_out_back(open_progress) if open_progress > 0 else 0.0
+        for index, document in enumerate(self.documents):
+            if time < document.start:
+                continue
+            fall = clamp01((time - document.start) / DOCUMENT_FALL_SECONDS)
+            page = make_document(document.kind)
+            rotation = document.rotation_deg * lerp(3.0, 1.0, ease_out_cubic(fall)) + document.rotation_deg * rise * 0.6
+            if abs(rotation) > 0.2:
+                page = page.rotate(rotation, Image.Resampling.BICUBIC, expand=True)
+            center_y = lerp(resting_center_y - DOCUMENT_FALL_DISTANCE_PX, resting_center_y, ease_in_cubic(fall))
+            center_y -= (150 + 30 * index) * rise
+            center_x = folder.width / 2 + document.offset_x * (1 + 0.4 * rise)
+            paste_rgba(folder, page, center_x - page.width / 2, center_y - page.height / 2)
 
     def _cursor_position(self, time):
         start_point = (1030, 1780)
@@ -340,16 +467,16 @@ class FolderScene(Scene):
         intro = clamp01((time - self.start) / 0.28)
         open_progress = clamp01((time - self.open_time) / 0.34)
         back, front = draw_folder(self._label(time), open_progress)
-        folder = Image.new("RGBA", (back.width, back.height + FOLDER_HEADROOM_PX), (0, 0, 0, 0))
-        folder.alpha_composite(back, (0, FOLDER_HEADROOM_PX))
-        self._papers(folder, open_progress, context)
-        folder.alpha_composite(front, (0, FOLDER_HEADROOM_PX))
-        scale = lerp(0.78, 1.0, ease_out_back(intro))
+        folder = Image.new("RGBA", (back.width, back.height + DOCUMENT_HEADROOM_PX), (0, 0, 0, 0))
+        folder.alpha_composite(back, (0, DOCUMENT_HEADROOM_PX))
+        self._documents(folder, time, open_progress)
+        folder.alpha_composite(front, (0, DOCUMENT_HEADROOM_PX))
+        scale = lerp(0.78, 1.0, ease_out_back(intro)) * self._bounce(time)
         folder = folder.resize((int(folder.width * scale), int(folder.height * scale)), Image.Resampling.BILINEAR)
         if intro < 1:
             folder = multiply_alpha(gaussian_blur_rgba(folder, 10 * (1 - intro)), clamp01(intro * 2.5))
-        image_center_y = self.center[1] - FOLDER_HEADROOM_PX * scale / 2
-        paste_rgba(canvas, folder, self.center[0] - folder.width / 2, image_center_y - folder.height / 2)
+        body_top = self.center[1] - back.height * scale / 2
+        paste_rgba(canvas, folder, self.center[0] - folder.width / 2, body_top - DOCUMENT_HEADROOM_PX * scale)
         if intro >= 1:
             draw_folder_caption(canvas, self.center[0], self.center[1] + back.height / 2 - 30, self.caption, self.meta)
         cursor, (tip_x, tip_y) = make_cursor()

@@ -11,8 +11,11 @@ from video_io import FFMPEG
 SAMPLE_RATE = 48000
 CHANNELS = 2
 PEAK_LIMIT = 0.97
-SOUND_KINDS = ("whoosh", "soft_whoosh", "impact", "click")
-DEFAULT_GAIN_DB = {"whoosh": -22.0, "soft_whoosh": -29.0, "impact": -27.0, "click": -20.0}
+SOUND_KINDS = ("whoosh", "soft_whoosh", "impact", "click", "chime", "pop", "tick")
+DEFAULT_GAIN_DB = {"whoosh": -22.0, "soft_whoosh": -29.0, "impact": -27.0, "click": -20.0, "chime": -21.0,
+                   "pop": -22.0, "tick": -30.0}
+CHIME_NOTES_HZ = (1046.5, 1318.5, 1568.0, 2093.0)
+CHIME_NOTE_SECONDS = 0.075
 
 
 @dataclass
@@ -80,11 +83,49 @@ def click(seed=2):
     return np.stack([mixed, mixed], axis=1)
 
 
+def chime():
+    """«Ding» ascendente de cuatro notas (subir de nivel)."""
+    note_count = int(CHIME_NOTE_SECONDS * SAMPLE_RATE)
+    tail = int(0.5 * SAMPLE_RATE)
+    total = np.zeros(note_count * len(CHIME_NOTES_HZ) + tail, np.float32)
+    for index, frequency in enumerate(CHIME_NOTES_HZ):
+        seconds = np.arange(note_count + tail, dtype=np.float32) / SAMPLE_RATE
+        tone = (np.sin(2 * np.pi * frequency * seconds) + 0.3 * np.sin(4 * np.pi * frequency * seconds)) * np.exp(-seconds / 0.16)
+        start = index * note_count
+        total[start:start + len(tone)] += tone
+    total /= max(1e-6, np.abs(total).max())
+    return np.stack([total, total], axis=1)
+
+
+def pop():
+    """«Pop» corto que sube de tono (algo que aparece)."""
+    count = int(0.09 * SAMPLE_RATE)
+    seconds = np.arange(count, dtype=np.float32) / SAMPLE_RATE
+    frequency = 320 + 900 * seconds / seconds[-1]
+    wave = np.sin(2 * np.pi * np.cumsum(frequency) / SAMPLE_RATE) * np.exp(-seconds / 0.03)
+    wave /= max(1e-6, np.abs(wave).max())
+    return np.stack([wave, wave], axis=1)
+
+
+def tick(seed=3):
+    """Tecla suave (se escribe en el buscador)."""
+    rng = np.random.default_rng(seed)
+    count = int(0.025 * SAMPLE_RATE)
+    seconds = np.arange(count, dtype=np.float32) / SAMPLE_RATE
+    wave = rng.standard_normal(count).astype(np.float32) * np.exp(-seconds / 0.004)
+    wave += 0.6 * np.sin(2 * np.pi * 4200 * seconds) * np.exp(-seconds / 0.003)
+    wave /= max(1e-6, np.abs(wave).max())
+    return np.stack([wave, wave], axis=1)
+
+
 SYNTHESIZERS = {
     "whoosh": lambda seed: whoosh(0.55, seed),
     "soft_whoosh": lambda seed: whoosh(0.38, seed),
     "impact": lambda seed: impact(0.8, seed),
     "click": lambda seed: click(seed),
+    "chime": lambda seed: chime(),
+    "pop": lambda seed: pop(),
+    "tick": lambda seed: tick(seed),
 }
 
 

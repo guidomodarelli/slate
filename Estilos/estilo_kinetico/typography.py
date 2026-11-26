@@ -5,7 +5,8 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from constants import (FONT_GROTESK, FONT_HEAVY, FONT_SERIF, FONT_UI_SEMIBOLD, GROTESK_TRACKING_EM, HEAVY_TRACKING_EM,
+from constants import (FONT_EMOJI, FONT_GROTESK, FONT_HEAVY, FONT_SERIF, FONT_UI_SEMIBOLD, GROTESK_TRACKING_EM,
+                       HEAVY_TRACKING_EM,
                        SERIF_TRACKING_EM, SPRITE_PADDING_EM, TEXT_GLOW_CORE_OPACITY, TEXT_GLOW_CORE_RADIUS_EM,
                        TEXT_GLOW_OPACITY, TEXT_GLOW_RADIUS_EM, TEXT_SHADOW_OPACITY, TEXT_SHADOW_RADIUS_EM, UI_TRACKING_EM,
                        YELLOW)
@@ -24,6 +25,13 @@ GROTESK = TextStyle(FONT_GROTESK, GROTESK_TRACKING_EM)
 HEAVY = TextStyle(FONT_HEAVY, HEAVY_TRACKING_EM, uppercase=True)
 SERIF = TextStyle(FONT_SERIF, SERIF_TRACKING_EM)
 UI_LABEL = TextStyle(FONT_UI_SEMIBOLD, UI_TRACKING_EM, shadow_opacity=0.0)
+# Sobre fondos claros la sombra negra ensucia: mismas letras, sin sombra.
+GROTESK_ON_LIGHT = TextStyle(FONT_GROTESK, GROTESK_TRACKING_EM, shadow_opacity=0.0)
+HEAVY_ON_LIGHT = TextStyle(FONT_HEAVY, HEAVY_TRACKING_EM, uppercase=True, shadow_opacity=0.0)
+SERIF_ON_LIGHT = TextStyle(FONT_SERIF, SERIF_TRACKING_EM, shadow_opacity=0.0)
+MARKER_HEIGHT_EM = 0.42
+MARKER_BASELINE_OVERLAP_EM = 0.12
+MARKER_SIDE_PADDING_EM = 0.08
 
 
 @dataclass
@@ -75,8 +83,12 @@ def fit_size(texts, style, max_width, max_size, min_size=24):
 
 
 @lru_cache(maxsize=512)
-def render_sprite(text, style, size, color, glow=False):
-    """Dibuja una palabra con sombra suave y, si se pide, brillo de su color (cacheado)."""
+def render_sprite(text, style, size, color, glow=False, marker=None):
+    """Dibuja una palabra con sombra suave y, si se pide, brillo de su color (cacheado).
+
+    marker: color de un resaltador detrás de la mitad de abajo de la palabra, centrado en la línea de base (como
+    la línea de color de los ganchos de Emi). Sirve para destacar palabras sobre fondos claros.
+    """
     text = display_text(text, style)
     font = load_font(style.font_path, size)
     advance = text_advance(text, font, style.tracking_em)
@@ -92,6 +104,12 @@ def render_sprite(text, style, size, color, glow=False):
         draw.text((cursor, padding), character, font=font, fill=255)
         cursor += font.getlength(character) + style.tracking_em * size
     sprite = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    if marker:
+        baseline = padding + ascent
+        marker_bottom = baseline + size * MARKER_BASELINE_OVERLAP_EM
+        ImageDraw.Draw(sprite).rectangle([padding - size * MARKER_SIDE_PADDING_EM, marker_bottom - size * MARKER_HEIGHT_EM,
+                                          padding + advance + size * MARKER_SIDE_PADDING_EM, marker_bottom],
+                                         fill=marker + (255,))
     if style.shadow_opacity > 0:
         shadow_alpha = mask.filter(ImageFilter.GaussianBlur(size * TEXT_SHADOW_RADIUS_EM))
         shadow = Image.new("RGBA", (width, height), (0, 0, 0, 255))
@@ -112,3 +130,70 @@ def render_sprite(text, style, size, color, glow=False):
 def is_glowing(color):
     """El amarillo brilla; el blanco y el rojo no."""
     return color == YELLOW
+
+
+# ---------------------------------------------------------------- texto con emojis a color
+# Sin raqm, Pillow no mezcla fuentes en una línea: se parte el texto en tramos (texto común / emojis) y cada tramo
+# se escribe con su fuente, sobre la misma línea de base.
+EMOJI_CODEPOINT_RANGES = ((0x1F000, 0x1FAFF), (0x2600, 0x27BF), (0x2B00, 0x2BFF))
+EMOJI_JOINERS = ("️", "‍")
+EMOJI_SIZE_RATIO = 0.92
+
+
+def is_emoji(character):
+    code = ord(character)
+    return character in EMOJI_JOINERS or any(low <= code <= high for low, high in EMOJI_CODEPOINT_RANGES)
+
+
+def emoji_runs(text):
+    """Parte el texto en tramos seguidos de texto común o de emojis: [(tramo, es_emoji), ...]."""
+    runs = []
+    for character in text:
+        emoji = is_emoji(character)
+        if runs and runs[-1][1] == emoji:
+            runs[-1] = (runs[-1][0] + character, emoji)
+        else:
+            runs.append((character, emoji))
+    return runs
+
+
+def emoji_font_for(font):
+    """Fuente de emojis del tamaño que acompaña a font."""
+    return load_font(FONT_EMOJI, max(8, round(font.size * EMOJI_SIZE_RATIO)))
+
+
+def text_length_with_emoji(text, font):
+    emoji_font = emoji_font_for(font)
+    return sum((emoji_font if emoji else font).getlength(run) for run, emoji in emoji_runs(text))
+
+
+def draw_text_with_emoji(image, position, text, font, fill):
+    """Escribe text con los emojis a color, alineados a la línea de base del texto.
+
+    position es la esquina de arriba a la izquierda, como en ImageDraw.text. Devuelve la x donde terminó.
+    """
+    draw = ImageDraw.Draw(image)
+    emoji_font = emoji_font_for(font)
+    x, top = position
+    baseline = top + font.getmetrics()[0]
+    for run, emoji in emoji_runs(text):
+        run_font = emoji_font if emoji else font
+        draw.text((x, baseline), run, font=run_font, fill=fill, anchor="ls", embedded_color=emoji)
+        x += run_font.getlength(run)
+    return x
+
+
+def wrap_text_with_emoji(text, font, max_width):
+    """Corta text en renglones que entran en max_width (por palabras), como hace Instagram con la bio."""
+    lines = []
+    current = ""
+    for word_text in text.split(" "):
+        candidate = f"{current} {word_text}" if current else word_text
+        if current and text_length_with_emoji(candidate, font) > max_width:
+            lines.append(current)
+            current = word_text
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    return lines

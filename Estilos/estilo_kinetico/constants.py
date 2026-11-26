@@ -31,6 +31,24 @@ LEAK_HIGHLIGHT = (255, 246, 200)
 LEAK_YELLOW = (255, 206, 50)
 LEAK_ORANGE = (246, 120, 28)
 LEAK_STROKE = (228, 86, 24)
+# Interfaz tipo red social (genérica, sin logos)
+FOLLOW_BLUE = (0, 149, 246)
+FOLLOW_BLUE_PRESSED = (0, 112, 196)
+SOCIAL_LIGHT_GREY = (239, 239, 239)
+SOCIAL_GREY_TEXT = (115, 115, 115)
+SOCIAL_DIVIDER = (219, 219, 219)
+# La misma interfaz en modo oscuro (como se ve el Instagram de Guido).
+SOCIAL_DARK_BACKGROUND = (0, 0, 0)
+SOCIAL_DARK_TEXT = (245, 245, 245)
+SOCIAL_DARK_GREY_TEXT = (168, 168, 168)
+SOCIAL_DARK_FIELD = (38, 38, 38)
+SOCIAL_DARK_DIVIDER = (38, 38, 38)
+# Escena «analizando»
+ANALYSIS_BACKGROUND_TOP = (8, 12, 20)
+ANALYSIS_BACKGROUND_BOTTOM = (16, 24, 38)
+ANALYSIS_TEXT_DIM = (64, 86, 110)
+ANALYSIS_TEXT_BRIGHT = (120, 200, 170)
+ANALYSIS_SCAN = (110, 230, 255)
 
 # Tipografías (Windows). Grotesca ~ Helvetica Bold, pesada ~ Helvetica Black, serif ~ Times.
 WINDOWS_FONTS = os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts")
@@ -38,7 +56,11 @@ FONT_GROTESK = os.path.join(WINDOWS_FONTS, "arialbd.ttf")
 FONT_HEAVY = os.path.join(WINDOWS_FONTS, "ariblk.ttf")
 FONT_SERIF = os.path.join(WINDOWS_FONTS, "times.ttf")
 FONT_UI = os.path.join(WINDOWS_FONTS, "segoeui.ttf")
+FONT_UI_BOLD = os.path.join(WINDOWS_FONTS, "segoeuib.ttf")
+FONT_MONO = os.path.join(WINDOWS_FONTS, "consola.ttf")
 FONT_UI_SEMIBOLD = os.path.join(WINDOWS_FONTS, "seguisb.ttf")
+# Emojis a color de Windows (para textos reales que los usan, como la bio de Instagram).
+FONT_EMOJI = os.path.join(WINDOWS_FONTS, "seguiemj.ttf")
 
 GROTESK_TRACKING_EM = -0.06
 HEAVY_TRACKING_EM = -0.035

@@ -99,7 +99,7 @@ def rounded_mask(size, radius):
     return large.resize(size, Image.Resampling.LANCZOS)
 
 
-def _with_shadow(image, radius, blur=CARD_SHADOW_BLUR, opacity=CARD_SHADOW_OPACITY, offset_y=16):
+def with_shadow(image, radius, blur=CARD_SHADOW_BLUR, opacity=CARD_SHADOW_OPACITY, offset_y=16):
     margin = CARD_SHADOW_MARGIN
     canvas = Image.new("RGBA", (image.width + 2 * margin, image.height + 2 * margin), (0, 0, 0, 0))
     shadow_alpha = Image.new("L", canvas.size, 0)
@@ -117,7 +117,7 @@ def make_card(content, size, radius=44, rotation_deg=0.0):
     card = Image.new("RGBA", size, (0, 0, 0, 0))
     card.paste(content.convert("RGB").resize(size, Image.Resampling.BILINEAR), (0, 0), rounded_mask(size, radius))
     ImageDraw.Draw(card).rounded_rectangle([1, 1, size[0] - 2, size[1] - 2], radius=radius, outline=(255, 255, 255, 46), width=3)
-    shadowed = _with_shadow(card, radius)
+    shadowed = with_shadow(card, radius)
     if abs(rotation_deg) > 0.05:
         shadowed = shadowed.rotate(rotation_deg, Image.Resampling.BICUBIC, expand=True)
     return shadowed
@@ -139,7 +139,7 @@ def make_pill(text, font_size=PILL_FONT_SIZE):
     for character in text:
         draw.text((cursor, top), character, font=font, fill=INK)
         cursor += font.getlength(character) + UI_TRACKING_EM * font_size
-    return _with_shadow(pill, height // 2, blur=12, opacity=0.35, offset_y=6)
+    return with_shadow(pill, height // 2, blur=12, opacity=0.35, offset_y=6)
 
 
 class PhoneMockup:
