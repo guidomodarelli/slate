@@ -1,0 +1,194 @@
+"""Pruebas del sonido de las pausas: respiraciones (S3).
+
+Correr con el Python del kit (no necesita pytest):  python cutting/tests/test_pause_sound.py
+
+Se arman crudos sintéticos en carpetas temporales: «palabras» con tonos en la banda de la voz, una respiración (ruido
+de agudos, sin voz, separada de la voz por un silencio), una «s» pegada al final de una palabra y el ruido suave de una
+habitación. Las pruebas con los crudos reales se omiten si no están. Nada se escribe en «2 Crudos» ni en «3 Editados».
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import traceback
+
+import numpy as np
+
+CUTTING_FOLDER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, CUTTING_FOLDER)
+
+import cutting_paths  # noqa: E402
+from checks import check_cuts  # noqa: E402
+from cli_common import use_utf8_output  # noqa: E402
+from cut_words import Word  # noqa: E402
+from pause_audio import apply_plan  # noqa: E402
+from quiet_pauses import plan_pauses  # noqa: E402
+from thresholds import ANALYSIS_SAMPLE_RATE, FFMPEG  # noqa: E402
+from voice_analysis import analyze, load_mono  # noqa: E402
+
+use_utf8_output()
+
+PROGRAM = os.path.join(CUTTING_FOLDER, "cut.py")
+RAW_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "2 Crudos")
+SAMPLE_RATE = 48000
+SECONDS = 6.0
+WINDOW = 0.01
+# Palabras: «hola» y «che» con una respiración entre medio; «vos» termina con una «s» suave pegada a la voz
+WORDS = [Word("hola", 1.0, 1.6, 0.95), Word("che", 2.5, 3.1, 0.95), Word("vos", 3.6, 4.0, 0.95), Word("dale", 4.6, 5.0, 0.95)]
+VOICED = [(1.0, 1.6), (2.5, 3.1), (3.6, 4.0), (4.6, 5.0)]
+BREATH = (1.85, 2.25)
+ATTACHED_S = (4.0, 4.18)
+ROOM_AMPLITUDE = 0.0008
+
+
+class Skipped(Exception):
+    """La prueba no se puede correr en esta compu: se informa, no se cuenta como falla."""
+
+
+def _band_noise(generator, count, low, high, amplitude):
+    spectrum = np.fft.rfft(generator.normal(0, 1, count))
+    frequencies = np.fft.rfftfreq(count, 1 / SAMPLE_RATE)
+    spectrum[(frequencies < low) | (frequencies > high)] = 0
+    noise = np.fft.irfft(spectrum, count)
+    return amplitude * noise / np.sqrt(np.mean(noise ** 2))
+
+
+def _audio(voiced=VOICED, breath=BREATH, attached_s=ATTACHED_S, hum=0.0):
+    count = int(SECONDS * SAMPLE_RATE)
+    times = np.arange(count) / SAMPLE_RATE
+    generator = np.random.default_rng(11)
+    audio = generator.normal(0, ROOM_AMPLITUDE, count) + hum * np.sin(2 * np.pi * 60 * times)
+    for start, end in voiced:
+        inside = (times >= start) & (times < end)
+        audio[inside] += 0.2 * sum(np.sin(2 * np.pi * 220 * harmonic * times[inside]) / harmonic for harmonic in (1, 2, 3))
+    for (start, end), amplitude in ((breath, 0.02), (attached_s, 0.004)):
+        if start is None:
+            continue
+        inside = (times >= start) & (times < end)
+        audio[inside] += _band_noise(generator, int(inside.sum()), 2500, 7000, amplitude)
+    return audio.astype(np.float32)
+
+
+def _analysis(audio):
+    """El análisis de 10 ms a 16 kHz, como lo hace el verificador con el archivo."""
+    return analyze(audio[::SAMPLE_RATE // ANALYSIS_SAMPLE_RATE].astype(np.float32))
+
+
+def _sibilant_db(audio, start, end):
+    piece = audio[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)]
+    spectrum = np.abs(np.fft.rfft(piece)) ** 2
+    frequencies = np.fft.rfftfreq(len(piece), 1 / SAMPLE_RATE)
+    return 10 * np.log10(spectrum[(frequencies >= 2500) & (frequencies < 7000)].sum() / len(piece) + 1e-20)
+
+
+def _segment(audio, start, end):
+    return audio[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)]
+
+
+def _write_crudo(folder, audio, name="crudo.wav"):
+    raw = os.path.join(folder, name)
+    path = os.path.join(folder, "audio.raw")
+    audio.astype(np.float32).tofile(path)
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "1", "-i", path, raw], check=True)
+    return raw
+
+
+def _run(program, *arguments, environment=None):
+    env = dict(os.environ, CUT_AGENT="1", **(environment or {}))
+    env.pop("PYTHONIOENCODING", None)
+    return subprocess.run([sys.executable, program, *arguments], capture_output=True, text=True, encoding="utf-8",
+                          stdin=subprocess.DEVNULL, env=env)
+
+
+# ── Respiraciones (S3) ──────────────────────────────────────────────────────────
+
+def test_a_breath_between_two_words_is_found_and_lowered_to_the_room_with_fades():
+    audio = _audio()
+    plan = plan_pauses(_analysis(audio), WORDS)
+    assert len(plan.breaths) == 1, plan.breaths
+    breath = plan.breaths[0]
+    assert abs(breath.start - BREATH[0]) <= 0.06 and abs(breath.end - BREATH[1]) <= 0.06, breath
+    processed = apply_plan(audio[:, None], SAMPLE_RATE, plan)[:, 0]
+    room = _sibilant_db(audio, 0.2, 0.8)
+    before, after = _sibilant_db(audio, 1.95, 2.15), _sibilant_db(processed, 1.95, 2.15)
+    assert before - after >= 15, (before, after)
+    assert abs(after - room) <= 4, f"tiene que quedar al nivel de la habitación ({room:.1f} dB), quedó en {after:.1f} dB"
+    steps = np.abs(np.diff(plan.breath_weight))
+    assert steps.max() <= 0.51, "la respiración baja con un fundido, no de golpe"
+
+
+def test_words_and_an_s_stuck_to_the_voice_are_never_touched():
+    audio = _audio()
+    plan = plan_pauses(_analysis(audio), WORDS)
+    processed = apply_plan(audio[:, None], SAMPLE_RATE, plan)[:, 0]
+    for start, end in VOICED + [ATTACHED_S]:
+        assert np.array_equal(_segment(processed, start - 0.05, end + 0.05), _segment(audio, start - 0.05, end + 0.05)), (start, end)
+    assert all(not (breath.start < ATTACHED_S[1] and ATTACHED_S[0] < breath.end) for breath in plan.breaths), \
+        "una «s» pegada a la voz no es una respiración"
+
+
+def test_a_breath_glued_to_the_next_word_is_left_alone():
+    audio = _audio(breath=(2.1, 2.5))      # termina justo donde arranca la voz de «che»: puede ser una «s»
+    plan = plan_pauses(_analysis(audio), WORDS)
+    assert not plan.breaths, plan.breaths
+
+
+def test_when_the_transcription_starts_a_word_on_a_breath_the_voice_still_decides():
+    # X3: el modelo pone «podés» desde 1,85 s (la inhalación) y la voz arranca en 2,5 s, después de un silencio
+    words = [WORDS[0], Word("podés", 1.85, 3.1, 0.6)] + WORDS[2:]
+    audio = _audio()
+    plan = plan_pauses(_analysis(audio), words)
+    processed = apply_plan(audio[:, None], SAMPLE_RATE, plan)[:, 0]
+    assert len(plan.breaths) == 1 and _sibilant_db(audio, 1.95, 2.1) - _sibilant_db(processed, 1.95, 2.1) >= 10
+    assert np.array_equal(_segment(processed, 2.44, 3.15), _segment(audio, 2.44, 3.15)), "la voz de «podés» no se toca"
+
+
+def test_the_plan_of_the_cut_lists_the_breaths_and_can_leave_them():
+    with tempfile.TemporaryDirectory() as folder:
+        crudos, project = os.path.join(folder, "crudos"), os.path.join(folder, "proyecto")
+        os.makedirs(crudos)
+        os.makedirs(project)
+        raw = _write_crudo(crudos, _audio(), "clip.wav")
+        _video_crudo = os.path.join(crudos, "clip.mp4")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1080x1920:rate=30", "-i", raw,
+                        "-t", str(SECONDS), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                        "-b:a", "256k", _video_crudo], check=True)
+        with open(os.path.join(project, "clip.words.json"), "w", encoding="utf-8") as words_file:
+            json.dump([{"word": word.text, "start": word.start, "end": word.end, "conf": word.confidence} for word in WORDS],
+                      words_file)
+        lowered = _run(PROGRAM, _video_crudo, "--salida", project, "--tramo", "hola", "dale", "--json")
+        document = json.loads(lowered.stdout)
+        cut_audio = load_mono(document["salidas"]["video"])
+        verified = check_cuts(document["salidas"]["cuts"])
+        left = _run(PROGRAM, _video_crudo, "--salida", project, "--tramo", "hola", "dale", "--plan", "--dejar-respiraciones")
+        original_audio = load_mono(_video_crudo)
+    assert lowered.returncode == 0 and len(document["respiraciones"]) == 1, lowered.stdout
+    offset = document["tramos"][0]["inicio"]
+    original_level = 10 * np.log10(np.mean(original_audio[int(1.95 * 16000):int(2.15 * 16000)] ** 2))
+    cut_level = 10 * np.log10(np.mean(cut_audio[int((1.95 - offset) * 16000):int((2.15 - offset) * 16000)] ** 2))
+    assert original_level - cut_level >= 10, (original_level, cut_level)
+    assert verified.status == "ok", verified.detail
+    assert left.returncode == 0 and "no se tocan (--dejar-respiraciones)" in left.stdout
+
+
+def run_all():
+    tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
+    failures = skipped = 0
+    for name, function in tests:
+        try:
+            function()
+            print(f"  ✔ {name}")
+        except Skipped as reason:
+            skipped += 1
+            print(f"  · {name} (omitida: {reason})")
+        except Exception:
+            failures += 1
+            print(f"  ✘ {name}\n{traceback.format_exc()}")
+    ran = len(tests) - skipped
+    print(f"{ran - failures}/{ran} pruebas pasaron" + (f", {skipped} omitida(s)" if skipped else ""))
+    return failures
+
+
+if __name__ == "__main__":
+    sys.exit(1 if run_all() else 0)

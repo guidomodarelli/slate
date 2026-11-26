@@ -45,7 +45,8 @@ def run_ffmpeg(arguments, step):
 
 
 def read_audio(media, audio_filter=None):
-    """El audio del crudo como float32 (muestras × canales), con audio_filter aplicado si hay."""
+    """El audio del crudo como float32 (muestras × canales), con audio_filter aplicado si hay (solo la pista de audio
+    legible: la espacial de los iPhone no se toca)."""
     arguments = ["-i", media.path, "-map", f"0:{media.audio_index}", "-vn"]
     if audio_filter:
         arguments += ["-af", audio_filter]
@@ -94,13 +95,13 @@ def _encode_segment(media, start, frames, path):
                  "-pix_fmt", OUTPUT_PIXEL_FORMAT, *color_options(media), path], f"codificar el tramo desde {start:.2f} s")
 
 
-def render_cut(media, segments, output_path, audio_filter=None, on_segment=None):
+def render_cut(media, segments, output_path, audio=None, on_segment=None):
     """Escribe output_path con los tramos (segundos del crudo). on_segment(hechos, total) después de cada tramo.
     Lo escrito se mide después, con ffprobe (media_probe.stream_durations)."""
     work = tempfile.mkdtemp(prefix="slate_cut_")
     temporary_output = output_path + TEMPORARY_SUFFIX + os.path.splitext(output_path)[1]
     try:
-        audio = cut_audio(read_audio(media, audio_filter), media.audio_sample_rate, segments)
+        audio = cut_audio(read_audio(media) if audio is None else audio, media.audio_sample_rate, segments)
         audio_path = os.path.join(work, "audio.raw")
         audio.astype(np.float32).tofile(audio_path)
         counts = frame_counts(segments, float(media.frames_per_second))

@@ -1,8 +1,10 @@
 """Muletillas que el modelo no escribe (C2): voz entre dos palabras donde la transcripción no tiene nada.
 
 Parakeet suele omitir los «eh» y los «mmm». Entre el fin de una palabra (donde la voz se apaga) y el inicio de la
-siguiente no debería sonar voz; si suena (con la máscara de habla de la transcripción, que no cuenta las
-respiraciones), es una muletilla o algo que el modelo no entendió. Se listan para decidir en el borrador si se cortan:
+siguiente no debería sonar voz; si suena voz sostenida en la banda de la voz (la misma de quiet_pauses y del
+verificador), es una muletilla o algo que el modelo no entendió. Solo la banda de la voz: en una habitación
+silenciosa los agudos de una respiración llegan a +23 dB y la máscara de habla de la transcripción la tomaba como
+muletilla (IMG_4554, 44,39 s). Se listan para decidir en el borrador si se cortan:
 para sacarla, el tramo termina en la palabra de antes y el siguiente empieza en la de después.
 """
 from dataclasses import dataclass
@@ -40,7 +42,7 @@ def _runs(mask, first, last):
     return runs
 
 
-def find_fillers(words, speech_mask, min_seconds=MIN_FILLER_SECONDS):
+def find_fillers(words, voiced_mask, min_seconds=MIN_FILLER_SECONDS):
     """Voz de al menos min_seconds en el hueco entre dos palabras seguidas (en el orden del crudo)."""
     fillers = []
     for index in range(len(words) - 1):
@@ -50,7 +52,7 @@ def find_fillers(words, speech_mask, min_seconds=MIN_FILLER_SECONDS):
             continue
         first = int(gap_start / ENERGY_WINDOW_SECONDS + SNAP_EPSILON)
         last = int(gap_end / ENERGY_WINDOW_SECONDS + SNAP_EPSILON)
-        for run_first, run_last in _runs(speech_mask, first, last):
+        for run_first, run_last in _runs(voiced_mask, first, last):
             start, end = run_first * ENERGY_WINDOW_SECONDS, run_last * ENERGY_WINDOW_SECONDS
             if end - start >= min_seconds - SNAP_EPSILON:
                 fillers.append(Filler(start, end, index))

@@ -56,6 +56,16 @@ TONEMAP_FILTER = (f"zscale=t=linear:npl={HDR_REFERENCE_WHITE_NITS},format=gbrpf3
                   "tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=" + OUTPUT_PIXEL_FORMAT)
 SDR_COLOR_TAGS = {"colorspace": "bt709", "color_primaries": "bt709", "color_trc": "bt709", "color_range": "tv"}
 
+# Pausas del corte (S3): lo que no se toca y cómo se bajan las respiraciones (cutting/quiet_pauses.py)
+WORD_GUARD_SECONDS = 0.06      # margen alrededor de cada palabra, de la voz y de una «s» pegada a la voz
+BREATH_MIN_SECONDS = 0.08      # una respiración dura de 0,15 a 0,6 s; menos que esto no vale la pena tocarlo
+PAUSE_FADE_SECONDS = 0.02      # fundido de cada cambio de nivel (con 40 ms las respiraciones cortas quedaban 8–13 dB arriba)
+STFT_SECONDS = 0.02            # cuadro de la STFT con la que se bajan las respiraciones (1024 muestras a 48 kHz)
+BREATH_SPECTRUM_SMOOTHING_HZ = 200   # la ganancia por frecuencia se suaviza: sin «ruido musical»
+BREATH_TIME_SMOOTHING_FRAMES = 3     # y en el tiempo (3 cuadros de 5 ms de salto)
+BREATH_ROOM_HEADROOM_DB = 3.0        # margen sobre el promedio del fondo, para no cavar un agujero en el ruido
+MIN_ROOM_FRAMES = 10           # cuadros de pausa sin respiración para conocer el ruido de la habitación
+
 # Códigos de salida
 EXIT_OK = 0
 EXIT_FAILED = 1
