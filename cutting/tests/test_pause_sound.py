@@ -1,4 +1,4 @@
-"""Pruebas del sonido de las pausas: respiraciones (S3).
+"""Pruebas del sonido de las pausas: respiraciones (S3), fondo de las pausas y reductores de ruido (S1).
 
 Correr con el Python del kit (no necesita pytest):  python cutting/tests/test_pause_sound.py
 
@@ -22,6 +22,8 @@ import cutting_paths  # noqa: E402
 from checks import check_cuts  # noqa: E402
 from cli_common import use_utf8_output  # noqa: E402
 from cut_words import Word  # noqa: E402
+from denoisers import DenoiserError, align, check_arnndn_model, estimate_delay, read_denoised  # noqa: E402
+from media_probe import probe  # noqa: E402
 from pause_audio import apply_plan  # noqa: E402
 from quiet_pauses import plan_pauses  # noqa: E402
 from thresholds import ANALYSIS_SAMPLE_RATE, FFMPEG  # noqa: E402
@@ -30,6 +32,7 @@ from voice_analysis import analyze, load_mono  # noqa: E402
 use_utf8_output()
 
 PROGRAM = os.path.join(CUTTING_FOLDER, "cut.py")
+AB_PROGRAM = os.path.join(CUTTING_FOLDER, "voice_ab.py")
 RAW_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "2 Crudos")
 SAMPLE_RATE = 48000
 SECONDS = 6.0
@@ -144,6 +147,16 @@ def test_when_the_transcription_starts_a_word_on_a_breath_the_voice_still_decide
     assert np.array_equal(_segment(processed, 2.44, 3.15), _segment(audio, 2.44, 3.15)), "la voz de «podés» no se toca"
 
 
+def test_the_background_of_the_pauses_goes_down_but_not_to_digital_silence():
+    audio = _audio(breath=(None, None))
+    plan = plan_pauses(_analysis(audio), WORDS, background_db=10, lower_breaths=False)
+    processed = apply_plan(audio[:, None], SAMPLE_RATE, plan)[:, 0]
+    before = 10 * np.log10(np.mean(_segment(audio, 1.8, 2.3) ** 2))
+    after = 10 * np.log10(np.mean(_segment(processed, 1.8, 2.3) ** 2))
+    assert 9 <= before - after <= 11, (before, after)
+    assert np.array_equal(_segment(processed, 0.95, 1.65), _segment(audio, 0.95, 1.65))
+
+
 def test_the_plan_of_the_cut_lists_the_breaths_and_can_leave_them():
     with tempfile.TemporaryDirectory() as folder:
         crudos, project = os.path.join(folder, "crudos"), os.path.join(folder, "proyecto")
@@ -170,6 +183,63 @@ def test_the_plan_of_the_cut_lists_the_breaths_and_can_leave_them():
     assert original_level - cut_level >= 10, (original_level, cut_level)
     assert verified.status == "ok", verified.detail
     assert left.returncode == 0 and "no se tocan (--dejar-respiraciones)" in left.stdout
+
+
+# ── A/B y reductores de ruido (S1) ──────────────────────────────────────────────
+
+def test_the_ab_lowers_the_breath_and_keeps_the_timbre():
+    with tempfile.TemporaryDirectory() as folder:
+        raw = _write_crudo(folder, _audio())
+        words_path = os.path.join(folder, "crudo.words.json")
+        with open(words_path, "w", encoding="utf-8") as words_file:
+            json.dump([{"word": word.text, "start": word.start, "end": word.end, "conf": word.confidence} for word in WORDS],
+                      words_file)
+        result = _run(AB_PROGRAM, raw, "--transcripcion", words_path, "--salida", os.path.join(folder, "ab"), "--hasta", "6",
+                      "--variantes", "tal_cual,respiraciones,pausas", "--json")
+        document = json.loads(result.stdout)
+        exist = all(os.path.exists(row["archivo"]) for row in document["variantes"])
+    assert result.returncode == 0 and exist, result.stdout + result.stderr
+    rows = {row["variante"]: row for row in document["variantes"]}
+    assert rows["respiraciones"]["respiraciones_sobre_el_fondo_db"] <= rows["tal_cual"]["respiraciones_sobre_el_fondo_db"] - 10
+    assert rows["respiraciones"]["timbre_cambio_maximo_db"] <= 0.2 and rows["pausas"]["timbre_cambio_maximo_db"] <= 0.2
+    assert rows["pausas"]["ruido_pausas_db"] <= rows["respiraciones"]["ruido_pausas_db"] - 6, rows
+
+
+def test_a_late_denoiser_is_put_back_in_time():
+    generator = np.random.default_rng(3)
+    reference = generator.normal(0, 0.1, SAMPLE_RATE * 3).astype(np.float32)
+    late = np.concatenate([np.zeros(384, np.float32), reference])[:, None]
+    assert estimate_delay(reference, late[:, 0], SAMPLE_RATE) == 384
+    fixed = align(late, 384, len(reference))
+    assert fixed.shape == (len(reference), 1) and np.array_equal(fixed[:, 0], reference)
+
+
+def test_ffmpeg_denoisers_run_and_come_out_aligned_with_the_original():
+    with tempfile.TemporaryDirectory() as folder:
+        raw = _write_crudo(folder, _audio(hum=0.01))
+        media = probe(raw, require_video=False)
+        plan = plan_pauses(analyze(load_mono(raw)), WORDS)
+        original = load_mono(raw)
+        from cut_render import read_audio
+        reference = read_audio(media)
+        for name in ("afftdn_muestra", "anlmdn"):
+            processed = read_denoised(media, name, plan, reference=reference)
+            assert processed.shape == reference.shape, name
+            assert estimate_delay(reference[:, 0], processed[:, 0], SAMPLE_RATE) == 0, name
+        assert len(original) > 0
+
+
+def test_arnndn_needs_its_model_and_checks_it():
+    with tempfile.TemporaryDirectory() as folder:
+        fake = os.path.join(folder, "std.rnnn")
+        with open(fake, "w", encoding="utf-8") as model_file:
+            model_file.write("rnnoise-nu model file version 1\n")
+        for path, expected in ((os.path.join(folder, "no-esta.rnnn"), "no se baja solo"), (fake, "no es el esperado")):
+            try:
+                check_arnndn_model(path)
+                raise AssertionError(f"tenía que fallar con «{path}»")
+            except DenoiserError as error:
+                assert expected in str(error), str(error)
 
 
 def run_all():

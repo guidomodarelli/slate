@@ -19,4 +19,5 @@
 ## Reglas aprendidas
 (Lo que se aprende del feedback de sus videos, con la fecha. Lo que es de un estilo va a la ficha de ese estilo.)
 - 2026-11-26 · Cuando aparece su cuenta, se muestra su **perfil real** (foto, nombre, bio, números), no uno inventado; con solo las publicaciones que tiene de verdad (más el reel que se está publicando).
+- 2026-11-26 · **A su voz no se le filtran los graves.** Escuchó el A/B de EXEN6302 e IMG_4554 con un filtro de graves a 100 Hz antes de normalizar y dijo «igual o peor», aunque los números mejoraban (la voz se despegaba del ruido de 6,8 a 12,1 dB). Ese filtro le saca a la voz la octava de 63–125 Hz (−4,7 dB en EXEN6302): cualquier limpieza que le baje esa octava parecido suena igual de mal para él (`cutting/voice_ab.py` lo mide en «timbre»).
 - 2026-11-26 · **Todo asset que se crea se guarda para reusar:** el PNG en `assets/` (con su lugar en el catálogo `assets/README.md`, regenerable con `python assets/export_assets.py`) y el código en el motor; y se sube al repo.

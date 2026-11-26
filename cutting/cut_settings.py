@@ -56,7 +56,7 @@ TONEMAP_FILTER = (f"zscale=t=linear:npl={HDR_REFERENCE_WHITE_NITS},format=gbrpf3
                   "tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=" + OUTPUT_PIXEL_FORMAT)
 SDR_COLOR_TAGS = {"colorspace": "bt709", "color_primaries": "bt709", "color_trc": "bt709", "color_range": "tv"}
 
-# Pausas del corte (S3): lo que no se toca y cómo se bajan las respiraciones (cutting/quiet_pauses.py)
+# Pausas del corte (S3 y S1): lo que no se toca y cómo se bajan respiraciones y fondo (cutting/quiet_pauses.py)
 WORD_GUARD_SECONDS = 0.06      # margen alrededor de cada palabra, de la voz y de una «s» pegada a la voz
 BREATH_MIN_SECONDS = 0.08      # una respiración dura de 0,15 a 0,6 s; menos que esto no vale la pena tocarlo
 PAUSE_FADE_SECONDS = 0.02      # fundido de cada cambio de nivel (con 40 ms las respiraciones cortas quedaban 8–13 dB arriba)
@@ -65,6 +65,31 @@ BREATH_SPECTRUM_SMOOTHING_HZ = 200   # la ganancia por frecuencia se suaviza: si
 BREATH_TIME_SMOOTHING_FRAMES = 3     # y en el tiempo (3 cuadros de 5 ms de salto)
 BREATH_ROOM_HEADROOM_DB = 3.0        # margen sobre el promedio del fondo, para no cavar un agujero en el ruido
 MIN_ROOM_FRAMES = 10           # cuadros de pausa sin respiración para conocer el ruido de la habitación
+
+# Fondo de las pausas y A/B de la voz (S1)
+DEFAULT_BACKGROUND_DB = 0.0    # el fondo de las pausas no se toca hasta que Guido elija en el A/B (S1)
+AB_TRIAL_BACKGROUND_DB = 8.0   # cuánto baja el fondo en las variantes «pausas» del A/B (cutting/voice_ab.py)
+AB_DEFAULT_SECONDS = 15.0
+AB_LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1.5:LRA=11"    # el A/B se escucha con el volumen igualado, como en los motores
+# El filtro de graves que se descartó (S1: Guido escuchó el A/B el 26/11/2026, «igual o peor»). Queda solo como
+# referencia de un cambio de timbre que se oye, en voice_ab.py (variante graves_100).
+VOICE_HIGHPASS_FILTER = "highpass=f=100:poles=2"
+
+# Reductores de ruido de FFmpeg (S1, cutting/denoisers.py): apagados hasta que Guido elija en el A/B
+AFFTDN_NOISE_REDUCTION_DB = 20      # con EXEN6302, 30 o 40 no bajan más que 20 (ni bajando el piso residual)
+MIN_NOISE_SAMPLE_SECONDS = 0.4      # pausa mínima para que afftdn aprenda el ruido
+ANLMDN_STRENGTH = 0.001
+AFWTDN_SIGMA = 0.01
+# Los reductores entregan el audio corrido (medido con EXEN6302: afftdn 25 ms, arnndn 10 ms, anlmdn 8 ms): se mide
+# contra el original y se corrige, si no los fundidos de las pausas caerían corridos y el audio se adelantaría al video
+MAX_DENOISER_DELAY_SECONDS = 0.05
+DELAY_PROBE_SECONDS = 1.0
+# RNNoise (arnndn): el modelo no tiene licencia declarada, así que no va al repo. Vive en el home y se comprueba su
+# sha256 antes de usarlo (github.com/richardpl/arnndn-models, std.rnnn, blob 2c940d1).
+ARNNDN_MODEL_VARIABLE = "SLATE_ARNNDN_MODEL"
+ARNNDN_MODEL_FOLDER = "~/.slate/models/arnndn"
+ARNNDN_MODEL_FILENAME = "std.rnnn"
+ARNNDN_MODEL_SHA256 = "6b8943dc4a9b6b24425873992a44f29c0577503276456af46a8854774faeb294"
 
 # Códigos de salida
 EXIT_OK = 0
