@@ -21,7 +21,8 @@ import time
 from dataclasses import dataclass, field
 
 import repo_paths  # noqa: F401
-from cli_common import SpanishParser, UsageError, add_standard_options, use_utf8_output  # noqa: E402
+from cli_common import (SpanishParser, UsageError, add_standard_options, detect_agent, prompting_allowed,  # noqa: E402
+                        use_utf8_output)
 from glossary import glossary_paths, load_glossaries  # noqa: E402
 from terminal_report import SYMBOLS as SUMMARY_SYMBOLS, Reporter  # noqa: E402
 from speech_model import load_recognizer  # noqa: E402
@@ -37,7 +38,6 @@ use_utf8_output()
 
 PROGRAM = "transcribe.py"
 KIT_GLOSSARY = os.path.join(KIT_TOOLS_FOLDER, KIT_GLOSSARY_FILENAME)
-FALSE_VALUES = ("", "0", "false")
 STATUS_ORDER = (("error", "Con errores"), ("aviso", "Con avisos"), ("ok", "Hechos"))
 ERROR_CODES = {"usage": "uso", "failed": "fallo_transcripcion", "cancelled": "cancelado", "model": "modelo"}
 FILE_PROMPT = "¿Qué video o audio transcribo? (arrastralo acá o escribí la ruta): "
@@ -96,25 +96,11 @@ def build_parser():
 
 
 def is_agent_session(environment=None):
-    environment = os.environ if environment is None else environment
-    override = environment.get(AGENT_OVERRIDE_VARIABLE, "").strip().lower()
-    if override in ("0", "false"):
-        return False
-    if override in ("1", "true"):
-        return True
-    for name, expected in AGENT_ENVIRONMENT_SIGNALS:
-        value = environment.get(name, "").strip().lower()
-        if value and (expected is None or value == expected):
-            return True
-    return False
+    return detect_agent(AGENT_OVERRIDE_VARIABLE, AGENT_ENVIRONMENT_SIGNALS, environment)
 
 
 def can_prompt(options, agent):
-    if options.no_input or agent or options.json:
-        return False
-    if os.environ.get("CI", "").strip().lower() not in FALSE_VALUES or os.environ.get("TERM") == "dumb":
-        return False
-    return sys.stdin.isatty() and sys.stderr.isatty()
+    return prompting_allowed(options.no_input, agent, options.json)
 
 
 def ask_for_files(reporter, input_stream=None, prompt_stream=None):

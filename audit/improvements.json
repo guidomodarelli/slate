@@ -292,12 +292,17 @@
       "title": "reel.py y doom.py subir vuelven a transcribir con el transcriptor del kit",
       "area": "transcription",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Revisión del flujo completo (26/11/2026)",
-      "evidence": "Si no se les pasa la transcripción (o es más larga que el video), transcriben con transcribir.py del kit: los subtítulos pueden no coincidir con el borrador aprobado. Hoy se evita transcribiendo el corte con transcription/transcribe.py y pasándolo en «words» y en --transcripcion.",
-      "next_step": "Que cortar.py (C1) escriba la transcripción del corte recalculando los tiempos de la del crudo, sin volver a transcribir.",
+      "evidence": "Si no se les pasa la transcripción (o es más larga que el video), transcriben con transcribir.py del kit: los subtítulos pueden no coincidir con el borrador aprobado. Hoy se evita transcribiendo el corte con transcription/transcribe.py y pasándolo en «words» y en --transcripcion. cutting/cut.py escribe <crudo>_cut.words.json con los tiempos de la transcripción del crudo recalculados al corte (cut_words.remap_words), con la misma forma y «conf».",
       "depends_on": [
         "C1"
+      ],
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "En EXEN6302 el corte trae las 96 palabras del crudo y la última termina en 36,20 s de un corte de 36,53 s; en IMG_4554, 204 palabras. Una prueba con un tramo repetido (un cold open) repite sus palabras con los tiempos de cada aparición, y la del corte sintético coincide con el texto pedido.",
+      "files": [
+        "cutting/cut_words.py"
       ]
     },
     {
@@ -305,12 +310,24 @@
       "title": "Herramienta para cortar el crudo: cortes en silencio, fundidos, lista de cortes y transcripción del corte",
       "area": "cutting",
       "impact": "high",
-      "status": "pending",
+      "status": "done",
       "source": "Revisión del flujo completo (26/11/2026)",
-      "evidence": "Hoy Claude arma ffmpeg y cortes.json a mano cada vez, y el verificador encuentra los errores después.",
-      "next_step": "cortar.py: ubica cada corte donde la voz se apaga (con verification/voice_analysis.py), fundidos de 12 ms, escribe <crudo>_cut.mp4, <crudo>_cut.cuts.json y <crudo>_cut.words.json con los tiempos recalculados.",
+      "evidence": "Hoy Claude arma ffmpeg y cortes.json a mano cada vez, y el verificador encuentra los errores después. Ahora cutting/cut.py recibe los tramos por texto (primera y última palabra, buscadas en la transcripción precisa del crudo; si un texto aparece varias veces lista cada una con su tiempo y se elige con «texto [2]») o por tiempos, ubica cada borde en silencio (inicio ~0,1 s antes de que se escuche la palabra y sin restos de lo anterior; fin 0,30 s después o antes de la respiración o la palabra que sigue), en un cuadro del video, con fundidos de 12 ms, y pasa los tramos por el mismo chequeo de cortes del verificador antes de cortar. --plan muestra el borrador sin escribir nada.",
       "depends_on": [
         "T1"
+      ],
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "cutting/tests/test_cutting.py: un crudo sintético (tonos en la banda de la voz como palabras) cortado de punta a punta con el chequeo de cortes del verificador en ok y el final sin palabra cortada; tramos ambiguos, inexistentes y pegados; una muletilla antes de la palabra; una respiración y un chasquido después; y los crudos reales. Los 8 tramos de la v7 de EXEN6302 pedidos por texto: verify_reel.py sobre el corte da cortes ✔ y final ✔, 1096 cuadros a 30 fps y 36,533 s de audio (video y audio iguales), pausas entre tramos de 0,22 a 0,40 s (la v7, hecha a mano: de 0,09 a 0,63 s), 29 s de punta a punta. IMG_4554 (2:35, con retomas al final) en 3 tramos con «En el próximo video [2]»: 95,6 s, cortes ✔ y final ✔. Sin escuchar: el ritmo de las pausas.",
+      "files": [
+        "cutting/cut.py",
+        "cutting/cut_points.py",
+        "cutting/segment_requests.py",
+        "cutting/cut_render.py",
+        "cutting/cut_manifest.py",
+        "cutting/media_probe.py",
+        "cutting/cut_settings.py",
+        "cutting/tests/test_cutting.py"
       ]
     },
     {
@@ -318,10 +335,16 @@
       "title": "Detectar muletillas que el modelo no escribe",
       "area": "cutting",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Revisión del flujo completo (26/11/2026)",
-      "evidence": "Parakeet suele omitir los «eh»: los huecos entre palabras donde igual suena voz son candidatos.",
-      "next_step": "Listar en el borrador los huecos con voz entre dos palabras (con la máscara de habla de transcription/transcriber.py)."
+      "evidence": "Parakeet suele omitir los «eh»: los huecos entre palabras donde igual suena voz son candidatos. cutting/fillers.py busca voz (la máscara de habla, sin respiraciones ni chasquidos) de al menos 0,12 s entre el fin de una palabra y el inicio de la siguiente. cut.py --plan las lista adentro de cada tramo y find_fillers.py en todo el crudo.",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "Prueba con voz sin transcribir entre dos palabras (sintética y en el comando). En EXEN6302 aparece una en 15,22–15,35 s entre «ver» y «herramientas,», y en IMG_4554 tres (8,67, 44,39 y 71,60 s). Sin escuchar si son muletillas de verdad.",
+      "files": [
+        "cutting/fillers.py",
+        "cutting/find_fillers.py"
+      ]
     },
     {
       "id": "S1",
@@ -712,6 +735,37 @@
       "source": "Pedido de Guido sobre las zonas de Instagram (26/11/2026)",
       "evidence": "Instagram no publica medidas para los reels comunes: las zonas de verification/instagram_zones.py salen del Ads Guide de Meta y de medidas de terceros que no coinciden entre sí (la columna de íconos va de 120 a 227 px; arriba, de 220 a 297 px). Tampoco se encontró una fuente que diga si en una pantalla de 19,5:9 (el iPhone 17 Pro Max) Instagram agranda el reel y recorta los costados o le pone barras (HopperHQ dice que puede pasar cualquiera de las dos); si recorta a pantalla completa, se perderían unos 97 px por costado, más que los 65 px de aire.",
       "next_step": "Una captura de un reel en pantalla completa en el iPhone de Guido (con un video de prueba con una grilla) para medir la barra de arriba, la columna de íconos, la descripción y si recorta los costados; ajustar instagram_zones.py y sus pruebas."
+    },
+    {
+      "id": "C3",
+      "title": "Los crudos HDR de iPhone se leían lavados",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Corte de IMG_4554 (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": null,
+      "evidence": "IMG_4554.MOV (iPhone 17 Pro Max) es HEVC de 10 bits en HLG (bt2020, arib-std-b67) a 60 fps. El motor y reel.py lo leen con ffmpeg a rgb24 sin tonemap: el mismo cuadro sale con 37 % menos saturación (0,144 contra 0,228) y la cara con 43 % menos (0,206 contra 0,361). cutting/cut.py lo pasa a SDR bt709 con zscale + tonemap hable (blanco de referencia de 203 nits). Los cuadros por segundo se mantienen (hasta 60): de 60 a los 25 de los reels el error máximo es de 6,7 ms y desde 30, de 13,3 ms, con el mismo peso (21,4 contra 20,9 MB cada 10 s) y el mismo tiempo de codificación.",
+      "verified_by": "El corte de IMG_4554 sale bt709 a 60 fps y su hoja de cuadros se ve con colores naturales (comparada con el cuadro leído tal cual). Prueba: un tramo de 2 s del crudo real queda con color_transfer bt709, 60/1 y una sola pista de audio AAC.",
+      "files": [
+        "cutting/cut_render.py",
+        "cutting/media_probe.py"
+      ]
+    },
+    {
+      "id": "C4",
+      "title": "reel.py del kit falla con un crudo de iPhone por la pista de audio espacial",
+      "area": "cutting",
+      "impact": "medium",
+      "status": "done",
+      "source": "Corte de IMG_4554 (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": null,
+      "evidence": "Los iPhone suman una pista de audio espacial (APAC, 4 canales) que ffprobe muestra sin códec. reel.py usa «-map 0:a?», que toma todas las pistas de audio: con IMG_4554 ffmpeg corta con «Decoding requested, but no decoder found for: none». cutting/cut.py usa solo la primera pista con códec conocido (la AAC). El CLAUDE.md pide cortar siempre un crudo de iPhone antes de usarlo.",
+      "verified_by": "Reproducido con ffmpeg del kit sobre IMG_4554 (código 127 con -map 0:a?). El corte sale con una sola pista de audio AAC (prueba con el crudo real). Queda en el kit: reel.py sigue fallando si se le pasa el crudo de iPhone directo.",
+      "files": [
+        "cutting/media_probe.py"
+      ]
     }
   ],
   "renamed_paths": [

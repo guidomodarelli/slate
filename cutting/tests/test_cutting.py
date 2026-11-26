@@ -1,0 +1,463 @@
+"""Pruebas del corte del crudo (cutting/).
+
+Correr con el Python del kit (no necesita pytest):  python cutting/tests/test_cutting.py
+
+La mayoría usa un crudo sintético que se arma en una carpeta temporal (tonos en la banda de la voz como «palabras», con
+ruido de habitación entre medio), así corren en cualquier compu. Las que usan los crudos reales («2 Crudos/EXEN6302.MP4»
+e «IMG_4554.MOV», que no están en git) se omiten si no están. Nada se escribe en «2 Crudos» ni en «3 Editados».
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import traceback
+from fractions import Fraction
+
+import numpy as np
+
+CUTTING_FOLDER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, CUTTING_FOLDER)
+
+import cutting_paths  # noqa: E402
+from cli_common import use_utf8_output  # noqa: E402
+from checks import check_cuts, find_ending_problems, load_words, probe_video  # noqa: E402
+from cut_manifest import rebase_manifest, relative_path  # noqa: E402
+from cut_points import (PlacedSegment, PlacementError, PlacementMasks, check_with_verifier, ignore_clicks,  # noqa: E402
+                        join_adjacent, place_segments, snap_to_frame)
+from cut_render import cut_audio, frame_counts  # noqa: E402
+from cut_settings import FADE_SECONDS, IN_LEAD_SECONDS, OUT_TAIL_SECONDS  # noqa: E402
+from cut_words import TranscriptionError, Word, load_precise_words, remap_words  # noqa: E402
+from fillers import fillers_inside, find_fillers  # noqa: E402
+from media_probe import MediaError, parse_probe  # noqa: E402
+from segment_requests import RequestError, TextRequest, TimeRequest, normalize_token, resolve, resolve_all  # noqa: E402
+from thresholds import FFMPEG  # noqa: E402
+from voice_analysis import analyze, load_mono  # noqa: E402
+
+use_utf8_output()
+
+PROGRAM = os.path.join(CUTTING_FOLDER, "cut.py")
+FILLERS_PROGRAM = os.path.join(CUTTING_FOLDER, "find_fillers.py")
+RAW_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "2 Crudos")
+RAW_EXEN6302 = os.path.join(RAW_FOLDER, "EXEN6302.MP4")
+RAW_IMG_4554 = os.path.join(RAW_FOLDER, "IMG_4554.MOV")
+WINDOW = 0.01
+FPS = 30
+SAMPLE_RATE = 48000
+# El crudo sintético: cada «palabra» es un tono de 300 Hz (banda de la voz) con armónicos; entre medio, ruido suave.
+SYNTHETIC_WORDS = [("Hola,", 0.50, 0.90), ("soy", 1.10, 1.40), ("Guido.", 1.60, 2.10),
+                   ("Eh", 3.00, 3.30),
+                   ("Hola,", 4.50, 4.90), ("soy", 5.10, 5.40), ("Guido", 5.60, 6.00), ("y", 6.20, 6.35),
+                   ("enseño", 6.55, 7.10), ("IA.", 7.50, 8.00)]
+SYNTHETIC_SECONDS = 9.0
+# Voz que el «modelo» no escribió (una muletilla) entre «enseño» e «IA.»
+UNTRANSCRIBED_VOICE = (7.20, 7.36)
+# Los tramos de EXEN6302_corte_v3.cortes.json (v3, v5 y v7), por texto
+V7_REQUESTS = [("¿Te imaginas", "artificial?"), ("Hola, soy Guido", "potenciar tu trabajo."), ("Vamos a ver", "productivo,"),
+               ("hacer más", "descubrir"), ("nuevas formas", "trabajar."), ("No importa", "técnicos."),
+               ("La idea", "profesión."), ("Así que", "seguime.")]
+_cache = {}
+
+
+class Skipped(Exception):
+    """La prueba no se puede correr en esta compu (falta un crudo real): se informa, no se cuenta como falla."""
+
+
+def _run(program, *arguments, environment=None):
+    env = dict(os.environ, CUT_AGENT="1", **(environment or {}))
+    env.pop("PYTHONIOENCODING", None)   # como lo corre Claude: salida por un pipe, sin forzar la codificación
+    return subprocess.run([sys.executable, program, *arguments], capture_output=True, text=True, encoding="utf-8",
+                          stdin=subprocess.DEVNULL, env=env)
+
+
+def _mask(total_seconds, ranges):
+    mask = [False] * int(round(total_seconds / WINDOW))
+    for start, end in ranges:
+        for index in range(int(round(start / WINDOW)), int(round(end / WINDOW))):
+            mask[index] = True
+    return mask
+
+
+def _words(items):
+    return [Word(text, start, end, 0.95) for text, start, end in items]
+
+
+def _synthetic_audio():
+    times = np.arange(int(SYNTHETIC_SECONDS * SAMPLE_RATE)) / SAMPLE_RATE
+    generator = np.random.default_rng(7)
+    audio = generator.normal(0, 0.0008, len(times))   # el ruido de la habitación (≈ -62 dBFS)
+    for _, start, end in SYNTHETIC_WORDS + [("", *UNTRANSCRIBED_VOICE)]:
+        inside = (times >= start) & (times < end)
+        tone = sum(np.sin(2 * np.pi * 300 * harmonic * times[inside]) / harmonic for harmonic in (1, 2, 3))
+        audio[inside] += 0.2 * tone
+    return audio.astype(np.float32)
+
+
+def _synthetic_project(folder):
+    """Un crudo sintético (video de prueba 1080×1920 a 30 fps + audio) y su transcripción «precisa»."""
+    raw = os.path.join(folder, "crudos", "PRUEBA.mp4")
+    os.makedirs(os.path.dirname(raw))
+    audio_path = os.path.join(folder, "audio.raw")
+    _synthetic_audio().tofile(audio_path)
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size=1080x1920:rate={FPS}",
+                    "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "1", "-i", audio_path, "-t", str(SYNTHETIC_SECONDS),
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", raw], check=True)
+    project = os.path.join(folder, "proyecto")
+    os.makedirs(project)
+    words_path = os.path.join(project, "PRUEBA.words.json")
+    with open(words_path, "w", encoding="utf-8") as words_file:
+        json.dump([{"word": text, "start": start, "end": end, "conf": 0.95} for text, start, end in SYNTHETIC_WORDS],
+                  words_file, ensure_ascii=False)
+    return raw, project, words_path
+
+
+def _require(path):
+    if not os.path.exists(path):
+        raise Skipped(f"no está «{os.path.relpath(path, cutting_paths.REPO_FOLDER)}» en esta compu")
+
+
+# ── Tramos por texto ────────────────────────────────────────────────────────────
+
+def test_text_is_compared_without_case_accents_or_punctuation():
+    assert normalize_token("¿Te") == "te" and normalize_token("MÁS") == "mas" and normalize_token("trabajo.") == "trabajo"
+
+
+def test_a_tramo_by_text_finds_its_first_and_last_word():
+    words = _words(SYNTHETIC_WORDS)
+    resolved = resolve(words, TextRequest("hola soy guido y", "ia"))
+    assert (resolved.first_index, resolved.last_index) == (4, 9)
+
+
+def test_an_ambiguous_start_lists_every_occurrence_and_the_selector_picks_one():
+    words = _words(SYNTHETIC_WORDS)
+    try:
+        resolve(words, TextRequest("Hola, soy", "Guido"))
+        raise AssertionError("tenía que avisar que «Hola, soy» aparece dos veces")
+    except RequestError as error:
+        message = str(error)
+    assert "aparece 2 veces" in message and "[1] 0,50 s" in message and "[2] 4,50 s" in message, message
+    second = resolve(words, TextRequest("Hola, soy [2]", "Guido"))
+    assert (second.first_index, second.last_index) == (4, 6)
+
+
+def test_the_end_is_searched_from_the_start_of_the_tramo():
+    words = _words(SYNTHETIC_WORDS)
+    resolved = resolve(words, TextRequest("Hola, soy [2]", "soy"))
+    assert (resolved.first_index, resolved.last_index) == (4, 5)
+    try:
+        resolve(words, TextRequest("enseño", "Hola"))
+        raise AssertionError("«Hola» no está después de «enseño»")
+    except RequestError as error:
+        assert "después del principio del tramo" in str(error)
+
+
+def test_every_wrong_tramo_is_reported_at_once():
+    words = _words(SYNTHETIC_WORDS)
+    try:
+        resolve_all(words, [TextRequest("chau", "IA."), TimeRequest(5.0, 4.0)])
+        raise AssertionError("tenía que fallar")
+    except RequestError as error:
+        lines = str(error).split("\n")
+    assert len(lines) == 2 and lines[0].startswith("tramo 1") and lines[1].startswith("tramo 2"), lines
+
+
+# ── Dónde va cada corte ─────────────────────────────────────────────────────────
+
+def _masks(sound_ranges, speech_ranges=None, total=SYNTHETIC_SECONDS):
+    return PlacementMasks(_mask(total, sound_ranges), _mask(total, speech_ranges if speech_ranges is not None else sound_ranges))
+
+
+def test_the_tramo_starts_just_before_the_first_word_and_ends_with_air_after_the_last():
+    words = _words(SYNTHETIC_WORDS)
+    masks = _masks([(start + 0.05, end) for _, start, end in SYNTHETIC_WORDS])
+    placed = place_segments(words, resolve_all(words, [TextRequest("Hola, soy [2]", "IA.")]), masks, FPS, SYNTHETIC_SECONDS)
+    segment = placed[0]
+    assert abs(segment.start - (4.50 - IN_LEAD_SECONDS)) <= 1 / FPS + 1e-6 and segment.start <= 4.50 - IN_LEAD_SECONDS
+    assert segment.tail >= OUT_TAIL_SECONDS - 1e-6 and segment.aligned
+    assert abs(segment.start * FPS - round(segment.start * FPS)) < 1e-6, "el borde va en un cuadro del video"
+
+
+def test_the_end_stops_before_whatever_sounds_next_in_the_raw():
+    words = _words([("uno", 1.0, 1.4), ("dos", 1.62, 2.0)])
+    masks = _masks([(1.05, 1.4), (1.62, 2.0)], total=3.0)
+    placed = place_segments(words, resolve_all(words, [TextRequest("uno", "uno")]), masks, FPS, 3.0)
+    assert 1.4 + 0.03 <= placed[0].end <= 1.62 - 0.02 + 1e-6, placed[0]
+
+
+def test_a_breath_after_the_word_is_left_out_but_a_click_is_not_a_reason_to_cut_short():
+    words = _words([("artificial?", 1.0, 1.6), ("Hola", 2.6, 2.9)])
+    breath = (2.0, 2.5)
+    click = (1.7, 1.72)
+    masks = ignore_clicks(PlacementMasks(_mask(3.5, [(1.0, 1.6), click, breath, (2.65, 2.9)]),
+                                         _mask(3.5, [(1.0, 1.6), click, (2.65, 2.9)])))
+    placed = place_segments(words, resolve_all(words, [TextRequest("artificial", "artificial")]), masks, FPS, 3.5)
+    assert placed[0].end <= breath[0] - 0.02 + 1e-6 and placed[0].tail >= OUT_TAIL_SECONDS - 1e-6, placed[0]
+
+
+def test_voice_the_model_did_not_write_before_the_word_moves_the_start_after_it():
+    words = _words([("bueno", 1.0, 1.3), ("vamos", 2.0, 2.4)])
+    masks = _masks([(1.0, 1.3), (1.6, 1.9), (2.05, 2.4)], total=3.0)   # un «eh» sin transcribir en 1,6–1,9 s
+    placed = place_segments(words, resolve_all(words, [TextRequest("vamos", "vamos")]), masks, FPS, 3.0)
+    assert placed[0].start >= 1.9 + 0.02 - 1e-6, placed[0]
+
+
+def test_words_glued_together_cannot_be_split_and_nothing_is_cut():
+    words = _words([("hola", 1.0, 1.4), ("che", 1.41, 1.8)])
+    masks = _masks([(1.0, 1.8)], total=3.0)
+    try:
+        place_segments(words, resolve_all(words, [TextRequest("che", "che")]), masks, FPS, 3.0)
+        raise AssertionError("no hay silencio entre «hola» y «che»")
+    except PlacementError as error:
+        assert "arranca pegada" in str(error)
+
+
+def test_snapping_prefers_the_frame_on_the_safe_side():
+    assert snap_to_frame(1.01, 30, 0.9, 1.05, prefer_earlier=True) == (1.0, True)
+    assert snap_to_frame(1.01, 30, 1.005, 1.05, prefer_earlier=True) == (31 / 30, True)
+    value, aligned = snap_to_frame(1.01, 30, 1.005, 1.02, prefer_earlier=True)
+    assert value == 1.01 and not aligned
+
+
+def test_consecutive_tramos_that_overlap_are_joined_in_the_silence_but_a_repeat_is_kept():
+    first = PlacedSegment(1.0, 2.4, TextRequest("a", "b"), 0, 3, 0.05, 0.3)
+    second = PlacedSegment(2.3, 3.0, TextRequest("c", "d"), 4, 6, 0.05, 0.3)
+    cold_open = PlacedSegment(1.0, 2.4, TextRequest("a", "b"), 0, 3, 0.05, 0.3)
+    joined = join_adjacent([first, second, cold_open])
+    assert joined[0].end == 2.3 and abs(joined[0].tail - 0.2) < 1e-9
+    assert joined[1] == second and joined[2] == cold_open
+
+
+def test_a_time_request_that_cuts_a_word_is_stopped_by_the_verifier_check():
+    with tempfile.TemporaryDirectory() as folder:
+        raw, _, words_path = _synthetic_project(folder)
+        analysis = analyze(load_mono(raw))
+        words = load_precise_words(words_path)
+        placed = place_segments(words, resolve_all(words, [TimeRequest(0.4, 1.15)]), None, FPS, SYNTHETIC_SECONDS)
+        try:
+            check_with_verifier(analysis, words, placed)
+            raise AssertionError("el corte en 1,15 s cae en mitad de «soy»")
+        except PlacementError as error:
+            assert "soy" in str(error)
+
+
+# ── Transcripción del corte (T6) y muletillas (C2) ──────────────────────────────
+
+def test_the_cut_transcription_is_remapped_without_transcribing_again_even_for_a_repeated_tramo():
+    words = _words(SYNTHETIC_WORDS)
+    segments = [[4.4, 6.1], [0.4, 2.2], [4.4, 6.1]]
+    remapped = remap_words(words, segments)
+    texts = [word.text for word in remapped]
+    assert texts == ["Hola,", "soy", "Guido", "Hola,", "soy", "Guido.", "Hola,", "soy", "Guido"], texts
+    assert abs(remapped[0].start - 0.10) < 1e-9 and abs(remapped[3].start - (1.7 + 0.1)) < 1e-9
+    assert abs(remapped[6].start - (1.7 + 1.8 + 0.1)) < 1e-9
+
+
+def test_the_kit_transcription_is_rejected_because_it_invents_word_ends():
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "crudo.words.json")
+        with open(path, "w", encoding="utf-8") as words_file:
+            json.dump([{"word": "hola", "start": 0.1, "end": 0.5}], words_file)
+        try:
+            load_precise_words(path)
+            raise AssertionError("sin «conf» no es la transcripción precisa")
+        except TranscriptionError as error:
+            assert "transcription/transcribe.py" in str(error)
+
+
+def test_voice_between_two_words_is_listed_as_a_possible_filler():
+    words = _words([("vamos", 1.0, 1.3), ("a", 1.8, 1.9), ("ver", 2.0, 2.3)])
+    speech = _mask(3.0, [(1.0, 1.3), (1.45, 1.62), (1.8, 1.9), (2.0, 2.3)])
+    fillers = find_fillers(words, speech)
+    assert len(fillers) == 1 and fillers[0].before_index == 0
+    assert abs(fillers[0].start - 1.45) < 1e-9 and abs(fillers[0].end - 1.62) < 1e-9
+    inside = fillers_inside(fillers, [PlacedSegment(0.9, 2.6, None), PlacedSegment(1.5, 2.6, None)])
+    assert inside == [(1, fillers[0])]
+
+
+# ── Audio, video y lista ────────────────────────────────────────────────────────
+
+def test_each_tramo_gets_a_short_fade_and_keeps_its_exact_length():
+    samples = np.ones((48000 * 2, 2), np.float32)
+    joined = cut_audio(samples, 48000, [[0.5, 1.0], [1.2, 1.7]])
+    fade = int(round(FADE_SECONDS * 48000))
+    assert joined.shape == (48000, 2)
+    assert joined[0, 0] == 0 and joined[24000, 0] == 0 and joined[23999, 0] == 0
+    assert joined[fade + 10, 0] == 1 and joined[12000, 1] == 1
+
+
+def test_video_frames_are_counted_on_the_cut_timeline_so_audio_and_video_never_drift():
+    segments = [[0.0, 1.01], [2.0, 3.01], [4.0, 5.01], [6.0, 7.01]]
+    counts = frame_counts(segments, 30)
+    assert sum(counts) == round(4.04 * 30) and counts == [30, 31, 30, 30], counts
+
+
+def test_the_probe_skips_the_spatial_audio_track_and_detects_hdr():
+    data = {"streams": [{"index": 0, "codec_type": "video", "codec_name": "hevc", "r_frame_rate": "120/1",
+                         "color_transfer": "arib-std-b67", "color_space": "bt2020nc"},
+                        {"index": 1, "codec_type": "audio", "channels": 4},
+                        {"index": 2, "codec_type": "audio", "codec_name": "aac", "channels": 2, "sample_rate": "48000"}],
+            "format": {"duration": "10.0"}}
+    media = parse_probe("crudo.MOV", data)
+    assert media.audio_index == 2 and media.is_hdr and media.frames_per_second == Fraction(60)
+    try:
+        parse_probe("x.mp4", {"streams": [data["streams"][0], data["streams"][1]], "format": {}})
+        raise AssertionError("sin audio legible no se puede cortar")
+    except MediaError as error:
+        assert "audio" in str(error)
+
+
+def test_paths_in_the_list_are_relative_with_forward_slashes():
+    base = os.path.abspath(os.sep)
+    target = os.path.join(base, "repo", "2 Crudos", "clip.MP4")
+    folder = os.path.join(base, "repo", "3 Editados", "clip")
+    assert relative_path(target, folder) == "../../2 Crudos/clip.MP4"
+    rebased = rebase_manifest({"fuente": "../../2 Crudos/clip.MP4", "transcripcion_fuente": "clip.words.json"},
+                              folder, os.path.join(folder, "versiones"))
+    assert rebased == {"fuente": "../../../2 Crudos/clip.MP4", "transcripcion_fuente": "../clip.words.json"}
+
+
+# ── Los comandos, de punta a punta ──────────────────────────────────────────────
+
+def test_without_tramos_under_an_agent_it_exits_2_and_names_everything_missing():
+    result = _run(PROGRAM, "--json")
+    document = json.loads(result.stdout)
+    assert result.returncode == 2 and not document["ok"] and document["error"]["code"] == "uso"
+    assert "CRUDO" in document["error"]["message"] and "--tramo" in document["error"]["message"]
+
+
+def test_with_a_person_at_the_terminal_it_asks_for_the_raw_and_the_tramos_and_prints_the_same_command():
+    import io
+    import cut
+    from terminal_report import Reporter
+    with tempfile.TemporaryDirectory() as folder:
+        raw = os.path.join(folder, "clip.MP4")
+        open(raw, "wb").close()
+        options = cut.build_parser().parse_args([])
+        answers = io.StringIO(f"no-existe.mp4\n{raw}\n3 Editados/clip\n¿Te imaginas\nartificial?\nHola\ntrabajo.\n\n")
+        prompts = io.StringIO()
+        cut.ask_for_missing(options, Reporter(io.StringIO(), force_plain=True), answers, prompts)
+        command = cut.equivalent_command(options)
+    assert options.crudo == raw and options.salida == "3 Editados/clip"
+    assert options.requests == [TextRequest("¿Te imaginas", "artificial?"), TextRequest("Hola", "trabajo.")]
+    assert "Tramo 3, desde qué palabras" in prompts.getvalue(), "pregunta hasta que se deja vacío"
+    assert '--tramo "¿Te imaginas" "artificial?" --tramo "Hola" "trabajo."' in command.replace("'", '"'), command
+
+
+def test_the_command_cuts_a_synthetic_raw_writes_everything_and_the_verifier_agrees():
+    with tempfile.TemporaryDirectory() as folder:
+        raw, project, _ = _synthetic_project(folder)
+        result = _run(PROGRAM, raw, "--salida", project, "--tramo", "Hola, soy [2]", "IA.", "--tramo", "Hola, soy [1]",
+                      "Guido.", "--json")
+        document = json.loads(result.stdout)
+        outputs = document["salidas"]
+        manifest_path, video, words_path = outputs["cuts"], outputs["video"], outputs["words"]
+        verified = check_cuts(manifest_path)
+        info = probe_video(video)
+        cut_words = load_words(words_path)
+        ending = find_ending_problems(analyze(load_mono(video)), info["duration"], cut_words)
+        with open(manifest_path, encoding="utf-8") as manifest_file:
+            manifest = json.load(manifest_file)
+        again = _run(PROGRAM, raw, "--salida", project, "--tramo", "Hola, soy [2]", "IA.")
+    assert result.returncode == 0 and document["ok"], result.stdout + result.stderr
+    assert verified.status == "ok", verified.detail
+    assert not ending, ending
+    assert abs(info["duration"] - document["duracion"]) < 0.06
+    assert [word.text for word in cut_words] == ["Hola,", "soy", "Guido", "y", "enseño", "IA.", "Hola,", "soy", "Guido."]
+    assert manifest["fuente"] == "../crudos/PRUEBA.mp4" and manifest["transcripcion_fuente"] == "PRUEBA.words.json"
+    assert manifest["pedido"][1] == {"desde": "Hola, soy [1]", "hasta": "Guido."}
+    assert document["muletillas"] and document["muletillas"][0]["entre"] == ["enseño", "IA."], document["muletillas"]
+    assert again.returncode == 2 and "ya existe" in again.stderr, "no pisa un corte anterior sin --force"
+
+
+def test_plan_mode_writes_nothing_and_a_wrong_text_exits_2():
+    with tempfile.TemporaryDirectory() as folder:
+        raw, project, _ = _synthetic_project(folder)
+        plan = _run(PROGRAM, raw, "--salida", project, "--tramo", "Guido y", "IA.", "--plan")
+        written = sorted(os.listdir(project))
+        wrong = _run(PROGRAM, raw, "--salida", project, "--tramo", "chau", "IA.", "--json")
+        protected = _run(PROGRAM, raw, "--salida", os.path.dirname(raw), "--transcripcion",
+                         os.path.join(project, "PRUEBA.words.json"), "--tramo", "Guido y", "IA.")
+    assert plan.returncode == 0 and "Plan: no se escribió nada" in plan.stdout and written == ["PRUEBA.words.json"]
+    assert wrong.returncode == 2 and json.loads(wrong.stdout)["error"]["code"] == "tramo"
+    assert protected.returncode == 2 and "los crudos no se tocan" in protected.stderr
+
+
+def test_find_fillers_lists_voice_without_words_in_the_raw():
+    with tempfile.TemporaryDirectory() as folder:
+        raw, _, words_path = _synthetic_project(folder)
+        result = _run(FILLERS_PROGRAM, raw, "--transcripcion", words_path, "--json")
+    items = json.loads(result.stdout)["muletillas"]
+    assert result.returncode == 0 and len(items) == 1 and items[0]["entre"] == ["enseño", "IA."], items
+
+
+# ── Con los crudos reales ───────────────────────────────────────────────────────
+
+def _real_exen_words(folder):
+    """La transcripción precisa del crudo de EXEN6302 (se transcribe una vez por corrida)."""
+    _require(RAW_EXEN6302)
+    if "exen" not in _cache:
+        transcribe = os.path.join(cutting_paths.TRANSCRIPTION_FOLDER, "transcribe.py")
+        work = tempfile.mkdtemp(prefix="slate_cut_test_")
+        result = subprocess.run([sys.executable, transcribe, RAW_EXEN6302, "--salida", work, "--json"],
+                                capture_output=True, text=True, encoding="utf-8")
+        if result.returncode != 0:
+            raise Skipped(f"no se pudo transcribir el crudo real: {result.stdout[-300:]}")
+        _cache["exen"] = os.path.join(work, "EXEN6302.words.json")
+    target = os.path.join(folder, "EXEN6302.words.json")
+    with open(_cache["exen"], "rb") as source, open(target, "wb") as copy:
+        copy.write(source.read())
+    return target
+
+
+def test_the_v7_tramos_of_exen6302_by_text_cut_no_word_and_keep_natural_pauses():
+    with tempfile.TemporaryDirectory() as folder:
+        _real_exen_words(folder)
+        arguments = [RAW_EXEN6302, "--salida", folder, "--plan", "--json"]
+        for start, end in V7_REQUESTS:
+            arguments += ["--tramo", start, end]
+        result = _run(PROGRAM, *arguments)
+    document = json.loads(result.stdout)
+    assert result.returncode == 0 and document["ok"], result.stdout
+    assert len(document["tramos"]) == 8 and all(item["en_cuadro"] for item in document["tramos"])
+    pauses = [item["segundos"] for item in document["pausas"]]
+    assert all(0.15 <= pause <= 0.6 for pause in pauses), pauses
+    assert document["tramos"][6]["texto"].endswith("profesión.") and document["tramos"][6]["aire_despues"] >= 0.3
+
+
+def test_an_hdr_iphone_raw_comes_out_in_sdr_with_only_the_aac_track():
+    _require(RAW_IMG_4554)
+    with tempfile.TemporaryDirectory() as folder:
+        words_path = os.path.join(folder, "IMG_4554.words.json")
+        with open(words_path, "w", encoding="utf-8") as words_file:
+            json.dump([{"word": "algo", "start": 20.0, "end": 20.4, "conf": 0.9}], words_file)
+        result = _run(PROGRAM, RAW_IMG_4554, "--salida", folder, "--tiempos", "19,5", "21,5", "--json")
+        document = json.loads(result.stdout)
+        probe = subprocess.run([FFMPEG.replace("ffmpeg", "ffprobe"), "-v", "error", "-show_entries",
+                                "stream=codec_type,codec_name,color_transfer,r_frame_rate", "-of", "json",
+                                document["salidas"]["video"]], capture_output=True, text=True)
+    streams = json.loads(probe.stdout)["streams"]
+    assert result.returncode == 0 and document["hdr_a_sdr"], result.stdout
+    assert [stream["codec_type"] for stream in streams] == ["video", "audio"] and streams[1]["codec_name"] == "aac"
+    assert streams[0]["color_transfer"] == "bt709" and streams[0]["r_frame_rate"] == "60/1"
+
+
+def run_all():
+    tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
+    failures = skipped = 0
+    for name, function in tests:
+        try:
+            function()
+            print(f"  ✔ {name}")
+        except Skipped as reason:
+            skipped += 1
+            print(f"  · {name} (omitida: {reason})")
+        except Exception:
+            failures += 1
+            print(f"  ✘ {name}\n{traceback.format_exc()}")
+    ran = len(tests) - skipped
+    print(f"{ran - failures}/{ran} pruebas pasaron" + (f", {skipped} omitida(s)" if skipped else ""))
+    return failures
+
+
+if __name__ == "__main__":
+    sys.exit(1 if run_all() else 0)

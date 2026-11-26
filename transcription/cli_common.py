@@ -1,7 +1,13 @@
-"""Lo que comparten los comandos de la transcripción: ayuda y errores de uso en castellano, y salida UTF-8."""
+"""Lo que comparten los comandos del repo (transcripción y corte): ayuda y errores de uso en castellano, salida UTF-8 y
+cuándo se puede preguntar (nunca bajo un agente, en CI, sin terminal o con --no-input)."""
 import argparse
+import os
 import re
 import sys
+
+FALSE_VALUES = ("", "0", "false")
+TRUE_OVERRIDES = ("1", "true")
+FALSE_OVERRIDES = ("0", "false")
 
 ARGPARSE_TRANSLATIONS = (
     (re.compile(r"^the following arguments are required: (.+)$"), r"faltan: \1"),
@@ -42,6 +48,32 @@ class SpanishHelpFormatter(argparse.RawDescriptionHelpFormatter):
 def add_standard_options(parser, program, version):
     parser.add_argument("-h", "--help", action="help", help="muestra esta ayuda y termina")
     parser.add_argument("--version", action="version", version=f"{program} {version}", help="muestra la versión y termina")
+
+
+def detect_agent(override_variable, signals, environment=None):
+    """¿Lo corre un agente (Claude Code, Codex, Hermes)? override_variable=1 lo fuerza y =0 lo apaga; si no, se mira
+    signals: pares (variable, valor esperado o None si alcanza con que exista)."""
+    environment = os.environ if environment is None else environment
+    override = environment.get(override_variable, "").strip().lower()
+    if override in FALSE_OVERRIDES:
+        return False
+    if override in TRUE_OVERRIDES:
+        return True
+    for name, expected in signals:
+        value = environment.get(name, "").strip().lower()
+        if value and (expected is None or value == expected):
+            return True
+    return False
+
+
+def prompting_allowed(no_input, agent, json_mode):
+    """Se pregunta solo con una persona en la terminal: stdin y stderr son terminales, sin --no-input, sin --json,
+    sin agente, fuera de CI y con una terminal que no sea «dumb»."""
+    if no_input or agent or json_mode:
+        return False
+    if os.environ.get("CI", "").strip().lower() not in FALSE_VALUES or os.environ.get("TERM") == "dumb":
+        return False
+    return sys.stdin.isatty() and sys.stderr.isatty()
 
 
 def use_utf8_output():
