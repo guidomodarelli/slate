@@ -562,11 +562,18 @@
       "title": "emi_classic deja de pedir copiar la lista de cortes a mano",
       "area": "styles",
       "impact": "low",
-      "status": "pending",
+      "status": "done",
       "source": "Revisión del flujo completo (26/11/2026)",
-      "evidence": "reel.py del kit no escribe <reel>.cuts.json.",
+      "evidence": "reel.py del kit no escribe <reel>.cuts.json. reel.py no recorta (dibuja int(duración × 25) cuadros sobre el video entero), así que la lista del reel es la del corte con las rutas reescritas: cutting/attach_cuts.py la deja al lado del reel y no escribe nada si el reel dura distinto que el corte.",
       "depends_on": [
         "C1"
+      ],
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "Prueba: una copia del corte sintético como reel en otra carpeta recibe su reel_v1.cuts.json y el chequeo de cortes del verificador da ok desde ahí; un reel de 1 s contra un corte de 3 s sale con 1 y no escribe. La ficha de emi_classic y el CLAUDE.md piden este paso.",
+      "files": [
+        "cutting/attach_cuts.py",
+        "styles/emi_classic/STYLE.md"
       ]
     },
     {

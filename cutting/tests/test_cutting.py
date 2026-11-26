@@ -22,7 +22,7 @@ sys.path.insert(0, CUTTING_FOLDER)
 import cutting_paths  # noqa: E402
 from cli_common import use_utf8_output  # noqa: E402
 from checks import check_cuts, find_ending_problems, load_words, probe_video  # noqa: E402
-from cut_manifest import rebase_manifest, relative_path  # noqa: E402
+from cut_manifest import ManifestError, attach_to_reel, rebase_manifest, relative_path  # noqa: E402
 from cut_points import (PlacedSegment, PlacementError, PlacementMasks, check_with_verifier, ignore_clicks,  # noqa: E402
                         join_adjacent, place_segments, snap_to_frame)
 from cut_render import cut_audio, frame_counts  # noqa: E402
@@ -37,6 +37,7 @@ from voice_analysis import analyze, load_mono  # noqa: E402
 use_utf8_output()
 
 PROGRAM = os.path.join(CUTTING_FOLDER, "cut.py")
+ATTACH_PROGRAM = os.path.join(CUTTING_FOLDER, "attach_cuts.py")
 FILLERS_PROGRAM = os.path.join(CUTTING_FOLDER, "find_fillers.py")
 RAW_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "2 Crudos")
 RAW_EXEN6302 = os.path.join(RAW_FOLDER, "EXEN6302.MP4")
@@ -380,6 +381,30 @@ def test_plan_mode_writes_nothing_and_a_wrong_text_exits_2():
     assert plan.returncode == 0 and "Plan: no se escribió nada" in plan.stdout and written == ["PRUEBA.words.json"]
     assert wrong.returncode == 2 and json.loads(wrong.stdout)["error"]["code"] == "tramo"
     assert protected.returncode == 2 and "los crudos no se tocan" in protected.stderr
+
+
+def test_attach_cuts_leaves_the_list_next_to_a_reel_and_refuses_a_reel_of_another_length():
+    with tempfile.TemporaryDirectory() as folder:
+        raw, project, _ = _synthetic_project(folder)
+        cut = _run(PROGRAM, raw, "--salida", project, "--tramo", "Hola, soy [2]", "IA.", "--json")
+        video = json.loads(cut.stdout)["salidas"]["video"]
+        versions = os.path.join(project, "versiones")
+        os.makedirs(versions)
+        reel = os.path.join(versions, "reel_v1.mp4")
+        with open(video, "rb") as source, open(reel, "wb") as target:
+            target.write(source.read())
+        attached = _run(ATTACH_PROGRAM, reel, "--corte", video)
+        verified = check_cuts(os.path.join(versions, "reel_v1.cuts.json"))
+        other = os.path.join(versions, "reel_v2.mp4")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-i", video, "-t", "1", "-c", "copy", other], check=True)
+        mismatch = _run(ATTACH_PROGRAM, other, "--corte", video)
+        try:
+            attach_to_reel(reel, raw)
+            raise AssertionError("el crudo no tiene lista de cortes")
+        except ManifestError:
+            pass
+    assert attached.returncode == 0 and verified.status == "ok", attached.stderr + verified.detail
+    assert mismatch.returncode == 1 and "no es ese corte" in mismatch.stderr
 
 
 def test_find_fillers_lists_voice_without_words_in_the_raw():
