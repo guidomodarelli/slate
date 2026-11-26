@@ -1,0 +1,33 @@
+# Videos y audio: pesan mucho y se guardan aparte (nunca en git)
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.m4v
+*.wav
+*.WAV
+*.mp3
+*.m4a
+*.aac
+
+# Tus grabaciones, los videos de otros (referencias) y los proyectos editados
+2 Crudos/
+1 Referencias/
+3 Editados/
+
+# Se regeneran solos: hojas de cuadros y cuadros de prueba
+**/revision/
+**/cuadros_v*/
+
+# Kit de Emi: se reinstala y se actualiza solo
+instalador/
+.kit/
+Abrir DOOM en *
+EMPEZ*.txt
+QU* SE INSTALA.txt
+LEEME.txt
+
+# Python y ajustes personales de Claude Code
+__pycache__/
+*.pyc
+.claude/settings.local.json

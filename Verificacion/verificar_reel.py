@@ -1,0 +1,56 @@
+"""Verifica un reel terminado antes de mostrarlo o subirlo a DOOM.
+
+Revisa: formato y peso, volumen, que ningún corte se coma el principio o el final de una palabra (con la lista
+de cortes <reel>.cortes.json), que la última palabra suene completa, y arma una hoja de cuadros en
+<carpeta del reel>/revision/ para revisar a ojo los textos (espacios entre palabras, textos cortados).
+
+Uso:
+  python verificar_reel.py <reel.mp4> [--transcripcion <reel>.words.json] [--cortes <reel>.cortes.json]
+
+Código de salida: 0 si no hay errores (puede haber avisos), 1 si hay errores o no se pudo verificar.
+"""
+import argparse
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from chequeos import ERROR, verify_reel  # noqa: E402
+from informe import Reporter  # noqa: E402
+
+VERIFICATION_STEPS = 5
+EXIT_OK = 0
+EXIT_PROBLEMS = 1
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+
+def main(arguments=None):
+    parser = argparse.ArgumentParser(description="Verifica un reel terminado antes de subirlo a DOOM.")
+    parser.add_argument("reel", help="el video terminado (mp4)")
+    parser.add_argument("--transcripcion", help="palabras del reel con sus tiempos (por defecto <reel>.words.json)")
+    parser.add_argument("--cortes", help="lista de cortes del crudo (por defecto <reel>.cortes.json)")
+    options = parser.parse_args(arguments)
+    reporter = Reporter(sys.stdout, VERIFICATION_STEPS)
+    if not os.path.exists(options.reel):
+        reporter.fatal(f"no existe el archivo «{options.reel}»")
+        return EXIT_PROBLEMS
+    reporter.banner(f"Verificación de {os.path.basename(options.reel)}")
+    try:
+        results, _ = verify_reel(options.reel, options.transcripcion, options.cortes, on_step=reporter.step)
+    except (RuntimeError, OSError, KeyError, ValueError) as error:
+        reporter.fatal(str(error))
+        return EXIT_PROBLEMS
+    finally:
+        reporter.stop()
+    reporter.results(results)
+    reporter.summary(results)
+    return EXIT_PROBLEMS if any(result.status == ERROR for result in results) else EXIT_OK
+
+
+if __name__ == "__main__":
+    sys.exit(main())

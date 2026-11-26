@@ -1,0 +1,52 @@
+"""Umbrales del verificador de reels. Cambiarlos acá, no en el código de los chequeos."""
+import os
+
+KIT_FOLDER = os.path.expanduser("~/editar-con-ia")
+KIT_BIN = os.path.join(KIT_FOLDER, "bin")
+FFMPEG = os.path.join(KIT_BIN, "ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+FFPROBE = os.path.join(KIT_BIN, "ffprobe.exe" if os.name == "nt" else "ffprobe")
+
+# Formato
+EXPECTED_SIZE = (1080, 1920)
+MIN_DURATION_SECONDS = 1.0
+WARN_FILE_MEGABYTES = 100
+MAX_FILE_MEGABYTES = 200
+
+# Volumen (LUFS integrados): -14 es el estándar de los reels
+TARGET_LOUDNESS_LUFS = -14.0
+LOUDNESS_TOLERANCE_LU = 2.5
+
+# Análisis de la voz
+ANALYSIS_SAMPLE_RATE = 16000
+ENERGY_WINDOW_SECONDS = 0.01
+ENERGY_SMOOTHING_WINDOWS = 3
+NOISE_FLOOR_PERCENTILE = 10
+SILENCE_MARGIN_DB = 6.0
+WORD_DECAY_DB = 10.0
+# «Suena la voz» = la banda de la voz o la de las «s» sube por encima del tono de la habitación.
+# Calibrado con EXEN6302: la voz da +11/+12 dB en su banda; la «s» cortada de «profesión» (v2) +32 dB en agudos;
+# un golpe grave después de «trabajar» solo +8 dB en la banda de voz (y +16 dB en graves, que no cuentan).
+SPECTRUM_FRAME_SAMPLES = 512
+VOICE_BAND_HZ = (150, 1000)
+SIBILANT_BAND_HZ = (2500, 7000)
+VOICE_EXCESS_DB = 9.0
+SIBILANT_EXCESS_DB = 12.0
+
+# Cortes: cuánto aire tiene que quedar alrededor de las palabras
+MIN_TAIL_AFTER_WORD_SECONDS = 0.30
+MIN_LEAD_BEFORE_WORD_SECONDS = 0.04
+CUT_PROBE_SECONDS = 0.04
+WORD_EDGE_TOLERANCE_SECONDS = 0.03
+
+# Final del video: la última palabra tiene que sonar completa
+ENDING_PROBE_SECONDS = 0.12
+MIN_END_TAIL_SECONDS = 0.15
+
+# Hoja de cuadros para revisar a ojo (espacios entre palabras, textos cortados)
+CONTACT_SHEET_COLUMNS = 6
+CONTACT_SHEET_ROWS = 4
+CONTACT_SHEET_TILE = (180, 320)
+REVIEW_FOLDER = "revision"
+CONTACT_SHEET_SUFFIX = "_cuadros.jpg"
+
+CUTS_MANIFEST_SUFFIX = ".cortes.json"

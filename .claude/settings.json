@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Users/guido/editar-con-ia/python/Scripts/python.exe",
+            "args": [
+              "C:/Users/guido/Documents/Editar con IA/Verificacion/hook_antes_de_subir.py"
+            ],
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}
