@@ -28,6 +28,27 @@ def probe_duration(path):
     return float(result.stdout.strip())
 
 
+def _frame_filters(size, fps, extra_filter):
+    width, height = size
+    return ",".join([f"fps={fps}", f"scale={width}:{height}:flags=bicubic"] + ([extra_filter] if extra_filter else []))
+
+
+def read_frame_at(path, frame_index, size, fps, extra_filter=None):
+    """Un solo cuadro (el número frame_index a fps cuadros por segundo), buscándolo directo con «-ss» antes de «-i»:
+    no decodifica todo lo anterior. Da el mismo cuadro que FrameReader; con la viñeta de COLOR_GRADE_FILTER, el
+    tramado puede diferir en 1 nivel de 255 (ffmpeg lo sortea cuadro a cuadro desde el primero que lee)."""
+    width, height = size
+    seconds = frame_index / fps
+    result = subprocess.run([FFMPEG, "-v", "error", "-ss", f"{seconds:.6f}", "-i", path, "-vf",
+                             _frame_filters(size, fps, extra_filter), "-frames:v", "1", "-f", "rawvideo",
+                             "-pix_fmt", "rgb24", "-"], capture_output=True)
+    if result.returncode != 0 or len(result.stdout) != width * height * 3:
+        messages = result.stderr.decode("utf-8", errors="replace").strip()[-ERROR_TAIL_CHARACTERS:]
+        raise VideoReadError(f"video_io.read_frame_at: ffmpeg no devolvió el cuadro {frame_index} ({seconds:.2f} s) de "
+                             f"«{path}»: {messages or 'el video es más corto'}")
+    return np.frombuffer(result.stdout, np.uint8).reshape(height, width, 3)
+
+
 class FrameReader:
     """Lee los cuadros de un video en orden, ya escalados y con filtros opcionales.
 
@@ -38,9 +59,6 @@ class FrameReader:
 
     def __init__(self, path, size, fps, extra_filter=None, gray=False):
         width, height = size
-        filters = [f"fps={fps}", f"scale={width}:{height}:flags=bicubic"]
-        if extra_filter:
-            filters.append(extra_filter)
         channels = 1 if gray else 3
         self.path = path
         self.fps = fps
@@ -55,7 +73,7 @@ class FrameReader:
         # acá es esperable y no se muestra.
         self._messages = tempfile.TemporaryFile()
         self.process = subprocess.Popen(
-            [FFMPEG, "-v", "error", "-i", path, "-vf", ",".join(filters), "-f", "rawvideo",
+            [FFMPEG, "-v", "error", "-i", path, "-vf", _frame_filters(size, fps, extra_filter), "-f", "rawvideo",
              "-pix_fmt", "gray" if gray else "rgb24", "-"],
             stdout=subprocess.PIPE, stderr=self._messages)
 

@@ -492,9 +492,19 @@
       "title": "Cuadros sueltos rápidos para iterar el diseño",
       "area": "kinetic_engine",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Auditoría, hallazgo 12",
-      "evidence": "27 s para 5 cuadros; ≈4,5 s con lectura por -ss y cachés de seguimiento y pergaminos (medido)."
+      "evidence": "27 s para 5 cuadros; ≈4,5 s con lectura por -ss y cachés de seguimiento y pergaminos (medido).",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "Con el plan v7 real (copia en una carpeta temporal), «reel_plan.py cuadros 1.0 8.4 14.5 22.5 29.5»: 29,6 s antes → 4,2 s con la caché llena (16,5 s la primera vez, que calcula y guarda el seguimiento y los pergaminos). Los 27 cuadros de prueba (0,3 a 37,0 s, todas las escenas) contra los del motor anterior: diferencia media ≤ 0,23/255, máxima 3, 0 % de píxeles con más de 8; es el tramado de la viñeta de ffmpeg, que se sortea cuadro a cuadro desde el primero que lee (los cuadros de análisis, sin viñeta, salen idénticos). styles/kinetic/tests: un cuadro buscado directo es idéntico al leído en orden, la caché calcula una vez y recalcula si cambia el archivo, y los cuadros sueltos coinciden con los del render (máximo 1 nivel).",
+      "files": [
+        "styles/kinetic/disk_cache.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/video_io.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     },
     {
       "id": "M3",

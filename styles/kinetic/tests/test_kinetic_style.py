@@ -3,6 +3,7 @@
 Correr con el Python del kit (no necesita pytest):  python styles/kinetic/tests/test_kinetic_style.py
 Si pytest está instalado, también las encuentra:     python -m pytest styles/kinetic/tests
 """
+import contextlib
 import json
 import os
 import subprocess
@@ -33,7 +34,8 @@ from typography import (GROTESK_ON_LIGHT, draw_text_with_emoji, load_font, rende
                         text_length_with_emoji, wrap_text_with_emoji)
 from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, ProfileFlowTimes,  # noqa: E402
                          format_count, load_instagram_profile, make_document, make_follow_button, make_hand_pointer)
-from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError  # noqa: E402
+from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError, read_frame_at  # noqa: E402
+import disk_cache  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -515,6 +517,77 @@ def _wrote_something(path):
     if os.path.isdir(path):
         return bool(os.listdir(path))
     return os.path.isfile(path) and os.path.getsize(path) > 0
+
+
+@contextlib.contextmanager
+def _cache_in(folder):
+    """La caché en disco del motor en una carpeta temporal (y la de antes al salir)."""
+    previous = os.environ.get(disk_cache.CACHE_FOLDER_VARIABLE)
+    os.environ[disk_cache.CACHE_FOLDER_VARIABLE] = os.path.join(folder, "cache")
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(disk_cache.CACHE_FOLDER_VARIABLE, None)
+        else:
+            os.environ[disk_cache.CACHE_FOLDER_VARIABLE] = previous
+
+
+def test_reading_one_frame_directly_gives_the_same_frame_as_reading_in_order():
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "crudo.mp4")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        reader = FrameReader(video, SMALL_FRAME_SIZE, FRAMES_PER_SECOND)
+        in_order = [reader.read().copy() for _ in range(int(SHORT_VIDEO_SECONDS * FRAMES_PER_SECOND))]
+        reader.close()
+        for index in (0, 7, 18):
+            assert np.array_equal(read_frame_at(video, index, SMALL_FRAME_SIZE, FRAMES_PER_SECOND), in_order[index]), index
+        assert _raises(VideoReadError, read_frame_at, video, len(in_order) + 5, SMALL_FRAME_SIZE, FRAMES_PER_SECOND)
+
+
+def test_disk_cache_computes_once_and_recomputes_when_the_input_file_changes():
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        source = os.path.join(folder, "entrada.bin")
+        with open(source, "wb") as data:
+            data.write(b"uno")
+        calls = []
+
+        def compute():
+            calls.append(1)
+            return np.arange(12, dtype=np.float32).reshape(3, 4) * len(calls)
+        first = disk_cache.cached_array("prueba", disk_cache.cache_key(disk_cache.file_identity(source)), compute)
+        again = disk_cache.cached_array("prueba", disk_cache.cache_key(disk_cache.file_identity(source)), compute)
+        assert len(calls) == 1 and np.array_equal(first, again), "la segunda vez sale de la caché, idéntico"
+        with open(source, "wb") as data:
+            data.write(b"otro contenido")
+        disk_cache.cached_array("prueba", disk_cache.cache_key(disk_cache.file_identity(source)), compute)
+        assert len(calls) == 2, "si el archivo de entrada cambia, la clave cambia y se vuelve a calcular"
+        image = Image.new("RGB", (5, 3), (10, 200, 30))
+        stored = disk_cache.cached_image("prueba", "clave", lambda: image)
+        loaded = disk_cache.cached_image("prueba", "clave", lambda: Image.new("RGB", (5, 3)))
+        assert np.array_equal(np.asarray(stored), np.asarray(loaded)), "la imagen vuelve sin pérdida"
+
+
+def test_stills_match_the_frames_of_the_full_render():
+    """Los cuadros sueltos se buscan directo en el video: tienen que ser los del render (salvo el tramado de la
+    viñeta, que ffmpeg sortea cuadro a cuadro y mueve como mucho 1 nivel de 255)."""
+    import render
+    from scenes import TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        video = os.path.join(folder, "crudo.mp4")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+        plan = render.ReelPlan(video_path=video, output_path=os.path.join(folder, "reel.mp4"),
+                               scenes=[TalkingScene(0.0, SHORT_VIDEO_SECONDS, timeline)], text_blocks=[],
+                               framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                               defocus_intro=False)
+        frame_count, eye_track = render._prepare(plan)
+        in_order = {index: render._compose(plan, context) for index, context in render._frames(plan, frame_count, eye_track)}
+        wanted = (3, 12, frame_count - 1)
+        paths = render.render_stills(plan, [index / FRAMES_PER_SECOND for index in wanted], os.path.join(folder, "cuadros"))
+        for index, path in zip(wanted, paths):
+            delta = np.abs(np.asarray(Image.open(path).convert("RGB"), np.int16) - in_order[index].astype(np.int16))
+            assert delta.max() <= 1 and delta.mean() < 0.5, (index, delta.max(), delta.mean())
 
 
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():

@@ -11,6 +11,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 from constants import (ANALYSIS_BACKGROUND_BOTTOM, ANALYSIS_BACKGROUND_TOP, ANALYSIS_SCAN, ANALYSIS_TEXT_BRIGHT,
                        ANALYSIS_TEXT_DIM, CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, EYE_SPAN_SOURCE_PX, FONT_MONO,
                        FRAMES_PER_SECOND, PATH_RED, YELLOW, ZOOM_BLUR_FRAMES, ZOOM_BLUR_STRENGTH)
+from disk_cache import cache_key, cached_image, source_fingerprint
 from effects import directional_blur_frame, scale_about, zoom_blur
 from framing import apply_framing, coverage_zoom, crop_center, map_point
 from graphics import (PHONE_SCREEN_SIZE, PhoneMockup, draw_eye_boxes, draw_folder, draw_folder_caption, make_card,
@@ -255,7 +256,9 @@ class MapScene(Scene):
 
     def __init__(self, start, end, parchment_size, seed, cards, camera_keys, path_points, path_reveals):
         super().__init__(start, end)
-        self.parchment = np.asarray(make_parchment(parchment_size, seed))
+        # El pergamino tarda casi 5 s en dibujarse y no cambia: sale de la caché en disco (idéntico, en PNG).
+        key = cache_key(tuple(parchment_size), seed, source_fingerprint("graphics", "constants"))
+        self.parchment = np.asarray(cached_image("parchment", key, lambda: make_parchment(parchment_size, seed)))
         self.cards = cards
         self.card_zooms = [coverage_zoom(card.content_framing, card.content_framing.zoom) for card in cards]
         self.camera_keys = sorted(camera_keys)

@@ -3,21 +3,26 @@ import json
 import os
 import sys
 import time as clock
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
 from PIL import Image
 
-from constants import (ANALYSIS_SIZE, CANVAS_SIZE, COLOR_GRADE_FILTER, FRAMES_PER_SECOND, GRAIN_STRENGTH,
-                       LOUDNESS_FILTER, VIDEO_CRF)
+from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, FRAMES_PER_SECOND,
+                       GRAIN_STRENGTH, LOUDNESS_FILTER, TRACKING_SIZE, VIDEO_CRF)
+from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from effects import defocus
 from scenes import FrameContext
 from sound import build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER
 from tracking import track_eye_band
-from video_io import FrameReader, FrameWriter, probe_duration
+from video_io import TRAILING_REPEAT_LIMIT, FrameReader, FrameWriter, VideoReadError, probe_duration, read_frame_at
 
 PROGRESS_EVERY_FRAMES = 50
+STILL_READ_WORKERS = max(2, min(8, os.cpu_count() or 2))
+# Los cuadros sueltos son para mirar: compresión baja, que escribe rápido y no pierde nada (PNG siempre es sin pérdida)
+STILL_PNG_COMPRESSION = 1
 CUTS_MANIFEST_SUFFIX = ".cuts.json"
 # Nombre anterior de la lista de cortes (hasta el 26/11/2026): se sigue leyendo para no romper los proyectos viejos
 LEGACY_CUTS_MANIFEST_SUFFIX = ".cortes.json"
@@ -85,14 +90,22 @@ def _compose(plan, context):
     return frame
 
 
+def _eye_track(plan, frame_count):
+    """El seguimiento de ojos de todo el video. Se guarda en la caché en disco: la segunda corrida con el mismo video,
+    el mismo punto de arranque y los mismos cortes lo lee en milisegundos (idéntico) en vez de recalcularlo."""
+    cut_times = plan.framing_timeline.cut_times() + [scene.start for scene in plan.scenes]
+    start_time, start_center = plan.eye_tracking_start
+    key = cache_key(file_identity(plan.video_path), FRAMES_PER_SECOND, frame_count, start_time, tuple(start_center),
+                    tuple(sorted(cut_times)), TRACKING_SIZE, CANVAS_WIDTH, source_fingerprint("tracking", "video_io"))
+    return cached_array("eye_track", key, lambda: track_eye_band(plan.video_path, FRAMES_PER_SECOND, frame_count,
+                                                                 start_time, start_center, cut_times))
+
+
 def _prepare(plan):
     duration = probe_duration(plan.video_path)
     frame_count = int(duration * FRAMES_PER_SECOND)
-    cut_times = plan.framing_timeline.cut_times() + [scene.start for scene in plan.scenes]
-    start_time, start_center = plan.eye_tracking_start
     print("[1/3] Siguiendo tus ojos cuadro a cuadro…", flush=True)
-    eye_track = track_eye_band(plan.video_path, FRAMES_PER_SECOND, frame_count, start_time, start_center, cut_times)
-    return frame_count, eye_track
+    return frame_count, _eye_track(plan, frame_count)
 
 
 def _frames(plan, frame_count, eye_track):
@@ -155,17 +168,39 @@ def render(plan):
     print(f"✔ {plan.output_path} ({clock.time() - started:.0f} s)", flush=True)
 
 
+def _read_still(video_path, frame_index, size, extra_filter=None):
+    """El cuadro pedido buscándolo directo. Los últimos cuadros pueden no existir (el render los completa repitiendo
+    el último, por redondeo): en ese caso se toma el anterior, como hace FrameReader."""
+    first_error = None
+    for candidate in range(frame_index, max(0, frame_index - TRAILING_REPEAT_LIMIT) - 1, -1):
+        try:
+            return read_frame_at(video_path, candidate, size, FRAMES_PER_SECOND, extra_filter)
+        except VideoReadError as error:
+            first_error = first_error or error
+    raise first_error
+
+
 def render_stills(plan, times, output_folder):
-    """Cuadros sueltos en PNG para revisar el diseño sin renderizar todo el video."""
+    """Cuadros sueltos en PNG para revisar el diseño sin renderizar todo el video.
+
+    Cada cuadro se busca directo en el video (no se decodifica todo lo anterior) y el seguimiento de ojos sale de la
+    caché: 5 cuadros tardan unos segundos en vez de medio minuto. Son los mismos cuadros que en el render, salvo el
+    tramado de la viñeta (hasta 1 nivel de 255, que no se ve)."""
     _use_utf8_output()
     os.makedirs(output_folder, exist_ok=True)
     frame_count, eye_track = _prepare(plan)
     wanted = {min(frame_count - 1, int(round(time * FRAMES_PER_SECOND))): time for time in times}
-    paths = []
-    for frame_index, context in _frames(plan, max(wanted) + 1, eye_track):
-        if frame_index in wanted:
+    # Cada cuadro es un ffmpeg aparte: se piden todos a la vez (son procesos, no compiten por el GIL).
+    with ThreadPoolExecutor(max_workers=STILL_READ_WORKERS) as pool:
+        displays = {index: pool.submit(_read_still, plan.video_path, index, CANVAS_SIZE, COLOR_GRADE_FILTER)
+                    for index in wanted}
+        analyses = {index: pool.submit(_read_still, plan.video_path, index, ANALYSIS_SIZE) for index in wanted}
+        paths = []
+        for frame_index in sorted(wanted):
+            context = FrameContext(frame_index / FRAMES_PER_SECOND, Image.fromarray(displays[frame_index].result()),
+                                   analyses[frame_index].result(), tuple(eye_track[frame_index]))
             path = os.path.join(output_folder, f"cuadro_{wanted[frame_index]:06.2f}.png")
-            Image.fromarray(_compose(plan, context)).save(path)
+            Image.fromarray(_compose(plan, context)).save(path, compress_level=STILL_PNG_COMPRESSION)
             paths.append(path)
     print(f"✔ {len(paths)} cuadros en {output_folder}", flush=True)
     return paths
