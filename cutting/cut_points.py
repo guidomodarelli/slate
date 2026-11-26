@@ -186,16 +186,16 @@ def place_segments(words, resolved, masks, frames_per_second, duration):
 
 
 def join_adjacent(placed):
-    """Dos tramos seguidos del crudo con poco silencio entre medio pueden pisarse (el fin de uno después del inicio
-    del otro): el primero termina donde empieza el segundo, que está en silencio. Un tramo que se repite o va antes
-    en el crudo (un cold open) no se toca."""
+    """Dos tramos pedidos por texto, seguidos en el crudo y con poco silencio entre medio, pueden pisarse en el margen
+    (el fin de uno después del inicio del otro): el primero termina donde empieza el segundo, que está en silencio. Un
+    tramo que se repite o va antes en el crudo (un cold open) no se toca, y los pedidos por tiempo tampoco: si se pisan,
+    es porque se pidió repetir ese pedazo."""
     joined = list(placed)
     for index in range(len(joined) - 1):
         current, following = joined[index], joined[index + 1]
         follows_in_raw = current.start < following.start < current.end
-        after_last_word = (current.last_index is None or following.first_index is None
-                           or following.first_index > current.last_index)
-        if follows_in_raw and after_last_word:
+        by_text = current.last_index is not None and following.first_index is not None
+        if follows_in_raw and by_text and following.first_index > current.last_index:
             tail = None if current.tail is None else current.tail - (current.end - following.start)
             joined[index] = PlacedSegment(current.start, following.start, current.request, current.first_index,
                                           current.last_index, current.lead, tail, current.aligned and following.aligned)

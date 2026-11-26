@@ -378,6 +378,12 @@ def test_a_glossary_replacement_with_spaces_is_found_word_by_word():
     assert (second.first_index, second.last_index) == (1, 3)
 
 
+def test_overlapping_tramos_by_time_keep_the_repeated_part():
+    requests = [TimeRequest(0.0, 5.0), TimeRequest(3.0, 8.0)]
+    placed = join_adjacent(place_segments([], resolve_all([], requests), None, FPS, 10.0))
+    assert [(segment.start, segment.end) for segment in placed] == [(0.0, 5.0), (3.0, 8.0)], placed
+
+
 # ── Los comandos, de punta a punta ──────────────────────────────────────────────
 
 def test_without_tramos_under_an_agent_it_exits_2_and_names_everything_missing():
