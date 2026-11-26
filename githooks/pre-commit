@@ -1,0 +1,39 @@
+#!/bin/sh
+# Hook de pre-commit de slate. Se activa una vez por compu, desde la raíz del repo:
+#   git config core.hooksPath githooks
+# Corre los chequeos rápidos que es fácil olvidar: que el registro de mejoras y su Markdown estén al día
+# (audit/improvements.py --check) y que no queden reglas de las skills del kit fuera del repo
+# (skill-rules/link_skill_rules.py --check). Si el kit de Emi no es el que se probó con slate, solo avisa.
+set -u
+
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+
+python_bin=""
+for candidate in "$HOME/editar-con-ia/python/Scripts/python.exe" "$HOME/editar-con-ia/python/bin/python"; do
+  if [ -x "$candidate" ]; then python_bin=$candidate; break; fi
+done
+if [ -z "$python_bin" ]; then
+  for candidate in python3 python; do
+    if command -v "$candidate" >/dev/null 2>&1; then python_bin=$candidate; break; fi
+  done
+fi
+if [ -z "$python_bin" ]; then
+  echo "✘ pre-commit: no encontré Python (ni el del kit ni python3), así que no pude revisar el registro" >&2
+  exit 1
+fi
+
+export PYTHONIOENCODING=utf-8 NO_COLOR=1
+failed=0
+"$python_bin" audit/improvements.py --check || failed=1
+"$python_bin" skill-rules/link_skill_rules.py --check || failed=1
+if ! "$python_bin" kit-check/check_kit.py --check >/dev/null 2>&1; then
+  echo "⚠ pre-commit: el kit de Emi cambió desde que se probó slate: corré python kit-check/check_kit.py" >&2
+fi
+
+if [ "$failed" -ne 0 ]; then
+  echo "✘ pre-commit: no se commiteó nada. python audit/improvements.py regenera el Markdown y" >&2
+  echo "  python skill-rules/link_skill_rules.py pasa las reglas al repo; después volvé a commitear" >&2
+  exit 1
+fi
+exit 0

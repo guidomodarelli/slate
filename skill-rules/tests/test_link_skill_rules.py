@@ -121,10 +121,21 @@ def test_check_reports_without_writing_and_passes_once_everything_is_in_place():
 def test_a_rules_file_whose_skill_is_not_installed_is_reported():
     with tempfile.TemporaryDirectory() as root:
         skills, rules = _folders(root)
+        _skill(skills, "editar-reels")      # hay skills del kit, pero no la de este archivo
         with open(os.path.join(rules, "intro-podcast.md"), "w", encoding="utf-8") as repo_file:
             repo_file.write("# Reglas\n")
         result = _run("--check", "--skills", skills, "--reglas", rules)
     assert result.returncode == 1 and "no está instalada" in result.stdout
+
+
+def test_a_computer_without_the_kit_skills_has_nothing_to_check():
+    # Un clon de slate en otra compu: el hook de pre-commit no tiene que frenar los commits por eso.
+    with tempfile.TemporaryDirectory() as root:
+        skills, rules = _folders(root)
+        with open(os.path.join(rules, "editar-reels.md"), "w", encoding="utf-8") as repo_file:
+            repo_file.write("# Reglas\n")
+        result = _run("--check", "--skills", skills, "--reglas", rules)
+    assert result.returncode == 0 and "nada que revisar" in result.stdout, result.stdout
 
 
 def test_the_installed_kit_skills_keep_their_rules_in_this_repo():

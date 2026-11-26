@@ -33,6 +33,8 @@ ID_PATTERN = re.compile(r"^[A-Z]\d+$")
 DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 COMMIT_PATTERN = re.compile(r"^[0-9a-f]{7,40}$")
 PLACEHOLDER_MARK = "<"
+# Carpetas que git ignora y se rearman solas: en un clon nuevo no existen y no es un error que el registro las nombre
+REGENERATED_PATHS = ("audit/outputs/",)     # la arma audit/repro/run_all.py
 NO_COMMIT_YET = "sin commit todavía"
 
 for _stream in (sys.stdout, sys.stderr):
@@ -89,7 +91,8 @@ def validate(registry, repo_folder=REPO_FOLDER):
     for pair in registry.get("renamed_paths", []):
         if not (isinstance(pair, list) and len(pair) == 2 and all(isinstance(part, str) for part in pair)):
             problems.append(f"renamed_paths: {pair!r} tiene que ser [antes, ahora]")
-        elif PLACEHOLDER_MARK not in pair[1] and not os.path.exists(os.path.join(repo_folder, pair[1])):
+        elif (PLACEHOLDER_MARK not in pair[1] and pair[1] not in REGENERATED_PATHS
+              and not os.path.exists(os.path.join(repo_folder, pair[1]))):
             problems.append(f"renamed_paths: «{pair[1]}» no existe en el repo")
     return problems
 
