@@ -20,8 +20,10 @@ from settings import DOUBTFUL_CONFIDENCE  # noqa: E402
 from terminal_report import SYMBOLS as SUMMARY_SYMBOLS  # noqa: E402
 from voice_analysis import analyze, load_mono  # noqa: E402
 from transcriber import voice_masks_from_analysis  # noqa: E402
+from cleanup import Cleanup, clean_audio, plan_for  # noqa: E402
 from cut_settings import (AGENT_OVERRIDE_VARIABLE, DURATION_TOLERANCE_SECONDS, EXIT_CANCELLED, EXIT_FAILED,  # noqa: E402
                           EXIT_OK, EXIT_USAGE, TOOL_NAME, TOOL_VERSION)
+from quiet_pauses import breaths_inside, sustained_voice  # noqa: E402
 from cut_manifest import (build_manifest, default_base, discard, output_paths, publish, same_file,  # noqa: E402
                           staging_paths, write_json_atomically, write_text_atomically)
 from cut_points import PlacementError, check_with_verifier, ignore_clicks, join_adjacent, place_segments  # noqa: E402
@@ -56,6 +58,11 @@ dónde va cada corte:
   0,30 s después de la última palabra o, si en el crudo sigue algo antes (otra palabra, una muletilla, una
   respiración), en el silencio que queda. Los dos en un cuadro del video y con fundidos de 12 ms. Si un corte se
   comería una palabra, no se corta nada y se dice cuál.
+
+el sonido de las pausas:
+  Las respiraciones (agudos sin voz, separados de la voz por un silencio) se bajan hasta el nivel del ruido de la
+  habitación, con fundidos (--dejar-respiraciones lo apaga). Nunca se toca una palabra, la voz ni una «s» pegada a
+  ella.
 
 qué escribe (en --salida; si no, en la carpeta de la transcripción):
   <crudo>_cut.mp4         el video cortado (HDR de iPhone pasado a SDR, solo la pista de audio AAC)
@@ -109,6 +116,8 @@ def build_parser():
     parser.add_argument("--salida", metavar="CARPETA",
                         help="dónde escribir el corte (por defecto, la carpeta de --transcripcion)")
     parser.add_argument("--nombre", metavar="BASE", help="nombre de las salidas sin extensión (por defecto, <crudo>_cut)")
+    parser.add_argument("--dejar-respiraciones", action="store_true",
+                        help="no baja las respiraciones de las pausas (por defecto se bajan al nivel del fondo)")
     parser.add_argument("-n", "--plan", action="store_true", help="muestra dónde va cada corte sin escribir nada")
     parser.add_argument("-f", "--force", action="store_true", help="pisa las salidas si ya existen")
     parser.add_argument("--json", action="store_true", help="un solo documento JSON en stdout (para scripts y agentes)")
@@ -212,6 +221,9 @@ class Plan:
     placed: list = field(default_factory=list)
     cut_words: list = field(default_factory=list)
     fillers: list = field(default_factory=list)
+    cleanup: object = None
+    pause_plan: object = None
+    breaths: list = field(default_factory=list)
     written: dict = field(default_factory=dict)
     duration: float = 0.0
 
@@ -230,8 +242,11 @@ def build_plan(paths, options, reporter):
     check_with_verifier(analysis, plan.words, plan.placed)
     segments = [[segment.start, segment.end] for segment in plan.placed]
     plan.cut_words = remap_words(plan.words, segments)
-    plan.fillers = fillers_inside(find_fillers(plan.words, masks.speech), plan.placed)
+    plan.fillers = fillers_inside(find_fillers(plan.words, sustained_voice(analysis)), plan.placed)
     plan.duration = sum(segment.duration for segment in plan.placed)
+    plan.cleanup = Cleanup(lower_breaths=not options.dejar_respiraciones)
+    plan.pause_plan = plan_for(analysis, plan.words, plan.cleanup)
+    plan.breaths = breaths_inside(plan.pause_plan, segments)
     return plan
 
 
@@ -243,17 +258,18 @@ def render_plan(plan, paths, options, reporter, plain_progress):
         if plain_progress:
             reporter.line(f"    … tramo {done}/{total}")
 
+    audio = clean_audio(plan.media, plan.pause_plan, plan.cleanup) if plan.cleanup.touches_audio else None
     # Todo se arma en temporales al lado de las salidas y se controla antes de publicar: con --force, un fallo no
     # deja nunca un video nuevo con la lista de cortes vieja (ni al revés)
     staged = staging_paths(paths.outputs)
     try:
-        render_cut(plan.media, segments, staged["video"], on_segment=progress)
+        render_cut(plan.media, segments, staged["video"], audio=audio, on_segment=progress)
         reporter.step("Revisando el resultado y escribiendo la lista de cortes")
         check_rendered(staged["video"], plan.duration)
         write_json_atomically(staged["words"], to_json_items(plan.cut_words))
         write_text_atomically(staged["txt"], plain_text(plan.cut_words) + "\n")
-        options_record = {"hdr_a_sdr": plan.media.is_hdr,
-                          "cuadros_por_segundo": str(plan.media.frames_per_second)}
+        options_record = {"hdr_a_sdr": plan.media.is_hdr, "cuadros_por_segundo": str(plan.media.frames_per_second),
+                          "respiraciones_bajadas": len(plan.breaths), **plan.cleanup.as_dict()}
         manifest = build_manifest(os.path.basename(paths.outputs["video"]), paths.raw, paths.raw_words, paths.folder,
                                   [[segment.start, segment.end] for segment in plan.placed],
                                   [segment.request for segment in plan.placed], options_record)
@@ -313,6 +329,13 @@ def print_plan(plan, paths, options, stream):
             stream.write(f"  tramo {number}: {_decimal(filler.start)}–{_decimal(filler.end)} s ({_decimal(filler.duration)} s) "
                          f"entre «{before.text}» y «{after.text}». Para sacarla: un tramo hasta «{before.text}» y otro "
                          f"desde «{after.text}»\n")
+    if plan.breaths:
+        stream.write(f"Respiraciones que se bajan al nivel del fondo ({len(plan.breaths)}):\n")
+        for number, breath in plan.breaths:
+            stream.write(f"  tramo {number}: {_decimal(breath.start)}–{_decimal(breath.end)} s del crudo "
+                         f"({_decimal(breath.duration)} s, sus agudos {_decimal(breath.excess_db, 0)} dB sobre el fondo)\n")
+    elif plan.cleanup and not plan.cleanup.lower_breaths:
+        stream.write("Respiraciones: no se tocan (--dejar-respiraciones)\n")
     doubtful = doubtful_words(plan)
     if doubtful:
         stream.write(f"Dudosas en el corte ({len(doubtful)}, confianza menor a {_decimal(DOUBTFUL_CONFIDENCE)}): "
@@ -346,7 +369,10 @@ def json_document(plan, paths, options, error=None):
                             "entre": [plan.words[filler.before_index].text, plan.words[filler.before_index + 1].text]}
                            for number, filler in plan.fillers],
             "dudosas": [{"palabra": word.text, "inicio": round(word.start, 2), "confianza": word.confidence}
-                        for word in doubtful_words(plan)]})
+                        for word in doubtful_words(plan)],
+            "respiraciones": [{"tramo": number, "inicio": round(breath.start, 2), "fin": round(breath.end, 2),
+                               "sobre_el_fondo_db": round(breath.excess_db, 1)} for number, breath in plan.breaths],
+            "sonido": plan.cleanup.as_dict() if plan.cleanup else None})
     return document
 
 
@@ -361,6 +387,8 @@ def equivalent_command(options):
     for flag, value in (("--transcripcion", options.transcripcion), ("--salida", options.salida), ("--nombre", options.nombre)):
         if value:
             parts += [flag, quote(value)]
+    if options.dejar_respiraciones:
+        parts.append("--dejar-respiraciones")
     if options.plan:
         parts.append("--plan")
     return " ".join(parts)

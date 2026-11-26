@@ -10,12 +10,11 @@ import sys
 import cutting_paths  # noqa: F401
 from cli_common import SpanishParser, UsageError, add_standard_options, use_utf8_output  # noqa: E402
 from cli_support import decimal, fail, make_reporter  # noqa: E402
-from cut_points import ignore_clicks  # noqa: E402
 from cut_settings import EXIT_OK, EXIT_USAGE, MIN_FILLER_SECONDS, TOOL_VERSION  # noqa: E402
 from cut_words import TranscriptionError, load_precise_words  # noqa: E402
 from fillers import find_fillers  # noqa: E402
 from thresholds import WORDS_SUFFIX  # noqa: E402
-from transcriber import voice_masks_from_analysis  # noqa: E402
+from quiet_pauses import sustained_voice  # noqa: E402
 from voice_analysis import analyze, load_mono  # noqa: E402
 
 use_utf8_output()
@@ -54,8 +53,7 @@ def main(arguments=None):
             raise UsageError(f"no encuentro la transcripción «{options.transcripcion}» (un {WORDS_SUFFIX})")
         words = load_precise_words(options.transcripcion)
         reporter.step("Buscando voz entre las palabras")
-        masks = ignore_clicks(voice_masks_from_analysis(analyze(load_mono(options.crudo))))
-        fillers = find_fillers(words, masks.speech, options.minimo)
+        fillers = find_fillers(words, sustained_voice(analyze(load_mono(options.crudo))), options.minimo)
         reporter.stop()
     except (UsageError, TranscriptionError) as error:
         return fail(reporter, json_mode, document, "uso", f"{error}. Corré {PROGRAM} --help", EXIT_USAGE, PROGRAM)
