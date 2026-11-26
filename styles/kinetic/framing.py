@@ -2,6 +2,7 @@
 import bisect
 import math
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 from PIL import Image
@@ -14,19 +15,27 @@ MAX_COVERAGE_ZOOM = 3.0
 
 @dataclass(frozen=True)
 class Framing:
-    """Encuadre: con este zoom, la cara del crudo queda en (face_x, face_y) del lienzo, girada rotation_deg."""
+    """Encuadre: con este zoom, la cara del crudo (source_point, en píxeles del crudo a 1080×1920) queda en
+    (face_x, face_y) del lienzo, girada rotation_deg. source_point vale FACE_SOURCE_POINT, la cara de EXEN6302: con
+    otra grabación, pasá dónde está la cara en ese crudo (por ejemplo, el centro de los ojos de eye_tracking_start)."""
     zoom: float
     face_x: float
     face_y: float
     rotation_deg: float = 0.0
     push_per_second: float = DEFAULT_PUSH_PER_SECOND
+    source_point: tuple = FACE_SOURCE_POINT
+
+
+def face_framing(source_point):
+    """Un Framing que ya sabe dónde está la cara en este crudo: Shot = face_framing((430, 820)); Shot(1.2, 540, 800)."""
+    return partial(Framing, source_point=tuple(source_point))
 
 
 def _inverse_coefficients(framing, zoom):
     """Coeficientes AFFINE de PIL: para cada punto del lienzo, de qué punto del crudo sale."""
     radians = math.radians(framing.rotation_deg)
     cosine, sine = math.cos(radians), math.sin(radians)
-    source_x, source_y = FACE_SOURCE_POINT
+    source_x, source_y = framing.source_point
     a, b = cosine / zoom, sine / zoom
     d, e = -sine / zoom, cosine / zoom
     c = source_x - a * framing.face_x - b * framing.face_y
@@ -38,8 +47,8 @@ def map_point(framing, zoom, point):
     """Lleva un punto del crudo al lienzo con el mismo encuadre."""
     radians = math.radians(framing.rotation_deg)
     cosine, sine = math.cos(radians), math.sin(radians)
-    relative_x = (point[0] - FACE_SOURCE_POINT[0]) * zoom
-    relative_y = (point[1] - FACE_SOURCE_POINT[1]) * zoom
+    relative_x = (point[0] - framing.source_point[0]) * zoom
+    relative_y = (point[1] - framing.source_point[1]) * zoom
     return (framing.face_x + cosine * relative_x - sine * relative_y,
             framing.face_y + sine * relative_x + cosine * relative_y)
 

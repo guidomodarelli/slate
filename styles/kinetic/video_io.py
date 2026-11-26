@@ -29,8 +29,12 @@ def probe_duration(path):
 
 
 def _frame_filters(size, fps, extra_filter):
+    """fps, tamaño y filtros extra. Un video que no es vertical 9:16 se agranda hasta cubrir el cuadro y se recorta al
+    centro (como reel.py del kit), en vez de estirarlo: un círculo de una grabación horizontal llegaba 3,16 veces más
+    alto que ancho. Con un crudo vertical, el recorte no saca nada y el cuadro es el mismo de siempre."""
     width, height = size
-    return ",".join([f"fps={fps}", f"scale={width}:{height}:flags=bicubic"] + ([extra_filter] if extra_filter else []))
+    resize = f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=bicubic,crop={width}:{height}"
+    return ",".join([f"fps={fps}", resize] + ([extra_filter] if extra_filter else []))
 
 
 def read_frame_at(path, frame_index, size, fps, extra_filter=None):

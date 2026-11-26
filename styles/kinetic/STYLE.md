@@ -21,8 +21,9 @@
 - La primera prueba de este estilo, más simple (frases apiladas sin escenas ni transiciones), es `3 Editados/EXEN6302/estilo_referencia.py`.
 
 ## Antes de usarlo con otra grabación
-- El motor supone la cara del crudo cerca de (650, 650) (`FACE_SOURCE_POINT` en `constants.py`): con otra grabación, revisá con `cuadros` que los encuadres dejen la cara donde querés.
-- El texto «detrás de la cabeza» funciona con paredes lisas y poco saturadas (gris, blanco). Con una pared de color, mirá los cuadros: si la máscara se come el fondo, poné ese texto adelante.
+- **Dónde está la cara en el crudo:** los encuadres llevan ese punto al lugar pedido. Por defecto es (650, 650), la cara de EXEN6302; con otra grabación, armá los encuadres con `Shot = face_framing((x, y))` (por ejemplo, el centro de los ojos de `EYE_TRACKING_START`) y revisá con `cuadros`.
+- El texto «detrás de la cabeza» funciona con paredes lisas y poco saturadas (gris, blanco). Si la pared tiene color, el render avisa antes de dibujar (cuando más del 25 % de los costados parece persona): mirá los cuadros y, si se pierde, poné ese texto adelante.
+- Una grabación que no es vertical se agranda y se recorta al centro (no se estira).
 - Las fuentes (Arial Bold, Arial Black, Times, Segoe UI, Consolas y Segoe UI Emoji) se buscan en Windows, Mac y Linux (`fonts.py`, o en la carpeta de `KINETIC_FONTS_DIR`); si falta una, el error dice cuál. En Mac y Linux no se probó un reel entero: Segoe UI y los emojis a color se reemplazan por Arial y Apple Color Emoji, mirá los cuadros la primera vez.
 
 ## Reglas del estilo

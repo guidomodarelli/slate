@@ -4,6 +4,7 @@ Correr con el Python del kit (no necesita pytest):  python styles/kinetic/tests/
 Si pytest está instalado, también las encuentra:     python -m pytest styles/kinetic/tests
 """
 import contextlib
+import io
 import json
 import os
 import subprocess
@@ -21,7 +22,7 @@ from constants import (BLOCK_EXIT_SECONDS, CANVAS_SIZE, FACE_SOURCE_POINT, FOLLO
                        FRAMES_PER_SECOND, INK, SOCIAL_DARK_BACKGROUND, WHITE, WORD_SPACE_EM, YELLOW)
 from effects import LightLeak, Pixelate, zoom_blur  # noqa: E402
 from framing import (Framing, FramingTimeline, apply_framing, apply_framing_to_size, coverage_zoom,  # noqa: E402
-                     crop_center, map_point)
+                     crop_center, face_framing, map_point)
 from graphics import make_card  # noqa: E402
 from motion import gaussian_blur_rgba  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
@@ -29,7 +30,7 @@ from pixel_assets import make_pixel_hand, make_pixel_text  # noqa: E402
 from pixel_robot import PIXEL_LOOKS, pixel_size_for, render_pixel_robot  # noqa: E402
 from robot import ROBOT_STYLES, RobotPose, render_robot  # noqa: E402
 from scenes import ANALYSIS_HIGHLIGHT_WORDS, AnalysisColumn, FrameContext  # noqa: E402
-from segmentation import person_mask  # noqa: E402
+from segmentation import person_mask, wall_foreground_share  # noqa: E402
 from sound import SoundEvent, chime, click, impact, pop, tick, whoosh  # noqa: E402
 from text_layers import (BEHIND_LAYER, FRONT_LAYER, TitleLine, WordBlock, WordSpec, build_karaoke,  # noqa: E402
                          build_stack, build_title)
@@ -845,6 +846,59 @@ def test_fonts_are_found_with_their_windows_mac_or_linux_names():
         except fonts.FontNotFoundError as error:
             assert "Arial Black" in str(error) and fonts.FONTS_FOLDER_VARIABLE in str(error), error
     assert _raises(ValueError, fonts.find_font, "comic")
+
+
+OTHER_RECORDING_FACE = (430, 820)
+BEIGE_WALL = (205, 170, 130)
+
+
+def test_framing_puts_the_face_of_another_recording_where_requested():
+    """M4: la cara de EXEN6302 estaba fija en (650, 650); con la de otra grabación caía a 300–406 px del lugar pedido."""
+    shot = face_framing(OTHER_RECORDING_FACE)(1.3, 540, 760, rotation_deg=1.2)
+    framed = apply_framing(_marker_source(OTHER_RECORDING_FACE), shot, shot.zoom)
+    landed = _bright_centroid(framed)
+    assert abs(landed[0] - 540) < PIXEL_TOLERANCE and abs(landed[1] - 760) < PIXEL_TOLERANCE, landed
+    assert all(abs(a - b) < FLOAT_TOLERANCE for a, b in zip(map_point(shot, shot.zoom, OTHER_RECORDING_FACE), (540, 760)))
+    assert Framing(1.0, 540, 960).source_point == FACE_SOURCE_POINT, "sin decir nada, la de siempre"
+
+
+def test_a_horizontal_recording_is_cropped_not_stretched():
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "horizontal.mp4")
+        circle = "geq=lum='if(lt(hypot(X-960,Y-540),300),235,16)':cb=128:cr=128"
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=1920x1080:d=0.4:r=25",
+                        "-vf", circle, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", video],
+                       check=True, capture_output=True)
+        reader = FrameReader(video, CANVAS_SIZE, FRAMES_PER_SECOND, gray=True)
+        frame = reader.read().copy()
+        reader.close()
+    rows, columns = np.nonzero(frame > 128)
+    width, height = columns.max() - columns.min(), rows.max() - rows.min()
+    assert abs(width / height - 1) < 0.05, f"el círculo llegó de {width}×{height}: se estiró"
+
+
+def test_a_colored_wall_is_detected_before_the_text_behind_the_head_gets_lost():
+    grey = np.full((960, 540, 3), 120, np.uint8)
+    grey[300:960, 170:370] = (200, 40, 40)
+    beige = grey.copy()
+    beige[grey[..., 1] == 120] = BEIGE_WALL
+    assert wall_foreground_share(grey) < 0.02 and wall_foreground_share(beige) > 0.9
+    import render
+    from scenes import TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        video = os.path.join(folder, "pared_beige.mp4")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xCDAA82:s=1080x1920:d=0.4:r=25",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", video], check=True, capture_output=True)
+        timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+        behind = WordBlock(build_title([TitleLine("heavy", [WordSpec("atrás", 0.0)])], max_width=900), anchor=(540, 300),
+                           end=0.4, behind_subject=True)
+        plan = render.ReelPlan(video_path=video, output_path=os.path.join(folder, "reel.mp4"),
+                               scenes=[TalkingScene(0.0, 0.4, timeline)], text_blocks=[behind], framing_timeline=timeline,
+                               eye_tracking_start=(0.0, FACE_SOURCE_POINT), defocus_intro=False)
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            render._prepare(plan)
+    assert "la pared del fondo tiene color" in printed.getvalue(), printed.getvalue()
 
 
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():

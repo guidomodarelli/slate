@@ -19,6 +19,7 @@ from disk_cache import cache_key, cached_array, file_identity, source_fingerprin
 from effects import defocus
 from layout_record import KIND_FACE, LayoutRecorder, element_identity
 from scenes import FrameContext
+from segmentation import wall_foreground_share
 from sound import build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER
 from tracking import track_eye_band
@@ -42,6 +43,8 @@ CUTS_MANIFEST_PATH_KEYS = ("fuente", "transcripcion_fuente")
 FACE_ELEMENT_ID = "face"
 FACE_LABEL = "cara"
 BEHIND_ID_SUFFIX = "-behind"
+# Si más de esta parte de la pared parece persona, el texto «detrás de la cabeza» probablemente no se vea
+WALL_WARNING_SHARE = 0.25
 
 
 @dataclass
@@ -133,9 +136,24 @@ def _eye_track(plan, frame_count):
                                                                  start_time, start_center, cut_times))
 
 
+def _warn_if_the_wall_breaks_the_mask(plan, frame_count):
+    """Si hay textos detrás de la persona y la pared del fondo tiene color, la máscara no los va a poder separar:
+    se avisa antes de dibujar (el reel se hace igual)."""
+    if not any(block.has_words_behind() for block in plan.text_blocks):
+        return
+    start_time, _ = plan.eye_tracking_start
+    frame_index = min(frame_count - 1, int(round(start_time * FRAMES_PER_SECOND)))
+    share = wall_foreground_share(_read_still(plan.video_path, frame_index, ANALYSIS_SIZE))
+    if share > WALL_WARNING_SHARE:
+        print(f"  · aviso: la pared del fondo tiene color o está oscura (el {share * 100:.0f} % de los costados parece "
+              "persona): el texto «detrás de la cabeza» puede no verse. Mirá los cuadros; si se pierde, ponelo adelante.",
+              flush=True)
+
+
 def _prepare(plan):
     duration = probe_duration(plan.video_path)
     frame_count = int(duration * FRAMES_PER_SECOND)
+    _warn_if_the_wall_breaks_the_mask(plan, frame_count)
     print("[1/3] Siguiendo tus ojos cuadro a cuadro…", flush=True)
     return frame_count, _eye_track(plan, frame_count)
 

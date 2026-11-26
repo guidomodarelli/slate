@@ -20,6 +20,9 @@ SHOULDERS_BELOW_EYES_SOURCE_PX = 380
 EDGE_SMOOTHING_COLUMNS = 9
 EDGE_FEATHER_PX = 1.4
 PERCENT = 100
+# Franjas de pared que se miran para avisar si la máscara no va a andar
+WALL_STRIP_WIDTH_SHARE = 0.08
+WALL_STRIP_HEIGHT_SHARE = 0.5
 MAX_CHANNEL = 255
 
 
@@ -34,6 +37,16 @@ def _foreground(analysis_frame):
              & (value * PERCENT < round(MIXED_DARK_THRESHOLD * PERCENT) * MAX_CHANNEL))
     cleaned = Image.fromarray((saturated | dark | mixed).astype(np.uint8) * MAX_CHANNEL).filter(ImageFilter.MedianFilter(5))
     return np.asarray(cleaned) > 127
+
+
+def wall_foreground_share(analysis_frame):
+    """Qué parte de la pared (franjas de los costados, en la mitad de arriba del cuadro) se confunde con la persona.
+    Con una pared gris o blanca es casi nada; con una pared de color, la máscara se come el fondo y el texto «detrás
+    de la cabeza» no se ve (con la pared de EXEN6302 pintada de beige, el 27 % de la pared pasaba a ser persona)."""
+    foreground = _foreground(analysis_frame)
+    height, width = foreground.shape
+    strip, rows = max(1, int(width * WALL_STRIP_WIDTH_SHARE)), max(1, int(height * WALL_STRIP_HEIGHT_SHARE))
+    return float(np.concatenate([foreground[:rows, :strip].ravel(), foreground[:rows, -strip:].ravel()]).mean())
 
 
 def _smooth_edge(first_rows):

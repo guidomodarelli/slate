@@ -539,9 +539,19 @@
       "title": "Supuestos de esta grabación: cara fija, video no vertical estirado, máscara por saturación",
       "area": "kinetic_engine",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Auditoría, hallazgo 11",
-      "evidence": "FACE_SOURCE_POINT = (650, 650); con otra grabación la cara cae a 300–406 px del lugar pedido. Un círculo de una grabación horizontal llega 3,16 veces más alto que ancho."
+      "evidence": "FACE_SOURCE_POINT = (650, 650); con otra grabación la cara cae a 300–406 px del lugar pedido. Un círculo de una grabación horizontal llega 3,16 veces más alto que ancho.",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "styles/kinetic/tests: con la cara de otra grabación en (430, 820), face_framing la deja a menos de 2 px del lugar pedido (antes caía a 300–406 px); un círculo de una grabación horizontal 1920×1080 llega redondo (antes, 3,16 veces más alto que ancho) porque el video se agranda y se recorta al centro; con una pared beige, el render avisa que el texto «detrás de la cabeza» puede no verse. Con el crudo vertical de EXEN6302 los cuadros del filtro nuevo son idénticos byte a byte a los de antes (40 cuadros a 1080×1920 y a 270×480). Medido en 5 cuadros de EXEN6302: la pared gris da como mucho 8 % de los costados como persona; la misma pared pintada de beige, 100 % (el aviso salta desde 25 %).",
+      "files": [
+        "styles/kinetic/framing.py",
+        "styles/kinetic/video_io.py",
+        "styles/kinetic/segmentation.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     },
     {
       "id": "M5",
