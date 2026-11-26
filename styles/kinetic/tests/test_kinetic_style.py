@@ -42,6 +42,7 @@ from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, P
 from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError, read_frame_at  # noqa: E402
 import disk_cache  # noqa: E402
 import fonts  # noqa: E402
+import legibility  # noqa: E402
 import safe_layout  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
@@ -949,6 +950,66 @@ def test_every_text_and_graphic_of_the_example_plan_is_inside_the_safe_area():
         touched = [zone.name for zone in safe_layout.intrusions(box)]
         label = element.layout_label() if callable(element.layout_label) else element.layout_label
         assert not touched, f"«{label}» toca {touched} en {box}"
+
+
+def test_visible_fraction_counts_the_ink_the_person_does_not_cover_and_what_a_lift_uncovers():
+    alpha = np.zeros((400, 300), np.uint8)
+    alpha[100:200, 50:250] = 255                      # una «palabra» de 100 px de alto
+    mask = np.zeros((400, 300), np.uint8)
+    mask[150:, :] = 255                                # la persona tapa de la mitad para abajo
+    assert abs(legibility.visible_fraction(alpha, mask) - 0.5) < 1e-6
+    ink = legibility.WordInk(alpha, mask)
+    assert abs(ink.visible(0) - 0.5) < 1e-6 and ink.visible(60) == 1.0 and abs(ink.visible(20) - 0.7) < 1e-6
+    assert legibility.visible_fraction(np.zeros((4, 4), np.uint8), mask[:4, :4]) is None
+    hidden_then_seen = [{0: ink}] * 10 + [{0: legibility.WordInk(alpha, np.zeros_like(mask))}] * 10
+    assert legibility.readable_share(hidden_then_seen) == 0.5 and legibility.readable_share(hidden_then_seen, 60) == 1.0
+
+
+def _wall_with_person(path, person_top):
+    """Un crudo de 1 s: pared gris y una «persona» roja (saturada) desde person_top hasta abajo, en el medio."""
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=1080x1920:d=1:r=25",
+                    "-f", "lavfi", "-i", f"sine=frequency={RAW_TONE_HZ}:duration=1",
+                    "-vf", f"drawbox=x=400:y={person_top}:w=500:h={1920 - person_top}:color=red:t=fill",
+                    "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-t", "1", path], check=True, capture_output=True)
+
+
+def _behind_title_plan(video, output):
+    import render
+    from scenes import TalkingScene
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    title = safe_layout.pin(WordBlock(build_title([TitleLine("heavy", [WordSpec("IMPORTA", 0.0, YELLOW)])], max_width=700,
+                                                  heavy_max_size=150), anchor=(540, 300), end=0.9, behind_subject=True),
+                            top=safe_layout.SAFE_TOP, center_x=540)
+    return render.ReelPlan(video_path=video, output_path=output, scenes=[TalkingScene(0.0, 1.0, timeline)],
+                           text_blocks=[title], framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                           defocus_intro=False), title
+
+
+def test_a_text_behind_the_head_that_is_never_readable_goes_up_into_the_margin_or_to_the_front():
+    """Regla de Guido (26/11/2026): «si la palabra nunca se va a ver, podés comer un poco de margen». Con la cabeza
+    tapando la palabra, el motor la sube dentro de la barra de arriba (hasta el tope) y el layout lo dice; si ni así
+    se lee, la pasa adelante."""
+    import render
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()) as printed:
+        video = os.path.join(folder, "persona.mp4")
+        _wall_with_person(video, 300)
+        plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"))
+        covered_before = safe_layout.block_box(title)
+        render.render(plan)
+        with open(os.path.join(folder, "reel.layout.json"), encoding="utf-8") as layout_file:
+            layout = json.load(layout_file)
+        full = os.path.join(folder, "persona_entera.mp4")
+        _wall_with_person(full, 0)
+        hopeless_plan, hopeless = _behind_title_plan(full, os.path.join(folder, "reel_2.mp4"))
+        render._prepare(hopeless_plan)
+    lifted_top = safe_layout.block_box(title)[1]
+    assert legibility.HIGHEST_TOP <= lifted_top < covered_before[1] and title.margin_tradeoff, (covered_before, lifted_top)
+    assert "lo subo" in printed.getvalue() and "lo paso adelante" in printed.getvalue(), printed.getvalue()
+    word = next(element for element in layout["elements"] if element["label"] == "IMPORTA")
+    assert word["behind_person"] and word["margin_tradeoff"], word
+    assert max(fraction for _, fraction in word["visible"]) >= legibility.READABLE_VISIBLE_FRACTION, word["visible"][:5]
+    assert not hopeless.has_words_behind(), "si ni subiéndola se lee, va adelante"
 
 
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():

@@ -9,7 +9,9 @@ píxeles del cuadro de salida, enteros, x1/y1 exclusivos y sin recortar al cuadr
 (text-0001-03 es la tercera palabra del bloque 1): así se controlan también los huecos entre palabras. Dos claves
 opcionales: "behind_person": true en los textos que van detrás de la persona (la persona los tapa: no cuentan como
 texto sobre la cara) y "scene": "<nombre>" en los gráficos que forman una escena (level up, cronómetro…), para avisar
-si una escena se repite o dura muy poco.
+si una escena se repite o dura muy poco. Los textos de detrás llevan además "visible": [[cuadro, fracción], …], la parte
+de su tinta que la persona no tapa en cada cuadro (chequeo «Legible»), y "margin_tradeoff": true si el motor los subió
+a propósito dentro de la barra de arriba de Instagram para que se lean (legibility.py): no es un aviso de zona.
 
 Cómo se registra: mientras el render dibuja un elemento (`with recorder.element(...)`), cada pegado sobre el cuadro
 (motion.paste_rgba y composite_layer) le avisa al registrador activo, que suma la caja de tinta de lo pegado. Lo que
@@ -20,11 +22,15 @@ import os
 import re
 from contextlib import contextmanager
 
+import numpy as np
+
 LAYOUT_SCHEMA = "slate.reel_layout/1"
 LAYOUT_SUFFIX = ".layout.json"
 KIND_TEXT, KIND_GRAPHIC, KIND_FACE = "text", "graphic", "face"
 INK_ALPHA_THRESHOLD = 128
 _INK_TABLE = [0] * INK_ALPHA_THRESHOLD + [255] * (256 - INK_ALPHA_THRESHOLD)
+OCCLUDER_LEVEL = 128          # la máscara de la persona tapa donde vale 50 % o más
+VISIBLE_DECIMALS = 3
 TEMPORARY_SUFFIX = ".tmp"
 _active = None
 
@@ -74,6 +80,8 @@ class LayoutRecorder:
         self._target = None
         self._current = None
         self._pending = {}
+        self._pending_visible = {}
+        self._occluder = None
 
     def __enter__(self):
         global _active
@@ -91,20 +99,32 @@ class LayoutRecorder:
         self._flush()
         self.frame = frame_index
 
-    def _register(self, element_id, kind, label, behind_person=False, scene=None):
+    def _register(self, element_id, kind, label, behind_person=False, scene=None, margin_tradeoff=False):
         if element_id not in self.elements:
             entry = {"id": element_id, "kind": kind, "label": label, "boxes": []}
             if behind_person:
                 entry["behind_person"] = True
+                entry["visible"] = []
             if scene:
                 entry["scene"] = scene
+            if margin_tradeoff:
+                entry["margin_tradeoff"] = True
             self.elements[element_id] = entry
             self.order.append(element_id)
 
     @contextmanager
-    def element(self, element_id, kind, label, target, behind_person=False, scene=None):
+    def occluded_by(self, mask):
+        """Mientras se dibujan los textos de detrás: la máscara de la persona (L, 255 = persona) que los tapa."""
+        self._occluder = None if mask is None else np.asarray(mask) >= OCCLUDER_LEVEL
+        try:
+            yield
+        finally:
+            self._occluder = None
+
+    @contextmanager
+    def element(self, element_id, kind, label, target, behind_person=False, scene=None, margin_tradeoff=False):
         """Lo que se dibuje adentro sobre target (el cuadro) cuenta como este elemento en el cuadro actual."""
-        self._register(element_id, kind, label, behind_person, scene)
+        self._register(element_id, kind, label, behind_person, scene, margin_tradeoff)
         previous = (self._current, self._target)
         self._current, self._target = element_id, target
         try:
@@ -120,7 +140,8 @@ class LayoutRecorder:
             return
         parent = self.elements[self._current]
         part_id = f"{self._current}-{number:02d}"
-        self._register(part_id, parent["kind"], label, parent.get("behind_person", False), parent.get("scene"))
+        self._register(part_id, parent["kind"], label, parent.get("behind_person", False), parent.get("scene"),
+                       parent.get("margin_tradeoff", False))
         previous = self._current
         self._current = part_id
         try:
@@ -132,8 +153,10 @@ class LayoutRecorder:
         """Suma las cajas que registró otro proceso (el render en paralelo) para los mismos elementos."""
         for element in elements:
             self._register(element["id"], element["kind"], element["label"], element.get("behind_person", False),
-                           element.get("scene"))
+                           element.get("scene"), element.get("margin_tradeoff", False))
             self.elements[element["id"]]["boxes"].extend(element["boxes"])
+            if "visible" in element:
+                self.elements[element["id"]]["visible"].extend(element["visible"])
 
     def add_box(self, element_id, kind, label, box):
         """Una caja calculada aparte (por ejemplo, la cara)."""
@@ -149,6 +172,23 @@ class LayoutRecorder:
         x0, y0, x1, y1 = box
         left, top = int(round(left)), int(round(top))
         self._union((left + x0, top + y0, left + x1, top + y1))
+        if self.elements[self._current].get("behind_person"):
+            self._count_visible(image, left, top)
+
+    def _count_visible(self, image, left, top):
+        """Cuánta tinta de lo pegado queda a la vista (lo que está adentro del cuadro y no tapa la persona)."""
+        ink = np.asarray(image.getchannel("A")) >= INK_ALPHA_THRESHOLD
+        height, width = ink.shape
+        frame_height, frame_width = self.size[1], self.size[0]
+        x0, y0 = max(0, left), max(0, top)
+        x1, y1 = min(frame_width, left + width), min(frame_height, top + height)
+        if x1 <= x0 or y1 <= y0:
+            return
+        inside = ink[y0 - top:y1 - top, x0 - left:x1 - left]
+        covered = 0 if self._occluder is None else int((inside & self._occluder[y0:y1, x0:x1]).sum())
+        total = int(inside.sum())
+        seen, counted = self._pending_visible.get(self._current, (0, 0))
+        self._pending_visible[self._current] = (seen + total - covered, counted + total)
 
     def _union(self, box):
         current = self._pending.get(self._current)
@@ -162,7 +202,11 @@ class LayoutRecorder:
     def _flush(self):
         for element_id, box in self._pending.items():
             self.elements[element_id]["boxes"].append([self.frame] + box)
+        for element_id, (seen, counted) in self._pending_visible.items():
+            if counted:
+                self.elements[element_id]["visible"].append([self.frame, round(seen / counted, VISIBLE_DECIMALS)])
         self._pending = {}
+        self._pending_visible = {}
 
     def as_dict(self, frame_count):
         """El layout con el contrato de arriba. Los elementos van ordenados por id: así el archivo es el mismo se dibuje
@@ -171,6 +215,7 @@ class LayoutRecorder:
         elements = [self.elements[element_id] for element_id in sorted(self.order) if self.elements[element_id]["boxes"]]
         for element in elements:
             element["boxes"].sort()
+            element.get("visible", []).sort()
         return {"schema": LAYOUT_SCHEMA, "size": list(self.size), "fps": self.fps, "frame_count": frame_count,
                 "elements": elements}
 

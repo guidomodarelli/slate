@@ -7,7 +7,7 @@ import sys
 import time as clock
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -18,6 +18,7 @@ from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FIL
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from effects import defocus
 from layout_record import KIND_FACE, LayoutRecorder, element_identity
+from legibility import keep_readable
 from scenes import FrameContext
 from segmentation import wall_foreground_share
 from sound import build_soundtrack
@@ -88,7 +89,7 @@ def _draw(block, index, canvas, time, layer, recorder):
     element_id, kind, label, scene = element_identity(block, index)
     behind = layer == BEHIND_LAYER
     with recorder.element(element_id + (BEHIND_ID_SUFFIX if behind else ""), kind, label, canvas, behind_person=behind,
-                          scene=scene):
+                          scene=scene, margin_tradeoff=getattr(block, "margin_tradeoff", False)):
         block.draw(canvas, time, layer)
 
 
@@ -103,8 +104,9 @@ def _compose(plan, context, recorder=None):
     mask = scene.subject_mask(context) if behind and scene.supports_subject_mask else None
     if behind and mask is not None:
         layered = canvas.copy()
-        for index, block in behind:
-            _draw(block, index, layered, time, BEHIND_LAYER, recorder)
+        with (recorder.occluded_by(mask) if recorder is not None else nullcontext()):
+            for index, block in behind:
+                _draw(block, index, layered, time, BEHIND_LAYER, recorder)
         canvas = Image.composite(canvas, layered, mask)
     else:
         for index, block in behind:
@@ -151,11 +153,16 @@ def _warn_if_the_wall_breaks_the_mask(plan, frame_count):
 
 
 def _prepare(plan):
+    """Lo que se hace antes de dibujar: cuántos cuadros hay, el seguimiento de ojos y que los textos de detrás de la
+    persona se lleguen a leer (legibility.py: los sube o los pasa adelante si la cabeza los tapa siempre)."""
     duration = probe_duration(plan.video_path)
     frame_count = int(duration * FRAMES_PER_SECOND)
     _warn_if_the_wall_breaks_the_mask(plan, frame_count)
     print("[1/3] Siguiendo tus ojos cuadro a cuadro…", flush=True)
-    return frame_count, _eye_track(plan, frame_count)
+    eye_track = _eye_track(plan, frame_count)
+    keep_readable(plan, frame_count, eye_track,
+                  lambda frame_index: _read_still(plan.video_path, frame_index, ANALYSIS_SIZE), _scene_at)
+    return frame_count, eye_track
 
 
 def _frames(plan, frame_count, eye_track):

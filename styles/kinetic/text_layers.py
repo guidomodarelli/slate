@@ -92,6 +92,8 @@ class WordBlock:
     recede: Recede = None
     entrance_seconds: float = WORD_ENTRANCE_SECONDS
     _scaled_cache: dict = field(default_factory=dict, repr=False)
+    # True si el motor lo subió dentro de la barra de arriba de Instagram a propósito, para que se lea (legibility.py)
+    margin_tradeoff: bool = False
 
     def __post_init__(self):
         if self.exit_style not in EXIT_STYLES:
@@ -135,8 +137,9 @@ class WordBlock:
             self._scaled_cache[key] = image.resize(size, Image.Resampling.BICUBIC)
         return self._scaled_cache[key]
 
-    def draw(self, canvas, time, layer=ALL_LAYERS):
-        """Dibuja las palabras visibles. layer elige cuáles: todas, solo las de detrás o solo las de adelante."""
+    def draw(self, canvas, time, layer=ALL_LAYERS, only_word=None):
+        """Dibuja las palabras visibles. layer elige cuáles: todas, solo las de detrás o solo las de adelante;
+        only_word, una sola palabra (por su número en el bloque), para medir cuánto se ve."""
         if layer not in LAYERS:
             raise ValueError(f"WordBlock.draw: capa «{layer}» desconocida; usá una de {LAYERS}")
         if not self.is_visible(time):
@@ -148,6 +151,8 @@ class WordBlock:
                 return
             exit_progress = clamp01((time - self.end) / BLOCK_EXIT_SECONDS)
         for word_index, word in enumerate(self.words):
+            if only_word is not None and word_index != only_word:
+                continue
             if time < word.start - EARLY_VISIBILITY_SECONDS:
                 continue
             if (layer == BEHIND_LAYER and not word.behind_subject) or (layer == FRONT_LAYER and word.behind_subject):

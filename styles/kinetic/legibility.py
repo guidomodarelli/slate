@@ -1,0 +1,213 @@
+"""Que un texto detrás de la persona se llegue a leer (regla de Guido, 26/11/2026: «si vos ves que la palabra nunca se
+va a ver, bueno, podés comer un poco de margen»).
+
+Un texto «detrás de la cabeza» se ve donde no está la persona. Si la cabeza lo tapa casi entero todo el tiempo que está
+en pantalla («NO IMPORTA» en la v8 con la zona segura), no se lee nunca. Antes de dibujar, para cada bloque con texto
+detrás se mide, con la máscara de la persona de cada cuadro, qué parte de la tinta de cada palabra queda a la vista:
+  · si cada palabra se ve al menos READABLE_VISIBLE_FRACTION durante MIN_READABLE_SECONDS seguidos, queda como está;
+  · si no, el bloque sube de a LIFT_STEP_PX, comiendo margen: hasta el borde de arriba del área segura y, si no alcanza,
+    algo de la barra de arriba de Instagram, hasta TOP_BAR_TRADEOFF_MAX_PX (instagram_zones.py). Se elige la subida
+    más chica con la que cada palabra se lee al menos FIXED_READABLE_SHARE del tiempo que está en pantalla (si ninguna
+    llega, la que más se lee); si entra en la barra, el bloque queda marcado (margin_tradeoff) y el verificador no lo
+    cuenta como aviso de zona;
+  · si ni así se lee, sus palabras pasan adelante de la persona.
+Los umbrales salen de verification/thresholds.py: los mismos que usa el chequeo «Legible» del verificador.
+La decisión se guarda en la caché en disco: los cuadros sueltos no la recalculan.
+"""
+import hashlib
+import importlib.util
+import os
+import pickle
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+from PIL import Image
+
+from constants import CANVAS_SIZE, FRAMES_PER_SECOND
+from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
+from layout_record import INK_ALPHA_THRESHOLD
+from safe_layout import SAFE_TOP, ZONES, block_box
+from scenes import FrameContext
+from text_layers import BEHIND_LAYER, WordBlock
+
+THRESHOLDS_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "verification", "thresholds.py"))
+THRESHOLDS_MODULE_NAME = "slate_verification_thresholds"
+SAMPLE_EVERY_FRAMES = 2
+LIFT_STEP_PX = 10
+MASK_PERSON_LEVEL = 128
+READ_WORKERS = 8
+FRONT = -1   # en la caché: «pasalo adelante»
+# Cuando hay que arreglarlo, que se lea al menos la mitad del tiempo: con «NO IMPORTA» de la v8, subirlo 50 px ya da
+# 0,5 s seguidos legibles pero solo el 24 % del tiempo; 110 px, el 55 %; 140 px, el 94 %.
+FIXED_READABLE_SHARE = 0.5
+
+
+def _load_thresholds():
+    """Los umbrales del verificador, cargados por ruta (el motor no tiene verification/ en su sys.path)."""
+    if THRESHOLDS_MODULE_NAME not in sys.modules:
+        spec = importlib.util.spec_from_file_location(THRESHOLDS_MODULE_NAME, THRESHOLDS_PATH)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules[THRESHOLDS_MODULE_NAME] = module
+    return sys.modules[THRESHOLDS_MODULE_NAME]
+
+
+THRESHOLDS = _load_thresholds()
+READABLE_VISIBLE_FRACTION = THRESHOLDS.READABLE_VISIBLE_FRACTION
+MIN_READABLE_SECONDS = THRESHOLDS.MIN_READABLE_SECONDS
+TOP_BAR_TRADEOFF_MAX_PX = ZONES.TOP_BAR_TRADEOFF_MAX_PX
+HIGHEST_TOP = SAFE_TOP - TOP_BAR_TRADEOFF_MAX_PX
+MIN_READABLE_SAMPLES = max(1, round(MIN_READABLE_SECONDS * FRAMES_PER_SECOND / SAMPLE_EVERY_FRAMES))
+
+
+def visible_fraction(word_alpha, mask_array):
+    """Qué parte de la tinta (alfa ≥ 50 %) no tapa la persona (máscara < 50 %). None si la palabra no pinta nada."""
+    ink = word_alpha >= INK_ALPHA_THRESHOLD
+    total = int(ink.sum())
+    if total == 0:
+        return None
+    return float((ink & (mask_array < MASK_PERSON_LEVEL)).sum()) / total
+
+
+class WordInk:
+    """La tinta de una palabra en un cuadro (recortada a su caja) y la máscara de la persona de ese cuadro: alcanza
+    para saber cuánto se ve si el bloque sube lift píxeles, sin volver a dibujar."""
+
+    def __init__(self, alpha, mask_array):
+        ink = alpha >= INK_ALPHA_THRESHOLD
+        rows, columns = np.nonzero(ink)
+        self.empty = rows.size == 0
+        if self.empty:
+            return
+        self.top, self.left = rows.min(), columns.min()
+        self.ink = ink[self.top:rows.max() + 1, self.left:columns.max() + 1]
+        self.total = int(self.ink.sum())
+        self.person = mask_array >= MASK_PERSON_LEVEL
+
+    def visible(self, lift):
+        """Fracción visible con el bloque lift píxeles más arriba (lo que sale del cuadro por arriba no se cuenta)."""
+        height, width = self.ink.shape
+        top = self.top - lift
+        clipped = max(0, -top)
+        if clipped >= height:
+            return 0.0
+        rows = slice(top + clipped, top + height)
+        covered = self.person[rows, self.left:self.left + width] & self.ink[clipped:]
+        return float(self.ink[clipped:].sum() - covered.sum()) / self.total
+
+
+def _longest_run(flags):
+    longest = current = 0
+    for flag in flags:
+        current = current + 1 if flag else 0
+        longest = max(longest, current)
+    return longest
+
+
+def is_readable(samples, lift=0):
+    """samples: por cuadro medido, {palabra: WordInk}. Se lee si cada palabra pasa el umbral en una racha larga."""
+    words = {word for sample in samples for word in sample}
+    return all(_longest_run(word in sample and sample[word].visible(lift) >= READABLE_VISIBLE_FRACTION
+                            for sample in samples) >= MIN_READABLE_SAMPLES for word in words)
+
+
+def readable_share(samples, lift=0):
+    """La parte del tiempo en pantalla en que se lee la palabra que peor sale (0 a 1)."""
+    words = {word for sample in samples for word in sample}
+    shares = []
+    for word in words:
+        present = [sample[word] for sample in samples if word in sample]
+        shares.append(sum(ink.visible(lift) >= READABLE_VISIBLE_FRACTION for ink in present) / len(present))
+    return min(shares) if shares else 1.0
+
+
+def _measured_frames(plan, block, frame_count, scene_at):
+    first = max(0, int(block.start * FRAMES_PER_SECOND))
+    last = min(frame_count - 1, int(block.end * FRAMES_PER_SECOND))
+    return [index for index in range(first, last + 1, SAMPLE_EVERY_FRAMES)
+            if scene_at(plan.scenes, index / FRAMES_PER_SECOND).supports_subject_mask]
+
+
+def _samples(plan, block, frames, eye_track, read_analysis, scene_at):
+    """Por cada cuadro medido, la tinta de cada palabra de detrás con la máscara de la persona."""
+    with ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
+        analyses = list(pool.map(read_analysis, frames))
+    samples = []
+    for index, analysis in zip(frames, analyses):
+        time = index / FRAMES_PER_SECOND
+        mask = np.asarray(scene_at(plan.scenes, time).subject_mask(FrameContext(time, None, analysis,
+                                                                                  tuple(eye_track[index]))))
+        sample = {}
+        for word_index, word in enumerate(block.words):
+            if not word.behind_subject:
+                continue
+            canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+            block.draw(canvas, time, BEHIND_LAYER, only_word=word_index)
+            ink = WordInk(np.asarray(canvas.getchannel("A")), mask)
+            if not ink.empty:
+                sample[word_index] = ink
+        samples.append(sample)
+    return samples
+
+
+def _decide(plan, block, frame_count, eye_track, read_analysis, scene_at):
+    """Cuántos píxeles subir el bloque para que se lea (0 si ya se lee), o FRONT si ni así."""
+    frames = _measured_frames(plan, block, frame_count, scene_at)
+    if not frames:
+        return 0
+    samples = _samples(plan, block, frames, eye_track, read_analysis, scene_at)
+    if is_readable(samples):
+        return 0
+    box = block_box(block)
+    if box is None:
+        return 0
+    lifts = range(LIFT_STEP_PX, box[1] - HIGHEST_TOP + 1, LIFT_STEP_PX)
+    readable_lifts = [lift for lift in lifts if is_readable(samples, lift)]
+    for lift in readable_lifts:
+        if readable_share(samples, lift) >= FIXED_READABLE_SHARE:
+            return lift
+    if readable_lifts:
+        return max(readable_lifts, key=lambda lift: (readable_share(samples, lift), -lift))
+    return FRONT
+
+
+def _decision_key(plan, block, eye_track, video_identity):
+    digest = hashlib.sha256()
+    digest.update(pickle.dumps((block.words, block.anchor, block.start, block.end, block.exit_style, block.recede),
+                               protocol=pickle.HIGHEST_PROTOCOL))
+    digest.update(pickle.dumps(plan.scenes, protocol=pickle.HIGHEST_PROTOCOL))
+    digest.update(np.ascontiguousarray(eye_track).tobytes())
+    return cache_key(video_identity, digest.hexdigest(), READABLE_VISIBLE_FRACTION, MIN_READABLE_SECONDS,
+                     TOP_BAR_TRADEOFF_MAX_PX, FIXED_READABLE_SHARE,
+                     source_fingerprint("legibility", "segmentation", "text_layers", "scenes"))
+
+
+def _bring_to_front(block):
+    for word in block.words:
+        word.behind_subject = False
+    block.behind_subject = False
+
+
+def keep_readable(plan, frame_count, eye_track, read_analysis, scene_at, report=print):
+    """Revisa cada bloque con texto detrás de la persona y, si no se lee nunca, lo sube o lo pasa adelante.
+    read_analysis(cuadro) da el cuadro de análisis; scene_at(escenas, tiempo), la escena de ese momento."""
+    video_identity = file_identity(plan.video_path)
+    for block in plan.text_blocks:
+        if not isinstance(block, WordBlock) or not block.has_words_behind():
+            continue
+        key = _decision_key(plan, block, eye_track, video_identity)
+        decision = int(cached_array("legibility", key, lambda: np.array(
+            _decide(plan, block, frame_count, eye_track, read_analysis, scene_at)))[()])
+        if decision == 0:
+            continue
+        label = block.layout_label()
+        if decision == FRONT:
+            _bring_to_front(block)
+            report(f"  · «{label}» no se lee detrás de la cabeza ni subiéndolo hasta {HIGHEST_TOP} px: lo paso adelante")
+            continue
+        top = block_box(block)[1] - decision
+        block.anchor = (block.anchor[0], block.anchor[1] - decision)
+        block.margin_tradeoff = top < SAFE_TOP
+        into_bar = f", {SAFE_TOP - top} px dentro de la barra de arriba de Instagram" if block.margin_tradeoff else ""
+        report(f"  · «{label}» casi no se veía detrás de la cabeza: lo subo {decision} px para que se lea{into_bar}")

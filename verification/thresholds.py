@@ -114,3 +114,8 @@ REPEATED_SCENE_GAP_SECONDS = 2.0
 # entre palabras es ≈ 0,3 em de tinta a tinta y la caja de tinta de una línea mide ≈ 0,7 em de alto.
 SAME_LINE_OVERLAP_RATIO = 0.60
 MAX_WORD_GAP_HEIGHTS = 1.0
+# Texto detrás de la persona (regla de Guido, 26/11/2026: «si la palabra nunca se va a ver, podés comer un poco de
+# margen»): una palabra se lee si se ve al menos esta parte de su tinta durante MIN_READABLE_SECONDS seguidos. Lo usan el
+# chequeo «Legible» y el motor kinético (legibility.py), que sube o pasa adelante lo que no se lee nunca.
+READABLE_VISIBLE_FRACTION = 0.75
+MIN_READABLE_SECONDS = 0.5

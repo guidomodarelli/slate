@@ -911,6 +911,26 @@
         "styles/kinetic/STYLE.md",
         "styles/kinetic/tests/test_kinetic_style.py"
       ]
+    },
+    {
+      "id": "M11",
+      "title": "Lo que va detrás de la cabeza se tiene que leer: el motor lo sube comiendo margen o lo pasa adelante",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "in_progress",
+      "source": "Pedido de Guido con la v8 (26/11/2026): «El no importa no se ve nunca… si vos ves que la palabra nunca se va a ver, bueno, podés comer un poco de margen»",
+      "evidence": "Con la zona segura (M10), «NO IMPORTA» va detrás de la cabeza desde y = 270: medido con la máscara de la persona en la v8, «importa» se ve como mucho el 71 % de su tinta y la mitad del tiempo el 45 %; nunca llega al 75 % (captura de Guido). «POTENCIAR» se ve una mediana del 81 % y llega al 75 % durante 4,9 s. Mirando los cuadros: con 81–82 % se tapa una letra y se lee; con 69–71 %, dos letras o media palabra, y cuesta.",
+      "next_step": "El chequeo «Legible» del verificador y que no cuente como aviso de zona la subida hecha a propósito (margin_tradeoff).",
+      "files": [
+        "styles/kinetic/legibility.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/layout_record.py",
+        "styles/kinetic/text_layers.py",
+        "verification/thresholds.py",
+        "verification/instagram_zones.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     }
   ],
   "renamed_paths": [

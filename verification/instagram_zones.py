@@ -33,6 +33,10 @@ TOP_BAR_HEIGHT_PX = 270             # 14 % de 1920: la barra de «Reels» y la c
 BOTTOM_CAPTION_HEIGHT_PX = 420      # usuario, descripción, audio y la barra de navegación
 RIGHT_BUTTONS_WIDTH_PX = 227        # me gusta, comentar, compartir, guardar, menú y audio
 RIGHT_BUTTONS_TOP_PX = 1040         # donde empieza la columna de íconos
+# Lo más que el motor puede meter un texto en la barra de arriba, a propósito, para que una palabra detrás de la cabeza
+# se lea (regla de Guido, 26/11/2026). Deja libres los 130 px de arriba, donde van «Reels» y la cámara; sin medir en su
+# iPhone (V4).
+TOP_BAR_TRADEOFF_MAX_PX = 140
 
 
 @dataclass(frozen=True)
