@@ -32,6 +32,20 @@ SIBILANT_BAND_HZ = (2500, 7000)
 VOICE_EXCESS_DB = 9.0
 SIBILANT_EXCESS_DB = 12.0
 
+# Respiraciones en los bordes de un tramo (Q1): una inhalación suena en los agudos como una «s» (+12 a +30 dB sobre la
+# habitación) y casi nada en la banda de la voz, pero no está pegada a la voz de la palabra: entre las dos hay un
+# silencio. Medido en EXEN6302 e IMG_4554 (audit/benchmarks/verifier_margins.py y el registro de mejoras, Q1):
+#   · la «s» del final de una palabra arranca hasta 0,07 s después de la voz («técnicos.» en EXEN6302); las
+#     respiraciones después de hablar, desde 0,17 s (IMG_4554, 96,6 s) → más de 0,12 s de silencio = respiración;
+#   · la «s» o la consonante del principio de una palabra llega a la voz con hasta 0,04 s de silencio; las
+#     respiraciones antes de hablar dejan desde 0,06 s (IMG_4554, 21,3 y 44,3 s) → 0,05 s o más = respiración.
+# Una respiración pegada a la voz (sin silencio en el medio) se sigue contando como voz: no se puede distinguir de una
+# «s» larga y es mejor marcar de más que dejar pasar una palabra cortada.
+MIN_SUSTAINED_VOICE_SECONDS = 0.03
+BREATH_SEARCH_SECONDS = 0.50
+BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.12
+BREATH_PAUSE_BEFORE_VOICE_SECONDS = 0.05
+
 # Cortes: cuánto aire tiene que quedar alrededor de las palabras
 MIN_TAIL_AFTER_WORD_SECONDS = 0.30
 MIN_LEAD_BEFORE_WORD_SECONDS = 0.04

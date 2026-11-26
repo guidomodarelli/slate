@@ -24,7 +24,7 @@ WORKING_TREE_SUITES = ("styles/kinetic/tests/test_kinetic_style.py", "verificati
                        "githooks/tests/test_pre_commit.py", "audit/tests/test_improvements.py")
 QUICK_STEPS = ("hook_cases.py", "calibration.py", "assumptions.py", "portability.py", "claude_md.py", "silent_errors.py",
                "literals.py")
-SLOW_STEPS = ("mutations.py", "performance_prototypes.py", "render_profile.py cuadros 1.0 8.4 14.5 22.5 29.5")
+SLOW_STEPS = ("mutations.py", "verifier_mutations.py", "performance_prototypes.py", "render_profile.py cuadros 1.0 8.4 14.5 22.5 29.5")
 STEP_TIMEOUT_SECONDS = 1200
 
 

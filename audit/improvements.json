@@ -348,10 +348,19 @@
       "title": "El verificador toma una inhalación como voz en los cortes",
       "area": "verification",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Prueba del transcriptor con el verificador (26/11/2026)",
-      "evidence": "_voice_is_on cuenta como voz +12 dB de agudos: una inhalación da +12 a +17 (EXEN6302, 14,14–14,38 s). Con tiempos precisos, un corte dentro de una respiración se marcaba como palabra cortada. Hoy no pasa porque el transcriptor ubica las palabras con +22.",
-      "next_step": "Distinguir la respiración de la «s» en el verificador (nivel y duración), con pruebas cerca del límite."
+      "evidence": "_voice_is_on contaba como voz +12 dB de agudos: una inhalación da +12 a +17 en EXEN6302 (14,14–14,42 s) y hasta +30 en IMG_4554, donde la habitación está 22 dB más silenciosa. El nivel no las separa de una «s»; el silencio sí. Medido en las dos grabaciones (agudos sin voz y su distancia a la voz sostenida): la «s» final arranca hasta 0,07 s después de la vocal («técnicos.») y las respiraciones después de hablar desde 0,17 s; antes de hablar, la «s» o la consonante inicial llega a la voz con hasta 0,04 s de silencio y las respiraciones dejan desde 0,06 s. En el borde de un tramo (fuera de la palabra), unos agudos separados de la voz por más de 0,12 s (después) o 0,05 s (antes) son una respiración y no cuentan; una respiración pegada a la voz se sigue contando (no se distingue de una «s» larga). De paso apareció un agujero: la «s» de un corte pedía volumen total sobre la habitación, y en EXEN6302 cortar la «s» final de «técnicos.» (+24 dB en su banda, 3 dB sobre el volumen total) pasaba sin aviso. Ahora en un corte la «s» solo tiene que superar el ruido de su banda y no haberse apagado respecto de la palabra; el final del video, con música y efectos, sigue pidiendo volumen.",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "verification/tests 28/28 (pruebas nuevas cerca de los límites: respiración 0,18 s después de la palabra pasa y «s» 0,08 s después se marca; respiración con 0,10 s de silencio antes de la voz pasa y «s» inicial a 0,03 s se marca; «s» final en una habitación con zumbido se marca). audit/benchmarks/verifier_margins.py con EXEN6302 e IMG_4554 (cortes simulados en cada pausa de la transcripción precisa): EXEN6302 salidas malas marcadas 5/7 → 6/7, buenos sin marcar 7/7 y 7/7; IMG_4554 entradas buenas 20/22 → 19/22 (la nueva marca es una inhalación de 0,35 s pegada a «Podés», que la transcripción pone como principio de la palabra: X3) y el resto igual. Los cortes reales de EXEN6302 (con la transcripción del kit y con la precisa): v3, v5 y v7 sin problemas, v2 marcada en «profesión». transcription/tests 28/28 con el crudo real.",
+      "files": [
+        "verification/checks.py",
+        "verification/voice_analysis.py",
+        "verification/thresholds.py",
+        "verification/tests/test_verification.py",
+        "audit/benchmarks/verifier_margins.py"
+      ]
     },
     {
       "id": "Q2",
@@ -505,9 +514,16 @@
       "title": "Pruebas de los umbrales del verificador cerca del límite",
       "area": "tests",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Auditoría, hallazgo 9",
-      "evidence": "Sobrevivían mutaciones como SIBILANT_EXCESS_DB 12 → 40 o VOICE_EXCESS_DB 9 → 5."
+      "evidence": "Sobrevivían mutaciones como SIBILANT_EXCESS_DB 12 → 40 o VOICE_EXCESS_DB 9 → 5: la «s» sintética de las pruebas también subía la banda de la voz (+17 dB), así que nunca dependía del umbral de las «s», y ninguna prueba tenía un golpe con +5 a +9 dB en la banda de la voz. audit/repro/mutations.py corre sobre el commit auditado (Verificacion/…), así que no servía para medir el código de hoy.",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "audit/repro/verifier_mutations.py (nuevo: mutaciones con los nombres de hoy, sobre el árbol de trabajo o --commit <ref>). En b02d194: 15 de 20 detectadas; sobrevivían SIBILANT 12 → 40, SIBILANT 12 → 8, VOICE 9 → 5, «cualquier tamaño de video» y «cualquier volumen da OK». Con este cambio: 28 de 28 detectadas (incluye las 6 nuevas de las respiraciones). Pruebas nuevas con una «s» solo en su banda (3–7,5 kHz), una cola de +10,6 dB que no es voz contra una «s» de +16,4 que sí, un golpe con +7 dB en la banda de la voz y el formato y el volumen.",
+      "files": [
+        "verification/tests/test_verification.py",
+        "audit/repro/verifier_mutations.py"
+      ]
     },
     {
       "id": "N1",
@@ -617,6 +633,26 @@
         "audit/improvements.py",
         "audit/tests/test_improvements.py"
       ]
+    },
+    {
+      "id": "X3",
+      "title": "En una habitación silenciosa, la transcripción toma una inhalación como principio de palabra",
+      "area": "transcription",
+      "impact": "medium",
+      "status": "pending",
+      "source": "Calibración con IMG_4554 (26/11/2026)",
+      "evidence": "SPEECH_SIBILANT_EXCESS_DB = 22 se midió contra la habitación de EXEN6302, donde las respiraciones llegan a +17 dB. En IMG_4554 (iPhone 17 Pro Max, habitación 22 dB más silenciosa) las respiraciones llegan a +30 dB sobre la habitación: «Podés» empieza en 24,06 s, al principio de una inhalación de 0,35 s, y la voz recién en 24,40; «pero» (30,55–30,87) cae entero sobre una respiración o un susurro sin voz. Para cortar no es grave (el corte deja la respiración), pero el subtítulo aparece antes y el verificador marca de más un corte justo antes de «Podés».",
+      "next_step": "Medir los agudos de una palabra contra el nivel de la voz de la grabación (y no solo contra la habitación) o pedir voz sostenida cerca del principio; probarlo con EXEN6302 e IMG_4554."
+    },
+    {
+      "id": "Q3",
+      "title": "La primera palabra de una frase queda en el silencio antes de la voz",
+      "area": "transcription",
+      "impact": "low",
+      "status": "pending",
+      "source": "Calibración con IMG_4554 (26/11/2026)",
+      "evidence": "Después de una pausa, el modelo a veces pone la primera palabra antes de tiempo y el ajuste del principio no la corre porque la voz empieza recién después de su fin: «No» en EXEN6302 (25,80 s; la voz a las 26,06) y 7 palabras en IMG_4554 («No» 78,95 s con la voz a las 79,29, «Y» 55,24, «Un» 64,54, «En» 138,98 y 148,50, «Podés», «pero»). El subtítulo sale antes y un corte puesto «adentro» de esa palabra no se come nada (el verificador no lo marca, y está bien).",
+      "next_step": "En transcription/word_timing.py, si una palabra después de una pausa no tiene voz adentro, correrla hasta la primera voz de la siguiente y repartir el tramo; con prueba sobre los casos de las dos grabaciones."
     }
   ],
   "renamed_paths": [

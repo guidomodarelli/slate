@@ -6,7 +6,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 
-from voice_analysis import analyze, load_mono, mean_db
+from voice_analysis import AFTER_THE_WORD, BEFORE_THE_WORD, analyze, is_breath, load_mono, mean_db
 from thresholds import (CONTACT_SHEET_COLUMNS, CONTACT_SHEET_ROWS, CONTACT_SHEET_SUFFIX, CONTACT_SHEET_TILE,
                       CUT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX, ENDING_PROBE_SECONDS, EXPECTED_SIZE, FFMPEG, FFPROBE,
                       LEGACY_CUTS_MANIFEST_SUFFIX, LOUDNESS_TOLERANCE_LU, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
@@ -116,20 +116,33 @@ def check_loudness(loudness_lufs):
     return CheckResult("Volumen", WARNING, f"{detail}: para reels conviene {TARGET_LOUDNESS_LUFS:.0f} LUFS (normalizar con loudnorm)")
 
 
-def _voice_is_on(analysis, start, end, word=None):
+def _voice_is_on(analysis, start, end, word=None, at_cut=False, breath_side=None):
     """¿Se sigue escuchando la voz en ese tramo?
 
-    Tiene que haber volumen (por encima del ruido y sin haber caído mucho respecto de la palabra) y, además,
-    sonar a voz: energía en la banda de la voz o en la de las «s». Un golpe grave o el zumbido no cuentan.
+    Tiene que sonar a voz: energía en la banda de la voz o en la de las «s». Un golpe grave o el zumbido no cuentan.
+    La banda de la voz cuenta si además hay volumen (por encima del ruido y sin haber caído mucho respecto de la
+    palabra): así se puede cortar en la cola que se apaga.
+
+    at_cut (un corte del crudo): la «s» no tiene que superar el ruido total de la habitación, solo el de su banda (y no
+    haberse apagado respecto de la palabra). En una habitación ruidosa la «s» final de «técnicos» (EXEN6302) queda
+    3 dB sobre el ruido total y 24 dB sobre el de su banda: con la exigencia de volumen total, cortarla pasaba sin
+    aviso. Sin at_cut (el final del video, con música y efectos) la «s» pide volumen igual que la voz.
+    breath_side (corte en el borde, fuera de la palabra): AFTER_THE_WORD o BEFORE_THE_WORD. Ahí unos agudos que son
+    una respiración separada de la voz por un silencio no cuentan (is_breath).
     """
     level = mean_db(analysis.energy, start, end)
     word_level = mean_db(analysis.energy, word.start, word.end) if word else level
-    loud = level > analysis.floor_db + SILENCE_MARGIN_DB and level > word_level - WORD_DECAY_DB
+    above_room = level > analysis.floor_db + SILENCE_MARGIN_DB
+    still_sounding = level > word_level - WORD_DECAY_DB
+    loud = above_room and still_sounding
     voice_excess = mean_db(analysis.voice_band, start, end) - analysis.room_voice_db
     sibilant_excess = mean_db(analysis.sibilant_band, start, end) - analysis.room_sibilant_db
-    sounds_like_voice = voice_excess >= VOICE_EXCESS_DB or sibilant_excess >= SIBILANT_EXCESS_DB
     description = f"voz +{voice_excess:.0f} dB y «s» +{sibilant_excess:.0f} dB sobre el ruido de la habitación"
-    return loud and sounds_like_voice, description
+    voiced = voice_excess >= VOICE_EXCESS_DB and loud
+    hissing = sibilant_excess >= SIBILANT_EXCESS_DB and (still_sounding if at_cut else loud)
+    if not voiced and hissing and breath_side and is_breath(analysis, start, end, breath_side):
+        return False, description + ", que es una respiración separada de la voz"
+    return voiced or hissing, description
 
 
 def _word_at(words, cut):
@@ -147,7 +160,8 @@ def _out_point_problem(analysis, words, cut):
     margin = cut - last.end
     if not inside and margin >= MIN_TAIL_AFTER_WORD_SECONDS:
         return None
-    voice_on, description = _voice_is_on(analysis, cut - CUT_PROBE_SECONDS, cut, last)
+    voice_on, description = _voice_is_on(analysis, cut - CUT_PROBE_SECONDS, cut, last, at_cut=True,
+                                         breath_side=None if inside else AFTER_THE_WORD)
     if not voice_on:
         return None
     if inside:
@@ -166,7 +180,8 @@ def _in_point_problem(analysis, words, cut):
     lead = first.start - cut
     if not inside and lead >= MIN_LEAD_BEFORE_WORD_SECONDS:
         return None
-    voice_on, description = _voice_is_on(analysis, cut, cut + CUT_PROBE_SECONDS, first)
+    voice_on, description = _voice_is_on(analysis, cut, cut + CUT_PROBE_SECONDS, first, at_cut=True,
+                                         breath_side=None if inside else BEFORE_THE_WORD)
     if not voice_on:
         return None
     if inside:
