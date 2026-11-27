@@ -62,8 +62,12 @@ FREE_REGIONS = ((SAFE_LEFT, SAFE_TOP, UPPER_RIGHT, ICONS_TOP), (SAFE_LEFT, SAFE_
 
 
 def intrusions(box):
-    """Las zonas que toca una caja del cuadro (las de Instagram y el aire de los bordes)."""
-    return ZONES.intrusions(tuple(int(round(value)) for value in box), CANVAS_WIDTH, CANVAS_HEIGHT)
+    """Las zonas que toca una caja del cuadro: las que Instagram tapa siempre, el aire de los bordes y también la zona
+    de precaución de arriba. El contenido común no va ahí: solo legibility.py sube a propósito lo de detrás que se
+    distingue de la interfaz, después de acomodar todo lo demás."""
+    rounded = tuple(int(round(value)) for value in box)
+    return (ZONES.intrusions(rounded, CANVAS_WIDTH, CANVAS_HEIGHT)
+            + ZONES.cautions(rounded, CANVAS_WIDTH, CANVAS_HEIGHT))
 
 
 def resting_time(block):

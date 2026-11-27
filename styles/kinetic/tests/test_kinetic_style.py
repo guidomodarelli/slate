@@ -1109,6 +1109,19 @@ def test_the_safe_area_keeps_a_receding_block_inside_also_once_it_has_receded():
     assert receded[0] - safe_layout.SAFE_LEFT <= safe_layout.GRID_NUDGE_PX, "lo justo, no más"
 
 
+def test_keep_inside_takes_ordinary_content_out_of_the_caution_zone():
+    """Codex (PR #10): una palabra blanca chica que arranca adentro de la zona de precaución, sin tocar lo que Instagram
+    tapa siempre, quedaba ahí (el ajuste no contaba esa zona) y el verificador avisaba que se confunde con los botones.
+    Lo común sale de la zona de precaución; solo la legibilidad la usa a propósito."""
+    small = safe_layout.pin(WordBlock(build_stack([[WordSpec("hola", 0.0)]], size=50), anchor=(400, 130), end=1.0),
+                            left=400, top=130)
+    box = safe_layout.block_box(small)
+    assert not safe_layout.ZONES.intrusions(box) and safe_layout.ZONES.cautions(box), box
+    safe_layout.keep_inside([small], report=lambda message: None)
+    moved = safe_layout.block_box(small)
+    assert moved[1] == safe_layout.SAFE_TOP and moved[0] == box[0] and not safe_layout.intrusions(moved), moved
+
+
 def _wall_with_person(path, person_top):
     """Un crudo de 1 s: pared gris y una «persona» roja (saturada) desde person_top hasta abajo, en el medio."""
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=1080x1920:d=1:r=25",
