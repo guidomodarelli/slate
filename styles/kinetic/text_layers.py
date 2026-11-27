@@ -6,8 +6,8 @@ from PIL import Image
 
 from constants import (ACCENT_MIN_SATURATION, BLOCK_EXIT_SECONDS, ENTRANCE_BLUR_PX, ENTRANCE_DISTANCE_PX,
                        EXIT_BLUR_RADIUS_PX, EXIT_DROP_PX, FADE_BLUR_RADIUS_PX, FONT_WEIGHTS, RECEDE_SECONDS,
-                       SLAM_BLUR_RADIUS_PX, SLAM_START_SCALE, STACK_LINE_ADVANCE_EM, TITLE_LINE_GAP_EM, WHITE,
-                       WORD_ENTRANCE_SECONDS, WORD_SPACE_EM)
+                       SLAM_BLUR_RADIUS_PX, SLAM_START_SCALE, STACK_LINE_ADVANCE_EM, TEXT_LEAD_SECONDS, TITLE_LINE_GAP_EM,
+                       WHITE, WORD_ENTRANCE_SECONDS, WORD_SPACE_EM)
 from layout_record import word_part
 from motion import (clamp01, directional_blur, ease_in_cubic, ease_in_out_cubic, ease_out_back, ease_out_cubic,
                     gaussian_blur_rgba, lerp, multiply_alpha, paste_rgba)
@@ -27,6 +27,7 @@ LINE_STYLES_ON_LIGHT = {"serif": SERIF_ON_LIGHT, "heavy": HEAVY_ON_LIGHT, "grote
 TITLE_ENTRANCES = {"serif": "fade", "heavy": "slam", "grotesk": "from_below"}
 EXIT_STYLES = ("drop", "rise", "blur", "fade", "cut")
 EARLY_VISIBILITY_SECONDS = 0.05
+KARAOKE_ENTRANCE_SECONDS = 0.10
 ALL_LAYERS = "all"
 BEHIND_LAYER = "behind"
 FRONT_LAYER = "front"
@@ -103,6 +104,7 @@ class WordBlock:
     behind_subject: bool = False
     recede: Recede = None
     entrance_seconds: float = WORD_ENTRANCE_SECONDS
+    lead_seconds: float = TEXT_LEAD_SECONDS
     _scaled_cache: dict = field(default_factory=dict, repr=False)
 
     def __post_init__(self):
@@ -112,6 +114,15 @@ class WordBlock:
         if self.behind_subject:
             for word in self.words:
                 word.behind_subject = True
+
+    def moment_at(self, video_time):
+        """El momento del bloque que se dibuja en el cuadro de video_time: va adelantado lead_seconds, así cada palabra
+        termina de entrar justo cuando empieza a sonar (su start es el de la voz en la transcripción)."""
+        return video_time + self.lead_seconds
+
+    def video_time_of(self, moment):
+        """Lo contrario de moment_at: en qué momento del video se ve ese momento del bloque."""
+        return moment - self.lead_seconds
 
     def has_words_behind(self):
         return any(word.behind_subject for word in self.words)
@@ -331,5 +342,9 @@ def build_karaoke(words, anchor, size, end, style=GROTESK, entrance="pop"):
         sprite = _sprite(word, style, size)
         placed = [PlacedWord(sprite.image, 0.0, 0.0, word.start, entrance, sprite.width, text=word.text, color=word.color,
                              weight=_weight(style))]
-        blocks.append(WordBlock(placed, anchor, word_end, exit_style="cut", entrance_seconds=0.10))
+        # Sin adelanto: cada palabra dura hasta que entra la siguiente, y adelantada se iría antes de sonar (en
+        # IMG_4554, «que» y «y» desaparecían antes de decirlas). Con el «pop» se lee casi al instante (opacidad plena
+        # en un tercio de la entrada).
+        blocks.append(WordBlock(placed, anchor, word_end, exit_style="cut", entrance_seconds=KARAOKE_ENTRANCE_SECONDS,
+                                lead_seconds=0.0))
     return blocks
