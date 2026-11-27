@@ -131,7 +131,7 @@ def says(phrase, text, color=WHITE):
 
 
 # ---------------------------------------------------------------- cámara: «ángulos» de un mismo plano
-# Con la zona segura, los títulos de arriba empiezan en y = 270. En el primer ángulo y en «para potenciar» (sin texto
+# Con la zona segura, los títulos de arriba empiezan en SAFE_TOP (y = 135). En el primer ángulo y en «para potenciar» (sin texto
 # abajo) la cara va 60–70 px más abajo que en la v7, para que la cabeza no tape la palabra fuerte que va detrás; en los
 # ángulos con texto abajo no se baja, porque el texto quedaría sobre la boca.
 TIMELINE = FramingTimeline([

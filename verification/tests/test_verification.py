@@ -460,7 +460,7 @@ def test_hook_process_blocks_with_exit_code_2_and_explains_on_stderr():
 
 def test_the_safe_area_avoids_every_instagram_zone_and_the_edge_air():
     x0, y0, x1, y1 = safe_area()
-    assert (x0, y0, x1, y1) == (65, 270, 853, 1500), (x0, y0, x1, y1)
+    assert (x0, y0, x1, y1) == (65, 135, 853, 1500), (x0, y0, x1, y1)   # arriba, la mitad del 14 % (Guido)
     assert intrusions((x0, y0, x1, y1)) == []
     for name, box in (("top_bar", (300, y0 - 1, 500, y0 + 50)), ("right_buttons", (x1 - 10, 1200, x1 + 1, 1300)),
                       ("bottom_caption", (300, y1 - 50, 500, y1 + 1))):
@@ -618,13 +618,13 @@ def test_a_behind_text_that_is_read_on_top_in_a_scene_without_mask_is_legible():
 
 
 def test_a_text_lifted_into_the_top_bar_to_be_read_is_not_an_instagram_warning():
-    lifted_box = (200, 150, 880, 300)
+    lifted_box = (200, 80, 880, 230)   # adentro de la barra de 135 px, sin pasar el aire de 65
     with tempfile.TemporaryDirectory() as folder:
         on_purpose = _layout_results(folder, [_element("text-1-behind-02", "text", "importa", [(_seconds(0, 2), lifted_box)],
                                                        behind_person=True, margin_tradeoff=True)])["Instagram"]
         unmarked = _layout_results(folder, [_element("text-1", "text", "importa",
                                                      [(_seconds(0, 2), lifted_box)])])["Instagram"]
-        too_high = _layout_results(folder, [_element("text-1-behind-02", "text", "importa", [(_seconds(0, 2), (200, 90, 880, 240))],
+        too_high = _layout_results(folder, [_element("text-1-behind-02", "text", "importa", [(_seconds(0, 2), (200, 40, 880, 190))],
                                                      behind_person=True, margin_tradeoff=True)])["Instagram"]
     assert on_purpose.status == OK and "a propósito" in on_purpose.detail, on_purpose
     assert unmarked.status == WARNING and "barra de arriba" in unmarked.detail, unmarked

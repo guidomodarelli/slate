@@ -24,19 +24,23 @@ Fuentes (no hay una medida oficial de Instagram para los reels comunes; Meta sol
     pantalla, recortando los costados, o poner barras (HopperHQ, https://www.hopperhq.com/blog/instagram-reel-size/ ).
     No se encontró una fuente que diga cuál pasa en un iPhone: el aire de 65 px cubre un recorte de hasta 65 px por
     costado. Pendiente medirlo con una captura del iPhone de Guido (registro de mejoras, V4).
+
+La barra de arriba NO sale de las fuentes: es elección de Guido (26/11/2026, mirando la v8, donde «NO IMPORTA» quedaba
+detrás de la cabeza): «achicá el margen capaz que un 50 %, el de arriba». Va la mitad del 14 % del Ads Guide: 135 px.
+Sigue pendiente medir en su iPhone cuánto ocupan de verdad «Reels» y la cámara (V4).
 """
 from dataclasses import dataclass
 
 FRAME_SIZE = (1080, 1920)
 EDGE_MARGIN_PX = 65                 # 6 % de 1080: el aire de los costados que pide Meta, en los cuatro bordes
-TOP_BAR_HEIGHT_PX = 270             # 14 % de 1920: la barra de «Reels» y la cámara
+TOP_BAR_HEIGHT_PX = 135             # la barra de «Reels» y la cámara: la mitad del 14 % de Meta, elección de Guido
 BOTTOM_CAPTION_HEIGHT_PX = 420      # usuario, descripción, audio y la barra de navegación
 RIGHT_BUTTONS_WIDTH_PX = 227        # me gusta, comentar, compartir, guardar, menú y audio
 RIGHT_BUTTONS_TOP_PX = 1040         # donde empieza la columna de íconos
 # Lo más que el motor puede meter un texto en la barra de arriba, a propósito, para que una palabra detrás de la cabeza
-# se lea (regla de Guido, 26/11/2026). Deja libres los 130 px de arriba, donde van «Reels» y la cámara; sin medir en su
-# iPhone (V4).
-TOP_BAR_TRADEOFF_MAX_PX = 140
+# se lea (regla de Guido, 26/11/2026): hasta el aire del borde, nunca más arriba (con la barra de 135 px, 70 px). El
+# motor sube lo justo: si con la barra nueva ya se lee, no entra en ella. Sin medir en su iPhone (V4).
+TOP_BAR_TRADEOFF_MAX_PX = TOP_BAR_HEIGHT_PX - EDGE_MARGIN_PX
 
 
 @dataclass(frozen=True)

@@ -1056,6 +1056,11 @@ def _wall_with_person(path, person_top):
                     "-c:a", "aac", "-t", "1", path], check=True, capture_output=True)
 
 
+# Con la barra de arriba de 135 px, el título detrás de la cabeza arranca en y = 135: una «persona» desde y = 160 lo
+# tapa casi entero, y subiéndolo dentro de la barra (sin pasar el aire) se lee.
+PERSON_COVERING_THE_TITLE = 160
+
+
 def _behind_title_plan(video, output):
     import render
     from scenes import TalkingScene
@@ -1075,7 +1080,7 @@ def test_a_text_behind_the_head_that_is_never_readable_goes_up_into_the_margin_o
     import render
     with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()) as printed:
         video = os.path.join(folder, "persona.mp4")
-        _wall_with_person(video, 300)
+        _wall_with_person(video, PERSON_COVERING_THE_TITLE)
         plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"))
         covered_before = safe_layout.block_box(title)
         render.render(plan)
@@ -1107,7 +1112,7 @@ def test_a_plan_with_a_scene_that_cannot_be_pickled_still_gets_its_behind_text_f
     try:
         with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
             video = os.path.join(folder, "persona.mp4")
-            _wall_with_person(video, 300)
+            _wall_with_person(video, PERSON_COVERING_THE_TITLE)
             plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"))
             plan.scenes = [LocalScene(scene.start, scene.end, scene.timeline) for scene in plan.scenes]
             assert _raises((pickle.PicklingError, TypeError, AttributeError), pickle.dumps, plan.scenes)
@@ -1259,7 +1264,7 @@ def test_frames_without_a_person_mask_count_as_uncovered_for_the_behind_text():
     from scenes import IntroWindowScene, TalkingScene
     with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
         video = os.path.join(folder, "persona.mp4")
-        _wall_with_person(video, 300)
+        _wall_with_person(video, PERSON_COVERING_THE_TITLE)
         plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"))
         timeline = plan.framing_timeline
         plan.scenes = [TalkingScene(0.0, 0.4, timeline),
