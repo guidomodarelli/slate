@@ -6,32 +6,38 @@ cambia un dibujo, se regeneran todos con
 
     python assets/export_assets.py        (con el Python del kit)
 
-Su estilo es el **pixel art**: lo nuevo (mascota, manitos, íconos, cosas de juego) se dibuja en pixel art.
+Su estilo es el **pixel art**: la mascota, la manito, los íconos y las cosas de juego van en pixel art. Lo único que
+no es pixel art es lo que imita una interfaz real y lo usa el motor (el botón «Seguir» de Instagram, los documentos
+y la flechita del mouse) y la foto de perfil, que es una foto. Lo dibujado que ya no se usaba (el robotito dibujado
+con sus disfraces, las manitos dibujadas y el cronómetro dibujado) se borró el 2026-11-26; sus disfraces de fechas
+pasaron al robotito pixel. Una prueba falla si en `assets/` queda un PNG que el motor ya no exporta.
 
 Los nombres de archivo van en inglés y en minúsculas. Adentro del motor las poses y vestuarios siguen en castellano
-(`traje`, `saluda`…): el exportador los traduce con las tablas `OUTFIT_FILE_NAMES`, `PIXEL_ROBOT_POSES`,
-`LOOK_FILE_NAMES` y `DRAWN_STYLE_FILE_NAMES` de `export_assets.py`.
+(`traje`, `saluda`…): el exportador los traduce con las tablas `OUTFIT_FILE_NAMES`, `PIXEL_ROBOT_POSES` y
+`LOOK_FILE_NAMES` de `export_assets.py`.
 
 ## Robotito (la mascota de Guido): `robot/`
 Versión elegida: **pixel art de 16 bits con sombras, de traje con corbata** (2026-11-26).
-- `robot/pixel/robot_<vestuario>_<pose>.png`: vestuarios `suit` (traje) y `teacher` (profesor: birrete y anteojos);
-  poses `idle` (parado), `wave` (saluda), `run_1` y `run_2` (los dos pasos de la corrida) y `point` (brazo arriba, para
-  el puntero). Cada píxel del dibujo mide 10 píxeles.
+- `robot/pixel/robot_<vestuario>_<pose>.png`: poses `idle` (parado), `wave` (saluda), `run_1` y `run_2` (los dos
+  pasos de la corrida) y `point` (brazo arriba, para el puntero). Cada píxel del dibujo mide 10 píxeles. Vestuarios
+  (siempre con el traje, que es su marca):
+  - `suit`: el de siempre, traje con corbata.
+  - `teacher`: profesor, con birrete y anteojos.
+  - `christmas`: Navidad, con gorro de Papá Noel (sin el mechón, que queda abajo del gorro) y bufanda verde a rayas.
+  - `valentines`: San Valentín, con ojos de corazón y corazoncitos flotando alrededor de la cabeza.
+  - `easter`: Pascua, con orejas de conejo y un huevo de Pascua celeste al lado de la mano.
 - `robot/pixel/1x/`: los mismos en tamaño original (40×48). Para agrandarlos sin que se vean borrosos, usá
   «vecino más cercano» (nearest neighbor).
-- `robot/pixel/other_versions/`: las otras opciones que se probaron (`robot_8bit`, `robot_big_head` cabezón y
-  `robot_black_yellow` negro y amarillo).
-- `robot/drawn/`: la versión dibujada anterior, con disfraces (`classic`, `christmas`, `valentines`, `easter`,
-  `teacher`) y `robot_classic_wave.png` (saludando).
+- `robot/pixel/other_versions/`: las otras opciones en pixel art que se probaron (`robot_8bit`, `robot_big_head`
+  cabezón y `robot_black_yellow` negro y amarillo).
 
 En el estilo kinético se anima con código (`styles/kinetic/overlays.py`): `RobotWave` (saluda),
-`RobotTeach` (de profe, toca palabras con un puntero) y `RobotRun` (cruza corriendo). El dibujo está en
-`pixel_robot.py` (`render_pixel_robot`).
+`RobotTeach` (de profe, toca palabras con un puntero) y `RobotRun` (cruza corriendo). Las tres aceptan
+`outfit=` con la clave del motor: `traje`, `profesor`, `navidad`, `san_valentin` o `pascuas`. El dibujo está en
+`pixel_robot.py` (`render_pixel_robot`; los vestuarios, en `PIXEL_OUTFITS`).
 
-## Manitos: `hands/`
-- `hands/hand_pixel.png`: la manito pixel que toca (la de los videos).
-- `hands/hand.png`: la versión dibujada, con los cuatro dedos.
-- `hands/hand_pointing_at_you.png`: manito dibujada que señala a quien mira.
+## Manito: `hands/`
+- `hands/hand_pixel.png`: la manito pixel que toca (la de los videos: el botón «Seguir» y la pantalla del celular).
 
 ## Juego (pixel art): `game/`
 - `game/level_up.png`, `game/plus_xp.png`, `game/star.png`, `game/xp_bar.png`: el «level up». Animado
@@ -39,11 +45,12 @@ En el estilo kinético se anima con código (`styles/kinetic/overlays.py`): `Rob
 - `game/stopwatch_pixel.png`: cronómetro pixel. Animado con `StopwatchSpin` (la aguja gira cada vez más rápido).
 
 ## Objetos e interfaz: `objects/`
+No van en pixel art porque imitan una interfaz real; los usa el motor.
 - `objects/document_doc.png`, `document_pdf.png`, `document_xls.png`, `document_ppt.png`: documentos genéricos
-  (sin la cara de nadie).
+  (sin la cara de nadie). Caen en la carpeta de `FolderScene` (`DocumentDrop`).
 - `objects/follow_button.png` y `objects/following_button.png`: el botón «Seguir» / «Siguiendo» de Instagram
   (`FollowTap` lo anima con la manito pixel).
-- `objects/stopwatch.png`: cronómetro dibujado. `objects/cursor.png`: flechita del mouse.
+- `objects/cursor.png`: flechita del mouse (la de `FolderScene`).
 
 ## Perfil de Instagram de Guido: `guido/instagram/`
 - `guido/instagram/profile.json`: usuario, nombre, bio, números y foto, tal como están en Instagram (al 2026-11-26:
