@@ -23,7 +23,6 @@ from thresholds import ANALYSIS_SAMPLE_RATE, ENERGY_WINDOW_SECONDS, SIBILANT_BAN
 
 TIMBRE_BANDS_HZ = ((63, 125), (125, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000))
 POWER_EPSILON = 1e-20
-FULL_BREATH_WEIGHT = 0.99
 QUIET_EXCESS_DB = 3.0          # en el crudo, «no sonaba nada»: ni la voz ni los agudos 3 dB sobre la habitación
 A_WEIGHT_OFFSET_DB = 2.0
 A_WEIGHT_POLES_HZ = (20.6, 107.7, 737.9, 12194.0)
@@ -42,9 +41,9 @@ def masks_from_plan(plan, analysis, first_window=0, count=None):
     last = first_window + (count if count is not None else len(plan.protected) - first_window)
     voice_excess, sibilant_excess = excess(analysis)
     quiet = (voice_excess < QUIET_EXCESS_DB) & (sibilant_excess < QUIET_EXCESS_DB)
-    pause = (~plan.protected) & (plan.breath_weight <= 0)
+    pause = plan.quiet_windows()
     near_voice = plan.protected & ~plan.kept & quiet
-    masks = (pause, near_voice, sustained_voice(analysis), plan.breath_weight >= FULL_BREATH_WEIGHT)
+    masks = (pause, near_voice, sustained_voice(analysis), plan.breath_mask)
     return Masks(*(mask[first_window:last] for mask in masks))
 
 

@@ -73,7 +73,7 @@ def _mean_power(mono, sample_rate, mask_times):
 
 def room_spectrum(mono, sample_rate, plan):
     """El ruido de la habitación: las pausas sin respiraciones (ni sus fundidos). None si casi no hay pausas."""
-    quiet = (~plan.protected) & (plan.breath_weight <= 0) & (plan.broadband_db == plan.broadband_db.min(initial=0))
+    quiet = plan.quiet_windows() & (plan.broadband_db == plan.broadband_db.min(initial=0))
     times = (np.flatnonzero(quiet) + 0.5) * ENERGY_WINDOW_SECONDS
     spectrum, frames = _mean_power(mono, sample_rate, times[::2])
     return spectrum if frames >= MIN_ROOM_FRAMES else None

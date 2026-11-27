@@ -39,18 +39,25 @@ class Breath:
 
 @dataclass(frozen=True)
 class PausePlan:
-    """Por ventana de 10 ms: lo que no se toca (kept, y protected con el margen), cuánto baja todo (dB, ≤ 0) y cuánto
-    de cada respiración se baja (0 a 1)."""
+    """Por ventana de 10 ms: lo que no se toca (kept, y protected con el margen), cuánto baja todo (dB, ≤ 0), cuánto
+    de cada respiración se baja (0 a 1) y dónde hay respiraciones (breath_mask, se bajen o no)."""
     kept: np.ndarray
     protected: np.ndarray
     broadband_db: np.ndarray
     breath_weight: np.ndarray
     breaths: list
     background_db: float
+    breath_mask: np.ndarray
 
     @property
     def changes_anything(self):
         return bool(self.breaths) or self.background_db > 0
+
+    def quiet_windows(self):
+        """Las pausas sin voz ni respiraciones (con su fundido), aunque las respiraciones no se bajen: ahí se aprende el
+        ruido de la habitación y se mide el fondo."""
+        fade = max(1, int(round(PAUSE_FADE_SECONDS / ENERGY_WINDOW_SECONDS)))
+        return (~self.protected) & ~_dilate(self.breath_mask, fade)
 
 
 def _window(seconds):
@@ -157,17 +164,22 @@ def plan_pauses(analysis, words, background_db=0.0, lower_breaths=True, guard_se
         keep[max(0, first):min(count, last)] = True
     protected = _dilate(keep, int(round(guard_seconds / ENERGY_WINDOW_SECONDS)))
     weight = np.zeros(count)
+    breath_mask = np.zeros(count, bool)
     breaths = []
-    for first, last in breath_runs if lower_breaths else []:
+    for first, last in breath_runs:
         free = np.flatnonzero(~protected[first:last])
         if not free.size:
             continue
         first, last = first + int(free[0]), first + int(free[-1]) + 1
+        breath_mask[first:last] = True
+        if not lower_breaths:
+            continue
         weight[first:last] = 1.0
         level = float(10 * np.log10(np.mean(10 ** (sibilant_excess[first:last] / 10))))
         breaths.append(Breath(first * ENERGY_WINDOW_SECONDS, last * ENERGY_WINDOW_SECONDS, level))
     broadband = np.where(protected, 0.0, -float(background_db))
-    return PausePlan(keep, protected, ramp(broadband, protected), ramp(weight, protected), breaths, float(background_db))
+    return PausePlan(keep, protected, ramp(broadband, protected), ramp(weight, protected), breaths, float(background_db),
+                     breath_mask)
 
 
 def breaths_inside(plan, segments):

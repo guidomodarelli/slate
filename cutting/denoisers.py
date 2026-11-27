@@ -78,7 +78,7 @@ def check_arnndn_model(path=None):
 
 def longest_quiet_pause(plan):
     """(inicio, fin) en segundos de la pausa más larga sin voz ni respiraciones, o None si ninguna llega al mínimo."""
-    quiet = (~plan.protected) & (plan.breath_weight <= 0)
+    quiet = plan.quiet_windows()
     edges = np.flatnonzero(np.diff(np.concatenate([[0], quiet.astype(np.int8), [0]])))
     runs = sorted(zip(edges[::2], edges[1::2]), key=lambda run: run[1] - run[0], reverse=True)
     if not runs or (runs[0][1] - runs[0][0]) * ENERGY_WINDOW_SECONDS < MIN_NOISE_SAMPLE_SECONDS:
