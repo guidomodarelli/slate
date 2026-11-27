@@ -16,6 +16,7 @@ La decisión se guarda en la caché en disco: los cuadros sueltos no la recalcul
 """
 import hashlib
 import importlib.util
+import math
 import os
 import pickle
 import sys
@@ -58,7 +59,12 @@ READABLE_VISIBLE_FRACTION = THRESHOLDS.READABLE_VISIBLE_FRACTION
 MIN_READABLE_SECONDS = THRESHOLDS.MIN_READABLE_SECONDS
 TOP_BAR_TRADEOFF_MAX_PX = ZONES.TOP_BAR_TRADEOFF_MAX_PX
 HIGHEST_TOP = SAFE_TOP - TOP_BAR_TRADEOFF_MAX_PX
-MIN_READABLE_SAMPLES = max(1, round(MIN_READABLE_SECONDS * FRAMES_PER_SECOND / SAMPLE_EVERY_FRAMES))
+# La misma cuenta que el chequeo «Legible» del verificador: hacen falta MIN_READABLE_FRAMES cuadros seguidos (13 a 25
+# cps). Midiendo un cuadro de cada SAMPLE_EVERY_FRAMES, k muestras seguidas cubren (k − 1) × SAMPLE_EVERY_FRAMES + 1
+# cuadros, así que se piden las suficientes para cubrirlos (7): con redondeo hacia abajo (6) una palabra legible solo en
+# los cuadros 0–11 pasaba acá y el verificador la marcaba.
+MIN_READABLE_FRAMES = max(1, math.ceil(MIN_READABLE_SECONDS * FRAMES_PER_SECOND - 1e-9))
+MIN_READABLE_SAMPLES = math.ceil((MIN_READABLE_FRAMES - 1) / SAMPLE_EVERY_FRAMES) + 1
 
 
 def visible_fraction(word_alpha, mask_array):

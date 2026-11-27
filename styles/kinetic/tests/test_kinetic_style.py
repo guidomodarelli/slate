@@ -6,6 +6,7 @@ Si pytest está instalado, también las encuentra:     python -m pytest styles/k
 import contextlib
 import io
 import json
+import math
 import os
 import subprocess
 import sys
@@ -963,6 +964,23 @@ def test_visible_fraction_counts_the_ink_the_person_does_not_cover_and_what_a_li
     assert legibility.visible_fraction(np.zeros((4, 4), np.uint8), mask[:4, :4]) is None
     hidden_then_seen = [{0: ink}] * 10 + [{0: legibility.WordInk(alpha, np.zeros_like(mask))}] * 10
     assert legibility.readable_share(hidden_then_seen) == 0.5 and legibility.readable_share(hidden_then_seen, 60) == 1.0
+
+
+def test_the_engine_asks_for_the_same_readable_run_as_the_verifier():
+    """A 25 cps y midiendo cuadro por medio, una palabra legible solo en los cuadros 0–11 (12 cuadros) no alcanza: el
+    verificador pide 13 seguidos. Con la cuenta redondeada hacia abajo, el motor la daba por legible."""
+    alpha = np.zeros((40, 40), np.uint8)
+    alpha[10:30, 10:30] = 255
+    seen = legibility.WordInk(alpha, np.zeros((40, 40), np.uint8))
+    hidden = legibility.WordInk(alpha, np.full((40, 40), 255, np.uint8))
+    frames_per_sample = legibility.SAMPLE_EVERY_FRAMES
+
+    def readable_frames(count):   # muestras en los cuadros 0, 2, 4…: legibles mientras el cuadro < count
+        return [{0: seen if frame < count else hidden} for frame in range(0, 40, frames_per_sample)]
+    verifier_frames = math.ceil(legibility.MIN_READABLE_SECONDS * FRAMES_PER_SECOND - 1e-9)
+    assert legibility.MIN_READABLE_FRAMES == verifier_frames == 13
+    assert not legibility.is_readable(readable_frames(12)), "cuadros 0–11: el verificador la marca"
+    assert legibility.is_readable(readable_frames(13)), "cuadros 0–12: alcanza"
 
 
 def _wall_with_person(path, person_top):
