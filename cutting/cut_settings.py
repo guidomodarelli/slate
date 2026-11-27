@@ -87,6 +87,7 @@ AFWTDN_SIGMA = 0.01
 # contra el original y se corrige, si no los fundidos de las pausas caerían corridos y el audio se adelantaría al video
 MAX_DENOISER_DELAY_SECONDS = 0.05
 DELAY_PROBE_SECONDS = 1.0
+MIN_DELAY_PROBE_SECONDS = 0.05      # con menos audio que esto no se mide el desfase (se toma 0)
 # RNNoise (arnndn): el modelo no tiene licencia declarada, así que no va al repo. Vive en el home, lo instala
 # cutting/install_models.py (una vez por compu) y se comprueba su sha256 antes de usarlo. Fuente fija: el commit
 # 0fda24c de github.com/richardpl/arnndn-models (std.rnnn, blob 2c940d1, 302 903 bytes).
