@@ -951,6 +951,29 @@ def test_a_card_label_that_is_entirely_off_the_frame_is_not_registered():
     assert not outside, outside[:3]
 
 
+def test_the_text_inside_a_card_counts_only_up_to_the_edge_of_the_card():
+    """Codex (PR #9): el texto de adentro de una tarjeta se juntaba con la caja entera del sprite antes de que
+    paste_rgba lo recortara a la tarjeta: se anotaba texto que nunca se pintó (encimados o avisos de Instagram falsos).
+    Ahora cuenta hasta el borde de la tarjeta, y lo que queda entero afuera no se anota."""
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext, MapCard, draw_video_card
+    size, center = (400, 500), (540, 900)
+    outside = WordBlock(build_stack([[WordSpec("afuera", 0.0)]], size=80), anchor=(size[0] + 60, 200), end=5.0)
+    half_out = WordBlock(build_stack([[WordSpec("mitad", 0.0)]], size=80), anchor=(size[0] - 100, 320), end=5.0)
+    card = MapCard(center, size, 0.0, 0.0, Framing(1.0, 540, 960), inner_blocks=[outside, half_out])
+    display = Image.new("RGB", CANVAS_SIZE, (90, 90, 90))
+    context = FrameContext(2.0, display, None, FACE_SOURCE_POINT)
+    canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 255))
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        recorder.begin_frame(0)
+        draw_video_card(canvas, card, 1.0, context, *center, layout_id="card")
+        elements = {element["id"]: element for element in recorder.as_dict(1)["elements"]}
+    card_right = center[0] + size[0] // 2
+    assert "card-text-01" not in elements, "queda entero afuera de la tarjeta: no se pinta ni se anota"
+    box = elements["card-text-02"]["boxes"][0][1:]
+    assert box[0] < card_right and box[2] == card_right, box
+
+
 def _changed_box(first, second):
     rows, columns = np.nonzero(np.abs(first.astype(np.int16) - second.astype(np.int16)).max(axis=2) > 40)
     return columns.min(), rows.min(), columns.max() + 1, rows.max() + 1
