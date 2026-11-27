@@ -8,9 +8,10 @@
 import json
 from dataclasses import dataclass
 
-from cut_settings import TIME_DECIMALS
+import cutting_paths  # noqa: F401
+from cut_settings import TIME_DECIMALS  # noqa: E402
+from reel_contracts import WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX  # noqa: E402
 
-WORD_KEY, START_KEY, END_KEY, CONFIDENCE_KEY = "word", "start", "end", "conf"
 PREVIEW_CHARACTERS = 80
 EDGE_EPSILON_SECONDS = 1e-6
 
@@ -40,16 +41,16 @@ def load_precise_words(path):
     words = []
     for index, item in enumerate(items):
         try:
-            text, start, end = str(item[WORD_KEY]), float(item[START_KEY]), float(item[END_KEY])
+            text, start, end = str(item[WORD_TEXT_KEY]), float(item[WORD_START_KEY]), float(item[WORD_END_KEY])
         except (KeyError, TypeError, ValueError) as error:
-            raise TranscriptionError(f"la palabra {index} de «{path}» no tiene «word», «start» y «end» "
-                                     f"({str(item)[:PREVIEW_CHARACTERS]})") from error
-        if CONFIDENCE_KEY not in item:
+            raise TranscriptionError(f"la palabra {index} de «{path}» no tiene «{WORD_TEXT_KEY}», «{WORD_START_KEY}» y "
+                                     f"«{WORD_END_KEY}» ({str(item)[:PREVIEW_CHARACTERS]})") from error
+        if WORD_CONFIDENCE_KEY not in item:
             raise TranscriptionError(
-                f"«{path}» no es la transcripción precisa (sus palabras no traen «{CONFIDENCE_KEY}»): la del kit inventa "
-                "el fin de cada palabra y un corte con aire igual se la puede comer. Transcribí el crudo con "
-                "transcription/transcribe.py y pasá ese .words.json")
-        words.append(Word(text, start, end, float(item[CONFIDENCE_KEY])))
+                f"«{path}» no es la transcripción precisa (sus palabras no traen «{WORD_CONFIDENCE_KEY}»): la del kit "
+                "inventa el fin de cada palabra y un corte con aire igual se la puede comer. Transcribí el crudo con "
+                f"transcription/transcribe.py y pasá ese {WORDS_SUFFIX}")
+        words.append(Word(text, start, end, float(item[WORD_CONFIDENCE_KEY])))
     return words
 
 
@@ -79,8 +80,8 @@ def remap_words(words, segments):
 
 def to_json_items(words):
     """Misma forma que el .words.json de la transcripción precisa: {word, start, end, conf}."""
-    return [{WORD_KEY: word.text, START_KEY: round(word.start, TIME_DECIMALS), END_KEY: round(word.end, TIME_DECIMALS),
-             CONFIDENCE_KEY: word.confidence} for word in words]
+    return [{WORD_TEXT_KEY: word.text, WORD_START_KEY: round(word.start, TIME_DECIMALS),
+             WORD_END_KEY: round(word.end, TIME_DECIMALS), WORD_CONFIDENCE_KEY: word.confidence} for word in words]
 
 
 def plain_text(words):

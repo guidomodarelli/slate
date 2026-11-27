@@ -1,7 +1,8 @@
 """Dónde dibuja el motor cada texto y cada gráfico, cuadro por cuadro: el layout del reel (<reel>.layout.json).
 
 El verificador lo usa para controlar que nada se salga del cuadro, caiga en las zonas de Instagram, se encime con
-otro texto o tape la cara. Contrato (el mismo que lee verification/):
+otro texto o tape la cara. Contrato (el mismo que lee verification/; el sufijo, el esquema, los tipos y los grosores
+están en verification/reel_contracts.py):
     {"schema": "slate.reel_layout/1", "size": [1080, 1920], "fps": 25, "frame_count": N,
      "elements": [{"id": "text-0001", "kind": "text", "label": "PROFESIÓN", "boxes": [[cuadro, x0, y0, x1, y1], …]}, …]}
 kind es text, graphic o face. Cada caja es la de tinta (los píxeles que de verdad se pintan, con alfa ≥ 50 %), en
@@ -27,9 +28,11 @@ from contextlib import contextmanager
 
 import numpy as np
 
-LAYOUT_SCHEMA = "slate.reel_layout/1"
-LAYOUT_SUFFIX = ".layout.json"
-KIND_TEXT, KIND_GRAPHIC, KIND_FACE = "text", "graphic", "face"
+import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato del layout)
+# Los tipos de elemento se re-exportan: render.py, scenes.py y overlays.py los toman de acá (KIND_FACE no se usa acá)
+from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_SCHEMA, LAYOUT_SUFFIX,  # noqa: F401
+                            companion_path)
+
 INK_ALPHA_THRESHOLD = 128
 _INK_TABLE = [0] * INK_ALPHA_THRESHOLD + [255] * (256 - INK_ALPHA_THRESHOLD)
 OCCLUDER_LEVEL = 128          # la máscara de la persona tapa donde vale 50 % o más
@@ -268,7 +271,7 @@ class LayoutRecorder:
 
     def write(self, reel_path, frame_count):
         """Escribe <reel>.layout.json al lado del reel (a un temporal y después lo renombra)."""
-        path = os.path.splitext(reel_path)[0] + LAYOUT_SUFFIX
+        path = companion_path(reel_path, LAYOUT_SUFFIX)
         temporary = path + TEMPORARY_SUFFIX
         with open(temporary, "w", encoding="utf-8") as layout_file:
             json.dump(self.as_dict(frame_count), layout_file, ensure_ascii=False, separators=(",", ":"))

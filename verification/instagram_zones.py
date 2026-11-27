@@ -35,7 +35,9 @@ Además, aire a los costados: 130 px, porque el iPhone recorta ~98 px por costad
 """
 from dataclasses import dataclass
 
-FRAME_SIZE = (1080, 1920)
+from reel_contracts import LAYOUT_WEIGHTS, WEIGHT_BOLD, WEIGHT_HEAVY
+from reel_contracts import REEL_SIZE as FRAME_SIZE   # las zonas se miden en un reel de este tamaño
+
 # ── Los números de las zonas (1080×1920), medidos en las capturas de Guido del 26/11/2026 ──
 SIDE_MARGIN_PX = 130                # aire a los costados: ~98 px de recorte del iPhone y ~32 de aire
 VERTICAL_MARGIN_PX = 65             # aire arriba y abajo (6 % de Meta): mandan las zonas, que son más grandes
@@ -56,9 +58,8 @@ CAUTION_WHITE_MIN_HEIGHT_PX = 2 * INSTAGRAM_UI_TEXT_HEIGHT_PX
 # el plan de ejemplo, las palabras de color miden de 83 a 154 px de tinta.
 CAUTION_ACCENT_MIN_HEIGHT_PX = INSTAGRAM_UI_TEXT_HEIGHT_PX * 3 // 2
 
-# El grosor de un texto, como lo dice el layout del motor («weight»: el de su tipografía)
-WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR = "heavy", "bold", "regular"
-WEIGHTS = (WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR)
+# El grosor de un texto, como lo dice el layout del motor («weight»: el de su tipografía, en reel_contracts.py)
+WEIGHTS = LAYOUT_WEIGHTS
 THICK_WEIGHTS = (WEIGHT_HEAVY, WEIGHT_BOLD)
 
 

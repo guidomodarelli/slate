@@ -17,26 +17,23 @@ Los umbrales salen de verification/thresholds.py: los mismos que usa el chequeo 
 La decisión se guarda en la caché en disco: los cuadros sueltos no la recalculan.
 """
 import hashlib
-import importlib.util
 import math
-import os
 import pickle
-import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image
 
+import kinetic_paths  # noqa: F401  (suma verification/: los umbrales de «Legible» son los del verificador)
 from constants import CANVAS_HEIGHT, CANVAS_SIZE, FRAMES_PER_SECOND
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from layout_record import INK_ALPHA_THRESHOLD, ink_box
 from safe_layout import CAUTION_BOTTOM, CAUTION_TOP, SAFE_TOP, ZONES, block_box, resting_time
 from scenes import FrameContext
 from text_layers import ALL_LAYERS, BEHIND_LAYER, WordBlock, is_accent
+from thresholds import MIN_READABLE_SECONDS, READABLE_VISIBLE_FRACTION
 
-THRESHOLDS_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "verification", "thresholds.py"))
-THRESHOLDS_MODULE_NAME = "slate_verification_thresholds"
 SAMPLE_EVERY_FRAMES = 2
 LIFT_STEP_PX = 10
 MASK_PERSON_LEVEL = 128
@@ -49,19 +46,6 @@ UNPICKLABLE_ERRORS = (pickle.PicklingError, TypeError, AttributeError)
 FIXED_READABLE_SHARE = 0.9
 
 
-def _load_thresholds():
-    """Los umbrales del verificador, cargados por ruta (el motor no tiene verification/ en su sys.path)."""
-    if THRESHOLDS_MODULE_NAME not in sys.modules:
-        spec = importlib.util.spec_from_file_location(THRESHOLDS_MODULE_NAME, THRESHOLDS_PATH)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        sys.modules[THRESHOLDS_MODULE_NAME] = module
-    return sys.modules[THRESHOLDS_MODULE_NAME]
-
-
-THRESHOLDS = _load_thresholds()
-READABLE_VISIBLE_FRACTION = THRESHOLDS.READABLE_VISIBLE_FRACTION
-MIN_READABLE_SECONDS = THRESHOLDS.MIN_READABLE_SECONDS
 HIGHEST_TOP = CAUTION_TOP   # lo más alto adonde sube algo de detrás: nunca la barra que Instagram tapa siempre
 # La misma cuenta que el chequeo «Legible» del verificador: hacen falta MIN_READABLE_FRAMES cuadros seguidos (13 a 25
 # cps). Midiendo un cuadro de cada SAMPLE_EVERY_FRAMES, k muestras seguidas cubren (k − 1) × SAMPLE_EVERY_FRAMES + 1

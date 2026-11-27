@@ -1,7 +1,13 @@
-"""Constantes del estilo kinético (inspirado en la referencia de zache.fs): lienzo, paleta, tipografías y tiempos."""
+"""Constantes del estilo kinético (inspirado en la referencia de zache.fs): lienzo, paleta, tipografías y tiempos.
 
-CANVAS_WIDTH = 1080
-CANVAS_HEIGHT = 1920
+El lienzo, el volumen y los grosores de letra son contratos con el verificador: salen de verification/reel_contracts.py.
+"""
+import kinetic_paths  # noqa: F401  (suma verification/, donde están los contratos con el verificador)
+from reel_contracts import LOUDNORM_FILTER, REEL_HEIGHT, REEL_WIDTH, WEIGHT_BOLD, WEIGHT_HEAVY, WEIGHT_REGULAR
+
+# El lienzo es el formato del reel
+CANVAS_WIDTH = REEL_WIDTH
+CANVAS_HEIGHT = REEL_HEIGHT
 CANVAS_SIZE = (CANVAS_WIDTH, CANVAS_HEIGHT)
 FRAMES_PER_SECOND = 25
 ANALYSIS_SIZE = (540, 960)
@@ -61,9 +67,8 @@ FONT_UI_SEMIBOLD = "ui_semibold"
 # Emojis a color (para textos reales que los usan, como la bio de Instagram).
 FONT_EMOJI = "emoji"
 
-# El grosor de cada tipografía, como lo dice el layout («weight», el mismo nombre que usa el verificador en
-# verification/instagram_zones.py): sirve para saber si un texto se distingue de la interfaz de Instagram.
-WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR = "heavy", "bold", "regular"
+# El grosor de cada tipografía, como lo dice el layout («weight»: los nombres de reel_contracts.py, que lee el
+# verificador): sirve para saber si un texto se distingue de la interfaz de Instagram.
 FONT_WEIGHTS = {FONT_HEAVY: WEIGHT_HEAVY, FONT_GROTESK: WEIGHT_BOLD, FONT_SERIF: WEIGHT_REGULAR}
 # Un color es de acento (amarillo, rojo…, no blanco, gris ni negro) si su canal más alto le saca al más bajo al menos
 # esto: el amarillo (255, 208, 0) saca 255 y el rojo (206, 22, 30), 184; el blanco y los grises, 0.
@@ -119,7 +124,7 @@ HAIR_ABOVE_EYES_SOURCE_PX = 375
 # Video de salida (el grano fuerte hace que el archivo pese muchísimo: 5 → 314 MB en 37 s)
 VIDEO_CRF = 20
 GRAIN_STRENGTH = 2
-LOUDNESS_FILTER = "loudnorm=I=-14:TP=-1.5:LRA=11"
+LOUDNESS_FILTER = LOUDNORM_FILTER   # deja el reel en el volumen que pide el verificador (TARGET_LOUDNESS_LUFS)
 COLOR_GRADE_FILTER = ("eq=contrast=1.10:brightness=-0.03:saturation=0.86,"
                       "curves=all='0/0 0.25/0.19 0.5/0.45 0.75/0.74 1/0.94',"
                       "colorbalance=rs=0.03:bs=-0.03:rh=0.02:bh=-0.02,vignette=PI/4.6")

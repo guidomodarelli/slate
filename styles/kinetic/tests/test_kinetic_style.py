@@ -44,8 +44,10 @@ from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, P
 from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError, read_frame_at  # noqa: E402
 import disk_cache  # noqa: E402
 import fonts  # noqa: E402
+import kinetic_paths  # noqa: E402,F401  (verification/: los contratos con el verificador)
 import legibility  # noqa: E402
 import safe_layout  # noqa: E402
+from reel_contracts import CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -899,6 +901,65 @@ def test_each_word_in_the_layout_says_if_it_is_colored_and_how_heavy_its_letter_
     assert not is_accent(WHITE) and not is_accent((128, 128, 128)) and not is_accent((0, 0, 0)) and is_accent(YELLOW)
 
 
+def test_the_layout_the_engine_writes_is_found_and_read_by_the_verifier():
+    """M8: el layout es un contrato con el verificador (verification/reel_contracts.py: sufijo, esquema, tipos de
+    elemento y grosores). El que el motor deja al lado del reel lo encuentra y lo lee el verificador, con cada tipo de
+    elemento y el grosor de cada palabra."""
+    import render
+    from constants import RED
+    from layout_checks import check_layout, layout_path_for, load_layout
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext, TalkingScene
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    title = WordBlock(build_title([TitleLine("serif", [WordSpec("vos", 0.0)]), TitleLine("heavy", [WordSpec("NO", 0.0, RED)])],
+                                  max_width=700), anchor=(540, 600), end=2.0)
+    stack = WordBlock(build_stack([[WordSpec("hola", 0.0)]], size=120), anchor=(200, 1200), end=2.0)
+    stopwatch = StopwatchSpin(0.5, 1.5, center=(700, 900), pixel_size=6)
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                           scenes=[TalkingScene(0.0, 2.0, timeline)], text_blocks=[title, stack, stopwatch],
+                           defocus_intro=False)
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    with tempfile.TemporaryDirectory() as folder:
+        reel = os.path.join(folder, "reel_v1.mp4")
+        with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+            recorder.begin_frame(0)
+            render._compose(plan, FrameContext(1.0, display, analysis, FACE_SOURCE_POINT), recorder)
+            written = recorder.write(reel, 1)
+        layout = load_layout(layout_path_for(reel))
+        results = check_layout(reel, reel_size=CANVAS_SIZE)
+    assert written == layout_path_for(reel), "el motor lo deja donde lo busca el verificador"
+    assert (layout.size, layout.fps, layout.frame_count) == (CANVAS_SIZE, FRAMES_PER_SECOND, 1)
+    assert {element.kind for element in layout.elements} == {"text", "graphic", "face"}
+    weights = {element.label: element.weight for element in layout.elements if element.kind == "text"}
+    assert weights == {"vos": "regular", "NO": "heavy", "hola": "bold"}, weights
+    unreadable = [(result.name, result.detail) for result in results if result.name == "Layout"]
+    assert not unreadable, f"el verificador no pudo usar el layout del motor: {unreadable}"
+
+
+# Un tono de varios segundos (el volumen integrado se mide en bloques de 0,4 s) bajado muy por debajo de -14 LUFS
+LOUDNESS_PROBE_SECONDS = 6
+QUIET_GAIN_DB = -30
+
+
+def test_the_engine_loudness_filter_leaves_the_audio_where_the_verifier_wants_it():
+    """M8: el volumen es un contrato con el verificador. El filtro con el que el motor normaliza el reel (y el A/B del
+    corte) sale del objetivo de verification/reel_contracts.py: un audio muy bajo queda en el volumen que acepta el
+    chequeo «Volumen»."""
+    from checks import OK, check_loudness, measure_loudness
+    from constants import LOUDNESS_FILTER
+    with tempfile.TemporaryDirectory() as folder:
+        quiet = os.path.join(folder, "bajo.wav")
+        normalized = os.path.join(folder, "normalizado.wav")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=frequency=300:duration={LOUDNESS_PROBE_SECONDS}",
+                        "-af", f"volume={QUIET_GAIN_DB}dB", quiet], check=True)
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-i", quiet, "-af", LOUDNESS_FILTER, "-ar", "48000", normalized],
+                       check=True)
+        before, after = measure_loudness(quiet), measure_loudness(normalized)
+    assert check_loudness(before).status != OK, f"el audio de prueba ya estaba en volumen ({before:.1f} LUFS)"
+    assert check_loudness(after).status == OK, f"quedó en {after:.1f} LUFS"
+
+
 def test_drawing_in_several_processes_gives_the_same_reel_and_layout_as_in_one():
     """M3: el render reparte los cuadros entre procesos; el video y el layout tienen que salir iguales que en uno solo."""
     import render
@@ -1566,19 +1627,19 @@ def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even
         os.makedirs(project)
         cut_video = os.path.join(project, "x_cut.mp4")
         output = os.path.join(project, "reel_v1.mp4")
-        with open(os.path.join(project, "x_cut" + render.LEGACY_CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as legacy:
+        with open(os.path.join(project, "x_cut" + LEGACY_CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as legacy:
             json.dump({"fuente": "..\\..\\2 Crudos\\crudo.mp4" if os.sep == "\\" else "../../2 Crudos/crudo.mp4",
                        "transcripcion_fuente": "crudo.words.json", "segmentos": [[0.0, 1.0]]}, legacy)
         render._copy_cuts_manifest(cut_video, output)
-        with open(os.path.join(project, "reel_v1" + render.CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
+        with open(os.path.join(project, "reel_v1" + CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
             manifest = json.load(copied)
         assert manifest["fuente"] == "../../2 Crudos/crudo.mp4", manifest["fuente"]
-        assert not os.path.exists(os.path.join(project, "reel_v1" + render.LEGACY_CUTS_MANIFEST_SUFFIX))
-        with open(os.path.join(project, "x_cut" + render.CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as current:
+        assert not os.path.exists(os.path.join(project, "reel_v1" + LEGACY_CUTS_MANIFEST_SUFFIX))
+        with open(os.path.join(project, "x_cut" + CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as current:
             json.dump({"fuente": "../../2 Crudos/crudo.mp4", "transcripcion_fuente": "crudo.words.json",
                        "segmentos": [[0.0, 2.0]]}, current)
         render._copy_cuts_manifest(cut_video, output)
-        with open(os.path.join(project, "reel_v1" + render.CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
+        with open(os.path.join(project, "reel_v1" + CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
             assert json.load(copied)["segmentos"] == [[0.0, 2.0]], "si están las dos listas, gana la del nombre nuevo"
 
 

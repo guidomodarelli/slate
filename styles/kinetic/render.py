@@ -13,12 +13,14 @@ from dataclasses import dataclass, field
 import numpy as np
 from PIL import Image
 
+import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato de la lista de cortes)
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, FRAMES_PER_SECOND,
                        GRAIN_STRENGTH, LOUDNESS_FILTER, TRACKING_SIZE, VIDEO_CRF)
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from effects import defocus
 from layout_record import KIND_FACE, LayoutRecorder, element_identity
 from legibility import keep_readable
+from reel_contracts import CUTS_MANIFEST_SUFFIX, companion_path, find_cuts_manifest, rebase_cuts_manifest
 from scenes import FrameContext
 from segmentation import wall_foreground_share
 from sound import build_soundtrack
@@ -37,10 +39,6 @@ MAIN_MODULE_MARK = b"__main__"
 STILL_READ_WORKERS = max(2, min(8, os.cpu_count() or 2))
 # Los cuadros sueltos son para mirar: compresión baja, que escribe rápido y no pierde nada (PNG siempre es sin pérdida)
 STILL_PNG_COMPRESSION = 1
-CUTS_MANIFEST_SUFFIX = ".cuts.json"
-# Nombre anterior de la lista de cortes (hasta el 26/11/2026): se sigue leyendo para no romper los proyectos viejos
-LEGACY_CUTS_MANIFEST_SUFFIX = ".cortes.json"
-CUTS_MANIFEST_PATH_KEYS = ("fuente", "transcripcion_fuente")
 FACE_ELEMENT_ID = "face"
 FACE_LABEL = "cara"
 BEHIND_ID_SUFFIX = "-behind"
@@ -186,22 +184,17 @@ def _copy_cuts_manifest(video_path, output_path):
     """Si el video de entrada trae su lista de cortes (<video>.cuts.json, o <video>.cortes.json en proyectos
     anteriores), la deja junto al reel como <reel>.cuts.json: el verificador la usa para revisar que ningún corte se
     coma el final de una palabra. Las rutas se escriben con «/», que sirve en Windows, Mac y Linux."""
-    base = os.path.splitext(video_path)[0]
-    source = next((base + suffix for suffix in (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX)
-                   if os.path.exists(base + suffix)), None)
+    source = find_cuts_manifest(video_path)
     if source is None:
-        print(f"  · aviso: no hay «{os.path.basename(base + CUTS_MANIFEST_SUFFIX)}»; el verificador no va a poder revisar "
-              "los cortes", flush=True)
+        print(f"  · aviso: no hay «{os.path.basename(companion_path(video_path, CUTS_MANIFEST_SUFFIX))}»; el verificador "
+              "no va a poder revisar los cortes", flush=True)
         return
     with open(source, encoding="utf-8") as manifest_file:
         manifest = json.load(manifest_file)
-    target = os.path.splitext(output_path)[0] + CUTS_MANIFEST_SUFFIX
-    source_folder = os.path.dirname(os.path.abspath(source))
-    target_folder = os.path.dirname(os.path.abspath(target))
-    for key in CUTS_MANIFEST_PATH_KEYS:
-        if key in manifest:
-            absolute = os.path.normpath(os.path.join(source_folder, manifest[key]))
-            manifest[key] = os.path.relpath(absolute, target_folder).replace(os.sep, "/")
+    target = companion_path(output_path, CUTS_MANIFEST_SUFFIX)
+    # Con la misma reescritura que el corte: si el reel queda en otra unidad de Windows, va la ruta entera
+    manifest = rebase_cuts_manifest(manifest, os.path.dirname(os.path.abspath(source)),
+                                    os.path.dirname(os.path.abspath(target)))
     with open(target, "w", encoding="utf-8") as manifest_file:
         json.dump(manifest, manifest_file, ensure_ascii=False, indent=1)
 

@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from instagram_zones import caution_zones, safe_area, zones
 from layout_checks import visibility_runs
+from reel_contracts import KIND_TEXT
 from thresholds import (CONTACT_SHEET_COLUMNS, CONTACT_SHEET_MAX_TILES, CONTACT_SHEET_ROWS, CONTACT_SHEET_SUFFIX,
                       CONTACT_SHEET_TILE, FFMPEG, REVIEW_FOLDER)
 
@@ -36,7 +37,6 @@ LABEL_PADDING_PX = 3
 SHEET_BACKGROUND = (20, 20, 20)
 JPEG_QUALITY = 88
 MIN_STATE_FRAMES = 2
-TEXT_KIND = "text"
 PAGE_SUFFIX_TEMPLATE = "_frames_{page}.jpg"
 
 
@@ -146,7 +146,7 @@ def make_contact_sheet(reel_path, fps, frame_count, frame_size, layout=None, wor
     boxes_by_frame = {}
     if layout is not None:
         for element in layout.elements:
-            if element.kind == TEXT_KIND:
+            if element.kind == KIND_TEXT:
                 for frame, box in element.boxes.items():
                     boxes_by_frame.setdefault(frame, []).append(box)
     font = _font()

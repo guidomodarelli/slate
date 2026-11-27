@@ -1,19 +1,25 @@
 """Umbrales del verificador de reels. Cambiarlos acá, no en el código de los chequeos."""
 import os
 
+# Los contratos con el corte y el motor (tamaño del reel, volumen objetivo, nombres y claves de la lista de cortes, la
+# transcripción y el layout) viven en reel_contracts.py. Se re-exportan con los nombres de siempre para quien todavía
+# los importa de acá (transcription/transcriber.py toma WORDS_SUFFIX).
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LAYOUT_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: F401
+                            MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
+                            MANIFEST_UNVERIFIABLE_KEY, TARGET_LOUDNESS_LUFS, WORDS_SUFFIX)
+from reel_contracts import REEL_SIZE as EXPECTED_SIZE  # noqa: F401
+
 KIT_FOLDER = os.path.expanduser("~/editar-con-ia")
 KIT_BIN = os.path.join(KIT_FOLDER, "bin")
 FFMPEG = os.path.join(KIT_BIN, "ffmpeg.exe" if os.name == "nt" else "ffmpeg")
 FFPROBE = os.path.join(KIT_BIN, "ffprobe.exe" if os.name == "nt" else "ffprobe")
 
-# Formato
-EXPECTED_SIZE = (1080, 1920)
+# Formato (el tamaño del reel, EXPECTED_SIZE, es REEL_SIZE de reel_contracts.py)
 MIN_DURATION_SECONDS = 1.0
 WARN_FILE_MEGABYTES = 100
 MAX_FILE_MEGABYTES = 200
 
-# Volumen (LUFS integrados): -14 es el estándar de los reels
-TARGET_LOUDNESS_LUFS = -14.0
+# Volumen: cuánto se puede alejar el reel del objetivo (TARGET_LOUDNESS_LUFS, de reel_contracts.py)
 LOUDNESS_TOLERANCE_LU = 2.5
 
 # Análisis de la voz
@@ -80,25 +86,13 @@ CONTACT_SHEET_MAX_TILES = 96
 REVIEW_FOLDER = "review"
 CONTACT_SHEET_SUFFIX = "_frames.jpg"
 
-# Lista de cortes (<reel>.cuts.json): la escribe quien corta el crudo y la lee el chequeo de cortes
-CUTS_MANIFEST_SUFFIX = ".cuts.json"
-# Nombre anterior de la lista (hasta el 26/11/2026): se sigue leyendo para no romper los proyectos viejos
-LEGACY_CUTS_MANIFEST_SUFFIX = ".cortes.json"
-MANIFEST_SOURCE_KEY = "fuente"
-MANIFEST_TRANSCRIPTION_KEY = "transcripcion_fuente"
-MANIFEST_SEGMENTS_KEY = "segmentos"
-# Única forma de subir un reel sin revisar sus cortes: decir por qué (por ejemplo, piezas de varios videos)
-MANIFEST_UNVERIFIABLE_KEY = "sin_cortes_verificables"
-
-# Transcripción del reel con sus tiempos (reel.py del kit la deja al lado del reel)
-WORDS_SUFFIX = ".words.json"
+# La lista de cortes (<reel>.cuts.json), la transcripción del reel (<reel>.words.json, la deja reel.py del kit al lado
+# del reel) y el layout (<reel>.layout.json) se llaman como dice reel_contracts.py.
 
 # Dónde dibuja el motor cada texto, gráfico y la cara (<reel>.layout.json, V3). Las zonas de Instagram están en
 # instagram_zones.py. Un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS: más que la transición más larga
 # del motor kinético (RECEDE_SECONDS = 0,24 s; las entradas y salidas duran 0,16 s), así una palabra que entra desde
 # afuera o se cruza con otra mientras sale no se marca.
-LAYOUT_SUFFIX = ".layout.json"
-LAYOUT_SCHEMA = "slate.reel_layout/1"
 MIN_LAYOUT_ISSUE_SECONDS = 0.30
 OUT_OF_FRAME_TOLERANCE_PX = 2
 ZONE_TOLERANCE_PX = 4
