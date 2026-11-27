@@ -1,7 +1,7 @@
 """Chequeos de dónde quedan los textos y los gráficos de un reel, con lo que el motor guardó en <reel>.layout.json.
 
 El motor kinético escribe, por cada cuadro de salida, la caja de tinta de cada texto, de cada gráfico y de la cara
-(contrato «slate.reel_layout/1»):
+(contrato «slate.reel_layout/1»; el sufijo, el esquema, los tipos y los grosores están en reel_contracts.py):
     {"schema": "slate.reel_layout/1", "size": [1080, 1920], "fps": 25, "frame_count": N,
      "elements": [{"id": "text-0001", "kind": "text", "label": "PROFESIÓN", "boxes": [[cuadro, x0, y0, x1, y1], …]},
                   {"id": "xp-bar", "kind": "graphic", "label": "barra de XP", "boxes": […]},
@@ -33,15 +33,14 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
-                             FRAME_SIZE, WEIGHTS, cautions, intrusions, stands_out)
+                             FRAME_SIZE, cautions, intrusions, stands_out)
+from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_KINDS, LAYOUT_SCHEMA, LAYOUT_SUFFIX, LAYOUT_WEIGHTS,
+                            companion_path)
 from results import ERROR, INFO, OK, WARNING, CheckResult
-from thresholds import (FACE_COVER_RATIO, LAYOUT_SCHEMA, LAYOUT_SUFFIX, MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS,
-                      MIN_LAYOUT_ISSUE_SECONDS, MIN_READABLE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX,
-                      READABLE_VISIBLE_FRACTION, REPEATED_SCENE_GAP_SECONDS,
-                      SAME_LINE_OVERLAP_RATIO, TEXT_OVERLAP_RATIO, ZONE_TOLERANCE_PX)
+from thresholds import (FACE_COVER_RATIO, MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS, MIN_LAYOUT_ISSUE_SECONDS,
+                      MIN_READABLE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX, READABLE_VISIBLE_FRACTION,
+                      REPEATED_SCENE_GAP_SECONDS, SAME_LINE_OVERLAP_RATIO, TEXT_OVERLAP_RATIO, ZONE_TOLERANCE_PX)
 
-TEXT_KIND, GRAPHIC_KIND, FACE_KIND = "text", "graphic", "face"
-KINDS = (TEXT_KIND, GRAPHIC_KIND, FACE_KIND)
 BOX_FIELDS = 5
 MAX_LISTED_PROBLEMS = 6
 SIDE_NAMES = ("izquierdo", "de arriba", "derecho", "de abajo")
@@ -59,7 +58,7 @@ class Element:
     visible: dict = None          # cuadro → fracción de la tinta a la vista (textos detrás de la persona)
     unmasked_of: str = ""         # id de la versión de detrás de este texto, si acá va encima (escena sin máscara)
     accent: bool = False          # texto de color (amarillo, rojo…), no blanco ni gris
-    weight: str = ""              # grosor de la letra (WEIGHTS) o "" si el layout no lo dice
+    weight: str = ""              # grosor de la letra (LAYOUT_WEIGHTS) o "" si el layout no lo dice
 
 
 @dataclass(frozen=True)
@@ -71,7 +70,7 @@ class Layout:
 
 
 def layout_path_for(reel_path):
-    return os.path.splitext(reel_path)[0] + LAYOUT_SUFFIX
+    return companion_path(reel_path, LAYOUT_SUFFIX)
 
 
 def _is_integer(value):
@@ -85,8 +84,9 @@ def _parse_element(index, item, name):
     for key in ("id", "label"):
         if not isinstance(item.get(key), str):
             raise ValueError(f"{where} no tiene «{key}» (un texto)")
-    if item.get("kind") not in KINDS:
-        raise ValueError(f"{where} («{item['id']}») tiene «kind» = {item.get('kind')!r}; tiene que ser {', '.join(KINDS)}")
+    if item.get("kind") not in LAYOUT_KINDS:
+        raise ValueError(f"{where} («{item['id']}») tiene «kind» = {item.get('kind')!r}; tiene que ser "
+                         f"{', '.join(LAYOUT_KINDS)}")
     boxes = {}
     for entry in item.get("boxes") if isinstance(item.get("boxes"), list) else [None]:
         if not (isinstance(entry, list) and len(entry) == BOX_FIELDS and all(_is_integer(value) for value in entry)
@@ -104,8 +104,9 @@ def _parse_element(index, item, name):
         visible[entry[0]] = float(entry[1])
     if not isinstance(item.get("accent", False), bool):
         raise ValueError(f"{where} («{item['id']}») tiene «accent» = {item['accent']!r}; tiene que ser true o false")
-    if item.get("weight", WEIGHTS[0]) not in WEIGHTS:
-        raise ValueError(f"{where} («{item['id']}») tiene «weight» = {item['weight']!r}; tiene que ser {', '.join(WEIGHTS)}")
+    if item.get("weight", LAYOUT_WEIGHTS[0]) not in LAYOUT_WEIGHTS:
+        raise ValueError(f"{where} («{item['id']}») tiene «weight» = {item['weight']!r}; tiene que ser "
+                         f"{', '.join(LAYOUT_WEIGHTS)}")
     return Element(item["id"], item["kind"], item["label"], boxes, bool(item.get("behind_person", False)),
                    scene if isinstance(scene, str) else "", visible,
                    item.get("unmasked_of") if isinstance(item.get("unmasked_of"), str) else "",
@@ -198,7 +199,7 @@ def check_out_of_frame(layout):
     width, height = layout.size
     problems = []
     for element in layout.elements:
-        if element.kind != TEXT_KIND:
+        if element.kind != KIND_TEXT:
             continue
         sides = {}
         for frame, box in element.boxes.items():
@@ -225,7 +226,7 @@ def _frames_by_kind(layout, kind):
 def check_overlapping_texts(layout):
     """Dos textos que se pisan (error): la parte común es al menos TEXT_OVERLAP_RATIO de la caja más chica."""
     pairs = defaultdict(dict)
-    for frame, items in _frames_by_kind(layout, TEXT_KIND).items():
+    for frame, items in _frames_by_kind(layout, KIND_TEXT).items():
         for index, (first, first_box) in enumerate(items):
             for second, second_box in items[index + 1:]:
                 if _overlap_ratio(first_box, second_box) >= TEXT_OVERLAP_RATIO:
@@ -255,7 +256,7 @@ def check_instagram_zones(layout):
     problems = []
     distinct = []
     for element in layout.elements:
-        if element.kind == FACE_KIND:
+        if element.kind == KIND_FACE:
             continue
         touched = defaultdict(set)
         labels = {}
@@ -267,7 +268,7 @@ def check_instagram_zones(layout):
                 labels[zone.name] = zone.label
             if cautions(shrunk, width, height):
                 text_height = box[3] - box[1]
-                if element.kind == TEXT_KIND and stands_out(text_height, element.weight, element.accent, height):
+                if element.kind == KIND_TEXT and stands_out(text_height, element.weight, element.accent, height):
                     standing_out.add(frame)
                 else:
                     confusing[frame] = text_height
@@ -277,7 +278,7 @@ def check_instagram_zones(layout):
                          else f"cae debajo de {labels[zone_name]}")
                 problems.append(f"{_quoted(element)} {where} {_span(run, layout.fps)}")
         for run in _long_runs(confusing, layout.fps):
-            if element.kind == TEXT_KIND:
+            if element.kind == KIND_TEXT:
                 tallest = max(confusing[frame] for frame in range(run[0], run[1] + 1) if frame in confusing)
                 why = f"se confunde con los botones de Instagram ({_looks(element, tallest, height)})"
             else:
@@ -299,12 +300,12 @@ def check_instagram_zones(layout):
 
 def check_face_cover(layout):
     """Textos que tapan la cara (aviso): cubren al menos FACE_COVER_RATIO de la caja de la cara."""
-    faces = {frame: box for element in layout.elements if element.kind == FACE_KIND for frame, box in element.boxes.items()}
+    faces = {frame: box for element in layout.elements if element.kind == KIND_FACE for frame, box in element.boxes.items()}
     if not faces:
         return CheckResult("Cara", INFO, "el layout no trae la cara: no se controló si un texto la tapa")
     problems = []
     for element in layout.elements:
-        if element.kind == TEXT_KIND and not element.behind_person:
+        if element.kind == KIND_TEXT and not element.behind_person:
             covered = {frame: _area(_intersection(box, faces[frame])) / _area(faces[frame])
                        for frame, box in element.boxes.items() if frame in faces and _area(faces[frame])}
             covering = {frame: ratio for frame, ratio in covered.items() if ratio >= FACE_COVER_RATIO}
@@ -318,7 +319,7 @@ def check_legibility(layout):
     """Textos detrás de la persona que no se leen nunca (aviso): ni MIN_READABLE_SECONDS seguidos con al menos
     READABLE_VISIBLE_FRACTION de su tinta a la vista. Regla de Guido (26/11/2026): «si la palabra nunca se va a ver,
     podés comer un poco de margen» (el motor lo hace solo; esto avisa si igual quedó tapada)."""
-    behind = [element for element in layout.elements if element.kind == TEXT_KIND and element.behind_person]
+    behind = [element for element in layout.elements if element.kind == KIND_TEXT and element.behind_person]
     measured = [element for element in behind if element.visible]
     if not behind:
         return CheckResult("Legible", OK, "no hay textos detrás de la persona")
@@ -347,7 +348,7 @@ def check_graphic_scenes(layout):
     """Reglas del estilo kinético (aviso): una escena gráfica dura al menos MIN_GRAPHIC_SECONDS y no se repite."""
     frames_by_scene = defaultdict(set)
     for element in layout.elements:
-        if element.kind == GRAPHIC_KIND and element.scene:
+        if element.kind == KIND_GRAPHIC and element.scene:
             frames_by_scene[element.scene] |= set(element.boxes)
     if not frames_by_scene:
         return CheckResult("Escenas", INFO, "el layout no nombra escenas gráficas: no se controló si se repiten o duran poco")
@@ -385,7 +386,7 @@ def _same_line(first_box, second_box):
 def check_word_gaps(layout):
     """Palabras de una misma línea separadas por un hueco más grande que MAX_WORD_GAP_HEIGHTS veces su alto (aviso)."""
     gaps = defaultdict(dict)
-    for frame, items in _frames_by_kind(layout, TEXT_KIND).items():
+    for frame, items in _frames_by_kind(layout, KIND_TEXT).items():
         for first, first_box in items:
             # Solo contra la palabra que sigue en la línea: con tres o más, las de en medio no son hueco.
             following = [(second, second_box) for second, second_box in items

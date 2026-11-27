@@ -33,8 +33,8 @@ from cut_render import RenderError, render_cut  # noqa: E402
 from cut_words import TranscriptionError, load_precise_words, plain_text, remap_words, to_json_items  # noqa: E402
 from fillers import fillers_inside, find_fillers  # noqa: E402
 from media_probe import MediaError, probe, stream_durations  # noqa: E402
+from reel_contracts import WORDS_SUFFIX  # noqa: E402
 from segment_requests import RequestError, TextRequest, TimeRequest, resolve_all  # noqa: E402
-from thresholds import WORDS_SUFFIX  # noqa: E402
 
 use_utf8_output()
 

@@ -21,7 +21,7 @@ sys.path.insert(0, CUTTING_FOLDER)
 
 import cutting_paths  # noqa: E402
 from cli_common import use_utf8_output  # noqa: E402
-from checks import check_cuts, find_ending_problems, load_words, probe_video  # noqa: E402
+from checks import check_cuts, cuts_manifest_for, find_ending_problems, load_words, probe_video  # noqa: E402
 from cut_manifest import ManifestError, attach_to_reel, rebase_manifest, relative_path  # noqa: E402
 from cut_points import (PlacedSegment, PlacementError, PlacementMasks, check_with_verifier, ignore_clicks,  # noqa: E402
                         join_adjacent, place_segments, snap_to_frame)
@@ -39,6 +39,7 @@ use_utf8_output()
 PROGRAM = os.path.join(CUTTING_FOLDER, "cut.py")
 ATTACH_PROGRAM = os.path.join(CUTTING_FOLDER, "attach_cuts.py")
 FILLERS_PROGRAM = os.path.join(CUTTING_FOLDER, "find_fillers.py")
+ENGINE_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "styles", "kinetic")
 RAW_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "2 Crudos")
 RAW_EXEN6302 = os.path.join(RAW_FOLDER, "EXEN6302.MP4")
 RAW_IMG_4554 = os.path.join(RAW_FOLDER, "IMG_4554.MOV")
@@ -81,6 +82,15 @@ def _mask(total_seconds, ranges):
 
 def _words(items):
     return [Word(text, start, end, 0.95) for text, start, end in items]
+
+
+def _kinetic_engine():
+    """Los módulos del motor kinético que leen la lista de cortes (render y transcript), para probar el contrato."""
+    if ENGINE_FOLDER not in sys.path:
+        sys.path.insert(0, ENGINE_FOLDER)
+    import render
+    import transcript
+    return render, transcript
 
 
 def _synthetic_audio():
@@ -520,6 +530,38 @@ def test_attach_cuts_leaves_the_list_next_to_a_reel_and_refuses_a_reel_of_anothe
             pass
     assert attached.returncode == 0 and verified.status == "ok", attached.stderr + verified.detail
     assert mismatch.returncode == 1 and "no es ese corte" in mismatch.stderr
+
+
+def test_the_engine_reads_the_cuts_list_of_the_cut_and_its_copy_next_to_the_reel_passes_the_verifier():
+    """M8: la lista de cortes es un contrato de tres (verification/reel_contracts.py). Con la que escribe cut.py, el motor
+    sabe dónde cae el corte del video cortado (transcript.CutList) y la deja al lado del reel con las rutas reescritas
+    (render), y el verificador encuentra esa copia y revisa con ella que ningún corte se coma una palabra."""
+    render, transcript = _kinetic_engine()
+    with tempfile.TemporaryDirectory() as folder:
+        raw, project, _ = _synthetic_project(folder)
+        result = _run(PROGRAM, raw, "--salida", project, "--tramo", "Hola, soy [2]", "IA.", "--tramo", "Hola, soy [1]",
+                      "Guido.", "--json")
+        outputs = json.loads(result.stdout)["salidas"]
+        with open(outputs["cuts"], encoding="utf-8") as manifest_file:
+            segments = json.load(manifest_file)["segmentos"]
+        cuts = transcript.CutList.load_for(outputs["video"])
+        script = transcript.Transcript.load(outputs["words"])
+        second_hello = script.word("hola", after=script.word("ia"))
+        versions = os.path.join(project, "versiones")
+        os.makedirs(versions)
+        reel = os.path.join(versions, "reel_v1.mp4")
+        render._copy_cuts_manifest(outputs["video"], reel)
+        copied_path = cuts_manifest_for(reel)
+        with open(copied_path, encoding="utf-8") as copied_file:
+            copied = json.load(copied_file)
+        verified = check_cuts(copied_path)
+        copied_source = os.path.normpath(os.path.join(versions, copied["fuente"]))
+    assert result.returncode == 0, result.stderr
+    assert len(segments) == 2, segments
+    assert cuts.boundaries == [round(segments[0][1] - segments[0][0], 6)], (segments, cuts.boundaries)
+    assert cuts.before(second_hello) == cuts.boundaries[0], "el corte cae justo antes del segundo «Hola»"
+    assert os.path.basename(copied_path) == "reel_v1.cuts.json" and copied_source == os.path.normpath(raw), copied
+    assert verified.status == "ok", verified.detail
 
 
 def test_find_fillers_lists_voice_without_words_in_the_raw():

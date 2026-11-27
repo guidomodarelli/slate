@@ -9,14 +9,16 @@ from dataclasses import dataclass
 
 from contact_sheet import make_contact_sheet
 from layout_checks import check_layout, layout_path_for, load_layout
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,
+                            MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY, REEL_SIZE, TARGET_LOUDNESS_LUFS,
+                            WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX, companion_path,
+                            find_cuts_manifest)
 from results import ERROR, INFO, OK, WARNING, CheckResult  # noqa: F401  (los usan el hook y las pruebas)
-from thresholds import (CUT_PROBE_SECONDS, CUT_SIBILANT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX, ENDING_PROBE_SECONDS,
-                        EXPECTED_SIZE, FFMPEG, FFPROBE, LEGACY_CUTS_MANIFEST_SUFFIX, LOUDNESS_TOLERANCE_LU,
-                        MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY,
-                        MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS, MIN_LEAD_BEFORE_WORD_SECONDS,
-                        MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, SIBILANT_EXCESS_DB, SILENCE_MARGIN_DB,
-                        TARGET_LOUDNESS_LUFS, VOICE_EXCESS_DB, WARN_FILE_MEGABYTES, WORD_DECAY_DB,
-                        WORD_EDGE_TOLERANCE_SECONDS, WORDS_SUFFIX)
+from thresholds import (CUT_PROBE_SECONDS, CUT_SIBILANT_PROBE_SECONDS, ENDING_PROBE_SECONDS, FFMPEG, FFPROBE,
+                        LOUDNESS_TOLERANCE_LU, MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS,
+                        MIN_LEAD_BEFORE_WORD_SECONDS, MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, SIBILANT_EXCESS_DB,
+                        SILENCE_MARGIN_DB, VOICE_EXCESS_DB, WARN_FILE_MEGABYTES, WORD_DECAY_DB,
+                        WORD_EDGE_TOLERANCE_SECONDS)
 from voice_analysis import AFTER_THE_WORD, BEFORE_THE_WORD, analyze, is_breath, load_mono, mean_db, room_margin_db
 
 LOUDNESS_PATTERN = re.compile(r"I:\s+(-?\d+(?:\.\d+)?) LUFS")
@@ -43,14 +45,16 @@ def load_words(path):
     with open(path, encoding="utf-8") as words_file:
         items = json.load(words_file)
     if not isinstance(items, list):
-        raise ValueError(f"checks.load_words: «{path}» tiene que ser una lista de palabras con «word», «start» y «end»")
+        raise ValueError(f"checks.load_words: «{path}» tiene que ser una lista de palabras con «{WORD_TEXT_KEY}», "
+                         f"«{WORD_START_KEY}» y «{WORD_END_KEY}»")
     words = []
     for index, item in enumerate(items):
         try:
-            words.append(Word(str(item["word"]), float(item["start"]), float(item["end"])))
+            words.append(Word(str(item[WORD_TEXT_KEY]), float(item[WORD_START_KEY]), float(item[WORD_END_KEY])))
         except (KeyError, TypeError, ValueError) as error:
-            raise ValueError(f"checks.load_words: la palabra {index} de «{path}» no tiene «word», «start» y «end» con "
-                             f"tiempos en segundos ({str(item)[:PREVIEW_CHARACTERS]})") from error
+            raise ValueError(f"checks.load_words: la palabra {index} de «{path}» no tiene «{WORD_TEXT_KEY}», "
+                             f"«{WORD_START_KEY}» y «{WORD_END_KEY}» con tiempos en segundos "
+                             f"({str(item)[:PREVIEW_CHARACTERS]})") from error
     return words
 
 
@@ -79,13 +83,13 @@ def probe_video(path):
 
 def looks_like_reel(info):
     """Un reel es vertical 1080×1920 y tiene audio: carruseles, historias sin audio y videos horizontales no lo son."""
-    return (info["width"], info["height"]) == EXPECTED_SIZE and info["has_audio"]
+    return (info["width"], info["height"]) == REEL_SIZE and info["has_audio"]
 
 
 def check_format(info):
     problems = []
-    if (info["width"], info["height"]) != EXPECTED_SIZE:
-        problems.append(f"mide {info['width']}×{info['height']} y tiene que ser {EXPECTED_SIZE[0]}×{EXPECTED_SIZE[1]}")
+    if (info["width"], info["height"]) != REEL_SIZE:
+        problems.append(f"mide {info['width']}×{info['height']} y tiene que ser {REEL_SIZE[0]}×{REEL_SIZE[1]}")
     if not info["has_audio"]:
         problems.append("no tiene audio")
     if info["duration"] < MIN_DURATION_SECONDS:
@@ -328,19 +332,15 @@ def check_ending(reel_path, duration, words_path):
 
 
 def default_companion(reel_path, suffix):
-    """Archivo que acompaña al reel con el mismo nombre (por ejemplo reel_v5.words.json)."""
-    path = os.path.splitext(reel_path)[0] + suffix
+    """Archivo que acompaña al reel con el mismo nombre (por ejemplo reel_v5.words.json), si existe."""
+    path = companion_path(reel_path, suffix)
     return path if os.path.exists(path) else None
 
 
 def cuts_manifest_for(reel_path):
     """La lista de cortes del reel: <reel>.cuts.json o, en proyectos anteriores, <reel>.cortes.json. Si no hay
     ninguna, la ruta con el nombre nuevo (para decir cuál falta)."""
-    for suffix in (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX):
-        path = default_companion(reel_path, suffix)
-        if path:
-            return path
-    return os.path.splitext(reel_path)[0] + CUTS_MANIFEST_SUFFIX
+    return find_cuts_manifest(reel_path) or companion_path(reel_path, CUTS_MANIFEST_SUFFIX)
 
 
 def _contact_sheet(reel_path, info, layout_path, words):

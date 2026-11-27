@@ -21,14 +21,15 @@ import os
 import unicodedata
 from dataclasses import dataclass
 
+import kinetic_paths  # noqa: F401  (suma verification/, donde están los contratos de la transcripción y los cortes)
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_SEGMENTS_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY,
+                            companion_path, find_cuts_manifest)
+
 # Lo que se saca al comparar palabras: así «trabajo.», «Trabajo» y «trabajo» son la misma.
 COMPARISON_PUNCTUATION = "¿?¡!.,;:…«»\"'()[]—-"
 # Lo que se saca para mostrar la palabra en pantalla (la regla de los textos: fiel a lo que se dice, en minúscula y
 # sin la puntuación del final; los signos de pregunta quedan).
 DISPLAY_TRIMMED_PUNCTUATION = ".,;:!¡"
-CUTS_MANIFEST_SUFFIX = ".cuts.json"
-LEGACY_CUTS_MANIFEST_SUFFIX = ".cortes.json"
-CUTS_SEGMENTS_KEY = "segmentos"
 # Un corte cae en el silencio entre dos palabras; con los tiempos redondeados de algunas transcripciones puede
 # quedar apenas después del inicio de la palabra siguiente.
 CUT_TOLERANCE_SECONDS = 0.05
@@ -176,7 +177,8 @@ class Transcript:
         self.words = []
         for index, item in enumerate(words):
             previous_start = self.words[-1].start if self.words else None
-            self.words.append(Word(index, item["word"], float(item["start"]), float(item["end"]), previous_start))
+            self.words.append(Word(index, item[WORD_TEXT_KEY], float(item[WORD_START_KEY]), float(item[WORD_END_KEY]),
+                                   previous_start))
         self.source = source
 
     @classmethod
@@ -229,20 +231,20 @@ class CutList:
                 manifest = json.load(manifest_file)
         except (OSError, json.JSONDecodeError) as error:
             raise TranscriptError(f"transcript.CutList.load: no pude leer la lista de cortes «{path}»: {error}") from error
-        if CUTS_SEGMENTS_KEY not in manifest:
-            raise TranscriptError(f"transcript.CutList.load: «{path}» no tiene «{CUTS_SEGMENTS_KEY}» (es una lista sin "
-                                  "cortes verificables: el plan no puede tomar los cortes de ahí)")
-        return cls(manifest[CUTS_SEGMENTS_KEY], os.path.basename(path))
+        if MANIFEST_SEGMENTS_KEY not in manifest:
+            raise TranscriptError(f"transcript.CutList.load: «{path}» no tiene «{MANIFEST_SEGMENTS_KEY}» (es una lista "
+                                  "sin cortes verificables: el plan no puede tomar los cortes de ahí)")
+        return cls(manifest[MANIFEST_SEGMENTS_KEY], os.path.basename(path))
 
     @classmethod
     def load_for(cls, video_path):
         """La lista de cortes que va al lado del video: <video>.cuts.json, o <video>.cortes.json en proyectos viejos."""
-        base = os.path.splitext(video_path)[0]
-        for suffix in (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX):
-            if os.path.exists(base + suffix):
-                return cls.load(base + suffix)
-        raise TranscriptError(f"transcript.CutList.load_for: no encontré «{os.path.basename(base + CUTS_MANIFEST_SUFFIX)}» "
-                              f"al lado de «{video_path}»")
+        path = find_cuts_manifest(video_path)
+        if path is None:
+            raise TranscriptError(f"transcript.CutList.load_for: no encontré "
+                                  f"«{os.path.basename(companion_path(video_path, CUTS_MANIFEST_SUFFIX))}» al lado de "
+                                  f"«{video_path}»")
+        return cls.load(path)
 
     def before(self, reference):
         """El corte justo antes de una frase o palabra: el que cae entre el inicio de la palabra anterior y el de esta.

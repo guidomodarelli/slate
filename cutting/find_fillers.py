@@ -13,8 +13,8 @@ from cli_support import decimal, fail, make_reporter  # noqa: E402
 from cut_settings import EXIT_OK, EXIT_USAGE, MIN_FILLER_SECONDS, TOOL_VERSION  # noqa: E402
 from cut_words import TranscriptionError, load_precise_words  # noqa: E402
 from fillers import find_fillers  # noqa: E402
-from thresholds import WORDS_SUFFIX  # noqa: E402
 from quiet_pauses import sustained_voice  # noqa: E402
+from reel_contracts import WORDS_SUFFIX  # noqa: E402
 from voice_analysis import analyze, load_mono  # noqa: E402
 
 use_utf8_output()

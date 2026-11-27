@@ -21,6 +21,7 @@ ROOT = os.path.dirname(ASSETS_DIR)
 sys.path.insert(0, os.path.join(ROOT, "styles", "kinetic"))
 sys.path.insert(0, os.path.join(ROOT, "verification"))
 
+from constants import CANVAS_SIZE  # noqa: E402
 from graphics import make_cursor  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
 from overlays import LevelUpBurst  # noqa: E402
@@ -32,7 +33,6 @@ from ui_elements import DOCUMENT_STYLES, make_document, make_follow_button  # no
 
 PIXEL_EXPORT_SIZE = 10
 HAND_HEIGHT = 240
-CANVAS_FOR_EFFECTS = (1080, 1920)
 PIXEL_ROBOT_POSES = {
     "idle": RobotPose(),
     "wave": RobotPose(right_arm_deg=-62, left_arm_deg=112, happy_eyes=True),
@@ -123,7 +123,7 @@ def export_game(output_dir):
                _save(make_pixel_star(10), output_dir, os.path.join(GAME_FOLDER, "star.png"))]
     stopwatch, _ = make_pixel_stopwatch(45, 120, PIXEL_EXPORT_SIZE)
     written.append(_save(stopwatch, output_dir, os.path.join(GAME_FOLDER, "stopwatch_pixel.png")))
-    bar = Image.new("RGBA", CANVAS_FOR_EFFECTS, (0, 0, 0, 0))
+    bar = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))   # la barra se dibuja en el lienzo del reel
     LevelUpBurst(0.0, 10.0, 11.0, (540, 960), step_times=(0.1, 0.2, 0.3)).draw(bar, 1.0)
     written.append(_save(_crop_to_content(bar), output_dir, os.path.join(GAME_FOLDER, "xp_bar.png")))
     return written

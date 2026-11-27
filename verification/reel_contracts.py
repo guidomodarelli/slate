@@ -1,0 +1,87 @@
+"""Contratos entre el corte (cutting/), el motor kinético (styles/kinetic/) y el verificador (verification/): lo que
+uno escribe y otro lee, escrito una sola vez. Cambiar un valor acá lo cambia para los tres.
+
+Qué es contrato y quién lo usa:
+  · Formato del reel (REEL_SIZE, 1080×1920): el motor dibuja en ese lienzo (constants.py), las zonas de Instagram
+    están medidas en él (instagram_zones.py) y el verificador exige ese tamaño (checks.py: «Formato», y un video con
+    otro tamaño no es un reel para el hook de subida).
+  · Volumen (TARGET_LOUDNESS_LUFS, -14 LUFS integrados, y LOUDNORM_FILTER, el filtro que lo deja ahí): el motor
+    normaliza el reel con el filtro (render.py), el A/B de la voz se escucha igual (cutting/voice_ab.py) y el
+    verificador avisa si el reel se aleja del objetivo (checks.py: «Volumen»).
+  · Lista de cortes (<video>.cuts.json): la escriben cutting/cut.py y cutting/attach_cuts.py (cut_manifest.py); el
+    motor la lee para ubicar los cortes del plan (transcript.CutList) y la copia al lado de cada reel con las rutas
+    reescritas (render.py); el verificador la lee para revisar que ningún corte se coma una palabra (checks.py). Forma:
+    {"fuente": "<crudo, relativo a la lista>", "transcripcion_fuente": "<crudo>.words.json",
+     "segmentos": [[inicio, fin], …]} en segundos del crudo, o {"sin_cortes_verificables": "<por qué>"}. Las rutas van
+    con «/». Hasta el 26/11/2026 se llamaba <video>.cortes.json: se sigue leyendo y, si están las dos, vale la nueva
+    (find_cuts_manifest).
+  · Transcripción (<video>.words.json): [{"word", "start", "end"}, …] en segundos, la misma forma que la del kit (la
+    leen reel.py y doom.py), más «conf» en la transcripción precisa. La escriben transcription/ (word_timing.py) y
+    cutting/ (cut_words.py, la del corte); la leen el motor (transcript.Transcript), el corte y el verificador
+    (checks.load_words).
+  · Layout del reel (<reel>.layout.json, esquema «slate.reel_layout/1»): lo escribe el motor (layout_record.py) y lo
+    leen el verificador y la hoja de cuadros (layout_checks.py, contact_sheet.py). Acá están el sufijo, el esquema, los
+    tipos de elemento («kind»: text, graphic, face) y los grosores de letra («weight»: heavy, bold, regular); la forma
+    completa, con sus claves, está descripta en esos dos módulos. Si cambia la forma, cambia el esquema.
+
+Cómo se importa: transcription/ y cutting/ ya tienen verification/ en su sys.path (transcription/repo_paths.py y
+cutting/cutting_paths.py); el motor lo suma con styles/kinetic/kinetic_paths.py. Este módulo no importa nada del repo:
+lo puede cargar cualquiera sin arrastrar el resto del verificador. Si se cambia un nombre de archivo o una clave, los
+proyectos que ya están en «3 Editados» dejan de leerse: por eso el nombre viejo de la lista de cortes se sigue
+aceptando.
+"""
+import os
+
+# ── Formato del reel ──
+REEL_WIDTH = 1080
+REEL_HEIGHT = 1920
+REEL_SIZE = (REEL_WIDTH, REEL_HEIGHT)
+
+# ── Volumen: -14 LUFS integrados es el estándar de los reels ──
+TARGET_LOUDNESS_LUFS = -14.0
+LOUDNORM_TRUE_PEAK_DBTP = -1.5
+LOUDNORM_RANGE_LU = 11
+LOUDNORM_FILTER = f"loudnorm=I={TARGET_LOUDNESS_LUFS:g}:TP={LOUDNORM_TRUE_PEAK_DBTP:g}:LRA={LOUDNORM_RANGE_LU:g}"
+
+# ── Lista de cortes (<video>.cuts.json) ──
+CUTS_MANIFEST_SUFFIX = ".cuts.json"
+# Nombre anterior de la lista (hasta el 26/11/2026): se sigue leyendo para no romper los proyectos viejos
+LEGACY_CUTS_MANIFEST_SUFFIX = ".cortes.json"
+CUTS_MANIFEST_SUFFIXES = (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX)   # en orden de preferencia
+MANIFEST_SOURCE_KEY = "fuente"
+MANIFEST_TRANSCRIPTION_KEY = "transcripcion_fuente"
+MANIFEST_SEGMENTS_KEY = "segmentos"
+# Única forma de subir un reel sin revisar sus cortes: decir por qué (por ejemplo, piezas de varios videos)
+MANIFEST_UNVERIFIABLE_KEY = "sin_cortes_verificables"
+# Las claves con rutas relativas a la lista: quien copia la lista a otra carpeta las reescribe
+MANIFEST_PATH_KEYS = (MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY)
+
+# ── Transcripción (<video>.words.json) ──
+WORDS_SUFFIX = ".words.json"
+WORD_TEXT_KEY, WORD_START_KEY, WORD_END_KEY = "word", "start", "end"
+WORD_CONFIDENCE_KEY = "conf"   # solo en la transcripción precisa (transcription/transcribe.py)
+
+# ── Layout del reel (<reel>.layout.json) ──
+LAYOUT_SUFFIX = ".layout.json"
+LAYOUT_SCHEMA = "slate.reel_layout/1"
+KIND_TEXT, KIND_GRAPHIC, KIND_FACE = "text", "graphic", "face"
+LAYOUT_KINDS = (KIND_TEXT, KIND_GRAPHIC, KIND_FACE)
+# El grosor de la letra de cada palabra («weight»: el de su tipografía); el verificador lo usa para saber si un texto
+# se distingue de la interfaz de Instagram (instagram_zones.stands_out)
+WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR = "heavy", "bold", "regular"
+LAYOUT_WEIGHTS = (WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR)
+
+
+def companion_path(video_path, suffix):
+    """El archivo que acompaña a un video con su mismo nombre: («reel_v5.mp4», «.cuts.json») → «reel_v5.cuts.json»."""
+    return os.path.splitext(video_path)[0] + suffix
+
+
+def find_cuts_manifest(video_path):
+    """La lista de cortes que está al lado del video: <video>.cuts.json o, en proyectos anteriores, <video>.cortes.json
+    (si están las dos, vale la del nombre nuevo). None si no hay ninguna."""
+    for suffix in CUTS_MANIFEST_SUFFIXES:
+        path = companion_path(video_path, suffix)
+        if os.path.exists(path):
+            return path
+    return None

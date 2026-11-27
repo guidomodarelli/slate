@@ -24,7 +24,8 @@ from cut_words import TranscriptionError, load_precise_words  # noqa: E402
 from denoisers import DenoiserError  # noqa: E402
 from media_probe import MediaError, probe  # noqa: E402
 from quiet_pauses import plan_pauses  # noqa: E402
-from thresholds import ENERGY_WINDOW_SECONDS, WORDS_SUFFIX  # noqa: E402
+from reel_contracts import TARGET_LOUDNESS_LUFS, WORDS_SUFFIX  # noqa: E402
+from thresholds import ENERGY_WINDOW_SECONDS  # noqa: E402
 from voice_analysis import analyze, load_mono  # noqa: E402
 from voice_measure import TIMBRE_BANDS_HZ, masks_from_plan, measure, noise_change, timbre_change  # noqa: E402
 
@@ -55,7 +56,7 @@ variantes (en el orden en que se pasan: la primera es A, la segunda B…):
 """ + "\n".join(f"  {name:18s} {cleanup.describe()}" for name, cleanup in VARIANTS.items()) + f"""
 
 qué escribe:
-  <crudo>_A_<variante>.wav, <crudo>_B_<variante>.wav… a -14 LUFS. Escuchalos con auriculares.
+  <crudo>_A_<variante>.wav, <crudo>_B_<variante>.wav… a {TARGET_LOUDNESS_LUFS:g} LUFS. Escuchalos con auriculares.
 
 códigos de salida:
   0    A/B escrito
@@ -96,7 +97,7 @@ def build_parser():
 
 
 def _write_excerpt(audio, media, start, end, path):
-    """El tramo del audio limpio, a -14 LUFS, en un .wav."""
+    """El tramo del audio limpio, al volumen de los reels (TARGET_LOUDNESS_LUFS), en un .wav."""
     first, last = int(start * media.audio_sample_rate), int(end * media.audio_sample_rate)
     with tempfile.TemporaryDirectory(prefix="slate_ab_") as work:
         raw = os.path.join(work, "tramo.raw")
@@ -209,7 +210,7 @@ def main(arguments=None):
         print(json.dumps(dict(document, variantes=rows), ensure_ascii=False))
         return EXIT_OK
     print_table(rows, sys.stdout)
-    reporter.line(f"✔ {len(rows)} versiones a -14 LUFS: escuchalas con auriculares", "ok")
+    reporter.line(f"✔ {len(rows)} versiones a {TARGET_LOUDNESS_LUFS:g} LUFS: escuchalas con auriculares", "ok")
     return EXIT_OK
 
 

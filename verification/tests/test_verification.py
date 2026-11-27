@@ -25,9 +25,10 @@ from instagram_zones import (BOTTOM_CAPTION_TOP_PX, CAUTION_ACCENT_MIN_HEIGHT_PX
                              EDGE_ZONE_NAME, FRAME_SIZE, RIGHT_BUTTONS_LEFT_PX, RIGHT_BUTTONS_TOP_PX, SIDE_MARGIN_PX,
                              TOP_BAR_HEIGHT_PX, TOP_CAUTION_BOTTOM_PX, ZONES, cautions, intrusions, safe_area)
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_UNVERIFIABLE_KEY,  # noqa: E402
+                            WORDS_SUFFIX)
 from terminal_report import Reporter  # noqa: E402
-from thresholds import (ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUT_SIBILANT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX,  # noqa: E402
-                        FFMPEG, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_UNVERIFIABLE_KEY, REVIEW_FOLDER, WORDS_SUFFIX)
+from thresholds import ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUT_SIBILANT_PROBE_SECONDS, FFMPEG, REVIEW_FOLDER  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ del resumen rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):

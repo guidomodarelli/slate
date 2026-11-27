@@ -15,21 +15,17 @@ Para el plan:
     keep_inside(blocks)                              lo que quedó en una zona se corre lo mínimo para salir; lo que
                                                      no entra (más grande que lo libre) se avisa y no se toca
 """
-import importlib.util
 import itertools
 import math
-import os
-import sys
 
 from PIL import Image
 
+import kinetic_paths  # noqa: F401  (suma verification/: las zonas son las mismas que usa el verificador)
+import instagram_zones  # noqa: E402  (después de kinetic_paths, que lo deja importable)
 from constants import CANVAS_HEIGHT, CANVAS_WIDTH, RECEDE_SECONDS
 from layout_record import ink_box
 from text_layers import ALL_LAYERS, WordBlock
 
-ZONES_MODULE_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "verification",
-                                                 "instagram_zones.py"))
-ZONES_MODULE_NAME = "instagram_zones"
 # Para medir la tinta de un bloque sin que se corte en el borde, se dibuja en un lienzo con este margen alrededor.
 MEASURE_MARGIN_PX = 600
 RESTING_EPSILON_SECONDS = 0.01
@@ -39,19 +35,7 @@ FIT_ATTEMPTS = 4
 GRID_NUDGE_PX = 8   # el píxel más grande del pixel art (cronómetro, «level up»)
 
 
-def _load_zones():
-    if ZONES_MODULE_NAME in sys.modules:
-        return sys.modules[ZONES_MODULE_NAME]
-    spec = importlib.util.spec_from_file_location(ZONES_MODULE_NAME, ZONES_MODULE_PATH)
-    if spec is None or not os.path.exists(ZONES_MODULE_PATH):
-        raise RuntimeError(f"safe_layout: no encuentro las zonas de Instagram en «{ZONES_MODULE_PATH}» (viene con el repo)")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[ZONES_MODULE_NAME] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-ZONES = _load_zones()
+ZONES = instagram_zones   # el módulo de las zonas (legibility.py y las pruebas lo toman de acá)
 SAFE_LEFT, SAFE_TOP, SAFE_RIGHT, SAFE_BOTTOM = ZONES.safe_area(CANVAS_WIDTH, CANVAS_HEIGHT)
 SAFE_CENTER_X = (SAFE_LEFT + SAFE_RIGHT) / 2
 UPPER_RIGHT = ZONES.inner_frame(CANVAS_WIDTH, CANVAS_HEIGHT)[2]
