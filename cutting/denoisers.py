@@ -65,7 +65,8 @@ def sha256_of(path):
 
 def check_arnndn_model(path=None):
     """La ruta del modelo si está y es el esperado. DenoiserError si falta o si su sha256 no coincide."""
-    path = path or arnndn_model_path()
+    # Absoluta: ffmpeg corre en la carpeta del modelo, y con «SLATE_ARNNDN_MODEL=std.rnnn» esa carpeta quedaba vacía
+    path = os.path.abspath(path or arnndn_model_path())
     if not os.path.isfile(path):
         raise DenoiserError(f"arnndn necesita el modelo «{ARNNDN_MODEL_FILENAME}» en «{path}» (o la variable "
                             f"{ARNNDN_MODEL_VARIABLE}): instalalo una vez con {INSTALL_COMMAND}")

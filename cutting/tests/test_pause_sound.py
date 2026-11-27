@@ -299,6 +299,40 @@ def test_arnndn_needs_its_model_and_checks_it():
                 assert expected in str(error), str(error)
 
 
+def test_a_relative_model_path_is_resolved_so_ffmpeg_gets_a_folder():
+    # Codex en el PR 6: con SLATE_ARNNDN_MODEL=std.rnnn la carpeta del modelo quedaba vacía y ffmpeg no arrancaba.
+    installed = arnndn_model_path()
+    if not os.path.isfile(installed):
+        raise Skipped("el modelo de arnndn no está instalado en esta compu")
+    previous = os.getcwd()
+    with tempfile.TemporaryDirectory() as folder:
+        with open(installed, "rb") as source, open(os.path.join(folder, "std.rnnn"), "wb") as target:
+            target.write(source.read())
+        os.chdir(folder)
+        try:
+            resolved = check_arnndn_model("std.rnnn")
+        finally:
+            os.chdir(previous)
+        assert os.path.isabs(resolved) and os.path.dirname(resolved), resolved
+
+
+def test_unmeasurable_ab_values_become_null_so_the_json_is_valid():
+    # Codex en el PR 6: un tramo sin respiraciones daba NaN y --json escribía un literal NaN.
+    import voice_ab
+    row = {"respiraciones_sobre_el_fondo_db": voice_ab.measured_value(float("nan")),
+           "voz_db": voice_ab.measured_value(-23.456), "salto": voice_ab.measured_value(float("inf"))}
+    assert row == {"respiraciones_sobre_el_fondo_db": None, "voz_db": -23.5, "salto": None}
+    json.loads(json.dumps(row, allow_nan=False))
+    import io
+    table = io.StringIO()
+    voice_ab.print_table([{"letra": "A", "variante": "tal_cual", "que_hace": "tal cual", "archivo": "a.wav",
+                           "ruido_pausas_db": -50.0, "voz_db": -20.0, "voz_sobre_ruido_db": 30.0,
+                           "salto_del_fondo_db": None, "respiraciones_sobre_el_fondo_db": None,
+                           "timbre_cambio_maximo_db": 0.0, "timbre_por_octava_db": [0.0, None],
+                           "ruido_por_octava_db": [None, 1.5]}], table)
+    assert voice_ab.UNMEASURED_CELL in table.getvalue() and "1,5" in table.getvalue()
+
+
 # ── Lo que eligió Guido (la D) y el modelo de arnndn ───────────────────────────
 
 def test_the_d_that_guido_chose_is_what_the_cut_does_by_default():
