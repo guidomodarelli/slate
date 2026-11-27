@@ -11,10 +11,11 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 from constants import (ANALYSIS_BACKGROUND_BOTTOM, ANALYSIS_BACKGROUND_TOP, ANALYSIS_SCAN, ANALYSIS_TEXT_BRIGHT,
                        ANALYSIS_TEXT_DIM, CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, EYE_SPAN_SOURCE_PX, FONT_MONO,
                        FRAMES_PER_SECOND, PATH_RED, YELLOW, ZOOM_BLUR_FRAMES, ZOOM_BLUR_STRENGTH)
+from disk_cache import cache_key, cached_image, source_fingerprint
 from effects import directional_blur_frame, scale_about, zoom_blur
-from framing import apply_framing, coverage_zoom, crop_center, map_point
+from framing import apply_framing, apply_framing_to_size, coverage_zoom, crop_center, map_point
 from graphics import (PHONE_SCREEN_SIZE, PhoneMockup, draw_eye_boxes, draw_folder, draw_folder_caption, make_card,
-                      make_cursor, make_parchment, make_pill, ui_background, vignette_mask)
+                      make_cursor, make_parchment, make_pill, ui_background, vignette_image, vignette_mask)
 from motion import (clamp01, ease_in_cubic, ease_in_out_cubic, ease_out_back, ease_out_cubic, gaussian_blur_rgba,
                     lerp, multiply_alpha, paste_rgba)
 from segmentation import person_mask
@@ -46,9 +47,14 @@ class FrameContext:
     _source_mask: Image.Image = None
 
     def source_mask(self):
+        """Máscara de la persona a la resolución del cuadro de análisis (la mitad del crudo): se encuadra con
+        source_mask_scale() sin agrandarla antes."""
         if self._source_mask is None:
             self._source_mask = person_mask(self.analysis, self.eye_center)
         return self._source_mask
+
+    def source_mask_scale(self):
+        return self.source_mask().width / CANVAS_WIDTH
 
 
 class Scene:
@@ -91,7 +97,7 @@ class TalkingScene(Scene):
 
     def subject_mask(self, context):
         framing, zoom, _, _ = self.timeline.at(context.time)
-        return apply_framing(context.source_mask(), framing, zoom)
+        return apply_framing(context.source_mask(), framing, zoom, source_scale=context.source_mask_scale())
 
 
 class IntroWindowScene(Scene):
@@ -115,7 +121,7 @@ class IntroWindowScene(Scene):
         time = context.time
         zoom = self.base_zoom + self.framing.push_per_second * (time - self.start)
         content = apply_framing(context.display, self.framing, zoom)
-        subject = apply_framing(context.source_mask(), self.framing, zoom)
+        subject = apply_framing(context.source_mask(), self.framing, zoom, source_scale=context.source_mask_scale())
         eye_x, eye_y = map_point(self.framing, zoom, context.eye_center)
         circle = Image.new("L", CANVAS_SIZE, 0)
         head_y = eye_y + 30 * zoom
@@ -229,8 +235,7 @@ def draw_video_card(canvas, card, zoom, context, center_x, center_y):
     if not (-OFFSCREEN_MARGIN_PX < center_y < CANVAS_HEIGHT + OFFSCREEN_MARGIN_PX):
         return
     progress = clamp01((time - card.start) / CARD_ENTRANCE_SECONDS)
-    framed = apply_framing(context.display, card.content_framing, zoom)
-    content = crop_center(framed, card.size[0] / card.size[1]).resize(card.size, Image.Resampling.BILINEAR).convert("RGBA")
+    content = apply_framing_to_size(context.display, card.content_framing, zoom, card.size).convert("RGBA")
     for block in card.inner_blocks:
         block.draw(content, time)
     image = make_card(content, card.size, rotation_deg=card.rotation_deg * lerp(2.2, 1.0, ease_out_cubic(progress)))
@@ -255,7 +260,9 @@ class MapScene(Scene):
 
     def __init__(self, start, end, parchment_size, seed, cards, camera_keys, path_points, path_reveals):
         super().__init__(start, end)
-        self.parchment = np.asarray(make_parchment(parchment_size, seed))
+        # El pergamino tarda casi 5 s en dibujarse y no cambia: sale de la caché en disco (idéntico, en PNG).
+        key = cache_key(tuple(parchment_size), seed, source_fingerprint("graphics", "constants"))
+        self.parchment = np.asarray(cached_image("parchment", key, lambda: make_parchment(parchment_size, seed)))
         self.cards = cards
         self.card_zooms = [coverage_zoom(card.content_framing, card.content_framing.zoom) for card in cards]
         self.camera_keys = sorted(camera_keys)
@@ -279,8 +286,8 @@ class MapScene(Scene):
         height, width = self.parchment.shape[:2]
         left = int(np.clip(camera_x, 0, width - CANVAS_WIDTH))
         top = int(np.clip(camera_y, 0, height - CANVAS_HEIGHT))
-        crop = self.parchment[top:top + CANVAS_HEIGHT, left:left + CANVAS_WIDTH].astype(np.float32)
-        return Image.fromarray((crop * vignette_mask()).astype(np.uint8)).convert("RGBA")
+        crop = Image.fromarray(self.parchment[top:top + CANVAS_HEIGHT, left:left + CANVAS_WIDTH])
+        return ImageChops.multiply(crop, vignette_image()).convert("RGBA")
 
     def _draw_path(self, canvas, time, camera_x, camera_y):
         draw = ImageDraw.Draw(canvas)

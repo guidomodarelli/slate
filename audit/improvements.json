@@ -492,18 +492,29 @@
       "title": "Cuadros sueltos rápidos para iterar el diseño",
       "area": "kinetic_engine",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Auditoría, hallazgo 12",
-      "evidence": "27 s para 5 cuadros; ≈4,5 s con lectura por -ss y cachés de seguimiento y pergaminos (medido)."
+      "evidence": "27 s para 5 cuadros; ≈4,5 s con lectura por -ss y cachés de seguimiento y pergaminos (medido).",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "Con el plan v7 real (copia en una carpeta temporal), «reel_plan.py cuadros 1.0 8.4 14.5 22.5 29.5»: 29,6 s antes → 4,2 s con la caché llena (16,5 s la primera vez, que calcula y guarda el seguimiento y los pergaminos). Los 27 cuadros de prueba (0,3 a 37,0 s, todas las escenas) contra los del motor anterior: diferencia media ≤ 0,23/255, máxima 3, 0 % de píxeles con más de 8; es el tramado de la viñeta de ffmpeg, que se sortea cuadro a cuadro desde el primero que lee (los cuadros de análisis, sin viñeta, salen idénticos). styles/kinetic/tests: un cuadro buscado directo es idéntico al leído en orden, la caché calcula una vez y recalcula si cambia el archivo, y los cuadros sueltos coinciden con los del render (máximo 1 nivel).",
+      "files": [
+        "styles/kinetic/disk_cache.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/video_io.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     },
     {
       "id": "M3",
       "title": "Render completo más rápido",
       "area": "kinetic_engine",
       "impact": "low",
-      "status": "pending",
+      "status": "in_progress",
       "source": "Auditoría, hallazgo 13",
-      "evidence": "≈32–35 s menos de 185 s con los arreglos medidos uno por uno."
+      "evidence": "≈32–35 s menos de 185 s con los arreglos medidos uno por uno (auditoría, sobre el plan v5). Aplicados al motor con el plan v7, el dibujo de cada cuadro baja apenas de 164 a 161 ms (mejor de 3 rondas, 1 de cada 10 cuadros): en la v7 lo que más cuesta es la transformación afín del cuadro entero (10,6 de 26,5 s del perfil).",
+      "next_step": "Repartir el dibujo de los cuadros entre varios procesos (cada cuadro no depende del anterior): encuadrar el cuadro entero es el 40 % del tiempo y no se puede sacar."
     },
     {
       "id": "M4",
@@ -519,9 +530,16 @@
       "title": "El lector de cuadros congela el video sin avisar",
       "area": "kinetic_engine",
       "impact": "low",
-      "status": "pending",
+      "status": "done",
       "source": "Auditoría, hallazgo 15",
-      "evidence": "Con un mp4 cortado a la mitad devuelve los últimos cuadros repetidos sin error."
+      "evidence": "Con un mp4 cortado a la mitad devuelve los últimos cuadros repetidos sin error.",
+      "date": "2026-11-26",
+      "commit": null,
+      "verified_by": "styles/kinetic/tests/test_kinetic_style.py: con un video de 1 s (25 cuadros), los 2 cuadros de redondeo del final se completan repitiendo el último y el siguiente falla con VideoReadError; con el mp4 (índice al principio) cortado a la mitad, leer los 50 cuadros falla en vez de devolver los últimos 26 congelados. close() también falla si ffmpeg terminó con error después de llegar al final. Con los videos reales no cambia nada: EXEN6302_corte_v3.mp4 da sus 932 cuadros sin repetir, EXEN6302_corte.mp4 repite 1 y el crudo 0.",
+      "files": [
+        "styles/kinetic/video_io.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     },
     {
       "id": "M6",

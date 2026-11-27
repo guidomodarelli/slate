@@ -3,6 +3,7 @@
 Correr con el Python del kit (no necesita pytest):  python styles/kinetic/tests/test_kinetic_style.py
 Si pytest está instalado, también las encuentra:     python -m pytest styles/kinetic/tests
 """
+import contextlib
 import json
 import os
 import subprocess
@@ -18,8 +19,11 @@ sys.path.insert(0, ENGINE_FOLDER)
 
 from constants import (BLOCK_EXIT_SECONDS, CANVAS_SIZE, FACE_SOURCE_POINT, FOLLOW_BLUE, FONT_UI,  # noqa: E402
                        FRAMES_PER_SECOND, INK, SOCIAL_DARK_BACKGROUND, WHITE, WORD_SPACE_EM, YELLOW)
-from effects import LightLeak, Pixelate  # noqa: E402
-from framing import Framing, FramingTimeline, apply_framing, coverage_zoom, map_point  # noqa: E402
+from effects import LightLeak, Pixelate, zoom_blur  # noqa: E402
+from framing import (Framing, FramingTimeline, apply_framing, apply_framing_to_size, coverage_zoom,  # noqa: E402
+                     crop_center, map_point)
+from graphics import make_card  # noqa: E402
+from motion import gaussian_blur_rgba  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
 from pixel_assets import make_pixel_hand, make_pixel_text  # noqa: E402
 from pixel_robot import PIXEL_LOOKS, pixel_size_for, render_pixel_robot  # noqa: E402
@@ -33,7 +37,8 @@ from typography import (GROTESK_ON_LIGHT, draw_text_with_emoji, load_font, rende
                         text_length_with_emoji, wrap_text_with_emoji)
 from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, ProfileFlowTimes,  # noqa: E402
                          format_count, load_instagram_profile, make_document, make_follow_button, make_hand_pointer)
-from video_io import FFMPEG  # noqa: E402
+from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError, read_frame_at  # noqa: E402
+import disk_cache  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -231,7 +236,12 @@ def test_person_mask_separates_a_saturated_person_from_a_grey_wall():
     analysis = np.full((960, 540, 3), 120, np.uint8)
     analysis[260:960, 170:370] = (200, 40, 40)
     analysis[150:260, 190:350] = (60, 45, 35)
-    mask = np.asarray(person_mask(analysis, (540, 600)), dtype=np.float32) / 255
+    small = person_mask(analysis, (540, 600))
+    assert small.size == (540, 960), "la máscara queda a la resolución del cuadro de análisis"
+    # Encuadrada sin zoom (la cara del crudo en su mismo lugar) vuelve al tamaño del lienzo sin agrandarla antes
+    framed = apply_framing(small, Framing(1.0, *FACE_SOURCE_POINT), 1.0, source_scale=small.width / CANVAS_SIZE[0])
+    mask = np.asarray(framed, dtype=np.float32) / 255
+    assert framed.size == CANVAS_SIZE
     assert mask[1400, 540] > 0.9
     assert mask[400, 540] > 0.9
     assert mask[400, 100] < 0.1 and mask[1400, 1000] < 0.1
@@ -461,19 +471,220 @@ else:
 """
 
 
-def _synthetic_raw_video(path, seconds):
-    """Un crudo vertical de prueba (cuadros que cambian y un tono de fondo), hecho con el ffmpeg del kit."""
+def _synthetic_raw_video(path, seconds, faststart=False):
+    """Un crudo vertical de prueba (cuadros que cambian y un tono de fondo), hecho con el ffmpeg del kit.
+
+    faststart pone el índice del mp4 al principio: así un archivo cortado a la mitad se puede decodificar a medias."""
     width, height = CANVAS_SIZE
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={width}x{height}:d={seconds}:r={FRAMES_PER_SECOND}",
                     "-f", "lavfi", "-i", f"sine=frequency={RAW_TONE_HZ}:duration={seconds}", "-map", "0:v", "-map", "1:a",
-                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", str(seconds), path],
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", str(seconds)]
+                   + (["-movflags", "+faststart"] if faststart else []) + [path],
                    check=True, capture_output=True)
+
+
+SMALL_FRAME_SIZE = (108, 192)
+SHORT_VIDEO_SECONDS = 1.0
+
+
+def test_frame_reader_fails_instead_of_freezing_when_the_video_ends_early():
+    """Pedirle más cuadros de los que tiene el video era repetir el último sin avisar (el reel quedaba congelado)."""
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "corto.mp4")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        real_frames = int(SHORT_VIDEO_SECONDS * FRAMES_PER_SECOND)
+        reader = FrameReader(video, SMALL_FRAME_SIZE, FRAMES_PER_SECOND)
+        frames = [reader.read().copy() for _ in range(real_frames + TRAILING_REPEAT_LIMIT)]
+        assert not np.array_equal(frames[0], frames[real_frames - 1]), "los cuadros reales cambian"
+        assert np.array_equal(frames[-1], frames[real_frames - 1]), "el redondeo del final repite el último"
+        assert _raises(VideoReadError, reader.read), "un cuadro más ya es un video cortado: tiene que fallar"
+        reader.close()
+
+
+def test_frame_reader_fails_with_a_video_cut_in_half():
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "entero.mp4")
+        _synthetic_raw_video(video, 2 * SHORT_VIDEO_SECONDS, faststart=True)
+        broken = os.path.join(folder, "roto.mp4")
+        with open(video, "rb") as whole, open(broken, "wb") as half:
+            data = whole.read()
+            half.write(data[:len(data) // 2])
+        reader = FrameReader(broken, SMALL_FRAME_SIZE, FRAMES_PER_SECOND)
+        requested = int(2 * SHORT_VIDEO_SECONDS * FRAMES_PER_SECOND)
+
+        def read_everything():
+            try:
+                for _ in range(requested):
+                    reader.read()
+            finally:
+                reader.close()
+        assert _raises(VideoReadError, read_everything), "el video cortado a la mitad tiene que fallar, no congelarse"
 
 
 def _wrote_something(path):
     if os.path.isdir(path):
         return bool(os.listdir(path))
     return os.path.isfile(path) and os.path.getsize(path) > 0
+
+
+@contextlib.contextmanager
+def _cache_in(folder):
+    """La caché en disco del motor en una carpeta temporal (y la de antes al salir)."""
+    previous = os.environ.get(disk_cache.CACHE_FOLDER_VARIABLE)
+    os.environ[disk_cache.CACHE_FOLDER_VARIABLE] = os.path.join(folder, "cache")
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(disk_cache.CACHE_FOLDER_VARIABLE, None)
+        else:
+            os.environ[disk_cache.CACHE_FOLDER_VARIABLE] = previous
+
+
+def _noise_image(size, seed=7):
+    return Image.fromarray(np.random.default_rng(seed).integers(0, 256, (size[1], size[0], 3), dtype=np.uint8))
+
+
+def test_framing_straight_to_a_card_gives_the_same_pixels_as_framing_the_whole_canvas():
+    """Las tarjetas encuadran solo la parte que recortan: tiene que dar lo mismo que encuadrar el lienzo entero,
+    recortar y achicar (salvo algún redondeo de 1 nivel por el orden de las cuentas)."""
+    source = _noise_image(CANVAS_SIZE)
+    for card_size, card_framing in (((560, 700), Framing(1.6, 540, 900, rotation_deg=-5)), ((600, 780), Framing(1.3, 560, 860))):
+        whole = apply_framing(source, card_framing, card_framing.zoom)
+        expected = crop_center(whole, card_size[0] / card_size[1]).resize(card_size, Image.Resampling.BILINEAR)
+        direct = apply_framing_to_size(source, card_framing, card_framing.zoom, card_size)
+        delta = np.abs(np.asarray(direct, np.int16) - np.asarray(expected, np.int16))
+        assert delta.max() <= 1 and (delta > 0).mean() < 0.001, (card_size, delta.max(), (delta > 0).mean())
+
+
+def test_zoom_blur_averages_the_slightly_enlarged_copies():
+    source = _noise_image((216, 384))
+    strength, center = 0.075, (100, 150)
+    expected = np.zeros((384, 216, 3), np.float32)
+    samples = 5
+    for sample in range(samples):
+        inverse = 1 / (1 + strength * sample / (samples - 1))
+        coefficients = (inverse, 0, center[0] * (1 - inverse), 0, inverse, center[1] * (1 - inverse))
+        expected += np.asarray(source.transform(source.size, Image.Transform.AFFINE, coefficients,
+                                                resample=Image.Resampling.BILINEAR), np.float32)
+    expected = (expected / samples).astype(np.uint8)
+    assert np.array_equal(np.asarray(zoom_blur(source, strength, center)), expected), "idéntico al promedio en float"
+    assert zoom_blur(source, 0.001, center) is source, "sin fuerza no toca la imagen"
+
+
+def test_gaussian_blur_keeps_the_color_of_the_word_without_dark_halos():
+    """Lo transparente de un sprite es negro transparente: sin premultiplicar, el borde se mezcla con ese negro."""
+    word = Image.new("RGBA", (120, 60), (0, 0, 0, 0))
+    ImageDraw.Draw(word).rectangle([40, 20, 80, 40], fill=(255, 208, 0, 255))
+    blurred = np.asarray(gaussian_blur_rgba(word, 6.0), np.float32)
+    alpha = blurred[..., 3:4] / 255
+    assert (alpha > 0.03).sum() > 41 * 21, "el desenfoque abre la palabra"
+    # Lo que se ve es el color por el alfa: comparado así, un borde oscurecido sale enseguida
+    visible_error = (np.abs(blurred[..., :3] - np.array((255, 208, 0), np.float32)) * alpha).max()
+    assert visible_error <= 2, f"el borde desenfocado se oscurece ({visible_error:.1f} niveles): falta premultiplicar"
+
+
+def test_cards_with_the_same_size_reuse_one_shadow_and_still_look_the_same():
+    content = _noise_image((560, 700))
+    first = make_card(content, (560, 700), rotation_deg=-5)
+    second = make_card(content, (560, 700), rotation_deg=-5)
+    assert np.array_equal(np.asarray(first), np.asarray(second))
+    alpha = np.asarray(first.getchannel("A"))
+    assert alpha.max() == 255 and alpha[0, 0] == 0, "la tarjeta es opaca y la esquina de la sombra, transparente"
+
+
+def test_reading_one_frame_directly_gives_the_same_frame_as_reading_in_order():
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "crudo.mp4")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        reader = FrameReader(video, SMALL_FRAME_SIZE, FRAMES_PER_SECOND)
+        in_order = [reader.read().copy() for _ in range(int(SHORT_VIDEO_SECONDS * FRAMES_PER_SECOND))]
+        reader.close()
+        for index in (0, 7, 18):
+            assert np.array_equal(read_frame_at(video, index, SMALL_FRAME_SIZE, FRAMES_PER_SECOND), in_order[index]), index
+        assert _raises(VideoReadError, read_frame_at, video, len(in_order) + 5, SMALL_FRAME_SIZE, FRAMES_PER_SECOND)
+
+
+def test_disk_cache_computes_once_and_recomputes_when_the_input_file_changes():
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        source = os.path.join(folder, "entrada.bin")
+        with open(source, "wb") as data:
+            data.write(b"uno")
+        calls = []
+
+        def compute():
+            calls.append(1)
+            return np.arange(12, dtype=np.float32).reshape(3, 4) * len(calls)
+        first = disk_cache.cached_array("prueba", disk_cache.cache_key(disk_cache.file_identity(source)), compute)
+        again = disk_cache.cached_array("prueba", disk_cache.cache_key(disk_cache.file_identity(source)), compute)
+        assert len(calls) == 1 and np.array_equal(first, again), "la segunda vez sale de la caché, idéntico"
+        with open(source, "wb") as data:
+            data.write(b"otro contenido")
+        disk_cache.cached_array("prueba", disk_cache.cache_key(disk_cache.file_identity(source)), compute)
+        assert len(calls) == 2, "si el archivo de entrada cambia, la clave cambia y se vuelve a calcular"
+        image = Image.new("RGB", (5, 3), (10, 200, 30))
+        stored = disk_cache.cached_image("prueba", "clave", lambda: image)
+        loaded = disk_cache.cached_image("prueba", "clave", lambda: Image.new("RGB", (5, 3)))
+        assert np.array_equal(np.asarray(stored), np.asarray(loaded)), "la imagen vuelve sin pérdida"
+
+
+PNG_SIGNATURE_ONLY = bytes([0x89]) + b"PNG"   # el principio de un PNG cortado ahí
+
+
+def test_disk_cache_survives_broken_entries_and_two_writers_of_the_same_key():
+    """Dos procesos que llenan la misma clave no comparten el temporal, y una entrada rota (un .npy vacío da EOFError)
+    se recalcula en vez de cortar el render."""
+    import threading
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        os.makedirs(disk_cache.cache_folder(), exist_ok=True)
+        broken_array = os.path.join(disk_cache.cache_folder(), "prueba_rota.npy")
+        open(broken_array, "wb").close()
+        recomputed = disk_cache.cached_array("prueba", "rota", lambda: np.arange(4))
+        assert np.array_equal(recomputed, np.arange(4)) and np.array_equal(np.load(broken_array), np.arange(4))
+        broken_image = os.path.join(disk_cache.cache_folder(), "prueba_rota.png")
+        with open(broken_image, "wb") as half:
+            half.write(PNG_SIGNATURE_ONLY)
+        image = disk_cache.cached_image("prueba", "rota", lambda: Image.new("RGB", (3, 2), (1, 2, 3)))
+        assert image.size == (3, 2) and Image.open(broken_image).size == (3, 2)
+        both_inside = threading.Barrier(2)
+        temporaries = []
+
+        def write(temporary):
+            temporaries.append(temporary)
+            both_inside.wait(timeout=10)   # los dos escritores están escribiendo a la vez
+            with open(temporary, "wb") as target:
+                np.save(target, np.ones(1000))
+        target = os.path.join(disk_cache.cache_folder(), "prueba_dos.npy")
+        writers = [threading.Thread(target=disk_cache._store, args=(target, write)) for _ in range(2)]
+        for writer in writers:
+            writer.start()
+        for writer in writers:
+            writer.join()
+        assert len(set(temporaries)) == 2, temporaries
+        assert np.array_equal(np.load(target), np.ones(1000))
+        assert not [name for name in os.listdir(disk_cache.cache_folder()) if name.endswith(disk_cache.TEMPORARY_SUFFIX)]
+
+
+def test_stills_match_the_frames_of_the_full_render():
+    """Los cuadros sueltos se buscan directo en el video: tienen que ser los del render (salvo el tramado de la
+    viñeta, que ffmpeg sortea cuadro a cuadro y mueve como mucho 1 nivel de 255)."""
+    import render
+    from scenes import TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        video = os.path.join(folder, "crudo.mp4")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+        plan = render.ReelPlan(video_path=video, output_path=os.path.join(folder, "reel.mp4"),
+                               scenes=[TalkingScene(0.0, SHORT_VIDEO_SECONDS, timeline)], text_blocks=[],
+                               framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                               defocus_intro=False)
+        frame_count, eye_track = render._prepare(plan)
+        in_order = {index: render._compose(plan, context) for index, context in render._frames(plan, frame_count, eye_track)}
+        wanted = (3, 12, frame_count - 1)
+        paths = render.render_stills(plan, [index / FRAMES_PER_SECOND for index in wanted], os.path.join(folder, "cuadros"))
+        for index, path in zip(wanted, paths):
+            delta = np.abs(np.asarray(Image.open(path).convert("RGB"), np.int16) - in_order[index].astype(np.int16))
+            assert delta.max() <= 1 and delta.mean() < 0.5, (index, delta.max(), delta.mean())
 
 
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():
