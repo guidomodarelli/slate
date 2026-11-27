@@ -21,7 +21,7 @@ import sys
 
 from PIL import Image
 
-from constants import CANVAS_HEIGHT, CANVAS_WIDTH
+from constants import CANVAS_HEIGHT, CANVAS_WIDTH, RECEDE_SECONDS
 from layout_record import ink_box
 from text_layers import ALL_LAYERS, WordBlock
 
@@ -160,17 +160,43 @@ def _shift_into(box, region):
     return delta_x, delta_y
 
 
-def _fitting_shift(element):
-    """(dx, dy) para que el elemento quede adentro de lo libre; (0, 0) si ya está; None si no entra."""
+def _kept_boxes(element):
+    """Las cajas del elemento que tienen que quedar adentro de lo libre: la de reposo y, si se aleja (recede), la de
+    ya alejado. Antes se miraba solo la de reposo: en la v10, «¿te imaginás» quedaba adentro abajo y, ya alejado arriba
+    a la izquierda, pegado al borde."""
     box = element_box(element)
     if box is None:
-        return 0, 0
+        return []
     if getattr(element, "crosses_frame", False):
-        box = (SAFE_LEFT, box[1], SAFE_LEFT + 1, box[3])   # cruza el cuadro: solo cuenta la franja de alto
-    if not intrusions(box):
+        return [(SAFE_LEFT, box[1], SAFE_LEFT + 1, box[3])]   # cruza el cuadro: solo cuenta la franja de alto
+    boxes = [box]
+    recede = getattr(element, "recede", None)
+    if isinstance(element, WordBlock) and recede is not None:
+        receded_time = min(recede.time + RECEDE_SECONDS, element.end - RESTING_EPSILON_SECONDS)
+        if receded_time > recede.time:
+            receded = block_box(element, receded_time)
+            if receded is not None:
+                boxes.append(receded)
+    return boxes
+
+
+def _shifted(box, shift):
+    return (box[0] + shift[0], box[1] + shift[1], box[2] + shift[0], box[3] + shift[1])
+
+
+def _fitting_shift(element):
+    """(dx, dy) para que el elemento quede adentro de lo libre (en reposo y, si se aleja, ya alejado); (0, 0) si ya
+    está; None si no entra. Se prueban los corrimientos que mete cada caja en cada región, del más chico al más
+    grande, y vale el primero que deja todas las cajas afuera de las zonas."""
+    boxes = _kept_boxes(element)
+    if not any(intrusions(box) for box in boxes):
         return 0, 0
-    shifts = [shift for shift in (_shift_into(box, region) for region in FREE_REGIONS) if shift is not None]
-    return min(shifts, key=lambda shift: abs(shift[0]) + abs(shift[1])) if shifts else None
+    candidates = {shift for box in boxes for shift in (_shift_into(box, region) for region in FREE_REGIONS)
+                  if shift is not None}
+    for shift in sorted(candidates, key=lambda shift: (abs(shift[0]) + abs(shift[1]), shift)):
+        if not any(intrusions(_shifted(box, shift)) for box in boxes):
+            return shift
+    return None
 
 
 def keep_inside(blocks, report=print):

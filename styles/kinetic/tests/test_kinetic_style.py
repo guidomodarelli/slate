@@ -1094,6 +1094,21 @@ def test_the_safe_area_moves_a_receding_block_all_the_way_through():
         assert not safe_layout.intrusions(receded), f"durante el recede vuelve a la zona de abajo: {receded}"
 
 
+def test_the_safe_area_keeps_a_receding_block_inside_also_once_it_has_receded():
+    """En la v10, «¿te imaginás» se acomodaba mirando solo su caja en reposo (abajo): ya alejado (chico, arriba a la
+    izquierda) quedaba 5 px dentro del aire del borde. keep_inside lo corre lo justo para que quede adentro en los dos
+    momentos."""
+    from constants import RECEDE_SECONDS
+    from text_layers import Recede
+    block = WordBlock(build_stack([[WordSpec("¿te", 0.0)], [WordSpec("imaginás", 0.1)]], size=168, tilt_deg=3),
+                      anchor=(60, 1080), end=3.0, recede=Recede(1.5, (64, 560), 0.46))
+    safe_layout.keep_inside([block], report=lambda message: None)
+    resting = safe_layout.block_box(block)
+    receded = safe_layout.block_box(block, 1.5 + RECEDE_SECONDS)
+    assert not safe_layout.intrusions(resting) and not safe_layout.intrusions(receded), (resting, receded)
+    assert receded[0] - safe_layout.SAFE_LEFT <= safe_layout.GRID_NUDGE_PX, "lo justo, no más"
+
+
 def _wall_with_person(path, person_top):
     """Un crudo de 1 s: pared gris y una «persona» roja (saturada) desde person_top hasta abajo, en el medio."""
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=1080x1920:d=1:r=25",
