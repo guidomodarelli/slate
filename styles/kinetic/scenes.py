@@ -13,6 +13,7 @@ from constants import (ANALYSIS_BACKGROUND_BOTTOM, ANALYSIS_BACKGROUND_TOP, ANAL
                        FRAMES_PER_SECOND, PATH_RED, YELLOW, ZOOM_BLUR_FRAMES, ZOOM_BLUR_STRENGTH)
 from disk_cache import cache_key, cached_image, source_fingerprint
 from effects import directional_blur_frame, scale_about, zoom_blur
+from layout_record import KIND_TEXT, active_recorder, collect_pastes, ink_box
 from framing import apply_framing, apply_framing_to_size, coverage_zoom, crop_center, map_point
 from graphics import (PHONE_SCREEN_SIZE, PhoneMockup, draw_eye_boxes, draw_folder, draw_folder_caption, make_card,
                       make_cursor, make_parchment, make_pill, ui_background, vignette_image, vignette_mask)
@@ -24,6 +25,11 @@ from ui_elements import make_document
 
 FRAME_SECONDS = 1 / FRAMES_PER_SECOND
 FRAME_TIME_EPSILON = 1e-6
+
+
+def _kebab_name(name):
+    return "".join(f"-{character.lower()}" if character.isupper() and index else character.lower()
+                   for index, character in enumerate(name))
 CARD_ENTRANCE_SECONDS = 0.32
 PILL_ENTRANCE_SECONDS = 0.18
 PATH_WIDTH_PX = 10
@@ -82,6 +88,10 @@ class Scene:
     def face_box(self, context):
         """Dónde queda la cara en el cuadro (x0, y0, x1, y1), o None si en esta escena no se ve a cámara."""
         return None
+
+    def _card_layout_id(self, card_index):
+        """El id en el layout de una tarjeta de esta escena (la escena se nombra por cuándo empieza: es única)."""
+        return f"{_kebab_name(type(self).__name__)}-{round(self.start * 100):05d}-card-{card_index}"
 
 
 def _face_box_around(eye_x, eye_y, source_to_canvas):
@@ -280,16 +290,34 @@ def _catmull_rom(points, samples):
     return curve
 
 
-def draw_video_card(canvas, card, zoom, context, center_x, center_y):
-    """Tarjeta redondeada con tu video (entra con rebote y desenfoque) y su etiqueta tipo píldora."""
+def _card_box_on_frame(box, card_size, rotation_deg, scale, center_x, center_y):
+    """Una caja de adentro de la tarjeta (en píxeles de la tarjeta) llevada al cuadro: la tarjeta gira rotation_deg
+    (antihorario, como Image.rotate), se escala y queda centrada en (center_x, center_y)."""
+    radians = math.radians(rotation_deg)
+    cosine, sine = math.cos(radians), math.sin(radians)
+    points = []
+    for x, y in ((box[0], box[1]), (box[2], box[1]), (box[0], box[3]), (box[2], box[3])):
+        offset_x, offset_y = x - card_size[0] / 2, y - card_size[1] / 2
+        points.append((center_x + scale * (offset_x * cosine + offset_y * sine),
+                       center_y + scale * (-offset_x * sine + offset_y * cosine)))
+    return (min(x for x, _ in points), min(y for _, y in points), max(x for x, _ in points), max(y for _, y in points))
+
+
+def draw_video_card(canvas, card, zoom, context, center_x, center_y, layout_id=None):
+    """Tarjeta redondeada con tu video (entra con rebote y desenfoque) y su etiqueta tipo píldora. Si el render está
+    registrando el layout, anota el texto de adentro y la etiqueta en coordenadas del cuadro (layout_id los nombra)."""
     time = context.time
     if not (-OFFSCREEN_MARGIN_PX < center_y < CANVAS_HEIGHT + OFFSCREEN_MARGIN_PX):
         return
     progress = clamp01((time - card.start) / CARD_ENTRANCE_SECONDS)
     content = apply_framing_to_size(context.display, card.content_framing, zoom, card.size).convert("RGBA")
+    inner_boxes = []
     for block in card.inner_blocks:
-        block.draw(content, time)
-    image = make_card(content, card.size, rotation_deg=card.rotation_deg * lerp(2.2, 1.0, ease_out_cubic(progress)))
+        with collect_pastes(content) as boxes:
+            block.draw(content, time)
+        inner_boxes.append((block, boxes))
+    rotation_deg = card.rotation_deg * lerp(2.2, 1.0, ease_out_cubic(progress))
+    image = make_card(content, card.size, rotation_deg=rotation_deg)
     scale = lerp(0.72, 1.0, ease_out_back(progress))
     if abs(scale - 1) > 0.01:
         image = image.resize((int(image.width * scale), int(image.height * scale)), Image.Resampling.BILINEAR)
@@ -304,6 +332,21 @@ def draw_video_card(canvas, card, zoom, context, center_x, center_y):
         pill = multiply_alpha(pill, clamp01(pill_progress * 3))
         pill_center_y = center_y + card.size[1] * scale / 2 + 6
         paste_rgba(canvas, pill, center_x - pill.width / 2, pill_center_y - pill.height / 2)
+        pill_box = ink_box(pill)
+        recorder = active_recorder()
+        if recorder is not None and layout_id and pill_box is not None:
+            left, top = round(center_x - pill.width / 2), round(pill_center_y - pill.height / 2)
+            recorder.add_box(f"{layout_id}-label", KIND_TEXT, card.label,
+                             (left + pill_box[0], top + pill_box[1], left + pill_box[2], top + pill_box[3]))
+    recorder = active_recorder()
+    if recorder is not None and layout_id:
+        for block_index, (block, boxes) in enumerate(inner_boxes, 1):
+            if not boxes:
+                continue
+            union = (min(box[0] for box in boxes), min(box[1] for box in boxes), max(box[2] for box in boxes),
+                     max(box[3] for box in boxes))
+            recorder.add_box(f"{layout_id}-text-{block_index:02d}", KIND_TEXT, block.layout_label(),
+                             _card_box_on_frame(union, card.size, rotation_deg, scale, center_x, center_y))
 
 
 class MapScene(Scene):
@@ -356,9 +399,10 @@ class MapScene(Scene):
         previous_x, previous_y = self._camera(time - FRAME_SECONDS)
         canvas = self._background(camera_x, camera_y)
         self._draw_path(canvas, time, camera_x, camera_y)
-        for card, zoom in zip(self.cards, self.card_zooms):
+        for card_index, (card, zoom) in enumerate(zip(self.cards, self.card_zooms), 1):
             if time >= card.start - 0.02:
-                draw_video_card(canvas, card, zoom, context, card.world_center[0] - camera_x, card.world_center[1] - camera_y)
+                draw_video_card(canvas, card, zoom, context, card.world_center[0] - camera_x, card.world_center[1] - camera_y,
+                                layout_id=self._card_layout_id(card_index))
         frame = np.asarray(canvas.convert("RGB"))
         blur_x = float(np.clip((camera_x - previous_x) * CAMERA_BLUR_SHUTTER, -CAMERA_BLUR_MAX_PX, CAMERA_BLUR_MAX_PX))
         blur_y = float(np.clip((camera_y - previous_y) * CAMERA_BLUR_SHUTTER, -CAMERA_BLUR_MAX_PX, CAMERA_BLUR_MAX_PX))
@@ -449,9 +493,10 @@ class AnalysisScene(Scene):
         canvas = self.background.convert("RGBA")
         self._text(canvas, time)
         self._scan(canvas, time)
-        for card, zoom in zip(self.cards, self.card_zooms):
+        for card_index, (card, zoom) in enumerate(zip(self.cards, self.card_zooms), 1):
             if time >= card.start - 0.02:
-                draw_video_card(canvas, card, zoom, context, card.world_center[0], card.world_center[1])
+                draw_video_card(canvas, card, zoom, context, card.world_center[0], card.world_center[1],
+                                layout_id=self._card_layout_id(card_index))
         frame = np.asarray(canvas.convert("RGB")).astype(np.float32) * vignette_mask(0.45)
         return Image.fromarray(frame.astype(np.uint8))
 
