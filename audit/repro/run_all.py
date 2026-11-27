@@ -19,7 +19,7 @@ OUTPUT_FOLDER = common.REPO / "audit" / "outputs"
 # Las suites del commit exportado (con sus nombres de entonces) y las del árbol de trabajo (con los nombres de hoy)
 SNAPSHOT_SUITES = ("Estilos/estilo_kinetico/tests/test_estilo_kinetico.py", "Verificacion/tests/test_verificacion.py")
 WORKING_TREE_SUITES = ("styles/kinetic/tests/test_kinetic_style.py", "verification/tests/test_verification.py",
-                       "transcription/tests/test_transcription.py", "cutting/tests/test_cutting.py",
+                       "transcription/tests/test_transcription.py", "cutting/tests/test_cutting.py", "cutting/tests/test_pause_sound.py",
                        "assets/tests/test_export_assets.py",
                        "skill-rules/tests/test_link_skill_rules.py", "kit-check/tests/test_check_kit.py",
                        "githooks/tests/test_pre_commit.py", "audit/tests/test_improvements.py")

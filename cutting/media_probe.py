@@ -49,19 +49,21 @@ def _frame_rate(text):
     return min(rate, Fraction(MAX_FRAMES_PER_SECOND))
 
 
-def parse_probe(path, data):
-    """MediaInfo a partir del JSON de ffprobe. MediaError si falta el video o un audio legible."""
+def parse_probe(path, data, require_video=True):
+    """MediaInfo a partir del JSON de ffprobe. MediaError si falta un audio legible o, con require_video, el video
+    (para escuchar un A/B alcanza con el audio)."""
     streams = data.get("streams", [])
     video = next((stream for stream in streams if stream.get("codec_type") == "video" and stream.get("codec_name")), None)
     audio = next((stream for stream in streams if stream.get("codec_type") == "audio" and stream.get("codec_name")), None)
-    if video is None:
+    if video is None and require_video:
         raise MediaError(f"«{path}» no tiene una pista de video que ffmpeg sepa leer")
+    video = video or {}
     if audio is None:
         raise MediaError(f"«{path}» no tiene una pista de audio que ffmpeg sepa leer (sin audio no hay cortes que revisar)")
     tags = {key: video[key] for key in ("color_space", "color_primaries", "color_transfer", "color_range")
             if video.get(key) and video[key] != "unknown"}
     return MediaInfo(path, float(data.get("format", {}).get("duration", 0) or 0), _frame_rate(video.get("r_frame_rate", "")),
-                     int(video["index"]), int(audio["index"]), int(audio.get("channels") or 1),
+                     video.get("index"), int(audio["index"]), int(audio.get("channels") or 1),
                      int(audio.get("sample_rate") or 48000), video.get("color_transfer", ""), tags)
 
 
@@ -78,9 +80,9 @@ def stream_durations(path):
     return durations.get("video", 0.0), durations.get("audio", 0.0)
 
 
-def probe(path):
+def probe(path, require_video=True):
     result = subprocess.run([FFPROBE, "-v", "error", "-show_entries", PROBE_ENTRIES, "-of", "json", path],
                             capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode != 0:
         raise MediaError(f"ffprobe no pudo leer «{path}»: {result.stderr.strip()[:300]}")
-    return parse_probe(path, json.loads(result.stdout or "{}"))
+    return parse_probe(path, json.loads(result.stdout or "{}"), require_video)
