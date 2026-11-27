@@ -43,6 +43,11 @@ RIGHT_BUTTONS_TOP_PX = 1040         # donde empieza la columna de íconos
 TOP_BAR_TRADEOFF_MAX_PX = TOP_BAR_HEIGHT_PX - EDGE_MARGIN_PX
 
 
+# El grosor de un texto, como lo dice el layout del motor («weight»: el de su tipografía)
+WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR = "heavy", "bold", "regular"
+WEIGHTS = (WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR)
+
+
 @dataclass(frozen=True)
 class Zone:
     """Una parte del cuadro: name (identificador), label (cómo se le dice a la persona) y box (x0, y0, x1, y1)."""

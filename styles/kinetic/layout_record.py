@@ -14,6 +14,9 @@ de su tinta que la persona no tapa en cada cuadro (chequeo «Legible»), y "marg
 a propósito dentro de la barra de arriba de Instagram para que se lean (legibility.py): no es un aviso de zona. Si el
 mismo texto de la capa de atrás pasa por una escena sin máscara (va encima de la persona), ahí es otro elemento, sin
 "behind_person" y con "unmasked_of": el id de su versión de detrás (para el chequeo «Legible», esos cuadros se leen).
+Cada palabra dice además cómo es su letra: "weight" (heavy, bold o regular: el grosor de su tipografía) y "accent": true
+si es de color (amarillo, rojo…; no blanco ni gris). Con eso y el alto de su caja, el verificador sabe si se distingue
+de la interfaz de Instagram en la zona de precaución de arriba.
 
 Cómo se registra: mientras el render dibuja un elemento (`with recorder.element(...)`), cada pegado sobre el cuadro
 (motion.paste_rgba y composite_layer) le avisa al registrador activo, que suma la caja de tinta de lo pegado. Lo que
@@ -51,12 +54,13 @@ def note_paste(canvas, image, left, top):
 
 
 @contextmanager
-def word_part(number, label):
-    """Lo usa el bloque de texto al dibujar cada palabra: si se está registrando el layout, cada una tiene su caja."""
+def word_part(number, label, accent=False, weight=None):
+    """Lo usa el bloque de texto al dibujar cada palabra: si se está registrando el layout, cada una tiene su caja (y
+    dice si es de color y el grosor de su letra)."""
     if _active is None:
         yield
         return
-    with _active.part(number, label):
+    with _active.part(number, label, accent, weight):
         yield
 
 
@@ -125,7 +129,7 @@ class LayoutRecorder:
         self.frame = frame_index
 
     def _register(self, element_id, kind, label, behind_person=False, scene=None, margin_tradeoff=False,
-                  unmasked_of=None):
+                  unmasked_of=None, accent=False, weight=None):
         """Da de alta el elemento o, si ya estaba, le suma lo que ahora se sabe de él. Un mismo id puede llegar primero
         sin un dato y después con él: por ejemplo, una palabra que se registró en otro proceso antes de pasar por una
         escena sin máscara. Antes se quedaba con lo primero que llegaba y el layout dependía del orden."""
@@ -143,6 +147,10 @@ class LayoutRecorder:
             entry["margin_tradeoff"] = True
         if unmasked_of:
             entry["unmasked_of"] = unmasked_of
+        if accent:
+            entry["accent"] = True
+        if weight:
+            entry["weight"] = weight
 
     @contextmanager
     def occluded_by(self, mask):
@@ -167,7 +175,7 @@ class LayoutRecorder:
             self._current, self._target, self._unmasked_of = previous
 
     @contextmanager
-    def part(self, number, label):
+    def part(self, number, label, accent=False, weight=None):
         """Una parte del elemento actual con su propia caja (cada palabra de un bloque de texto). Si el elemento va
         encima en una escena sin máscara, la parte dice de qué palabra de detrás es (unmasked_of): sale del dibujo en
         curso, no de lo guardado, porque el mismo bloque dibuja en el mismo cuadro sus palabras de adelante (sin
@@ -179,7 +187,7 @@ class LayoutRecorder:
         part_id = f"{self._current}-{number:02d}"
         unmasked_of = f"{self._unmasked_of}-{number:02d}" if self._unmasked_of else None
         self._register(part_id, parent["kind"], label, parent.get("behind_person", False), parent.get("scene"),
-                       parent.get("margin_tradeoff", False), unmasked_of)
+                       parent.get("margin_tradeoff", False), unmasked_of, accent, weight)
         previous = self._current
         self._current = part_id
         try:
@@ -191,7 +199,8 @@ class LayoutRecorder:
         """Suma las cajas que registró otro proceso (el render en paralelo) para los mismos elementos."""
         for element in elements:
             self._register(element["id"], element["kind"], element["label"], element.get("behind_person", False),
-                           element.get("scene"), element.get("margin_tradeoff", False), element.get("unmasked_of"))
+                           element.get("scene"), element.get("margin_tradeoff", False), element.get("unmasked_of"),
+                           element.get("accent", False), element.get("weight"))
             self.elements[element["id"]]["boxes"].extend(element["boxes"])
             if "visible" in element:
                 self.elements[element["id"]]["visible"].extend(element["visible"])

@@ -617,6 +617,24 @@ def test_a_behind_text_that_is_read_on_top_in_a_scene_without_mask_is_legible():
     assert too_short.status == WARNING, "0,2 s encima no alcanzan"
 
 
+def test_the_layout_reader_takes_the_color_and_weight_of_each_text_and_rejects_an_unknown_weight():
+    with tempfile.TemporaryDirectory() as folder:
+        _write_layout(folder, [_element("text-1-01", "text", "NO", [(_seconds(0, 1), (300, 400, 500, 540))],
+                                        accent=True, weight="heavy"),
+                               _element("text-1-02", "text", "vos", [(_seconds(0, 1), (300, 600, 500, 660))])])
+        words = {element.label: element for element in load_layout(os.path.join(folder, "reel.layout.json")).elements}
+        _write_layout(folder, [_element("text-1-01", "text", "NO", [(_seconds(0, 1), (300, 400, 500, 540))],
+                                        weight="black")], name="mal")
+        try:
+            load_layout(os.path.join(folder, "mal.layout.json"))
+            rejected = None
+        except ValueError as error:
+            rejected = error
+    assert (words["NO"].accent, words["NO"].weight) == (True, "heavy")
+    assert (words["vos"].accent, words["vos"].weight) == (False, ""), "sin las claves: ni de color ni grosor conocido"
+    assert rejected is not None and "weight" in str(rejected), rejected
+
+
 def test_a_text_lifted_into_the_top_bar_to_be_read_is_not_an_instagram_warning():
     lifted_box = (200, 80, 880, 230)   # adentro de la barra de 135 px, sin pasar el aire de 65
     with tempfile.TemporaryDirectory() as folder:

@@ -61,6 +61,14 @@ FONT_UI_SEMIBOLD = "ui_semibold"
 # Emojis a color (para textos reales que los usan, como la bio de Instagram).
 FONT_EMOJI = "emoji"
 
+# El grosor de cada tipografía, como lo dice el layout («weight», el mismo nombre que usa el verificador en
+# verification/instagram_zones.py): sirve para saber si un texto se distingue de la interfaz de Instagram.
+WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR = "heavy", "bold", "regular"
+FONT_WEIGHTS = {FONT_HEAVY: WEIGHT_HEAVY, FONT_GROTESK: WEIGHT_BOLD, FONT_SERIF: WEIGHT_REGULAR}
+# Un color es de acento (amarillo, rojo…, no blanco, gris ni negro) si su canal más alto le saca al más bajo al menos
+# esto: el amarillo (255, 208, 0) saca 255 y el rojo (206, 22, 30), 184; el blanco y los grises, 0.
+ACCENT_MIN_SATURATION = 64
+
 GROTESK_TRACKING_EM = -0.06
 HEAVY_TRACKING_EM = -0.035
 SERIF_TRACKING_EM = -0.025

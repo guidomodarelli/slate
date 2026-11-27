@@ -10,7 +10,9 @@ Los cuadros van desde 0; x1 e y1 son exclusivos y una caja se puede salir del cu
 Claves opcionales por elemento: «behind_person» (true si el texto va detrás de la persona: no tapa la cara), «scene»
 (el nombre de la escena gráfica a la que pertenece: sirve para ver escenas repetidas o muy cortas), «visible»
 ([[cuadro, fracción], …]: qué parte de la tinta de un texto de detrás no tapa la persona), «unmasked_of» (el id de
-la versión de detrás de un texto que en una escena sin máscara va encima: esos cuadros se leen) y «margin_tradeoff»
+la versión de detrás de un texto que en una escena sin máscara va encima: esos cuadros se leen), «accent» (true si el
+texto es de color, como el amarillo o el rojo), «weight» (el grosor de su letra: heavy, bold o regular) y
+«margin_tradeoff»
 (true si el motor lo subió a propósito dentro de la barra de arriba para que se lea, hasta TOP_BAR_TRADEOFF_MAX_PX).
 
 Qué se controla (un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS):
@@ -30,7 +32,7 @@ import os
 from collections import defaultdict
 from dataclasses import dataclass
 
-from instagram_zones import (EDGE_MARGIN_PX, EDGE_ZONE_NAME, FRAME_SIZE, TOP_BAR, TOP_BAR_TRADEOFF_MAX_PX,
+from instagram_zones import (EDGE_MARGIN_PX, EDGE_ZONE_NAME, FRAME_SIZE, TOP_BAR, TOP_BAR_TRADEOFF_MAX_PX, WEIGHTS,
                              intrusions)
 from results import ERROR, INFO, OK, WARNING, CheckResult
 from thresholds import (FACE_COVER_RATIO, LAYOUT_SCHEMA, LAYOUT_SUFFIX, MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS,
@@ -57,6 +59,8 @@ class Element:
     visible: dict = None          # cuadro → fracción de la tinta a la vista (textos detrás de la persona)
     margin_tradeoff: bool = False
     unmasked_of: str = ""         # id de la versión de detrás de este texto, si acá va encima (escena sin máscara)
+    accent: bool = False          # texto de color (amarillo, rojo…), no blanco ni gris
+    weight: str = ""              # grosor de la letra (WEIGHTS) o "" si el layout no lo dice
 
 
 @dataclass(frozen=True)
@@ -99,9 +103,14 @@ def _parse_element(index, item, name):
             raise ValueError(f"{where} («{item['id']}») tiene un «visible» que no es [cuadro, fracción entre 0 y 1]: "
                              f"{str(entry)[:80]}")
         visible[entry[0]] = float(entry[1])
+    if not isinstance(item.get("accent", False), bool):
+        raise ValueError(f"{where} («{item['id']}») tiene «accent» = {item['accent']!r}; tiene que ser true o false")
+    if item.get("weight", WEIGHTS[0]) not in WEIGHTS:
+        raise ValueError(f"{where} («{item['id']}») tiene «weight» = {item['weight']!r}; tiene que ser {', '.join(WEIGHTS)}")
     return Element(item["id"], item["kind"], item["label"], boxes, bool(item.get("behind_person", False)),
                    scene if isinstance(scene, str) else "", visible, bool(item.get("margin_tradeoff", False)),
-                   item.get("unmasked_of") if isinstance(item.get("unmasked_of"), str) else "")
+                   item.get("unmasked_of") if isinstance(item.get("unmasked_of"), str) else "",
+                   item.get("accent", False), item.get("weight", ""))
 
 
 def load_layout(path):

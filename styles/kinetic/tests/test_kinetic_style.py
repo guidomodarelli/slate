@@ -799,6 +799,35 @@ def test_the_render_writes_where_each_text_graphic_and_the_face_went():
     assert all(abs(a - b) <= LAYOUT_TOLERANCE_PX for a, b in zip(drawn, recorded)), (drawn, recorded)
 
 
+def test_each_word_in_the_layout_says_if_it_is_colored_and_how_heavy_its_letter_is():
+    """Para saber si un texto se distingue de la interfaz de Instagram, el layout dice por palabra si es de color
+    («accent») y el grosor de su tipografía («weight»), con los mismos nombres que usa el verificador."""
+    import render
+    from constants import FONT_WEIGHTS, RED
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext, TalkingScene
+    from text_layers import is_accent
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    title = WordBlock(build_title([TitleLine("serif", [WordSpec("vos", 0.0)]),
+                                   TitleLine("heavy", [WordSpec("NO", 0.0, RED), WordSpec("IMPORTA", 0.0, YELLOW)])],
+                                  max_width=700), anchor=(540, 600), end=2.0)
+    stack = WordBlock(build_stack([[WordSpec("hola", 0.0)]], size=120), anchor=(200, 1200), end=2.0)
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                           scenes=[TalkingScene(0.0, 2.0, timeline)], text_blocks=[title, stack], defocus_intro=False)
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        recorder.begin_frame(0)
+        render._compose(plan, FrameContext(1.0, display, analysis, FACE_SOURCE_POINT), recorder)
+        words = {element["label"]: element for element in recorder.as_dict(1)["elements"] if element["kind"] == "text"}
+    assert (words["vos"].get("accent", False), words["vos"]["weight"]) == (False, "regular")
+    assert (words["NO"]["accent"], words["NO"]["weight"]) == (True, "heavy")
+    assert (words["IMPORTA"]["accent"], words["IMPORTA"]["weight"]) == (True, "heavy")
+    assert (words["hola"].get("accent", False), words["hola"]["weight"]) == (False, "bold")
+    assert set(FONT_WEIGHTS.values()) == set(safe_layout.ZONES.WEIGHTS), "los mismos nombres que el verificador"
+    assert not is_accent(WHITE) and not is_accent((128, 128, 128)) and not is_accent((0, 0, 0)) and is_accent(YELLOW)
+
+
 def test_drawing_in_several_processes_gives_the_same_reel_and_layout_as_in_one():
     """M3: el render reparte los cuadros entre procesos; el video y el layout tienen que salir iguales que en uno solo."""
     import render
