@@ -77,6 +77,26 @@ def companion_path(video_path, suffix):
     return os.path.splitext(video_path)[0] + suffix
 
 
+def relative_path(target, folder):
+    """target relativo a folder, con «/» (sirve en Windows, Mac y Linux). En otra unidad de Windows no hay ruta
+    relativa: va la ruta entera, también con «/»."""
+    target, folder = os.path.abspath(target), os.path.abspath(folder)
+    try:
+        return os.path.relpath(target, folder).replace(os.sep, "/")
+    except ValueError:
+        return target.replace(os.sep, "/")
+
+
+def rebase_cuts_manifest(manifest, from_folder, to_folder):
+    """La misma lista de cortes, con sus rutas (MANIFEST_PATH_KEYS) relativas a to_folder en vez de from_folder: la
+    usan el corte al dejarla junto a un reel (cutting/attach_cuts.py) y el motor al copiarla junto al suyo."""
+    rebased = dict(manifest)
+    for key in MANIFEST_PATH_KEYS:
+        if isinstance(rebased.get(key), str):
+            rebased[key] = relative_path(os.path.normpath(os.path.join(from_folder, rebased[key])), to_folder)
+    return rebased
+
+
 def find_cuts_manifest(video_path):
     """La lista de cortes que está al lado del video: <video>.cuts.json o, en proyectos anteriores, <video>.cortes.json
     (si están las dos, vale la del nombre nuevo). None si no hay ninguna."""

@@ -11,9 +11,9 @@ import os
 import cutting_paths  # noqa: F401
 from checks import cuts_manifest_for, load_cuts_manifest  # noqa: E402
 from cut_settings import CUT_SUFFIX, SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TOOL_VERSION, VIDEO_EXTENSION  # noqa: E402
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_PATH_KEYS, MANIFEST_SEGMENTS_KEY,  # noqa: E402
-                            MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY, WORDS_SUFFIX,
-                            companion_path)
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,  # noqa: E402
+                            MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY, WORDS_SUFFIX, companion_path,
+                            rebase_cuts_manifest, relative_path)
 
 DESCRIPTION_KEY = "descripcion"
 REQUEST_KEY = "pedido"
@@ -28,14 +28,6 @@ PUBLISH_ORDER = ("video", "words", "txt")   # la lista de cortes va aparte, últ
 class ManifestError(ValueError):
     """La lista de cortes no se puede leer o escribir donde se pidió: el mensaje dice qué hacer."""
 
-
-def relative_path(target, folder):
-    """target relativo a folder, con «/» (sirve en Windows, Mac y Linux). En otra unidad de Windows, la ruta entera."""
-    target, folder = os.path.abspath(target), os.path.abspath(folder)
-    try:
-        return os.path.relpath(target, folder).replace(os.sep, "/")
-    except ValueError:
-        return target.replace(os.sep, "/")
 
 
 def output_paths(folder, base):
@@ -100,15 +92,6 @@ def write_json_atomically(path, data):
     write_text_atomically(path, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
 
 
-def rebase_manifest(manifest, from_folder, to_folder):
-    """La misma lista, con las rutas relativas a to_folder en vez de from_folder."""
-    rebased = dict(manifest)
-    for key in MANIFEST_PATH_KEYS:
-        if isinstance(rebased.get(key), str):
-            rebased[key] = relative_path(os.path.normpath(os.path.join(from_folder, rebased[key])), to_folder)
-    return rebased
-
-
 def attach_to_reel(reel_path, cut_video_path, force=False):
     """Deja <reel>.cuts.json al lado del reel, con la lista del video cortado que usó (las rutas reescritas).
 
@@ -123,7 +106,7 @@ def attach_to_reel(reel_path, cut_video_path, force=False):
     except ValueError as error:
         raise ManifestError(str(error)) from error
     target = companion_path(reel_path, CUTS_MANIFEST_SUFFIX)
-    rebased = manifest if MANIFEST_UNVERIFIABLE_KEY in manifest else rebase_manifest(
+    rebased = manifest if MANIFEST_UNVERIFIABLE_KEY in manifest else rebase_cuts_manifest(
         manifest, os.path.dirname(os.path.abspath(source)), os.path.dirname(os.path.abspath(target)))
     if os.path.exists(target) and not force:
         with open(target, encoding="utf-8") as existing_file:

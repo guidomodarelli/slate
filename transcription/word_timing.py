@@ -16,6 +16,9 @@ tan seguro está de cada uno. Acá se juntan en palabras y se ajustan los tiempo
 import math
 from dataclasses import dataclass, replace
 
+import repo_paths  # noqa: F401  (deja importable verification/, donde está la forma del .words.json)
+from reel_contracts import WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY  # noqa: E402
+
 WORD_START_MARKERS = ("▁", " ")
 TIME_EPSILON = 1e-9                 # para que dos tiempos iguales no dependan del redondeo
 PUNCTUATION_CHARACTERS = set(".,;:!?¿¡…\"'«»()[]-–—")
@@ -289,6 +292,8 @@ def refine_with_voice(words, voiced, timing):
 
 
 def to_json_items(words, time_decimals, confidence_decimals):
-    """Forma del .words.json del kit ({word, start, end}) más «conf», la confianza de la palabra."""
-    return [{"word": word.text, "start": round(word.start, time_decimals), "end": round(word.end, time_decimals),
-             "conf": round(word.confidence, confidence_decimals)} for word in words]
+    """Forma del .words.json del kit ({word, start, end}) más «conf», la confianza de la palabra (las claves son las de
+    verification/reel_contracts.py)."""
+    return [{WORD_TEXT_KEY: word.text, WORD_START_KEY: round(word.start, time_decimals),
+             WORD_END_KEY: round(word.end, time_decimals), WORD_CONFIDENCE_KEY: round(word.confidence, confidence_decimals)}
+            for word in words]

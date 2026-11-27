@@ -20,7 +20,7 @@ from disk_cache import cache_key, cached_array, file_identity, source_fingerprin
 from effects import defocus
 from layout_record import KIND_FACE, LayoutRecorder, element_identity
 from legibility import keep_readable
-from reel_contracts import CUTS_MANIFEST_SUFFIX, MANIFEST_PATH_KEYS, companion_path, find_cuts_manifest
+from reel_contracts import CUTS_MANIFEST_SUFFIX, companion_path, find_cuts_manifest, rebase_cuts_manifest
 from scenes import FrameContext
 from segmentation import wall_foreground_share
 from sound import build_soundtrack
@@ -192,12 +192,9 @@ def _copy_cuts_manifest(video_path, output_path):
     with open(source, encoding="utf-8") as manifest_file:
         manifest = json.load(manifest_file)
     target = companion_path(output_path, CUTS_MANIFEST_SUFFIX)
-    source_folder = os.path.dirname(os.path.abspath(source))
-    target_folder = os.path.dirname(os.path.abspath(target))
-    for key in MANIFEST_PATH_KEYS:
-        if key in manifest:
-            absolute = os.path.normpath(os.path.join(source_folder, manifest[key]))
-            manifest[key] = os.path.relpath(absolute, target_folder).replace(os.sep, "/")
+    # Con la misma reescritura que el corte: si el reel queda en otra unidad de Windows, va la ruta entera
+    manifest = rebase_cuts_manifest(manifest, os.path.dirname(os.path.abspath(source)),
+                                    os.path.dirname(os.path.abspath(target)))
     with open(target, "w", encoding="utf-8") as manifest_file:
         json.dump(manifest, manifest_file, ensure_ascii=False, indent=1)
 

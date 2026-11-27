@@ -22,7 +22,8 @@ sys.path.insert(0, CUTTING_FOLDER)
 import cutting_paths  # noqa: E402
 from cli_common import use_utf8_output  # noqa: E402
 from checks import check_cuts, cuts_manifest_for, find_ending_problems, load_words, probe_video  # noqa: E402
-from cut_manifest import ManifestError, attach_to_reel, rebase_manifest, relative_path  # noqa: E402
+from cut_manifest import ManifestError, attach_to_reel  # noqa: E402
+from reel_contracts import rebase_cuts_manifest, relative_path  # noqa: E402
 from cut_points import (PlacedSegment, PlacementError, PlacementMasks, check_with_verifier, ignore_clicks,  # noqa: E402
                         join_adjacent, place_segments, snap_to_frame)
 from cut_render import cut_audio, frame_counts  # noqa: E402
@@ -322,9 +323,20 @@ def test_paths_in_the_list_are_relative_with_forward_slashes():
     target = os.path.join(base, "repo", "2 Crudos", "clip.MP4")
     folder = os.path.join(base, "repo", "3 Editados", "clip")
     assert relative_path(target, folder) == "../../2 Crudos/clip.MP4"
-    rebased = rebase_manifest({"fuente": "../../2 Crudos/clip.MP4", "transcripcion_fuente": "clip.words.json"},
-                              folder, os.path.join(folder, "versiones"))
+    rebased = rebase_cuts_manifest({"fuente": "../../2 Crudos/clip.MP4", "transcripcion_fuente": "clip.words.json"},
+                                   folder, os.path.join(folder, "versiones"))
     assert rebased == {"fuente": "../../../2 Crudos/clip.MP4", "transcripcion_fuente": "../clip.words.json"}
+
+
+def test_a_reel_on_another_windows_drive_keeps_the_whole_path_to_the_raw():
+    # La lista la reescriben igual el corte y el motor (reel_contracts.rebase_cuts_manifest): antes, el motor fallaba
+    # con un ValueError de os.path.relpath si el reel quedaba en otra unidad
+    if os.name != "nt":
+        raise Skipped("las unidades de disco son de Windows")
+    rebased = rebase_cuts_manifest({"fuente": "../../2 Crudos/clip.MP4", "transcripcion_fuente": "clip.words.json"},
+                                   "C:\\repo\\3 Editados\\clip", "D:\\entregas")
+    assert rebased == {"fuente": "C:/repo/2 Crudos/clip.MP4",
+                       "transcripcion_fuente": "C:/repo/3 Editados/clip/clip.words.json"}, rebased
 
 
 # ── Lo que marcó la revisión del PR #5 ─────────────────────────────────────────
