@@ -1156,7 +1156,7 @@
         "verification/tests/test_verification.py"
       ],
       "date": "2026-11-27",
-      "commit": null,
+      "commit": "d9f0aae",
       "verified_by": "La plantilla es la franja de los ojos del arranque y no cambia; en cada cuadro se busca en todo el cuadro (correlación normalizada por FFT a media resolución) y entre los candidatos de todos los cuadros se elige el camino más parecido que no salta sin un corte (Viterbi), siguiendo también de cerca los mejores caminos del cuadro anterior; el seguimiento lee los cortes del propio video (<video>.cuts.json). En TUSM1096, contra los 13 puntos medidos a mano: 17, 19, 9, 16, 8, 9, 8, 11, 13, 11, 11, 17 y 23 px (máximo 23 en vez de 230, mediana 11 en vez de 49); contra el seguimiento tramo por tramo anclado en esos puntos, mediana 13 px y máximo 49 (antes 56 y 244), y tarda unos 7 s, como antes (8 s). IMG_4554 revisado a ojo en 40 cuadros: el punto queda entre los ojos (también con la cabeza inclinada y los ojos cerrados). Si el parecido baja de 0,3 por medio segundo, el render avisa el tramo; ReelPlan.eye_track_path usa un <video>.eyes.json medido tal cual. El layout guarda el punto de los ojos de la cara y la hoja de cuadros del verificador lo marca en magenta con la caja de la cara (render de TUSM1096 de punta a punta y verify_reel.py: el punto cae entre los ojos en todos los cuadros de la hoja). Pruebas nuevas con cuadros sintéticos de 30 s (parpadeos, luz que cambia, dos cortes avisados o sin avisar, la cara tapada 1,6 s) y con un video H.264 real: el seguimiento anterior falla las tres primeras (se pierde en el primer corte: hasta 53 px de 270). 104/104 pruebas del motor y 54/54 del verificador."
     },
     {
@@ -1171,7 +1171,7 @@
         "CLAUDE.md"
       ],
       "date": "2026-11-27",
-      "commit": null,
+      "commit": "d9f0aae",
       "verified_by": "Sección nueva «Cuando algo sale mal: arreglar la causa, no solo el video» en CLAUDE.md (debajo de «Mi estilo», así no la pisa el kit): verificar cada paso sin esperar a que lo marquen; buscar si la causa es del motor, de una regla o de la sesión; si es del motor o de una regla, arreglarla con su prueba y su entrada en el registro, en una rama propia, con PR y el loop de autofix de Codex (pedido permanente, también en un subagente); avisar qué se encontró y el link del PR. «Verificar siempre» suma mirar el punto de los ojos en la hoja de cuadros. El primer caso es M16."
     }
   ],
