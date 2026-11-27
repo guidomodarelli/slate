@@ -303,9 +303,15 @@ def _card_box_on_frame(box, card_size, rotation_deg, scale, center_x, center_y):
     return (min(x for x, _ in points), min(y for _, y in points), max(x for x, _ in points), max(y for _, y in points))
 
 
+def _touches_canvas(box):
+    """¿La caja (x0, y0, x1, y1, x1/y1 exclusivos) tiene algún píxel adentro del cuadro de salida?"""
+    return box[0] < CANVAS_WIDTH and box[2] > 0 and box[1] < CANVAS_HEIGHT and box[3] > 0
+
+
 def draw_video_card(canvas, card, zoom, context, center_x, center_y, layout_id=None):
     """Tarjeta redondeada con tu video (entra con rebote y desenfoque) y su etiqueta tipo píldora. Si el render está
-    registrando el layout, anota el texto de adentro y la etiqueta en coordenadas del cuadro (layout_id los nombra)."""
+    registrando el layout, anota el texto de adentro y la etiqueta en coordenadas del cuadro (layout_id los nombra):
+    lo que queda entero afuera del cuadro no se anota (no se ve), y lo que se ve en parte va con su caja entera."""
     time = context.time
     if not (-OFFSCREEN_MARGIN_PX < center_y < CANVAS_HEIGHT + OFFSCREEN_MARGIN_PX):
         return
@@ -336,8 +342,9 @@ def draw_video_card(canvas, card, zoom, context, center_x, center_y, layout_id=N
         recorder = active_recorder()
         if recorder is not None and layout_id and pill_box is not None:
             left, top = round(center_x - pill.width / 2), round(pill_center_y - pill.height / 2)
-            recorder.add_box(f"{layout_id}-label", KIND_TEXT, card.label,
-                             (left + pill_box[0], top + pill_box[1], left + pill_box[2], top + pill_box[3]))
+            label_box = (left + pill_box[0], top + pill_box[1], left + pill_box[2], top + pill_box[3])
+            if _touches_canvas(label_box):
+                recorder.add_box(f"{layout_id}-label", KIND_TEXT, card.label, label_box)
     recorder = active_recorder()
     if recorder is not None and layout_id:
         for block_index, (block, boxes) in enumerate(inner_boxes, 1):
@@ -345,8 +352,9 @@ def draw_video_card(canvas, card, zoom, context, center_x, center_y, layout_id=N
                 continue
             union = (min(box[0] for box in boxes), min(box[1] for box in boxes), max(box[2] for box in boxes),
                      max(box[3] for box in boxes))
-            recorder.add_box(f"{layout_id}-text-{block_index:02d}", KIND_TEXT, block.layout_label(),
-                             _card_box_on_frame(union, card.size, rotation_deg, scale, center_x, center_y))
+            text_box = _card_box_on_frame(union, card.size, rotation_deg, scale, center_x, center_y)
+            if _touches_canvas(text_box):
+                recorder.add_box(f"{layout_id}-text-{block_index:02d}", KIND_TEXT, block.layout_label(), text_box)
 
 
 class MapScene(Scene):
