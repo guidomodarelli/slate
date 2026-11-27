@@ -11,7 +11,7 @@ opcionales: "behind_person": true en los textos que van detrás de la persona (l
 texto sobre la cara) y "scene": "<nombre>" en los gráficos que forman una escena (level up, cronómetro…), para avisar
 si una escena se repite o dura muy poco. Los textos de detrás llevan además "visible": [[cuadro, fracción], …], la parte
 de su tinta que la persona no tapa en cada cuadro (chequeo «Legible»), y "margin_tradeoff": true si el motor los subió
-a propósito dentro de la barra de arriba de Instagram para que se lean (legibility.py): no es un aviso de zona. Si el
+a propósito dentro de la zona de precaución de arriba para que se lean (legibility.py). Si el
 mismo texto de la capa de atrás pasa por una escena sin máscara (va encima de la persona), ahí es otro elemento, sin
 "behind_person" y con "unmasked_of": el id de su versión de detrás (para el chequeo «Legible», esos cuadros se leen).
 Cada palabra dice además cómo es su letra: "weight" (heavy, bold o regular: el grosor de su tipografía) y "accent": true

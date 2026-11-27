@@ -11,15 +11,15 @@ Claves opcionales por elemento: «behind_person» (true si el texto va detrás d
 (el nombre de la escena gráfica a la que pertenece: sirve para ver escenas repetidas o muy cortas), «visible»
 ([[cuadro, fracción], …]: qué parte de la tinta de un texto de detrás no tapa la persona), «unmasked_of» (el id de
 la versión de detrás de un texto que en una escena sin máscara va encima: esos cuadros se leen), «accent» (true si el
-texto es de color, como el amarillo o el rojo), «weight» (el grosor de su letra: heavy, bold o regular) y
-«margin_tradeoff»
-(true si el motor lo subió a propósito dentro de la barra de arriba para que se lea, hasta TOP_BAR_TRADEOFF_MAX_PX).
+texto es de color, como el amarillo o el rojo) y «weight» (el grosor de su letra: heavy, bold o regular).
 
 Qué se controla (un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS):
   · Bordes (error): un texto que se sale del cuadro queda cortado.
   · Encimados (error): dos textos que se pisan.
   · Instagram (aviso): un texto o un gráfico debajo de la barra de arriba, la columna de íconos o la descripción de
-    abajo, o pegado al borde (instagram_zones.py).
+    abajo, o pegado al borde (instagram_zones.py). En la zona de precaución de arriba («+ Reels Amigos», solo en el
+    primer reel), un texto que se distingue de la interfaz (grande y grueso, o de color y no chico) es información;
+    uno chico o fino, o un gráfico, es aviso: se confunde con los botones de Instagram.
   · Cara (aviso): un texto que tapa la cara.
   · Legible (aviso): un texto detrás de la persona que no se lee nunca (regla de Guido, 26/11/2026): ninguna racha de
     MIN_READABLE_SECONDS con al menos READABLE_VISIBLE_FRACTION de su tinta a la vista.
@@ -32,8 +32,8 @@ import os
 from collections import defaultdict
 from dataclasses import dataclass
 
-from instagram_zones import (EDGE_MARGIN_PX, EDGE_ZONE_NAME, FRAME_SIZE, TOP_BAR, TOP_BAR_TRADEOFF_MAX_PX, WEIGHTS,
-                             intrusions)
+from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
+                             FRAME_SIZE, WEIGHTS, cautions, intrusions, stands_out)
 from results import ERROR, INFO, OK, WARNING, CheckResult
 from thresholds import (FACE_COVER_RATIO, LAYOUT_SCHEMA, LAYOUT_SUFFIX, MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS,
                       MIN_LAYOUT_ISSUE_SECONDS, MIN_READABLE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX,
@@ -57,7 +57,6 @@ class Element:
     behind_person: bool = False
     scene: str = ""
     visible: dict = None          # cuadro → fracción de la tinta a la vista (textos detrás de la persona)
-    margin_tradeoff: bool = False
     unmasked_of: str = ""         # id de la versión de detrás de este texto, si acá va encima (escena sin máscara)
     accent: bool = False          # texto de color (amarillo, rojo…), no blanco ni gris
     weight: str = ""              # grosor de la letra (WEIGHTS) o "" si el layout no lo dice
@@ -108,7 +107,7 @@ def _parse_element(index, item, name):
     if item.get("weight", WEIGHTS[0]) not in WEIGHTS:
         raise ValueError(f"{where} («{item['id']}») tiene «weight» = {item['weight']!r}; tiene que ser {', '.join(WEIGHTS)}")
     return Element(item["id"], item["kind"], item["label"], boxes, bool(item.get("behind_person", False)),
-                   scene if isinstance(scene, str) else "", visible, bool(item.get("margin_tradeoff", False)),
+                   scene if isinstance(scene, str) else "", visible,
                    item.get("unmasked_of") if isinstance(item.get("unmasked_of"), str) else "",
                    item.get("accent", False), item.get("weight", ""))
 
@@ -240,47 +239,62 @@ def check_overlapping_texts(layout):
     return _result("Encimados", ERROR, problems, "ningún texto se encima con otro")
 
 
-def _tradeoff_top(height):
-    """Hasta dónde puede subir el motor un texto, a propósito, dentro de la barra de arriba (en píxeles del cuadro)."""
-    return round((TOP_BAR.box[3] - TOP_BAR_TRADEOFF_MAX_PX) * height / FRAME_SIZE[1])
-
-
-def _accepted_tradeoff(element, box, zone_name, height):
-    """Una subida a la barra de arriba que el motor hizo para que el texto se lea (margin_tradeoff), sin pasarse."""
-    return element.margin_tradeoff and zone_name == TOP_BAR.name and box[1] >= _tradeoff_top(height) - ZONE_TOLERANCE_PX
+def _looks(element, text_height, frame_height):
+    """Cómo es un texto, para decir por qué se confunde con la interfaz de Instagram (en píxeles de 1080×1920)."""
+    height = round(text_height * FRAME_SIZE[1] / frame_height)
+    weight = element.weight or "grosor sin dato"
+    return (f"{height} px de alto, {weight}, {'de color' if element.accent else 'blanco'}: se distingue en blanco y "
+            f"grueso desde {CAUTION_WHITE_MIN_HEIGHT_PX} px, o de color desde {CAUTION_ACCENT_MIN_HEIGHT_PX} px")
 
 
 def check_instagram_zones(layout):
-    """Textos y gráficos debajo de lo que dibuja Instagram o pegados al borde (aviso). Lo que el motor subió a la barra
-    de arriba a propósito para que se lea (margin_tradeoff, hasta TOP_BAR_TRADEOFF_MAX_PX) no es un aviso: se cuenta."""
+    """Textos y gráficos debajo de lo que dibuja Instagram o pegados al borde (aviso). En la zona de precaución de
+    arriba («+ Reels Amigos», solo en el primer reel) un texto que se distingue de la interfaz (stands_out) es
+    información; uno que no, o un gráfico, es aviso: se confunde con los botones o lo tapa esa fila."""
     width, height = layout.size
     problems = []
-    tradeoffs = []
+    distinct = []
     for element in layout.elements:
         if element.kind == FACE_KIND:
             continue
         touched = defaultdict(set)
         labels = {}
-        lifted = False
+        standing_out, confusing = set(), {}
         for frame, box in element.boxes.items():
-            for zone in intrusions(_shrunk(box, ZONE_TOLERANCE_PX), width, height):
-                if _accepted_tradeoff(element, box, zone.name, height):
-                    lifted = True
-                    continue
+            shrunk = _shrunk(box, ZONE_TOLERANCE_PX)
+            for zone in intrusions(shrunk, width, height):
                 touched[zone.name].add(frame)
                 labels[zone.name] = zone.label
-        if lifted:
-            tradeoffs.append(_quoted(element))
+            if cautions(shrunk, width, height):
+                text_height = box[3] - box[1]
+                if element.kind == TEXT_KIND and stands_out(text_height, element.weight, element.accent, height):
+                    standing_out.add(frame)
+                else:
+                    confusing[frame] = text_height
         for zone_name, frames in touched.items():
             for run in _long_runs(frames, layout.fps):
-                where = (f"queda pegado al borde (deja menos de {EDGE_MARGIN_PX} px de aire)" if zone_name == EDGE_ZONE_NAME
+                where = (f"queda pegado al borde (no deja {EDGE_ZONE_LABEL})" if zone_name == EDGE_ZONE_NAME
                          else f"cae debajo de {labels[zone_name]}")
                 problems.append(f"{_quoted(element)} {where} {_span(run, layout.fps)}")
-    ok_detail = "textos y gráficos adentro de la zona segura de Instagram"
-    if tradeoffs:
-        ok_detail += (f" ({', '.join(tradeoffs)} sube{'n' if len(tradeoffs) > 1 else ''} a propósito dentro de la barra "
-                      f"de arriba, como mucho {TOP_BAR_TRADEOFF_MAX_PX} px, para que se lea detrás de la cabeza)")
-    return _result("Instagram", WARNING, problems, ok_detail)
+        for run in _long_runs(confusing, layout.fps):
+            if element.kind == TEXT_KIND:
+                tallest = max(confusing[frame] for frame in range(run[0], run[1] + 1) if frame in confusing)
+                why = f"se confunde con los botones de Instagram ({_looks(element, tallest, height)})"
+            else:
+                why = "en el primer reel lo tapa «+ Reels Amigos»"
+            problems.append(f"{_quoted(element)} cae en la zona de precaución de arriba y {why} {_span(run, layout.fps)}")
+        if _long_runs(standing_out, layout.fps):
+            distinct.append(_quoted(element))
+    caution_note = ""
+    if distinct:
+        caution_note = (f"en la zona de precaución de arriba van {', '.join(distinct)}, que se distingue"
+                        f"{'n' if len(distinct) > 1 else ''} de la interfaz (en el primer reel ahí está «+ Reels Amigos»)")
+    if problems:
+        result = _result("Instagram", WARNING, problems, "")
+        return CheckResult(result.name, result.status, result.detail + (f"\n{caution_note}" if caution_note else ""))
+    if distinct:
+        return CheckResult("Instagram", INFO, f"textos y gráficos adentro de la zona segura de Instagram; {caution_note}")
+    return CheckResult("Instagram", OK, "textos y gráficos adentro de la zona segura de Instagram")
 
 
 def check_face_cover(layout):

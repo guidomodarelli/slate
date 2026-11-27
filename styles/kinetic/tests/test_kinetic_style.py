@@ -1103,9 +1103,9 @@ def _wall_with_person(path, person_top):
                     "-c:a", "aac", "-t", "1", path], check=True, capture_output=True)
 
 
-# Con la barra de arriba de 135 px, el título detrás de la cabeza arranca en y = 135: una «persona» desde y = 160 lo
-# tapa casi entero, y subiéndolo dentro de la barra (sin pasar el aire) se lee.
-PERSON_COVERING_THE_TITLE = 160
+# El título detrás de la cabeza arranca en SAFE_TOP: una «persona» 25 px más abajo lo tapa casi entero, y subiéndolo
+# dentro de la zona de precaución de arriba (sin llegar a la barra que Instagram tapa siempre) se lee.
+PERSON_COVERING_THE_TITLE = safe_layout.SAFE_TOP + 25
 
 
 def _behind_title_plan(video, output):

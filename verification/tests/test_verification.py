@@ -21,7 +21,9 @@ from checks import (ERROR, INFO, OK, WARNING, Word, check_format, check_loudness
                     find_cut_problems, find_ending_problems, sibilant_probe_window, verify_reel)
 from contact_sheet import choose_frames, make_contact_sheet  # noqa: E402
 from layout_checks import check_layout, load_layout  # noqa: E402
-from instagram_zones import EDGE_MARGIN_PX, EDGE_ZONE_NAME, FRAME_SIZE, ZONES, intrusions, safe_area  # noqa: E402
+from instagram_zones import (BOTTOM_CAPTION_TOP_PX, CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX,  # noqa: E402
+                             EDGE_ZONE_NAME, FRAME_SIZE, RIGHT_BUTTONS_LEFT_PX, RIGHT_BUTTONS_TOP_PX, SIDE_MARGIN_PX,
+                             TOP_BAR_HEIGHT_PX, TOP_CAUTION_BOTTOM_PX, ZONES, cautions, intrusions, safe_area)
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
 from thresholds import (ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUT_SIBILANT_PROBE_SECONDS, CUTS_MANIFEST_SUFFIX,  # noqa: E402
@@ -460,9 +462,16 @@ def test_hook_process_blocks_with_exit_code_2_and_explains_on_stderr():
 
 def test_the_safe_area_avoids_every_instagram_zone_and_the_edge_air():
     x0, y0, x1, y1 = safe_area()
-    assert (x0, y0, x1, y1) == (65, 135, 853, 1500), (x0, y0, x1, y1)   # arriba, la mitad del 14 % (Guido)
-    assert intrusions((x0, y0, x1, y1)) == []
-    for name, box in (("top_bar", (300, y0 - 1, 500, y0 + 50)), ("right_buttons", (x1 - 10, 1200, x1 + 1, 1300)),
+    # Medido en el iPhone de Guido (26/11/2026): 130 de aire a los costados, arriba la zona de precaución hasta 215,
+    # los íconos desde x = 845 y la parte de abajo desde 1460 (con la fila «sigue esta cuenta»)
+    assert (x0, y0, x1, y1) == (130, 215, 845, 1460), (x0, y0, x1, y1)
+    assert (x0, y0, x1, y1) == (SIDE_MARGIN_PX, TOP_CAUTION_BOTTOM_PX, RIGHT_BUTTONS_LEFT_PX, BOTTOM_CAPTION_TOP_PX)
+    assert intrusions((x0, y0, x1, y1)) == [] and cautions((x0, y0, x1, y1)) == []
+    in_the_caution_zone = (300, y0 - 1, 500, y0 + 50)
+    assert intrusions(in_the_caution_zone) == [] and [zone.name for zone in cautions(in_the_caution_zone)] == ["top_caution"]
+    always_covered = (300, TOP_BAR_HEIGHT_PX - 1, 500, TOP_BAR_HEIGHT_PX + 50)
+    assert [zone.name for zone in intrusions(always_covered)] == ["top_bar"]
+    for name, box in (("right_buttons", (x1 - 10, 1200, x1 + 1, 1300)),
                       ("bottom_caption", (300, y1 - 50, 500, y1 + 1))):
         assert [zone.name for zone in intrusions(box)] == [name], (name, intrusions(box))
     for zone in ZONES:
@@ -471,14 +480,17 @@ def test_the_safe_area_avoids_every_instagram_zone_and_the_edge_air():
 
 
 def test_content_may_reach_further_right_above_the_icon_column_but_never_the_edge_air():
-    beside_the_head = (700, 400, FRAME_SIZE[0] - EDGE_MARGIN_PX, 600)      # arriba de la columna de íconos
+    above_the_icons = RIGHT_BUTTONS_TOP_PX - 100
+    beside_the_head = (700, above_the_icons, FRAME_SIZE[0] - SIDE_MARGIN_PX, above_the_icons + 99)
     assert intrusions(beside_the_head) == []
-    stuck_to_the_edge = (700, 400, FRAME_SIZE[0] - EDGE_MARGIN_PX + 1, 600)
+    stuck_to_the_edge = (700, above_the_icons, FRAME_SIZE[0] - SIDE_MARGIN_PX + 1, above_the_icons + 99)
     assert [zone.name for zone in intrusions(stuck_to_the_edge)] == [EDGE_ZONE_NAME]
-    stuck_left = (EDGE_MARGIN_PX - 1, 800, 400, 900)
+    stuck_left = (SIDE_MARGIN_PX - 1, 800, 400, 900)
     assert [zone.name for zone in intrusions(stuck_left)] == [EDGE_ZONE_NAME]
-    under_the_buttons_and_the_caption = (900, 1700, 1000, 1800)
-    assert {zone.name for zone in intrusions(under_the_buttons_and_the_caption)} == {"right_buttons", "bottom_caption"}
+    next_to_the_heart = (RIGHT_BUTTONS_LEFT_PX, RIGHT_BUTTONS_TOP_PX, 900, RIGHT_BUTTONS_TOP_PX + 50)
+    assert [zone.name for zone in intrusions(next_to_the_heart)] == ["right_buttons"]
+    under_the_caption = (RIGHT_BUTTONS_LEFT_PX, BOTTOM_CAPTION_TOP_PX, 900, BOTTOM_CAPTION_TOP_PX + 100)
+    assert [zone.name for zone in intrusions(under_the_caption)] == ["bottom_caption"], "los íconos terminan donde empieza abajo"
 
 
 def test_zones_scale_with_the_frame_size():
@@ -487,6 +499,7 @@ def test_zones_scale_with_the_frame_size():
     assert all(abs(half_value * 2 - full_value) <= 1 for half_value, full_value in zip(half, full)), (half, full)
     assert intrusions((10, 10, 20, 20), 540, 960)[0].name == "top_bar"
     assert intrusions(half, 540, 960) == []
+    assert [zone.name for zone in cautions((200, 60, 300, 100), 540, 960)] == ["top_caution"]
 
 
 LAYOUT_FPS = 25
@@ -635,18 +648,35 @@ def test_the_layout_reader_takes_the_color_and_weight_of_each_text_and_rejects_a
     assert rejected is not None and "weight" in str(rejected), rejected
 
 
-def test_a_text_lifted_into_the_top_bar_to_be_read_is_not_an_instagram_warning():
-    lifted_box = (200, 80, 880, 230)   # adentro de la barra de 135 px, sin pasar el aire de 65
+def _caution_result(folder, height, accent=False, weight=None, kind="text", label="NO"):
+    """El chequeo «Instagram» de un elemento de ese alto que arranca adentro de la zona de precaución de arriba."""
+    top = TOP_BAR_HEIGHT_PX + 10
+    extra = {key: value for key, value in (("accent", accent), ("weight", weight)) if value}
+    element = _element("text-1-01" if kind == "text" else "graphic-1", kind, label,
+                       [(_seconds(0, 2), (300, top, 600, top + height))], **extra)
+    return _layout_results(folder, [element])["Instagram"]
+
+
+def test_in_the_caution_zone_a_text_that_stands_out_from_instagram_is_info_and_one_that_does_not_is_a_warning():
+    """Guido (26/11/2026): «en general encaja cualquier palabra o cualquier frase […] siempre y cuando se distinga del
+    fondo». La interfaz es texto blanco de ~40 px («+ Reels Amigos»): grande y grueso se distingue aunque sea blanco;
+    de color, si no es chico. Chico o fino, sobre todo blanco, se confunde con los botones. Cerca de cada límite."""
+    white, accent = CAUTION_WHITE_MIN_HEIGHT_PX, CAUTION_ACCENT_MIN_HEIGHT_PX
     with tempfile.TemporaryDirectory() as folder:
-        on_purpose = _layout_results(folder, [_element("text-1-behind-02", "text", "importa", [(_seconds(0, 2), lifted_box)],
-                                                       behind_person=True, margin_tradeoff=True)])["Instagram"]
-        unmarked = _layout_results(folder, [_element("text-1", "text", "importa",
-                                                     [(_seconds(0, 2), lifted_box)])])["Instagram"]
-        too_high = _layout_results(folder, [_element("text-1-behind-02", "text", "importa", [(_seconds(0, 2), (200, 40, 880, 190))],
-                                                     behind_person=True, margin_tradeoff=True)])["Instagram"]
-    assert on_purpose.status == OK and "a propósito" in on_purpose.detail, on_purpose
-    assert unmarked.status == WARNING and "barra de arriba" in unmarked.detail, unmarked
-    assert too_high.status == WARNING, "más arriba del tope sigue siendo aviso"
+        big_white_heavy = _caution_result(folder, white, weight="heavy")
+        big_white_bold = _caution_result(folder, white, weight="bold")
+        almost_big_white = _caution_result(folder, white - 1, weight="heavy")
+        big_white_thin = _caution_result(folder, 3 * white, weight="regular")
+        unknown_weight = _caution_result(folder, 3 * white)
+        colored = _caution_result(folder, accent, accent=True, weight="regular")
+        small_colored = _caution_result(folder, accent - 1, accent=True, weight="heavy")
+        graphic = _caution_result(folder, 3 * white, kind="graphic", label="barra de XP")
+    for result in (big_white_heavy, big_white_bold, colored):
+        assert result.status == INFO and "precaución" in result.detail and "«NO»" in result.detail, result
+    for result in (almost_big_white, big_white_thin, unknown_weight, small_colored):
+        assert result.status == WARNING and "se confunde con los botones" in result.detail, result
+    assert "79 px de alto" in almost_big_white.detail and "regular" in big_white_thin.detail, almost_big_white
+    assert graphic.status == WARNING and "Reels Amigos" in graphic.detail, graphic
 
 
 def test_layout_warns_about_repeated_or_too_short_graphic_scenes():
@@ -710,7 +740,7 @@ def test_the_contact_sheet_has_a_frame_per_text_change_and_marks_the_instagram_z
         layout = load_layout(os.path.join(folder, "reel.layout.json"))
         sheet = make_contact_sheet(reel, LAYOUT_FPS, 50, (1080, 1920), layout=layout)
         image = Image.open(sheet.pages[0]).convert("RGB")
-        top_band, middle = image.getpixel((90, 20)), image.getpixel((90, 160))
+        top_band, middle = image.getpixel((90, 8)), image.getpixel((90, 160))   # y = 48 del cuadro: la barra de siempre
         words = [Word("hola", 0.2, 0.7), Word("qué", 0.8, 1.3), Word("tal", 1.4, 1.9)]
         by_words = make_contact_sheet(reel, LAYOUT_FPS, 50, (1080, 1920), words=words)
     assert sheet.frames == (9, 27, 42), sheet.frames

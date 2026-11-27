@@ -1,14 +1,16 @@
 """El área segura del reel: dónde puede ir un texto o un gráfico sin que lo tape Instagram (ni quede pegado al borde).
 
-Las zonas salen de verification/instagram_zones.py (la misma fuente que usa el verificador): la barra de arriba, la
-columna de íconos de la derecha (desde y = 1040), la parte de abajo con el usuario y la descripción, y un aire en los
-cuatro bordes. Lo libre tiene forma de L: arriba de la columna de íconos se puede llegar hasta el aire del borde
-derecho; desde ahí para abajo, solo hasta la columna.
+Las zonas salen de verification/instagram_zones.py (la misma fuente que usa el verificador): la barra de arriba y,
+debajo, la zona de precaución («+ Reels Amigos» en el primer reel), la columna de íconos de la derecha (desde
+y = 900), la parte de abajo con el usuario y la descripción, y el aire de los costados. Lo libre tiene forma de L:
+arriba de la columna de íconos se puede llegar hasta el aire del borde derecho; desde ahí para abajo, solo hasta la
+columna. La zona de precaución queda afuera: solo la usa legibility.py, a propósito.
 
 Para el plan:
     SAFE_LEFT, SAFE_TOP, SAFE_RIGHT, SAFE_BOTTOM      el rectángulo seguro (safe_area())
     SAFE_CENTER_X                                    su centro (corrido a la izquierda por la columna de íconos)
     UPPER_RIGHT, ICONS_TOP                           hasta dónde se llega a la derecha arriba de los íconos
+    CAUTION_TOP                                      el borde de arriba de la zona de precaución (lo más alto)
     pin(block, left=…, bottom=…)                     mueve un bloque de texto para que su tinta toque esos bordes
     keep_inside(blocks)                              lo que quedó en una zona se corre lo mínimo para salir; lo que
                                                      no entra (más grande que lo libre) se avisa y no se toca
@@ -53,6 +55,7 @@ SAFE_CENTER_X = (SAFE_LEFT + SAFE_RIGHT) / 2
 UPPER_RIGHT = ZONES.inner_frame(CANVAS_WIDTH, CANVAS_HEIGHT)[2]
 ICONS_TOP = next(zone.box[1] for zone in ZONES.zones(CANVAS_WIDTH, CANVAS_HEIGHT) if zone.name == "right_buttons")
 UPPER_CENTER_X = (SAFE_LEFT + UPPER_RIGHT) / 2
+CAUTION_TOP = min(zone.box[1] for zone in ZONES.caution_zones(CANVAS_WIDTH, CANVAS_HEIGHT))
 # Los dos rectángulos libres que forman la L: el de arriba (más ancho) y el seguro (hasta abajo)
 FREE_REGIONS = ((SAFE_LEFT, SAFE_TOP, UPPER_RIGHT, ICONS_TOP), (SAFE_LEFT, SAFE_TOP, SAFE_RIGHT, SAFE_BOTTOM))
 

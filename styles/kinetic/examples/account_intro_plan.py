@@ -76,7 +76,7 @@ Shot = face_framing(FACE_POINT)
 
 # ---------------------------------------------------------------- zona segura de Instagram
 # Todo va adentro de safe_area() (verification/instagram_zones.py): ni la barra de arriba, ni la columna de íconos,
-# ni la descripción de abajo, y con aire en los bordes. Arriba de los íconos (hasta y = 1040) se llega hasta UPPER_RIGHT.
+# ni la descripción de abajo, y con aire en los bordes. Arriba de los íconos (hasta ICONS_TOP) se llega hasta UPPER_RIGHT.
 UPPER_WIDTH = UPPER_RIGHT - SAFE_LEFT
 SAFE_WIDTH = SAFE_RIGHT - SAFE_LEFT
 TITLE_GLOW_ALLOWANCE = 40           # el brillo y la sombra de la letra salen un poco del ancho pedido
@@ -131,7 +131,7 @@ def says(phrase, text, color=WHITE):
 
 
 # ---------------------------------------------------------------- cámara: «ángulos» de un mismo plano
-# Con la zona segura, los títulos de arriba empiezan en SAFE_TOP (y = 135). En el primer ángulo y en «para potenciar» (sin texto
+# Con la zona segura, los títulos de arriba empiezan en SAFE_TOP (y = 215). En el primer ángulo y en «para potenciar» (sin texto
 # abajo) la cara va 60–70 px más abajo que en la v7, para que la cabeza no tape la palabra fuerte que va detrás; en los
 # ángulos con texto abajo no se baja, porque el texto quedaría sobre la boca.
 TIMELINE = FramingTimeline([
@@ -283,17 +283,17 @@ TEXT_BLOCKS = [
     RobotWave(HELLO["hola"].start, HELLO["y"].start - 0.04, foot=(250, 1480), height=390),
     # 8 – 11 s: títulos arriba del celular (negro con resaltador) y cada palabra abajo
     pin(WordBlock(build_title([TitleLine("heavy", [ink(HELLO["esta"])]), TitleLine("heavy", [ink(HELLO["cuenta"], True)])],
-                          max_width=860, heavy_max_size=170, on_light_background=True), anchor=(UPPER_CENTER_X, SAFE_TOP),
+                          max_width=UPPER_TITLE_WIDTH, heavy_max_size=170, on_light_background=True), anchor=(UPPER_CENTER_X, SAFE_TOP),
               end=HELLO["te"].start - 0.02, exit_style="cut"),
         top=SAFE_TOP, center_x=UPPER_CENTER_X),
     pin(WordBlock(build_title([TitleLine("heavy", [ink(word) for word in HELLO.span("te voy a")]),
                            TitleLine("heavy", [ink(HELLO["enseñar"], True)])],
-                          max_width=860, heavy_max_size=170, on_light_background=True), anchor=(UPPER_CENTER_X, SAFE_TOP),
+                          max_width=UPPER_TITLE_WIDTH, heavy_max_size=170, on_light_background=True), anchor=(UPPER_CENTER_X, SAFE_TOP),
               end=HELLO["a", 2].start - 0.02, exit_style="cut"),
         top=SAFE_TOP, center_x=UPPER_CENTER_X),
     pin(WordBlock(build_title([TitleLine("heavy", [ink(word) for word in HELLO.span("a usar la")]),
                            TitleLine("heavy", [ink(HELLO["inteligencia"], True)]),
-                           TitleLine("heavy", [ink(HELLO["artificial"], True)])], max_width=860, heavy_max_size=170,
+                           TitleLine("heavy", [ink(HELLO["artificial"], True)])], max_width=UPPER_TITLE_WIDTH, heavy_max_size=170,
                           on_light_background=True), anchor=(UPPER_CENTER_X, SAFE_TOP),
               end=HELLO["para"].start - 0.22, exit_style="blur"),
         top=SAFE_TOP, center_x=UPPER_CENTER_X),

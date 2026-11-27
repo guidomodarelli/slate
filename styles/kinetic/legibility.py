@@ -8,9 +8,9 @@ detrás se mide, con la máscara de la persona de cada cuadro, qué parte de la 
     palabra se lee MIN_READABLE_SECONDS seguidos y, además, casi todo el tiempo que está en pantalla (al menos
     FIXED_READABLE_SHARE: Guido, «Sí, subilo»). Si se lee así, queda como está;
   · si no, el bloque sube de a LIFT_STEP_PX, comiendo margen: hasta el borde de arriba del área segura y, si no alcanza,
-    algo de la barra de arriba de Instagram, hasta TOP_BAR_TRADEOFF_MAX_PX (instagram_zones.py). Se elige la subida
-    más chica con la que se lee así; si entra en la barra, el bloque queda marcado (margin_tradeoff) y el verificador
-    no lo cuenta como aviso de zona;
+    dentro de la zona de precaución de arriba, hasta CAUTION_TOP (instagram_zones.py: «+ Reels Amigos» está solo en
+    el primer reel). Se elige la subida más chica con la que se lee así; si entra en la zona de precaución, el bloque
+    queda marcado (margin_tradeoff);
   · si ninguna subida alcanza, sus palabras pasan adelante de la persona (que se lea un rato no basta).
 Los umbrales salen de verification/thresholds.py: los mismos que usa el chequeo «Legible» del verificador.
 La decisión se guarda en la caché en disco: los cuadros sueltos no la recalculan.
@@ -29,7 +29,7 @@ from PIL import Image
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from layout_record import INK_ALPHA_THRESHOLD
-from safe_layout import SAFE_TOP, ZONES, block_box
+from safe_layout import CAUTION_TOP, SAFE_TOP, block_box
 from scenes import FrameContext
 from text_layers import BEHIND_LAYER, WordBlock
 
@@ -60,8 +60,7 @@ def _load_thresholds():
 THRESHOLDS = _load_thresholds()
 READABLE_VISIBLE_FRACTION = THRESHOLDS.READABLE_VISIBLE_FRACTION
 MIN_READABLE_SECONDS = THRESHOLDS.MIN_READABLE_SECONDS
-TOP_BAR_TRADEOFF_MAX_PX = ZONES.TOP_BAR_TRADEOFF_MAX_PX
-HIGHEST_TOP = SAFE_TOP - TOP_BAR_TRADEOFF_MAX_PX
+HIGHEST_TOP = CAUTION_TOP   # lo más alto adonde sube algo de detrás: nunca la barra que Instagram tapa siempre
 # La misma cuenta que el chequeo «Legible» del verificador: hacen falta MIN_READABLE_FRAMES cuadros seguidos (13 a 25
 # cps). Midiendo un cuadro de cada SAMPLE_EVERY_FRAMES, k muestras seguidas cubren (k − 1) × SAMPLE_EVERY_FRAMES + 1
 # cuadros, así que se piden las suficientes para cubrirlos (7): con redondeo hacia abajo (6) una palabra legible solo en
@@ -204,7 +203,7 @@ def _decision_key(plan, block, eye_track, video_identity):
     digest.update(pickle.dumps(plan.scenes, protocol=pickle.HIGHEST_PROTOCOL))
     digest.update(np.ascontiguousarray(eye_track).tobytes())
     return cache_key(video_identity, digest.hexdigest(), READABLE_VISIBLE_FRACTION, MIN_READABLE_SECONDS,
-                     TOP_BAR_TRADEOFF_MAX_PX, FIXED_READABLE_SHARE,
+                     SAFE_TOP, HIGHEST_TOP, FIXED_READABLE_SHARE,
                      source_fingerprint("legibility", "segmentation", "text_layers", "scenes"))
 
 
@@ -245,5 +244,5 @@ def keep_readable(plan, frame_count, eye_track, read_analysis, scene_at, report=
         top = block_box(block)[1] - decision
         lift_block(block, decision)
         block.margin_tradeoff = top < SAFE_TOP
-        into_bar = f", {SAFE_TOP - top} px dentro de la barra de arriba de Instagram" if block.margin_tradeoff else ""
+        into_bar = f", {SAFE_TOP - top} px dentro de la zona de precaución de arriba" if block.margin_tradeoff else ""
         report(f"  · «{label}» casi no se veía detrás de la cabeza: lo subo {decision} px para que se lea{into_bar}")
