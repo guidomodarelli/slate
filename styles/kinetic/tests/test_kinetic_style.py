@@ -331,6 +331,18 @@ def test_dark_profile_shows_the_real_photo_and_only_the_real_posts():
     assert profile.getpixel((int(right + (right - left) / 2), int((top + bottom) / 2))) == SOCIAL_DARK_BACKGROUND
 
 
+def test_a_profile_without_photo_uses_the_primed_frame_whatever_frame_is_drawn_first():
+    """Sin «foto» en el perfil, el avatar sale de un cuadro del video: tiene que ser el que se preparó antes de
+    repartir el plan, no el primero que le toque dibujar a cada proceso."""
+    primed_color, later_color = (30, 160, 200), (220, 120, 20)
+    screen, _, reel_frame = _profile_flow("oscuro")
+    primed = FrameContext(0.6, Image.new("RGB", CANVAS_SIZE, primed_color), None, (540, 640))
+    later = FrameContext(1.0, Image.new("RGB", CANVAS_SIZE, later_color), None, (540, 640))
+    screen.prime(reel_frame, primed)
+    profile = screen.render(later, 1.0, reel_frame)
+    assert _pixels_near(profile, primed_color) > 1000 and _pixels_near(profile, later_color) == 0
+
+
 def test_instagram_profile_loads_from_json_with_spanish_keys():
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "profile.json")

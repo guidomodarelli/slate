@@ -304,21 +304,26 @@ def _write_next(pending, writer, recorder, frame_count, started):
     _progress(frame_index, frame_count, started)
 
 
-def _prime_scenes(plan, frame_count):
+def _prime_scenes(plan, frame_count, eye_track):
     """Lo que una escena guarda de un cuadro fijo se arma antes de dibujar, igual en un proceso o en varios."""
+    def frame_at(time):
+        return min(frame_count - 1, int(round(time * FRAMES_PER_SECOND)))
+
     def read_display(time):
-        frame_index = min(frame_count - 1, int(round(time * FRAMES_PER_SECOND)))
-        return Image.fromarray(_read_still(plan.video_path, frame_index, CANVAS_SIZE, COLOR_GRADE_FILTER))
+        return Image.fromarray(_read_still(plan.video_path, frame_at(time), CANVAS_SIZE, COLOR_GRADE_FILTER))
+
+    def eye_center_at(time):
+        return tuple(eye_track[frame_at(time)])
     for scene in plan.scenes:
         if hasattr(scene, "prime"):
-            scene.prime(read_display)
+            scene.prime(read_display, eye_center_at)
 
 
 def render(plan):
     _use_utf8_output()
     started = clock.time()
     frame_count, eye_track = _prepare(plan)
-    _prime_scenes(plan, frame_count)
+    _prime_scenes(plan, frame_count, eye_track)
     print("[2/3] Mezclando tu voz con los efectos de sonido…", flush=True)
     audio_path = os.path.splitext(plan.output_path)[0] + ".mezcla.wav"
     build_soundtrack(plan.video_path, plan.sound_events, audio_path)
@@ -364,6 +369,7 @@ def render_stills(plan, times, output_folder):
     _use_utf8_output()
     os.makedirs(output_folder, exist_ok=True)
     frame_count, eye_track = _prepare(plan)
+    _prime_scenes(plan, frame_count, eye_track)
     wanted = {min(frame_count - 1, int(round(time * FRAMES_PER_SECOND))): time for time in times}
     # Cada cuadro es un ffmpeg aparte: se piden todos a la vez (son procesos, no compiten por el GIL).
     with ThreadPoolExecutor(max_workers=STILL_READ_WORKERS) as pool:

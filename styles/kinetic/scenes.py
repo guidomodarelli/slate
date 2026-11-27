@@ -218,14 +218,16 @@ class PhoneScene(Scene):
         framed = apply_framing(display, self.screen_framing, zoom)
         return crop_center(framed, PHONE_SCREEN_SIZE[0] / PHONE_SCREEN_SIZE[1]).resize(PHONE_SCREEN_SIZE, Image.Resampling.BILINEAR)
 
-    def prime(self, read_display):
-        """Antes de dibujar: lo que la pantalla guarda de un cuadro fijo (la miniatura del reel) se arma acá, con el
-        cuadro de ese momento (read_display(tiempo) → imagen), y no con el primero que toque dibujar."""
+    def prime(self, read_display, eye_center_at):
+        """Antes de dibujar: lo que la pantalla guarda de un cuadro fijo (la miniatura del reel y, sin foto de perfil,
+        la foto de respaldo) se arma acá, con el cuadro de ese momento (read_display(tiempo) → imagen) y los ojos de ese
+        cuadro (eye_center_at(tiempo)), y no con el primero que toque dibujar."""
         renderer = self.screen_renderer
         if renderer is None or not hasattr(renderer, "prime"):
             return
         time = math.ceil(renderer.thumbnail_time * FRAMES_PER_SECOND - FRAME_TIME_EPSILON) / FRAMES_PER_SECOND
-        renderer.prime(self._screen(read_display(time), time))
+        display = read_display(time)
+        renderer.prime(self._screen(display, time), FrameContext(time, display, None, eye_center_at(time)))
 
     def render(self, context):
         time = context.time
