@@ -1122,6 +1122,19 @@ def test_keep_inside_takes_ordinary_content_out_of_the_caution_zone():
     assert moved[1] == safe_layout.SAFE_TOP and moved[0] == box[0] and not safe_layout.intrusions(moved), moved
 
 
+def test_the_fitting_shift_combines_the_limits_of_every_box_of_a_block():
+    """Codex (PR #10): la caja quieta pegada al costado izquierdo y la del recede abajo de todo. El corrimiento mínimo
+    de cada una no sirve para la otra, pero (90, −40) deja las dos adentro. Y la L: una caja más ancha que lo de abajo
+    solo entra arriba de los íconos, mientras la otra puede quedar abajo."""
+    left, top, right, bottom = safe_layout.SAFE_LEFT, safe_layout.SAFE_TOP, safe_layout.SAFE_RIGHT, safe_layout.SAFE_BOTTOM
+    assert safe_layout.shift_into_free([(40, 500, 140, 600), (450, 1400, 550, 1500)]) == (left - 40, bottom - 1500)
+    wide = (left - 30, 300, left - 30 + (right - left) + 60, 400)            # más ancha que el área de abajo
+    low = (left - 30, bottom - 100, left + 170, bottom + 40)
+    assert safe_layout.shift_into_free([wide, low]) == (30, -40)
+    assert safe_layout.shift_into_free([(0, top, safe_layout.UPPER_RIGHT - left + 1, top + 10)]) is None, "no entra"
+    assert safe_layout.shift_into_free([(left, top, right, top + 10)]) == (0, 0)
+
+
 def _wall_with_person(path, person_top):
     """Un crudo de 1 s: pared gris y una «persona» roja (saturada) desde person_top hasta abajo, en el medio."""
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=1080x1920:d=1:r=25",

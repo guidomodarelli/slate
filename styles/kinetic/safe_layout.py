@@ -16,6 +16,8 @@ Para el plan:
                                                      no entra (más grande que lo libre) se avisa y no se toca
 """
 import importlib.util
+import itertools
+import math
 import os
 import sys
 
@@ -153,15 +155,44 @@ def pin(block, left=None, right=None, top=None, bottom=None, center_x=None):
     return block
 
 
-def _shift_into(box, region):
-    """El corrimiento mínimo (dx, dy) para que la caja quede adentro de la región, o None si no entra."""
+def _allowed_shifts(box, region):
+    """Los corrimientos que dejan la caja entera adentro de la región: ((dx mín, dx máx), (dy mín, dy máx)), o None si
+    la caja no entra."""
     x0, y0, x1, y1 = box
     left, top, right, bottom = region
-    if x1 - x0 > right - left or y1 - y0 > bottom - top:
+    horizontal, vertical = (left - x0, right - x1), (top - y0, bottom - y1)
+    if horizontal[0] > horizontal[1] or vertical[0] > vertical[1]:
         return None
-    delta_x = left - x0 if x0 < left else (right - x1 if x1 > right else 0)
-    delta_y = top - y0 if y0 < top else (bottom - y1 if y1 > bottom else 0)
-    return delta_x, delta_y
+    return horizontal, vertical
+
+
+def _closest_to_zero(low, high):
+    return min(max(0, low), high)
+
+
+def shift_into_free(boxes):
+    """El corrimiento (dx, dy) más chico que deja todas las cajas adentro de lo libre, o None si no hay ninguno.
+
+    Lo libre es una L (FREE_REGIONS): cada caja tiene que quedar entera en uno de sus dos rectángulos, y una caja puede
+    ir a uno y otra al otro. Por cada combinación se intersecan, eje por eje, los intervalos de corrimiento que permite
+    cada caja, y de lo que queda se toma lo más cerca de (0, 0). Probar solo el corrimiento mínimo de cada caja no
+    alcanzaba: con la caja quieta pegada al costado y la del recede abajo, ninguno servía para las dos (Codex, PR #10)."""
+    best = None
+    for regions in itertools.product(FREE_REGIONS, repeat=len(boxes)):
+        horizontal, vertical = (-math.inf, math.inf), (-math.inf, math.inf)
+        for box, region in zip(boxes, regions):
+            allowed = _allowed_shifts(box, region)
+            if allowed is None:
+                break
+            horizontal = (max(horizontal[0], allowed[0][0]), min(horizontal[1], allowed[0][1]))
+            vertical = (max(vertical[0], allowed[1][0]), min(vertical[1], allowed[1][1]))
+        else:
+            if horizontal[0] > horizontal[1] or vertical[0] > vertical[1]:
+                continue
+            shift = (_closest_to_zero(*horizontal), _closest_to_zero(*vertical))
+            if best is None or (abs(shift[0]) + abs(shift[1]), shift) < (abs(best[0]) + abs(best[1]), best):
+                best = shift
+    return best
 
 
 def _kept_boxes(element):
@@ -184,23 +215,13 @@ def _kept_boxes(element):
     return boxes
 
 
-def _shifted(box, shift):
-    return (box[0] + shift[0], box[1] + shift[1], box[2] + shift[0], box[3] + shift[1])
-
-
 def _fitting_shift(element):
     """(dx, dy) para que el elemento quede adentro de lo libre (en reposo y, si se aleja, ya alejado); (0, 0) si ya
-    está; None si no entra. Se prueban los corrimientos que mete cada caja en cada región, del más chico al más
-    grande, y vale el primero que deja todas las cajas afuera de las zonas."""
+    está; None si no entra."""
     boxes = _kept_boxes(element)
     if not any(intrusions(box) for box in boxes):
         return 0, 0
-    candidates = {shift for box in boxes for shift in (_shift_into(box, region) for region in FREE_REGIONS)
-                  if shift is not None}
-    for shift in sorted(candidates, key=lambda shift: (abs(shift[0]) + abs(shift[1]), shift)):
-        if not any(intrusions(_shifted(box, shift)) for box in boxes):
-            return shift
-    return None
+    return shift_into_free(boxes)
 
 
 def keep_inside(blocks, report=print):
