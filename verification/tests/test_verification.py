@@ -26,8 +26,8 @@ from instagram_zones import (BOTTOM_CAPTION_TOP_PX, CAUTION_ACCENT_MIN_HEIGHT_PX
                              EDGE_ZONE_NAME, FRAME_SIZE, RIGHT_BUTTONS_LEFT_PX, RIGHT_BUTTONS_TOP_PX, SIDE_MARGIN_PX,
                              TOP_BAR_HEIGHT_PX, TOP_CAUTION_BOTTOM_PX, ZONES, cautions, intrusions, safe_area)
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_UNVERIFIABLE_KEY,  # noqa: E402
-                            WORDS_SUFFIX)
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: E402
+                            LEGACY_LAYOUT_SCHEMAS, MANIFEST_UNVERIFIABLE_KEY, WORDS_SUFFIX)
 from terminal_report import Reporter  # noqa: E402
 from thresholds import ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUT_SIBILANT_PROBE_SECONDS, FFMPEG, REVIEW_FOLDER  # noqa: E402
 
@@ -574,15 +574,15 @@ def _element(identifier, kind, label, boxes, **extra):
             "boxes": [[frame, *box] for frame, box in sorted(boxes.items())], **extra}
 
 
-def _write_layout(folder, elements, frame_count=100, name="reel"):
+def _write_layout(folder, elements, frame_count=100, name="reel", schema=LAYOUT_SCHEMA):
     path = os.path.join(folder, name + ".layout.json")
-    _write_json(path, {"schema": "slate.reel_layout/1", "size": [1080, 1920], "fps": LAYOUT_FPS,
+    _write_json(path, {"schema": schema, "size": [1080, 1920], "fps": LAYOUT_FPS,
                        "frame_count": frame_count, "elements": elements})
     return os.path.join(folder, name + ".mp4")
 
 
-def _layout_results(folder, elements, frame_count=100):
-    reel = _write_layout(folder, elements, frame_count)
+def _layout_results(folder, elements, frame_count=100, schema=LAYOUT_SCHEMA):
+    reel = _write_layout(folder, elements, frame_count, schema=schema)
     return {result.name: result for result in check_layout(reel)}
 
 
@@ -632,6 +632,25 @@ def test_layout_warns_about_instagram_zones_and_the_edge_air():
     assert buttons["Instagram"].status == WARNING and "íconos" in buttons["Instagram"].detail, buttons["Instagram"]
     assert caption["Instagram"].status == WARNING and "descripción" in caption["Instagram"].detail, caption["Instagram"]
     assert edge["Instagram"].status == WARNING and "borde" in edge["Instagram"].detail, edge["Instagram"]
+
+
+def test_a_scene_graphic_under_the_icons_is_a_warning_and_an_old_layout_says_scenes_were_not_checked():
+    """TUSM1096 v1 (27/11/2026): la diana de la escena «sistema» quedaba debajo de la columna de íconos y el
+    verificador decía «textos y gráficos adentro» porque el layout no traía los gráficos de las escenas. Desde el
+    esquema /2 el motor los anota como gráficos y se controlan como cualquiera; un layout /1 los puede no traer, y el
+    chequeo lo dice en vez de dar todo bien."""
+    target = _element("system-scene-05440-node-2", "graphic", "objeto pixel «target» de la escena «sistema»",
+                      [(_seconds(0, 2), (688, 938, 952, 1162))])
+    text = _element("text-1-01", "text", "HOLA", [(_seconds(0, 2), (200, 800, 800, 900))])
+    with tempfile.TemporaryDirectory() as folder:
+        covered = _layout_results(folder, [target, text])["Instagram"]
+        current = _layout_results(folder, [text])["Instagram"]
+        legacy = _layout_results(folder, [text], schema=LEGACY_LAYOUT_SCHEMAS[0])["Instagram"]
+        legacy_covered = _layout_results(folder, [target, text], schema=LEGACY_LAYOUT_SCHEMAS[0])["Instagram"]
+    assert covered.status == WARNING and "«target»" in covered.detail and "íconos" in covered.detail, covered
+    assert "motor anterior" not in covered.detail and current.status == OK, (covered, current)
+    assert legacy.status == INFO and "motor anterior" in legacy.detail and "escenas" in legacy.detail, legacy
+    assert legacy_covered.status == WARNING and "motor anterior" in legacy_covered.detail, legacy_covered
 
 
 def test_layout_warns_when_a_text_covers_the_face_unless_it_goes_behind_the_person():

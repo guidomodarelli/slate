@@ -1173,6 +1173,34 @@
       "date": "2026-11-27",
       "commit": "d9f0aae",
       "verified_by": "Sección nueva «Cuando algo sale mal: arreglar la causa, no solo el video» en CLAUDE.md (debajo de «Mi estilo», así no la pisa el kit): verificar cada paso sin esperar a que lo marquen; buscar si la causa es del motor, de una regla o de la sesión; si es del motor o de una regla, arreglarla con su prueba y su entrada en el registro, en una rama propia, con PR y el loop de autofix de Codex (pedido permanente, también en un subagente); avisar qué se encontró y el link del PR. «Verificar siempre» suma mirar el punto de los ojos en la hoja de cuadros. El primer caso es M16."
+    },
+    {
+      "id": "V8",
+      "title": "El verificador no veía los gráficos que dibujan las escenas (el robotito y los objetos de la escena «sistema», las tarjetas, el celular, la carpeta)",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Error que se vio en la hoja de cuadros de TUSM1096 v1 (27/11/2026): la diana de la escena «sistema» quedaba debajo de la columna de íconos de Instagram y el verificador decía «✔ Instagram: textos y gráficos adentro de la zona segura de Instagram»",
+      "evidence": "El layout (<reel>.layout.json) traía solo lo que el render pega mientras dibuja un texto o un gráfico del plan, y la cara: lo que las escenas dibujan sobre su fondo no se anotaba, así que el chequeo de Instagram no lo veía. En TUSM1096 v1 la SystemScene tenía los objetos en x 260 y 820, y 640 y 1050, con pixel_size=8: la diana (unos 264 px de ancho) iba de x ~688 a ~952 a la altura de y ~1050, adentro de la columna de íconos (x ≥ 845 desde y 900); la carpeta de arriba (x 820, y 640) llega con su imagen a x 960, pero su tinta termina en 944 y no toca el aire del borde (x 950). verify_reel.py dio «✔ Instagram»; se vio a ojo en review/reel_v1_frames_4.jpg (54,4 a 58,1 s) y se corrigió a mano en la v2 (x 290 y 740, pixel_size=6). Pasaba lo mismo con las tarjetas del mapa y de «analizando», el celular y la carpeta: en el plan de ejemplo, la tarjeta de «analizando» y la carpeta tocaban la columna de íconos y la tarjeta «consejos» quedaba pegada al borde izquierdo, sin aviso.",
+      "files": [
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/system_scene.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/safe_layout.py",
+        "styles/kinetic/layout_record.py",
+        "styles/kinetic/graphics.py",
+        "styles/kinetic/ui_elements.py",
+        "styles/kinetic/kinetic_paths.py",
+        "styles/kinetic/examples/account_intro_plan.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "verification/reel_contracts.py",
+        "verification/layout_checks.py",
+        "verification/tests/test_verification.py",
+        "CLAUDE.md"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "verified_by": "Cada escena dice qué dibuja encima de su fondo (Scene.layout_parts): el robotito y cada objeto de la escena «sistema», las tarjetas del mapa y de «analizando», el celular, la carpeta con los documentos que ya cayeron y su nombre, y el cursor; sale de las mismas funciones con que la escena lo dibuja, y el render lo anota en el layout como gráficos (render._compose, como la cara). Queda afuera el fondo (el video, la ventana de presentación, el pergamino, el texto que corre) y lo que entra o se va con la cámara (la salida del celular, el zoom a la carpeta, un documento que cae, el cursor que llega, una tarjeta del mapa cortada por el borde). El layout pasa a slate.reel_layout/2; con uno /1 el chequeo de Instagram dice que los gráficos de las escenas no se controlaron. Antes de dibujar, safe_layout.warn_about_scenes corre el mismo chequeo del verificador sobre las escenas y avisa, sin mover nada. El plan de ejemplo centra la carpeta y la tarjeta de «analizando» en el área segura y para la cámara del mapa 20 px más a la izquierda. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: con los objetos de la v1 de TUSM1096 (la diana y la carpeta reales) el layout dibujado por el motor da aviso por la diana en el verificador y el mismo aviso antes de dibujar, y la v2 no (falla sin el arreglo: el layout no trae los objetos); las cajas coinciden con lo que se pinta (la tarjeta, a 3 px de la tinta pegada; el celular y la carpeta, a 16 px de los píxeles); lo que entra o se va con la cámara no se anota; y el plan de ejemplo no deja gráficos de escenas en una zona. En verification/tests/test_verification.py, un gráfico de escena bajo los íconos da aviso y un layout /1 dice que no trae las escenas. 107/107 pruebas del motor y 55/55 del verificador."
     }
   ],
   "renamed_paths": [

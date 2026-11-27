@@ -178,13 +178,19 @@ DOCUMENT_DROPS = [DocumentDrop(NEW_WAYS["nuevas"].start + 0.02, "doc", -110, -8)
                   DocumentDrop(NEW_WAYS["formas"].start - 0.14, "pdf", 0, 4),
                   DocumentDrop(NEW_WAYS["de"].start - 0.18, "xls", 110, 10)]
 FOLDER_ZOOM_START = CUT_ANYONE - 0.25
+# Las escenas también van adentro de la zona segura (el render avisa si no): la carpeta y la tarjeta de «analizando» se
+# centran en ella, como los textos de abajo (centradas en x 540 tocaban la columna de íconos), y la cámara del mapa
+# para en «consejos» 20 px más a la izquierda (en x 40, la tarjeta quedaba pegada al borde izquierdo).
+SCENE_CENTER_X = round(SAFE_CENTER_X)
+FOLDER_CENTER = (SCENE_CENTER_X, 860)
+MAP_TIPS_CAMERA_X = 20
 
 LEARN_KARAOKE = build_karaoke([say(IDEA["lo"]), say(IDEA["que", 2]), say(IDEA["aprendamos"]), yellow(IDEA["acá"])],
                               anchor=(300, 690), size=66, end=IDEA["en"].start, style=SERIF, entrance="fade")
 
 TOOLS, TIPS, EXAMPLES = CONTENT["herramientas"], CONTENT["consejos"], CONTENT["ejemplos"]
 # La tarjeta de «analizando» sube un poco para dejar lugar a «en tu propia profesión» abajo de la zona segura.
-ANALYSIS_CARD_CENTER = (540, 890)
+ANALYSIS_CARD_CENTER = (SCENE_CENTER_X, 890)
 SCENES = [
     TalkingScene(0.00, CUT_HELLO, TIMELINE),
     IntroWindowScene(CUT_HELLO, HELLO["y"].start, Shot(1.18, 760, 880), eye_boxes_start=HELLO["hola"].start + 0.05,
@@ -198,15 +204,17 @@ SCENES = [
                     MapCard((450, 1880), (560, 700), 4, TIPS.start - 0.12, Shot(1.35, 560, 860), "consejos", TIPS.start),
                     MapCard((630, 2760), (560, 700), -3, EXAMPLES.start - 0.12, Shot(1.15, 560, 820),
                             "ejemplos prácticos", EXAMPLES.start)],
-             camera_keys=[(CUT_CONTENT, 110, 40), (TIPS.start - 0.36, 110, 40), (TIPS.start - 0.02, 40, 900),
-                          (EXAMPLES.start - 0.36, 40, 900), (EXAMPLES.start - 0.02, 150, 1780), (MAP_END, 160, 1840)],
+             camera_keys=[(CUT_CONTENT, 110, 40), (TIPS.start - 0.36, 110, 40),
+                          (TIPS.start - 0.02, MAP_TIPS_CAMERA_X, 900), (EXAMPLES.start - 0.36, MAP_TIPS_CAMERA_X, 900),
+                          (EXAMPLES.start - 0.02, 150, 1780), (MAP_END, 160, 1840)],
              path_points=[(-60, 380), (640, 1000), (450, 1880), (630, 2760), (1360, 3500)],
              path_reveals=[(CUT_CONTENT + 0.04, TOOLS.start - 0.10), (TIPS.start - 0.45, TIPS.start - 0.10),
                            (EXAMPLES.start - 0.45, EXAMPLES.start - 0.10), (CONTENT["prácticos"].start, MAP_END)]),
     TalkingScene(MAP_END, CUT_NEW_WAYS, TIMELINE),
     FolderScene(CUT_NEW_WAYS, CUT_ANYONE, label_words=[(word.start, word.display_text()) for word in NEW_WAYS],
                 caption="Trabajo", meta="con IA", click_time=NEW_WAYS["trabajar"].start + 0.02,
-                open_time=NEW_WAYS["trabajar"].start + 0.08, zoom_start=FOLDER_ZOOM_START, documents=DOCUMENT_DROPS),
+                open_time=NEW_WAYS["trabajar"].start + 0.08, zoom_start=FOLDER_ZOOM_START, documents=DOCUMENT_DROPS,
+                center=FOLDER_CENTER),
     TalkingScene(CUT_ANYONE, CUT_IDEA, TIMELINE),
     AnalysisScene(CUT_IDEA, CUT_CLOSING,
                   cards=[MapCard(ANALYSIS_CARD_CENTER, (600, 780), -2.5, CUT_IDEA + 0.09, Shot(1.30, 560, 860),
