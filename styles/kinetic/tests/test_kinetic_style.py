@@ -335,6 +335,18 @@ def test_dark_profile_shows_the_real_photo_and_only_the_real_posts():
     assert profile.getpixel((int(right + (right - left) / 2), int((top + bottom) / 2))) == SOCIAL_DARK_BACKGROUND
 
 
+def test_a_profile_without_photo_uses_the_primed_frame_whatever_frame_is_drawn_first():
+    """Sin «foto» en el perfil, el avatar sale de un cuadro del video: tiene que ser el que se preparó antes de
+    repartir el plan, no el primero que le toque dibujar a cada proceso."""
+    primed_color, later_color = (30, 160, 200), (220, 120, 20)
+    screen, _, reel_frame = _profile_flow("oscuro")
+    primed = FrameContext(0.6, Image.new("RGB", CANVAS_SIZE, primed_color), None, (540, 640))
+    later = FrameContext(1.0, Image.new("RGB", CANVAS_SIZE, later_color), None, (540, 640))
+    screen.prime(reel_frame, primed)
+    profile = screen.render(later, 1.0, reel_frame)
+    assert _pixels_near(profile, primed_color) > 1000 and _pixels_near(profile, later_color) == 0
+
+
 def test_instagram_profile_loads_from_json_with_spanish_keys():
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "profile.json")
@@ -1087,6 +1099,90 @@ def test_a_plan_with_a_scene_that_cannot_be_pickled_still_gets_its_behind_text_f
         else:
             os.environ[render.RENDER_WORKERS_VARIABLE] = previous
     assert title.margin_tradeoff, "se decidió igual: la palabra subió para que se lea"
+
+
+CARD_LAYOUT_TOLERANCE_PX = 24
+
+
+def _load_example_plan(folder):
+    import importlib.util
+    with _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
+        spec = importlib.util.spec_from_file_location("account_intro_plan_cards", EXAMPLE_PLAN)
+        example = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(example)
+    return example
+
+
+def _changed_box(first, second):
+    rows, columns = np.nonzero(np.abs(first.astype(np.int16) - second.astype(np.int16)).max(axis=2) > 40)
+    return columns.min(), rows.min(), columns.max() + 1, rows.max() + 1
+
+
+def test_the_layout_registers_the_text_inside_cards_and_their_labels_where_they_land_on_the_frame():
+    """Lo que dibujan las escenas (las palabras dentro de la tarjeta de «analizando» y la etiqueta «herramientas» del
+    mapa) también va al layout, llevado al cuadro con la posición, la escala y el giro de la tarjeta."""
+    import render
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext
+    with tempfile.TemporaryDirectory() as folder:
+        example = _load_example_plan(folder)
+        display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+        analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+        eye = example.EYE_TRACKING_START[1]
+        cases = ((example.IDEA["aprendamos"].start + 0.3, "aprendamos", "inner_blocks", []),
+                 (example.TOOLS.start + 0.4, "herramientas", "label", None))
+        for time, label, attribute, emptied in cases:
+            context = FrameContext(time, display, analysis, eye)
+            with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+                recorder.begin_frame(0)
+                with_text = render._compose(example.PLAN, context, recorder)
+                elements = recorder.as_dict(1)["elements"]
+            registered = next(element for element in elements if element["label"] == label)
+            card = next(card for scene in example.SCENES for card in getattr(scene, "cards", [])
+                        if getattr(card, attribute) and (attribute == "label" and card.label == label
+                                                         or attribute == "inner_blocks"))
+            kept = getattr(card, attribute)
+            setattr(card, attribute, emptied)
+            try:
+                without_text = render._compose(example.PLAN, FrameContext(time, display, analysis, eye))
+            finally:
+                setattr(card, attribute, kept)
+            drawn = _changed_box(with_text, without_text)
+            box = registered["boxes"][0][1:]
+            assert registered["kind"] == "text", registered
+            assert all(abs(a - b) <= CARD_LAYOUT_TOLERANCE_PX for a, b in zip(drawn, box)), (label, drawn, box)
+
+
+COPIED_PLAN_SCRIPT = """
+import runpy, sys
+module = runpy.run_path(sys.argv[1], run_name="plan_copiado")
+print(module["ENGINE"])
+print(len(module["PLAN"].text_blocks))
+"""
+
+
+def test_the_example_plan_still_works_when_copied_into_a_project_folder():
+    """Sus instrucciones dicen copiarlo a «3 Editados/<proyecto>/reel_plan.py»: desde ahí tiene que encontrar el motor
+    de esa misma carpeta de trabajo (antes buscaba styles/kinetic dos carpetas arriba y fallaba al importar)."""
+    import shutil
+    repo = os.path.abspath(os.path.join(ENGINE_FOLDER, "..", ".."))
+    with tempfile.TemporaryDirectory() as folder:
+        work = os.path.join(folder, "Editar con IA")
+        shutil.copytree(ENGINE_FOLDER, os.path.join(work, "styles", "kinetic"), ignore=shutil.ignore_patterns("__pycache__"))
+        for needed in ("assets", "verification"):
+            if os.path.isdir(os.path.join(repo, needed)):
+                shutil.copytree(os.path.join(repo, needed), os.path.join(work, needed),
+                                ignore=shutil.ignore_patterns("__pycache__", "tests"))
+        project = os.path.join(work, "3 Editados", "PROYECTO")
+        os.makedirs(project)
+        copied = os.path.join(project, "reel_plan.py")
+        shutil.copy(EXAMPLE_PLAN, copied)
+        environment = {**os.environ, "PYTHONIOENCODING": "utf-8", "KINETIC_CACHE_DIR": os.path.join(folder, "cache")}
+        result = subprocess.run([sys.executable, "-c", COPIED_PLAN_SCRIPT, copied], capture_output=True, text=True,
+                                encoding="utf-8", env=environment, cwd=project)
+        engine_used = result.stdout.splitlines()[-2] if result.returncode == 0 else ""
+        assert result.returncode == 0, result.stderr[-ERROR_TAIL_CHARACTERS:]
+        assert os.path.samefile(engine_used, os.path.join(work, "styles", "kinetic")), engine_used
 
 
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():

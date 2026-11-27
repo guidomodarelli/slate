@@ -20,8 +20,25 @@ import sys
 from dataclasses import replace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ENGINE = os.path.dirname(HERE)
-ROOT = os.path.abspath(os.path.join(ENGINE, "..", ".."))
+ENGINE_FROM_ROOT = os.path.join("styles", "kinetic")
+
+
+def find_repo_root(start):
+    """La carpeta del repo (la que tiene styles/kinetic), buscando hacia arriba desde start: anda igual con el plan en
+    styles/kinetic/examples/ que copiado a «3 Editados/<proyecto>/reel_plan.py»."""
+    folder = start
+    while not os.path.isdir(os.path.join(folder, ENGINE_FROM_ROOT)):
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            raise SystemExit(f"reel_plan: no encontré la carpeta del repo (la que tiene {ENGINE_FROM_ROOT}) arriba de "
+                             f"«{start}»: el plan tiene que estar adentro de la carpeta de trabajo")
+        folder = parent
+    return folder
+
+
+ROOT = find_repo_root(HERE)
+ENGINE = os.path.join(ROOT, ENGINE_FROM_ROOT)
+EXAMPLES = os.path.join(ENGINE, "examples")
 sys.path.insert(0, ENGINE)
 
 from constants import INK, RED, WHITE, YELLOW  # noqa: E402
@@ -43,8 +60,8 @@ from ui_elements import ProfileFlowScreen, ProfileFlowTimes, load_instagram_prof
 # ---------------------------------------------------------------- archivos del reel
 PROJECT = os.path.join(ROOT, "3 Editados", "EXEN6302")
 VIDEO_PATH = os.environ.get("KINETIC_EXAMPLE_VIDEO", os.path.join(PROJECT, "EXEN6302_corte_v3.mp4"))
-WORDS_PATH = os.path.join(HERE, "account_intro.words.json")        # en un proyecto: <crudo>_cut.words.json
-CUTS = CutList.load(os.path.join(HERE, "account_intro.cuts.json"))  # en un proyecto: CutList.load_for(VIDEO_PATH)
+WORDS_PATH = os.path.join(EXAMPLES, "account_intro.words.json")        # en un proyecto: <crudo>_cut.words.json
+CUTS = CutList.load(os.path.join(EXAMPLES, "account_intro.cuts.json"))  # en un proyecto: CutList.load_for(VIDEO_PATH)
 PROFILE_PATH = os.path.join(ROOT, "assets", "guido", "instagram", "profile.json")
 OUTPUT_PATH = os.environ.get("KINETIC_EXAMPLE_OUTPUT", os.path.join(os.path.dirname(VIDEO_PATH), "reel_ejemplo.mp4"))
 STILLS_FOLDER = os.environ.get("CUADROS_DIR", os.path.join(os.path.dirname(OUTPUT_PATH), "frames_ejemplo"))

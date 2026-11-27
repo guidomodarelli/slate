@@ -58,6 +58,27 @@ def word_part(number, label):
         yield
 
 
+def active_recorder():
+    """El registrador del render en curso, o None (cuadros sueltos, pruebas)."""
+    return _active
+
+
+@contextmanager
+def collect_pastes(target):
+    """Junta en una lista las cajas de tinta de lo que se pegue sobre target (una tarjeta, una pantalla), en
+    coordenadas de target: para registrar el texto que una escena dibuja adentro de otra imagen."""
+    boxes = []
+    if _active is None:
+        yield boxes
+        return
+    entry = (target, boxes)
+    _active._collectors.append(entry)
+    try:
+        yield boxes
+    finally:
+        _active._collectors.remove(entry)
+
+
 def composite_layer(canvas, layer):
     """canvas.alpha_composite(layer) para capas del tamaño del cuadro (el pixel art), avisándole al registrador."""
     note_paste(canvas, layer, 0, 0)
@@ -82,6 +103,7 @@ class LayoutRecorder:
         self._pending = {}
         self._pending_visible = {}
         self._occluder = None
+        self._collectors = []
 
     def __enter__(self):
         global _active
@@ -164,16 +186,21 @@ class LayoutRecorder:
             self._union(box)
 
     def paste(self, canvas, image, left, top):
-        if self._current is None or canvas is not self._target:
+        collecting = [boxes for target, boxes in self._collectors if target is canvas]
+        if not collecting and (self._current is None or canvas is not self._target):
             return
         box = ink_box(image)
         if box is None:
             return
         x0, y0, x1, y1 = box
         left, top = int(round(left)), int(round(top))
-        self._union((left + x0, top + y0, left + x1, top + y1))
-        if self.elements[self._current].get("behind_person"):
-            self._count_visible(image, left, top)
+        box = (left + x0, top + y0, left + x1, top + y1)
+        for boxes in collecting:
+            boxes.append(box)
+        if self._current is not None and canvas is self._target:
+            self._union(box)
+            if self.elements[self._current].get("behind_person"):
+                self._count_visible(image, left, top)
 
     def _count_visible(self, image, left, top):
         """Cuánta tinta de lo pegado queda a la vista (lo que está adentro del cuadro y no tapa la persona)."""
