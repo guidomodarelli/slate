@@ -4,13 +4,14 @@ va a ver, bueno, podés comer un poco de margen»).
 Un texto «detrás de la cabeza» se ve donde no está la persona. Si la cabeza lo tapa casi entero todo el tiempo que está
 en pantalla («NO IMPORTA» en la v8 con la zona segura), no se lee nunca. Antes de dibujar, para cada bloque con texto
 detrás se mide, con la máscara de la persona de cada cuadro, qué parte de la tinta de cada palabra queda a la vista:
-  · si cada palabra se ve al menos READABLE_VISIBLE_FRACTION durante MIN_READABLE_SECONDS seguidos, queda como está;
+  · una palabra se lee en un cuadro si se ve al menos READABLE_VISIBLE_FRACTION de su tinta; el bloque se lee si cada
+    palabra se lee MIN_READABLE_SECONDS seguidos y, además, casi todo el tiempo que está en pantalla (al menos
+    FIXED_READABLE_SHARE: Guido, «Sí, subilo»). Si se lee así, queda como está;
   · si no, el bloque sube de a LIFT_STEP_PX, comiendo margen: hasta el borde de arriba del área segura y, si no alcanza,
     algo de la barra de arriba de Instagram, hasta TOP_BAR_TRADEOFF_MAX_PX (instagram_zones.py). Se elige la subida
-    más chica con la que cada palabra se lee al menos FIXED_READABLE_SHARE del tiempo que está en pantalla (si ninguna
-    llega, la que más se lee); si entra en la barra, el bloque queda marcado (margin_tradeoff) y el verificador no lo
-    cuenta como aviso de zona;
-  · si ni así se lee, sus palabras pasan adelante de la persona.
+    más chica con la que se lee así; si entra en la barra, el bloque queda marcado (margin_tradeoff) y el verificador
+    no lo cuenta como aviso de zona;
+  · si ninguna subida alcanza, sus palabras pasan adelante de la persona (que se lea un rato no basta).
 Los umbrales salen de verification/thresholds.py: los mismos que usa el chequeo «Legible» del verificador.
 La decisión se guarda en la caché en disco: los cuadros sueltos no la recalculan.
 """
@@ -41,9 +42,9 @@ READ_WORKERS = 8
 FRONT = -1   # en la caché: «pasalo adelante»
 # Lo que da pickle con una escena que no se puede serializar (por ejemplo, una subclase definida adentro de una función)
 UNPICKLABLE_ERRORS = (pickle.PicklingError, TypeError, AttributeError)
-# Cuando hay que arreglarlo, que se lea al menos la mitad del tiempo: con «NO IMPORTA» de la v8, subirlo 50 px ya da
-# 0,5 s seguidos legibles pero solo el 24 % del tiempo; 110 px, el 55 %; 140 px, el 94 %.
-FIXED_READABLE_SHARE = 0.5
+# Lo de detrás se tiene que leer casi siempre (Guido, 26/11/2026, mirando «NO IMPORTA» de la v8: «Sí, subilo»). En la
+# v8, subirlo 50 px ya daba 0,5 s seguidos legibles pero solo el 24 % del tiempo; 110 px, el 55 %; 140 px, el 94 %.
+FIXED_READABLE_SHARE = 0.9
 
 
 def _load_thresholds():
@@ -182,15 +183,15 @@ def _decide(plan, block, frame_count, eye_track, read_analysis, scene_at):
         return 0
     max_lift = max(0, box[1] - HIGHEST_TOP)
     samples = _samples(plan, block, frames, eye_track, read_analysis, scene_at, max_lift)
-    if is_readable(samples):
-        return 0
-    lifts = range(LIFT_STEP_PX, max_lift + 1, LIFT_STEP_PX)
-    readable_lifts = [lift for lift in lifts if is_readable(samples, lift)]
-    for lift in readable_lifts:
-        if readable_share(samples, lift) >= FIXED_READABLE_SHARE:
+    return lift_to_read(samples, max_lift)
+
+
+def lift_to_read(samples, max_lift):
+    """La subida más chica (0 es dejarlo donde está, después de a LIFT_STEP_PX hasta max_lift) con la que el bloque se
+    lee casi siempre: la racha del verificador y al menos FIXED_READABLE_SHARE del tiempo. FRONT si ninguna alcanza."""
+    for lift in range(0, max_lift + 1, LIFT_STEP_PX):
+        if is_readable(samples, lift) and readable_share(samples, lift) >= FIXED_READABLE_SHARE:
             return lift
-    if readable_lifts:
-        return max(readable_lifts, key=lambda lift: (readable_share(samples, lift), -lift))
     return FRONT
 
 
@@ -220,7 +221,7 @@ def _bring_to_front(block):
 
 
 def keep_readable(plan, frame_count, eye_track, read_analysis, scene_at, report=print):
-    """Revisa cada bloque con texto detrás de la persona y, si no se lee nunca, lo sube o lo pasa adelante.
+    """Revisa cada bloque con texto detrás de la persona y, si no se lee casi siempre, lo sube o lo pasa adelante.
     read_analysis(cuadro) da el cuadro de análisis; scene_at(escenas, tiempo), la escena de ese momento."""
     video_identity = file_identity(plan.video_path)
     for block in plan.text_blocks:
@@ -238,7 +239,8 @@ def keep_readable(plan, frame_count, eye_track, read_analysis, scene_at, report=
         label = block.layout_label()
         if decision == FRONT:
             _bring_to_front(block)
-            report(f"  · «{label}» no se lee detrás de la cabeza ni subiéndolo hasta {HIGHEST_TOP} px: lo paso adelante")
+            report(f"  · «{label}» no se lee casi siempre detrás de la cabeza ni subiéndolo hasta {HIGHEST_TOP} px: "
+                   "lo paso adelante")
             continue
         top = block_box(block)[1] - decision
         lift_block(block, decision)

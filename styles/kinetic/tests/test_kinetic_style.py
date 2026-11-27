@@ -983,6 +983,24 @@ def test_visible_fraction_counts_the_ink_the_person_does_not_cover_and_what_a_li
     assert legibility.readable_share(hidden_then_seen) == 0.5 and legibility.readable_share(hidden_then_seen, 60) == 1.0
 
 
+def test_a_behind_text_read_only_part_of_the_time_goes_up_until_it_reads_almost_always_or_to_the_front():
+    """Guido («Sí, subilo»): no alcanza con que se lea un rato. Leída el 60 % del tiempo, sube lo justo para leerse
+    casi siempre; si con lo que puede subir no llega, pasa adelante; leída el 95 %, queda donde está."""
+    alpha = np.zeros((300, 300), np.uint8)
+    alpha[100:200, 50:250] = 255                       # una «palabra» de 100 px de alto
+    covered = np.zeros((300, 300), np.uint8)
+    covered[130:, :] = 255                             # la cabeza le tapa el 70 %: subiéndola L px se ve (30 + L) %
+    free = legibility.WordInk(alpha, np.zeros((300, 300), np.uint8), max_lift=60)
+    hidden = legibility.WordInk(alpha, covered, max_lift=60)
+    sometimes = [{0: free}] * 12 + [{0: hidden}] * 8
+    assert legibility.is_readable(sometimes) and legibility.readable_share(sometimes) == 0.6, "se lee, pero un rato"
+    assert legibility.lift_to_read(sometimes, 60) == 50, "con 50 px se ve el 80 % de la tinta en todos los cuadros"
+    assert legibility.lift_to_read(sometimes, 40) == legibility.FRONT, "subiendo 40 px no llega: va adelante"
+    almost_always = [{0: free}] * 19 + [{0: hidden}]
+    assert legibility.lift_to_read(almost_always, 60) == 0, "el 95 % del tiempo ya es casi siempre"
+    assert legibility.FIXED_READABLE_SHARE == 0.9
+
+
 def test_the_engine_asks_for_the_same_readable_run_as_the_verifier():
     """A 25 cps y midiendo cuadro por medio, una palabra legible solo en los cuadros 0–11 (12 cuadros) no alcanza: el
     verificador pide 13 seguidos. Con la cuenta redondeada hacia abajo, el motor la daba por legible."""
@@ -1267,8 +1285,8 @@ def test_frames_without_a_person_mask_count_as_uncovered_for_the_behind_text():
         _wall_with_person(video, PERSON_COVERING_THE_TITLE)
         plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"))
         timeline = plan.framing_timeline
-        plan.scenes = [TalkingScene(0.0, 0.4, timeline),
-                       IntroWindowScene(0.4, 1.0, Framing(1.0, *FACE_SOURCE_POINT), eye_boxes_start=0.5)]
+        plan.scenes = [TalkingScene(0.0, 0.06, timeline),   # tapa solo el primer cuadro medido: se lee el 92 %
+                       IntroWindowScene(0.06, 1.0, Framing(1.0, *FACE_SOURCE_POINT), eye_boxes_start=0.5)]
         anchor_before = title.anchor
         render.render(plan)
         with open(os.path.join(folder, "reel.layout.json"), encoding="utf-8") as layout_file:
