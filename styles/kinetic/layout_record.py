@@ -16,7 +16,9 @@ de su tinta que la persona no tapa en cada cuadro (chequeo «Legible»). Si el m
 Cada palabra dice además cómo es su letra: "weight" (heavy, bold o regular: el grosor de su tipografía) y "accent": true
 si es de color (amarillo, rojo…; no blanco ni gris). Con eso y el alto de su caja, el verificador sabe si se distingue
 de la interfaz de Instagram en la zona de precaución de arriba. La cara lleva además "eyes": [[cuadro, x, y], …], el
-punto de los ojos que usó el motor (enteros, en píxeles del cuadro de salida): la hoja de cuadros lo marca.
+punto de los ojos que usó el motor (enteros, en píxeles del cuadro de salida): la hoja de cuadros lo marca. Las letras que
+un gráfico dibuja (el «LEVEL UP!» pixel) van aparte, como otro gráfico con "letters": true, "weight" y "accent": en la
+zona de precaución se juzgan como un texto (lettering(), dentro del dibujo del gráfico).
 
 Cómo se registra: mientras el render dibuja un elemento (`with recorder.element(...)`), cada pegado sobre el cuadro
 (motion.paste_rgba y composite_layer) le avisa al registrador activo, que suma la caja de tinta de lo pegado. Lo que
@@ -30,13 +32,14 @@ import json
 import os
 import re
 from contextlib import contextmanager
+from dataclasses import dataclass
 
 import numpy as np
 
 import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato del layout)
 # Los tipos de elemento se re-exportan: render.py, scenes.py y overlays.py los toman de acá (KIND_FACE no se usa acá)
-from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_EYES_KEY, LAYOUT_SCHEMA,  # noqa: F401
-                            LAYOUT_SUFFIX, companion_path)
+from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_EYES_KEY, LAYOUT_LETTERS_KEY,  # noqa: F401
+                            LAYOUT_SCHEMA, LAYOUT_SUFFIX, companion_path)
 
 INK_ALPHA_THRESHOLD = 128
 _INK_TABLE = [0] * INK_ALPHA_THRESHOLD + [255] * (256 - INK_ALPHA_THRESHOLD)
@@ -72,6 +75,25 @@ def note_paste(canvas, image, left, top):
     """Lo llama paste_rgba: si hay un registrador activo y se pega sobre el cuadro que está dibujando, suma la caja."""
     if _active is not None:
         _active.paste(canvas, image, left, top)
+
+
+@dataclass(frozen=True)
+class LetterLook:
+    """Cómo son unas letras que se dibujan como gráfico: de color (accent) o blancas, y su grosor (LAYOUT_WEIGHTS)."""
+    accent: bool
+    weight: str
+
+
+@contextmanager
+def lettering(suffix, label, look):
+    """Lo usa un gráfico al pegar sus letras (el «LEVEL UP!»): si se está registrando el layout, van aparte, como otro
+    gráfico (<id del gráfico>-<suffix>) que dice que son letras, con su color y su grosor. Sin un gráfico en curso, no
+    hace nada."""
+    if _active is None or _active._current is None:
+        yield
+        return
+    with _active.letters_part(suffix, label, look):
+        yield
 
 
 @contextmanager
@@ -151,7 +173,7 @@ class LayoutRecorder:
         self.frame = frame_index
 
     def _register(self, element_id, kind, label, behind_person=False, scene=None, unmasked_of=None, accent=False,
-                  weight=None):
+                  weight=None, letters=False):
         """Da de alta el elemento o, si ya estaba, le suma lo que ahora se sabe de él. Un mismo id puede llegar primero
         sin un dato y después con él: por ejemplo, una palabra que se registró en otro proceso antes de pasar por una
         escena sin máscara. Antes se quedaba con lo primero que llegaba y el layout dependía del orden."""
@@ -171,6 +193,8 @@ class LayoutRecorder:
             entry["accent"] = True
         if weight:
             entry["weight"] = weight
+        if letters:
+            entry[LAYOUT_LETTERS_KEY] = True
 
     @contextmanager
     def occluded_by(self, mask):
@@ -214,20 +238,37 @@ class LayoutRecorder:
         finally:
             self._current = previous
 
+    @contextmanager
+    def letters_part(self, suffix, label, look):
+        """Las letras del gráfico actual, aparte: otro gráfico con «letters», su color y su grosor (y la escena del
+        gráfico, si forma una). Lo que se pegue adentro cuenta solo para las letras."""
+        parent = self.elements[self._current]
+        part_id = f"{self._current}-{suffix}"
+        self._register(part_id, KIND_GRAPHIC, label, scene=parent.get("scene"), accent=look.accent,
+                       weight=look.weight, letters=True)
+        previous = self._current
+        self._current = part_id
+        try:
+            yield
+        finally:
+            self._current = previous
+
     def merge(self, elements):
         """Suma las cajas que registró otro proceso (el render en paralelo) para los mismos elementos."""
         for element in elements:
             self._register(element["id"], element["kind"], element["label"], element.get("behind_person", False),
                            element.get("scene"), element.get("unmasked_of"), element.get("accent", False),
-                           element.get("weight"))
+                           element.get("weight"), element.get(LAYOUT_LETTERS_KEY, False))
             self.elements[element["id"]]["boxes"].extend(element["boxes"])
             if "visible" in element:
                 self.elements[element["id"]]["visible"].extend(element["visible"])
             if LAYOUT_EYES_KEY in element:
                 self.elements[element["id"]].setdefault(LAYOUT_EYES_KEY, []).extend(element[LAYOUT_EYES_KEY])
 
-    def add_box(self, element_id, kind, label, box):
-        """Una caja calculada aparte (por ejemplo, la cara)."""
+    def add_box(self, element_id, kind, label, box, look=None):
+        """Una caja calculada aparte (por ejemplo, la cara). Con look (LetterLook), el elemento son letras."""
+        if look is not None:
+            self._register(element_id, kind, label, accent=look.accent, weight=look.weight, letters=True)
         with self.element(element_id, kind, label, target=None):
             self._union(box)
 

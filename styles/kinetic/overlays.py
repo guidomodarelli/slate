@@ -10,14 +10,15 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from constants import FONT_GROTESK, WHITE
-from layout_record import KIND_GRAPHIC, composite_layer
+from layout_record import KIND_GRAPHIC, LetterLook, composite_layer, lettering
 from motion import clamp01, ease_out_back, ease_out_cubic, lerp, multiply_alpha, paste_rgba
 from pixel_assets import (PIXEL_INK, PIXEL_WHITE, PIXEL_YELLOW, PIXEL_YELLOW_LIGHT, draw_pixel_stick,
                           make_pixel_hand, make_pixel_star, make_pixel_stopwatch, make_pixel_text, pixel_layer,
                           upscale_layer)
 from pixel_robot import DEFAULT_LOOK, PIXEL_LOOKS, pixel_size_for, render_pixel_robot, shoulder_cell
 from robot import RobotPose
-from text_layers import BEHIND_LAYER
+from reel_contracts import WEIGHT_HEAVY  # noqa: E402  (layout_record ya sumó verification/ al sys.path)
+from text_layers import BEHIND_LAYER, is_accent
 from typography import load_font
 from ui_elements import make_follow_button
 
@@ -68,6 +69,12 @@ XP_BAR_CELLS = (46, 6)
 XP_SEGMENT_CELLS = 5
 STAR_COUNT = 12
 LEVEL_TITLE_GAP_CELLS = 0
+# Las letras pixel son de trazo grueso (una celda entera): en la zona de precaución se juzgan como un texto pesado. El
+# «LEVEL UP!» va aparte en el layout («letters»); «XP» y «+XP» son chicas y siguen como parte del gráfico.
+PIXEL_LETTERS_WEIGHT = WEIGHT_HEAVY
+LEVEL_TITLE_COLOR = PIXEL_YELLOW
+LEVEL_TITLE_LAYOUT_SUFFIX = "title"
+LEVEL_TITLE_LOOK = LetterLook(accent=is_accent(LEVEL_TITLE_COLOR), weight=PIXEL_LETTERS_WEIGHT)
 
 
 class Overlay:
@@ -458,9 +465,10 @@ class LevelUpBurst(Overlay):
         pixel = max(0, round(self.title_pixel_size * ease_out_back(clamp01(since / 0.28)) * self._presence(time)))
         if pixel <= 0:
             return
-        title = make_pixel_text(LEVEL_TEXT, pixel)
+        title = make_pixel_text(LEVEL_TEXT, pixel, LEVEL_TITLE_COLOR)
         bottom = self.center[1] - LEVEL_TITLE_GAP_CELLS * self.pixel_size + title.height / 2
-        paste_rgba(canvas, title, self.center[0] - title.width / 2, bottom - title.height)
+        with lettering(LEVEL_TITLE_LAYOUT_SUFFIX, f"letras «{LEVEL_TEXT}»", LEVEL_TITLE_LOOK):
+            paste_rgba(canvas, title, self.center[0] - title.width / 2, bottom - title.height)
 
     def _draw(self, canvas, time):
         if time < self.level_time:

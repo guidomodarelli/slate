@@ -16,7 +16,8 @@ Claves opcionales por elemento: «behind_person» (true si el texto va detrás d
 (el nombre de la escena gráfica a la que pertenece: sirve para ver escenas repetidas o muy cortas), «visible»
 ([[cuadro, fracción], …]: qué parte de la tinta de un texto de detrás no tapa la persona), «unmasked_of» (el id de
 la versión de detrás de un texto que en una escena sin máscara va encima: esos cuadros se leen), «accent» (true si el
-texto es de color, como el amarillo o el rojo), «weight» (el grosor de su letra: heavy, bold o regular) y, en la cara,
+texto es de color, como el amarillo o el rojo), «weight» (el grosor de su letra: heavy, bold o regular), «letters»
+(true en un gráfico que son letras, como el «LEVEL UP!» pixel: lleva «accent» y «weight» como un texto) y, en la cara,
 «eyes» ([[cuadro, x, y], …]: el punto de los ojos que usó el motor; la hoja de cuadros lo marca).
 
 Qué se controla (un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS):
@@ -25,7 +26,8 @@ Qué se controla (un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS):
   · Instagram (aviso): un texto o un gráfico debajo de la barra de arriba, la columna de íconos o la descripción de
     abajo, o pegado al borde (instagram_zones.py). En la zona de precaución de arriba («+ Reels Amigos», solo en el
     primer reel), un texto que se distingue de la interfaz (grande y grueso, o de color y no chico) es información;
-    uno chico o fino, o un gráfico, es aviso: se confunde con los botones de Instagram.
+    uno chico o fino, o un gráfico, es aviso: se confunde con los botones de Instagram. Las letras que un gráfico
+    dibuja («letters») se juzgan como un texto; arriba de la zona de precaución, nada.
   · Cara (aviso): un texto que tapa la cara.
   · Legible (aviso): un texto detrás de la persona que no se lee nunca (regla de Guido, 26/11/2026): ninguna racha de
     MIN_READABLE_SECONDS con al menos READABLE_VISIBLE_FRACTION de su tinta a la vista.
@@ -40,9 +42,9 @@ from dataclasses import dataclass
 
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
                              FRAME_SIZE, cautions, intrusions, stands_out)
-from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_SCHEMA,
-                            LAYOUT_SCHEMAS, LAYOUT_SUFFIX, LAYOUT_WEIGHTS, LEGACY_LAYOUT_SCHEMAS, companion_path,
-                            text_block_of)
+from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_LETTERS_KEY,
+                            LAYOUT_SCHEMA, LAYOUT_SCHEMAS, LAYOUT_SUFFIX, LAYOUT_WEIGHTS, LEGACY_LAYOUT_SCHEMAS,
+                            companion_path, text_block_of)
 from results import ERROR, INFO, OK, WARNING, CheckResult
 from thresholds import (FACE_COVER_RATIO, MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS, MIN_LAYOUT_ISSUE_SECONDS,
                       MIN_READABLE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX, READABLE_VISIBLE_FRACTION,
@@ -71,6 +73,7 @@ class Element:
     accent: bool = False          # texto de color (amarillo, rojo…), no blanco ni gris
     weight: str = ""              # grosor de la letra (LAYOUT_WEIGHTS) o "" si el layout no lo dice
     eyes: dict = None             # cuadro → (x, y): el punto de los ojos que usó el motor (solo la cara)
+    letters: bool = False         # un gráfico que son letras: en la zona de precaución se juzga como un texto
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,9 @@ def _parse_element(index, item, name):
             raise ValueError(f"{where} («{item['id']}») tiene un «visible» que no es [cuadro, fracción entre 0 y 1]: "
                              f"{str(entry)[:80]}")
         visible[entry[0]] = float(entry[1])
+    if not isinstance(item.get(LAYOUT_LETTERS_KEY, False), bool):
+        raise ValueError(f"{where} («{item['id']}») tiene «{LAYOUT_LETTERS_KEY}» = {item[LAYOUT_LETTERS_KEY]!r}; tiene "
+                         "que ser true o false")
     if not isinstance(item.get("accent", False), bool):
         raise ValueError(f"{where} («{item['id']}») tiene «accent» = {item['accent']!r}; tiene que ser true o false")
     if item.get("weight", LAYOUT_WEIGHTS[0]) not in LAYOUT_WEIGHTS:
@@ -130,7 +136,7 @@ def _parse_element(index, item, name):
     return Element(item["id"], item["kind"], item["label"], boxes, bool(item.get("behind_person", False)),
                    scene if isinstance(scene, str) else "", visible,
                    item.get("unmasked_of") if isinstance(item.get("unmasked_of"), str) else "",
-                   item.get("accent", False), item.get("weight", ""), eyes)
+                   item.get("accent", False), item.get("weight", ""), eyes, item.get(LAYOUT_LETTERS_KEY, False))
 
 
 def load_layout(path):
@@ -274,7 +280,8 @@ def check_instagram_zones(layout):
     arriba («+ Reels Amigos», solo en el primer reel) un texto que se distingue de la interfaz (stands_out) es
     información; uno que no, o un gráfico, es aviso: se confunde con los botones o lo tapa esa fila. Los gráficos de
     las escenas cuentan como cualquier gráfico; si el layout es de antes de que el motor los anotara (esquema /1), se
-    dice que no se controlaron."""
+    dice que no se controlaron. Las letras de un gráfico («letters», el «LEVEL UP!» pixel) se juzgan como un texto
+    (Guido: «ciertas letras que son gruesas y grandes, no importa si van un poco por encima del borde superior»)."""
     width, height = layout.size
     problems = []
     distinct = []
@@ -284,6 +291,7 @@ def check_instagram_zones(layout):
         touched = defaultdict(set)
         labels = {}
         standing_out, confusing = set(), {}
+        reads_as_text = element.kind == KIND_TEXT or element.letters
         for frame, box in element.boxes.items():
             shrunk = _shrunk(box, ZONE_TOLERANCE_PX)
             for zone in intrusions(shrunk, width, height):
@@ -291,7 +299,7 @@ def check_instagram_zones(layout):
                 labels[zone.name] = zone.label
             if cautions(shrunk, width, height):
                 text_height = box[3] - box[1]
-                if element.kind == KIND_TEXT and stands_out(text_height, element.weight, element.accent, height):
+                if reads_as_text and stands_out(text_height, element.weight, element.accent, height):
                     standing_out.add(frame)
                 else:
                     confusing[frame] = text_height
@@ -301,7 +309,7 @@ def check_instagram_zones(layout):
                          else f"cae debajo de {labels[zone_name]}")
                 problems.append(f"{_quoted(element)} {where} {_span(run, layout.fps)}")
         for run in _long_runs(confusing, layout.fps):
-            if element.kind == KIND_TEXT:
+            if reads_as_text:
                 tallest = max(confusing[frame] for frame in range(run[0], run[1] + 1) if frame in confusing)
                 why = f"se confunde con los botones de Instagram ({_looks(element, tallest, height)})"
             else:

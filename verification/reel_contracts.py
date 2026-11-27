@@ -81,6 +81,9 @@ LAYOUT_KINDS = (KIND_TEXT, KIND_GRAPHIC, KIND_FACE)
 # La cara puede traer, además de su caja, el punto de los ojos que usó el motor en cada cuadro ([[cuadro, x, y], …]):
 # la hoja de cuadros lo marca, así un seguimiento que se corrió de los ojos se ve a ojo
 LAYOUT_EYES_KEY = "eyes"
+# Un gráfico que son letras (el «LEVEL UP!» en letras pixel) lleva "letters": true, con el "weight" y el "accent" de un
+# texto: en la zona de precaución de arriba se juzga como un texto (instagram_zones.stands_out), no como un gráfico
+LAYOUT_LETTERS_KEY = "letters"
 # El grosor de la letra de cada palabra («weight»: el de su tipografía); el verificador lo usa para saber si un texto
 # se distingue de la interfaz de Instagram (instagram_zones.stands_out)
 WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR = "heavy", "bold", "regular"

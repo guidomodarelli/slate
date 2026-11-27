@@ -27,7 +27,7 @@ from framing import (Framing, FramingTimeline, apply_framing, apply_framing_to_s
                      crop_center, face_framing, map_point)
 from graphics import make_card  # noqa: E402
 from motion import gaussian_blur_rgba  # noqa: E402
-from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
+from overlays import FollowTap, LevelUpBurst, Overlay, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
 from pixel_assets import make_pixel_hand, make_pixel_text  # noqa: E402
 from pixel_robot import PIXEL_LOOKS, pixel_size_for, render_pixel_robot  # noqa: E402
 from robot import RobotPose  # noqa: E402
@@ -2187,6 +2187,157 @@ def test_a_plan_with_measured_eyes_uses_them_and_tracking_knows_the_cuts_of_the_
         cut_times = render._eye_track_cut_times(plan)
     assert np.array_equal(used, np.array(measured, np.float32))
     assert cut_times == [0.0, 1.0, 1.5, 2.25], cut_times
+
+
+# Letras que el motor dibuja como gráfico, en la zona de precaución de arriba (y 108 a 215). Guido (27/11/2026):
+# «ciertas letras que son gruesas y grandes, no importa si van un poco por encima del borde superior». El «LEVEL UP!»
+# se mide después del estallido (las estrellas y el anillo ya se apagaron): ahí solo quedan sus letras.
+LEVEL_TIME = 0.2
+AFTER_THE_BURST = 1.0
+LETTERS_TEST_END = 2.0
+BIG_TITLE_PIXEL, SMALL_TITLE_PIXEL = 11, 4
+CAUTION_LETTERS_TOP = 150
+SIGN_TEXT = "UP!"   # con las letras que tiene la fuente pixel (pixel_assets.PIXEL_FONT)
+
+
+def _level_up_with_title_top(title_top, title_pixel_size):
+    """Un «LEVEL UP!» amarillo cuyas letras quietas empiezan en y = title_top (el título va centrado en el centro)."""
+    title_height = make_pixel_text("LEVEL UP!", title_pixel_size).height
+    return LevelUpBurst(0.0, LEVEL_TIME, LETTERS_TEST_END, center=(540, title_top + title_height / 2), pixel_size=7,
+                        title_pixel_size=title_pixel_size)
+
+
+def _instagram_after_the_burst(graphic):
+    """El chequeo de Instagram del verificador sobre el layout que anota el motor desde que se apagó el estallido."""
+    import render
+    from layout_checks import check_layout
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext, TalkingScene
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline,
+                           eye_tracking_start=(0.0, FACE_SOURCE_POINT), scenes=[TalkingScene(0.0, 3.0, timeline)],
+                           text_blocks=[graphic], defocus_intro=False)
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    frames = range(round(AFTER_THE_BURST * FRAMES_PER_SECOND), round(LETTERS_TEST_END * FRAMES_PER_SECOND) - 1)
+    with tempfile.TemporaryDirectory() as folder:
+        reel = os.path.join(folder, "reel.mp4")
+        with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+            for frame in frames:
+                recorder.begin_frame(frame)
+                render._compose(plan, FrameContext(frame / FRAMES_PER_SECOND, display, analysis, FACE_SOURCE_POINT),
+                                recorder)
+            elements = recorder.as_dict(frames[-1] + 1)["elements"]
+            recorder.write(reel, frames[-1] + 1)
+        return next(result for result in check_layout(reel) if result.name == "Instagram"), elements
+
+
+def test_big_colored_letters_drawn_as_a_graphic_may_use_the_caution_zone():
+    """El «LEVEL UP!» pixel va al layout con sus letras aparte (un gráfico con «letters», amarillo y pesado): grande, en
+    la zona de precaución es información, como un texto que se distingue; chico, o una figura pixel en el mismo lugar,
+    es aviso, y arriba de y 108 nada entra. Antes las letras eran parte del gráfico y en esa zona siempre daban aviso."""
+    from prop_overlays import PixelProp
+    from results import INFO, WARNING
+    big, elements = _instagram_after_the_burst(_level_up_with_title_top(CAUTION_LETTERS_TOP, BIG_TITLE_PIXEL))
+    letters = [element for element in elements if element.get("letters")]
+    assert [(element["label"], element["accent"], element["weight"]) for element in letters] == \
+        [("letras «LEVEL UP!»", True, "heavy")], letters
+    assert big.status == INFO and "«letras «LEVEL UP!»»" in big.detail and "se distingue" in big.detail, big
+    small, _ = _instagram_after_the_burst(_level_up_with_title_top(CAUTION_LETTERS_TOP, SMALL_TITLE_PIXEL))
+    assert small.status == WARNING and "se confunde con los botones" in small.detail, small
+    figure = PixelProp(0.0, LETTERS_TEST_END, "target", center=(540, CAUTION_LETTERS_TOP + 60), pixel_size=4, bob=False)
+    pixel_figure, _ = _instagram_after_the_burst(figure)
+    assert pixel_figure.status == WARNING and "Reels Amigos" in pixel_figure.detail, pixel_figure
+    too_high, _ = _instagram_after_the_burst(_level_up_with_title_top(safe_layout.CAUTION_TOP - 40, BIG_TITLE_PIXEL))
+    assert too_high.status == WARNING and "barra de arriba" in too_high.detail, too_high
+
+
+class _PixelSign(Overlay):
+    """Un letrero de prueba hecho con las piezas del motor: letras pixel arriba (anotadas como letras) y un objeto
+    pixel abajo. Sirve para ver qué hace keep_inside cuando las letras caen en la zona de precaución y lo demás no."""
+    layout_label = "letrero pixel"
+    LETTERS_GAP_PX = 20
+
+    def __init__(self, start, end, letters_top, letters_pixel, color=YELLOW):
+        super().__init__(start, end)
+        self.letters_top, self.letters_pixel, self.color = letters_top, letters_pixel, color
+
+    def translate(self, delta_x, delta_y):
+        self.letters_top += delta_y
+
+    def _draw(self, canvas, time):
+        from layout_record import LetterLook, lettering
+        from motion import paste_rgba
+        from pixel_props import make_prop
+        from text_layers import is_accent
+        letters = make_pixel_text(SIGN_TEXT, self.letters_pixel, self.color + (255,))
+        with lettering("letters", f"letras «{SIGN_TEXT}»", LetterLook(is_accent(self.color), "heavy")):
+            paste_rgba(canvas, letters, 540 - letters.width / 2, self.letters_top)
+        figure = make_prop("target", 4)
+        paste_rgba(canvas, figure, 540 - figure.width / 2, self.letters_top + letters.height + self.LETTERS_GAP_PX)
+
+
+def test_keep_inside_lets_letters_that_stand_out_into_the_caution_zone_but_not_above_it():
+    """keep_inside mide las letras de un gráfico aparte, como las anota el render: grandes y de color, pueden quedarse
+    en la zona de precaución (lo demás del gráfico, no); chicas, se bajan hasta 215; y nunca suben de y 108."""
+    def letters_top_after(letters_top, letters_pixel):
+        sign = _PixelSign(0.0, 1.0, letters_top, letters_pixel)
+        safe_layout.keep_inside([sign], report=lambda message: None)
+        _, letters = safe_layout.graphic_parts(sign)
+        return letters[0][0][1]
+    assert letters_top_after(CAUTION_LETTERS_TOP, BIG_TITLE_PIXEL) == CAUTION_LETTERS_TOP, "grande y amarilla: se queda"
+    assert letters_top_after(CAUTION_LETTERS_TOP, SMALL_TITLE_PIXEL) == safe_layout.SAFE_TOP, "chica: baja a 215"
+    assert letters_top_after(safe_layout.CAUTION_TOP - 30, BIG_TITLE_PIXEL) == safe_layout.CAUTION_TOP, "nunca sobre 108"
+    rest, letters = safe_layout.graphic_parts(_PixelSign(0.0, 1.0, CAUTION_LETTERS_TOP, BIG_TITLE_PIXEL))
+    assert letters[0][0][3] < rest[1], ("lo que no son letras se mide aparte", rest, letters)
+    level_up = _level_up_with_title_top(600, BIG_TITLE_PIXEL)
+    rest, letters = safe_layout.graphic_parts(level_up)
+    from layout_record import ink_box
+
+    def title_ink_height(pixel_size):
+        box = ink_box(make_pixel_text("LEVEL UP!", pixel_size))
+        return box[3] - box[1]
+    resting, overshoot = title_ink_height(BIG_TITLE_PIXEL), title_ink_height(BIG_TITLE_PIXEL + 1)   # crece con rebote
+    assert len(letters) == 1 and resting <= letters[0][0][3] - letters[0][0][1] <= overshoot, letters
+    assert (letters[0][1].accent, letters[0][1].weight) == (True, "heavy"), letters
+    assert rest[1] < letters[0][0][1], "las estrellas del estallido suben más que las letras: son parte del gráfico"
+
+
+def test_a_scene_title_in_letters_is_judged_as_text_before_drawing_and_in_the_layout():
+    """Si una escena dibuja un título o un letrero en letras, su ScenePart dice cómo son (look): antes de dibujar
+    (warn_about_scenes) y en el layout se juzga como un texto en la zona de precaución. El mismo recuadro sin look es un
+    gráfico y da aviso."""
+    import render
+    from layout_record import LayoutRecorder, LetterLook
+    from scenes import FrameContext, Scene, ScenePart, visible_parts
+
+    class TitleCardScene(Scene):
+        def __init__(self, start, end, look):
+            super().__init__(start, end)
+            self.look = look
+
+        def render(self, context):
+            return Image.new("RGB", CANVAS_SIZE, (20, 20, 30))
+
+        def layout_parts(self, time):
+            box = (300, CAUTION_LETTERS_TOP, 780, CAUTION_LETTERS_TOP + 110)
+            return visible_parts([ScenePart(self._part_id("title"), "título de la escena", box, self.look)])
+    frame_count = FRAMES_PER_SECOND
+    big_yellow = TitleCardScene(0.0, 1.0, LetterLook(accent=True, weight="heavy"))
+    assert not safe_layout.warn_about_scenes([big_yellow], frame_count, render._scene_at, report=lambda message: None)
+    warnings = safe_layout.warn_about_scenes([TitleCardScene(0.0, 1.0, None)], frame_count, render._scene_at,
+                                             report=lambda message: None)
+    assert len(warnings) == 1 and "Reels Amigos" in warnings[0], warnings
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline,
+                           eye_tracking_start=(0.0, FACE_SOURCE_POINT), scenes=[big_yellow], text_blocks=[],
+                           defocus_intro=False)
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        recorder.begin_frame(0)
+        render._compose(plan, FrameContext(0.5, None, None, FACE_SOURCE_POINT), recorder)
+        title = recorder.as_dict(1)["elements"][0]
+    assert (title["kind"], title.get("letters"), title.get("accent"), title.get("weight")) == \
+        ("graphic", True, True, "heavy"), title
 
 
 def run_all():
