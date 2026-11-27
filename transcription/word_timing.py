@@ -237,8 +237,8 @@ def _realign_early_words(words, starts, voiced, timing):
 
     La primera palabra que sí tiene voz adentro es el ancla. Si el ancla ya empieza bien después de que arranca la
     voz, las palabras corridas se reparten la voz que arranca ahí, hasta que se apaga o hasta el ancla (si después
-    viene una pausa, la última no se estira por el silencio); si no, el ancla entra en el reparto hasta su fin.
-    Devuelve los inicios nuevos y el fin de cada palabra corrida."""
+    viene una pausa, la última no se estira por el silencio); si no, el ancla entra en el reparto hasta donde se
+    apaga su voz. Devuelve los inicios nuevos y el fin de cada palabra corrida."""
     starts = list(starts)
     fixed_ends = {}
     index = 0
@@ -254,7 +254,11 @@ def _realign_early_words(words, starts, voiced, timing):
             voice_end = max(_voice_run_end(voiced, onset_window, timing), span_start + timing.min_word * len(early))
             shared, span_end = early, min(starts[anchor], voice_end)
         else:
-            shared, span_end = words[index:anchor + 1], words[anchor].model_end
+            # hasta donde se apaga la voz del ancla, no hasta su fin del modelo: si su último pedazo se come la pausa
+            # que sigue, el reparto la empujaría al silencio
+            next_start = starts[anchor + 1] if anchor + 1 < len(words) else math.inf
+            shared = words[index:anchor + 1]
+            span_end = _refined_end(words[anchor], starts[anchor], next_start, voiced, timing)
         if span_end - span_start < timing.min_word * len(shared) - TIME_EPSILON:
             index = anchor
             continue             # no hay lugar para todas: mejor dejar lo que dio el modelo

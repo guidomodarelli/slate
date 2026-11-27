@@ -230,6 +230,14 @@ def test_a_moved_word_followed_by_a_pause_ends_where_its_voice_stops_not_at_the_
     assert refined[1].start < refined[1].end and _near(refined[1].end, 1.70), refined[1]
 
 
+def test_the_shared_span_ends_where_the_anchor_voice_stops_even_if_the_model_stretches_it():
+    # Hallazgo de Codex en el PR 13: el último pedazo de «tú» se come la pausa (hasta 2,6 s) y la voz para a 1,7
+    words = [_word("Hola", 1.0, 1.2), _word("tú", 1.2, 2.6)]
+    refined = refine_with_voice(words, _voiced(4.0, [(1.3, 1.7)]), EARLY_TIMING)
+    assert _near(refined[0].start, 1.25) and _near(refined[0].end, refined[1].start), refined
+    assert refined[1].start <= 1.7 - 0.08 + 1e-9 and _near(refined[1].end, 1.7), refined[1]
+
+
 def test_a_word_far_from_any_voice_keeps_the_model_times_even_with_the_early_word_fix():
     words = [_word("eh", 5.0, 5.3, last_piece_start=5.1), _word("bueno", 6.5, 6.9, last_piece_start=6.7)]
     refined = refine_with_voice(words, _voiced(8.0, [(6.5, 6.9)]), EARLY_TIMING)
