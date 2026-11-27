@@ -1274,6 +1274,35 @@ def test_behind_words_count_as_behind_only_where_the_scene_really_masks_the_pers
     assert not unmasked.get("behind_person") and [box[0] for box in unmasked["boxes"]] == [1], unmasked
 
 
+def test_a_behind_word_drawn_on_top_keeps_unmasked_of_even_if_its_block_was_registered_before():
+    """Codex (PR #10): en el render de un proceso, «NO» (adelante) registra el bloque en la escena con máscara, sin
+    unmasked_of; cuando «IMPORTA» (detrás) pasa por la ventana sin máscara, el mismo id llegaba con unmasked_of y se
+    ignoraba: la palabra quedaba sin él y el verificador la contaba tapada. Tampoco «NO» se lo tiene que llevar,
+    pase primero la escena que pase."""
+    import render
+    from layout_record import LayoutRecorder
+    from scenes import IntroWindowScene, TalkingScene
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    block = WordBlock(build_title([TitleLine("heavy", [WordSpec("NO", 0.0)]),
+                                   TitleLine("heavy", [WordSpec("IMPORTA", 0.0)], behind_subject=True)], max_width=700),
+                      anchor=(540, 300), end=2.0)
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                           scenes=[TalkingScene(0.0, 1.0, timeline),
+                                   IntroWindowScene(1.0, 2.0, Framing(1.18, 760, 880), eye_boxes_start=1.1)],
+                           text_blocks=[block], defocus_intro=False)
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    for times in ((0.5, 1.5), (1.5, 0.5)):
+        with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+            for frame, time in enumerate(times):
+                recorder.begin_frame(frame)
+                render._compose(plan, FrameContext(time, display, analysis, FACE_SOURCE_POINT), recorder)
+            elements = {element["id"]: element for element in recorder.as_dict(2)["elements"]}
+        on_top, front = elements["text-0001-02"], elements["text-0001-01"]
+        assert on_top.get("unmasked_of") == "text-0001-behind-02" and "text-0001-behind-02" in elements, (times, on_top)
+        assert "unmasked_of" not in front, (times, front)
+
+
 def test_frames_without_a_person_mask_count_as_uncovered_for_the_behind_text():
     """Si el título de detrás pasa por una escena sin máscara (la ventana de presentación), ahí va encima y se lee
     entero: el motor no lo tiene que subir ni pasar adelante (antes salteaba esos cuadros), y el layout lo dice con

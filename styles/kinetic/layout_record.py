@@ -102,6 +102,7 @@ class LayoutRecorder:
         self.frame = None
         self._target = None
         self._current = None
+        self._unmasked_of = None   # el id de detrás del elemento que se está dibujando, si acá va encima
         self._pending = {}
         self._pending_visible = {}
         self._occluder = None
@@ -125,19 +126,23 @@ class LayoutRecorder:
 
     def _register(self, element_id, kind, label, behind_person=False, scene=None, margin_tradeoff=False,
                   unmasked_of=None):
-        if element_id not in self.elements:
+        """Da de alta el elemento o, si ya estaba, le suma lo que ahora se sabe de él. Un mismo id puede llegar primero
+        sin un dato y después con él: por ejemplo, una palabra que se registró en otro proceso antes de pasar por una
+        escena sin máscara. Antes se quedaba con lo primero que llegaba y el layout dependía del orden."""
+        entry = self.elements.get(element_id)
+        if entry is None:
             entry = {"id": element_id, "kind": kind, "label": label, "boxes": []}
-            if behind_person:
-                entry["behind_person"] = True
-                entry["visible"] = []
-            if scene:
-                entry["scene"] = scene
-            if margin_tradeoff:
-                entry["margin_tradeoff"] = True
-            if unmasked_of:
-                entry["unmasked_of"] = unmasked_of
             self.elements[element_id] = entry
             self.order.append(element_id)
+        if behind_person and not entry.get("behind_person"):
+            entry["behind_person"] = True
+            entry.setdefault("visible", [])
+        if scene and not entry.get("scene"):
+            entry["scene"] = scene
+        if margin_tradeoff:
+            entry["margin_tradeoff"] = True
+        if unmasked_of:
+            entry["unmasked_of"] = unmasked_of
 
     @contextmanager
     def occluded_by(self, mask):
@@ -154,22 +159,25 @@ class LayoutRecorder:
         """Lo que se dibuje adentro sobre target (el cuadro) cuenta como este elemento en el cuadro actual.
         unmasked_of: el id del mismo texto cuando va detrás de la persona, si acá va encima (escena sin máscara)."""
         self._register(element_id, kind, label, behind_person, scene, margin_tradeoff, unmasked_of)
-        previous = (self._current, self._target)
-        self._current, self._target = element_id, target
+        previous = (self._current, self._target, self._unmasked_of)
+        self._current, self._target, self._unmasked_of = element_id, target, unmasked_of
         try:
             yield
         finally:
-            self._current, self._target = previous
+            self._current, self._target, self._unmasked_of = previous
 
     @contextmanager
     def part(self, number, label):
-        """Una parte del elemento actual con su propia caja (cada palabra de un bloque de texto)."""
+        """Una parte del elemento actual con su propia caja (cada palabra de un bloque de texto). Si el elemento va
+        encima en una escena sin máscara, la parte dice de qué palabra de detrás es (unmasked_of): sale del dibujo en
+        curso, no de lo guardado, porque el mismo bloque dibuja en el mismo cuadro sus palabras de adelante (sin
+        unmasked_of) y las de detrás que van encima (con)."""
         if self._current is None:
             yield
             return
         parent = self.elements[self._current]
         part_id = f"{self._current}-{number:02d}"
-        unmasked_of = f"{parent['unmasked_of']}-{number:02d}" if parent.get("unmasked_of") else None
+        unmasked_of = f"{self._unmasked_of}-{number:02d}" if self._unmasked_of else None
         self._register(part_id, parent["kind"], label, parent.get("behind_person", False), parent.get("scene"),
                        parent.get("margin_tradeoff", False), unmasked_of)
         previous = self._current
