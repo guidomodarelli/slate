@@ -987,6 +987,20 @@ def test_the_engine_asks_for_the_same_readable_run_as_the_verifier():
     assert legibility.is_readable(readable_frames(13)), "cuadros 0–12: alcanza"
 
 
+def test_the_cached_legibility_decision_changes_when_the_entrance_changes():
+    """entrance_seconds cambia posición, escala, desenfoque y opacidad de la palabra mientras entra: con otra entrada,
+    la decisión guardada en la caché no vale."""
+    from types import SimpleNamespace
+    block = WordBlock(build_title([TitleLine("heavy", [WordSpec("IMPORTA", 0.0)])], max_width=700), anchor=(540, 300),
+                      end=2.0, behind_subject=True)
+    plan = SimpleNamespace(scenes=[])
+    eye_track = np.zeros((10, 2), np.float32)
+    identity = ("video.mp4", 1, 1)
+    before = legibility._decision_key(plan, block, eye_track, identity)
+    block.entrance_seconds = 0.4
+    assert legibility._decision_key(plan, block, eye_track, identity) != before
+
+
 def _wall_with_person(path, person_top):
     """Un crudo de 1 s: pared gris y una «persona» roja (saturada) desde person_top hasta abajo, en el medio."""
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=1080x1920:d=1:r=25",

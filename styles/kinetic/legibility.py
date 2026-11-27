@@ -187,8 +187,10 @@ def _decide(plan, block, frame_count, eye_track, read_analysis, scene_at):
 
 def _decision_key(plan, block, eye_track, video_identity):
     digest = hashlib.sha256()
-    digest.update(pickle.dumps((block.words, block.anchor, block.start, block.end, block.exit_style, block.recede),
-                               protocol=pickle.HIGHEST_PROTOCOL))
+    # Todo lo que cambia dónde y cómo se ve cada palabra: entrance_seconds mueve, escala, desenfoca y transparenta
+    # la palabra mientras entra.
+    digest.update(pickle.dumps((block.words, block.anchor, block.start, block.end, block.exit_style, block.recede,
+                                block.entrance_seconds), protocol=pickle.HIGHEST_PROTOCOL))
     digest.update(pickle.dumps(plan.scenes, protocol=pickle.HIGHEST_PROTOCOL))
     digest.update(np.ascontiguousarray(eye_track).tobytes())
     return cache_key(video_identity, digest.hexdigest(), READABLE_VISIBLE_FRACTION, MIN_READABLE_SECONDS,
