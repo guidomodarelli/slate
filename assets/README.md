@@ -55,6 +55,8 @@ está en `styles/kinetic/pixel_props.py` (`PROPS`, `make_prop`, y `make_gear` pa
 - `props/chat_short.png`, `props/chat.png` y `props/chat_long.png`: un globo de chat cada vez más largo.
 - `props/gear.png` (engranaje: «sistema», «engineering»), `props/book.png` (libro: «contexto»),
   `props/checklist.png` (lista con tildes: «instrucciones», «reglas») y `props/shield.png` (escudo: «control»).
+- `props/briefcase.png` (maletín: «un profesional»), `props/folder.png` (carpeta con hojas: «la información») y
+  `props/target.png` (diana con la flecha en el centro: «el resultado», «los criterios»).
 
 En el estilo kinético se animan con `styles/kinetic/prop_overlays.py`: `PixelProp` (aparece creciendo de a
 píxeles enteros, flota y se va; con `move_to` se desliza, como la lupa sobre el contrato), `PixelPropSequence`

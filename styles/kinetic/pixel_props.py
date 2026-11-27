@@ -1,6 +1,6 @@
 """Objetos en pixel art para ilustrar lo que se dice (regla de Guido del 2026-11-27: «Crea assets según lo que está
 diciendo la persona en el video»): contrato, balanza, martillo de juez, candado, lupa, chat, advertencia, bichito de
-error, engranaje, libro, lista con tildes y escudo.
+error, engranaje, libro, lista con tildes, escudo, maletín, carpeta y diana.
 
 Cada objeto se dibuja en una grilla chica (una celda = un píxel del dibujo), con la paleta del robotito, contorno
 oscuro de una celda y sombra dura, y se agranda con cada celda como un cuadrado (sin suavizar). make_prop(nombre,
@@ -29,6 +29,8 @@ BLUE = (70, 130, 230, 255)
 BLUE_DARK = (40, 80, 170, 255)
 RED_DARK = (150, 20, 34, 255)
 CHAT_BLUE = (225, 236, 255, 255)
+LEATHER_LIGHT = (196, 132, 72, 255)
+FOLDER_BACK = (222, 160, 30, 255)
 
 
 @dataclass(frozen=True)
@@ -165,6 +167,38 @@ def _shield(draw):
     draw.line([(5, 12), (9, 16), (17, 7)], fill=PIXEL_WHITE, width=2)  # la tilde
 
 
+def _briefcase(draw):
+    draw.rectangle((9, 0, 18, 1), fill=PIXEL_WOOD_DARK)                 # el asa
+    draw.rectangle((9, 0, 10, 4), fill=PIXEL_WOOD_DARK)
+    draw.rectangle((17, 0, 18, 4), fill=PIXEL_WOOD_DARK)
+    draw.rectangle((0, 4, 27, 21), fill=PIXEL_WOOD)                     # el cuero
+    draw.rectangle((0, 4, 27, 5), fill=LEATHER_LIGHT)                   # el brillo de la tapa
+    draw.rectangle((0, 11, 27, 12), fill=PIXEL_WOOD_DARK)               # donde abre
+    draw.rectangle((11, 9, 16, 14), fill=PIXEL_YELLOW)                  # el broche
+    draw.rectangle((13, 11, 14, 12), fill=PIXEL_INK)
+    for corner_x in (0, 25):                                            # las esquinas de metal
+        draw.rectangle((corner_x, 19, corner_x + 2, 21), fill=STEEL)
+
+
+def _folder(draw):
+    draw.rectangle((0, 0, 10, 3), fill=FOLDER_BACK)                     # la pestaña
+    draw.rectangle((0, 2, 29, 23), fill=FOLDER_BACK)                    # la tapa de atrás
+    draw.rectangle((6, 3, 27, 14), fill=PAPER_SHADE)                    # la hoja de atrás
+    draw.rectangle((3, 5, 24, 16), fill=PAPER)                          # la hoja de adelante, con renglones
+    for index in range(2):
+        draw.rectangle((6, 8 + 3 * index, 21 - 4 * index, 8 + 3 * index), fill=LINE_GREY)
+    draw.rectangle((0, 10, 29, 23), fill=PIXEL_YELLOW)                  # la tapa de adelante
+    draw.rectangle((0, 10, 29, 10), fill=PIXEL_YELLOW_LIGHT)
+
+
+def _target(draw):
+    for inset, color in ((0, PIXEL_RED), (3, PIXEL_WHITE), (6, PIXEL_RED), (9, PIXEL_WHITE), (11, PIXEL_RED)):
+        draw.ellipse((inset, 2 + inset, 25 - inset, 27 - inset), fill=color)   # los anillos
+    draw.line([(13, 14), (25, 2)], fill=PIXEL_WOOD_DARK, width=2)       # la flecha clavada en el centro
+    draw.rectangle((24, 0, 25, 3), fill=PIXEL_YELLOW)                   # las plumas
+    draw.rectangle((26, 2, 28, 3), fill=PIXEL_YELLOW)
+
+
 PROPS = {
     "contract": PropDrawing((22, 30), _contract),
     "contract_blank": PropDrawing((22, 30), lambda draw: _contract(draw, lines=4, signed=False)),
@@ -181,6 +215,9 @@ PROPS = {
     "book": PropDrawing((23, 26), _book),
     "checklist": PropDrawing((23, 30), _checklist),
     "shield": PropDrawing((23, 26), _shield),
+    "briefcase": PropDrawing((28, 22), _briefcase),
+    "folder": PropDrawing((30, 24), _folder),
+    "target": PropDrawing((29, 28), _target),
 }
 
 
