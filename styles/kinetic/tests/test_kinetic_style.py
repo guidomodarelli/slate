@@ -1018,6 +1018,32 @@ def test_the_fonts_folder_asked_for_wins_over_the_system_one():
     assert os.path.basename(fonts.find_font("grotesk", platform="win32")).casefold() == "arialbd.ttf"
 
 
+def test_behind_words_count_as_behind_only_where_the_scene_really_masks_the_person():
+    """Una palabra de la capa de atrás queda detrás de la persona solo si la escena tiene máscara. En la ventana de
+    presentación (sin máscara) se dibuja encima: el layout no la puede marcar «detrás» (el chequeo de la cara la
+    saltearía) y, como el mismo bloque pasa de una escena a la otra, va con otro id."""
+    import render
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext, IntroWindowScene, TalkingScene
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    block = WordBlock(build_title([TitleLine("heavy", [WordSpec("IMPORTA", 0.0)])], max_width=700), anchor=(540, 300),
+                      end=2.0, behind_subject=True)
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                           scenes=[TalkingScene(0.0, 1.0, timeline),
+                                   IntroWindowScene(1.0, 2.0, Framing(1.18, 760, 880), eye_boxes_start=1.1)],
+                           text_blocks=[block], defocus_intro=False)
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        for frame, time in enumerate((0.5, 1.5)):
+            recorder.begin_frame(frame)
+            render._compose(plan, FrameContext(time, display, analysis, FACE_SOURCE_POINT), recorder)
+        elements = {element["id"]: element for element in recorder.as_dict(2)["elements"]}
+    masked, unmasked = elements["text-0001-behind-01"], elements["text-0001-01"]
+    assert masked["behind_person"] and [box[0] for box in masked["boxes"]] == [0], masked
+    assert not unmasked.get("behind_person") and [box[0] for box in unmasked["boxes"]] == [1], unmasked
+
+
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():
     import render
     with tempfile.TemporaryDirectory() as folder:

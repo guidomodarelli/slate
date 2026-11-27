@@ -80,15 +80,18 @@ def _scene_at(scenes, time):
     return scenes[-1]
 
 
-def _draw(block, index, canvas, time, layer, recorder):
-    """Dibuja un bloque de texto o un gráfico; si se está registrando el layout, anota dónde quedó."""
+def _draw(block, index, canvas, time, layer, recorder, behind_person=False):
+    """Dibuja un bloque de texto o un gráfico; si se está registrando el layout, anota dónde quedó.
+
+    behind_person dice si lo que se dibuja queda de verdad detrás de la persona: la capa de atrás en una escena con
+    máscara. En una escena sin máscara (la ventana de presentación, por ejemplo) las palabras de atrás se dibujan
+    encima y cuentan como adelante, con otro id: así el chequeo de la cara las controla."""
     if recorder is None:
         block.draw(canvas, time, layer)
         return
     element_id, kind, label, scene = element_identity(block, index)
-    behind = layer == BEHIND_LAYER
-    with recorder.element(element_id + (BEHIND_ID_SUFFIX if behind else ""), kind, label, canvas, behind_person=behind,
-                          scene=scene):
+    with recorder.element(element_id + (BEHIND_ID_SUFFIX if behind_person else ""), kind, label, canvas,
+                          behind_person=behind_person, scene=scene):
         block.draw(canvas, time, layer)
 
 
@@ -104,11 +107,11 @@ def _compose(plan, context, recorder=None):
     if behind and mask is not None:
         layered = canvas.copy()
         for index, block in behind:
-            _draw(block, index, layered, time, BEHIND_LAYER, recorder)
+            _draw(block, index, layered, time, BEHIND_LAYER, recorder, behind_person=True)
         canvas = Image.composite(canvas, layered, mask)
     else:
-        for index, block in behind:
-            _draw(block, index, canvas, time, BEHIND_LAYER, recorder)
+        for index, block in behind:   # sin máscara, la capa de atrás queda encima de la persona
+            _draw(block, index, canvas, time, BEHIND_LAYER, recorder, behind_person=False)
     for index, block in visible:
         _draw(block, index, canvas, time, FRONT_LAYER, recorder)
     if recorder is not None:
