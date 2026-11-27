@@ -15,7 +15,8 @@ de su tinta que la persona no tapa en cada cuadro (chequeo «Legible»). Si el m
 "behind_person" y con "unmasked_of": el id de su versión de detrás (para el chequeo «Legible», esos cuadros se leen).
 Cada palabra dice además cómo es su letra: "weight" (heavy, bold o regular: el grosor de su tipografía) y "accent": true
 si es de color (amarillo, rojo…; no blanco ni gris). Con eso y el alto de su caja, el verificador sabe si se distingue
-de la interfaz de Instagram en la zona de precaución de arriba.
+de la interfaz de Instagram en la zona de precaución de arriba. La cara lleva además "eyes": [[cuadro, x, y], …], el
+punto de los ojos que usó el motor (enteros, en píxeles del cuadro de salida): la hoja de cuadros lo marca.
 
 Cómo se registra: mientras el render dibuja un elemento (`with recorder.element(...)`), cada pegado sobre el cuadro
 (motion.paste_rgba y composite_layer) le avisa al registrador activo, que suma la caja de tinta de lo pegado. Lo que
@@ -30,8 +31,8 @@ import numpy as np
 
 import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato del layout)
 # Los tipos de elemento se re-exportan: render.py, scenes.py y overlays.py los toman de acá (KIND_FACE no se usa acá)
-from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_SCHEMA, LAYOUT_SUFFIX,  # noqa: F401
-                            companion_path)
+from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_EYES_KEY, LAYOUT_SCHEMA,  # noqa: F401
+                            LAYOUT_SUFFIX, companion_path)
 
 INK_ALPHA_THRESHOLD = 128
 _INK_TABLE = [0] * INK_ALPHA_THRESHOLD + [255] * (256 - INK_ALPHA_THRESHOLD)
@@ -110,6 +111,7 @@ class LayoutRecorder:
         self._unmasked_of = None   # el id de detrás del elemento que se está dibujando, si acá va encima
         self._pending = {}
         self._pending_visible = {}
+        self._pending_eyes = {}
         self._occluder = None
         self._collectors = []
 
@@ -202,11 +204,20 @@ class LayoutRecorder:
             self.elements[element["id"]]["boxes"].extend(element["boxes"])
             if "visible" in element:
                 self.elements[element["id"]]["visible"].extend(element["visible"])
+            if LAYOUT_EYES_KEY in element:
+                self.elements[element["id"]].setdefault(LAYOUT_EYES_KEY, []).extend(element[LAYOUT_EYES_KEY])
 
     def add_box(self, element_id, kind, label, box):
         """Una caja calculada aparte (por ejemplo, la cara)."""
         with self.element(element_id, kind, label, target=None):
             self._union(box)
+
+    def add_eye_point(self, element_id, point):
+        """El punto de los ojos que usó el motor en el cuadro actual, en el elemento de la cara (ya registrado con
+        add_box). None no anota nada (una escena sin persona a cámara)."""
+        if point is None:
+            return
+        self._pending_eyes[element_id] = [int(round(value)) for value in point]
 
     def paste(self, canvas, image, left, top):
         collecting = [boxes for target, boxes in self._collectors if target is canvas]
@@ -255,8 +266,11 @@ class LayoutRecorder:
         for element_id, (seen, counted) in self._pending_visible.items():
             if counted:
                 self.elements[element_id]["visible"].append([self.frame, round(seen / counted, VISIBLE_DECIMALS)])
+        for element_id, point in self._pending_eyes.items():
+            self.elements[element_id].setdefault(LAYOUT_EYES_KEY, []).append([self.frame] + point)
         self._pending = {}
         self._pending_visible = {}
+        self._pending_eyes = {}
 
     def as_dict(self, frame_count):
         """El layout con el contrato de arriba. Los elementos van ordenados por id: así el archivo es el mismo se dibuje
@@ -266,6 +280,7 @@ class LayoutRecorder:
         for element in elements:
             element["boxes"].sort()
             element.get("visible", []).sort()
+            element.get(LAYOUT_EYES_KEY, []).sort()
         return {"schema": LAYOUT_SCHEMA, "size": list(self.size), "fps": self.fps, "frame_count": frame_count,
                 "elements": elements}
 

@@ -1133,6 +1133,46 @@
       "date": "2026-11-27",
       "commit": "ff0f2ee",
       "verified_by": "reel_contracts.text_block_of lee el bloque de cada palabra del layout (text-<bloque>-<palabra>) y check_word_gaps mide huecos solo entre palabras del mismo bloque; si un id no dice su bloque, se mide como antes. Prueba nueva: dos etiquetas de bloques distintos no avisan y la misma separación dentro de un bloque sí (falla sin el arreglo); 52/52 pruebas del verificador. La v5 de IMG_4554 pasa sin avisos."
+    },
+    {
+      "id": "M16",
+      "title": "El seguimiento de ojos se corría de los ojos a la nariz (y fuera de la cara) en las grabaciones largas",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Feedback de Guido sobre TUSM1096 (27/11/2026): el círculo de los ojos quedaba desalineado",
+      "evidence": "styles/kinetic/tracking.py buscaba la franja de los ojos solo a 10 px (40 del crudo) del cuadro anterior y mezclaba la plantilla con lo encontrado en cada cuadro (TEMPLATE_UPDATE_RATE 0,08): cada error chico quedaba en la plantilla. En TUSM1096 (67,9 s, 13 tramos), contra el centro de los ojos medido a mano en el medio de cada tramo, el error crecía tramo a tramo: 4, 8, 19, 24, 29, 38, 49, 57, 57, 61, 68, 104 y 230 px; a los 65 s el punto estaba en (468, 924), afuera de la cara, con los ojos en (682, 876). Con la plantilla fija también se perdía (a los 15 s, 100 px): un movimiento rápido o un corte de más de 22 px y no volvía. Lo mismo pasó en IMG_4554: su eyes.json, hecho con ese seguimiento, se va a la frente y las cejas (la mediana queda a 83 px del nuevo) y en la v2 los recuadros de los ojos cayeron sobre la frente. Con el punto corrido mienten sin avisar la máscara de lo que va detrás de la cabeza (segmentation.py, legibility.py), la caja de la cara del layout que usa el verificador y lo que se dibuja sobre los ojos.",
+      "files": [
+        "styles/kinetic/tracking.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/layout_record.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "verification/reel_contracts.py",
+        "verification/layout_checks.py",
+        "verification/contact_sheet.py",
+        "verification/checks.py",
+        "verification/tests/test_verification.py"
+      ],
+      "date": "2026-11-27",
+      "commit": "d9f0aae",
+      "verified_by": "La plantilla es la franja de los ojos del arranque y no cambia; en cada cuadro se busca en todo el cuadro (correlación normalizada por FFT a media resolución) y entre los candidatos de todos los cuadros se elige el camino más parecido que no salta sin un corte (Viterbi), siguiendo también de cerca los mejores caminos del cuadro anterior; el seguimiento lee los cortes del propio video (<video>.cuts.json). En TUSM1096, contra los 13 puntos medidos a mano: 17, 19, 9, 16, 8, 9, 8, 11, 13, 11, 11, 17 y 23 px (máximo 23 en vez de 230, mediana 11 en vez de 49); contra el seguimiento tramo por tramo anclado en esos puntos, mediana 13 px y máximo 49 (antes 56 y 244), y tarda unos 7 s, como antes (8 s). IMG_4554 revisado a ojo en 40 cuadros: el punto queda entre los ojos (también con la cabeza inclinada y los ojos cerrados). Si el parecido baja de 0,3 por medio segundo, el render avisa el tramo; ReelPlan.eye_track_path usa un <video>.eyes.json medido tal cual. El layout guarda el punto de los ojos de la cara y la hoja de cuadros del verificador lo marca en magenta con la caja de la cara (render de TUSM1096 de punta a punta y verify_reel.py: el punto cae entre los ojos en todos los cuadros de la hoja). Pruebas nuevas con cuadros sintéticos de 30 s (parpadeos, luz que cambia, dos cortes avisados o sin avisar, la cara tapada 1,6 s) y con un video H.264 real: el seguimiento anterior falla las tres primeras (se pierde en el primer corte: hasta 53 px de 270). 104/104 pruebas del motor y 54/54 del verificador."
+    },
+    {
+      "id": "R5",
+      "title": "Regla: cuando algo sale mal, arreglar la causa en el motor o en la regla, con su PR",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido (27/11/2026), a partir del círculo de los ojos desalineado en TUSM1096",
+      "evidence": "Un error que se veía en un video (el círculo de los ojos corrido) se corregía en ese video, pero la causa estaba en el motor (tracking.py) y ya había pasado antes (IMG_4554 v2, recuadros sobre la frente) sin que se arreglara: quedó escrito como una regla del estilo en vez de arreglarse el motor.",
+      "files": [
+        "CLAUDE.md"
+      ],
+      "date": "2026-11-27",
+      "commit": "d9f0aae",
+      "verified_by": "Sección nueva «Cuando algo sale mal: arreglar la causa, no solo el video» en CLAUDE.md (debajo de «Mi estilo», así no la pisa el kit): verificar cada paso sin esperar a que lo marquen; buscar si la causa es del motor, de una regla o de la sesión; si es del motor o de una regla, arreglarla con su prueba y su entrada en el registro, en una rama propia, con PR y el loop de autofix de Codex (pedido permanente, también en un subagente); avisar qué se encontró y el link del PR. «Verificar siempre» suma mirar el punto de los ojos en la hoja de cuadros. El primer caso es M16."
     }
   ],
   "renamed_paths": [

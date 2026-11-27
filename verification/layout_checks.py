@@ -11,7 +11,8 @@ Claves opcionales por elemento: «behind_person» (true si el texto va detrás d
 (el nombre de la escena gráfica a la que pertenece: sirve para ver escenas repetidas o muy cortas), «visible»
 ([[cuadro, fracción], …]: qué parte de la tinta de un texto de detrás no tapa la persona), «unmasked_of» (el id de
 la versión de detrás de un texto que en una escena sin máscara va encima: esos cuadros se leen), «accent» (true si el
-texto es de color, como el amarillo o el rojo) y «weight» (el grosor de su letra: heavy, bold o regular).
+texto es de color, como el amarillo o el rojo), «weight» (el grosor de su letra: heavy, bold o regular) y, en la cara,
+«eyes» ([[cuadro, x, y], …]: el punto de los ojos que usó el motor; la hoja de cuadros lo marca).
 
 Qué se controla (un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS):
   · Bordes (error): un texto que se sale del cuadro queda cortado.
@@ -34,14 +35,15 @@ from dataclasses import dataclass
 
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
                              FRAME_SIZE, cautions, intrusions, stands_out)
-from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_KINDS, LAYOUT_SCHEMA, LAYOUT_SUFFIX, LAYOUT_WEIGHTS,
-                            companion_path, text_block_of)
+from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_SCHEMA,
+                            LAYOUT_SUFFIX, LAYOUT_WEIGHTS, companion_path, text_block_of)
 from results import ERROR, INFO, OK, WARNING, CheckResult
 from thresholds import (FACE_COVER_RATIO, MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS, MIN_LAYOUT_ISSUE_SECONDS,
                       MIN_READABLE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX, READABLE_VISIBLE_FRACTION,
                       REPEATED_SCENE_GAP_SECONDS, SAME_LINE_OVERLAP_RATIO, TEXT_OVERLAP_RATIO, ZONE_TOLERANCE_PX)
 
 BOX_FIELDS = 5
+EYE_FIELDS = 3
 MAX_LISTED_PROBLEMS = 6
 SIDE_NAMES = ("izquierdo", "de arriba", "derecho", "de abajo")
 
@@ -59,6 +61,7 @@ class Element:
     unmasked_of: str = ""         # id de la versión de detrás de este texto, si acá va encima (escena sin máscara)
     accent: bool = False          # texto de color (amarillo, rojo…), no blanco ni gris
     weight: str = ""              # grosor de la letra (LAYOUT_WEIGHTS) o "" si el layout no lo dice
+    eyes: dict = None             # cuadro → (x, y): el punto de los ojos que usó el motor (solo la cara)
 
 
 @dataclass(frozen=True)
@@ -107,10 +110,17 @@ def _parse_element(index, item, name):
     if item.get("weight", LAYOUT_WEIGHTS[0]) not in LAYOUT_WEIGHTS:
         raise ValueError(f"{where} («{item['id']}») tiene «weight» = {item['weight']!r}; tiene que ser "
                          f"{', '.join(LAYOUT_WEIGHTS)}")
+    eyes = {}
+    for entry in item.get(LAYOUT_EYES_KEY, []) if isinstance(item.get(LAYOUT_EYES_KEY, []), list) else [None]:
+        if not (isinstance(entry, list) and len(entry) == EYE_FIELDS and all(_is_integer(value) for value in entry)
+                and entry[0] >= 0):
+            raise ValueError(f"{where} («{item['id']}») tiene un «{LAYOUT_EYES_KEY}» que no es [cuadro, x, y] con "
+                             f"enteros: {str(entry)[:80]}")
+        eyes[entry[0]] = tuple(entry[1:])
     return Element(item["id"], item["kind"], item["label"], boxes, bool(item.get("behind_person", False)),
                    scene if isinstance(scene, str) else "", visible,
                    item.get("unmasked_of") if isinstance(item.get("unmasked_of"), str) else "",
-                   item.get("accent", False), item.get("weight", ""))
+                   item.get("accent", False), item.get("weight", ""), eyes)
 
 
 def load_layout(path):

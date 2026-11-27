@@ -851,6 +851,36 @@ def test_the_contact_sheet_draws_a_text_box_narrower_than_a_tile_pixel():
     assert drawn and sheet.frames, sheet
 
 
+def test_the_contact_sheet_marks_the_face_and_the_eye_point_the_engine_used():
+    """Guido vio a ojo que el círculo de los ojos se había corrido: la hoja marca en magenta la caja de la cara y el
+    punto de los ojos que usó el motor en cada cuadro, así un seguimiento perdido se ve sin abrir el video."""
+    face_box, eye_point = (380, 700, 700, 1180), (540, 900)
+    face = _element("face", "face", "cara", [(range(0, 50), face_box)],
+                    eyes=[[frame, *eye_point] for frame in range(50)])
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_layout(folder, [face], frame_count=50)
+        layout = load_layout(os.path.join(folder, "reel.layout.json"))
+        sheet = make_contact_sheet(reel, LAYOUT_FPS, 50, (1080, 1920), layout=layout)
+        image = Image.open(sheet.pages[0]).convert("RGB")
+    scale = 180 / 1080                                     # la miniatura es de 180×320
+    center = (round(eye_point[0] * scale), round(eye_point[1] * scale))
+    marked, plain = image.getpixel(center), image.getpixel((center[0] + 12, center[1] + 12))
+    box_edge = image.getpixel((round(face_box[0] * scale), round(1000 * scale)))
+    assert layout.elements[0].eyes == {frame: eye_point for frame in range(50)} and sheet.marks_eyes
+    for pixel in (marked, box_edge):   # magenta (con el JPEG, una raya de un píxel pierde un poco de color)
+        assert pixel[0] > pixel[1] + 60 and pixel[2] > pixel[1] + 50, (pixel, "magenta")
+    assert abs(plain[0] - plain[1]) < 15, (plain, "fuera de la marca queda el gris del video")
+
+
+def test_a_layout_with_a_broken_eye_point_is_an_error_that_says_what_is_wrong():
+    face = _element("face", "face", "cara", [(range(0, 5), (380, 700, 700, 1180))], eyes=[[0, 540.5, 900]])
+    with tempfile.TemporaryDirectory() as folder:
+        results = check_layout(_write_layout(folder, [face], frame_count=5))
+    assert [(result.name, result.status) for result in results] == [("Layout", ERROR)]
+    assert "eyes" in results[0].detail and "[cuadro, x, y]" in results[0].detail, results[0].detail
+
+
 def test_the_sibilant_is_measured_right_next_to_the_cut_on_both_sides():
     # La calibración (audit/benchmarks/verifier_margins.py) usa la misma ventana que el detector.
     assert sibilant_probe_window(10.0, 10.0) == (10.0 - CUT_SIBILANT_PROBE_SECONDS, 10.0)       # salida

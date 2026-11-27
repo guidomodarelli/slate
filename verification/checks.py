@@ -387,7 +387,9 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     words = load_words(transcription_path) if transcription_path and os.path.exists(transcription_path) else None
     sheet = _contact_sheet(reel_path, info, layout_path, words)
     pages = ", ".join(sheet.pages)
+    eyes = (", y la cara con el punto de los ojos que usó el motor en magenta (si no cae entre los ojos, el seguimiento "
+            "se perdió)") if sheet.marks_eyes else ""
     results.append(CheckResult("Cuadros", OK, f"{len(sheet.frames)} cuadros (uno por cada cambio de texto) para revisar a "
                                               f"ojo, con las zonas de Instagram en rojo y la de precaución de arriba en "
-                                              f"amarillo: {pages}"))
+                                              f"amarillo{eyes}: {pages}"))
     return results, sheet.pages[0]

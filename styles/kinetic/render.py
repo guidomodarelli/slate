@@ -25,7 +25,8 @@ from scenes import FrameContext
 from segmentation import wall_foreground_share
 from sound import build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
-from tracking import track_eye_band
+from tracking import doubtful_stretches, load_eye_track, track_eye_band_with_similarity
+from transcript import CutList, TranscriptError
 from video_io import TRAILING_REPEAT_LIMIT, FrameReader, FrameWriter, VideoReadError, probe_duration, read_frame_at
 
 PROGRESS_EVERY_FRAMES = 50
@@ -44,11 +45,19 @@ FACE_LABEL = "cara"
 BEHIND_ID_SUFFIX = "-behind"
 # Si más de esta parte de la pared parece persona, el texto «detrás de la cabeza» probablemente no se vea
 WALL_WARNING_SHARE = 0.25
+# Columnas del seguimiento guardado en la caché: x e y del crudo y el parecido con la franja de los ojos
+EYE_TRACK_COLUMNS = 3
+MAX_LISTED_DOUBTFUL_STRETCHES = 4
 
 
 @dataclass
 class ReelPlan:
-    """Todo lo que define un reel: de qué video sale, qué escenas tiene y qué pasa en cada momento."""
+    """Todo lo que define un reel: de qué video sale, qué escenas tiene y qué pasa en cada momento.
+
+    eye_tracking_start es (segundo, (x, y)): dónde están los ojos (el punto entre los dos, en píxeles del crudo) en un
+    cuadro donde se ven de frente; el motor los sigue desde ahí en todo el video. eye_track_path, opcional, es un
+    <video>.eyes.json con los ojos ya medidos (contrato en verification/reel_contracts.py): si está, se usa tal cual y
+    no se sigue nada (para un video donde el seguimiento avisó tramos dudosos y se midieron a mano)."""
     video_path: str
     output_path: str
     scenes: list
@@ -59,6 +68,7 @@ class ReelPlan:
     pixelates: list = field(default_factory=list)
     sound_events: list = field(default_factory=list)
     defocus_intro: bool = True
+    eye_track_path: str = None
 
 
 def _use_utf8_output():
@@ -127,6 +137,7 @@ def _compose(plan, context, recorder=None):
         face = scene.face_box(context)
         if face is not None:
             recorder.add_box(FACE_ELEMENT_ID, KIND_FACE, FACE_LABEL, face)
+            recorder.add_eye_point(FACE_ELEMENT_ID, scene.eye_point(context))
     frame = np.asarray(canvas.convert("RGB"))
     for leak in plan.light_leaks:
         frame = leak.apply(frame, time)
@@ -137,15 +148,57 @@ def _compose(plan, context, recorder=None):
     return frame
 
 
+def _video_cut_times(video_path):
+    """Dónde cae cada corte del video de entrada, según su lista de cortes (<video>.cuts.json): ahí la cara puede
+    saltar aunque el plan no cambie de ángulo. Sin lista (o con una sin cortes verificables), ninguno."""
+    try:
+        return list(CutList.load_for(video_path).boundaries)
+    except TranscriptError:
+        return []
+
+
+def _eye_track_cut_times(plan):
+    """Los momentos en que la cara puede aparecer en otro lado: los cortes del video, los cambios de ángulo y el
+    comienzo de cada escena."""
+    return sorted(set(_video_cut_times(plan.video_path) + plan.framing_timeline.cut_times()
+                      + [scene.start for scene in plan.scenes]))
+
+
+def _warn_about_doubtful_eyes(similarity, start_time):
+    """Avisa los tramos en que el punto de los ojos se parece poco a tus ojos del arranque (pudo haberse perdido)."""
+    stretches = doubtful_stretches(similarity, FRAMES_PER_SECOND)
+    if not stretches:
+        return
+    listed = ", ".join(f"{start:.2f}–{end:.2f} s (parecido {lowest:.2f})"
+                       for start, end, lowest in stretches[:MAX_LISTED_DOUBTFUL_STRETCHES])
+    more = f" y {len(stretches) - MAX_LISTED_DOUBTFUL_STRETCHES} más" if len(stretches) > MAX_LISTED_DOUBTFUL_STRETCHES else ""
+    print(f"  · aviso: en {listed}{more} no encuentro bien tus ojos (no se parecen a los del {start_time:g} s: cara "
+          "tapada, de perfil o fuera de cuadro). Mirá el punto de los ojos en la hoja de cuadros del verificador; si "
+          "se corrió, medilos y pasáselos al plan en un <video>.eyes.json (eye_track_path).", flush=True)
+
+
 def _eye_track(plan, frame_count):
-    """El seguimiento de ojos de todo el video. Se guarda en la caché en disco: la segunda corrida con el mismo video,
-    el mismo punto de arranque y los mismos cortes lo lee en milisegundos (idéntico) en vez de recalcularlo."""
-    cut_times = plan.framing_timeline.cut_times() + [scene.start for scene in plan.scenes]
+    """El seguimiento de ojos de todo el video, en píxeles del crudo (un centro por cuadro).
+
+    Con plan.eye_track_path se usan esos ojos medidos. Si no, se siguen desde plan.eye_tracking_start (tracking.py) y
+    se avisa si hay tramos dudosos. El seguimiento se guarda en la caché en disco: la segunda corrida con el mismo
+    video, el mismo punto de arranque y los mismos cortes lo lee en milisegundos (idéntico) en vez de recalcularlo."""
+    if plan.eye_track_path:
+        print(f"  · ojos: uso los medidos en «{os.path.basename(plan.eye_track_path)}»", flush=True)
+        return load_eye_track(plan.eye_track_path, FRAMES_PER_SECOND, frame_count)
+    cut_times = _eye_track_cut_times(plan)
     start_time, start_center = plan.eye_tracking_start
     key = cache_key(file_identity(plan.video_path), FRAMES_PER_SECOND, frame_count, start_time, tuple(start_center),
-                    tuple(sorted(cut_times)), TRACKING_SIZE, CANVAS_WIDTH, source_fingerprint("tracking", "video_io"))
-    return cached_array("eye_track", key, lambda: track_eye_band(plan.video_path, FRAMES_PER_SECOND, frame_count,
-                                                                 start_time, start_center, cut_times))
+                    tuple(cut_times), TRACKING_SIZE, CANVAS_WIDTH, EYE_TRACK_COLUMNS,
+                    source_fingerprint("tracking", "video_io"))
+
+    def follow():
+        track = track_eye_band_with_similarity(plan.video_path, FRAMES_PER_SECOND, frame_count, start_time,
+                                               start_center, cut_times)
+        return np.column_stack([track.centers, track.similarity]).astype(np.float32)
+    stored = cached_array("eye_track", key, follow)
+    _warn_about_doubtful_eyes(stored[:, 2], start_time)
+    return np.ascontiguousarray(stored[:, :2])
 
 
 def _warn_if_the_wall_breaks_the_mask(plan, frame_count):

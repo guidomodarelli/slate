@@ -22,7 +22,12 @@ Qué es contrato y quién lo usa:
   · Layout del reel (<reel>.layout.json, esquema «slate.reel_layout/1»): lo escribe el motor (layout_record.py) y lo
     leen el verificador y la hoja de cuadros (layout_checks.py, contact_sheet.py). Acá están el sufijo, el esquema, los
     tipos de elemento («kind»: text, graphic, face) y los grosores de letra («weight»: heavy, bold, regular); la forma
-    completa, con sus claves, está descripta en esos dos módulos. Si cambia la forma, cambia el esquema.
+    completa, con sus claves, está descripta en esos dos módulos. Si cambia la forma, cambia el esquema. La cara puede
+    traer «eyes» (LAYOUT_EYES_KEY): el punto de los ojos que usó el motor en cada cuadro, que la hoja de cuadros marca.
+  · Ojos medidos (<video>.eyes.json): {"descripcion": "<de dónde salen>", "fps": 25, "centros": [[x, y], …]}, un
+    centro de los ojos por cuadro en píxeles del crudo (1080×1920). Lo escribe quien mide los ojos (tracking.py:
+    write_eye_track, o un script del plan) y lo lee el motor si el plan lo pide (ReelPlan.eye_track_path,
+    tracking.load_eye_track); los planes también lo usan para encuadrar.
 
 Cómo se importa: transcription/ y cutting/ ya tienen verification/ en su sys.path (transcription/repo_paths.py y
 cutting/cutting_paths.py); el motor lo suma con styles/kinetic/kinetic_paths.py. Este módulo no importa nada del repo:
@@ -67,10 +72,19 @@ LAYOUT_SUFFIX = ".layout.json"
 LAYOUT_SCHEMA = "slate.reel_layout/1"
 KIND_TEXT, KIND_GRAPHIC, KIND_FACE = "text", "graphic", "face"
 LAYOUT_KINDS = (KIND_TEXT, KIND_GRAPHIC, KIND_FACE)
+# La cara puede traer, además de su caja, el punto de los ojos que usó el motor en cada cuadro ([[cuadro, x, y], …]):
+# la hoja de cuadros lo marca, así un seguimiento que se corrió de los ojos se ve a ojo
+LAYOUT_EYES_KEY = "eyes"
 # El grosor de la letra de cada palabra («weight»: el de su tipografía); el verificador lo usa para saber si un texto
 # se distingue de la interfaz de Instagram (instagram_zones.stands_out)
 WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR = "heavy", "bold", "regular"
 LAYOUT_WEIGHTS = (WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR)
+# ── Ojos medidos (<video>.eyes.json) ──
+EYES_SUFFIX = ".eyes.json"
+EYES_FPS_KEY = "fps"
+EYES_CENTERS_KEY = "centros"
+EYES_DESCRIPTION_KEY = "descripcion"
+
 # Cada palabra de un bloque de texto del motor es text-<bloque>-<palabra> (text-0001-03: la tercera del bloque 1),
 # con un sufijo si es la capa de atrás. Ids de otra forma no dicen de qué bloque son.
 TEXT_WORD_ID_PATTERN = re.compile(r"^(text-\d+)-\d+")
