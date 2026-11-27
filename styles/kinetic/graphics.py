@@ -14,6 +14,8 @@ from motion import clamp01, ease_out_cubic, lerp, paste_rgba
 from typography import load_font, text_advance
 
 SUPERSAMPLING = 3
+CARD_RADIUS_PX = 44
+CARD_ROTATION_EPSILON_DEG = 0.05   # con menos giro la tarjeta no se gira
 CARD_SHADOW_MARGIN = 70
 CARD_SHADOW_BLUR = 24
 CARD_SHADOW_OPACITY = 0.55
@@ -26,7 +28,18 @@ PHONE_SCREEN_RADIUS = 86
 PHONE_ISLAND_SIZE = (150, 42)
 FOLDER_BODY_SIZE = (620, 470)
 FOLDER_MARGIN = 70
+# La imagen de cada capa de la carpeta (draw_folder) y dónde pinta adentro: la solapa y el cuerpo, sin el margen
+# (x1 e y1 exclusivos: rounded_rectangle pinta también su último píxel)
+FOLDER_IMAGE_SIZE = (FOLDER_BODY_SIZE[0] + 2 * FOLDER_MARGIN, FOLDER_BODY_SIZE[1] + 2 * FOLDER_MARGIN)
+FOLDER_BODY_BOX = (FOLDER_MARGIN, FOLDER_MARGIN, FOLDER_MARGIN + FOLDER_BODY_SIZE[0] + 1,
+                   FOLDER_MARGIN + FOLDER_BODY_SIZE[1] + 1)
 FOLDER_LABEL_SIZE = 124
+FOLDER_CAPTION_TITLE_SIZE = 64
+FOLDER_CAPTION_META_SIZE = 38
+FOLDER_CAPTION_PILL_TOP_PX = 92       # la píldora gris con la línea chica, debajo del nombre
+FOLDER_CAPTION_PILL_BOTTOM_PX = 150
+FOLDER_CAPTION_PILL_PADDING_PX = 22
+FOLDER_CAPTION_META_TOP_PX = 96
 EYE_BOX_STROKE_PX = 4
 EYE_BOX_TICK_PX = 18
 SHADOW_CACHE_SIZE = 64
@@ -127,13 +140,13 @@ def with_shadow(image, radius, blur=CARD_SHADOW_BLUR, opacity=CARD_SHADOW_OPACIT
     return canvas
 
 
-def make_card(content, size, radius=44, rotation_deg=0.0):
+def make_card(content, size, radius=CARD_RADIUS_PX, rotation_deg=0.0):
     """Tarjeta redondeada con el video adentro, sombra y un giro leve."""
     card = Image.new("RGBA", size, (0, 0, 0, 0))
     card.paste(content.convert("RGB").resize(size, Image.Resampling.BILINEAR), (0, 0), rounded_mask(size, radius))
     ImageDraw.Draw(card).rounded_rectangle([1, 1, size[0] - 2, size[1] - 2], radius=radius, outline=(255, 255, 255, 46), width=3)
     shadowed = with_shadow(card, radius)
-    if abs(rotation_deg) > 0.05:
+    if abs(rotation_deg) > CARD_ROTATION_EPSILON_DEG:
         shadowed = shadowed.rotate(rotation_deg, Image.Resampling.BICUBIC, expand=True)
     return shadowed
 
@@ -204,7 +217,7 @@ def _vertical_gradient(size, top_color, bottom_color):
 def draw_folder(label, open_progress):
     """Carpeta estilo escritorio. Devuelve (fondo, frente) para poder meter papeles entre las dos capas."""
     body_width, body_height = FOLDER_BODY_SIZE
-    size = (body_width + 2 * FOLDER_MARGIN, body_height + 2 * FOLDER_MARGIN)
+    size = FOLDER_IMAGE_SIZE
     origin_x, origin_y = FOLDER_MARGIN, FOLDER_MARGIN
     back = Image.new("RGBA", size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(back)
@@ -230,17 +243,34 @@ def draw_folder(label, open_progress):
     return back, front
 
 
+def _folder_caption_geometry(center_x, top_y, title, meta):
+    """Dónde van el nombre de la carpeta y su línea chica: ((fuente, x, y) del nombre, (fuente, x, y) de la línea, caja
+    de la píldora gris)."""
+    title_font = load_font(FONT_UI_SEMIBOLD, FOLDER_CAPTION_TITLE_SIZE)
+    meta_font = load_font(FONT_UI, FOLDER_CAPTION_META_SIZE)
+    title_width = text_advance(title, title_font, 0)
+    meta_width = text_advance(meta, meta_font, 0)
+    pill_box = [center_x - meta_width / 2 - FOLDER_CAPTION_PILL_PADDING_PX, top_y + FOLDER_CAPTION_PILL_TOP_PX,
+                center_x + meta_width / 2 + FOLDER_CAPTION_PILL_PADDING_PX, top_y + FOLDER_CAPTION_PILL_BOTTOM_PX]
+    return ((title_font, center_x - title_width / 2, top_y),
+            (meta_font, center_x - meta_width / 2, top_y + FOLDER_CAPTION_META_TOP_PX), pill_box)
+
+
 def draw_folder_caption(canvas, center_x, top_y, title, meta):
     """Nombre de la carpeta y una línea gris chica debajo, como en el escritorio."""
     draw = ImageDraw.Draw(canvas)
-    title_font = load_font(FONT_UI_SEMIBOLD, 64)
-    title_width = text_advance(title, title_font, 0)
-    draw.text((center_x - title_width / 2, top_y), title, font=title_font, fill=INK)
-    meta_font = load_font(FONT_UI, 38)
-    meta_width = text_advance(meta, meta_font, 0)
-    pill_box = [center_x - meta_width / 2 - 22, top_y + 92, center_x + meta_width / 2 + 22, top_y + 150]
+    (title_font, title_x, title_y), (meta_font, meta_x, meta_y), pill_box = _folder_caption_geometry(center_x, top_y,
+                                                                                                     title, meta)
+    draw.text((title_x, title_y), title, font=title_font, fill=INK)
     draw.rounded_rectangle(pill_box, radius=29, fill=UI_META_PILL)
-    draw.text((center_x - meta_width / 2, top_y + 96), meta, font=meta_font, fill=UI_SECONDARY_TEXT)
+    draw.text((meta_x, meta_y), meta, font=meta_font, fill=UI_SECONDARY_TEXT)
+
+
+def folder_caption_box(center_x, top_y, title, meta):
+    """La caja (x0, y0, x1, y1) de lo que pinta draw_folder_caption: la tinta del nombre y la píldora con su línea."""
+    (title_font, title_x, title_y), _, pill_box = _folder_caption_geometry(center_x, top_y, title, meta)
+    left, top, right, _ = title_font.getbbox(title)
+    return (min(title_x + left, pill_box[0]), title_y + top, max(title_x + right, pill_box[2]), pill_box[3])
 
 
 @lru_cache(maxsize=8)

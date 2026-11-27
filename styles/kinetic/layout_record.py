@@ -3,7 +3,7 @@
 El verificador lo usa para controlar que nada se salga del cuadro, caiga en las zonas de Instagram, se encime con
 otro texto o tape la cara. Contrato (el mismo que lee verification/; el sufijo, el esquema, los tipos y los grosores
 están en verification/reel_contracts.py):
-    {"schema": "slate.reel_layout/1", "size": [1080, 1920], "fps": 25, "frame_count": N,
+    {"schema": "slate.reel_layout/2", "size": [1080, 1920], "fps": 25, "frame_count": N,
      "elements": [{"id": "text-0001", "kind": "text", "label": "PROFESIÓN", "boxes": [[cuadro, x0, y0, x1, y1], …]}, …]}
 kind es text, graphic o face. Cada caja es la de tinta (los píxeles que de verdad se pintan, con alfa ≥ 50 %), en
 píxeles del cuadro de salida, enteros, x1/y1 exclusivos y sin recortar al cuadro. Los textos van de a una palabra
@@ -21,6 +21,10 @@ punto de los ojos que usó el motor (enteros, en píxeles del cuadro de salida):
 Cómo se registra: mientras el render dibuja un elemento (`with recorder.element(...)`), cada pegado sobre el cuadro
 (motion.paste_rgba y composite_layer) le avisa al registrador activo, que suma la caja de tinta de lo pegado. Lo que
 se pega sobre otras imágenes (una etiqueta que se arma, la pantalla del celular) no cuenta: solo lo que va al cuadro.
+Los gráficos que dibujan las escenas encima de su fondo (el robotito y los objetos de la escena «sistema», las
+tarjetas, el celular, la carpeta) los dice la escena (Scene.layout_parts) y el render los suma con add_box, como la
+cara: la misma cuenta sirve para avisar antes de dibujar (safe_layout.warn_about_scenes). Esos layouts dicen
+"schema": "slate.reel_layout/2"; los de antes (/1) no los traen.
 """
 import json
 import os
@@ -47,6 +51,21 @@ def ink_box(image):
     if image.mode != "RGBA":
         return (0, 0, image.width, image.height)
     return image.getchannel("A").point(_INK_TABLE).getbbox()
+
+
+def placed_ink_box(image, left, top):
+    """La caja de tinta de image pegada con su esquina en (left, top) del cuadro, redondeada como la pega
+    motion.paste_rgba y sin recortar al cuadro; None si no pinta nada."""
+    box = ink_box(image)
+    if box is None:
+        return None
+    left, top = int(round(left)), int(round(top))
+    return (left + box[0], top + box[1], left + box[2], top + box[3])
+
+
+def paints_ink(opacity):
+    """¿Una imagen opaca con esa opacidad (motion.multiply_alpha) todavía pinta tinta (alfa ≥ 50 %)?"""
+    return int(255 * opacity) >= INK_ALPHA_THRESHOLD
 
 
 def note_paste(canvas, image, left, top):
@@ -223,12 +242,10 @@ class LayoutRecorder:
         collecting = [boxes for target, boxes in self._collectors if target is canvas]
         if not collecting and (self._current is None or canvas is not self._target):
             return
-        box = ink_box(image)
+        box = placed_ink_box(image, left, top)
         if box is None:
             return
-        x0, y0, x1, y1 = box
         left, top = int(round(left)), int(round(top))
-        box = (left + x0, top + y0, left + x1, top + y1)
         for boxes in collecting:
             boxes.append(box)
         if self._current is not None and canvas is self._target:

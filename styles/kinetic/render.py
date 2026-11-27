@@ -18,9 +18,10 @@ from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FIL
                        GRAIN_STRENGTH, LOUDNESS_FILTER, TRACKING_SIZE, VIDEO_CRF)
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from effects import defocus
-from layout_record import KIND_FACE, LayoutRecorder, element_identity
+from layout_record import KIND_FACE, KIND_GRAPHIC, LayoutRecorder, element_identity
 from legibility import keep_readable
 from reel_contracts import CUTS_MANIFEST_SUFFIX, companion_path, find_cuts_manifest, rebase_cuts_manifest
+from safe_layout import warn_about_scenes
 from scenes import FrameContext
 from segmentation import wall_foreground_share
 from sound import build_soundtrack
@@ -138,6 +139,8 @@ def _compose(plan, context, recorder=None):
         if face is not None:
             recorder.add_box(FACE_ELEMENT_ID, KIND_FACE, FACE_LABEL, face)
             recorder.add_eye_point(FACE_ELEMENT_ID, scene.eye_point(context))
+        for part in scene.layout_parts(time):   # lo que la escena dibuja encima de su fondo (robotito, celular…)
+            recorder.add_box(part.id, KIND_GRAPHIC, part.label, part.box)
     frame = np.asarray(canvas.convert("RGB"))
     for leak in plan.light_leaks:
         frame = leak.apply(frame, time)
@@ -216,10 +219,12 @@ def _warn_if_the_wall_breaks_the_mask(plan, frame_count):
 
 
 def _prepare(plan):
-    """Lo que se hace antes de dibujar: cuántos cuadros hay, el seguimiento de ojos y que los textos de detrás de la
-    persona se lleguen a leer (legibility.py: los sube o los pasa adelante si la cabeza los tapa siempre)."""
+    """Lo que se hace antes de dibujar: cuántos cuadros hay, avisar si un gráfico de una escena cae en una zona de
+    Instagram (safe_layout.warn_about_scenes), el seguimiento de ojos y que los textos de detrás de la persona se
+    lleguen a leer (legibility.py: los sube o los pasa adelante si la cabeza los tapa siempre)."""
     duration = probe_duration(plan.video_path)
     frame_count = int(duration * FRAMES_PER_SECOND)
+    warn_about_scenes(plan.scenes, frame_count, _scene_at)
     _warn_if_the_wall_breaks_the_mask(plan, frame_count)
     print("[1/3] Siguiendo tus ojos cuadro a cuadro…", flush=True)
     eye_track = _eye_track(plan, frame_count)

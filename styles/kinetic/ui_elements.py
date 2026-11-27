@@ -63,11 +63,15 @@ PROFILE_REQUIRED_KEYS = ("usuario", "nombre", "bio")
 
 # ---------------------------------------------------------------- documentos y botón «Seguir»
 
+DOCUMENT_WIDTH_PX = 250
+DOCUMENT_HEIGHT_RATIO = 1.3      # el alto de la hoja, en anchos
+
+
 @lru_cache(maxsize=16)
-def make_document(kind, width=250):
+def make_document(kind, width=DOCUMENT_WIDTH_PX):
     """Hoja de un documento (DOC, PDF, XLS o PPT) con renglones, tabla o gráfico, sin textos reales."""
     label, color = DOCUMENT_STYLES[kind]
-    height = int(width * 1.3)
+    height = int(width * DOCUMENT_HEIGHT_RATIO)
     fold = int(width * 0.2)
     page = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(page)

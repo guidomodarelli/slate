@@ -47,7 +47,8 @@ import fonts  # noqa: E402
 import kinetic_paths  # noqa: E402,F401  (verification/: los contratos con el verificador)
 import legibility  # noqa: E402
 import safe_layout  # noqa: E402
-from reel_contracts import CUTS_MANIFEST_SUFFIX, EYES_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, companion_path  # noqa: E402
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, EYES_SUFFIX, LAYOUT_SCHEMA, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: E402
+                            companion_path)
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -855,7 +856,7 @@ def test_the_render_writes_where_each_text_graphic_and_the_face_went():
         with_text = render._compose(plan, context).astype(np.int16)
         plan.text_blocks = [stopwatch]
         without_text = render._compose(plan, context).astype(np.int16)
-    assert layout["schema"] == "slate.reel_layout/1" and layout["size"] == list(CANVAS_SIZE)
+    assert layout["schema"] == LAYOUT_SCHEMA and layout["size"] == list(CANVAS_SIZE)
     assert layout["fps"] == FRAMES_PER_SECOND and layout["frame_count"] == frame_count
     elements = {element["id"]: element for element in layout["elements"]}
     text, graphic, face = elements["text-0001-01"], elements["stopwatch-spin-0002"], elements["face"]
@@ -1119,11 +1120,17 @@ def test_keep_inside_moves_what_instagram_would_cover_and_reports_what_does_not_
 
 
 def test_every_text_and_graphic_of_the_example_plan_is_inside_the_safe_area():
+    """Los textos y los gráficos del plan, y también lo que dibujan sus escenas (el celular, las tarjetas, la carpeta):
+    el plan de ejemplo es el molde de los nuevos y no deja nada debajo de lo que pone Instagram."""
     import importlib.util
+    import render
     with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
         spec = importlib.util.spec_from_file_location("account_intro_plan_safe", EXAMPLE_PLAN)
         example = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(example)
+    scene_warnings = safe_layout.warn_about_scenes(example.SCENES, int(example.CUTS.duration * FRAMES_PER_SECOND),
+                                                   render._scene_at, report=lambda message: None)
+    assert not scene_warnings, scene_warnings
     for element in example.TEXT_BLOCKS:
         box = safe_layout.element_box(element)
         if box is None:
@@ -1825,6 +1832,150 @@ def test_the_system_scene_connects_each_part_when_it_is_named():
 
     before, after = region(0.9), region(node.time + CABLE_SECONDS + NODE_POP_SECONDS + 0.1)
     assert np.abs(after - before).max() > 60, "el objeto aparece cuando se conecta"
+
+
+# TUSM1096 (27/11/2026): en la v1 los objetos de la escena «sistema» iban en x 260 y 820, y 640 y 1050, con
+# pixel_size=8, y la diana de abajo a la derecha quedaba debajo de la columna de íconos de Instagram. La carpeta de
+# arriba a la derecha pinta hasta x 944 (su imagen, con el margen transparente, llega a 960): no toca el aire del borde
+# (x 950). En la v2, en x 290 y 740, con pixel_size=6. Los dos objetos de la izquierda son otros.
+TUSM1096_V1_NODES, TUSM1096_V1_PIXEL_SIZE = ((260, 640), (820, 640), (260, 1050), (820, 1050)), 8
+TUSM1096_V2_NODES, TUSM1096_V2_PIXEL_SIZE = ((290, 640), (740, 640), (290, 1050), (740, 1050)), 6
+TUSM1096_PROPS = ("book", "folder", "checklist", "target")
+TUSM1096_ROBOT_CENTER = (540, 860)
+SYSTEM_TEST_SECONDS = 0.8
+SYSTEM_TEST_NODE_TIME = 0.05
+CARD_INK_TOLERANCE_PX = 3          # la caja de la tarjeta, contra la tinta que de verdad se pega
+PHONE_EDGE_CONTRAST = 70           # el borde metálico del celular se separa del fondo claro por 80; su sombra, por menos
+FOLDER_CONTRAST = 40
+
+
+def _tusm1096_system_scene(centers, pixel_size):
+    from system_scene import SystemNode, SystemScene
+    return SystemScene(0.0, SYSTEM_TEST_SECONDS, TUSM1096_ROBOT_CENTER,
+                       [SystemNode(SYSTEM_TEST_NODE_TIME, prop, center) for prop, center in zip(TUSM1096_PROPS, centers)],
+                       pixel_size=pixel_size)
+
+
+def _layout_of_a_scene(scene, seconds, reel):
+    """Dibuja con el motor cada cuadro de una escena registrando el layout y lo deja al lado de reel (como el render).
+    Devuelve cuántos cuadros son."""
+    import render
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline,
+                           eye_tracking_start=(0.0, FACE_SOURCE_POINT), scenes=[scene], text_blocks=[],
+                           defocus_intro=False)
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    frame_count = round(seconds * FRAMES_PER_SECOND)
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        for frame in range(frame_count):
+            recorder.begin_frame(frame)
+            render._compose(plan, FrameContext(frame / FRAMES_PER_SECOND, display, analysis, FACE_SOURCE_POINT),
+                            recorder)
+        recorder.write(reel, frame_count)
+    return frame_count
+
+
+def test_the_verifier_sees_the_system_scene_objects_that_instagram_covers():
+    """TUSM1096 v1: la diana de la escena «sistema» (x 820, y 1050, pixel_size=8) quedaba debajo de la columna de íconos
+    y el verificador decía «textos y gráficos adentro de la zona segura de Instagram»: el layout no traía lo que dibujan
+    las escenas. Ahora el robotito y cada objeto van al layout como gráficos y el verificador avisa por la diana (y solo
+    por ella); el render lo avisa antes de dibujar, con el mismo chequeo. La v2 (x 290 y 740, pixel_size=6) pasa sin
+    avisos."""
+    import render
+    from layout_checks import check_layout, load_layout
+    from results import OK, WARNING
+    found = {}
+    with tempfile.TemporaryDirectory() as folder:
+        for version, centers, pixel_size in (("v1", TUSM1096_V1_NODES, TUSM1096_V1_PIXEL_SIZE),
+                                             ("v2", TUSM1096_V2_NODES, TUSM1096_V2_PIXEL_SIZE)):
+            scene = _tusm1096_system_scene(centers, pixel_size)
+            reel = os.path.join(folder, f"reel_{version}.mp4")
+            frame_count = _layout_of_a_scene(scene, SYSTEM_TEST_SECONDS, reel)
+            graphics = {element.label for element in load_layout(os.path.splitext(reel)[0] + ".layout.json").elements
+                        if element.kind == "graphic"}
+            instagram = next(result for result in check_layout(reel) if result.name == "Instagram")
+            before = safe_layout.warn_about_scenes([scene], frame_count, render._scene_at, report=lambda message: None)
+            found[version] = graphics, instagram, before
+    graphics, instagram, before = found["v1"]
+    assert graphics == {"robotito de la escena «sistema»"} | {f"objeto pixel «{prop}» de la escena «sistema»"
+                                                               for prop in TUSM1096_PROPS}, graphics
+    problems = instagram.detail.splitlines()
+    assert instagram.status == WARNING and len(problems) == 1, instagram
+    assert "«target»" in problems[0] and "íconos" in problems[0], problems
+    assert [line.removeprefix("  · aviso: ").removesuffix(safe_layout.SCENE_FIX_HINT) for line in before] == problems, \
+        ("antes de dibujar avisa lo mismo que el verificador", before)
+    graphics, instagram, before = found["v2"]
+    assert instagram.status == OK and not before, (instagram, before)
+
+
+def _union(boxes):
+    return (min(box[0] for box in boxes), min(box[1] for box in boxes), max(box[2] for box in boxes),
+            max(box[3] for box in boxes))
+
+
+def _test_folder_scene():
+    from scenes import DocumentDrop, FolderScene
+    return FolderScene(0.0, 3.0, label_words=[(0.0, "nuevas")], caption="Trabajo", meta="con IA", click_time=1.6,
+                       open_time=1.7, zoom_start=2.6, documents=[DocumentDrop(0.4, "doc", -110, -8),
+                                                                 DocumentDrop(0.7, "pdf", 0, 4)])
+
+
+def test_the_scene_parts_in_the_layout_are_where_the_scene_paints():
+    """Las cajas que anotan las escenas salen de las mismas cuentas con que dibujan: la tarjeta, contra la tinta que de
+    verdad pega draw_video_card (mientras entra girando, chica y transparente, y ya quieta); el celular (entrando y
+    quieto) y la carpeta con sus documentos, su nombre y el cursor, contra lo que cambia sobre el fondo claro."""
+    from graphics import ui_background
+    from layout_record import KIND_GRAPHIC, LayoutRecorder
+    from scenes import FrameContext, MapCard, PhoneScene, card_box_on_frame, draw_video_card
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    card = MapCard((540, 900), (600, 780), -2.5, 0.1, Framing(1.3, 560, 860))
+    for time in (0.25, 0.35, 1.0):
+        canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 255))
+        with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+            recorder.begin_frame(0)
+            with recorder.element("card", KIND_GRAPHIC, "tarjeta", canvas):
+                draw_video_card(canvas, card, 1.0, FrameContext(time, display, None, FACE_SOURCE_POINT), *card.world_center)
+            pasted = recorder.as_dict(1)["elements"][0]["boxes"][0][1:]
+        expected = card_box_on_frame(card, time, *card.world_center)
+        assert all(abs(a - b) <= CARD_INK_TOLERANCE_PX for a, b in zip(expected, pasted)), (time, expected, pasted)
+    background = np.asarray(ui_background()).astype(np.int16)
+
+    def painted(scene, time, contrast):
+        frame = np.asarray(scene.render(FrameContext(time, display, None, FACE_SOURCE_POINT))).astype(np.int16)
+        rows, columns = np.nonzero(np.abs(frame - background).max(axis=2) > contrast)
+        return columns.min(), rows.min(), columns.max() + 1, rows.max() + 1
+    phone = PhoneScene(0.0, 3.0, Framing(1.15, 540, 760), [], center=(540, 900))
+    for scene, time, contrast in ((phone, 0.2, PHONE_EDGE_CONTRAST), (phone, 1.5, PHONE_EDGE_CONTRAST),
+                                  (_test_folder_scene(), 2.2, FOLDER_CONTRAST)):
+        recorded, drawn = _union([part.box for part in scene.layout_parts(time)]), painted(scene, time, contrast)
+        assert all(abs(a - b) <= LAYOUT_TOLERANCE_PX for a, b in zip(recorded, drawn)), \
+            (type(scene).__name__, time, recorded, drawn)
+
+
+def test_scene_parts_leave_out_what_comes_or_goes_with_the_camera():
+    """No es dónde se mira, así que no va al layout: el celular mientras la cámara entra en su pantalla, la carpeta
+    mientras la cámara entra en ella, un documento mientras cae desde arriba del cuadro, el cursor hasta que llega a la
+    carpeta y, en el mapa, una tarjeta que el borde del cuadro corta (la cámara está pasando). Lo quieto, sí."""
+    from scenes import MapCard, MapScene, PhoneScene
+    phone = PhoneScene(0.0, 3.0, Framing(1.15, 540, 760), [], center=(540, 900))
+    assert [part.label for part in phone.layout_parts(1.5)] == ["celular"]
+    assert phone.layout_parts(3.0 - phone.exit_seconds / 2) == [], "la cámara entra en la pantalla"
+    folder = _test_folder_scene()
+    assert folder.layout_parts(folder.zoom_start + 0.01) == [], "la cámara entra en la carpeta"
+    assert [part.label for part in folder.layout_parts(1.2)] == ["carpeta «Trabajo»"], "el cursor todavía no llegó"
+    assert [part.label for part in folder.layout_parts(2.2)] == ["carpeta «Trabajo»", "cursor de la carpeta"]
+    before_the_drop, falling = folder.layout_parts(0.35)[0].box, folder.layout_parts(0.5)[0].box
+    assert falling == before_the_drop, ("el documento que cae no agranda la carpeta", before_the_drop, falling)
+    with tempfile.TemporaryDirectory() as cache_folder, _cache_in(cache_folder):
+        card = MapCard((540, 900), (560, 700), 0.0, 0.0, Framing(1.3, 560, 860), "herramientas", 0.0)
+        map_scene = MapScene(0.0, 3.0, parchment_size=(1100, 2700), seed=3, cards=[card],
+                             camera_keys=[(0.0, 0, 0), (1.0, 0, 0), (2.0, 0, 700)],
+                             path_points=[(0, 0), (540, 900)], path_reveals=[(0.0, 0.5)])
+    assert [part.label for part in map_scene.layout_parts(0.8)] == ["tarjeta «herramientas» del mapa"]
+    assert map_scene.layout_parts(2.5) == [], "la tarjeta quedó asomada arriba, cortada por el borde"
 
 
 def test_readability_is_measured_on_the_frames_where_the_text_is_seen():

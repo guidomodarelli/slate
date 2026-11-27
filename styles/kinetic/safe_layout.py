@@ -14,16 +14,23 @@ Para el plan:
     pin(block, left=…, bottom=…)                     mueve un bloque de texto para que su tinta toque esos bordes
     keep_inside(blocks)                              lo que quedó en una zona se corre lo mínimo para salir; lo que
                                                      no entra (más grande que lo libre) se avisa y no se toca
+    warn_about_scenes(scenes, frame_count, scene_at) avisa qué gráfico de una escena (el robotito y los objetos de la
+                                                     escena «sistema», una tarjeta, el celular, la carpeta) cae en una
+                                                     zona, con el mismo chequeo del verificador; lo corre el render
+                                                     antes de dibujar. No mueve nada (ver la función)
 """
 import itertools
 import math
+from collections import defaultdict
 
 from PIL import Image
 
 import kinetic_paths  # noqa: F401  (suma verification/: las zonas son las mismas que usa el verificador)
 import instagram_zones  # noqa: E402  (después de kinetic_paths, que lo deja importable)
-from constants import CANVAS_HEIGHT, CANVAS_WIDTH, RECEDE_SECONDS
-from layout_record import ink_box
+from constants import CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, FRAMES_PER_SECOND, RECEDE_SECONDS
+from layout_checks import Element, Layout, check_instagram_zones  # noqa: E402  (el chequeo del verificador)
+from layout_record import KIND_GRAPHIC, ink_box
+from results import WARNING  # noqa: E402
 from text_layers import ALL_LAYERS, WordBlock
 
 # Para medir la tinta de un bloque sin que se corte en el borde, se dibuja en un lienzo con este margen alrededor.
@@ -33,6 +40,8 @@ GRAPHIC_SAMPLES = 24
 MAX_MEASURE_SECONDS = 4.0
 FIT_ATTEMPTS = 4
 GRID_NUDGE_PX = 8   # el píxel más grande del pixel art (cronómetro, «level up»)
+SCENE_FIX_HINT = " (corregilo en el plan: las escenas no se corren solas)"
+MORE_PROBLEMS_MARK = "…"   # la línea «… y N más» del verificador
 
 
 ZONES = instagram_zones   # el módulo de las zonas (legibility.py y las pruebas lo toman de acá)
@@ -235,3 +244,35 @@ def keep_inside(blocks, report=print):
             report(f"  · «{label}»: lo corro {total_x:+d} px a lo ancho y {total_y:+d} px a lo alto para que no lo tape "
                    "Instagram")
     return blocks
+
+
+def scene_parts_layout(scenes, frame_count, scene_at, fps=FRAMES_PER_SECOND):
+    """El layout de los gráficos de las escenas (Scene.layout_parts) en cada cuadro del reel, como lo va a anotar el
+    render: en cada cuadro cuenta la escena que dibuja ese momento (scene_at(scenes, tiempo), la de render.py)."""
+    boxes, labels = defaultdict(dict), {}
+    for frame in range(frame_count):
+        time = frame / fps
+        for part in scene_at(scenes, time).layout_parts(time):
+            boxes[part.id][frame] = part.box
+            labels[part.id] = part.label
+    elements = tuple(Element(part_id, KIND_GRAPHIC, labels[part_id], frames) for part_id, frames in sorted(boxes.items()))
+    return Layout(CANVAS_SIZE, float(fps), frame_count, elements)
+
+
+def warn_about_scenes(scenes, frame_count, scene_at, report=print):
+    """Antes de dibujar: avisa qué gráfico de una escena cae debajo de lo que pone Instagram, en la zona de precaución
+    de arriba o pegado al borde, con el mismo chequeo y los mismos umbrales que el verificador (check_instagram_zones,
+    sobre scene_parts_layout). Devuelve la lista de avisos.
+
+    No mueve nada, a diferencia de keep_inside: las partes de una escena van juntas (los cables de la escena «sistema»
+    llegan a cada objeto, y su nombre es un texto del plan que va debajo), así que se corrigen en el plan (otro centro u
+    otro pixel_size) y no de a una. En TUSM1096 v1 lo hubiera dicho antes de dibujar: la diana de x 820, y 1050 caía
+    debajo de la columna de íconos."""
+    result = check_instagram_zones(scene_parts_layout(scenes, frame_count, scene_at))
+    if result.status != WARNING:
+        return []
+    warnings = [f"  · aviso: {line}" + ("" if line.startswith(MORE_PROBLEMS_MARK) else SCENE_FIX_HINT)
+                for line in result.detail.splitlines()]
+    for warning in warnings:
+        report(warning)
+    return warnings

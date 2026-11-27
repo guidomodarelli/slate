@@ -19,11 +19,14 @@ Qué es contrato y quién lo usa:
     leen reel.py y doom.py), más «conf» en la transcripción precisa. La escriben transcription/ (word_timing.py) y
     cutting/ (cut_words.py, la del corte); la leen el motor (transcript.Transcript), el corte y el verificador
     (checks.load_words).
-  · Layout del reel (<reel>.layout.json, esquema «slate.reel_layout/1»): lo escribe el motor (layout_record.py) y lo
+  · Layout del reel (<reel>.layout.json, esquema «slate.reel_layout/2»): lo escribe el motor (layout_record.py) y lo
     leen el verificador y la hoja de cuadros (layout_checks.py, contact_sheet.py). Acá están el sufijo, el esquema, los
     tipos de elemento («kind»: text, graphic, face) y los grosores de letra («weight»: heavy, bold, regular); la forma
-    completa, con sus claves, está descripta en esos dos módulos. Si cambia la forma, cambia el esquema. La cara puede
-    traer «eyes» (LAYOUT_EYES_KEY): el punto de los ojos que usó el motor en cada cuadro, que la hoja de cuadros marca.
+    completa, con sus claves, está descripta en esos dos módulos. Si cambia la forma o lo que el layout promete traer,
+    cambia el esquema: el /2 (27/11/2026) trae también los gráficos que dibujan las escenas (el robotito y los objetos
+    de la escena «sistema», las tarjetas, el celular, la carpeta). El /1 se sigue leyendo (LEGACY_LAYOUT_SCHEMAS): el
+    verificador avisa que esos gráficos no se controlaron. La cara puede traer «eyes» (LAYOUT_EYES_KEY): el punto de
+    los ojos que usó el motor en cada cuadro, que la hoja de cuadros marca.
   · Ojos medidos (<video>.eyes.json): {"descripcion": "<de dónde salen>", "fps": 25, "centros": [[x, y], …]}, un
     centro de los ojos por cuadro en píxeles del crudo (1080×1920). Lo escribe quien mide los ojos (tracking.py:
     write_eye_track, o un script del plan) y lo lee el motor si el plan lo pide (ReelPlan.eye_track_path,
@@ -69,7 +72,10 @@ WORD_CONFIDENCE_KEY = "conf"   # solo en la transcripción precisa (transcriptio
 
 # ── Layout del reel (<reel>.layout.json) ──
 LAYOUT_SUFFIX = ".layout.json"
-LAYOUT_SCHEMA = "slate.reel_layout/1"
+LAYOUT_SCHEMA = "slate.reel_layout/2"
+# Layouts del motor anterior al 27/11/2026: misma forma, pero sin los gráficos de las escenas (se siguen leyendo)
+LEGACY_LAYOUT_SCHEMAS = ("slate.reel_layout/1",)
+LAYOUT_SCHEMAS = (LAYOUT_SCHEMA,) + LEGACY_LAYOUT_SCHEMAS
 KIND_TEXT, KIND_GRAPHIC, KIND_FACE = "text", "graphic", "face"
 LAYOUT_KINDS = (KIND_TEXT, KIND_GRAPHIC, KIND_FACE)
 # La cara puede traer, además de su caja, el punto de los ojos que usó el motor en cada cuadro ([[cuadro, x, y], …]):

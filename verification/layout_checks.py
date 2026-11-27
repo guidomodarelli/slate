@@ -1,12 +1,17 @@
 """Chequeos de dónde quedan los textos y los gráficos de un reel, con lo que el motor guardó en <reel>.layout.json.
 
 El motor kinético escribe, por cada cuadro de salida, la caja de tinta de cada texto, de cada gráfico y de la cara
-(contrato «slate.reel_layout/1»; el sufijo, el esquema, los tipos y los grosores están en reel_contracts.py):
-    {"schema": "slate.reel_layout/1", "size": [1080, 1920], "fps": 25, "frame_count": N,
+(contrato «slate.reel_layout/2»; el sufijo, el esquema, los tipos y los grosores están en reel_contracts.py):
+    {"schema": "slate.reel_layout/2", "size": [1080, 1920], "fps": 25, "frame_count": N,
      "elements": [{"id": "text-0001", "kind": "text", "label": "PROFESIÓN", "boxes": [[cuadro, x0, y0, x1, y1], …]},
                   {"id": "xp-bar", "kind": "graphic", "label": "barra de XP", "boxes": […]},
+                  {"id": "system-scene-05440-node-2", "kind": "graphic", "label": "objeto pixel «target» de la "
+                   "escena «sistema»", "boxes": […]},
                   {"id": "face", "kind": "face", "label": "cara", "boxes": […]}]}
 Los cuadros van desde 0; x1 e y1 son exclusivos y una caja se puede salir del cuadro (eso es lo que se controla).
+Los gráficos de las escenas (el robotito y los objetos de la escena «sistema», las tarjetas, el celular, la carpeta)
+van como cualquier gráfico desde el esquema /2; un layout /1 (motor anterior al 27/11/2026) no los trae, y el chequeo
+de Instagram lo dice.
 Claves opcionales por elemento: «behind_person» (true si el texto va detrás de la persona: no tapa la cara), «scene»
 (el nombre de la escena gráfica a la que pertenece: sirve para ver escenas repetidas o muy cortas), «visible»
 ([[cuadro, fracción], …]: qué parte de la tinta de un texto de detrás no tapa la persona), «unmasked_of» (el id de
@@ -36,7 +41,8 @@ from dataclasses import dataclass
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
                              FRAME_SIZE, cautions, intrusions, stands_out)
 from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_SCHEMA,
-                            LAYOUT_SUFFIX, LAYOUT_WEIGHTS, companion_path, text_block_of)
+                            LAYOUT_SCHEMAS, LAYOUT_SUFFIX, LAYOUT_WEIGHTS, LEGACY_LAYOUT_SCHEMAS, companion_path,
+                            text_block_of)
 from results import ERROR, INFO, OK, WARNING, CheckResult
 from thresholds import (FACE_COVER_RATIO, MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS, MIN_LAYOUT_ISSUE_SECONDS,
                       MIN_READABLE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX, READABLE_VISIBLE_FRACTION,
@@ -46,6 +52,9 @@ BOX_FIELDS = 5
 EYE_FIELDS = 3
 MAX_LISTED_PROBLEMS = 6
 SIDE_NAMES = ("izquierdo", "de arriba", "derecho", "de abajo")
+LEGACY_LAYOUT_NOTE = ("el layout es de un motor anterior al 27/11/2026 y no anota los gráficos de las escenas (el "
+                      "robotito y los objetos de la escena «sistema», las tarjetas, el celular, la carpeta): si el reel "
+                      "tiene alguna, mirala en la hoja de cuadros o renderizalo de nuevo")
 
 
 @dataclass(frozen=True, eq=False)
@@ -70,6 +79,7 @@ class Layout:
     fps: float
     frame_count: int
     elements: tuple
+    schema: str = LAYOUT_SCHEMA   # el de un layout leído; uno de LEGACY_LAYOUT_SCHEMAS no trae las escenas
 
 
 def layout_path_for(reel_path):
@@ -131,8 +141,9 @@ def load_layout(path):
             data = json.load(layout_file)
     except json.JSONDecodeError as error:
         raise ValueError(f"«{name}» no es un JSON válido ({error.msg}, línea {error.lineno})") from error
-    if not isinstance(data, dict) or data.get("schema") != LAYOUT_SCHEMA:
-        raise ValueError(f"«{name}» tiene que decir \"schema\": \"{LAYOUT_SCHEMA}\"")
+    if not isinstance(data, dict) or data.get("schema") not in LAYOUT_SCHEMAS:
+        raise ValueError(f"«{name}» tiene que decir \"schema\": \"{LAYOUT_SCHEMA}\" (o uno anterior: "
+                         f"{', '.join(LEGACY_LAYOUT_SCHEMAS)})")
     size, fps, frame_count = data.get("size"), data.get("fps"), data.get("frame_count")
     if not (isinstance(size, list) and len(size) == 2 and all(_is_integer(value) and value > 0 for value in size)):
         raise ValueError(f"en «{name}», «size» tiene que ser [ancho, alto] en píxeles")
@@ -143,7 +154,7 @@ def load_layout(path):
     if not isinstance(data.get("elements"), list):
         raise ValueError(f"en «{name}», «elements» tiene que ser una lista")
     elements = tuple(_parse_element(index, item, name) for index, item in enumerate(data["elements"]))
-    return Layout(tuple(size), float(fps), frame_count, elements)
+    return Layout(tuple(size), float(fps), frame_count, elements, data["schema"])
 
 
 def visibility_runs(frames):
@@ -261,7 +272,9 @@ def _looks(element, text_height, frame_height):
 def check_instagram_zones(layout):
     """Textos y gráficos debajo de lo que dibuja Instagram o pegados al borde (aviso). En la zona de precaución de
     arriba («+ Reels Amigos», solo en el primer reel) un texto que se distingue de la interfaz (stands_out) es
-    información; uno que no, o un gráfico, es aviso: se confunde con los botones o lo tapa esa fila."""
+    información; uno que no, o un gráfico, es aviso: se confunde con los botones o lo tapa esa fila. Los gráficos de
+    las escenas cuentan como cualquier gráfico; si el layout es de antes de que el motor los anotara (esquema /1), se
+    dice que no se controlaron."""
     width, height = layout.size
     problems = []
     distinct = []
@@ -296,15 +309,17 @@ def check_instagram_zones(layout):
             problems.append(f"{_quoted(element)} cae en la zona de precaución de arriba y {why} {_span(run, layout.fps)}")
         if _long_runs(standing_out, layout.fps):
             distinct.append(_quoted(element))
-    caution_note = ""
+    notes = []
     if distinct:
-        caution_note = (f"en la zona de precaución de arriba van {', '.join(distinct)}, que se distingue"
-                        f"{'n' if len(distinct) > 1 else ''} de la interfaz (en el primer reel ahí está «+ Reels Amigos»)")
+        notes.append(f"en la zona de precaución de arriba van {', '.join(distinct)}, que se distingue"
+                     f"{'n' if len(distinct) > 1 else ''} de la interfaz (en el primer reel ahí está «+ Reels Amigos»)")
+    if layout.schema in LEGACY_LAYOUT_SCHEMAS:
+        notes.append(LEGACY_LAYOUT_NOTE)
     if problems:
         result = _result("Instagram", WARNING, problems, "")
-        return CheckResult(result.name, result.status, result.detail + (f"\n{caution_note}" if caution_note else ""))
-    if distinct:
-        return CheckResult("Instagram", INFO, f"textos y gráficos adentro de la zona segura de Instagram; {caution_note}")
+        return CheckResult(result.name, result.status, "\n".join([result.detail] + notes))
+    if notes:
+        return CheckResult("Instagram", INFO, "; ".join(["textos y gráficos adentro de la zona segura de Instagram"] + notes))
     return CheckResult("Instagram", OK, "textos y gráficos adentro de la zona segura de Instagram")
 
 
