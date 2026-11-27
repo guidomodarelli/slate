@@ -30,7 +30,7 @@ from motion import gaussian_blur_rgba  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
 from pixel_assets import make_pixel_hand, make_pixel_text  # noqa: E402
 from pixel_robot import PIXEL_LOOKS, pixel_size_for, render_pixel_robot  # noqa: E402
-from robot import ROBOT_STYLES, RobotPose, render_robot  # noqa: E402
+from robot import RobotPose  # noqa: E402
 from scenes import ANALYSIS_HIGHLIGHT_WORDS, AnalysisColumn, FrameContext  # noqa: E402
 from segmentation import person_mask, wall_foreground_share  # noqa: E402
 from sound import SoundEvent, chime, click, impact, pop, tick, whoosh  # noqa: E402
@@ -40,7 +40,7 @@ from transcript import CutList, Transcript, TranscriptError  # noqa: E402
 from typography import (GROTESK_ON_LIGHT, draw_text_with_emoji, load_font, render_sprite,  # noqa: E402
                         text_length_with_emoji, wrap_text_with_emoji)
 from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, ProfileFlowTimes,  # noqa: E402
-                         format_count, load_instagram_profile, make_document, make_follow_button, make_hand_pointer)
+                         format_count, load_instagram_profile, make_document, make_follow_button)
 from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError, read_frame_at  # noqa: E402
 import disk_cache  # noqa: E402
 import fonts  # noqa: E402
@@ -271,14 +271,6 @@ def _pixels_near(image, color):
     return int(close.sum())
 
 
-def test_robot_renders_every_style_at_the_requested_height_with_its_yellow_eyes():
-    for style in ROBOT_STYLES:
-        robot = render_robot(RobotPose(), 300, style)
-        assert robot.height == 300 and _alpha_sum(robot) > 0
-    assert _pixels_near(render_robot(RobotPose(), 300, "clasico"), YELLOW) > 50
-    assert _raises(ValueError, render_robot, RobotPose(), 300, "carnaval")
-
-
 def test_marker_puts_a_highlight_behind_the_word_only_when_asked():
     plain = render_sprite("cuenta", GROTESK_ON_LIGHT, 80, INK).image
     marked = render_sprite("cuenta", GROTESK_ON_LIGHT, 80, INK, False, YELLOW).image
@@ -436,10 +428,10 @@ def _max_white_runs(image):
     return best
 
 
-def test_hands_show_four_separate_fingers():
-    for hand, (tip_x, tip_y) in (make_pixel_hand(230), make_hand_pointer(230)):
-        assert _max_white_runs(hand) >= 4
-        assert hand.getpixel((int(tip_x), int(tip_y) + 2))[3] > 200
+def test_the_pixel_hand_shows_four_separate_fingers():
+    hand, (tip_x, tip_y) = make_pixel_hand(230)
+    assert _max_white_runs(hand) >= 4
+    assert hand.getpixel((int(tip_x), int(tip_y) + 2))[3] > 200
 
 
 def test_pixel_robot_looks_use_whole_pixels_and_reject_unknown_names():
