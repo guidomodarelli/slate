@@ -104,8 +104,6 @@ class WordBlock:
     recede: Recede = None
     entrance_seconds: float = WORD_ENTRANCE_SECONDS
     _scaled_cache: dict = field(default_factory=dict, repr=False)
-    # True si el motor lo subió dentro de la zona de precaución de arriba a propósito, para que se lea (legibility.py)
-    margin_tradeoff: bool = False
 
     def __post_init__(self):
         if self.exit_style not in EXIT_STYLES:

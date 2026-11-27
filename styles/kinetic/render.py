@@ -93,8 +93,7 @@ def _draw(block, index, canvas, time, layer, recorder, behind_person=False):
     element_id, kind, label, scene = element_identity(block, index)
     unmasked_of = element_id + BEHIND_ID_SUFFIX if layer == BEHIND_LAYER and not behind_person else None
     with recorder.element(element_id + (BEHIND_ID_SUFFIX if behind_person else ""), kind, label, canvas,
-                          behind_person=behind_person, scene=scene,
-                          margin_tradeoff=getattr(block, "margin_tradeoff", False), unmasked_of=unmasked_of):
+                          behind_person=behind_person, scene=scene, unmasked_of=unmasked_of):
         block.draw(canvas, time, layer)
 
 

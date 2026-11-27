@@ -1108,11 +1108,11 @@ def _wall_with_person(path, person_top):
 PERSON_COVERING_THE_TITLE = safe_layout.SAFE_TOP + 25
 
 
-def _behind_title_plan(video, output):
+def _behind_title_plan(video, output, line_kind="heavy", color=YELLOW, text="IMPORTA"):
     import render
     from scenes import TalkingScene
     timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
-    title = safe_layout.pin(WordBlock(build_title([TitleLine("heavy", [WordSpec("IMPORTA", 0.0, YELLOW)])], max_width=700,
+    title = safe_layout.pin(WordBlock(build_title([TitleLine(line_kind, [WordSpec(text, 0.0, color)])], max_width=700,
                                                   heavy_max_size=150), anchor=(540, 300), end=0.9, behind_subject=True),
                             top=safe_layout.SAFE_TOP, center_x=540)
     return render.ReelPlan(video_path=video, output_path=output, scenes=[TalkingScene(0.0, 1.0, timeline)],
@@ -1122,8 +1122,8 @@ def _behind_title_plan(video, output):
 
 def test_a_text_behind_the_head_that_is_never_readable_goes_up_into_the_margin_or_to_the_front():
     """Regla de Guido (26/11/2026): «si la palabra nunca se va a ver, podés comer un poco de margen». Con la cabeza
-    tapando la palabra, el motor la sube dentro de la barra de arriba (hasta el tope) y el layout lo dice; si ni así
-    se lee, la pasa adelante."""
+    tapando la palabra, el motor la sube dentro de la zona de precaución de arriba (se distingue de Instagram: grande
+    y de color), sin llegar a la barra de siempre; si ni así se lee, la pasa adelante."""
     import render
     with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()) as printed:
         video = os.path.join(folder, "persona.mp4")
@@ -1138,12 +1138,41 @@ def test_a_text_behind_the_head_that_is_never_readable_goes_up_into_the_margin_o
         hopeless_plan, hopeless = _behind_title_plan(full, os.path.join(folder, "reel_2.mp4"))
         render._prepare(hopeless_plan)
     lifted_top = safe_layout.block_box(title)[1]
-    assert legibility.HIGHEST_TOP <= lifted_top < covered_before[1] and title.margin_tradeoff, (covered_before, lifted_top)
-    assert "lo subo" in printed.getvalue() and "lo paso adelante" in printed.getvalue(), printed.getvalue()
+    assert safe_layout.CAUTION_TOP <= lifted_top < safe_layout.SAFE_TOP, (covered_before, lifted_top)
+    assert legibility.HIGHEST_TOP == safe_layout.CAUTION_TOP, "nunca a la barra que Instagram tapa siempre"
+    assert "lo subo" in printed.getvalue() and "zona de precaución" in printed.getvalue(), printed.getvalue()
+    assert "lo paso adelante" in printed.getvalue(), printed.getvalue()
     word = next(element for element in layout["elements"] if element["label"] == "IMPORTA")
-    assert word["behind_person"] and word["margin_tradeoff"], word
+    assert word["behind_person"] and word["accent"] and word["weight"] == "heavy" and "margin_tradeoff" not in word, word
     assert max(fraction for _, fraction in word["visible"]) >= legibility.READABLE_VISIBLE_FRACTION, word["visible"][:5]
     assert not hopeless.has_words_behind(), "si ni subiéndola se lee, va adelante"
+
+
+def test_a_behind_text_that_does_not_stand_out_from_instagram_goes_to_the_front_instead_of_the_caution_zone():
+    """En la zona de precaución entra solo lo que se distingue de la interfaz de Instagram. Una serif blanca (fina y
+    chica) tapada por la cabeza no sube ahí: pasa adelante de la persona, donde se queda."""
+    import render
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()) as printed:
+        video = os.path.join(folder, "persona.mp4")
+        _wall_with_person(video, PERSON_COVERING_THE_TITLE)
+        plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"), "serif", WHITE, "importa")
+        top_before = safe_layout.block_box(title)[1]
+        render._prepare(plan)
+    assert not title.has_words_behind() and safe_layout.block_box(title)[1] == top_before, printed.getvalue()
+    assert "lo paso adelante" in printed.getvalue(), printed.getvalue()
+
+
+def test_only_words_that_stand_out_from_instagram_may_enter_the_caution_zone():
+    """caution_limit: «NO» rojo grande entra entero; una palabra blanca fina más abajo frena la subida justo antes de
+    entrar (subiendo, lo que entra ya no sale)."""
+    looks_no = legibility.WordLook(highest_top=safe_layout.SAFE_TOP, height=140, weight="heavy", accent=True)
+    thin = legibility.WordLook(highest_top=safe_layout.SAFE_TOP + 150, height=50, weight="regular", accent=False)
+    big_white = legibility.WordLook(highest_top=safe_layout.SAFE_TOP + 150, height=120, weight="heavy", accent=False)
+    caution_height = safe_layout.CAUTION_BOTTOM - safe_layout.CAUTION_TOP
+    assert legibility.caution_limit([looks_no], caution_height) == caution_height
+    assert legibility.caution_limit([looks_no, thin], 400) == safe_layout.SAFE_TOP + 150 - safe_layout.CAUTION_BOTTOM
+    assert legibility.caution_limit([looks_no, big_white], 400) == 400
+    assert not thin.stands_out() and looks_no.stands_out() and big_white.stands_out()
 
 
 def test_a_plan_with_a_scene_that_cannot_be_pickled_still_gets_its_behind_text_fixed():
@@ -1161,6 +1190,7 @@ def test_a_plan_with_a_scene_that_cannot_be_pickled_still_gets_its_behind_text_f
             video = os.path.join(folder, "persona.mp4")
             _wall_with_person(video, PERSON_COVERING_THE_TITLE)
             plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"))
+            top_before = safe_layout.block_box(title)[1]
             plan.scenes = [LocalScene(scene.start, scene.end, scene.timeline) for scene in plan.scenes]
             assert _raises((pickle.PicklingError, TypeError, AttributeError), pickle.dumps, plan.scenes)
             render._prepare(plan)
@@ -1169,7 +1199,7 @@ def test_a_plan_with_a_scene_that_cannot_be_pickled_still_gets_its_behind_text_f
             os.environ.pop(render.RENDER_WORKERS_VARIABLE, None)
         else:
             os.environ[render.RENDER_WORKERS_VARIABLE] = previous
-    assert title.margin_tradeoff, "se decidió igual: la palabra subió para que se lea"
+    assert safe_layout.block_box(title)[1] < top_before, "se decidió igual: la palabra subió para que se lea"
 
 
 CARD_LAYOUT_TOLERANCE_PX = 24
@@ -1375,7 +1405,7 @@ def test_frames_without_a_person_mask_count_as_uncovered_for_the_behind_text():
         render.render(plan)
         with open(os.path.join(folder, "reel.layout.json"), encoding="utf-8") as layout_file:
             layout = json.load(layout_file)
-    assert title.anchor == anchor_before and not title.margin_tradeoff and title.has_words_behind(), title.anchor
+    assert title.anchor == anchor_before and title.has_words_behind(), title.anchor
     elements = {element["id"]: element for element in layout["elements"] if element["kind"] == "text"}
     on_top = [element for element in elements.values() if element.get("unmasked_of")]
     assert on_top and all(element["unmasked_of"] in elements and not element.get("behind_person") for element in on_top)

@@ -10,7 +10,7 @@ Para el plan:
     SAFE_LEFT, SAFE_TOP, SAFE_RIGHT, SAFE_BOTTOM      el rectángulo seguro (safe_area())
     SAFE_CENTER_X                                    su centro (corrido a la izquierda por la columna de íconos)
     UPPER_RIGHT, ICONS_TOP                           hasta dónde se llega a la derecha arriba de los íconos
-    CAUTION_TOP                                      el borde de arriba de la zona de precaución (lo más alto)
+    CAUTION_TOP, CAUTION_BOTTOM                      la zona de precaución de arriba (CAUTION_TOP: lo más alto)
     pin(block, left=…, bottom=…)                     mueve un bloque de texto para que su tinta toque esos bordes
     keep_inside(blocks)                              lo que quedó en una zona se corre lo mínimo para salir; lo que
                                                      no entra (más grande que lo libre) se avisa y no se toca
@@ -56,6 +56,7 @@ UPPER_RIGHT = ZONES.inner_frame(CANVAS_WIDTH, CANVAS_HEIGHT)[2]
 ICONS_TOP = next(zone.box[1] for zone in ZONES.zones(CANVAS_WIDTH, CANVAS_HEIGHT) if zone.name == "right_buttons")
 UPPER_CENTER_X = (SAFE_LEFT + UPPER_RIGHT) / 2
 CAUTION_TOP = min(zone.box[1] for zone in ZONES.caution_zones(CANVAS_WIDTH, CANVAS_HEIGHT))
+CAUTION_BOTTOM = max(zone.box[3] for zone in ZONES.caution_zones(CANVAS_WIDTH, CANVAS_HEIGHT))
 # Los dos rectángulos libres que forman la L: el de arriba (más ancho) y el seguro (hasta abajo)
 FREE_REGIONS = ((SAFE_LEFT, SAFE_TOP, UPPER_RIGHT, ICONS_TOP), (SAFE_LEFT, SAFE_TOP, SAFE_RIGHT, SAFE_BOTTOM))
 

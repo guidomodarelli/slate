@@ -9,8 +9,9 @@ detrás se mide, con la máscara de la persona de cada cuadro, qué parte de la 
     FIXED_READABLE_SHARE: Guido, «Sí, subilo»). Si se lee así, queda como está;
   · si no, el bloque sube de a LIFT_STEP_PX, comiendo margen: hasta el borde de arriba del área segura y, si no alcanza,
     dentro de la zona de precaución de arriba, hasta CAUTION_TOP (instagram_zones.py: «+ Reels Amigos» está solo en
-    el primer reel). Se elige la subida más chica con la que se lee así; si entra en la zona de precaución, el bloque
-    queda marcado (margin_tradeoff);
+    el primer reel). En esa zona entra solo lo que se distingue de la interfaz de Instagram (ZONES.stands_out: grande
+    y grueso, o de color y no chico; Guido: «el problema es cuando es chiquitito y se puede llegar a confundir con los
+    botones»), con el mismo criterio que el verificador. Se elige la subida más chica con la que se lee así;
   · si ninguna subida alcanza, sus palabras pasan adelante de la persona (que se lea un rato no basta).
 Los umbrales salen de verification/thresholds.py: los mismos que usa el chequeo «Legible» del verificador.
 La decisión se guarda en la caché en disco: los cuadros sueltos no la recalculan.
@@ -22,16 +23,17 @@ import os
 import pickle
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image
 
-from constants import CANVAS_SIZE, FRAMES_PER_SECOND
+from constants import CANVAS_HEIGHT, CANVAS_SIZE, FRAMES_PER_SECOND
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
-from layout_record import INK_ALPHA_THRESHOLD
-from safe_layout import CAUTION_TOP, SAFE_TOP, block_box
+from layout_record import INK_ALPHA_THRESHOLD, ink_box
+from safe_layout import CAUTION_BOTTOM, CAUTION_TOP, SAFE_TOP, ZONES, block_box, resting_time
 from scenes import FrameContext
-from text_layers import BEHIND_LAYER, WordBlock
+from text_layers import ALL_LAYERS, BEHIND_LAYER, WordBlock, is_accent
 
 THRESHOLDS_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "verification", "thresholds.py"))
 THRESHOLDS_MODULE_NAME = "slate_verification_thresholds"
@@ -174,15 +176,63 @@ def _samples(plan, block, frames, eye_track, read_analysis, scene_at, max_lift=0
     return samples
 
 
+def _word_ink_box(block, time, word_index):
+    """La caja de tinta de una palabra del bloque (de adelante o de atrás) en ese momento, o None si no se ve."""
+    canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+    block.draw(canvas, time, ALL_LAYERS, only_word=word_index)
+    return ink_box(canvas)
+
+
+@dataclass(frozen=True)
+class WordLook:
+    """Lo que hace falta de una palabra para saber si puede entrar en la zona de precaución: lo más alto que llega su
+    tinta en los cuadros medidos (highest_top), su alto en reposo, el grosor de su letra y si es de color."""
+    highest_top: int
+    height: int
+    weight: str
+    accent: bool
+
+    def stands_out(self):
+        return ZONES.stands_out(self.height, self.weight, self.accent, CANVAS_HEIGHT)
+
+
+def _word_looks(block, frames):
+    """Cómo es cada palabra del bloque (todas, también las de adelante: suben juntas)."""
+    rest = resting_time(block)
+    looks = []
+    for word_index, word in enumerate(block.words):
+        tops = [box[1] for box in (_word_ink_box(block, index / FRAMES_PER_SECOND, word_index) for index in frames) if box]
+        rest_box = _word_ink_box(block, rest, word_index)
+        if tops and rest_box:
+            looks.append(WordLook(min(tops), rest_box[3] - rest_box[1], word.weight, is_accent(word.color)))
+    return looks
+
+
+def caution_limit(looks, max_lift):
+    """La subida más grande (hasta max_lift) con la que en la zona de precaución entran solo palabras que se
+    distinguen de la interfaz de Instagram. Subiendo, una palabra que entra ya no sale (el tope es CAUTION_TOP): la
+    que no se distingue manda, desde la que está más abajo."""
+    limit = max_lift
+    for look in looks:
+        if not look.stands_out():
+            limit = min(limit, max(0, look.highest_top - CAUTION_BOTTOM))
+    return limit
+
+
 def _decide(plan, block, frame_count, eye_track, read_analysis, scene_at):
-    """Cuántos píxeles subir el bloque para que se lea (0 si ya se lee), o FRONT si ni así."""
+    """Cuántos píxeles subir el bloque para que se lea (0 si ya se lee), o FRONT si ni así. Primero sin salir del
+    área segura; si no alcanza, dentro de la zona de precaución, mientras lo que entra ahí se distinga."""
     frames = _measured_frames(plan, block, frame_count, scene_at)
     box = block_box(block)
     if not frames or box is None:
         return 0
     max_lift = max(0, box[1] - HIGHEST_TOP)
+    in_safe_area = min(max_lift, max(0, box[1] - SAFE_TOP))
     samples = _samples(plan, block, frames, eye_track, read_analysis, scene_at, max_lift)
-    return lift_to_read(samples, max_lift)
+    lift = lift_to_read(samples, in_safe_area)
+    if lift == FRONT and max_lift > in_safe_area:
+        lift = lift_to_read(samples, caution_limit(_word_looks(block, frames), max_lift))
+    return lift
 
 
 def lift_to_read(samples, max_lift):
@@ -243,6 +293,6 @@ def keep_readable(plan, frame_count, eye_track, read_analysis, scene_at, report=
             continue
         top = block_box(block)[1] - decision
         lift_block(block, decision)
-        block.margin_tradeoff = top < SAFE_TOP
-        into_bar = f", {SAFE_TOP - top} px dentro de la zona de precaución de arriba" if block.margin_tradeoff else ""
-        report(f"  · «{label}» casi no se veía detrás de la cabeza: lo subo {decision} px para que se lea{into_bar}")
+        into_caution = (f", {SAFE_TOP - top} px dentro de la zona de precaución de arriba (se distingue de Instagram)"
+                        if top < SAFE_TOP else "")
+        report(f"  · «{label}» casi no se veía detrás de la cabeza: lo subo {decision} px para que se lea{into_caution}")
