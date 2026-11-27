@@ -85,6 +85,10 @@ class Scene:
     def subject_mask(self, context):
         return None
 
+    def eye_point(self, context):
+        """Dónde queda el centro de los ojos en el cuadro (x, y), o None si en esta escena no se ve a cámara."""
+        return None
+
     def face_box(self, context):
         """Dónde queda la cara en el cuadro (x0, y0, x1, y1), o None si en esta escena no se ve a cámara."""
         return None
@@ -127,9 +131,13 @@ class TalkingScene(Scene):
         framing, zoom, _, _ = self.timeline.at(context.time)
         return apply_framing(context.source_mask(), framing, zoom, source_scale=context.source_mask_scale())
 
-    def face_box(self, context):
+    def eye_point(self, context):
         framing, zoom, _, _ = self.timeline.at(context.time)
-        return _face_box_around(*map_point(framing, zoom, context.eye_center), zoom)
+        return map_point(framing, zoom, context.eye_center)
+
+    def face_box(self, context):
+        _, zoom, _, _ = self.timeline.at(context.time)
+        return _face_box_around(*self.eye_point(context), zoom)
 
 
 class IntroWindowScene(Scene):
@@ -160,11 +168,14 @@ class IntroWindowScene(Scene):
         top = int((CANVAS_HEIGHT - height) // 2 + lerp(self.drift_from, self.drift_to, self.progress(time)))
         return scale, left, top
 
-    def face_box(self, context):
-        zoom = self._zoom(context.time)
-        eye_x, eye_y = map_point(self.framing, zoom, context.eye_center)
+    def eye_point(self, context):
+        eye_x, eye_y = map_point(self.framing, self._zoom(context.time), context.eye_center)
         scale, left, top = self._band_placement(context.time)
-        return _face_box_around(left + eye_x * scale, top + (eye_y - self.band_top) * scale, zoom * scale)
+        return left + eye_x * scale, top + (eye_y - self.band_top) * scale
+
+    def face_box(self, context):
+        scale, _, _ = self._band_placement(context.time)
+        return _face_box_around(*self.eye_point(context), self._zoom(context.time) * scale)
 
     def render(self, context):
         time = context.time

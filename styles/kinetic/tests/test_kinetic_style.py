@@ -47,7 +47,7 @@ import fonts  # noqa: E402
 import kinetic_paths  # noqa: E402,F401  (verification/: los contratos con el verificador)
 import legibility  # noqa: E402
 import safe_layout  # noqa: E402
-from reel_contracts import CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX  # noqa: E402
+from reel_contracts import CUTS_MANIFEST_SUFFIX, EYES_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, companion_path  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -866,6 +866,14 @@ def test_the_render_writes_where_each_text_graphic_and_the_face_went():
     assert min(graphic_frames) >= int(0.2 * FRAMES_PER_SECOND) and max(graphic_frames) < int(0.8 * FRAMES_PER_SECOND) + 1
     assert max(text_frames) <= int((0.9 + BLOCK_EXIT_SECONDS) * FRAMES_PER_SECOND) + 1
     assert len(face["boxes"]) == frame_count, "la cara está en todos los cuadros de una escena a cámara"
+    eyes = {entry[0]: entry[1:] for entry in face["eyes"]}
+    assert sorted(eyes) == list(range(frame_count)), "el punto de los ojos que usó el motor está en cada cuadro"
+    for index, (eye_x, eye_y) in eyes.items():
+        framing, zoom, _, _ = timeline.at(index / FRAMES_PER_SECOND)
+        expected = map_point(framing, zoom, eye_track[index])
+        x0, y0, x1, y1 = next(box[1:] for box in face["boxes"] if box[0] == index)
+        assert abs(eye_x - expected[0]) <= 1 and abs(eye_y - expected[1]) <= 1, (index, (eye_x, eye_y), expected)
+        assert x0 < eye_x < x1 and y0 < eye_y < y1, "el punto de los ojos cae adentro de la caja de la cara"
     rows, columns = np.nonzero(np.abs(with_text - without_text).max(axis=2) > 60)
     drawn = (columns.min(), rows.min(), columns.max() + 1, rows.max() + 1)
     recorded = next(box[1:] for box in text["boxes"] if box[0] == frame)
@@ -1828,6 +1836,206 @@ def test_readability_is_measured_on_the_frames_where_the_text_is_seen():
     frames = legibility._measured_frames(None, block, 1000, None)
     assert frames[0] == int((1.0 - TEXT_LEAD_SECONDS) * FRAMES_PER_SECOND)
     assert frames[-1] <= int((2.0 - TEXT_LEAD_SECONDS) * FRAMES_PER_SECOND)
+
+
+# ---------------------------------------------------------------- seguimiento de ojos (tracking.py)
+TRACK_WIDTH, TRACK_HEIGHT = 270, 480        # el cuadro de seguimiento (TRACKING_SIZE)
+EYE_TRACK_TOLERANCE_PX = 3                  # en píxeles del cuadro de seguimiento: 12 del crudo
+SYNTHETIC_TRACK_FRAMES = 750                # 30 s: las derivas de antes aparecían en grabaciones largas
+SYNTHETIC_CUTS = (250, 500)                 # en cada corte la cara aparece en otro lado
+SYNTHETIC_CUT_JUMP = (46, -18)
+SYNTHETIC_BLINKS = (120, 380)
+BLINK_FRAMES = 4
+HIDDEN_FACE_FRAMES = range(600, 640)        # 1,6 s sin la cara (fuera de cuadro)
+
+
+def _synthetic_face_path():
+    """Dónde están los ojos en cada cuadro: un vaivén suave y un salto en cada corte."""
+    frames = np.arange(SYNTHETIC_TRACK_FRAMES)
+    x = 135 + 38 * np.sin(2 * np.pi * frames / 170) + 8 * np.sin(2 * np.pi * frames / 37)
+    y = 200 + 16 * np.sin(2 * np.pi * frames / 230 + 1.0)
+    for cut in SYNTHETIC_CUTS:
+        x[cut:] += SYNTHETIC_CUT_JUMP[0] * (1 if cut == SYNTHETIC_CUTS[0] else -1)
+        y[cut:] += SYNTHETIC_CUT_JUMP[1]
+    return np.column_stack([x, y])
+
+
+def _synthetic_face_frame(center, eyes_open, brightness, random, wall):
+    """Un cuadro gris de 270×480 con una cara de prueba (pelo, cejas, ojos, nariz, boca y hombros) con los ojos en
+    center, más claro u oscuro según brightness y con ruido de cámara. center None: la pared sola."""
+    image = Image.fromarray(wall)
+    if center is not None:
+        draw = ImageDraw.Draw(image)
+        x, y = center
+        draw.rectangle([x - 90, y + 105, x + 90, TRACK_HEIGHT], fill=35)                    # hombros
+        draw.ellipse([x - 52, y - 78, x + 52, y + 30], fill=45)                             # pelo
+        draw.ellipse([x - 46, y - 52, x + 46, y + 88], fill=128)                            # cara
+        for side in (-1, 1):
+            draw.line([x + side * 8, y - 11, x + side * 31, y - 13], fill=40, width=4)      # cejas
+            if eyes_open:
+                draw.ellipse([x + side * 19 - 9, y - 5, x + side * 19 + 9, y + 5], fill=225)
+                draw.ellipse([x + side * 19 - 4, y - 4, x + side * 19 + 4, y + 4], fill=30)
+            else:
+                draw.line([x + side * 19 - 9, y + 1, x + side * 19 + 9, y + 1], fill=70, width=2)
+        draw.line([x, y + 4, x - 5, y + 30], fill=95, width=3)                              # nariz
+        draw.ellipse([x - 17, y + 44, x + 17, y + 54], fill=70)                             # boca
+    pixels = np.asarray(image, np.float32) * brightness + random.normal(0, 4, (TRACK_HEIGHT, TRACK_WIDTH))
+    return np.clip(pixels, 0, 255).astype(np.uint8)
+
+
+def _synthetic_face_frames(hide_face=False):
+    """Los cuadros de una grabación de prueba: la cara se mueve, parpadea, la luz cambia y hay dos cortes."""
+    random = np.random.default_rng(7)
+    rows = np.linspace(0, 1, TRACK_HEIGHT)[:, None]
+    wall = np.clip(170 - 25 * rows + random.normal(0, 3, (TRACK_HEIGHT, TRACK_WIDTH)), 0, 255).astype(np.uint8)
+    path = _synthetic_face_path()
+    frames = []
+    for index, center in enumerate(path):
+        blinking = any(blink <= index < blink + BLINK_FRAMES for blink in SYNTHETIC_BLINKS)
+        hidden = hide_face and index in HIDDEN_FACE_FRAMES
+        brightness = 1.0 + 0.15 * np.sin(2 * np.pi * index / 300)
+        frames.append(_synthetic_face_frame(None if hidden else tuple(int(round(value)) for value in center),
+                                            not blinking, brightness, random, wall))
+    return frames, path
+
+
+def _track_errors(track, path, skip=()):
+    errors = np.hypot(*(track.centers - path).T)
+    return {index: float(error) for index, error in enumerate(errors) if index not in skip}
+
+
+def test_the_eye_tracking_follows_a_face_that_moves_blinks_and_jumps_at_cuts_without_drifting():
+    """El seguimiento de antes iba mezclando la plantilla con lo que encontraba y se corría de los ojos a la nariz en
+    las grabaciones largas (TUSM1096: 230 px a los 65 s). Ahora la plantilla es fija y se busca en todo el cuadro:
+    en 30 s, con parpadeos, luz que cambia y dos cortes, el punto no se aleja de los ojos en ningún cuadro."""
+    import tracking
+    frames, path = _synthetic_face_frames()
+    cut_frames = {cut + offset for cut in SYNTHETIC_CUTS for offset in (0, 1)}
+    track = tracking.follow_eye_band(frames, 25, path[25], cut_frames)
+    errors = _track_errors(track, path)
+    worst = max(errors, key=errors.get)
+    assert errors[worst] <= EYE_TRACK_TOLERANCE_PX, f"en el cuadro {worst} el punto quedó a {errors[worst]:.1f} px"
+    assert tuple(track.centers[25]) == tuple(np.round(path[25])), "el camino pasa por el punto de arranque"
+    assert tracking.doubtful_stretches(track.similarity, FRAMES_PER_SECOND) == [], "con la cara a la vista no avisa"
+
+
+def test_the_eye_tracking_finds_the_face_again_after_a_cut_nobody_announced():
+    """Si el plan no sabe de un corte (la cara salta sin que nadie lo diga), el punto no se queda donde estaba la
+    cara: la vuelve a encontrar en el mismo corte."""
+    import tracking
+    frames, path = _synthetic_face_frames()
+    track = tracking.follow_eye_band(frames, 25, path[25], cut_frames=())
+    errors = _track_errors(track, path)
+    worst = max(errors, key=errors.get)
+    assert errors[worst] <= EYE_TRACK_TOLERANCE_PX, f"en el cuadro {worst} el punto quedó a {errors[worst]:.1f} px"
+
+
+def test_the_eye_tracking_warns_where_the_face_is_hidden_and_finds_it_again():
+    import render
+    import tracking
+    frames, path = _synthetic_face_frames(hide_face=True)
+    cut_frames = {cut + offset for cut in SYNTHETIC_CUTS for offset in (0, 1)}
+    track = tracking.follow_eye_band(frames, 25, path[25], cut_frames)
+    stretches = tracking.doubtful_stretches(track.similarity, FRAMES_PER_SECOND)
+    hidden_start, hidden_end = HIDDEN_FACE_FRAMES.start / FRAMES_PER_SECOND, HIDDEN_FACE_FRAMES.stop / FRAMES_PER_SECOND
+    assert len(stretches) == 1, stretches
+    start, end, lowest = stretches[0]
+    assert abs(start - hidden_start) <= 0.1 and abs(end - hidden_end) <= 0.1 and lowest < tracking.DOUBTFUL_SIMILARITY
+    errors = _track_errors(track, path, skip=set(HIDDEN_FACE_FRAMES))
+    worst = max(errors, key=errors.get)
+    assert errors[worst] <= EYE_TRACK_TOLERANCE_PX, f"en el cuadro {worst} el punto quedó a {errors[worst]:.1f} px"
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        render._warn_about_doubtful_eyes(track.similarity, 1.0)
+    assert f"{hidden_start:.2f}–" in output.getvalue() and "eyes.json" in output.getvalue(), output.getvalue()
+
+
+def test_the_eye_tracking_stays_still_and_warns_when_the_start_point_has_nothing_to_follow():
+    """Si el punto de arranque cae en una zona pareja (una pared lisa), no hay ojos que buscar: antes el ruido de la
+    FFT daba parecidos al azar y el punto saltaba a una esquina. Ahora queda quieto y el render avisa."""
+    import tracking
+    frames = [np.full((TRACK_HEIGHT, TRACK_WIDTH), 120, np.uint8) for _ in range(50)]
+    for frame in frames[25:]:
+        frame[300:, :] = 40                                  # algo cambia lejos del punto
+    track = tracking.follow_eye_band(frames, 0, (135, 200), cut_frames=())
+    assert np.all(track.centers == np.array([135, 200], np.float32)), track.centers[-1]
+    assert tracking.doubtful_stretches(track.similarity, FRAMES_PER_SECOND) == [(1 / FRAMES_PER_SECOND, 2.0, 0.0)]
+
+
+def _encode_gray_video(path, frames, scale):
+    """Un video real (H.264) con esos cuadros grises agrandados scale veces (vecino más cercano)."""
+    height, width = frames[0].shape
+    process = subprocess.Popen([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray",
+                                "-s", f"{width * scale}x{height * scale}", "-r", str(FRAMES_PER_SECOND), "-i", "-",
+                                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv420p", path],
+                               stdin=subprocess.PIPE)
+    for frame in frames:
+        process.stdin.write(np.ascontiguousarray(frame.repeat(scale, axis=0).repeat(scale, axis=1)).tobytes())
+    process.stdin.close()
+    assert process.wait() == 0, "ffmpeg no pudo armar el video de prueba"
+
+
+def test_eye_tracking_a_real_video_gives_the_eyes_in_pixels_of_the_raw_video():
+    """Con un video de verdad (1080×1920, H.264), el seguimiento lee los cuadros, ubica los cortes por su tiempo y
+    devuelve los ojos en píxeles del crudo."""
+    import tracking
+    frames, path = _synthetic_face_frames()
+    first, last = SYNTHETIC_CUTS[0] - 50, SYNTHETIC_CUTS[0] + 25          # 3 s con un corte a los 2 s
+    scale = CANVAS_SIZE[0] // TRACK_WIDTH
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "caras.mp4")
+        _encode_gray_video(video, frames[first:last], scale)
+        start = 1.0
+        start_source = tuple(path[first + int(start * FRAMES_PER_SECOND)] * scale)
+        track = tracking.track_eye_band_with_similarity(video, FRAMES_PER_SECOND, last - first, start, start_source,
+                                                        [(SYNTHETIC_CUTS[0] - first) / FRAMES_PER_SECOND])
+    errors = np.hypot(*(track.centers - path[first:last] * scale).T)
+    assert track.centers.shape == (last - first, 2) and errors.max() <= EYE_TRACK_TOLERANCE_PX * scale, errors.max()
+
+
+def test_measured_eyes_are_read_at_the_reel_frame_rate_and_a_short_file_is_rejected():
+    import tracking
+    centers = [(100.0 + index, 900.0 - index) for index in range(100)]
+    with tempfile.TemporaryDirectory() as folder:
+        at_fifty = os.path.join(folder, "crudo.eyes.json")
+        tracking.write_eye_track(at_fifty, centers, 50, "ojos medidos a mano")
+        with open(at_fifty, encoding="utf-8") as eyes_file:
+            stored = json.load(eyes_file)
+        at_reel_rate = tracking.load_eye_track(at_fifty, FRAMES_PER_SECOND, 50)
+        with_rounding = tracking.load_eye_track(at_fifty, FRAMES_PER_SECOND, 51)
+        too_short = _raises(tracking.EyeTrackError, tracking.load_eye_track, at_fifty, FRAMES_PER_SECOND, 60)
+        broken = os.path.join(folder, "roto.eyes.json")
+        with open(broken, "w", encoding="utf-8") as eyes_file:
+            json.dump({"fps": 25, "centros": [[1, 2, 3]]}, eyes_file)
+        rejected = _raises(tracking.EyeTrackError, tracking.load_eye_track, broken, FRAMES_PER_SECOND, 1)
+    assert stored["fps"] == 50 and stored["descripcion"] == "ojos medidos a mano" and len(stored["centros"]) == 100
+    assert at_reel_rate.shape == (50, 2) and tuple(at_reel_rate[10]) == centers[20], "a 25 cuadros, uno de cada dos"
+    assert tuple(with_rounding[-1]) == centers[-1], "el último cuadro de redondeo repite el último centro"
+    assert too_short and rejected
+
+
+def test_a_plan_with_measured_eyes_uses_them_and_tracking_knows_the_cuts_of_the_video():
+    """eye_track_path: el render usa los ojos medidos tal cual (no sigue nada). Sin eso, el seguimiento sabe dónde
+    están los cortes del video aunque el plan no cambie de ángulo ahí (los lee de <video>.cuts.json)."""
+    import render
+    import tracking
+    from scenes import TalkingScene
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT)), (1.5, Framing(1.2, *FACE_SOURCE_POINT))])
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "crudo_cut.mp4")      # no hace falta que exista: no se sigue nada
+        eyes = companion_path(video, EYES_SUFFIX)
+        measured = [(500.0 + index, 800.0) for index in range(75)]
+        tracking.write_eye_track(eyes, measured, FRAMES_PER_SECOND, "prueba")
+        plan = render.ReelPlan(video_path=video, output_path=os.path.join(folder, "reel.mp4"),
+                               scenes=[TalkingScene(0.0, 3.0, timeline)], text_blocks=[], framing_timeline=timeline,
+                               eye_tracking_start=(0.0, FACE_SOURCE_POINT), eye_track_path=eyes)
+        with contextlib.redirect_stdout(io.StringIO()):
+            used = render._eye_track(plan, 75)
+        with open(os.path.join(folder, "crudo_cut" + CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as cuts_file:
+            json.dump({"fuente": "crudo.mp4", "segmentos": [[0.0, 1.0], [2.0, 3.25], [4.0, 4.75]]}, cuts_file)
+        cut_times = render._eye_track_cut_times(plan)
+    assert np.array_equal(used, np.array(measured, np.float32))
+    assert cut_times == [0.0, 1.0, 1.5, 2.25], cut_times
 
 
 def run_all():

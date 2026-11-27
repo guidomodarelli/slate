@@ -8,7 +8,9 @@ llegaba a ver un hueco grande o dos líneas encimadas. Ahora hay un cuadro por c
 El cuadro es el del medio de cada estado (así las entradas ya terminaron). En cada cuadro se pintan de rojo las
 zonas que tapa siempre Instagram, de amarillo la zona de precaución de arriba («+ Reels Amigos», solo en el primer
 reel: se puede usar con un texto que se distinga), el área segura con una línea verde (instagram_zones.py), las cajas
-de los textos del layout en celeste y el segundo del video. Si hay más de CONTACT_SHEET_COLUMNS × CONTACT_SHEET_ROWS cuadros, la hoja
+de los textos del layout en celeste, la cara en magenta con el punto de los ojos que usó el motor (un círculo con una
+cruz: si se corrió de los ojos, el seguimiento se perdió y la máscara y el chequeo de la cara mienten) y el segundo del
+video. Si hay más de CONTACT_SHEET_COLUMNS × CONTACT_SHEET_ROWS cuadros, la hoja
 sigue en <reel>_frames_2.jpg, _3…; con más de CONTACT_SHEET_MAX_TILES se toman estados repartidos parejo.
 """
 import os
@@ -20,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from instagram_zones import caution_zones, safe_area, zones
 from layout_checks import visibility_runs
-from reel_contracts import KIND_TEXT
+from reel_contracts import KIND_FACE, KIND_TEXT
 from thresholds import (CONTACT_SHEET_COLUMNS, CONTACT_SHEET_MAX_TILES, CONTACT_SHEET_ROWS, CONTACT_SHEET_SUFFIX,
                       CONTACT_SHEET_TILE, FFMPEG, REVIEW_FOLDER)
 
@@ -30,6 +32,9 @@ CAUTION_TINT = (255, 205, 0, 80)          # amarillo: «se puede usar, pero con 
 CAUTION_OUTLINE = (255, 215, 0, 255)
 SAFE_AREA_OUTLINE = (40, 220, 90, 255)
 TEXT_BOX_OUTLINE = (0, 200, 255, 255)     # celeste: el amarillo es de la zona de precaución
+FACE_OUTLINE = (255, 0, 200, 255)         # magenta: la cara y el punto de los ojos (no se confunde con las zonas)
+EYE_MARK_RADIUS_PX = 6                    # en píxeles de la miniatura
+EYE_MARK_WIDTH_PX = 2
 LABEL_BACKGROUND = (0, 0, 0, 170)
 LABEL_TEXT = (255, 255, 255, 255)
 LABEL_FONT_PX = 16
@@ -42,9 +47,11 @@ PAGE_SUFFIX_TEMPLATE = "_frames_{page}.jpg"
 
 @dataclass(frozen=True)
 class ContactSheet:
-    """Las páginas de la hoja (la primera es <reel>_frames.jpg) y los cuadros del video que muestra."""
+    """Las páginas de la hoja (la primera es <reel>_frames.jpg), los cuadros del video que muestra y si marca el punto
+    de los ojos que usó el motor en alguno."""
     pages: tuple
     frames: tuple
+    marks_eyes: bool = False
 
 
 def _states(change_frames, frame_count):
@@ -103,9 +110,21 @@ def _font():
         return ImageFont.load_default()
 
 
-def _decorate(tile, frame, fps, frame_size, text_boxes, font):
-    """Pinta las zonas de Instagram (rojo, y la de precaución en amarillo), el área segura, las cajas de los textos y
-    el segundo del cuadro."""
+def _draw_face(draw, scaled, face_box, eye_point, scale):
+    """La caja de la cara y, encima, el punto de los ojos: un círculo con una cruz."""
+    if face_box is not None:
+        draw.rectangle(scaled(face_box), outline=FACE_OUTLINE)
+    if eye_point is not None:
+        x, y = eye_point[0] * scale[0], eye_point[1] * scale[1]
+        radius = EYE_MARK_RADIUS_PX
+        draw.ellipse((x - radius, y - radius, x + radius, y + radius), outline=FACE_OUTLINE, width=EYE_MARK_WIDTH_PX)
+        draw.line((x - 2 * radius, y, x + 2 * radius, y), fill=FACE_OUTLINE, width=EYE_MARK_WIDTH_PX)
+        draw.line((x, y - 2 * radius, x, y + 2 * radius), fill=FACE_OUTLINE, width=EYE_MARK_WIDTH_PX)
+
+
+def _decorate(tile, frame, fps, frame_size, text_boxes, font, face_box=None, eye_point=None):
+    """Pinta las zonas de Instagram (rojo, y la de precaución en amarillo), el área segura, las cajas de los textos, la
+    cara con el punto de los ojos (magenta) y el segundo del cuadro."""
     scale_x, scale_y = tile.width / frame_size[0], tile.height / frame_size[1]
 
     def scaled(box):
@@ -123,6 +142,7 @@ def _decorate(tile, frame, fps, frame_size, text_boxes, font):
     draw.rectangle(scaled(safe_area(*frame_size)), outline=SAFE_AREA_OUTLINE)
     for box in text_boxes:
         draw.rectangle(scaled(box), outline=TEXT_BOX_OUTLINE)
+    _draw_face(draw, scaled, face_box, eye_point, (scale_x, scale_y))
     label = f"{frame / fps:.2f} s"
     left, top, right, bottom = draw.textbbox((0, 0), label, font=font)
     label_box = (0, tile.height - (bottom - top) - 2 * LABEL_PADDING_PX, right - left + 2 * LABEL_PADDING_PX, tile.height)
@@ -143,14 +163,18 @@ def make_contact_sheet(reel_path, fps, frame_count, frame_size, layout=None, wor
     """Arma la hoja (una o más páginas) en <carpeta del reel>/review/ y devuelve ContactSheet."""
     frames = choose_frames(fps, frame_count, layout, words)
     tiles = _read_frames(reel_path, frames, CONTACT_SHEET_TILE)
-    boxes_by_frame = {}
+    boxes_by_frame, faces, eyes = {}, {}, {}
     if layout is not None:
         for element in layout.elements:
             if element.kind == KIND_TEXT:
                 for frame, box in element.boxes.items():
                     boxes_by_frame.setdefault(frame, []).append(box)
+            elif element.kind == KIND_FACE:
+                faces.update(element.boxes)
+                eyes.update(element.eyes or {})
     font = _font()
-    decorated = [_decorate(tile, frame, fps, frame_size, boxes_by_frame.get(frame, []), font)
+    decorated = [_decorate(tile, frame, fps, frame_size, boxes_by_frame.get(frame, []), font, faces.get(frame),
+                           eyes.get(frame))
                  for tile, frame in zip(tiles, frames)]
     per_page = CONTACT_SHEET_COLUMNS * CONTACT_SHEET_ROWS
     tile_width, tile_height = CONTACT_SHEET_TILE
@@ -165,4 +189,4 @@ def make_contact_sheet(reel_path, fps, frame_count, frame_size, layout=None, wor
         path = page_path(reel_path, page_number)
         sheet.save(path, quality=JPEG_QUALITY)
         pages.append(path)
-    return ContactSheet(tuple(pages), tuple(frames))
+    return ContactSheet(tuple(pages), tuple(frames), any(frame in eyes for frame in frames))
