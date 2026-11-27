@@ -235,10 +235,20 @@ def _decide(plan, block, frame_count, eye_track, read_analysis, scene_at):
     return lift
 
 
+def lift_candidates(max_lift):
+    """Las subidas que se prueban: 0 (dejarlo donde está), de a LIFT_STEP_PX y, al final, max_lift aunque no sea
+    múltiplo del paso. Con el área segura en 215 y la zona de precaución en 108 el tope es 107: sin ese último, se
+    probaba hasta 100 y un texto que se lee subiéndolo 107 iba adelante (Codex, PR #10)."""
+    lifts = list(range(0, max_lift + 1, LIFT_STEP_PX))
+    if lifts[-1] != max_lift:
+        lifts.append(max_lift)
+    return lifts
+
+
 def lift_to_read(samples, max_lift):
-    """La subida más chica (0 es dejarlo donde está, después de a LIFT_STEP_PX hasta max_lift) con la que el bloque se
-    lee casi siempre: la racha del verificador y al menos FIXED_READABLE_SHARE del tiempo. FRONT si ninguna alcanza."""
-    for lift in range(0, max_lift + 1, LIFT_STEP_PX):
+    """La subida más chica de lift_candidates(max_lift) con la que el bloque se lee casi siempre: la racha del
+    verificador y al menos FIXED_READABLE_SHARE del tiempo. FRONT si ninguna alcanza."""
+    for lift in lift_candidates(max_lift):
         if is_readable(samples, lift) and readable_share(samples, lift) >= FIXED_READABLE_SHARE:
             return lift
     return FRONT

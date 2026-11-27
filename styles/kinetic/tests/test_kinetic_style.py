@@ -1135,6 +1135,19 @@ def test_the_fitting_shift_combines_the_limits_of_every_box_of_a_block():
     assert safe_layout.shift_into_free([(left, top, right, top + 10)]) == (0, 0)
 
 
+def test_the_highest_allowed_lift_is_tried_even_if_it_is_not_a_multiple_of_the_step():
+    """Codex (PR #10): con el tope de 107 px se probaba hasta 100. Una palabra que se lee recién subiéndola 103 px (a
+    107 se ve el 79 % de su tinta) iba adelante de la persona."""
+    alpha = np.zeros((400, 300), np.uint8)
+    alpha[150:250, 50:250] = 255                       # una «palabra» de 100 px de alto
+    covered = np.zeros((400, 300), np.uint8)
+    covered[122:, :] = 255                             # subiéndola L px se ve (L − 28) % de su tinta
+    samples = [{0: legibility.WordInk(alpha, covered, max_lift=107)}] * 10
+    assert not legibility.is_readable(samples, 100) and legibility.is_readable(samples, 107)
+    assert legibility.lift_candidates(107)[-2:] == [100, 107] and legibility.lift_candidates(100)[-1] == 100
+    assert legibility.lift_to_read(samples, 107) == 107
+
+
 def _wall_with_person(path, person_top):
     """Un crudo de 1 s: pared gris y una «persona» roja (saturada) desde person_top hasta abajo, en el medio."""
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=1080x1920:d=1:r=25",
