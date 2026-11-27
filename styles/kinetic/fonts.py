@@ -50,9 +50,10 @@ def system_font_folders(platform=None):
                                           "/usr/local/share/fonts", "/usr/share/fonts")]
 
 
-def _search_folders(extra_folders, platform):
+def _configured_folders(extra_folders):
+    """Las carpetas que se piden a mano (extra_folders y KINETIC_FONTS_DIR): mandan sobre las del sistema."""
     configured = [folder for folder in os.environ.get(FONTS_FOLDER_VARIABLE, "").split(os.pathsep) if folder]
-    return [(folder, True) for folder in list(extra_folders) + configured] + system_font_folders(platform)
+    return [(folder, True) for folder in list(extra_folders) + configured]
 
 
 def _find_in(folder, filename, recursive):
@@ -76,13 +77,20 @@ def find_font(role, extra_folders=(), platform=None):
     if role not in FONT_ROLES:
         raise ValueError(f"fonts.find_font: papel «{role}» desconocido; usá uno de {', '.join(FONT_ROLES)}")
     display, candidates = FONT_ROLES[role]
-    folders = _search_folders(extra_folders, platform)
-    for filename in candidates:
-        for folder, recursive in folders:
+    configured, system = _configured_folders(extra_folders), system_font_folders(platform)
+    # Primero cada carpeta pedida a mano, con cualquiera de los nombres posibles: si ahí está Liberation, gana aunque
+    # el sistema tenga Arial. Después, las del sistema por orden de preferencia de los nombres.
+    for folder, recursive in configured:
+        for filename in candidates:
             found = _find_in(folder, filename, recursive)
             if found:
                 return found
-    looked_in = ", ".join(folder for folder, _ in folders)
+    for filename in candidates:
+        for folder, recursive in system:
+            found = _find_in(folder, filename, recursive)
+            if found:
+                return found
+    looked_in = ", ".join(folder for folder, _ in configured + system)
     raise FontNotFoundError(
         f"fonts.find_font: falta la fuente {display} (papel «{role}»). Busqué {', '.join(candidates)} en {looked_in}. "
         f"Instalala (en Linux, el paquete de fuentes de Microsoft o Liberation) o poné la carpeta donde está en "

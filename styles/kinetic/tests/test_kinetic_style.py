@@ -997,6 +997,27 @@ def test_the_example_plan_still_works_when_copied_into_a_project_folder():
         assert os.path.samefile(engine_used, os.path.join(work, "styles", "kinetic")), engine_used
 
 
+def test_the_fonts_folder_asked_for_wins_over_the_system_one():
+    """Con KINETIC_FONTS_DIR apuntando a una carpeta con LiberationSans-Bold.ttf, gana esa aunque el sistema tenga
+    arialbd.ttf (antes se recorrían primero los nombres y ganaba la del sistema)."""
+    windows_bold = fonts.find_font("grotesk", platform="win32")
+    previous = os.environ.get(fonts.FONTS_FOLDER_VARIABLE)
+    with tempfile.TemporaryDirectory() as folder:
+        liberation = os.path.join(folder, "LiberationSans-Bold.ttf")
+        with open(windows_bold, "rb") as source, open(liberation, "wb") as copy:
+            copy.write(source.read())
+        os.environ[fonts.FONTS_FOLDER_VARIABLE] = folder
+        try:
+            found = fonts.find_font("grotesk", platform="win32")
+        finally:
+            if previous is None:
+                os.environ.pop(fonts.FONTS_FOLDER_VARIABLE, None)
+            else:
+                os.environ[fonts.FONTS_FOLDER_VARIABLE] = previous
+    assert os.path.basename(found) == "LiberationSans-Bold.ttf", found
+    assert os.path.basename(fonts.find_font("grotesk", platform="win32")).casefold() == "arialbd.ttf"
+
+
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():
     import render
     with tempfile.TemporaryDirectory() as folder:
