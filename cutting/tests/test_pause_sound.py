@@ -23,7 +23,7 @@ from checks import check_cuts  # noqa: E402
 from cli_common import use_utf8_output  # noqa: E402
 from cut_words import Word  # noqa: E402
 from denoisers import (DenoiserError, align, arnndn_model_path, check_arnndn_model, estimate_delay,  # noqa: E402
-                       read_denoised)
+                       longest_quiet_pause, read_denoised)
 from media_probe import probe  # noqa: E402
 from pause_audio import apply_plan  # noqa: E402
 from quiet_pauses import plan_pauses  # noqa: E402
@@ -259,6 +259,16 @@ def test_the_delay_of_a_short_audio_is_measured_without_failing():
         assert estimate_delay(reference, late, SAMPLE_RATE) == 240, seconds
     tiny = np.ones(int(SAMPLE_RATE * 0.05), np.float32)
     assert estimate_delay(tiny, tiny, SAMPLE_RATE) == 0
+
+
+def test_the_noise_sample_never_includes_a_breath_even_when_breaths_are_left():
+    # Una pausa larga (2,0 a 4,0 s) con una respiración en el medio: la muestra del ruido es la pausa más larga sin ella
+    words = [Word("hola", 0.5, 1.5, 0.95), Word("che", 4.0, 4.6, 0.95)]
+    audio = _audio(voiced=[(0.5, 1.5), (4.0, 4.6)], breath=(2.7, 3.0), attached_s=(None, None))
+    for lower in (True, False):
+        plan = plan_pauses(_analysis(audio), words, lower_breaths=lower)
+        start, end = longest_quiet_pause(plan)
+        assert plan.breath_mask.any() and (end <= 2.7 or start >= 3.0), (lower, start, end)
 
 
 def test_ffmpeg_denoisers_run_and_come_out_aligned_with_the_original():
