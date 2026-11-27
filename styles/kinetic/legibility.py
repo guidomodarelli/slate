@@ -21,6 +21,7 @@ import os
 import pickle
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 import numpy as np
 from PIL import Image
@@ -198,6 +199,14 @@ def _decision_key(plan, block, eye_track, video_identity):
                      source_fingerprint("legibility", "segmentation", "text_layers", "scenes"))
 
 
+def lift_block(block, pixels):
+    """Sube el bloque entero pixels píxeles: el ancla y, si se aleja (recede), también el lugar adonde va. Así toda
+    la animación queda corrida igual, que es lo que se midió (subir solo el ancla se iba perdiendo durante el recede)."""
+    block.anchor = (block.anchor[0], block.anchor[1] - pixels)
+    if block.recede is not None:
+        block.recede = replace(block.recede, anchor=(block.recede.anchor[0], block.recede.anchor[1] - pixels))
+
+
 def _bring_to_front(block):
     for word in block.words:
         word.behind_subject = False
@@ -222,7 +231,7 @@ def keep_readable(plan, frame_count, eye_track, read_analysis, scene_at, report=
             report(f"  · «{label}» no se lee detrás de la cabeza ni subiéndolo hasta {HIGHEST_TOP} px: lo paso adelante")
             continue
         top = block_box(block)[1] - decision
-        block.anchor = (block.anchor[0], block.anchor[1] - decision)
+        lift_block(block, decision)
         block.margin_tradeoff = top < SAFE_TOP
         into_bar = f", {SAFE_TOP - top} px dentro de la barra de arriba de Instagram" if block.margin_tradeoff else ""
         report(f"  · «{label}» casi no se veía detrás de la cabeza: lo subo {decision} px para que se lea{into_bar}")

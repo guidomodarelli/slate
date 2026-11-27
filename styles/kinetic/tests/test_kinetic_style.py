@@ -1001,6 +1001,20 @@ def test_the_cached_legibility_decision_changes_when_the_entrance_changes():
     assert legibility._decision_key(plan, block, eye_track, identity) != before
 
 
+def test_lifting_a_block_that_recedes_moves_the_whole_animation():
+    """Con recede, subir solo el ancla se iba perdiendo mientras el bloque se aleja y desaparecía después: el destino
+    del recede se corre igual."""
+    from text_layers import Recede
+    block = WordBlock(build_stack([[WordSpec("hola", 0.0)]], size=140), anchor=(100, 900), end=3.0,
+                      recede=Recede(1.0, (100, 500), 0.5))
+    times = (0.6, 1.1, 2.0)   # antes, durante y después de alejarse
+    before = [safe_layout.block_box(block, time) for time in times]
+    legibility.lift_block(block, 30)
+    after = [safe_layout.block_box(block, time) for time in times]
+    for time, old, new in zip(times, before, after):
+        assert abs((old[1] - new[1]) - 30) <= 1 and abs((old[3] - new[3]) - 30) <= 1, (time, old, new)
+
+
 def _wall_with_person(path, person_top):
     """Un crudo de 1 s: pared gris y una «persona» roja (saturada) desde person_top hasta abajo, en el medio."""
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=1080x1920:d=1:r=25",
