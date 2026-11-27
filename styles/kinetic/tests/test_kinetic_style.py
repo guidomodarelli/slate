@@ -959,10 +959,14 @@ def test_visible_fraction_counts_the_ink_the_person_does_not_cover_and_what_a_li
     mask = np.zeros((400, 300), np.uint8)
     mask[150:, :] = 255                                # la persona tapa de la mitad para abajo
     assert abs(legibility.visible_fraction(alpha, mask) - 0.5) < 1e-6
-    ink = legibility.WordInk(alpha, mask)
+    ink = legibility.WordInk(alpha, mask, max_lift=60)
     assert abs(ink.visible(0) - 0.5) < 1e-6 and ink.visible(60) == 1.0 and abs(ink.visible(20) - 0.7) < 1e-6
+    # Solo guarda recortes: la palabra (100×200) y la franja de máscara que puede taparla subiéndola hasta 60 px
+    assert ink.ink.base is None and ink.person.base is None, "copias, no vistas del cuadro entero"
+    assert ink.ink.shape == (100, 200) and ink.person.shape == (160, 200), (ink.ink.shape, ink.person.shape)
+    assert _raises(ValueError, ink.visible, 61), "no se midió para subir más"
     assert legibility.visible_fraction(np.zeros((4, 4), np.uint8), mask[:4, :4]) is None
-    hidden_then_seen = [{0: ink}] * 10 + [{0: legibility.WordInk(alpha, np.zeros_like(mask))}] * 10
+    hidden_then_seen = [{0: ink}] * 10 + [{0: legibility.WordInk(alpha, np.zeros_like(mask), max_lift=60)}] * 10
     assert legibility.readable_share(hidden_then_seen) == 0.5 and legibility.readable_share(hidden_then_seen, 60) == 1.0
 
 

@@ -77,29 +77,36 @@ def visible_fraction(word_alpha, mask_array):
 
 
 class WordInk:
-    """La tinta de una palabra en un cuadro (recortada a su caja) y la máscara de la persona de ese cuadro: alcanza
-    para saber cuánto se ve si el bloque sube lift píxeles, sin volver a dibujar."""
+    """La tinta de una palabra en un cuadro (recortada a su caja) y la franja de la máscara de la persona que puede
+    llegar a tapar esa caja subiéndola hasta max_lift píxeles: alcanza para saber cuánto se ve con cada subida, sin
+    volver a dibujar. Guarda copias de esos recortes, no los arreglos del cuadro entero (con títulos largos y muchos
+    cuadros medidos, se iba la memoria)."""
 
-    def __init__(self, alpha, mask_array):
+    def __init__(self, alpha, mask_array, max_lift=0):
         ink = alpha >= INK_ALPHA_THRESHOLD
         rows, columns = np.nonzero(ink)
         self.empty = rows.size == 0
         if self.empty:
             return
-        self.top, self.left = rows.min(), columns.min()
-        self.ink = ink[self.top:rows.max() + 1, self.left:columns.max() + 1]
+        self.top, self.left = int(rows.min()), int(columns.min())
+        bottom, right = int(rows.max()) + 1, int(columns.max()) + 1
+        self.ink = ink[self.top:bottom, self.left:right].copy()
         self.total = int(self.ink.sum())
-        self.person = mask_array >= MASK_PERSON_LEVEL
+        self.max_lift = max(0, int(max_lift))
+        self.region_top = max(0, self.top - self.max_lift)
+        self.person = (mask_array[self.region_top:bottom, self.left:right] >= MASK_PERSON_LEVEL).copy()
 
     def visible(self, lift):
         """Fracción visible con el bloque lift píxeles más arriba (lo que sale del cuadro por arriba no se cuenta)."""
-        height, width = self.ink.shape
+        if lift > self.max_lift:
+            raise ValueError(f"WordInk.visible: se midió para subir hasta {self.max_lift} px, no {lift}")
+        height = self.ink.shape[0]
         top = self.top - lift
         clipped = max(0, -top)
         if clipped >= height:
             return 0.0
-        rows = slice(top + clipped, top + height)
-        covered = self.person[rows, self.left:self.left + width] & self.ink[clipped:]
+        rows = slice(top + clipped - self.region_top, top + height - self.region_top)
+        covered = self.person[rows] & self.ink[clipped:]
         return float(self.ink[clipped:].sum() - covered.sum()) / self.total
 
 
@@ -135,8 +142,9 @@ def _measured_frames(plan, block, frame_count, scene_at):
             if scene_at(plan.scenes, index / FRAMES_PER_SECOND).supports_subject_mask]
 
 
-def _samples(plan, block, frames, eye_track, read_analysis, scene_at):
-    """Por cada cuadro medido, la tinta de cada palabra de detrás con la máscara de la persona."""
+def _samples(plan, block, frames, eye_track, read_analysis, scene_at, max_lift=0):
+    """Por cada cuadro medido, la tinta de cada palabra de detrás con la máscara de la persona (lo justo para medir
+    subidas hasta max_lift)."""
     with ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
         analyses = list(pool.map(read_analysis, frames))
     samples = []
@@ -150,7 +158,7 @@ def _samples(plan, block, frames, eye_track, read_analysis, scene_at):
                 continue
             canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
             block.draw(canvas, time, BEHIND_LAYER, only_word=word_index)
-            ink = WordInk(np.asarray(canvas.getchannel("A")), mask)
+            ink = WordInk(np.asarray(canvas.getchannel("A")), mask, max_lift)
             if not ink.empty:
                 sample[word_index] = ink
         samples.append(sample)
@@ -160,15 +168,14 @@ def _samples(plan, block, frames, eye_track, read_analysis, scene_at):
 def _decide(plan, block, frame_count, eye_track, read_analysis, scene_at):
     """Cuántos píxeles subir el bloque para que se lea (0 si ya se lee), o FRONT si ni así."""
     frames = _measured_frames(plan, block, frame_count, scene_at)
-    if not frames:
+    box = block_box(block)
+    if not frames or box is None:
         return 0
-    samples = _samples(plan, block, frames, eye_track, read_analysis, scene_at)
+    max_lift = max(0, box[1] - HIGHEST_TOP)
+    samples = _samples(plan, block, frames, eye_track, read_analysis, scene_at, max_lift)
     if is_readable(samples):
         return 0
-    box = block_box(block)
-    if box is None:
-        return 0
-    lifts = range(LIFT_STEP_PX, box[1] - HIGHEST_TOP + 1, LIFT_STEP_PX)
+    lifts = range(LIFT_STEP_PX, max_lift + 1, LIFT_STEP_PX)
     readable_lifts = [lift for lift in lifts if is_readable(samples, lift)]
     for lift in readable_lifts:
         if readable_share(samples, lift) >= FIXED_READABLE_SHARE:
