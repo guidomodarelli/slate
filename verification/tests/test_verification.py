@@ -728,13 +728,38 @@ def test_the_layout_reader_takes_the_color_and_weight_of_each_text_and_rejects_a
     assert rejected is not None and "weight" in str(rejected), rejected
 
 
-def _caution_result(folder, height, accent=False, weight=None, kind="text", label="NO"):
-    """El chequeo «Instagram» de un elemento de ese alto que arranca adentro de la zona de precaución de arriba."""
-    top = TOP_BAR_HEIGHT_PX + 10
-    extra = {key: value for key, value in (("accent", accent), ("weight", weight)) if value}
+def _caution_result(folder, height, accent=False, weight=None, kind="text", label="NO", letters=False,
+                    top=TOP_BAR_HEIGHT_PX + 10):
+    """El chequeo «Instagram» de un elemento de ese alto que arranca en y = top (por defecto, adentro de la zona de
+    precaución de arriba). letters: un gráfico que son letras (el «LEVEL UP!» pixel)."""
+    extra = {key: value for key, value in (("accent", accent), ("weight", weight), ("letters", letters)) if value}
     element = _element("text-1-01" if kind == "text" else "graphic-1", kind, label,
                        [(_seconds(0, 2), (300, top, 600, top + height))], **extra)
     return _layout_results(folder, [element])["Instagram"]
+
+
+def test_in_the_caution_zone_letters_drawn_as_a_graphic_are_judged_as_text():
+    """Guido (27/11/2026): «ciertas letras que son gruesas y grandes, no importa si van un poco por encima del borde
+    superior». Un gráfico que son letras («letters», como el «LEVEL UP!» pixel) se juzga como un texto en la zona de
+    precaución: grande y de color es información; chico, aviso. Sin «letters» sigue siendo un gráfico (aviso), y arriba
+    de la zona de precaución (la barra de la hora) nada entra."""
+    accent_height = CAUTION_ACCENT_MIN_HEIGHT_PX
+    with tempfile.TemporaryDirectory() as folder:
+        big = _caution_result(folder, accent_height, accent=True, weight="heavy", kind="graphic",
+                              label="letras «LEVEL UP!»", letters=True)
+        small = _caution_result(folder, accent_height - 1, accent=True, weight="heavy", kind="graphic",
+                                label="letras «LEVEL UP!»", letters=True)
+        figure = _caution_result(folder, 3 * accent_height, accent=True, weight="heavy", kind="graphic",
+                                 label="objeto pixel «target»")
+        above = _caution_result(folder, 3 * accent_height, accent=True, weight="heavy", kind="graphic",
+                                label="letras «LEVEL UP!»", letters=True, top=TOP_BAR_HEIGHT_PX - 20)
+        broken = _layout_results(folder, [_element("graphic-1", "graphic", "x", [(_seconds(0, 1), (300, 400, 600, 500))],
+                                                   letters="sí")])
+    assert big.status == INFO and "se distingue" in big.detail and "«letras «LEVEL UP!»»" in big.detail, big
+    assert small.status == WARNING and "se confunde con los botones" in small.detail, small
+    assert figure.status == WARNING and "Reels Amigos" in figure.detail, figure
+    assert above.status == WARNING and "barra de arriba" in above.detail, above
+    assert broken["Layout"].status == ERROR and "letters" in broken["Layout"].detail, broken
 
 
 def test_in_the_caution_zone_a_text_that_stands_out_from_instagram_is_info_and_one_that_does_not_is_a_warning():

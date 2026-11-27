@@ -1201,6 +1201,33 @@
       "date": "2026-11-27",
       "commit": null,
       "verified_by": "Cada escena dice qué dibuja encima de su fondo (Scene.layout_parts): el robotito y cada objeto de la escena «sistema», las tarjetas del mapa y de «analizando», el celular, la carpeta con los documentos que ya cayeron y su nombre, y el cursor; sale de las mismas funciones con que la escena lo dibuja, y el render lo anota en el layout como gráficos (render._compose, como la cara). Queda afuera el fondo (el video, la ventana de presentación, el pergamino, el texto que corre) y lo que entra o se va con la cámara (la salida del celular, el zoom a la carpeta, un documento que cae, el cursor que llega, una tarjeta del mapa cortada por el borde). El layout pasa a slate.reel_layout/2; con uno /1 el chequeo de Instagram dice que los gráficos de las escenas no se controlaron. Antes de dibujar, safe_layout.warn_about_scenes corre el mismo chequeo del verificador sobre las escenas y avisa, sin mover nada. El plan de ejemplo centra la carpeta y la tarjeta de «analizando» en el área segura y para la cámara del mapa 20 px más a la izquierda. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: con los objetos de la v1 de TUSM1096 (la diana y la carpeta reales) el layout dibujado por el motor da aviso por la diana en el verificador y el mismo aviso antes de dibujar, y la v2 no (falla sin el arreglo: el layout no trae los objetos); las cajas coinciden con lo que se pinta (la tarjeta, a 3 px de la tinta pegada; el celular y la carpeta, a 16 px de los píxeles); lo que entra o se va con la cámara no se anota; y el plan de ejemplo no deja gráficos de escenas en una zona. En verification/tests/test_verification.py, un gráfico de escena bajo los íconos da aviso y un layout /1 dice que no trae las escenas. 107/107 pruebas del motor y 55/55 del verificador."
+    },
+    {
+      "id": "V9",
+      "title": "Las letras que el motor dibuja como gráfico (el «LEVEL UP!» pixel) no podían ir en la zona de precaución",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido sobre el PR #21 (27/11/2026): «También tenés en cuenta lo que te había dicho de que ciertas letras que son gruesas y grandes, no importa si van un poco por encima del borde superior»",
+      "evidence": "La regla de la zona de precaución (y 108 a 215: entra lo que se distingue de Instagram, blanco grueso desde 80 px de tinta o de color desde 60) se aplicaba solo a los textos del plan. Las letras que dibuja un gráfico iban adentro de su caja: el «LEVEL UP!» de LevelUpBurst, amarillo y grande, en esa zona daba siempre aviso, y keep_inside lo bajaba. En TUSM1096, keep_inside bajó el «level up» 74 px; medido con su plan, lo que subía a la zona eran las estrellas del estallido (hasta y 132), no las letras (desde y 326).",
+      "files": [
+        "verification/reel_contracts.py",
+        "verification/layout_checks.py",
+        "verification/tests/test_verification.py",
+        "styles/kinetic/layout_record.py",
+        "styles/kinetic/overlays.py",
+        "styles/kinetic/safe_layout.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "CLAUDE.md"
+      ],
+      "depends_on": [
+        "V8"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "verified_by": "Las letras de un gráfico van aparte en el layout: layout_record.lettering() las anota como otro gráfico con «letters», «accent» y «weight» (el «LEVEL UP!»: amarillo y heavy; «XP» y «+XP» son chicas y siguen dentro del gráfico), y una ScenePart puede decir lo mismo con look. check_instagram_zones las juzga como un texto en la zona de precaución (stands_out) y warn_about_scenes lo hereda; keep_inside las mide aparte con el registrador del render (safe_layout.graphic_parts) y las deja quedarse en esa zona si se distinguen, nunca arriba de y 108, mientras lo demás del gráfico sigue afuera. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: un «LEVEL UP!» amarillo grande con las letras en y 150 da información en el layout que dibuja el motor, uno chico o una figura pixel ahí da aviso y arriba de y 108 también (falla con el LevelUpBurst o el verificador de antes); keep_inside deja ahí las letras grandes de un letrero pixel, baja las chicas a 215 y sube a 108 las que están más arriba; el título de una escena con look se juzga como texto antes de dibujar y en el layout. En verification/tests/test_verification.py, lo mismo sobre un layout escrito a mano y un «letters» inválido da error. 110/110 pruebas del motor y 56/56 del verificador. Con el plan de TUSM1096, el «level up» sigue bajando 74 px: lo empujan sus estrellas, que son parte del gráfico."
     }
   ],
   "renamed_paths": [

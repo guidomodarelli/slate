@@ -4,7 +4,9 @@ Las zonas salen de verification/instagram_zones.py (la misma fuente que usa el v
 debajo, la zona de precaución («+ Reels Amigos» en el primer reel), la columna de íconos de la derecha (desde
 y = 900), la parte de abajo con el usuario y la descripción, y el aire de los costados. Lo libre tiene forma de L:
 arriba de la columna de íconos se puede llegar hasta el aire del borde derecho; desde ahí para abajo, solo hasta la
-columna. La zona de precaución queda afuera: solo la usa legibility.py, a propósito.
+columna. La zona de precaución queda afuera: solo la usan, a propósito, legibility.py (los textos de detrás que suben)
+y las letras que un gráfico dibuja (el «LEVEL UP!» pixel) cuando se distinguen de Instagram (ZONES.stands_out), como en
+el verificador. Arriba de ella (la barra de la hora), nada.
 
 Para el plan:
     SAFE_LEFT, SAFE_TOP, SAFE_RIGHT, SAFE_BOTTOM      el rectángulo seguro (safe_area())
@@ -22,6 +24,7 @@ Para el plan:
 import itertools
 import math
 from collections import defaultdict
+from dataclasses import dataclass
 
 from PIL import Image
 
@@ -29,7 +32,7 @@ import kinetic_paths  # noqa: F401  (suma verification/: las zonas son las misma
 import instagram_zones  # noqa: E402  (después de kinetic_paths, que lo deja importable)
 from constants import CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, FRAMES_PER_SECOND, RECEDE_SECONDS
 from layout_checks import Element, Layout, check_instagram_zones  # noqa: E402  (el chequeo del verificador)
-from layout_record import KIND_GRAPHIC, ink_box
+from layout_record import KIND_GRAPHIC, LAYOUT_LETTERS_KEY, LayoutRecorder, LetterLook, active_recorder, ink_box
 from results import WARNING  # noqa: E402
 from text_layers import ALL_LAYERS, WordBlock
 
@@ -41,6 +44,7 @@ MAX_MEASURE_SECONDS = 4.0
 FIT_ATTEMPTS = 4
 GRID_NUDGE_PX = 8   # el píxel más grande del pixel art (cronómetro, «level up»)
 SCENE_FIX_HINT = " (corregilo en el plan: las escenas no se corren solas)"
+MEASURE_ELEMENT_ID = "measure"   # el gráfico que se mide, en el registrador de graphic_parts
 MORE_PROBLEMS_MARK = "…"   # la línea «… y N más» del verificador
 
 
@@ -54,6 +58,8 @@ CAUTION_TOP = min(zone.box[1] for zone in ZONES.caution_zones(CANVAS_WIDTH, CANV
 CAUTION_BOTTOM = max(zone.box[3] for zone in ZONES.caution_zones(CANVAS_WIDTH, CANVAS_HEIGHT))
 # Los dos rectángulos libres que forman la L: el de arriba (más ancho) y el seguro (hasta abajo)
 FREE_REGIONS = ((SAFE_LEFT, SAFE_TOP, UPPER_RIGHT, ICONS_TOP), (SAFE_LEFT, SAFE_TOP, SAFE_RIGHT, SAFE_BOTTOM))
+# Lo mismo para unas letras que se distinguen de Instagram: pueden subir hasta la zona de precaución, nunca más arriba
+LETTERS_REGIONS = tuple((left, CAUTION_TOP, right, bottom) for left, _, right, bottom in FREE_REGIONS)
 
 
 def intrusions(box):
@@ -126,6 +132,57 @@ def element_box(element):
     return block_box(element) if isinstance(element, WordBlock) else graphic_box(element)
 
 
+def _union(boxes):
+    return (min(box[0] for box in boxes), min(box[1] for box in boxes), max(box[2] for box in boxes),
+            max(box[3] for box in boxes)) if boxes else None
+
+
+def graphic_parts(graphic):
+    """(caja de lo que no son letras, [(caja de letras, LetterLook), …]) de un gráfico mientras se ve quieto, con las
+    letras medidas aparte como las anota el render (layout_record.lettering: el «LEVEL UP!» pixel). Se dibuja en los
+    mismos momentos que graphic_box. Un gráfico sin letras da (graphic_box, []); con un render en curso (hay un solo
+    registrador) no se separan las letras."""
+    if active_recorder() is not None:
+        return graphic_box(graphic), []
+    start, end = graphic.layout_window() if hasattr(graphic, "layout_window") else (graphic.start, graphic.end)
+    end = min(end, start + MAX_MEASURE_SECONDS)
+    canvas_size = (CANVAS_WIDTH + 2 * MEASURE_MARGIN_PX, CANVAS_HEIGHT + 2 * MEASURE_MARGIN_PX)
+    graphic.translate(MEASURE_MARGIN_PX, MEASURE_MARGIN_PX)
+    painted = []
+    try:
+        with LayoutRecorder(canvas_size, FRAMES_PER_SECOND) as recorder:
+            for sample in range(GRAPHIC_SAMPLES):
+                recorder.begin_frame(sample)
+                canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+                with recorder.element(MEASURE_ELEMENT_ID, KIND_GRAPHIC, MEASURE_ELEMENT_ID, canvas):
+                    graphic.draw(canvas, start + (end - start) * sample / GRAPHIC_SAMPLES, ALL_LAYERS)
+                box = ink_box(canvas)
+                if box is not None:
+                    painted.append(box)
+            elements = recorder.as_dict(GRAPHIC_SAMPLES)["elements"]
+    finally:
+        graphic.translate(-MEASURE_MARGIN_PX, -MEASURE_MARGIN_PX)
+
+    def off_margin(box):
+        return tuple(value - MEASURE_MARGIN_PX for value in box) if box is not None else None
+    letters = [element for element in elements if element.get(LAYOUT_LETTERS_KEY)]
+    if not letters:   # lo mismo que graphic_box, sin volver a dibujar
+        return off_margin(_union(painted)), []
+
+    def on_frame(element):
+        return off_margin(_union([entry[1:] for entry in element["boxes"]]))
+    rest = [element for element in elements if not element.get(LAYOUT_LETTERS_KEY)]
+    return (_union([on_frame(element) for element in rest]),
+            [(on_frame(element), LetterLook(element.get("accent", False), element.get("weight", "")))
+             for element in letters])
+
+
+def letters_stand_out(box, look):
+    """¿Unas letras con esa caja y ese aspecto se distinguen de la interfaz de Instagram? (el criterio del
+    verificador para la zona de precaución)"""
+    return ZONES.stands_out(box[3] - box[1], look.weight, look.accent, CANVAS_HEIGHT)
+
+
 def pin(block, left=None, right=None, top=None, bottom=None, center_x=None):
     """Mueve el bloque para que su tinta toque los bordes pedidos (por ejemplo left=SAFE_LEFT, bottom=SAFE_BOTTOM).
     Devuelve el mismo bloque, para escribirlo adentro de la lista del plan."""
@@ -163,15 +220,18 @@ def _closest_to_zero(low, high):
     return min(max(0, low), high)
 
 
-def shift_into_free(boxes):
+def shift_into_free(boxes, regions_per_box=None):
     """El corrimiento (dx, dy) más chico que deja todas las cajas adentro de lo libre, o None si no hay ninguno.
 
     Lo libre es una L (FREE_REGIONS): cada caja tiene que quedar entera en uno de sus dos rectángulos, y una caja puede
     ir a uno y otra al otro. Por cada combinación se intersecan, eje por eje, los intervalos de corrimiento que permite
     cada caja, y de lo que queda se toma lo más cerca de (0, 0). Probar solo el corrimiento mínimo de cada caja no
-    alcanzaba: con la caja quieta pegada al costado y la del recede abajo, ninguno servía para las dos (Codex, PR #10)."""
+    alcanzaba: con la caja quieta pegada al costado y la del recede abajo, ninguno servía para las dos (Codex, PR #10).
+    regions_per_box dice, caja por caja, sus rectángulos (por defecto FREE_REGIONS; LETTERS_REGIONS para unas letras
+    que pueden entrar en la zona de precaución)."""
     best = None
-    for regions in itertools.product(FREE_REGIONS, repeat=len(boxes)):
+    choices = regions_per_box or [FREE_REGIONS] * len(boxes)
+    for regions in itertools.product(*choices):
         horizontal, vertical = (-math.inf, math.inf), (-math.inf, math.inf)
         for box, region in zip(boxes, regions):
             allowed = _allowed_shifts(box, region)
@@ -188,33 +248,56 @@ def shift_into_free(boxes):
     return best
 
 
+@dataclass(frozen=True)
+class KeptBox:
+    """Una caja que keep_inside tiene que dejar adentro de lo libre; may_use_caution, si son letras que se distinguen
+    de Instagram y pueden ir en la zona de precaución de arriba."""
+    box: tuple
+    may_use_caution: bool = False
+
+    def regions(self):
+        return LETTERS_REGIONS if self.may_use_caution else FREE_REGIONS
+
+    def needs_moving(self):
+        if self.may_use_caution:
+            return bool(ZONES.intrusions(tuple(int(round(value)) for value in self.box), CANVAS_WIDTH, CANVAS_HEIGHT))
+        return bool(intrusions(self.box))
+
+
 def _kept_boxes(element):
     """Las cajas del elemento que tienen que quedar adentro de lo libre: la de reposo y, si se aleja (recede), la de
     ya alejado. Antes se miraba solo la de reposo: en la v10, «¿te imaginás» quedaba adentro abajo y, ya alejado arriba
-    a la izquierda, pegado al borde."""
-    box = element_box(element)
+    a la izquierda, pegado al borde. Un gráfico con letras (el «LEVEL UP!») da dos: lo que no son letras y las letras,
+    que pueden ir en la zona de precaución si se distinguen de Instagram (Guido: «ciertas letras que son gruesas y
+    grandes, no importa si van un poco por encima del borde superior»)."""
+    if not isinstance(element, WordBlock):
+        rest, letters = graphic_parts(element)
+        if getattr(element, "crosses_frame", False):
+            box = _union([part for part in [rest] + [box for box, _ in letters] if part is not None])
+            return [KeptBox((SAFE_LEFT, box[1], SAFE_LEFT + 1, box[3]))] if box else []   # cruza: solo lo alto
+        kept = [KeptBox(rest)] if rest is not None else []
+        return kept + [KeptBox(box, letters_stand_out(box, look)) for box, look in letters]
+    box = block_box(element)
     if box is None:
         return []
-    if getattr(element, "crosses_frame", False):
-        return [(SAFE_LEFT, box[1], SAFE_LEFT + 1, box[3])]   # cruza el cuadro: solo cuenta la franja de alto
-    boxes = [box]
+    boxes = [KeptBox(box)]
     recede = getattr(element, "recede", None)
-    if isinstance(element, WordBlock) and recede is not None:
+    if recede is not None:
         receded_time = min(recede.time + RECEDE_SECONDS, element.end - RESTING_EPSILON_SECONDS)
         if receded_time > recede.time:
             receded = block_box(element, receded_time)
             if receded is not None:
-                boxes.append(receded)
+                boxes.append(KeptBox(receded))
     return boxes
 
 
 def _fitting_shift(element):
     """(dx, dy) para que el elemento quede adentro de lo libre (en reposo y, si se aleja, ya alejado); (0, 0) si ya
     está; None si no entra."""
-    boxes = _kept_boxes(element)
-    if not any(intrusions(box) for box in boxes):
+    kept = _kept_boxes(element)
+    if not any(part.needs_moving() for part in kept):
         return 0, 0
-    return shift_into_free(boxes)
+    return shift_into_free([part.box for part in kept], [part.regions() for part in kept])
 
 
 def keep_inside(blocks, report=print):
@@ -249,14 +332,19 @@ def keep_inside(blocks, report=print):
 def scene_parts_layout(scenes, frame_count, scene_at, fps=FRAMES_PER_SECOND):
     """El layout de los gráficos de las escenas (Scene.layout_parts) en cada cuadro del reel, como lo va a anotar el
     render: en cada cuadro cuenta la escena que dibuja ese momento (scene_at(scenes, tiempo), la de render.py)."""
-    boxes, labels = defaultdict(dict), {}
+    boxes, parts = defaultdict(dict), {}
     for frame in range(frame_count):
         time = frame / fps
         for part in scene_at(scenes, time).layout_parts(time):
             boxes[part.id][frame] = part.box
-            labels[part.id] = part.label
-    elements = tuple(Element(part_id, KIND_GRAPHIC, labels[part_id], frames) for part_id, frames in sorted(boxes.items()))
-    return Layout(CANVAS_SIZE, float(fps), frame_count, elements)
+            parts[part.id] = part
+    elements = []
+    for part_id, frames in sorted(boxes.items()):
+        look = parts[part_id].look
+        elements.append(Element(part_id, KIND_GRAPHIC, parts[part_id].label, frames,
+                                accent=bool(look and look.accent), weight=look.weight if look else "",
+                                letters=look is not None))
+    return Layout(CANVAS_SIZE, float(fps), frame_count, tuple(elements))
 
 
 def warn_about_scenes(scenes, frame_count, scene_at, report=print):

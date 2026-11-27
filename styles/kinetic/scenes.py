@@ -93,10 +93,13 @@ CURSOR_PRESSED_SCALE = 0.86
 @dataclass(frozen=True)
 class ScenePart:
     """Un gráfico que una escena dibuja encima de su fondo, con su caja de tinta en el cuadro (x0, y0, x1, y1:
-    enteros, x1/y1 exclusivos, sin recortar al cuadro). id es único en el reel; label, cómo se lo nombra al avisar."""
+    enteros, x1/y1 exclusivos, sin recortar al cuadro). id es único en el reel; label, cómo se lo nombra al avisar.
+    Si son letras (un título o un letrero), look (layout_record.LetterLook) dice su color y su grosor: en la zona de
+    precaución de arriba se juzgan como un texto."""
     id: str
     label: str
     box: tuple
+    look: object = None
 
 
 def _whole_pixels(box):
@@ -113,7 +116,7 @@ def visible_parts(parts):
             continue
         box = _whole_pixels(part.box)
         if box[0] < box[2] and box[1] < box[3] and _touches_canvas(box):
-            kept.append(ScenePart(part.id, part.label, box))
+            kept.append(ScenePart(part.id, part.label, box, part.look))
     return kept
 
 

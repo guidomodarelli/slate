@@ -140,7 +140,7 @@ def _compose(plan, context, recorder=None):
             recorder.add_box(FACE_ELEMENT_ID, KIND_FACE, FACE_LABEL, face)
             recorder.add_eye_point(FACE_ELEMENT_ID, scene.eye_point(context))
         for part in scene.layout_parts(time):   # lo que la escena dibuja encima de su fondo (robotito, celular…)
-            recorder.add_box(part.id, KIND_GRAPHIC, part.label, part.box)
+            recorder.add_box(part.id, KIND_GRAPHIC, part.label, part.box, part.look)
     frame = np.asarray(canvas.convert("RGB"))
     for leak in plan.light_leaks:
         frame = leak.apply(frame, time)
