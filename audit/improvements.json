@@ -1156,7 +1156,7 @@
         "verification/tests/test_verification.py"
       ],
       "date": "2026-11-27",
-      "commit": "d9f0aae",
+      "commit": "7549f1a",
       "verified_by": "La plantilla es la franja de los ojos del arranque y no cambia; en cada cuadro se busca en todo el cuadro (correlación normalizada por FFT a media resolución) y entre los candidatos de todos los cuadros se elige el camino más parecido que no salta sin un corte (Viterbi), siguiendo también de cerca los mejores caminos del cuadro anterior; el seguimiento lee los cortes del propio video (<video>.cuts.json). En TUSM1096, contra los 13 puntos medidos a mano: 17, 19, 9, 16, 8, 9, 8, 11, 13, 11, 11, 17 y 23 px (máximo 23 en vez de 230, mediana 11 en vez de 49); contra el seguimiento tramo por tramo anclado en esos puntos, mediana 13 px y máximo 49 (antes 56 y 244), y tarda unos 7 s, como antes (8 s). IMG_4554 revisado a ojo en 40 cuadros: el punto queda entre los ojos (también con la cabeza inclinada y los ojos cerrados). Si el parecido baja de 0,3 por medio segundo, el render avisa el tramo; ReelPlan.eye_track_path usa un <video>.eyes.json medido tal cual. El layout guarda el punto de los ojos de la cara y la hoja de cuadros del verificador lo marca en magenta con la caja de la cara (render de TUSM1096 de punta a punta y verify_reel.py: el punto cae entre los ojos en todos los cuadros de la hoja). Pruebas nuevas con cuadros sintéticos de 30 s (parpadeos, luz que cambia, dos cortes avisados o sin avisar, la cara tapada 1,6 s) y con un video H.264 real: el seguimiento anterior falla las tres primeras (se pierde en el primer corte: hasta 53 px de 270). 104/104 pruebas del motor y 54/54 del verificador."
     },
     {
@@ -1171,7 +1171,7 @@
         "CLAUDE.md"
       ],
       "date": "2026-11-27",
-      "commit": "d9f0aae",
+      "commit": "7549f1a",
       "verified_by": "Sección nueva «Cuando algo sale mal: arreglar la causa, no solo el video» en CLAUDE.md (debajo de «Mi estilo», así no la pisa el kit): verificar cada paso sin esperar a que lo marquen; buscar si la causa es del motor, de una regla o de la sesión; si es del motor o de una regla, arreglarla con su prueba y su entrada en el registro, en una rama propia, con PR y el loop de autofix de Codex (pedido permanente, también en un subagente); avisar qué se encontró y el link del PR. «Verificar siempre» suma mirar el punto de los ojos en la hoja de cuadros. El primer caso es M16."
     },
     {
@@ -1199,7 +1199,7 @@
         "CLAUDE.md"
       ],
       "date": "2026-11-27",
-      "commit": null,
+      "commit": "8722ef7",
       "verified_by": "Cada escena dice qué dibuja encima de su fondo (Scene.layout_parts): el robotito y cada objeto de la escena «sistema», las tarjetas del mapa y de «analizando», el celular, la carpeta con los documentos que ya cayeron y su nombre, y el cursor; sale de las mismas funciones con que la escena lo dibuja, y el render lo anota en el layout como gráficos (render._compose, como la cara). Queda afuera el fondo (el video, la ventana de presentación, el pergamino, el texto que corre) y lo que entra o se va con la cámara (la salida del celular, el zoom a la carpeta, un documento que cae, el cursor que llega, una tarjeta del mapa cortada por el borde). El layout pasa a slate.reel_layout/2; con uno /1 el chequeo de Instagram dice que los gráficos de las escenas no se controlaron. Antes de dibujar, safe_layout.warn_about_scenes corre el mismo chequeo del verificador sobre las escenas y avisa, sin mover nada. El plan de ejemplo centra la carpeta y la tarjeta de «analizando» en el área segura y para la cámara del mapa 20 px más a la izquierda. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: con los objetos de la v1 de TUSM1096 (la diana y la carpeta reales) el layout dibujado por el motor da aviso por la diana en el verificador y el mismo aviso antes de dibujar, y la v2 no (falla sin el arreglo: el layout no trae los objetos); las cajas coinciden con lo que se pinta (la tarjeta, a 3 px de la tinta pegada; el celular y la carpeta, a 16 px de los píxeles); lo que entra o se va con la cámara no se anota; y el plan de ejemplo no deja gráficos de escenas en una zona. En verification/tests/test_verification.py, un gráfico de escena bajo los íconos da aviso y un layout /1 dice que no trae las escenas. 107/107 pruebas del motor y 55/55 del verificador."
     },
     {
@@ -1226,7 +1226,7 @@
         "V8"
       ],
       "date": "2026-11-27",
-      "commit": null,
+      "commit": "da60aee",
       "verified_by": "Las letras de un gráfico van aparte en el layout: layout_record.lettering() las anota como otro gráfico con «letters», «accent» y «weight» (el «LEVEL UP!»: amarillo y heavy; «XP» y «+XP» son chicas y siguen dentro del gráfico), y una ScenePart puede decir lo mismo con look. check_instagram_zones las juzga como un texto en la zona de precaución (stands_out) y warn_about_scenes lo hereda; keep_inside las mide aparte con el registrador del render (safe_layout.graphic_parts) y las deja quedarse en esa zona si se distinguen, nunca arriba de y 108, mientras lo demás del gráfico sigue afuera. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: un «LEVEL UP!» amarillo grande con las letras en y 150 da información en el layout que dibuja el motor, uno chico o una figura pixel ahí da aviso y arriba de y 108 también (falla con el LevelUpBurst o el verificador de antes); keep_inside deja ahí las letras grandes de un letrero pixel, baja las chicas a 215 y sube a 108 las que están más arriba; el título de una escena con look se juzga como texto antes de dibujar y en el layout. En verification/tests/test_verification.py, lo mismo sobre un layout escrito a mano y un «letters» inválido da error. 110/110 pruebas del motor y 56/56 del verificador. Con el plan de TUSM1096, el «level up» sigue bajando 74 px: lo empujan sus estrellas, que son parte del gráfico."
     }
   ],
