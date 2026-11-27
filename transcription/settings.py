@@ -23,12 +23,23 @@ MIN_BOUNDARY_SILENCE_SECONDS = 0.20
 # alcanza con +12): en EXEN6302 las «s» dan +30 a +38 dB y una inhalación +17 como mucho. Con +12, la inhalación de
 # 14,14–14,38 s pasaba a ser el principio de «Vamos» y el verificador marcaba como malo un corte que estaba bien.
 SPEECH_SIBILANT_EXCESS_DB = 22.0
+# En una habitación muy silenciosa una inhalación sube tanto como una «s» (X3: +28 a +33 dB en IMG_4554, que tomaba
+# la de 24,06 s como el principio de «Podés»). Lo que las separa es dónde está la energía: un tramo de solo agudos
+# cuenta como habla si sus agudos (2,5–7 kHz) le sacan al menos esto a la banda de 1–2,5 kHz. Medido por tramo en
+# las dos grabaciones: las inhalaciones dan −3 dB o menos; las «s», +5,6 dB o más.
+SPEECH_FRICATIVE_MIN_TILT_DB = 0.0
 VOICE_GAP_TOLERANCE_SECONDS = 0.08   # una «t», una «p» o una «c» apagan la voz un instante sin terminar la palabra
 MAX_END_EXTENSION_SECONDS = 0.50     # cuánto se sigue la voz después del fin que da el modelo
 MAX_ONSET_DELAY_SECONDS = 0.45       # cuánto después del inicio que da el modelo puede arrancar la voz
 MIN_ONSET_RUN_SECONDS = 0.03         # un chasquido de labios no es el arranque de una palabra
 ONSET_LEAD_SECONDS = 0.05            # aire antes del arranque medido, para no comerse una consonante suave
 MIN_WORD_SECONDS = 0.08              # el modelo trabaja en cuadros de 80 ms
+# Después de una pausa, el modelo a veces pone la primera palabra (o dos) en el silencio de antes de la voz (Q3: «No»
+# de EXEN6302 a 25,80 s con la voz a las 26,06; «En el» de IMG_4554 a 138,98 s con la voz a las 139,46). Esas
+# palabras se corren hasta la voz si arranca a no más de esto del inicio que dio el modelo, y nunca más de tantas
+# palabras seguidas: más lejos, la voz ya no es de ellas.
+MAX_EARLY_SHIFT_SECONDS = 0.80
+MAX_EARLY_WORDS = 3
 
 # Confianza: por debajo de esto la palabra se lista como dudosa para revisarla en el borrador.
 # Calibrado con EXEN6302: los errores reales dieron 0,41–0,83 («y» de relleno, «usar», «Nueva formas»).

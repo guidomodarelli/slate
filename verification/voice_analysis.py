@@ -11,10 +11,10 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-from thresholds import (ANALYSIS_SAMPLE_RATE, BREATH_PAUSE_AFTER_VOICE_SECONDS, BREATH_PAUSE_BEFORE_VOICE_SECONDS,
-                      BREATH_SEARCH_SECONDS, ENERGY_SMOOTHING_WINDOWS, ENERGY_WINDOW_SECONDS, FFMPEG,
-                      MIN_SUSTAINED_VOICE_SECONDS, NOISE_FLOOR_PERCENTILE, SIBILANT_BAND_HZ, SIBILANT_EXCESS_DB,
-                      SPECTRUM_FRAME_SAMPLES, VOICE_BAND_HZ, VOICE_EXCESS_DB)
+from thresholds import (ANALYSIS_SAMPLE_RATE, BREATH_BAND_HZ, BREATH_PAUSE_AFTER_VOICE_SECONDS,
+                      BREATH_PAUSE_BEFORE_VOICE_SECONDS, BREATH_SEARCH_SECONDS, ENERGY_SMOOTHING_WINDOWS,
+                      ENERGY_WINDOW_SECONDS, FFMPEG, MIN_SUSTAINED_VOICE_SECONDS, NOISE_FLOOR_PERCENTILE,
+                      SIBILANT_BAND_HZ, SIBILANT_EXCESS_DB, SPECTRUM_FRAME_SAMPLES, VOICE_BAND_HZ, VOICE_EXCESS_DB)
 
 SILENT_DB = -120.0
 POWER_EPSILON = 1e-12
@@ -24,13 +24,17 @@ AFTER_THE_WORD = "despues"    # el agudo está después de la palabra (final de 
 
 @dataclass
 class VoiceAnalysis:
-    """Series por ventana de 10 ms (en dB) y el nivel de la habitación de cada una."""
+    """Series por ventana de 10 ms (en dB) y el nivel de la habitación de cada una.
+
+    breath_band (1–2,5 kHz) sirve para separar una inhalación de una «s» (speech_windows); None en un análisis armado
+    a mano sin esa banda, y entonces no se separan."""
     energy: np.ndarray
     voice_band: np.ndarray
     sibilant_band: np.ndarray
     floor_db: float
     room_voice_db: float
     room_sibilant_db: float
+    breath_band: np.ndarray = None
 
 
 def load_mono(path):
@@ -59,7 +63,7 @@ def energy_db(samples):
 
 
 def _band_series(samples, count):
-    """Energía de las bandas de voz y de «s» por ventana (espectro con ventana de Hann)."""
+    """Energía de las bandas de voz, de «s» y de respiración por ventana (espectro con ventana de Hann)."""
     hop = int(ANALYSIS_SAMPLE_RATE * ENERGY_WINDOW_SECONDS)
     padded = np.pad(samples, (0, SPECTRUM_FRAME_SAMPLES))
     frames = sliding_window_view(padded, SPECTRUM_FRAME_SAMPLES)[::hop][:count]
@@ -69,16 +73,17 @@ def _band_series(samples, count):
     def band(low, high):
         return _to_db(spectrum[:, (frequencies >= low) & (frequencies < high)].sum(axis=1))
 
-    return band(*VOICE_BAND_HZ), band(*SIBILANT_BAND_HZ)
+    return band(*VOICE_BAND_HZ), band(*SIBILANT_BAND_HZ), band(*BREATH_BAND_HZ)
 
 
 def analyze(samples):
     energy = energy_db(samples)
-    voice_band, sibilant_band = _band_series(samples, len(energy))
+    voice_band, sibilant_band, breath_band = _band_series(samples, len(energy))
     return VoiceAnalysis(energy, voice_band, sibilant_band,
                          float(np.percentile(energy, NOISE_FLOOR_PERCENTILE)),
                          float(np.percentile(voice_band, NOISE_FLOOR_PERCENTILE)),
-                         float(np.percentile(sibilant_band, NOISE_FLOOR_PERCENTILE)))
+                         float(np.percentile(sibilant_band, NOISE_FLOOR_PERCENTILE)),
+                         breath_band)
 
 
 def voice_windows(analysis, sibilant_excess_db=SIBILANT_EXCESS_DB):
@@ -89,6 +94,37 @@ def voice_windows(analysis, sibilant_excess_db=SIBILANT_EXCESS_DB):
     sibilant_excess_db: con un valor más alto, una respiración (agudos sin voz) deja de contar como voz."""
     return ((analysis.voice_band - analysis.room_voice_db >= VOICE_EXCESS_DB)
             | (analysis.sibilant_band - analysis.room_sibilant_db >= sibilant_excess_db))
+
+
+def _runs(mask):
+    """Corridas de True de una máscara, como pares (primera ventana, ventana siguiente a la última)."""
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], np.asarray(mask, np.int8), [0]])))
+    return list(zip(edges[::2].tolist(), edges[1::2].tolist()))
+
+
+def _power_mean_db(series):
+    return float(10 * np.log10(np.mean(10 ** (np.asarray(series, np.float64) / 10)) + POWER_EPSILON))
+
+
+def speech_windows(analysis, sibilant_excess_db, min_fricative_tilt_db):
+    """¿Se habla en cada ventana de 10 ms? Como voice_windows, pero un tramo de solo agudos (sin vocal) cuenta como
+    habla solo si suena como una «s» y no como una inhalación.
+
+    Una «s» tiene la energía arriba de 2,5 kHz; una inhalación, entre 1 y 2,5 kHz. Por eso se compara, en cada tramo,
+    la banda de las «s» con la de la respiración (en promedio de potencia): si la de las «s» no le saca al menos
+    min_fricative_tilt_db, es una inhalación. Con eso se distingue también en una habitación muy silenciosa, donde una
+    inhalación sube tanto como una «s» sobre la habitación (X3: hasta +33 dB en IMG_4554)."""
+    vowel = analysis.voice_band - analysis.room_voice_db >= VOICE_EXCESS_DB
+    fricative = (analysis.sibilant_band - analysis.room_sibilant_db >= sibilant_excess_db) & ~vowel
+    speech = vowel | fricative
+    if analysis.breath_band is None:
+        return speech
+    for first, after_last in _runs(fricative):
+        tilt = (_power_mean_db(analysis.sibilant_band[first:after_last])
+                - _power_mean_db(analysis.breath_band[first:after_last]))
+        if tilt < min_fricative_tilt_db:
+            speech[first:after_last] = False
+    return speech
 
 
 def _window_index(seconds):
