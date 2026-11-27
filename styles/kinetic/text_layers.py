@@ -1,6 +1,6 @@
 """Bloques de texto animados: pilas de palabras, títulos serif + pesada y subtítulos palabra por palabra."""
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from PIL import Image
 
@@ -105,6 +105,14 @@ class WordBlock:
 
     def has_words_behind(self):
         return any(word.behind_subject for word in self.words)
+
+    def translate(self, delta_x, delta_y):
+        """Corre el bloque entero: el ancla y, si se aleja (recede), también el lugar adonde va. Así toda la animación
+        queda corrida igual (correr solo el ancla se iba perdiendo durante el recede). Los gráficos tienen el mismo
+        método: la zona segura y la legibilidad corren cualquier elemento igual."""
+        self.anchor = (self.anchor[0] + delta_x, self.anchor[1] + delta_y)
+        if self.recede is not None:
+            self.recede = replace(self.recede, anchor=(self.recede.anchor[0] + delta_x, self.recede.anchor[1] + delta_y))
 
     def layout_label(self):
         """Lo que dice el bloque, para el layout del reel (y para los avisos de la zona segura)."""

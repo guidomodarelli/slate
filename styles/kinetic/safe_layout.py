@@ -76,12 +76,11 @@ def block_box(block, time=None):
     con todas las palabras adentro). None si no pinta nada."""
     time = resting_time(block) if time is None else time
     canvas = Image.new("RGBA", (CANVAS_WIDTH + 2 * MEASURE_MARGIN_PX, CANVAS_HEIGHT + 2 * MEASURE_MARGIN_PX), (0, 0, 0, 0))
-    anchor = block.anchor
-    block.anchor = (anchor[0] + MEASURE_MARGIN_PX, anchor[1] + MEASURE_MARGIN_PX)
+    block.translate(MEASURE_MARGIN_PX, MEASURE_MARGIN_PX)   # con el recede, así se mide bien también mientras se aleja
     try:
         block.draw(canvas, time, ALL_LAYERS)
     finally:
-        block.anchor = anchor
+        block.translate(-MEASURE_MARGIN_PX, -MEASURE_MARGIN_PX)
     box = ink_box(canvas)
     if box is None:
         return None
@@ -89,10 +88,8 @@ def block_box(block, time=None):
 
 
 def _move(element, delta_x, delta_y):
-    if isinstance(element, WordBlock):
-        element.anchor = (element.anchor[0] + delta_x, element.anchor[1] + delta_y)
-    else:
-        element.translate(delta_x, delta_y)
+    """Corre un texto o un gráfico entero (con el recede, si se aleja)."""
+    element.translate(delta_x, delta_y)
 
 
 def graphic_box(graphic):

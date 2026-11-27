@@ -21,7 +21,6 @@ import os
 import pickle
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 
 import numpy as np
 from PIL import Image
@@ -204,9 +203,7 @@ def _decision_key(plan, block, eye_track, video_identity):
 def lift_block(block, pixels):
     """Sube el bloque entero pixels píxeles: el ancla y, si se aleja (recede), también el lugar adonde va. Así toda
     la animación queda corrida igual, que es lo que se midió (subir solo el ancla se iba perdiendo durante el recede)."""
-    block.anchor = (block.anchor[0], block.anchor[1] - pixels)
-    if block.recede is not None:
-        block.recede = replace(block.recede, anchor=(block.recede.anchor[0], block.recede.anchor[1] - pixels))
+    block.translate(0, -pixels)
 
 
 def _bring_to_front(block):

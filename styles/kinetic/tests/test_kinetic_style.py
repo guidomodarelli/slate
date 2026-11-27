@@ -1028,6 +1028,25 @@ def test_lifting_a_block_that_recedes_moves_the_whole_animation():
         assert abs((old[1] - new[1]) - 30) <= 1 and abs((old[3] - new[3]) - 30) <= 1, (time, old, new)
 
 
+def test_the_safe_area_moves_a_receding_block_all_the_way_through():
+    """Con recede, pin() y keep_inside() corrían solo el ancla: la corrección se perdía mientras el bloque se aleja y
+    volvía abajo de la descripción. Ahora el destino del recede se corre igual."""
+    from text_layers import Recede
+
+    def receding():
+        return WordBlock(build_stack([[WordSpec("todo", 0.0)], [WordSpec("trabajo", 0.1)]], size=130),
+                         anchor=(safe_layout.SAFE_LEFT, 1440), end=3.0,
+                         recede=Recede(1.0, (safe_layout.SAFE_LEFT + 20, 1500), 0.6))
+    after_recede = 2.0
+    pinned = safe_layout.pin(receding(), left=safe_layout.SAFE_LEFT, bottom=safe_layout.SAFE_BOTTOM)
+    kept = receding()
+    safe_layout.keep_inside([kept], report=lambda message: None)
+    for block in (pinned, kept):
+        resting, receded = safe_layout.block_box(block), safe_layout.block_box(block, after_recede)
+        assert not safe_layout.intrusions(resting), resting
+        assert not safe_layout.intrusions(receded), f"durante el recede vuelve a la zona de abajo: {receded}"
+
+
 def _wall_with_person(path, person_top):
     """Un crudo de 1 s: pared gris y una «persona» roja (saturada) desde person_top hasta abajo, en el medio."""
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=1080x1920:d=1:r=25",
