@@ -38,6 +38,14 @@ SIBILANT_BAND_HZ = (2500, 7000)
 # Donde suena una inhalación y casi nada una «s» (X3): medido en EXEN6302 e IMG_4554, una inhalación tiene entre 1 y
 # 2,5 kHz tanto o más que en los agudos (de −1,8 a +9 dB respecto de la banda de las «s»); una «s», de 8 a 28 dB menos
 BREATH_BAND_HZ = (1000, 2500)
+# Un tramo de solo agudos es una inhalación si sus agudos (2,5–7 kHz) no le sacan más que esto a la banda de 1–2,5 kHz.
+# Por tramo, como lo mide el analizador: las inhalaciones dan −3 dB o menos; las «s», +5,6 dB o más.
+BREATH_MAX_TILT_DB = 0.0
+# Una inhalación pegada a la voz se reconoce por el timbre si dura al menos esto (X4). Una «f», una «j» o la «h» de
+# «Harness» también tienen la energía abajo, pero duran hasta 0,05 s en las dos grabaciones; las inhalaciones pegadas,
+# de 0,15 a 0,24 s. Se deja más margen que en la transcripción: acá, tomar una consonante por una respiración dejaría
+# pasar un corte que se la come.
+BREATH_MIN_TIMBRE_SECONDS = 0.12
 VOICE_EXCESS_DB = 9.0
 SIBILANT_EXCESS_DB = 12.0
 
@@ -48,8 +56,9 @@ SIBILANT_EXCESS_DB = 12.0
 #     respiraciones después de hablar, desde 0,17 s (IMG_4554, 96,6 s) → más de 0,12 s de silencio = respiración;
 #   · la «s» o la consonante del principio de una palabra llega a la voz con hasta 0,04 s de silencio; las
 #     respiraciones antes de hablar dejan desde 0,06 s (IMG_4554, 21,3 y 44,3 s) → 0,05 s o más = respiración.
-# Una respiración pegada a la voz (sin silencio en el medio) se sigue contando como voz: no se puede distinguir de una
-# «s» larga y es mejor marcar de más que dejar pasar una palabra cortada.
+# Por el nivel, una respiración pegada a la voz (sin silencio en el medio) no se distingue de una «s» larga; por el
+# timbre sí (X4: BREATH_MAX_TILT_DB y BREATH_MIN_TIMBRE_SECONDS, solo en el verificador). Si no llega a esa duración,
+# se sigue contando como voz: es mejor marcar de más que dejar pasar una palabra cortada.
 # Ruido de la habitación (S2): cuánto tiene que estar la voz del crudo sobre el tono de la habitación (mediana del
 # volumen con voz menos el piso). EXEN6302 da 12 dB (se oye el ruido en las pausas) e IMG_4554, 26 dB.
 MIN_ROOM_MARGIN_DB = 20.0

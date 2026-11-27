@@ -19,7 +19,8 @@ from thresholds import (CUT_PROBE_SECONDS, CUT_SIBILANT_PROBE_SECONDS, ENDING_PR
                         MIN_LEAD_BEFORE_WORD_SECONDS, MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, SIBILANT_EXCESS_DB,
                         SILENCE_MARGIN_DB, VOICE_EXCESS_DB, WARN_FILE_MEGABYTES, WORD_DECAY_DB,
                         WORD_EDGE_TOLERANCE_SECONDS)
-from voice_analysis import AFTER_THE_WORD, BEFORE_THE_WORD, analyze, is_breath, load_mono, mean_db, room_margin_db
+from voice_analysis import (AFTER_THE_WORD, BEFORE_THE_WORD, analyze, is_breath, is_breath_by_timbre, load_mono,
+                            mean_db, room_margin_db)
 
 LOUDNESS_PATTERN = re.compile(r"I:\s+(-?\d+(?:\.\d+)?) LUFS")
 BYTES_PER_MEGABYTE = 1024 * 1024
@@ -138,7 +139,8 @@ def _voice_is_on(analysis, start, end, word=None, cut=None, breath_side=None):
     volumen total, cortarla pasaba sin aviso. Sin cut (el final del video, con música y efectos) la «s» se mide en
     todo el tramo y pide volumen igual que la voz.
     breath_side (corte en el borde, fuera de la palabra): AFTER_THE_WORD o BEFORE_THE_WORD. Ahí unos agudos que son
-    una respiración separada de la voz por un silencio no cuentan (is_breath).
+    una respiración no cuentan: separada de la voz por un silencio (is_breath) o, aunque esté pegada, que suena como
+    una inhalación y dura lo que dura una (is_breath_by_timbre).
     """
     level = mean_db(analysis.energy, start, end)
     word_level = mean_db(analysis.energy, word.start, word.end) if word else level
@@ -155,6 +157,8 @@ def _voice_is_on(analysis, start, end, word=None, cut=None, breath_side=None):
     hissing = sibilant_excess >= SIBILANT_EXCESS_DB and (still_sounding if cut is not None else loud)
     if not voiced and hissing and breath_side and is_breath(analysis, start, end, breath_side):
         return False, description + ", que es una respiración separada de la voz"
+    if not voiced and hissing and breath_side and is_breath_by_timbre(analysis, start, end):
+        return False, description + ", que es una inhalación (por cómo suena)"
     return voiced or hissing, description
 
 

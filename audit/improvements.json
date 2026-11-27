@@ -606,7 +606,7 @@
       "source": "Auditoría, hallazgo 16",
       "evidence": "384 números sin nombre dentro de funciones; contratos escritos dos veces («.cortes.json», claves del manifiesto, −14 LUFS, 1080×1920). En lo que se tocó el 26/11/2026 las constantes nuevas van con nombre (zona segura, caché, layout, fuentes, render en paralelo) y el layout tiene su contrato en un solo lugar (layout_record.py); siguen duplicados los sufijos de la lista de cortes (render.py y transcript.py en el motor, thresholds.py en el verificador), −14 LUFS y 1080×1920. Medido el 27/11/2026 sobre el árbol (con el AST, sin contar docstrings): 35 líneas con un literal de contrato repartidas entre el corte, el motor, la transcripción y el verificador. La búsqueda de la lista de cortes al lado de un video estaba tres veces (checks.py, render.py y transcript.py), y la reescritura de sus rutas al copiarla, dos: la del motor (render._copy_cuts_manifest) fallaba con un ValueError si el reel quedaba en otra unidad de Windows, y la del corte (cut_manifest.rebase_manifest) no.",
       "date": "2026-11-27",
-      "commit": null,
+      "commit": "1fec8c9",
       "verified_by": "verification/reel_contracts.py junta el formato del reel (1080×1920), el volumen (−14 LUFS y el filtro loudnorm, armado desde ese valor), la lista de cortes (sufijos, claves y la reescritura de sus rutas), la forma del .words.json y el sufijo, el esquema, los tipos y los grosores del layout; no importa nada del repo. Lo usan el corte, la transcripción, el verificador y el motor (que lo suma con styles/kinetic/kinetic_paths.py en vez de cargar thresholds.py e instagram_zones.py por ruta). Las líneas con un literal de contrato bajan de 35 a 17 (medido antes de pasar también las claves de transcription/word_timing.py) y cada contrato queda en un solo archivo. Los valores, los mensajes y los archivos que se escriben son los mismos. Pruebas nuevas de comportamiento: la lista que escribe cut.py la lee el motor y la copia junto al reel, y el verificador la acepta; el layout del motor lo lee el verificador con sus tipos y grosores; el filtro de volumen del motor deja un tono en −14,0 LUFS, que el chequeo «Volumen» acepta; y una ruta en otra unidad de Windows queda entera. audit/repro/verifier_mutations.py apunta a los fragmentos nuevos (el tamaño del reel, el texto que tapa la cara y la lista con el nombre viejo, que pasó a reel_contracts.py): 39 de 39 mutaciones detectadas y ninguna que no aplique, igual que en main (lo marcó Codex en el PR 14). Siguen afuera, a propósito: la ruta del kit (thresholds.py, styles/kinetic/video_io.py y kit-check/kit_state.py), que no es un contrato entre módulos; las claves de cada elemento del layout, que el motor también usa como estructura interna (lo versiona el esquema); y los textos de ayuda que dicen «-14 LUFS» o «1080×1920».",
       "files": [
         "verification/reel_contracts.py",
@@ -1014,14 +1014,21 @@
       "title": "El verificador toma como voz una inhalación pegada a la voz",
       "area": "verification",
       "impact": "low",
-      "status": "pending",
+      "status": "done",
       "source": "Calibración de Q3 y X3 (27/11/2026)",
-      "evidence": "Q1 dejó como voz una inhalación pegada a la palabra porque no se distinguía de una «s» larga. Con la banda de 1–2,5 kHz de X3 ya se distingue, pero el verificador todavía no la usa: en IMG_4554, una entrada simulada 0,02 s antes de «En» (15,16 y 148,70 s) cae adentro de una inhalación pegada a la voz y se marca, y una salida justo después de «algo.» (8,76 s) también. cutting/cut.py no pone cortes ahí (busca el silencio de antes de la inhalación), así que no frena ningún corte real.",
-      "next_step": "Que is_breath (verification/voice_analysis.py) reconozca también por el timbre una inhalación pegada a la voz, midiendo en el tramo del corte como speech_windows; probarlo con audit/benchmarks/verifier_margins.py en las dos grabaciones, sin que ningún corte malo deje de marcarse.",
+      "evidence": "Q1 dejó como voz una inhalación pegada a la palabra porque no se distinguía de una «s» larga. Con la banda de 1–2,5 kHz de X3 ya se distingue, pero el verificador todavía no la usa: en IMG_4554, una entrada simulada 0,02 s antes de «En» (15,16 y 148,70 s) cae adentro de una inhalación pegada a la voz y se marca, y una salida justo después de «algo.» (8,76 s) también. cutting/cut.py no pone cortes ahí (busca el silencio de antes de la inhalación), así que no frena ningún corte real. Medido el 27/11/2026: las inhalaciones pegadas a la voz duran de 0,15 a 0,24 s en IMG_4554; una «f», una «j» o una «h» aspirada también tienen la energía abajo (la «h» de «Harness», −16 dB; la «f» de «fuente,», −8 dB), pero duran hasta 0,05 s. De paso apareció un efecto de X3: la «f» de «fuente,» (67,10 s) salía de la máscara de habla y la palabra empezaba 0,03 s tarde.",
       "files": [
         "verification/voice_analysis.py",
-        "verification/checks.py"
-      ]
+        "verification/thresholds.py",
+        "verification/checks.py",
+        "verification/tests/test_verification.py",
+        "transcription/settings.py",
+        "transcription/transcriber.py",
+        "audit/repro/verifier_mutations.py"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "verified_by": "verification/voice_analysis.py: is_breath_by_timbre da por inhalación un tramo de solo agudos que toca el borde del corte si suena como una (BREATH_MAX_TILT_DB, el mismo criterio de X3, ahora en verification/thresholds.py) y dura al menos BREATH_MIN_TIMBRE_SECONDS (0,12 s), aunque esté pegado a la voz. Lo usa solo el chequeo de cortes (checks._voice_is_on): cutting/quiet_pauses.py sigue con is_breath y deja como está la inhalación pegada a la voz, como eligió Guido. En la máscara de habla de la transcripción, un tramo cuenta como inhalación desde SPEECH_BREATH_MIN_SECONDS (0,08 s): «fuente,» vuelve a empezar en su «f» y no cambia ninguna otra palabra de las dos grabaciones. audit/benchmarks/verifier_margins.py en IMG_4554: entradas buenas 23/27 → 25/27 (dejan de marcarse las de «En» a las 15,16 y 148,70 s); salidas buenas 26/27, salidas malas 14/26 y entradas malas 10/14 sin cambios, y los cortes malos que se escapan son los mismos. EXEN6302, igual (10/10, 10/10, 9/10 y 3/3). Pruebas nuevas en verification/tests: una inhalación pegada antes y después de la palabra pasa; una «s» y una «j» corta con el mismo lugar se marcan. Además, la parte del tramo que toca el corte tiene que sonar como una inhalación: si la inhalación pasa sin silencio a una «s», las dos quedan en un mismo tramo y el promedio dice «inhalación» (caso de Codex en el PR 15, con prueba propia). audit/repro/verifier_mutations.py suma cuatro mutaciones (sin el timbre, sin el límite de timbre, sin la duración mínima y sin mirar el borde del corte): detecta las 43."
     }
   ],
   "renamed_paths": [

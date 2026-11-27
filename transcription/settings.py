@@ -24,10 +24,11 @@ MIN_BOUNDARY_SILENCE_SECONDS = 0.20
 # 14,14–14,38 s pasaba a ser el principio de «Vamos» y el verificador marcaba como malo un corte que estaba bien.
 SPEECH_SIBILANT_EXCESS_DB = 22.0
 # En una habitación muy silenciosa una inhalación sube tanto como una «s» (X3: +28 a +33 dB en IMG_4554, que tomaba
-# la de 24,06 s como el principio de «Podés»). Lo que las separa es dónde está la energía: un tramo de solo agudos
-# cuenta como habla si sus agudos (2,5–7 kHz) le sacan al menos esto a la banda de 1–2,5 kHz. Medido por tramo en
-# las dos grabaciones: las inhalaciones dan −3 dB o menos; las «s», +5,6 dB o más.
-SPEECH_FRICATIVE_MIN_TILT_DB = 0.0
+# la de 24,06 s como el principio de «Podés»). Lo que las separa es dónde está la energía (BREATH_MAX_TILT_DB, en
+# verification/thresholds.py, el mismo criterio que el verificador). Solo cuenta un tramo de solo agudos de al menos
+# esto: las inhalaciones duran desde 0,08 s; una «f», una «j» o una «h» aspirada, hasta 0,05 s («fuente,» y «Harness»
+# de IMG_4554), y son parte de la palabra.
+SPEECH_BREATH_MIN_SECONDS = 0.08
 VOICE_GAP_TOLERANCE_SECONDS = 0.08   # una «t», una «p» o una «c» apagan la voz un instante sin terminar la palabra
 MAX_END_EXTENSION_SECONDS = 0.50     # cuánto se sigue la voz después del fin que da el modelo
 MAX_ONSET_DELAY_SECONDS = 0.45       # cuánto después del inicio que da el modelo puede arrancar la voz

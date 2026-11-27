@@ -11,10 +11,11 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-from thresholds import (ANALYSIS_SAMPLE_RATE, BREATH_BAND_HZ, BREATH_PAUSE_AFTER_VOICE_SECONDS,
-                      BREATH_PAUSE_BEFORE_VOICE_SECONDS, BREATH_SEARCH_SECONDS, ENERGY_SMOOTHING_WINDOWS,
-                      ENERGY_WINDOW_SECONDS, FFMPEG, MIN_SUSTAINED_VOICE_SECONDS, NOISE_FLOOR_PERCENTILE,
-                      SIBILANT_BAND_HZ, SIBILANT_EXCESS_DB, SPECTRUM_FRAME_SAMPLES, VOICE_BAND_HZ, VOICE_EXCESS_DB)
+from thresholds import (ANALYSIS_SAMPLE_RATE, BREATH_BAND_HZ, BREATH_MAX_TILT_DB, BREATH_MIN_TIMBRE_SECONDS,
+                      BREATH_PAUSE_AFTER_VOICE_SECONDS, BREATH_PAUSE_BEFORE_VOICE_SECONDS, BREATH_SEARCH_SECONDS,
+                      ENERGY_SMOOTHING_WINDOWS, ENERGY_WINDOW_SECONDS, FFMPEG, MIN_SUSTAINED_VOICE_SECONDS,
+                      NOISE_FLOOR_PERCENTILE, SIBILANT_BAND_HZ, SIBILANT_EXCESS_DB, SPECTRUM_FRAME_SAMPLES,
+                      VOICE_BAND_HZ, VOICE_EXCESS_DB)
 
 SILENT_DB = -120.0
 POWER_EPSILON = 1e-12
@@ -106,23 +107,31 @@ def _power_mean_db(series):
     return float(10 * np.log10(np.mean(10 ** (np.asarray(series, np.float64) / 10)) + POWER_EPSILON))
 
 
-def speech_windows(analysis, sibilant_excess_db, min_fricative_tilt_db):
-    """¿Se habla en cada ventana de 10 ms? Como voice_windows, pero un tramo de solo agudos (sin vocal) cuenta como
-    habla solo si suena como una «s» y no como una inhalación.
+def _sounds_like_breath(analysis, first, after_last):
+    """¿El tramo de solo agudos [first, after_last) suena como una inhalación y no como una «s»?
 
-    Una «s» tiene la energía arriba de 2,5 kHz; una inhalación, entre 1 y 2,5 kHz. Por eso se compara, en cada tramo,
-    la banda de las «s» con la de la respiración (en promedio de potencia): si la de las «s» no le saca al menos
-    min_fricative_tilt_db, es una inhalación. Con eso se distingue también en una habitación muy silenciosa, donde una
-    inhalación sube tanto como una «s» sobre la habitación (X3: hasta +33 dB en IMG_4554)."""
+    Una «s» tiene la energía arriba de 2,5 kHz; una inhalación, entre 1 y 2,5 kHz. Se compara, en el tramo, la banda
+    de las «s» con la de la respiración (en promedio de potencia): si la de las «s» no le saca más de
+    BREATH_MAX_TILT_DB, es una inhalación. Sin la banda de la respiración, no se sabe."""
+    if analysis.breath_band is None:
+        return False
+    tilt = (_power_mean_db(analysis.sibilant_band[first:after_last])
+            - _power_mean_db(analysis.breath_band[first:after_last]))
+    return tilt < BREATH_MAX_TILT_DB
+
+
+def speech_windows(analysis, sibilant_excess_db, min_breath_seconds):
+    """¿Se habla en cada ventana de 10 ms? Como voice_windows, pero un tramo de solo agudos (sin vocal) de al menos
+    min_breath_seconds que suena como una inhalación (_sounds_like_breath) no cuenta como habla. Con eso se distingue
+    también en una habitación muy silenciosa, donde una inhalación sube tanto como una «s» sobre la habitación (X3:
+    hasta +33 dB en IMG_4554). Los tramos más cortos se dejan: una «f», una «j» o una «h» aspirada también tienen la
+    energía abajo, pero duran menos que una inhalación."""
     vowel = analysis.voice_band - analysis.room_voice_db >= VOICE_EXCESS_DB
     fricative = (analysis.sibilant_band - analysis.room_sibilant_db >= sibilant_excess_db) & ~vowel
     speech = vowel | fricative
-    if analysis.breath_band is None:
-        return speech
+    min_windows = _window_index(min_breath_seconds)
     for first, after_last in _runs(fricative):
-        tilt = (_power_mean_db(analysis.sibilant_band[first:after_last])
-                - _power_mean_db(analysis.breath_band[first:after_last]))
-        if tilt < min_fricative_tilt_db:
+        if after_last - first >= min_windows and _sounds_like_breath(analysis, first, after_last):
             speech[first:after_last] = False
     return speech
 
@@ -176,6 +185,33 @@ def is_breath(analysis, start_seconds, end_seconds, side):
         return False
     voice_start = last + int(np.flatnonzero(lookahead)[0])
     return _longest_run(silent[last:voice_start]) >= _window_index(BREATH_PAUSE_BEFORE_VOICE_SECONDS)
+
+
+def is_breath_by_timbre(analysis, start_seconds, end_seconds):
+    """¿Los agudos de ese tramo son una inhalación por cómo suenan, aunque esté pegada a la voz (X4)?
+
+    is_breath pide un silencio entre la respiración y la voz porque por el nivel no se distingue de una «s» larga; por
+    el timbre sí (_sounds_like_breath). Cuenta si cada tramo de solo agudos que toca [start, end) suena como una
+    inhalación y dura al menos BREATH_MIN_TIMBRE_SECONDS: una «j» o una «h» aspirada también tienen la energía abajo,
+    pero duran menos. Además tiene que sonar como una inhalación la parte del tramo que cae en [start, end): si la
+    inhalación pasa sin silencio a una «s», las dos quedan en el mismo tramo y el promedio dice «inhalación», pero un
+    corte adentro de la «s» se la come. Lo usa el verificador en el borde de un corte; el corte, para bajar las
+    respiraciones, sigue con is_breath (una inhalación pegada a la voz se deja como está)."""
+    if analysis.breath_band is None:
+        return False
+    margin = _window_index(BREATH_SEARCH_SECONDS)
+    first = max(0, _window_index(start_seconds))
+    last = max(first + 1, _window_index(end_seconds))
+    begin, finish = max(0, first - margin), min(len(analysis.sibilant_band), last + margin)
+    vowel = analysis.voice_band[begin:finish] - analysis.room_voice_db >= VOICE_EXCESS_DB
+    fricative = (analysis.sibilant_band[begin:finish] - analysis.room_sibilant_db >= SIBILANT_EXCESS_DB) & ~vowel
+    touching = [(begin + run_first, begin + run_end) for run_first, run_end in _runs(fricative)
+                if begin + run_first < last and begin + run_end > first]
+    min_windows = _window_index(BREATH_MIN_TIMBRE_SECONDS)
+    return bool(touching) and all(
+        run_end - run_first >= min_windows and _sounds_like_breath(analysis, run_first, run_end)
+        and _sounds_like_breath(analysis, max(run_first, first), min(run_end, last))
+        for run_first, run_end in touching)
 
 
 def room_margin_db(analysis):

@@ -9,12 +9,13 @@ import subprocess
 import sys
 import tempfile
 import traceback
+from dataclasses import replace
 
 import numpy as np
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from voice_analysis import analyze, mean_db, room_margin_db  # noqa: E402
+from voice_analysis import VoiceAnalysis, analyze, mean_db, room_margin_db  # noqa: E402
 from PIL import Image  # noqa: E402
 
 from checks import (ERROR, INFO, OK, WARNING, Word, check_format, check_loudness, check_room_tone,  # noqa: E402
@@ -61,7 +62,8 @@ def _band_noise(rng, count, low_hz, high_hz):
 def _audio(duration, events, hum=0.0):
     """Audio sintético: ruido de habitación y tramos de «voice» (vocal con armónicos), «rumble» (golpe grave de
     60 Hz), «hiss» (ruido agudo que también toca la banda de la voz), «s» (ruido solo entre 3 y 7,5 kHz: una «s» o
-    una respiración, según su nivel) o «tone200» (un tono de 200 Hz, en la banda de la voz).
+    una respiración, según su nivel), «inhale» (ruido entre 1 y 3 kHz: el timbre de una inhalación, con la energía
+    abajo de la banda de las «s») o «tone200» (un tono de 200 Hz, en la banda de la voz).
     events = [(inicio, fin, tipo)] o [(inicio, fin, tipo, ganancia)]. hum: zumbido de 50 y 100 Hz de fondo (una
     habitación ruidosa en los graves, como la de EXEN6302)."""
     rng = np.random.default_rng(7)
@@ -81,6 +83,8 @@ def _audio(duration, events, hum=0.0):
             samples[span] += gain * np.diff(rng.normal(0, 0.05, span.sum() + 1)).astype(np.float32)
         elif kind == "s":
             samples[span] += gain * _band_noise(rng, int(span.sum()), 3000, 7500)
+        elif kind == "inhale":
+            samples[span] += gain * _band_noise(rng, int(span.sum()), 1000, 3000)
         elif kind == "tone200":
             samples[span] += gain * np.sin(2 * np.pi * 200 * seconds[span])
     return analyze(samples)
@@ -159,6 +163,60 @@ def test_a_breath_before_the_word_is_not_taken_for_its_beginning():
     initial_s = _audio(4.0, [(1.0, 1.25, "s", BREATH_GAIN), (1.28, 1.8, "voice", QUIET_WORD_GAIN)])
     problems = find_cut_problems(initial_s, word, [[1.01, 3.5]])
     assert len(problems) == 1 and "Vamos" in problems[0], problems
+
+
+INHALE_GAIN = 0.03          # una inhalación con su timbre: +18 dB sobre la habitación en la banda de las «s»
+
+
+def test_an_inhale_glued_to_the_next_word_is_told_apart_from_an_s_by_its_timbre():
+    # X4: en IMG_4554, una entrada 0,02 s antes de «En» (148,70 s) cae en una inhalación pegada a la voz y se marcaba.
+    word = [Word("En", 1.25, 1.8)]
+    inhale = _audio(4.0, [(1.0, 1.30, "inhale", INHALE_GAIN), (1.30, 1.8, "voice", QUIET_WORD_GAIN)])
+    voice, sibilant, _ = _excess(inhale, 1.23, 1.27)
+    assert voice < 9 < 12 < sibilant, ("la inhalación suena en los agudos como una «s» y no deja silencio antes de la "
+                                       f"voz: {voice:.1f}, {sibilant:.1f}")
+    assert find_cut_problems(inhale, word, [[1.23, 3.5]]) == []
+    # Con el timbre de una «s», pegada a la vocal: cortar ahí se come el principio de la palabra.
+    initial_s = _audio(4.0, [(1.0, 1.30, "s", BREATH_GAIN), (1.30, 1.8, "voice", QUIET_WORD_GAIN)])
+    problems = find_cut_problems(initial_s, word, [[1.23, 3.5]])
+    assert len(problems) == 1 and "En" in problems[0], problems
+    # Con el timbre de una inhalación pero corta, como una «j» o una «h» aspirada: es parte de la palabra.
+    word = [Word("Justo", 1.24, 1.8)]
+    jota = _audio(4.0, [(1.24, 1.30, "inhale", INHALE_GAIN), (1.30, 1.8, "voice", QUIET_WORD_GAIN)])
+    problems = find_cut_problems(jota, word, [[1.24, 3.5]])
+    assert len(problems) == 1 and "Justo" in problems[0], problems
+
+
+def test_an_inhale_that_runs_into_an_s_does_not_excuse_a_cut_inside_the_s():
+    # Hallazgo de Codex en el PR 15: sin silencio entre la inhalación y la «s», las dos quedan en un mismo tramo de
+    # agudos y el promedio suena a inhalación; un corte adentro de la «s» igual se la come.
+    # Por ventana de 10 ms, con los niveles de su ejemplo (agudos / banda de 1–2,5 kHz): inhalación 30/36 dB durante
+    # 0,3 s, «s» 32/14 dB durante 0,06 s y la vocal. Se arma el análisis a mano: con ruido sintético, los bordes
+    # abruptos entre la inhalación y la «s» suenan como un golpe en la banda de la voz y parten el tramo en dos.
+    silence, inhale, s, vowel = 100, 30, 6, 44
+    def series(*levels):
+        return np.array([level for count, level in zip((silence, inhale, s, vowel, silence), levels)
+                         for _ in range(count)], dtype=np.float32)
+    analysis = VoiceAnalysis(energy=series(0, 20, 22, 30, 0), voice_band=series(0, 4, 3, 25, 0),
+                             sibilant_band=series(0, 30, 32, 10, 0), floor_db=0.0, room_voice_db=0.0,
+                             room_sibilant_db=0.0, breath_band=series(0, 36, 14, 20, 0))
+    word = [Word("Sol", 1.30, 1.80)]
+    problems = find_cut_problems(analysis, word, [[1.32, 3.5]])
+    assert len(problems) == 1 and "Sol" in problems[0], problems
+    # La inhalación sola, pegada a la vocal, sí pasa: es la de la prueba anterior, con estos niveles.
+    analysis = replace(analysis, sibilant_band=series(0, 30, 30, 10, 0), breath_band=series(0, 36, 36, 20, 0))
+    assert find_cut_problems(analysis, word, [[1.32, 3.5]]) == []
+
+
+def test_an_inhale_glued_right_after_the_word_is_not_taken_for_its_ending():
+    # X4: como después de «algo.» en IMG_4554, la inhalación arranca apenas se apaga la vocal, sin silencio.
+    word = [Word("algo", 1.0, 1.5)]
+    inhale = _audio(4.0, [(1.0, 1.5, "voice", QUIET_WORD_GAIN), (1.5, 1.8, "inhale", INHALE_GAIN)])
+    assert _excess(inhale, 1.52, 1.56)[1] > 12
+    assert find_cut_problems(inhale, word, [[0.5, 1.56]]) == []
+    final_s = _audio(4.0, [(1.0, 1.5, "voice", QUIET_WORD_GAIN), (1.5, 1.8, "s", BREATH_GAIN)])
+    problems = find_cut_problems(final_s, word, [[0.5, 1.56]])
+    assert len(problems) == 1 and "algo" in problems[0], problems
 
 
 def test_the_s_band_threshold_sits_between_a_faint_hiss_and_a_soft_s():
