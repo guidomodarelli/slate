@@ -299,7 +299,7 @@
         "C1"
       ],
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "51e4e51",
       "verified_by": "En EXEN6302 el corte trae las 96 palabras del crudo y la última termina en 36,20 s de un corte de 36,53 s; en IMG_4554, 204 palabras. Una prueba con un tramo repetido (un cold open) repite sus palabras con los tiempos de cada aparición, y la del corte sintético coincide con el texto pedido.",
       "files": [
         "cutting/cut_words.py"
@@ -317,7 +317,7 @@
         "T1"
       ],
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "51e4e51",
       "verified_by": "cutting/tests/test_cutting.py: un crudo sintético (tonos en la banda de la voz como palabras) cortado de punta a punta con el chequeo de cortes del verificador en ok y el final sin palabra cortada; tramos ambiguos, inexistentes y pegados; una muletilla antes de la palabra; una respiración y un chasquido después; y los crudos reales. Los 8 tramos de la v7 de EXEN6302 pedidos por texto: verify_reel.py sobre el corte da cortes ✔ y final ✔, 1096 cuadros a 30 fps y 36,533 s de audio (video y audio iguales), pausas entre tramos de 0,22 a 0,40 s (la v7, hecha a mano: de 0,09 a 0,63 s), 29 s de punta a punta. IMG_4554 (2:35, con retomas al final) en 3 tramos con «En el próximo video [2]»: 95,6 s, cortes ✔ y final ✔. Sin escuchar: el ritmo de las pausas. Revisión de Codex del PR #5, cada caso con su prueba: una salida no puede pisar el crudo ni su transcripción (ni con --force); el corte se arma en temporales y se publica recién controlado, sacando primero la lista vieja; los tramos por texto encuentran las palabras que el glosario juntó («la IA»); solo se juntan tramos por texto que se pisan en el margen (los pedidos por tiempo se respetan); y cada borde cae en silencio, nunca adentro de una respiración ni de la cola de una «s».",
       "files": [
         "cutting/cut.py",
@@ -339,7 +339,7 @@
       "source": "Revisión del flujo completo (26/11/2026)",
       "evidence": "Parakeet suele omitir los «eh»: los huecos entre palabras donde igual suena voz son candidatos. cutting/fillers.py busca voz (la máscara de habla, sin respiraciones ni chasquidos) de al menos 0,12 s entre el fin de una palabra y el inicio de la siguiente. cut.py --plan las lista adentro de cada tramo y find_fillers.py en todo el crudo.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "51e4e51",
       "verified_by": "Prueba con voz sin transcribir entre dos palabras (sintética y en el comando). Con la voz sostenida (S3): EXEN6302 sigue con una en 15,22–15,35 s entre «ver» y «herramientas,»; IMG_4554 pasa de 24 lugares a 10, todos en la zona de las retomas murmuradas (90 a 127 s): los 3 que caían adentro del corte eran respiraciones. Sin escuchar si son muletillas de verdad.",
       "files": [
         "cutting/fillers.py",
@@ -364,7 +364,7 @@
         "cutting/install_models.py"
       ],
       "date": "2026-11-26",
-      "commit": null
+      "commit": "f7393ee"
     },
     {
       "id": "S2",
@@ -375,7 +375,7 @@
       "source": "Auditoría, hallazgo 11",
       "evidence": "Con un soplido 15 dB debajo de la voz el corte de «profesión» ya no se detecta (auditoría, hallazgo 11). Medido como la mediana del volumen con voz menos el piso de la habitación: EXEN6302 da 12 dB (el ruido se oye en las pausas) e IMG_4554, 26 dB. Ahora, cuando la voz del crudo queda a menos de 20 dB, el verificador da un aviso «Ruido» (no bloquea la subida) que dice que el chequeo de cortes tiene menos margen y que conviene escuchar los cortes y limpiar la voz.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "9445504",
       "verified_by": "verification/tests 29/29 (prueba nueva: habitación silenciosa > 25 dB da OK, con zumbido entre 5 y 15 dB da aviso; verify_reel suma el resultado «Ruido» del crudo de la lista de cortes). Con los crudos reales: EXEN6302 aviso (12 dB), IMG_4554 OK (26 dB). La mutación MIN_ROOM_MARGIN_DB 20 → 5 la detecta la suite.",
       "files": [
         "verification/checks.py",
@@ -393,7 +393,7 @@
       "source": "Prueba del transcriptor con el verificador (26/11/2026)",
       "evidence": "_voice_is_on contaba como voz +12 dB de agudos: una inhalación da +12 a +17 en EXEN6302 (14,14–14,42 s) y hasta +30 en IMG_4554, donde la habitación está 22 dB más silenciosa. El nivel no las separa de una «s»; el silencio sí. Medido en las dos grabaciones (agudos sin voz y su distancia a la voz sostenida): la «s» final arranca hasta 0,07 s después de la vocal («técnicos.») y las respiraciones después de hablar desde 0,17 s; antes de hablar, la «s» o la consonante inicial llega a la voz con hasta 0,04 s de silencio y las respiraciones dejan desde 0,06 s. En el borde de un tramo (fuera de la palabra), unos agudos separados de la voz por más de 0,12 s (después) o 0,05 s (antes) son una respiración y no cuentan; una respiración pegada a la voz se sigue contando (no se distingue de una «s» larga). De paso apareció un agujero: la «s» de un corte pedía volumen total sobre la habitación, y en EXEN6302 cortar la «s» final de «técnicos.» (+24 dB en su banda, 3 dB sobre el volumen total) pasaba sin aviso. Ahora en un corte la «s» solo tiene que superar el ruido de su banda y no haberse apagado respecto de la palabra, y se mide en los 20 ms pegados al corte (una «s» que se apagó antes no se corta: cortar 50 ms después del fin de «técnicos.» daba +12 dB de promedio en 40 ms y se marcaba). El final del video, con música y efectos, sigue igual.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "9445504",
       "verified_by": "verification/tests 39/39 (pruebas nuevas cerca de los límites: respiración 0,18 s después de la palabra pasa y «s» 0,08 s después se marca; respiración con 0,10 s de silencio antes de la voz pasa y «s» inicial a 0,03 s se marca; «s» final en una habitación con zumbido se marca; un corte 30 ms después de una «s» que ya se apagó pasa). audit/benchmarks/verifier_margins.py con EXEN6302 e IMG_4554 (cortes simulados en cada pausa de la transcripción precisa): EXEN6302 salidas malas marcadas 5/7 → 6/7 y los 14 cortes buenos sin marcar; IMG_4554 entradas buenas 20/22 → 18/22 (las dos marcas nuevas son inhalaciones pegadas a la voz que la transcripción pone como principio de la palabra, «Podés» 24,04 s y «En» 148,48 s: X3) y el resto igual. Los cortes reales de EXEN6302 (con la transcripción del kit y con la precisa): v3, v5 y v7 sin problemas, v2 marcada en «profesión». transcription/tests 28/28 con el crudo real.",
       "files": [
         "verification/checks.py",
@@ -412,7 +412,7 @@
       "source": "Revisión del flujo completo (26/11/2026)",
       "evidence": "MIN_TAIL_AFTER_WORD_SECONDS = 0,30 y la regla «dejar 0,4 s después de -sión» de la skill editar-reels existían porque el fin de palabra del kit era falso. Con la transcripción precisa, en EXEN6302 e IMG_4554 (29 palabras antes de una pausa de 0,4 s o más), cortando 0,04 s después del fin que marca el verificador no marca 28 de 29 (la que queda, «sistema...», tiene después una palabra que no se transcribió); cortando justo en el fin, marca 10. La regla de la skill pasa a «con la transcripción precisa alcanza con 0,10 s y correr el verificador» (los 0,4 s quedan para los proyectos con la del kit). MIN_TAIL_AFTER_WORD_SECONDS sigue en 0,30: no compensa nada (es hasta dónde el verificador mira si la voz sigue sonando) y entre 0,04 y 0,30 s todavía encuentra palabras sin transcribir y respiraciones pegadas.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "c38a8f4",
       "verified_by": "audit/benchmarks/verifier_margins.py (sección «aire después del fin de la palabra»): EXEN6302 0/7 marcadas desde 0,04 s; IMG_4554 1/22 («sistema...») desde 0,04 s.",
       "files": [
         "verification/thresholds.py",
@@ -429,7 +429,7 @@
       "source": "Revisión del flujo completo (26/11/2026)",
       "evidence": "Eran 24 cuadros de 180×320 tomados cada 1,55 s: entre dos cuadros cambiaban varios textos y no se llegaba a ver un hueco o dos líneas encimadas. Ahora verification/contact_sheet.py toma el cuadro del medio de cada estado de la pantalla: con <reel>.layout.json, cada vez que aparece o desaparece un texto o un gráfico; sin layout, cada vez que empieza una palabra de <reel>.words.json; sin ninguno, cuadros parejos. Pinta en rojo las zonas que tapa Instagram, en verde el área segura, en amarillo las cajas de los textos del layout y el segundo de cada cuadro. Páginas de 6 × 4 (<reel>_frames.jpg, _frames_2.jpg…), hasta 96 cuadros. En la v7 la hoja deja ver que el gancho «POTENCIAR» queda sobre la barra de arriba de Instagram.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "c38a8f4",
       "verified_by": "verification/tests 38/38: prueba con un reel sintético de 50 cuadros y tres textos (la hoja muestra los cuadros 9, 27 y 42; con la transcripción, 2, 12, 27 y 42; la zona de arriba sale en rojo y el medio sin teñir). Con una copia de la v7 real: 96 cuadros en 4 páginas, mirada a ojo. La mutación que deja un solo cuadro la detecta la suite.",
       "files": [
         "verification/contact_sheet.py",
@@ -447,7 +447,7 @@
       "source": "Revisión del flujo completo (26/11/2026)",
       "evidence": "En la v7, la barra de XP queda entre 90 y 210 px del borde de arriba y el «Seguir» con la manito al borde de la zona de abajo (zonas aproximadas, marcadas a ojo). Pedido de Guido: tener en cuenta lo que Instagram tapa en el iPhone en pantalla completa (comentarios, me gusta, comentar, guardar, la descripción del reel) y sumar aire a los costados, arriba y abajo. verification/instagram_zones.py tiene las zonas en 1080×1920, con sus fuentes en el docstring: arriba 270 px (14 %, Meta Ads Guide de Reels: https://www.facebook.com/business/ads-guide/update/image/instagram-reels y https://www.facebook.com/business/help/980593475366490), abajo 420 px (pantalla de Reels comunes según Ignite Social Media y Lilach Bullock; el 35 % de Meta es para anuncios), la columna de íconos 227 px a la derecha desde los 1040 px (Krumzi; otras fuentes dan 120–130 px y se usa la más grande) y 65 px de aire en los cuatro bordes (el 6 % de Meta). safe_area() = (65, 270)–(853, 1500). El motor kinético usa el mismo módulo para ubicar textos y gráficos. El verificador avisa (sin bloquear) cuando un texto o un gráfico del layout cae en una zona o queda pegado al borde durante al menos 0,3 s. Regla en skill-rules/editar-reels.md.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "c38a8f4",
       "verified_by": "verification/tests 38/38: área segura sin zonas, la derecha libre arriba de la columna de íconos, el aire de los bordes y el escalado a otros tamaños; un layout con la barra de XP de la v7 (90–210 px), un texto en la columna de íconos, otro en la descripción y otro pegado al borde da los cuatro avisos y uno adentro, ninguno. Mutaciones sin aire en los bordes y sin columna de íconos: las detecta la suite.",
       "files": [
         "verification/instagram_zones.py",
@@ -467,7 +467,7 @@
         "V2"
       ],
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "c38a8f4",
       "verified_by": "verification/tests 38/38 con layouts sintéticos: texto 40 px fuera del borde (error) contra uno que entra volando en 0,16 s (ok); líneas encimadas al 67 % (error) contra apiladas al 33 % (ok); texto sobre el 40 % de la cara (aviso) contra el mismo detrás de la persona (ok) y sin cara (info); layout con un «kind» inválido (error que lo nombra). Mutaciones de cada chequeo y de los umbrales (50 % → 30 %, 0,3 s → 0): las detecta la suite. Con la v7 real (sin layout): sale la línea informativa.",
       "files": [
         "verification/layout_checks.py",
@@ -487,7 +487,7 @@
       "source": "Auditoría, hallazgo 14",
       "evidence": "146 referencias por número de palabra: un «eh» nuevo corre 140. Los 7 cortes están copiados a mano como números.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "dc75946",
       "verified_by": "El reel v7 escrito en el formato nuevo (styles/kinetic/examples/account_intro_plan.py) contra el plan viejo por número, objeto por objeto (escenas, textos, encuadres, destellos y sonidos): las 146 referencias a palabras dan lo mismo; solo cambian 27 valores que salen de los cortes, como mucho 3,4 ms (el plan viejo los tenía copiados con 2 decimales, el nuevo los suma de la lista de cortes). Con los cortes redondeados a 2 decimales, 26 de 27 cuadros de prueba salen idénticos al plan viejo y el otro difiere en 1 nivel en 0,001 % (9,6 − 0,30 en vez de 9,30). Con los cortes exactos, la pantalla «analizando» se corre 3,4 ms (su texto que sube se mueve un píxel). styles/kinetic/tests: palabras por texto sin tildes ni puntuación, errores con lo más parecido y dónde se repite, un «eh» nuevo no mueve las palabras elegidas (por número sí) y los cortes salen de la lista (.cuts.json o .cortes.json).",
       "files": [
         "styles/kinetic/transcript.py",
@@ -505,7 +505,7 @@
       "source": "Auditoría, hallazgo 12",
       "evidence": "27 s para 5 cuadros; ≈4,5 s con lectura por -ss y cachés de seguimiento y pergaminos (medido).",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "90c61a7",
       "verified_by": "Con el plan v7 real (copia en una carpeta temporal), «reel_plan.py cuadros 1.0 8.4 14.5 22.5 29.5»: 29,6 s antes → 4,2 s con la caché llena (16,5 s la primera vez, que calcula y guarda el seguimiento y los pergaminos). Los 27 cuadros de prueba (0,3 a 37,0 s, todas las escenas) contra los del motor anterior: diferencia media ≤ 0,23/255, máxima 3, 0 % de píxeles con más de 8; es el tramado de la viñeta de ffmpeg, que se sortea cuadro a cuadro desde el primero que lee (los cuadros de análisis, sin viñeta, salen idénticos). styles/kinetic/tests: un cuadro buscado directo es idéntico al leído en orden, la caché calcula una vez y recalcula si cambia el archivo, y los cuadros sueltos coinciden con los del render (máximo 1 nivel).",
       "files": [
         "styles/kinetic/disk_cache.py",
@@ -524,7 +524,7 @@
       "source": "Auditoría, hallazgo 13",
       "evidence": "≈32–35 s menos de 185 s con los arreglos medidos uno por uno (auditoría, sobre el plan v5). Aplicados al motor con el plan v7, el dibujo de cada cuadro baja apenas de 164 a 161 ms (mejor de 3 rondas, 1 de cada 10 cuadros): en la v7 lo que más cuesta es la transformación afín del cuadro entero (10,6 de 26,5 s del perfil).",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "dc75946",
       "verified_by": "El reel v7 completo con la compu cargada por otras sesiones: 209,6–254,6 s en un solo proceso y 95,7–110,3 s repartido en 6 procesos (render en paralelo); los cinco arreglos de la auditoría solos bajaban el dibujo de cada cuadro de 164 a 161 ms. Los 932 cuadros salen iguales en paralelo y en un solo proceso (la palabra achicada y la miniatura del perfil ya no dependen del orden); styles/kinetic: video y layout iguales con 1 y con 3 procesos.",
       "files": [
         "styles/kinetic/render.py",
@@ -543,7 +543,7 @@
       "source": "Auditoría, hallazgo 11",
       "evidence": "FACE_SOURCE_POINT = (650, 650); con otra grabación la cara cae a 300–406 px del lugar pedido. Un círculo de una grabación horizontal llega 3,16 veces más alto que ancho.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "dc75946",
       "verified_by": "styles/kinetic/tests: con la cara de otra grabación en (430, 820), face_framing la deja a menos de 2 px del lugar pedido (antes caía a 300–406 px); un círculo de una grabación horizontal 1920×1080 llega redondo (antes, 3,16 veces más alto que ancho) porque el video se agranda y se recorta al centro; con una pared beige, el render avisa que el texto «detrás de la cabeza» puede no verse. Con el crudo vertical de EXEN6302 los cuadros del filtro nuevo son idénticos byte a byte a los de antes (40 cuadros a 1080×1920 y a 270×480). Medido en 5 cuadros de EXEN6302: la pared gris da como mucho 8 % de los costados como persona; la misma pared pintada de beige, 100 % (el aviso salta desde 25 %).",
       "files": [
         "styles/kinetic/framing.py",
@@ -562,7 +562,7 @@
       "source": "Auditoría, hallazgo 15",
       "evidence": "Con un mp4 cortado a la mitad devuelve los últimos cuadros repetidos sin error.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "90c61a7",
       "verified_by": "styles/kinetic/tests/test_kinetic_style.py: con un video de 1 s (25 cuadros), los 2 cuadros de redondeo del final se completan repitiendo el último y el siguiente falla con VideoReadError; con el mp4 (índice al principio) cortado a la mitad, leer los 50 cuadros falla en vez de devolver los últimos 26 congelados. close() también falla si ffmpeg terminó con error después de llegar al final. Con los videos reales no cambia nada: EXEN6302_corte_v3.mp4 da sus 932 cuadros sin repetir, EXEN6302_corte.mp4 repite 1 y el crudo 0.",
       "files": [
         "styles/kinetic/video_io.py",
@@ -578,7 +578,7 @@
       "source": "Auditoría, hallazgo 10",
       "evidence": "Las fuentes salen de C:/Windows/Fonts (en Mac o Linux no anda). La otra mitad ya está: desde el 26/11/2026 el motor escribe las rutas de la lista de cortes con «/» (antes, reel_v7.cortes.json decía «..\\\\..\\\\2 Crudos\\\\EXEN6302.MP4»).",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "dc75946",
       "verified_by": "styles/kinetic/tests: en esta compu (Windows) encuentra C:/Windows/Fonts/arialbd.ttf como siempre; con carpetas de prueba que imitan Mac («Arial Bold.ttf») y Linux (fuentes de Microsoft en subcarpetas) encuentra la misma fuente y PIL la abre; sin Arial Black falla diciendo cuál falta, qué archivos buscó, dónde y KINETIC_FONTS_DIR. Los 27 cuadros de prueba del plan v7 salen idénticos a los de antes. No se renderizó en una Mac ni en Linux de verdad: Segoe UI y los emojis a color de la bio se reemplazan por Arial y Apple Color Emoji, sin mirar.",
       "files": [
         "styles/kinetic/fonts.py",
@@ -616,7 +616,7 @@
       "source": "Revisión del flujo completo (26/11/2026)",
       "evidence": "El estilo kinético juntó 14 reglas en dos días. Las medibles pasaron a chequeos del layout (avisos): una escena gráfica no se repite en el mismo video ni se ve menos de 1 s («No repetir una escena gráfica»; el «level up» «dura más de un segundo y se entiende»; dos relojes en el segundo de una frase no se leen), palabras de una misma línea sin huecos mayores que su alto («Nunca separar palabras con huecos grandes»), el «level up» y todo lo demás fuera de las zonas de Instagram, textos sin encimarse ni tapar la cara (CLAUDE.md). Las de las manitos de cuatro dedos, los píxeles enteros del pixel art y el espacio normal ya tienen prueba en el motor. No se pueden medir solas: copiar la referencia «al máximo», no usar la cara de la persona en gráficos, que el robotito no señale a la cámara, el perfil real en el celular, los títulos negros con resaltador amarillo sobre fondo claro (se podría con los colores del cuadro, pero hace falta saber cuál es el título) y qué escena va con cada frase («esta cuenta», «más productivo», «menos tiempo»): quedan para la hoja de cuadros y la revisión en DOOM. Para las escenas, el motor tiene que nombrarlas con la clave «scene» del layout.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "c38a8f4",
       "verified_by": "verification/tests 38/38: un mapa que vuelve a los 5 s y un cronómetro de 0,6 s dan aviso y un «level up» de 1,4 s no; sin escenas nombradas, línea informativa; dos palabras de una línea con 220 px de hueco (alto 80) dan aviso y con 30 px no. Mutaciones de los dos chequeos de escenas: las detecta la suite.",
       "files": [
         "verification/layout_checks.py",
@@ -635,7 +635,7 @@
         "C1"
       ],
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "51e4e51",
       "verified_by": "Prueba: una copia del corte sintético como reel en otra carpeta recibe su reel_v1.cuts.json y el chequeo de cortes del verificador da ok desde ahí; un reel de 1 s contra un corte de 3 s sale con 1 y no escribe. La ficha de emi_classic y el CLAUDE.md piden este paso.",
       "files": [
         "cutting/attach_cuts.py",
@@ -651,7 +651,7 @@
       "source": "Auditoría, hallazgo 14",
       "evidence": "El único ejemplo vive en 3 Editados/, que git ignora: un clon de slate no tiene cómo usar el motor.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "dc75946",
       "verified_by": "styles/kinetic/examples/ tiene el plan del reel de EXEN6302 en el formato nuevo, con su transcripción (account_intro.words.json) y sus tramos (account_intro.cuts.json). Una prueba lo arma sin el video y dibuja un cuadro de cada escena con cuadros grises; con el video, sus cuadros son los de la v7 (ver M1).",
       "files": [
         "styles/kinetic/examples/account_intro_plan.py",
@@ -668,7 +668,7 @@
       "source": "Auditoría, hallazgo 9",
       "evidence": "Sobrevivían mutaciones como SIBILANT_EXCESS_DB 12 → 40 o VOICE_EXCESS_DB 9 → 5: la «s» sintética de las pruebas también subía la banda de la voz (+17 dB), así que nunca dependía del umbral de las «s», y ninguna prueba tenía un golpe con +5 a +9 dB en la banda de la voz. audit/repro/mutations.py corre sobre el commit auditado (Verificacion/…), así que no servía para medir el código de hoy.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "9445504",
       "verified_by": "audit/repro/verifier_mutations.py (nuevo: mutaciones con los nombres de hoy, sobre el árbol de trabajo o --commit <ref>). En b02d194: 15 de 20 detectadas; sobrevivían SIBILANT 12 → 40, SIBILANT 12 → 8, VOICE 9 → 5, «cualquier tamaño de video» y «cualquier volumen da OK». Con este cambio: 28 de 28 detectadas (incluye las 6 nuevas de las respiraciones). Pruebas nuevas con una «s» solo en su banda (3–7,5 kHz), una cola de +10,6 dB que no es voz contra una «s» de +16,4 que sí, un golpe con +7 dB en la banda de la voz y el formato y el volumen.",
       "files": [
         "verification/tests/test_verification.py",
@@ -716,7 +716,7 @@
       "impact": "medium",
       "status": "in_progress",
       "source": "Revisión de las reglas de las skills (26/11/2026)",
-      "evidence": "instalar.py «reglas_guardadas» busca «## Mis reglas» con find() en cualquier parte del texto. feedback-doom lo nombra en una oración (línea 60) y no tiene la sección: simulando esa función sobre la skill instalada, la próxima actualización le pegaría 25 líneas de su propio texto al final. Es código del kit (se reemplaza en cada versión), así que no se arregla acá; link_skill_rules.py no cae en ese error porque exige el título en su propia línea. Reproducido con el instalador real (instalar.py, reglas_guardadas y adaptar_a_windows) en kit-check/tests: la skill queda más larga que su copia del instalador.",
+      "evidence": "instalar.py «reglas_guardadas» busca «## Mis reglas» con find() en cualquier parte del texto. feedback-doom lo nombra en una oración (línea 60) y no tiene la sección: simulando esa función sobre la skill instalada, la próxima actualización le pegaría 25 líneas de su propio texto al final. Es código del kit (se reemplaza en cada versión), así que no se arregla acá; link_skill_rules.py no cae en ese error porque exige el título en su propia línea. Reproducido con el instalador real (instalar.py, reglas_guardadas y adaptar_a_windows) en kit-check/tests: la skill queda más larga que su copia del instalador. La red quedó en main: python kit-check/check_kit.py detecta el texto repetido y --reparar lo saca.",
       "next_step": "Ya está la red: después de actualizar el kit, python kit-check/check_kit.py detecta el texto repetido y --reparar lo saca (guarda antes una copia en ~/editar-con-ia/respaldos). Falta que Guido le avise a Emi: «En instalar.py, reglas_guardadas busca ## Mis reglas con find() en cualquier parte del texto; en feedback-doom la marca aparece en una oración (línea 60) y la actualización le pega al final 25 líneas de su propio texto. Buscar el título en su propia línea (^## Mis reglas$) lo arregla.»",
       "files": [
         "kit-check/skill_copies.py",
@@ -748,7 +748,7 @@
       "impact": "high",
       "status": "in_progress",
       "source": "Revisión de lo pendiente (26/11/2026)",
-      "evidence": "Todos los umbrales se calibraron con un solo crudo (una voz, un micrófono, una habitación): la «s» de +22 dB y la confianza de 0,85 de la transcripción, y la voz de +9 dB y las «s» de +12 dB del verificador. Los videos son también para la familia, amigos y clientes de Guido, con otras voces y otros lugares. La auditoría ya mostró que el margen más chico es de 1,9 dB (el corte bueno después de «trabajar.»). Primera grabación distinta (26/11/2026): IMG_4554 (iPhone 17 Pro Max, 2:35, HEVC 10 bits HLG, 60 fps, estéreo; la voz está 26 dB sobre la habitación contra 12 de EXEN6302; parece la misma persona). Transcripción (audit/benchmarks/transcription_vs_kit.py, cortando 50 ms después del fin que da cada una): la del kit se come el final en 45 de 66 cortes y la precisa en 2 de 30 («algo.», con una cola de agudos que sigue 70 ms, y «sistema...», seguida de una palabra que no se transcribió); bordes de tramo adentro de una palabra: 0 de 20. Dudosas: 37 de 250, con los errores evidentes adentro («teología» por «tecnología» 0,58; «la ella» por «la IA» 0,71 y 0,65), pero «conversi» (0,99) y «pero» sobre un susurro sin voz (1,00) no salen. El +22 dB para ubicar palabras no alcanza en una habitación silenciosa: las respiraciones llegan a +30 (X3), y la primera palabra de una frase a veces queda en el silencio (Q3). Verificador (audit/benchmarks/verifier_margins.py --barrer, cortes simulados en las pausas de las dos grabaciones): moviendo la voz a +7/+11 y la «s» a +10/+14/+16, los resultados casi no cambian (EXEN6302: 0–1 de 35 salidas buenas marcadas y 15–17 de 20 malas; IMG_4554: 5–7 de 110 y 38 de 64): +9 y +12 están en una meseta y no se movieron. Lo que sí cambió con IMG_4554: las respiraciones y la «s» en una habitación ruidosa (Q1). El margen más chico sigue siendo de EXEN6302: la «r» final de «trabajar.» (+10,9 dB, 1,1 debajo del umbral; cortarla pasa). En IMG_4554 se marcan 38 de 64 cortes que se comen 40–120 ms del final: los demás caen en colas que están 10 dB o más debajo de la palabra, que el verificador deja cortar a propósito (WORD_DECAY_DB); falta escuchar si en una habitación silenciosa ese corte se nota.",
+      "evidence": "Todos los umbrales se calibraron con un solo crudo (una voz, un micrófono, una habitación): la «s» de +22 dB y la confianza de 0,85 de la transcripción, y la voz de +9 dB y las «s» de +12 dB del verificador. Los videos son también para la familia, amigos y clientes de Guido, con otras voces y otros lugares. La auditoría ya mostró que el margen más chico es de 1,9 dB (el corte bueno después de «trabajar.»). Primera grabación distinta (26/11/2026): IMG_4554 (iPhone 17 Pro Max, 2:35, HEVC 10 bits HLG, 60 fps, estéreo; la voz está 26 dB sobre la habitación contra 12 de EXEN6302; parece la misma persona). Transcripción (audit/benchmarks/transcription_vs_kit.py, cortando 50 ms después del fin que da cada una): la del kit se come el final en 45 de 66 cortes y la precisa en 2 de 30 («algo.», con una cola de agudos que sigue 70 ms, y «sistema...», seguida de una palabra que no se transcribió); bordes de tramo adentro de una palabra: 0 de 20. Dudosas: 37 de 250, con los errores evidentes adentro («teología» por «tecnología» 0,58; «la ella» por «la IA» 0,71 y 0,65), pero «conversi» (0,99) y «pero» sobre un susurro sin voz (1,00) no salen. El +22 dB para ubicar palabras no alcanza en una habitación silenciosa: las respiraciones llegan a +30 (X3), y la primera palabra de una frase a veces queda en el silencio (Q3). Verificador (audit/benchmarks/verifier_margins.py --barrer, cortes simulados en las pausas de las dos grabaciones): moviendo la voz a +7/+11 y la «s» a +10/+14/+16, los resultados casi no cambian (EXEN6302: 0–1 de 35 salidas buenas marcadas y 15–17 de 20 malas; IMG_4554: 5–7 de 110 y 38 de 64): +9 y +12 están en una meseta y no se movieron. Lo que sí cambió con IMG_4554: las respiraciones y la «s» en una habitación ruidosa (Q1). El margen más chico sigue siendo de EXEN6302: la «r» final de «trabajar.» (+10,9 dB, 1,1 debajo del umbral; cortarla pasa). En IMG_4554 se marcan 38 de 64 cortes que se comen 40–120 ms del final: los demás caen en colas que están 10 dB o más debajo de la palabra, que el verificador deja cortar a propósito (WORD_DECAY_DB); falta escuchar si en una habitación silenciosa ese corte se nota. Con IMG_4554 (iPhone 17 Pro Max, HDR, 60 fps, habitación 22 dB más silenciosa) los umbrales de +9 y +12 dB del verificador quedaron en una meseta y no cambiaron.",
       "next_step": "Falta otra persona, otro micrófono (de solapa o de computadora) y un lugar con eco o ruido. Con cada crudo nuevo: transcribirlo con transcription/transcribe.py y correr audit/benchmarks/verifier_margins.py --barrer y audit/benchmarks/transcription_vs_kit.py. Escuchar en IMG_4554 dos o tres cortes en colas 10 dB debajo de la palabra para decidir WORD_DECAY_DB.",
       "files": [
         "audit/benchmarks/verifier_margins.py"
@@ -812,10 +812,17 @@
       "title": "Medir las zonas de Instagram con una captura del iPhone de Guido",
       "area": "visual_review",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Pedido de Guido sobre las zonas de Instagram (26/11/2026)",
-      "evidence": "Instagram no publica medidas para los reels comunes: las zonas de verification/instagram_zones.py salen del Ads Guide de Meta y de medidas de terceros que no coinciden entre sí (la columna de íconos va de 120 a 227 px; arriba, de 220 a 297 px). Tampoco se encontró una fuente que diga si en una pantalla de 19,5:9 (el iPhone 17 Pro Max) Instagram agranda el reel y recorta los costados o le pone barras (HopperHQ dice que puede pasar cualquiera de las dos); si recorta a pantalla completa, se perderían unos 97 px por costado, más que los 65 px de aire.",
-      "next_step": "Una captura de un reel en pantalla completa en el iPhone de Guido (con un video de prueba con una grilla) para medir la barra de arriba, la columna de íconos, la descripción y si recorta los costados; ajustar instagram_zones.py y sus pruebas."
+      "evidence": "Instagram no publica medidas para los reels comunes: las zonas de verification/instagram_zones.py salen del Ads Guide de Meta y de medidas de terceros que no coinciden entre sí (la columna de íconos va de 120 a 227 px; arriba, de 220 a 297 px). Tampoco se encontró una fuente que diga si en una pantalla de 19,5:9 (el iPhone 17 Pro Max) Instagram agranda el reel y recorta los costados o le pone barras (HopperHQ dice que puede pasar cualquiera de las dos); si recorta a pantalla completa, se perderían unos 97 px por costado, más que los 65 px de aire. Medido con dos capturas de pantalla de Guido (iPhone 17 Pro Max, pestaña Reels): el reel llena el alto de la pantalla y se recortan ~98 px del video por costado. En coordenadas del video de 1080×1920: hora, batería e isla hasta ~96 px; «+ Reels Amigos» de 155 a 195; íconos desde x=861, el corazón desde y=955; usuario desde 1556, y con la fila «… sigue esta cuenta» el bloque sube ~47 px (foto de perfil desde ~1476). Los hashtags no agrandan nada: la descripción va en una línea cortada con «…».",
+      "date": "2026-11-26",
+      "commit": "0128323",
+      "verified_by": "verification/instagram_zones.py y sus pruebas con los números medidos: safe_area() = (130, 215, 845, 1460); arriba tapa siempre de 0 a 108. Guido propuso bajar el margen de arriba a la mitad (135 px), pero la medición mostró que tapaba «Reels Amigos», y aprobó lo medido. La v10 de EXEN6302 pasa el verificador con el layout.",
+      "files": [
+        "verification/instagram_zones.py",
+        "verification/layout_checks.py",
+        "styles/kinetic/safe_layout.py"
+      ]
     },
     {
       "id": "C3",
@@ -825,7 +832,7 @@
       "status": "done",
       "source": "Corte de IMG_4554 (26/11/2026)",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "51e4e51",
       "evidence": "IMG_4554.MOV (iPhone 17 Pro Max) es HEVC de 10 bits en HLG (bt2020, arib-std-b67) a 60 fps. El motor y reel.py lo leen con ffmpeg a rgb24 sin tonemap: el mismo cuadro sale con 37 % menos saturación (0,144 contra 0,228) y la cara con 43 % menos (0,206 contra 0,361). cutting/cut.py lo pasa a SDR bt709 con zscale + tonemap hable (blanco de referencia de 203 nits). Los cuadros por segundo se mantienen (hasta 60): de 60 a los 25 de los reels el error máximo es de 6,7 ms y desde 30, de 13,3 ms, con el mismo peso (21,4 contra 20,9 MB cada 10 s) y el mismo tiempo de codificación.",
       "verified_by": "El corte de IMG_4554 sale bt709 a 60 fps y su hoja de cuadros se ve con colores naturales (comparada con el cuadro leído tal cual). Prueba: un tramo de 2 s del crudo real queda con color_transfer bt709, 60/1 y una sola pista de audio AAC.",
       "files": [
@@ -841,7 +848,7 @@
       "status": "done",
       "source": "Corte de IMG_4554 (26/11/2026)",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "51e4e51",
       "evidence": "Los iPhone suman una pista de audio espacial (APAC, 4 canales) que ffprobe muestra sin códec. reel.py usa «-map 0:a?», que toma todas las pistas de audio: con IMG_4554 ffmpeg corta con «Decoding requested, but no decoder found for: none». cutting/cut.py usa solo la primera pista con códec conocido (la AAC). El CLAUDE.md pide cortar siempre un crudo de iPhone antes de usarlo.",
       "verified_by": "Reproducido con ffmpeg del kit sobre IMG_4554 (código 127 con -map 0:a?). El corte sale con una sola pista de audio AAC (prueba con el crudo real). Queda en el kit: reel.py sigue fallando si se le pasa el crudo de iPhone directo.",
       "files": [
@@ -856,7 +863,7 @@
       "status": "done",
       "source": "Pedido de Guido (26/11/2026): «silenciar las respiraciones, cuando tomo aire para decir la siguiente frase»",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "f7393ee",
       "evidence": "Las inhalaciones suenan casi solo en los agudos: en IMG_4554 están de +11 a +24 dB sobre la habitación arriba de 1 kHz y de +0 a +5 dB abajo de 500 Hz, y su volumen total apenas 1 a 7 dB sobre el fondo. Bajarlas parejo (con una ganancia para todo el sonido) casi no las tocaba o dejaba un agujero en el zumbido de la habitación (EXEN6302). cutting/quiet_pauses.py las encuentra con el criterio de Q1 (voice_analysis.is_breath y sus constantes: agudos sin voz, separados de la voz por un silencio a cada lado donde hay voz cerca) y protege cada palabra con 60 ms de margen, la voz sostenida y los agudos pegados a la voz (una «s»); si la transcripción pone el principio de una palabra sobre una inhalación separada de la voz (X3), manda dónde arranca la voz. cutting/pause_audio.py baja cada respiración frecuencia por frecuencia y cuadro por cuadro (STFT de 21 ms) hasta el espectro del fondo de las pausas más 3 dB, con fundidos de 20 ms: sin silencio digital ni agujeros. Con 40 ms de fundido las respiraciones cortas quedaban 8 a 13 dB sobre el fondo; con una sola ganancia por respiración, el arranque de alguna quedaba 13 dB arriba; sin el margen de 3 dB quedaban 5 a 8 dB por debajo del fondo. Viene encendido en cutting/cut.py (--dejar-respiraciones lo apaga) y --plan las lista con sus tiempos. De paso, las muletillas (C2) se buscan solo con la voz sostenida: en una habitación silenciosa los agudos de una respiración llegan a +23 dB y la máscara de habla las tomaba como muletillas (IMG_4554: 24 lugares, de los que 3 dentro del corte eran respiraciones; ahora 10, todos con voz).",
       "verified_by": "cutting/tests/test_pause_sound.py: una respiración sintética entre dos palabras sintéticas baja 15 dB o más y queda a menos de 4 dB del fondo, con fundido; las palabras y una «s» pegada a la voz salen idénticas muestra por muestra; una respiración pegada a la voz no se toca; con el principio de la palabra sobre la inhalación (X3) la inhalación baja y la voz no se toca; el corte la lista y la baja y el chequeo de cortes sigue en ok. Con los crudos reales (agudos de la respiración contra los de las pausas, a -14 LUFS): EXEN6302 12–27 s +10,3 → -0,2 dB e IMG_4554 28–52 s +12,8 → +3,8 dB, con el timbre de la voz igual (0,0 dB en cada octava) y el volumen de lo protegido cambiado 0,04 dB como mucho. Los cortes de la v7 de EXEN6302 y de IMG_4554 siguen pasando verify_reel.py. Sin escuchar: el A/B está armado para Guido.",
       "files": [
@@ -879,7 +886,7 @@
       "status": "done",
       "source": "V3, lado del motor (26/11/2026)",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "dc75946",
       "evidence": "El motor sabía la caja de cada texto en cada cuadro y no la guardaba: el verificador no tenía cómo controlar zonas de Instagram, textos encimados ni la cara (V3).",
       "verified_by": "styles/kinetic/tests: un render de prueba deja reel.layout.json con el contrato slate.reel_layout/1 (size, fps, frame_count y una caja por cuadro donde se ve cada elemento); la caja del texto coincide con lo que de verdad cambia en el cuadro al dibujarlo (±16 px), el cronómetro solo figura en sus cuadros y la cara en todos los de la escena a cámara. Con el plan v7, el layout (1 de cada 5 cuadros) muestra que 33 de sus 38 textos y gráficos tocan una zona de Instagram o el aire del borde: 21 la de abajo, 13 el borde, 9 la barra de arriba y 8 la columna de íconos.",
       "files": [
@@ -900,7 +907,7 @@
       "status": "done",
       "source": "Pedido de Guido (26/11/2026): los márgenes de Instagram en pantalla completa",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "0128323",
       "evidence": "Con el plan v7 de EXEN6302, 33 de sus 38 textos y gráficos tocaban una zona de Instagram (21 la descripción de abajo, 13 el aire del borde, 9 la barra de arriba, 8 la columna de íconos), y el verificador nuevo da 75 avisos de zona.",
       "verified_by": "El mismo reel con el plan de ejemplo en la zona segura (posiciones con safe_layout: SAFE_*, pin y keep_inside), renderizado entero (75–170 s en 6 procesos, según la carga): verification/layout_checks.py da Bordes, Encimados, Instagram y Cara en verde (antes, 75 avisos de Instagram). styles/kinetic: pin pega la tinta a los bordes pedidos (±1 px), keep_inside corre lo mínimo y avisa lo que no entra, el cronómetro en pixel art queda adentro y el robotito que corre solo se corre a lo alto; todos los textos y gráficos del plan de ejemplo quedan adentro. Lo que se movió está en la hoja de cuadros de antes y después.",
       "next_step": "Que Guido mire la hoja: con la barra de arriba de 270 px, «POTENCIAR» y «NO IMPORTA», que van detrás de la cabeza, quedan más tapados que en la v7. Opciones: ponerlos adelante, achicarlos, o medir la barra real en su iPhone (V4) por si es más baja.",
@@ -931,7 +938,7 @@
         "styles/kinetic/tests/test_kinetic_style.py"
       ],
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "0128323",
       "verified_by": "En la v7 con zona segura, el motor sube «NO IMPORTA» 80 px (dentro de la barra de arriba, marcado margin_tradeoff) y «importa» pasa de no leerse nunca (0 de 51 cuadros medidos) a leerse el 53 % del tiempo en el reel (99 cuadros; en el primer ángulo todavía la tapa a ratos); «POTENCIAR» ya se leía y queda igual. Curva medida para «importa»: subiéndolo 50 px se lee el 24 % del tiempo, 110 px el 55 %, 140 px el 94 %. El reel entero pasa por verify_reel.py con Legible, Instagram, Bordes, Encimados, Cara y Huecos en verde. styles/kinetic 63/63 y verification 44/44, con un caso como la captura de Guido («importa» entre 30 y 71 %: aviso «Legible»)."
     },
     {
@@ -943,7 +950,7 @@
       "source": "Pedido de Guido (26/11/2026): «conservar solo los de pixel art» y pasar antes a pixel art los disfraces de San Valentín, Pascua y Navidad del robotito",
       "evidence": "Inventario de assets/ (75 PNG con los disfraces nuevos). Borrados, 9 PNG que no eran pixel art y no usaba el motor (solo el exportador): assets/robot/drawn/ (robot_classic, robot_classic_wave, robot_christmas, robot_valentines, robot_easter y robot_teacher; antes Assets/robotito/dibujado/), assets/hands/hand.png (antes Assets/manitos/manito.png), assets/hands/hand_pointing_at_you.png (antes Assets/manitos/manito_te_senala.png) y assets/objects/stopwatch.png (antes Assets/objetos/cronometro.png); esos cuatro pares salieron de renamed_paths. Con ellos se borró el código que solo los dibujaba: el robotito dibujado de styles/kinetic/robot.py (render_robot, ROBOT_STYLES, disfraces, right_hand_position y squash; queda RobotPose, que usan el robotito pixel y sus animaciones) y la manito y el cronómetro dibujados de styles/kinetic/ui_elements.py (_GlovePainter, make_hand_pointer, make_hand_pointing_at_viewer, make_stopwatch y draw_stopwatch_hand). Antes, los disfraces de fechas pasaron al robotito pixel (navidad: gorro de Papá Noel y bufanda; san_valentin: ojos de corazón y corazoncitos; pascuas: orejas de conejo y huevo), siempre sobre el traje; «clasico» (remera roja con la G) no tiene equivalente porque el traje lo reemplazó. Conservados: todo el pixel art (robotito en 5 vestuarios y 5 poses, en 10x y 1x; las 3 versiones de other_versions/; manito pixel; level up, +XP, estrellita, barra de XP y cronómetro pixel) y, sin ser pixel art, lo que imita una interfaz real y usa el motor: botón «Seguir»/«Siguiendo» (FollowTap), los 4 documentos y la flechita del mouse (FolderScene, en EXEN6302 v7), más la foto de perfil real de assets/guido/instagram/. Quedan 66 PNG.",
       "date": "2026-11-26",
-      "commit": null,
+      "commit": "0128323",
       "verified_by": "assets/tests/test_export_assets.py 7/7: el exportador escribe exactamente los PNG versionados, byte a byte (los 45 de antes de los disfraces no cambiaron; después de borrar, 66 = 75 − 9), y cada disfraz de fecha se reconoce en las 5 poses. styles/kinetic 37/37 (sin la prueba del robotito dibujado; la de los cuatro dedos sigue con la manito pixel). Búsqueda en styles/kinetic, assets/, audit/ y el plan de EXEN6302: nadie más importaba render_robot, ROBOT_STYLES, make_hand_pointer, make_hand_pointing_at_viewer, make_stopwatch ni draw_stopwatch_hand. Hoja con los 5 vestuarios en las 5 poses mirada en 6x y 1x.",
       "files": [
         "styles/kinetic/pixel_robot.py",
@@ -952,6 +959,23 @@
         "assets/export_assets.py",
         "assets/tests/test_export_assets.py",
         "assets/README.md"
+      ]
+    },
+    {
+      "id": "V5",
+      "title": "Zona de precaución arriba: texto que se distingue de la interfaz puede usarla",
+      "area": "visual_review",
+      "impact": "medium",
+      "status": "done",
+      "source": "Idea de Guido (26/11/2026)",
+      "evidence": "Desde el segundo reel, «Reels Amigos» desaparece: la mitad de abajo de la barra de arriba (y = 108 a 215) queda tapada solo en el primero. Guido: «encaja cualquier palabra o cualquier frase […] siempre y cuando se distinga del fondo […] El problema es cuando es chiquitito y se puede llegar a confundir con los botones». La interfaz es texto blanco de ~40 px.",
+      "date": "2026-11-26",
+      "commit": "0128323",
+      "verified_by": "El layout guarda por palabra si es de color (accent) y su grosor (weight). El verificador da «info» si lo que cae en la zona se distingue (blanco pesado o bold de al menos 80 px de tinta, o de color de al menos 60 px) y aviso si no; la hoja de cuadros la pinta en amarillo. En la v10, el «NO» de «NO IMPORTA» (rojo, pesado) queda en la zona y «importa» se lee en el 100 % de los cuadros (53 % en la v9).",
+      "files": [
+        "verification/instagram_zones.py",
+        "verification/layout_checks.py",
+        "styles/kinetic/legibility.py"
       ]
     }
   ],
