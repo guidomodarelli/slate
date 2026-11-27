@@ -16,6 +16,9 @@ CACHE_FOLDER_VARIABLE = "KINETIC_CACHE_DIR"
 CACHE_FOLDER_NAME = "slate_kinetic_cache"
 ENGINE_FOLDER = os.path.dirname(os.path.abspath(__file__))
 TEMPORARY_SUFFIX = ".tmp"
+# Lo que puede dar leer una entrada a medio escribir o rota: un .npy vacío da EOFError, uno cortado ValueError, un PNG
+# cortado OSError (o SyntaxError en algunos formatos de PIL).
+BROKEN_ENTRY_ERRORS = (OSError, ValueError, EOFError, SyntaxError)
 _warned_about_folder = False
 
 
@@ -50,14 +53,28 @@ def _warn_once(error):
 
 
 def _store(path, write):
-    """Escribe a un temporal y lo renombra: una corrida cortada a la mitad nunca deja una entrada rota."""
+    """Escribe a un temporal propio de este escritor (en la misma carpeta) y lo renombra: una corrida cortada a la mitad,
+    o dos procesos llenando la misma clave a la vez, nunca dejan una entrada rota."""
+    temporary = None
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        temporary = path + TEMPORARY_SUFFIX
+        folder = os.path.dirname(path)
+        os.makedirs(folder, exist_ok=True)
+        handle, temporary = tempfile.mkstemp(dir=folder, prefix=os.path.basename(path) + ".", suffix=TEMPORARY_SUFFIX)
+        os.close(handle)
         write(temporary)
         os.replace(temporary, path)
+        temporary = None
     except OSError as error:
-        _warn_once(error)
+        # En Windows, si otro proceso publicó la misma clave en el mismo momento, el renombre falla: su entrada vale
+        # igual (es la misma cuenta), así que no hay nada que avisar.
+        if not os.path.exists(path):
+            _warn_once(error)
+    finally:
+        if temporary is not None and os.path.exists(temporary):
+            try:
+                os.remove(temporary)
+            except OSError:
+                pass
 
 
 def cached_array(kind, key, compute):
@@ -66,8 +83,8 @@ def cached_array(kind, key, compute):
     if os.path.exists(path):
         try:
             return np.load(path)
-        except (OSError, ValueError) as error:
-            _warn_once(error)
+        except BROKEN_ENTRY_ERRORS:
+            pass   # entrada rota (por ejemplo, de una versión anterior que se cortó al escribir): se recalcula
     array = compute()
 
     def write(temporary):
@@ -84,8 +101,8 @@ def cached_image(kind, key, compute):
         try:
             with Image.open(path) as stored:
                 return stored.copy()
-        except OSError as error:
-            _warn_once(error)
+        except BROKEN_ENTRY_ERRORS:
+            pass   # entrada rota: se recalcula
     image = compute()
     _store(path, lambda temporary: image.save(temporary, format="PNG"))
     return image

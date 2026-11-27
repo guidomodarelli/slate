@@ -628,6 +628,43 @@ def test_disk_cache_computes_once_and_recomputes_when_the_input_file_changes():
         assert np.array_equal(np.asarray(stored), np.asarray(loaded)), "la imagen vuelve sin pérdida"
 
 
+PNG_SIGNATURE_ONLY = bytes([0x89]) + b"PNG"   # el principio de un PNG cortado ahí
+
+
+def test_disk_cache_survives_broken_entries_and_two_writers_of_the_same_key():
+    """Dos procesos que llenan la misma clave no comparten el temporal, y una entrada rota (un .npy vacío da EOFError)
+    se recalcula en vez de cortar el render."""
+    import threading
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        os.makedirs(disk_cache.cache_folder(), exist_ok=True)
+        broken_array = os.path.join(disk_cache.cache_folder(), "prueba_rota.npy")
+        open(broken_array, "wb").close()
+        recomputed = disk_cache.cached_array("prueba", "rota", lambda: np.arange(4))
+        assert np.array_equal(recomputed, np.arange(4)) and np.array_equal(np.load(broken_array), np.arange(4))
+        broken_image = os.path.join(disk_cache.cache_folder(), "prueba_rota.png")
+        with open(broken_image, "wb") as half:
+            half.write(PNG_SIGNATURE_ONLY)
+        image = disk_cache.cached_image("prueba", "rota", lambda: Image.new("RGB", (3, 2), (1, 2, 3)))
+        assert image.size == (3, 2) and Image.open(broken_image).size == (3, 2)
+        both_inside = threading.Barrier(2)
+        temporaries = []
+
+        def write(temporary):
+            temporaries.append(temporary)
+            both_inside.wait(timeout=10)   # los dos escritores están escribiendo a la vez
+            with open(temporary, "wb") as target:
+                np.save(target, np.ones(1000))
+        target = os.path.join(disk_cache.cache_folder(), "prueba_dos.npy")
+        writers = [threading.Thread(target=disk_cache._store, args=(target, write)) for _ in range(2)]
+        for writer in writers:
+            writer.start()
+        for writer in writers:
+            writer.join()
+        assert len(set(temporaries)) == 2, temporaries
+        assert np.array_equal(np.load(target), np.ones(1000))
+        assert not [name for name in os.listdir(disk_cache.cache_folder()) if name.endswith(disk_cache.TEMPORARY_SUFFIX)]
+
+
 def test_stills_match_the_frames_of_the_full_render():
     """Los cuadros sueltos se buscan directo en el video: tienen que ser los del render (salvo el tramado de la
     viñeta, que ffmpeg sortea cuadro a cuadro y mueve como mucho 1 nivel de 255)."""
