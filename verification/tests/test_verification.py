@@ -9,12 +9,13 @@ import subprocess
 import sys
 import tempfile
 import traceback
+from dataclasses import replace
 
 import numpy as np
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from voice_analysis import analyze, mean_db, room_margin_db  # noqa: E402
+from voice_analysis import VoiceAnalysis, analyze, mean_db, room_margin_db  # noqa: E402
 from PIL import Image  # noqa: E402
 
 from checks import (ERROR, INFO, OK, WARNING, Word, check_format, check_loudness, check_room_tone,  # noqa: E402
@@ -184,6 +185,27 @@ def test_an_inhale_glued_to_the_next_word_is_told_apart_from_an_s_by_its_timbre(
     jota = _audio(4.0, [(1.24, 1.30, "inhale", INHALE_GAIN), (1.30, 1.8, "voice", QUIET_WORD_GAIN)])
     problems = find_cut_problems(jota, word, [[1.24, 3.5]])
     assert len(problems) == 1 and "Justo" in problems[0], problems
+
+
+def test_an_inhale_that_runs_into_an_s_does_not_excuse_a_cut_inside_the_s():
+    # Hallazgo de Codex en el PR 15: sin silencio entre la inhalación y la «s», las dos quedan en un mismo tramo de
+    # agudos y el promedio suena a inhalación; un corte adentro de la «s» igual se la come.
+    # Por ventana de 10 ms, con los niveles de su ejemplo (agudos / banda de 1–2,5 kHz): inhalación 30/36 dB durante
+    # 0,3 s, «s» 32/14 dB durante 0,06 s y la vocal. Se arma el análisis a mano: con ruido sintético, los bordes
+    # abruptos entre la inhalación y la «s» suenan como un golpe en la banda de la voz y parten el tramo en dos.
+    silence, inhale, s, vowel = 100, 30, 6, 44
+    def series(*levels):
+        return np.array([level for count, level in zip((silence, inhale, s, vowel, silence), levels)
+                         for _ in range(count)], dtype=np.float32)
+    analysis = VoiceAnalysis(energy=series(0, 20, 22, 30, 0), voice_band=series(0, 4, 3, 25, 0),
+                             sibilant_band=series(0, 30, 32, 10, 0), floor_db=0.0, room_voice_db=0.0,
+                             room_sibilant_db=0.0, breath_band=series(0, 36, 14, 20, 0))
+    word = [Word("Sol", 1.30, 1.80)]
+    problems = find_cut_problems(analysis, word, [[1.32, 3.5]])
+    assert len(problems) == 1 and "Sol" in problems[0], problems
+    # La inhalación sola, pegada a la vocal, sí pasa: es la de la prueba anterior, con estos niveles.
+    analysis = replace(analysis, sibilant_band=series(0, 30, 30, 10, 0), breath_band=series(0, 36, 36, 20, 0))
+    assert find_cut_problems(analysis, word, [[1.32, 3.5]]) == []
 
 
 def test_an_inhale_glued_right_after_the_word_is_not_taken_for_its_ending():

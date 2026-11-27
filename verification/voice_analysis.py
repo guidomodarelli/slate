@@ -193,8 +193,10 @@ def is_breath_by_timbre(analysis, start_seconds, end_seconds):
     is_breath pide un silencio entre la respiración y la voz porque por el nivel no se distingue de una «s» larga; por
     el timbre sí (_sounds_like_breath). Cuenta si cada tramo de solo agudos que toca [start, end) suena como una
     inhalación y dura al menos BREATH_MIN_TIMBRE_SECONDS: una «j» o una «h» aspirada también tienen la energía abajo,
-    pero duran menos. Lo usa el verificador en el borde de un corte; el corte, para bajar las respiraciones, sigue con
-    is_breath (una inhalación pegada a la voz se deja como está)."""
+    pero duran menos. Además tiene que sonar como una inhalación la parte del tramo que cae en [start, end): si la
+    inhalación pasa sin silencio a una «s», las dos quedan en el mismo tramo y el promedio dice «inhalación», pero un
+    corte adentro de la «s» se la come. Lo usa el verificador en el borde de un corte; el corte, para bajar las
+    respiraciones, sigue con is_breath (una inhalación pegada a la voz se deja como está)."""
     if analysis.breath_band is None:
         return False
     margin = _window_index(BREATH_SEARCH_SECONDS)
@@ -206,8 +208,10 @@ def is_breath_by_timbre(analysis, start_seconds, end_seconds):
     touching = [(begin + run_first, begin + run_end) for run_first, run_end in _runs(fricative)
                 if begin + run_first < last and begin + run_end > first]
     min_windows = _window_index(BREATH_MIN_TIMBRE_SECONDS)
-    return bool(touching) and all(run_end - run_first >= min_windows and _sounds_like_breath(analysis, run_first, run_end)
-                                  for run_first, run_end in touching)
+    return bool(touching) and all(
+        run_end - run_first >= min_windows and _sounds_like_breath(analysis, run_first, run_end)
+        and _sounds_like_breath(analysis, max(run_first, first), min(run_end, last))
+        for run_first, run_end in touching)
 
 
 def room_margin_db(analysis):
