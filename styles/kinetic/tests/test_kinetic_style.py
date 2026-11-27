@@ -965,6 +965,38 @@ def test_the_layout_registers_the_text_inside_cards_and_their_labels_where_they_
             assert all(abs(a - b) <= CARD_LAYOUT_TOLERANCE_PX for a, b in zip(drawn, box)), (label, drawn, box)
 
 
+COPIED_PLAN_SCRIPT = """
+import runpy, sys
+module = runpy.run_path(sys.argv[1], run_name="plan_copiado")
+print(module["ENGINE"])
+print(len(module["PLAN"].text_blocks))
+"""
+
+
+def test_the_example_plan_still_works_when_copied_into_a_project_folder():
+    """Sus instrucciones dicen copiarlo a «3 Editados/<proyecto>/reel_plan.py»: desde ahí tiene que encontrar el motor
+    de esa misma carpeta de trabajo (antes buscaba styles/kinetic dos carpetas arriba y fallaba al importar)."""
+    import shutil
+    repo = os.path.abspath(os.path.join(ENGINE_FOLDER, "..", ".."))
+    with tempfile.TemporaryDirectory() as folder:
+        work = os.path.join(folder, "Editar con IA")
+        shutil.copytree(ENGINE_FOLDER, os.path.join(work, "styles", "kinetic"), ignore=shutil.ignore_patterns("__pycache__"))
+        for needed in ("assets", "verification"):
+            if os.path.isdir(os.path.join(repo, needed)):
+                shutil.copytree(os.path.join(repo, needed), os.path.join(work, needed),
+                                ignore=shutil.ignore_patterns("__pycache__", "tests"))
+        project = os.path.join(work, "3 Editados", "PROYECTO")
+        os.makedirs(project)
+        copied = os.path.join(project, "reel_plan.py")
+        shutil.copy(EXAMPLE_PLAN, copied)
+        environment = {**os.environ, "PYTHONIOENCODING": "utf-8", "KINETIC_CACHE_DIR": os.path.join(folder, "cache")}
+        result = subprocess.run([sys.executable, "-c", COPIED_PLAN_SCRIPT, copied], capture_output=True, text=True,
+                                encoding="utf-8", env=environment, cwd=project)
+        engine_used = result.stdout.splitlines()[-2] if result.returncode == 0 else ""
+        assert result.returncode == 0, result.stderr[-ERROR_TAIL_CHARACTERS:]
+        assert os.path.samefile(engine_used, os.path.join(work, "styles", "kinetic")), engine_used
+
+
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():
     import render
     with tempfile.TemporaryDirectory() as folder:
