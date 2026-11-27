@@ -1,4 +1,5 @@
 """Tipografía: carga de fuentes, medidas con tracking y sprites de palabras con sombra y brillo."""
+import itertools
 import math
 from dataclasses import dataclass
 from functools import lru_cache
@@ -10,6 +11,7 @@ from constants import (FONT_EMOJI, FONT_GROTESK, FONT_HEAVY, FONT_SERIF, FONT_UI
                        SERIF_TRACKING_EM, SPRITE_PADDING_EM, TEXT_GLOW_CORE_OPACITY, TEXT_GLOW_CORE_RADIUS_EM,
                        TEXT_GLOW_OPACITY, TEXT_GLOW_RADIUS_EM, TEXT_SHADOW_OPACITY, TEXT_SHADOW_RADIUS_EM, UI_TRACKING_EM,
                        YELLOW)
+from fonts import resolve as resolve_font
 
 
 @dataclass(frozen=True)
@@ -43,7 +45,9 @@ class TextSprite:
 
 
 @lru_cache(maxsize=None)
-def load_font(path, size):
+def load_font(font, size):
+    """La fuente de un papel (FONT_GROTESK…, que fonts.py busca en el sistema) o de un archivo, a ese tamaño."""
+    path = resolve_font(font)
     try:
         return ImageFont.truetype(path, size)
     except OSError as error:
@@ -138,6 +142,10 @@ def is_glowing(color):
 EMOJI_CODEPOINT_RANGES = ((0x1F000, 0x1FAFF), (0x2600, 0x27BF), (0x2B00, 0x2BFF))
 EMOJI_JOINERS = ("️", "‍")
 EMOJI_SIZE_RATIO = 0.92
+# Las fuentes de emojis de mapa de bits (NotoColorEmoji.ttf en Linux, Apple Color Emoji en Mac) traen el dibujo en
+# tamaños fijos (Noto, 109 px; Apple, de 20 a 160) y FreeType no las abre en otro: «invalid pixel size» (Pillow #6166).
+# Se busca el tamaño que traen hasta este máximo.
+MAX_BITMAP_STRIKE_PX = 256
 
 
 def is_emoji(character):
@@ -157,9 +165,70 @@ def emoji_runs(text):
     return runs
 
 
+@dataclass(frozen=True)
+class ScaledBitmapFont:
+    """Una fuente de mapa de bits usada a un tamaño que no trae: se dibuja en el tamaño que tiene (font) y el glifo se
+    escala a size. Tiene lo que usan los textos con emojis: size, getlength y getmetrics."""
+    font: ImageFont.FreeTypeFont
+    size: int
+
+    @property
+    def scale(self):
+        return self.size / self.font.size
+
+    def getlength(self, text):
+        return self.font.getlength(text) * self.scale
+
+    def getmetrics(self):
+        ascent, descent = self.font.getmetrics()
+        return round(ascent * self.scale), round(descent * self.scale)
+
+
+def _bitmap_strike(path, size):
+    """El tamaño que trae una fuente de mapa de bits para dibujar a size: el más chico desde size (achicar el glifo se
+    ve mejor que agrandarlo) o, si no hay, el más grande por debajo. None si no abre en ninguno."""
+    for candidate in itertools.chain(range(size + 1, MAX_BITMAP_STRIKE_PX + 1), range(size - 1, 0, -1)):
+        try:
+            ImageFont.truetype(path, candidate)
+        except OSError:
+            continue
+        return candidate
+    return None
+
+
+@lru_cache(maxsize=None)
+def load_emoji_font(size):
+    """La fuente de emojis a ese tamaño. Si es de mapa de bits y no trae ese tamaño (NotoColorEmoji, Apple Color
+    Emoji), la del tamaño que trae, escalada (ScaledBitmapFont)."""
+    path = resolve_font(FONT_EMOJI)
+    try:
+        return ImageFont.truetype(path, size)
+    except OSError as error:
+        strike = _bitmap_strike(path, size)
+        if strike is None:
+            raise RuntimeError(f"typography.load_emoji_font: no se pudo abrir la fuente de emojis «{path}» a {size}px "
+                               f"ni en otro tamaño hasta {MAX_BITMAP_STRIKE_PX}px") from error
+        return ScaledBitmapFont(ImageFont.truetype(path, strike), size)
+
+
 def emoji_font_for(font):
     """Fuente de emojis del tamaño que acompaña a font."""
-    return load_font(FONT_EMOJI, max(8, round(font.size * EMOJI_SIZE_RATIO)))
+    return load_emoji_font(max(8, round(font.size * EMOJI_SIZE_RATIO)))
+
+
+def _draw_run(image, x, baseline, run, font, fill, embedded_color):
+    """Escribe un tramo apoyado en la línea de base. Con una fuente de mapa de bits escalada, lo dibuja en su tamaño y
+    pega el glifo escalado."""
+    if not isinstance(font, ScaledBitmapFont):
+        ImageDraw.Draw(image).text((x, baseline), run, font=font, fill=fill, anchor="ls", embedded_color=embedded_color)
+        return
+    ascent, descent = font.font.getmetrics()
+    width = max(1, math.ceil(font.font.getlength(run)))
+    sprite = Image.new("RGBA", (width, ascent + descent), (0, 0, 0, 0))
+    ImageDraw.Draw(sprite).text((0, ascent), run, font=font.font, fill=fill, anchor="ls", embedded_color=embedded_color)
+    scaled = sprite.resize((max(1, round(sprite.width * font.scale)), max(1, round(sprite.height * font.scale))),
+                           Image.Resampling.LANCZOS)
+    image.paste(scaled, (round(x), round(baseline - ascent * font.scale)), scaled)
 
 
 def text_length_with_emoji(text, font):
@@ -172,13 +241,12 @@ def draw_text_with_emoji(image, position, text, font, fill):
 
     position es la esquina de arriba a la izquierda, como en ImageDraw.text. Devuelve la x donde terminó.
     """
-    draw = ImageDraw.Draw(image)
     emoji_font = emoji_font_for(font)
     x, top = position
     baseline = top + font.getmetrics()[0]
     for run, emoji in emoji_runs(text):
         run_font = emoji_font if emoji else font
-        draw.text((x, baseline), run, font=run_font, fill=fill, anchor="ls", embedded_color=emoji)
+        _draw_run(image, x, baseline, run, run_font, fill, emoji)
         x += run_font.getlength(run)
     return x
 

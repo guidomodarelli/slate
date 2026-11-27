@@ -1,9 +1,13 @@
 """Arma un reel con el estilo kinético a partir de un plan (escenas, textos, transiciones y sonidos)."""
 import json
+import multiprocessing
 import os
+import pickle
 import sys
 import time as clock
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -13,13 +17,22 @@ from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FIL
                        GRAIN_STRENGTH, LOUDNESS_FILTER, TRACKING_SIZE, VIDEO_CRF)
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from effects import defocus
+from layout_record import KIND_FACE, LayoutRecorder, element_identity
 from scenes import FrameContext
+from segmentation import wall_foreground_share
 from sound import build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER
 from tracking import track_eye_band
 from video_io import TRAILING_REPEAT_LIMIT, FrameReader, FrameWriter, VideoReadError, probe_duration, read_frame_at
 
 PROGRESS_EVERY_FRAMES = 50
+# Cada cuadro se dibuja aparte del anterior, así que el render reparte los cuadros entre varios procesos.
+# KINETIC_WORKERS=1 dibuja en un solo proceso (como antes); por defecto, hasta 6 dejando dos núcleos libres.
+RENDER_WORKERS_VARIABLE = "KINETIC_WORKERS"
+MAX_DEFAULT_RENDER_WORKERS = 6
+FREE_CORES = 2
+FRAMES_IN_FLIGHT_PER_WORKER = 2
+MAIN_MODULE_MARK = b"__main__"
 STILL_READ_WORKERS = max(2, min(8, os.cpu_count() or 2))
 # Los cuadros sueltos son para mirar: compresión baja, que escribe rápido y no pierde nada (PNG siempre es sin pérdida)
 STILL_PNG_COMPRESSION = 1
@@ -27,6 +40,11 @@ CUTS_MANIFEST_SUFFIX = ".cuts.json"
 # Nombre anterior de la lista de cortes (hasta el 26/11/2026): se sigue leyendo para no romper los proyectos viejos
 LEGACY_CUTS_MANIFEST_SUFFIX = ".cortes.json"
 CUTS_MANIFEST_PATH_KEYS = ("fuente", "transcripcion_fuente")
+FACE_ELEMENT_ID = "face"
+FACE_LABEL = "cara"
+BEHIND_ID_SUFFIX = "-behind"
+# Si más de esta parte de la pared parece persona, el texto «detrás de la cabeza» probablemente no se vea
+WALL_WARNING_SHARE = 0.25
 
 
 @dataclass
@@ -62,24 +80,44 @@ def _scene_at(scenes, time):
     return scenes[-1]
 
 
-def _compose(plan, context):
-    """Un cuadro completo: base de la escena, textos (los de atrás quedan detrás de la persona) y transiciones."""
+def _draw(block, index, canvas, time, layer, recorder, behind_person=False):
+    """Dibuja un bloque de texto o un gráfico; si se está registrando el layout, anota dónde quedó.
+
+    behind_person dice si lo que se dibuja queda de verdad detrás de la persona: la capa de atrás en una escena con
+    máscara. En una escena sin máscara (la ventana de presentación, por ejemplo) las palabras de atrás se dibujan
+    encima y cuentan como adelante, con otro id: así el chequeo de la cara las controla."""
+    if recorder is None:
+        block.draw(canvas, time, layer)
+        return
+    element_id, kind, label, scene = element_identity(block, index)
+    with recorder.element(element_id + (BEHIND_ID_SUFFIX if behind_person else ""), kind, label, canvas,
+                          behind_person=behind_person, scene=scene):
+        block.draw(canvas, time, layer)
+
+
+def _compose(plan, context, recorder=None):
+    """Un cuadro completo: base de la escena, textos (los de atrás quedan detrás de la persona) y transiciones.
+    Con recorder (un LayoutRecorder), anota dónde quedó cada texto, cada gráfico y la cara."""
     time = context.time
     scene = _scene_at(plan.scenes, time)
     canvas = scene.render(context).convert("RGBA")
-    visible = [block for block in plan.text_blocks if block.is_visible(time)]
-    behind = [block for block in visible if block.has_words_behind()]
+    visible = [(index, block) for index, block in enumerate(plan.text_blocks, 1) if block.is_visible(time)]
+    behind = [(index, block) for index, block in visible if block.has_words_behind()]
     mask = scene.subject_mask(context) if behind and scene.supports_subject_mask else None
     if behind and mask is not None:
         layered = canvas.copy()
-        for block in behind:
-            block.draw(layered, time, BEHIND_LAYER)
+        for index, block in behind:
+            _draw(block, index, layered, time, BEHIND_LAYER, recorder, behind_person=True)
         canvas = Image.composite(canvas, layered, mask)
     else:
-        for block in behind:
-            block.draw(canvas, time, BEHIND_LAYER)
-    for block in visible:
-        block.draw(canvas, time, FRONT_LAYER)
+        for index, block in behind:   # sin máscara, la capa de atrás queda encima de la persona
+            _draw(block, index, canvas, time, BEHIND_LAYER, recorder, behind_person=False)
+    for index, block in visible:
+        _draw(block, index, canvas, time, FRONT_LAYER, recorder)
+    if recorder is not None:
+        face = scene.face_box(context)
+        if face is not None:
+            recorder.add_box(FACE_ELEMENT_ID, KIND_FACE, FACE_LABEL, face)
     frame = np.asarray(canvas.convert("RGB"))
     for leak in plan.light_leaks:
         frame = leak.apply(frame, time)
@@ -101,9 +139,24 @@ def _eye_track(plan, frame_count):
                                                                  start_time, start_center, cut_times))
 
 
+def _warn_if_the_wall_breaks_the_mask(plan, frame_count):
+    """Si hay textos detrás de la persona y la pared del fondo tiene color, la máscara no los va a poder separar:
+    se avisa antes de dibujar (el reel se hace igual)."""
+    if not any(block.has_words_behind() for block in plan.text_blocks):
+        return
+    start_time, _ = plan.eye_tracking_start
+    frame_index = min(frame_count - 1, int(round(start_time * FRAMES_PER_SECOND)))
+    share = wall_foreground_share(_read_still(plan.video_path, frame_index, ANALYSIS_SIZE))
+    if share > WALL_WARNING_SHARE:
+        print(f"  · aviso: la pared del fondo tiene color o está oscura (el {share * 100:.0f} % de los costados parece "
+              "persona): el texto «detrás de la cabeza» puede no verse. Mirá los cuadros; si se pierde, ponelo adelante.",
+              flush=True)
+
+
 def _prepare(plan):
     duration = probe_duration(plan.video_path)
     frame_count = int(duration * FRAMES_PER_SECOND)
+    _warn_if_the_wall_breaks_the_mask(plan, frame_count)
     print("[1/3] Siguiendo tus ojos cuadro a cuadro…", flush=True)
     return frame_count, _eye_track(plan, frame_count)
 
@@ -145,26 +198,156 @@ def _copy_cuts_manifest(video_path, output_path):
         json.dump(manifest, manifest_file, ensure_ascii=False, indent=1)
 
 
+def render_workers():
+    """Cuántos procesos dibujan los cuadros: KINETIC_WORKERS, o hasta 6 dejando dos núcleos libres."""
+    configured = os.environ.get(RENDER_WORKERS_VARIABLE, "").strip()
+    if configured:
+        try:
+            return max(1, int(configured))
+        except ValueError:
+            print(f"  · aviso: {RENDER_WORKERS_VARIABLE}=«{configured}» no es un número; uso los procesos de siempre",
+                  flush=True)
+    return max(1, min(MAX_DEFAULT_RENDER_WORKERS, (os.cpu_count() or 1) - FREE_CORES))
+
+
+_worker_plan = None
+
+
+def _start_worker(plan_bytes):
+    global _worker_plan
+    _use_utf8_output()
+    _worker_plan = pickle.loads(plan_bytes)
+
+
+def _draw_in_worker(frame_index, display, analysis, eye_center):
+    """Un cuadro dibujado en un proceso aparte, con las cajas de su layout (que el proceso principal junta)."""
+    context = FrameContext(frame_index / FRAMES_PER_SECOND, Image.fromarray(display), analysis, eye_center)
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        recorder.begin_frame(frame_index)
+        frame = _compose(_worker_plan, context, recorder)
+        return frame, recorder.as_dict(frame_index + 1)["elements"]
+
+
+@contextmanager
+def _without_main_script():
+    """En Windows cada proceso nuevo vuelve a correr el script principal (el plan): armaría todo otra vez e imprimiría
+    sus avisos una vez por proceso. Mientras arrancan se le esconde la ruta del script; el plan les llega ya armado."""
+    main = sys.modules.get("__main__")
+    saved = main.__dict__.pop("__file__", None) if main is not None else None
+    try:
+        yield
+    finally:
+        if saved is not None:
+            main.__file__ = saved
+
+
+def _raw_frames(plan, frame_count, eye_track):
+    display_reader = FrameReader(plan.video_path, CANVAS_SIZE, FRAMES_PER_SECOND, COLOR_GRADE_FILTER)
+    analysis_reader = FrameReader(plan.video_path, ANALYSIS_SIZE, FRAMES_PER_SECOND)
+    try:
+        for frame_index in range(frame_count):
+            yield frame_index, display_reader.read(), analysis_reader.read(), tuple(eye_track[frame_index])
+    finally:
+        display_reader.close()
+        analysis_reader.close()
+
+
+def _plan_for_workers(plan, workers):
+    """El plan empaquetado para los otros procesos, o None si hay que dibujar en uno solo (un proceso pedido, o un
+    plan con piezas propias del script principal, que los otros procesos no conocen)."""
+    if workers <= 1:
+        return None
+    try:
+        plan_bytes = pickle.dumps(plan, protocol=pickle.HIGHEST_PROTOCOL)
+    except (pickle.PicklingError, TypeError, AttributeError) as error:
+        print(f"  · aviso: el plan no se puede repartir entre procesos ({error}); dibujo en uno solo", flush=True)
+        return None
+    if MAIN_MODULE_MARK in plan_bytes:
+        print("  · aviso: el plan usa clases o funciones definidas en el mismo plan; dibujo en un solo proceso", flush=True)
+        return None
+    return plan_bytes
+
+
+def _progress(frame_index, frame_count, started):
+    if frame_index % PROGRESS_EVERY_FRAMES == 0:
+        print(f"      {frame_index:4d}/{frame_count} cuadros · {clock.time() - started:5.0f} s", flush=True)
+
+
+def _draw_sequentially(plan, frame_count, eye_track, writer, recorder, started):
+    for frame_index, context in _frames(plan, frame_count, eye_track):
+        recorder.begin_frame(frame_index)
+        writer.write(_compose(plan, context, recorder))
+        _progress(frame_index, frame_count, started)
+
+
+def _draw_in_parallel(plan_bytes, workers, plan, frame_count, eye_track, writer, recorder, started):
+    """Reparte los cuadros entre procesos y los escribe en orden. Nunca hay más de unos pocos cuadros en vuelo: el
+    video no se carga entero en memoria."""
+    with _without_main_script():
+        pool = multiprocessing.get_context("spawn").Pool(workers, initializer=_start_worker, initargs=(plan_bytes,))
+    try:
+        pending = deque()
+        for frame_index, display, analysis, eye_center in _raw_frames(plan, frame_count, eye_track):
+            pending.append((frame_index, pool.apply_async(_draw_in_worker, (frame_index, display, analysis, eye_center))))
+            while len(pending) >= workers * FRAMES_IN_FLIGHT_PER_WORKER:
+                _write_next(pending, writer, recorder, frame_count, started)
+        while pending:
+            _write_next(pending, writer, recorder, frame_count, started)
+        pool.close()
+    finally:
+        pool.terminate()
+        pool.join()
+
+
+def _write_next(pending, writer, recorder, frame_count, started):
+    frame_index, result = pending.popleft()
+    frame, elements = result.get()
+    writer.write(frame)
+    recorder.merge(elements)
+    _progress(frame_index, frame_count, started)
+
+
+def _prime_scenes(plan, frame_count, eye_track):
+    """Lo que una escena guarda de un cuadro fijo se arma antes de dibujar, igual en un proceso o en varios."""
+    def frame_at(time):
+        return min(frame_count - 1, int(round(time * FRAMES_PER_SECOND)))
+
+    def read_display(time):
+        return Image.fromarray(_read_still(plan.video_path, frame_at(time), CANVAS_SIZE, COLOR_GRADE_FILTER))
+
+    def eye_center_at(time):
+        return tuple(eye_track[frame_at(time)])
+    for scene in plan.scenes:
+        if hasattr(scene, "prime"):
+            scene.prime(read_display, eye_center_at)
+
+
 def render(plan):
     _use_utf8_output()
     started = clock.time()
     frame_count, eye_track = _prepare(plan)
+    _prime_scenes(plan, frame_count, eye_track)
     print("[2/3] Mezclando tu voz con los efectos de sonido…", flush=True)
     audio_path = os.path.splitext(plan.output_path)[0] + ".mezcla.wav"
     build_soundtrack(plan.video_path, plan.sound_events, audio_path)
-    print(f"[3/3] Dibujando {frame_count} cuadros…", flush=True)
+    workers = render_workers()
+    plan_bytes = _plan_for_workers(plan, workers)
+    in_parallel = f" en {workers} procesos" if plan_bytes else ""
+    print(f"[3/3] Dibujando {frame_count} cuadros{in_parallel}…", flush=True)
     writer = FrameWriter(plan.output_path, CANVAS_SIZE, FRAMES_PER_SECOND, audio_path, VIDEO_CRF, GRAIN_STRENGTH,
                          LOUDNESS_FILTER)
-    try:
-        for frame_index, context in _frames(plan, frame_count, eye_track):
-            writer.write(_compose(plan, context))
-            if frame_index % PROGRESS_EVERY_FRAMES == 0:
-                elapsed = clock.time() - started
-                print(f"      {frame_index:4d}/{frame_count} cuadros · {elapsed:5.0f} s", flush=True)
-    finally:
-        writer.close()
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        try:
+            if plan_bytes:
+                _draw_in_parallel(plan_bytes, workers, plan, frame_count, eye_track, writer, recorder, started)
+            else:
+                _draw_sequentially(plan, frame_count, eye_track, writer, recorder, started)
+        finally:
+            writer.close()
+        layout_path = recorder.write(plan.output_path, frame_count)
     os.remove(audio_path)
     _copy_cuts_manifest(plan.video_path, plan.output_path)
+    print(f"  · dónde quedó cada texto y cada gráfico: {os.path.basename(layout_path)}", flush=True)
     print(f"✔ {plan.output_path} ({clock.time() - started:.0f} s)", flush=True)
 
 
@@ -189,6 +372,7 @@ def render_stills(plan, times, output_folder):
     _use_utf8_output()
     os.makedirs(output_folder, exist_ok=True)
     frame_count, eye_track = _prepare(plan)
+    _prime_scenes(plan, frame_count, eye_track)
     wanted = {min(frame_count - 1, int(round(time * FRAMES_PER_SECOND))): time for time in times}
     # Cada cuadro es un ffmpeg aparte: se piden todos a la vez (son procesos, no compiten por el GIL).
     with ThreadPoolExecutor(max_workers=STILL_READ_WORKERS) as pool:

@@ -1,5 +1,4 @@
 """Constantes del estilo kinético (inspirado en la referencia de zache.fs): lienzo, paleta, tipografías y tiempos."""
-import os
 
 CANVAS_WIDTH = 1080
 CANVAS_HEIGHT = 1920
@@ -50,17 +49,17 @@ ANALYSIS_TEXT_DIM = (64, 86, 110)
 ANALYSIS_TEXT_BRIGHT = (120, 200, 170)
 ANALYSIS_SCAN = (110, 230, 255)
 
-# Tipografías (Windows). Grotesca ~ Helvetica Bold, pesada ~ Helvetica Black, serif ~ Times.
-WINDOWS_FONTS = os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts")
-FONT_GROTESK = os.path.join(WINDOWS_FONTS, "arialbd.ttf")
-FONT_HEAVY = os.path.join(WINDOWS_FONTS, "ariblk.ttf")
-FONT_SERIF = os.path.join(WINDOWS_FONTS, "times.ttf")
-FONT_UI = os.path.join(WINDOWS_FONTS, "segoeui.ttf")
-FONT_UI_BOLD = os.path.join(WINDOWS_FONTS, "segoeuib.ttf")
-FONT_MONO = os.path.join(WINDOWS_FONTS, "consola.ttf")
-FONT_UI_SEMIBOLD = os.path.join(WINDOWS_FONTS, "seguisb.ttf")
-# Emojis a color de Windows (para textos reales que los usan, como la bio de Instagram).
-FONT_EMOJI = os.path.join(WINDOWS_FONTS, "seguiemj.ttf")
+# Tipografías: el papel de cada una; fonts.py busca el archivo en Windows, Mac o Linux (arialbd.ttf, «Arial Bold.ttf»…).
+# Grotesca ~ Helvetica Bold, pesada ~ Helvetica Black, serif ~ Times.
+FONT_GROTESK = "grotesk"
+FONT_HEAVY = "heavy"
+FONT_SERIF = "serif"
+FONT_UI = "ui"
+FONT_UI_BOLD = "ui_bold"
+FONT_MONO = "mono"
+FONT_UI_SEMIBOLD = "ui_semibold"
+# Emojis a color (para textos reales que los usan, como la bio de Instagram).
+FONT_EMOJI = "emoji"
 
 GROTESK_TRACKING_EM = -0.06
 HEAVY_TRACKING_EM = -0.035

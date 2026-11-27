@@ -4,6 +4,7 @@ Correr con el Python del kit (no necesita pytest):  python styles/kinetic/tests/
 Si pytest está instalado, también las encuentra:     python -m pytest styles/kinetic/tests
 """
 import contextlib
+import io
 import json
 import os
 import subprocess
@@ -21,7 +22,7 @@ from constants import (BLOCK_EXIT_SECONDS, CANVAS_SIZE, FACE_SOURCE_POINT, FOLLO
                        FRAMES_PER_SECOND, INK, SOCIAL_DARK_BACKGROUND, WHITE, WORD_SPACE_EM, YELLOW)
 from effects import LightLeak, Pixelate, zoom_blur  # noqa: E402
 from framing import (Framing, FramingTimeline, apply_framing, apply_framing_to_size, coverage_zoom,  # noqa: E402
-                     crop_center, map_point)
+                     crop_center, face_framing, map_point)
 from graphics import make_card  # noqa: E402
 from motion import gaussian_blur_rgba  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
@@ -29,16 +30,18 @@ from pixel_assets import make_pixel_hand, make_pixel_text  # noqa: E402
 from pixel_robot import PIXEL_LOOKS, pixel_size_for, render_pixel_robot  # noqa: E402
 from robot import ROBOT_STYLES, RobotPose, render_robot  # noqa: E402
 from scenes import ANALYSIS_HIGHLIGHT_WORDS, AnalysisColumn, FrameContext  # noqa: E402
-from segmentation import person_mask  # noqa: E402
+from segmentation import person_mask, wall_foreground_share  # noqa: E402
 from sound import SoundEvent, chime, click, impact, pop, tick, whoosh  # noqa: E402
 from text_layers import (BEHIND_LAYER, FRONT_LAYER, TitleLine, WordBlock, WordSpec, build_karaoke,  # noqa: E402
                          build_stack, build_title)
+from transcript import CutList, Transcript, TranscriptError  # noqa: E402
 from typography import (GROTESK_ON_LIGHT, draw_text_with_emoji, load_font, render_sprite,  # noqa: E402
                         text_length_with_emoji, wrap_text_with_emoji)
 from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, ProfileFlowTimes,  # noqa: E402
                          format_count, load_instagram_profile, make_document, make_follow_button, make_hand_pointer)
 from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError, read_frame_at  # noqa: E402
 import disk_cache  # noqa: E402
+import fonts  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -328,6 +331,18 @@ def test_dark_profile_shows_the_real_photo_and_only_the_real_posts():
     assert profile.getpixel((int(right + (right - left) / 2), int((top + bottom) / 2))) == SOCIAL_DARK_BACKGROUND
 
 
+def test_a_profile_without_photo_uses_the_primed_frame_whatever_frame_is_drawn_first():
+    """Sin «foto» en el perfil, el avatar sale de un cuadro del video: tiene que ser el que se preparó antes de
+    repartir el plan, no el primero que le toque dibujar a cada proceso."""
+    primed_color, later_color = (30, 160, 200), (220, 120, 20)
+    screen, _, reel_frame = _profile_flow("oscuro")
+    primed = FrameContext(0.6, Image.new("RGB", CANVAS_SIZE, primed_color), None, (540, 640))
+    later = FrameContext(1.0, Image.new("RGB", CANVAS_SIZE, later_color), None, (540, 640))
+    screen.prime(reel_frame, primed)
+    profile = screen.render(later, 1.0, reel_frame)
+    assert _pixels_near(profile, primed_color) > 1000 and _pixels_near(profile, later_color) == 0
+
+
 def test_instagram_profile_loads_from_json_with_spanish_keys():
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "profile.json")
@@ -354,6 +369,48 @@ def test_bio_emojis_are_drawn_in_color_next_to_the_text():
     colorful = (np.abs(pixels[..., 0] - pixels[..., 1]) > 40) | (np.abs(pixels[..., 1] - pixels[..., 2]) > 40)
     assert colorful.sum() > 30
     assert abs(end - (10 + text_length_with_emoji("🚀 hola", font))) < 1
+
+
+# Una fuente de mapa de bits que hay en Windows: 8514fix.fon solo existe a 16 px (como NotoColorEmoji, que solo
+# existe a 109). Con el nombre de la de Linux, hace de fuente de emojis de mapa de bits en esta compu.
+BITMAP_STAND_IN_FONT = os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", "8514fix.fon")
+
+
+def test_a_bitmap_emoji_font_is_drawn_at_a_size_it_has_and_scaled():
+    """Codex (PR #9): en Linux, si el respaldo de emojis es NotoColorEmoji.ttf (mapa de bits, solo en tamaños fijos:
+    Pillow #6166), la bio de 21 px pide un emoji de 19 px y armar el ProfileFlowScreen tiraba RuntimeError. En Mac pasa
+    lo mismo con Apple Color Emoji. Acá no están: la prueba usa una fuente de mapa de bits de Windows con el nombre de
+    la de Linux (no se probó con las fuentes de verdad)."""
+    from PIL import ImageFont
+    import typography
+    assert os.path.exists(BITMAP_STAND_IN_FONT), f"falta la fuente de mapa de bits de prueba «{BITMAP_STAND_IN_FONT}»"
+    assert _raises(OSError, ImageFont.truetype, BITMAP_STAND_IN_FONT, 19), "a 19 px no abre, como NotoColorEmoji"
+    previous = os.environ.get(fonts.FONTS_FOLDER_VARIABLE)
+    with tempfile.TemporaryDirectory() as folder:
+        with open(BITMAP_STAND_IN_FONT, "rb") as source, open(os.path.join(folder, "NotoColorEmoji.ttf"), "wb") as copy:
+            copy.write(source.read())
+        os.environ[fonts.FONTS_FOLDER_VARIABLE] = folder
+        fonts.resolve.cache_clear()
+        typography.load_emoji_font.cache_clear()
+        try:
+            bio_font = load_font(FONT_UI, 21)
+            emoji_font = typography.emoji_font_for(bio_font)
+            image = Image.new("RGB", (300, 60), (0, 0, 0))
+            end = draw_text_with_emoji(image, (10, 10), "🚀 hola", bio_font, WHITE)
+            screen, context, reel_frame = _profile_flow("oscuro")
+            profile = screen.render(context, 1.0, reel_frame)
+        finally:
+            if previous is None:
+                os.environ.pop(fonts.FONTS_FOLDER_VARIABLE, None)
+            else:
+                os.environ[fonts.FONTS_FOLDER_VARIABLE] = previous
+            fonts.resolve.cache_clear()
+            typography.load_emoji_font.cache_clear()
+    assert isinstance(emoji_font, typography.ScaledBitmapFont) and (emoji_font.size, emoji_font.font.size) == (19, 16)
+    assert abs(emoji_font.getlength("🚀") - emoji_font.font.getlength("🚀") * 19 / 16) < 1e-6
+    assert abs(end - (10 + emoji_font.getlength("🚀") + bio_font.getlength(" hola"))) < 1
+    drawn = np.asarray(image.crop((10, 0, 10 + round(emoji_font.getlength("🚀")), 60))).max()
+    assert drawn > 0 and profile is not None, "el emoji se dibujó (escalado) y el perfil se armó"
 
 
 def test_long_bio_lines_wrap_by_words_within_the_width():
@@ -685,6 +742,434 @@ def test_stills_match_the_frames_of_the_full_render():
         for index, path in zip(wanted, paths):
             delta = np.abs(np.asarray(Image.open(path).convert("RGB"), np.int16) - in_order[index].astype(np.int16))
             assert delta.max() <= 1 and delta.mean() < 0.5, (index, delta.max(), delta.mean())
+
+
+EXAMPLES_FOLDER = os.path.join(ENGINE_FOLDER, "examples")
+EXAMPLE_PLAN = os.path.join(EXAMPLES_FOLDER, "account_intro_plan.py")
+EXAMPLE_WORDS = os.path.join(EXAMPLES_FOLDER, "account_intro.words.json")
+SAMPLE_WORDS = [{"word": text, "start": start, "end": start + 0.3} for text, start in (
+    ("¿Te", 0.1), ("pasó", 0.5), ("que", 0.9), ("tu", 1.3), ("trabajo", 1.7), ("se", 2.1), ("trabó?", 2.5),
+    ("Hola,", 3.4), ("soy", 3.8), ("Guido.", 4.2), ("Tu", 4.9), ("trabajo", 5.3), ("importa.", 5.7))]
+
+
+def test_words_are_found_by_text_ignoring_case_accents_and_punctuation():
+    script = Transcript(SAMPLE_WORDS)
+    hello = script.phrase("hola soy guido")
+    assert [word.index for word in hello] == [7, 8, 9] and hello.start == 3.4
+    assert hello["Guido"].display_text({"guido": "Guido"}) == "Guido" and hello["soy"].display_text() == "soy"
+    assert script.phrase("¿te pasó")[0].display_text() == "¿te", "la puntuación del final se va, la pregunta queda"
+    assert script.phrase("se trabo").end == 2.8, "sin tildes ni signos también la encuentra"
+    assert [word.text for word in script.phrase("tu trabajo", after=hello)] == ["Tu", "trabajo"]
+    assert script.phrase("tu trabajo", occurrence=2)[0].index == 10
+    assert [word.index for word in script.phrase("¿Te pasó que tu trabajo se trabó?").span("tu trabajo")] == [3, 4]
+
+
+def test_a_missing_or_repeated_reference_fails_saying_what_there_is():
+    script = Transcript(SAMPLE_WORDS, "prueba.words.json")
+    try:
+        script.phrase("tu laburo")
+        raise AssertionError("una frase que no está tiene que fallar")
+    except TranscriptError as error:
+        assert "no aparece" in str(error) and "Lo más parecido: «tu trabajo» en 1.30 s" in str(error), error
+    try:
+        script.phrase("trabajo")
+        raise AssertionError("una frase repetida tiene que fallar")
+    except TranscriptError as error:
+        assert "aparece 2 veces" in str(error) and "1.70 s" in str(error) and "5.30 s" in str(error), error
+    question = script.phrase("¿te pasó que tu trabajo se trabó?")
+    assert _raises(TranscriptError, question.__getitem__, "guido"), "una palabra que no está en la frase"
+    assert _raises(TranscriptError, Transcript(SAMPLE_WORDS + SAMPLE_WORDS[:1]).phrase("hola soy guido").__getitem__, ("soy", 2))
+
+
+def test_a_new_filler_word_does_not_move_the_words_the_plan_picked():
+    """Con números, un «eh» nuevo al principio corría todas las palabras sin error. Por texto, cada referencia sigue
+    en su palabra, y si el «eh» cae adentro de una frase del plan, la frase deja de aparecer y falla."""
+    with_filler = SAMPLE_WORDS[:2] + [{"word": "eh", "start": 0.75, "end": 0.85}] + SAMPLE_WORDS[2:]
+    before, after = Transcript(SAMPLE_WORDS), Transcript(with_filler)
+    by_number = [before.words[index].text for index in (4, 9)], [after.words[index].text for index in (4, 9)]
+    assert by_number[0] != by_number[1], "por número cambian de palabra sin avisar"
+    for text, pick in (("hola soy guido", "guido"), ("que tu trabajo se", "trabajo")):
+        assert before.phrase(text)[pick].start == after.phrase(text)[pick].start, text
+    assert _raises(TranscriptError, after.phrase, "¿te pasó que"), "el «eh» quedó adentro de la frase: tiene que fallar"
+
+
+def test_cut_times_come_from_the_cuts_list_and_need_a_cut_right_there():
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "x_cut.mp4")
+        with open(os.path.join(folder, "x_cut.cortes.json"), "w", encoding="utf-8") as legacy:
+            json.dump({"segmentos": [[0.0, 3.2], [4.0, 7.5]]}, legacy)
+        assert CutList.load_for(video).boundaries == [3.2], "lee la lista vieja si no hay otra"
+        with open(os.path.join(folder, "x_cut.cuts.json"), "w", encoding="utf-8") as current:
+            json.dump({"segmentos": [[0.0, 3.3], [4.0, 7.5], [8.0, 9.0]]}, current)
+        cuts = CutList.load_for(video)
+    assert cuts.boundaries == [3.3, 6.8] and cuts.duration == 7.8, "si están las dos, gana la del nombre nuevo"
+    script = Transcript(SAMPLE_WORDS)
+    assert cuts.before(script.phrase("hola soy")) == 3.3
+    assert _raises(TranscriptError, cuts.before, script.phrase("soy guido")), "entre «Hola» y «soy» no hay corte"
+    assert _raises(TranscriptError, CutList.load_for, os.path.join(tempfile.gettempdir(), "no_existe_x.mp4"))
+
+
+def test_the_example_plan_resolves_against_its_versioned_transcript_and_draws_every_scene():
+    """El plan de ejemplo del repo se arma sin el video: sus frases están en la transcripción versionada y cada
+    escena dibuja un cuadro."""
+    import importlib.util
+    import render
+    from scenes import FrameContext
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        spec = importlib.util.spec_from_file_location("account_intro_plan", EXAMPLE_PLAN)
+        example = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(example)
+    potenciar = Transcript.load(EXAMPLE_WORDS).words[34]
+    assert potenciar.text == "potenciar" and example.HELLO["potenciar"] == potenciar
+    assert [round(cut, 4) for cut in (example.CUT_HELLO, example.CUT_CONTENT, example.CUT_CLOSING)] == [6.18, 12.9134, 32.9467]
+    assert [scene.start for scene in example.SCENES][1] == example.CUT_HELLO
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    for scene in example.SCENES[:-1]:
+        middle = (scene.start + scene.end) / 2
+        frame = render._compose(example.PLAN, FrameContext(middle, display, analysis, example.EYE_TRACKING_START[1]))
+        assert frame.shape == (CANVAS_SIZE[1], CANVAS_SIZE[0], 3), type(scene).__name__
+
+
+LAYOUT_TOLERANCE_PX = 16
+
+
+def test_the_render_writes_where_each_text_graphic_and_the_face_went():
+    """V3: al lado del reel queda <reel>.layout.json con la caja de tinta de cada elemento en cada cuadro donde se ve,
+    para que el verificador controle zonas, encimados y la cara."""
+    import render
+    from scenes import TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        video = os.path.join(folder, "crudo.mp4")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+        word_block = WordBlock(build_stack([[WordSpec("hola", 0.0)]], size=120), anchor=(100, 300), end=0.9)
+        stopwatch = StopwatchSpin(0.2, 0.8, center=(800, 600), pixel_size=6)
+        plan = render.ReelPlan(video_path=video, output_path=os.path.join(folder, "reel.mp4"),
+                               scenes=[TalkingScene(0.0, SHORT_VIDEO_SECONDS, timeline)], text_blocks=[word_block, stopwatch],
+                               framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT), defocus_intro=False)
+        render.render(plan)
+        with open(os.path.join(folder, "reel.layout.json"), encoding="utf-8") as layout_file:
+            layout = json.load(layout_file)
+        frame_count, eye_track = render._prepare(plan)
+        frame = int(0.5 * FRAMES_PER_SECOND)
+        context = next(context for index, context in render._frames(plan, frame + 1, eye_track) if index == frame)
+        with_text = render._compose(plan, context).astype(np.int16)
+        plan.text_blocks = [stopwatch]
+        without_text = render._compose(plan, context).astype(np.int16)
+    assert layout["schema"] == "slate.reel_layout/1" and layout["size"] == list(CANVAS_SIZE)
+    assert layout["fps"] == FRAMES_PER_SECOND and layout["frame_count"] == frame_count
+    elements = {element["id"]: element for element in layout["elements"]}
+    text, graphic, face = elements["text-0001-01"], elements["stopwatch-spin-0002"], elements["face"]
+    assert (text["kind"], text["label"]) == ("text", "hola"), "cada palabra tiene su caja (text-<bloque>-<palabra>)"
+    assert graphic["kind"] == "graphic" and graphic["scene"] == "cronometro" and face["kind"] == "face"
+    text_frames = [box[0] for box in text["boxes"]]
+    graphic_frames = [box[0] for box in graphic["boxes"]]
+    assert min(graphic_frames) >= int(0.2 * FRAMES_PER_SECOND) and max(graphic_frames) < int(0.8 * FRAMES_PER_SECOND) + 1
+    assert max(text_frames) <= int((0.9 + BLOCK_EXIT_SECONDS) * FRAMES_PER_SECOND) + 1
+    assert len(face["boxes"]) == frame_count, "la cara está en todos los cuadros de una escena a cámara"
+    rows, columns = np.nonzero(np.abs(with_text - without_text).max(axis=2) > 60)
+    drawn = (columns.min(), rows.min(), columns.max() + 1, rows.max() + 1)
+    recorded = next(box[1:] for box in text["boxes"] if box[0] == frame)
+    assert all(abs(a - b) <= LAYOUT_TOLERANCE_PX for a, b in zip(drawn, recorded)), (drawn, recorded)
+
+
+def test_drawing_in_several_processes_gives_the_same_reel_and_layout_as_in_one():
+    """M3: el render reparte los cuadros entre procesos; el video y el layout tienen que salir iguales que en uno solo."""
+    import render
+    from scenes import TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        video = os.path.join(folder, "crudo.mp4")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        outputs = {}
+        for workers in ("1", "3"):
+            timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+            plan = render.ReelPlan(video_path=video, output_path=os.path.join(folder, f"reel_{workers}.mp4"),
+                                   scenes=[TalkingScene(0.0, SHORT_VIDEO_SECONDS, timeline)],
+                                   text_blocks=[WordBlock(build_stack([[WordSpec("hola", 0.0), WordSpec("vos", 0.3)]],
+                                                                      size=120), anchor=(100, 300), end=0.9),
+                                                StopwatchSpin(0.2, 0.8, center=(700, 600), pixel_size=6)],
+                                   framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                                   defocus_intro=False)
+            previous = os.environ.get(render.RENDER_WORKERS_VARIABLE)
+            os.environ[render.RENDER_WORKERS_VARIABLE] = workers
+            try:
+                render.render(plan)
+            finally:
+                if previous is None:
+                    os.environ.pop(render.RENDER_WORKERS_VARIABLE, None)
+                else:
+                    os.environ[render.RENDER_WORKERS_VARIABLE] = previous
+            reader = FrameReader(plan.output_path, SMALL_FRAME_SIZE, FRAMES_PER_SECOND)
+            frames = [reader.read().copy() for _ in range(int(SHORT_VIDEO_SECONDS * FRAMES_PER_SECOND))]
+            reader.close()
+            with open(os.path.splitext(plan.output_path)[0] + ".layout.json", encoding="utf-8") as layout_file:
+                outputs[workers] = (frames, json.load(layout_file))
+    (one_frames, one_layout), (many_frames, many_layout) = outputs["1"], outputs["3"]
+    assert all(np.array_equal(first, second) for first, second in zip(one_frames, many_frames)), "los cuadros cambian"
+    assert one_layout == many_layout, "el layout cambia según cuántos procesos dibujan"
+
+
+def test_fonts_are_found_with_their_windows_mac_or_linux_names():
+    """M6: el estilo ya no supone C:/Windows/Fonts. Con carpetas de prueba que imitan Mac (nombres largos) y Linux
+    (subcarpetas), encuentra la misma fuente; si falta, el error dice cuál, qué buscó y cómo arreglarlo."""
+    from PIL import ImageFont
+    windows_bold = fonts.find_font("grotesk", platform="win32")
+    assert os.path.basename(windows_bold).casefold() == "arialbd.ttf"
+    with tempfile.TemporaryDirectory() as folder:
+        mac = os.path.join(folder, "mac")
+        linux = os.path.join(folder, "linux", "truetype", "msttcorefonts")
+        empty = os.path.join(folder, "vacia")
+        for created in (mac, linux, empty):
+            os.makedirs(created)
+        with open(windows_bold, "rb") as source:
+            data = source.read()
+        for target in (os.path.join(mac, "Arial Bold.ttf"), os.path.join(linux, "arialbd.ttf")):
+            with open(target, "wb") as copy:
+                copy.write(data)
+        found_on_mac = fonts.find_font("grotesk", extra_folders=[mac], platform="darwin")
+        found_on_linux = fonts.find_font("grotesk", extra_folders=[os.path.join(folder, "linux")], platform="linux")
+        assert os.path.basename(found_on_mac) == "Arial Bold.ttf" and found_on_linux.startswith(linux)
+        assert ImageFont.truetype(found_on_mac, 40).getbbox("Hola")[2] > 0
+        try:
+            fonts.find_font("heavy", extra_folders=[empty], platform="darwin")
+            raise AssertionError("sin Arial Black tiene que fallar")
+        except fonts.FontNotFoundError as error:
+            assert "Arial Black" in str(error) and fonts.FONTS_FOLDER_VARIABLE in str(error), error
+    assert _raises(ValueError, fonts.find_font, "comic")
+
+
+OTHER_RECORDING_FACE = (430, 820)
+BEIGE_WALL = (205, 170, 130)
+
+
+def test_framing_puts_the_face_of_another_recording_where_requested():
+    """M4: la cara de EXEN6302 estaba fija en (650, 650); con la de otra grabación caía a 300–406 px del lugar pedido."""
+    shot = face_framing(OTHER_RECORDING_FACE)(1.3, 540, 760, rotation_deg=1.2)
+    framed = apply_framing(_marker_source(OTHER_RECORDING_FACE), shot, shot.zoom)
+    landed = _bright_centroid(framed)
+    assert abs(landed[0] - 540) < PIXEL_TOLERANCE and abs(landed[1] - 760) < PIXEL_TOLERANCE, landed
+    assert all(abs(a - b) < FLOAT_TOLERANCE for a, b in zip(map_point(shot, shot.zoom, OTHER_RECORDING_FACE), (540, 760)))
+    assert Framing(1.0, 540, 960).source_point == FACE_SOURCE_POINT, "sin decir nada, la de siempre"
+
+
+def test_a_horizontal_recording_is_cropped_not_stretched():
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "horizontal.mp4")
+        circle = "geq=lum='if(lt(hypot(X-960,Y-540),300),235,16)':cb=128:cr=128"
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=1920x1080:d=0.4:r=25",
+                        "-vf", circle, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", video],
+                       check=True, capture_output=True)
+        reader = FrameReader(video, CANVAS_SIZE, FRAMES_PER_SECOND, gray=True)
+        frame = reader.read().copy()
+        reader.close()
+    rows, columns = np.nonzero(frame > 128)
+    width, height = columns.max() - columns.min(), rows.max() - rows.min()
+    assert abs(width / height - 1) < 0.05, f"el círculo llegó de {width}×{height}: se estiró"
+
+
+def test_a_colored_wall_is_detected_before_the_text_behind_the_head_gets_lost():
+    grey = np.full((960, 540, 3), 120, np.uint8)
+    grey[300:960, 170:370] = (200, 40, 40)
+    beige = grey.copy()
+    beige[grey[..., 1] == 120] = BEIGE_WALL
+    assert wall_foreground_share(grey) < 0.02 and wall_foreground_share(beige) > 0.9
+    import render
+    from scenes import TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        video = os.path.join(folder, "pared_beige.mp4")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xCDAA82:s=1080x1920:d=0.4:r=25",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", video], check=True, capture_output=True)
+        timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+        behind = WordBlock(build_title([TitleLine("heavy", [WordSpec("atrás", 0.0)])], max_width=900), anchor=(540, 300),
+                           end=0.4, behind_subject=True)
+        plan = render.ReelPlan(video_path=video, output_path=os.path.join(folder, "reel.mp4"),
+                               scenes=[TalkingScene(0.0, 0.4, timeline)], text_blocks=[behind], framing_timeline=timeline,
+                               eye_tracking_start=(0.0, FACE_SOURCE_POINT), defocus_intro=False)
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            render._prepare(plan)
+    assert "la pared del fondo tiene color" in printed.getvalue(), printed.getvalue()
+
+
+CARD_LAYOUT_TOLERANCE_PX = 24
+
+
+def _load_example_plan(folder):
+    import importlib.util
+    with _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
+        spec = importlib.util.spec_from_file_location("account_intro_plan_cards", EXAMPLE_PLAN)
+        example = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(example)
+    return example
+
+
+def test_a_card_label_that_is_entirely_off_the_frame_is_not_registered():
+    """Codex (PR #9): mientras la cámara del mapa se va, la etiqueta «herramientas» queda entera afuera del cuadro
+    (16,0 a 16,9 s) y se seguía anotando: el verificador la daba por texto cortado en el borde. Lo que no toca el
+    cuadro no va al layout; lo que se ve en parte, sí, con su caja entera."""
+    import render
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext
+    with tempfile.TemporaryDirectory() as folder:
+        example = _load_example_plan(folder)
+        display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+        analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+        eye = example.EYE_TRACKING_START[1]
+        times = [example.TOOLS.start + 0.4] + [16.0 + step / 10 for step in range(10)]
+        with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+            for frame, time in enumerate(times):
+                recorder.begin_frame(frame)
+                render._compose(example.PLAN, FrameContext(time, display, analysis, eye), recorder)
+            labels = [element for element in recorder.as_dict(len(times))["elements"] if element["id"].endswith("-label")]
+    width, height = CANVAS_SIZE
+    tools = [element for element in labels if element["label"] == "herramientas"]
+    assert tools and any(box[0] == 0 for element in tools for box in element["boxes"]), "cuando se ve, se anota"
+    outside = [(element["label"], box) for element in labels for box in element["boxes"]
+               if not (box[1] < width and box[3] > 0 and box[2] < height and box[4] > 0)]
+    assert not outside, outside[:3]
+
+
+def test_the_text_inside_a_card_counts_only_up_to_the_edge_of_the_card():
+    """Codex (PR #9): el texto de adentro de una tarjeta se juntaba con la caja entera del sprite antes de que
+    paste_rgba lo recortara a la tarjeta: se anotaba texto que nunca se pintó (encimados o avisos de Instagram falsos).
+    Ahora cuenta hasta el borde de la tarjeta, y lo que queda entero afuera no se anota."""
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext, MapCard, draw_video_card
+    size, center = (400, 500), (540, 900)
+    outside = WordBlock(build_stack([[WordSpec("afuera", 0.0)]], size=80), anchor=(size[0] + 60, 200), end=5.0)
+    half_out = WordBlock(build_stack([[WordSpec("mitad", 0.0)]], size=80), anchor=(size[0] - 100, 320), end=5.0)
+    card = MapCard(center, size, 0.0, 0.0, Framing(1.0, 540, 960), inner_blocks=[outside, half_out])
+    display = Image.new("RGB", CANVAS_SIZE, (90, 90, 90))
+    context = FrameContext(2.0, display, None, FACE_SOURCE_POINT)
+    canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 255))
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        recorder.begin_frame(0)
+        draw_video_card(canvas, card, 1.0, context, *center, layout_id="card")
+        elements = {element["id"]: element for element in recorder.as_dict(1)["elements"]}
+    card_right = center[0] + size[0] // 2
+    assert "card-text-01" not in elements, "queda entero afuera de la tarjeta: no se pinta ni se anota"
+    box = elements["card-text-02"]["boxes"][0][1:]
+    assert box[0] < card_right and box[2] == card_right, box
+
+
+def _changed_box(first, second):
+    rows, columns = np.nonzero(np.abs(first.astype(np.int16) - second.astype(np.int16)).max(axis=2) > 40)
+    return columns.min(), rows.min(), columns.max() + 1, rows.max() + 1
+
+
+def test_the_layout_registers_the_text_inside_cards_and_their_labels_where_they_land_on_the_frame():
+    """Lo que dibujan las escenas (las palabras dentro de la tarjeta de «analizando» y la etiqueta «herramientas» del
+    mapa) también va al layout, llevado al cuadro con la posición, la escala y el giro de la tarjeta."""
+    import render
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext
+    with tempfile.TemporaryDirectory() as folder:
+        example = _load_example_plan(folder)
+        display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+        analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+        eye = example.EYE_TRACKING_START[1]
+        cases = ((example.IDEA["aprendamos"].start + 0.3, "aprendamos", "inner_blocks", []),
+                 (example.TOOLS.start + 0.4, "herramientas", "label", None))
+        for time, label, attribute, emptied in cases:
+            context = FrameContext(time, display, analysis, eye)
+            with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+                recorder.begin_frame(0)
+                with_text = render._compose(example.PLAN, context, recorder)
+                elements = recorder.as_dict(1)["elements"]
+            registered = next(element for element in elements if element["label"] == label)
+            card = next(card for scene in example.SCENES for card in getattr(scene, "cards", [])
+                        if getattr(card, attribute) and (attribute == "label" and card.label == label
+                                                         or attribute == "inner_blocks"))
+            kept = getattr(card, attribute)
+            setattr(card, attribute, emptied)
+            try:
+                without_text = render._compose(example.PLAN, FrameContext(time, display, analysis, eye))
+            finally:
+                setattr(card, attribute, kept)
+            drawn = _changed_box(with_text, without_text)
+            box = registered["boxes"][0][1:]
+            assert registered["kind"] == "text", registered
+            assert all(abs(a - b) <= CARD_LAYOUT_TOLERANCE_PX for a, b in zip(drawn, box)), (label, drawn, box)
+
+
+COPIED_PLAN_SCRIPT = """
+import runpy, sys
+module = runpy.run_path(sys.argv[1], run_name="plan_copiado")
+print(module["ENGINE"])
+print(len(module["PLAN"].text_blocks))
+"""
+
+
+def test_the_example_plan_still_works_when_copied_into_a_project_folder():
+    """Sus instrucciones dicen copiarlo a «3 Editados/<proyecto>/reel_plan.py»: desde ahí tiene que encontrar el motor
+    de esa misma carpeta de trabajo (antes buscaba styles/kinetic dos carpetas arriba y fallaba al importar)."""
+    import shutil
+    repo = os.path.abspath(os.path.join(ENGINE_FOLDER, "..", ".."))
+    with tempfile.TemporaryDirectory() as folder:
+        work = os.path.join(folder, "Editar con IA")
+        shutil.copytree(ENGINE_FOLDER, os.path.join(work, "styles", "kinetic"), ignore=shutil.ignore_patterns("__pycache__"))
+        for needed in ("assets", "verification"):
+            if os.path.isdir(os.path.join(repo, needed)):
+                shutil.copytree(os.path.join(repo, needed), os.path.join(work, needed),
+                                ignore=shutil.ignore_patterns("__pycache__", "tests"))
+        project = os.path.join(work, "3 Editados", "PROYECTO")
+        os.makedirs(project)
+        copied = os.path.join(project, "reel_plan.py")
+        shutil.copy(EXAMPLE_PLAN, copied)
+        environment = {**os.environ, "PYTHONIOENCODING": "utf-8", "KINETIC_CACHE_DIR": os.path.join(folder, "cache")}
+        result = subprocess.run([sys.executable, "-c", COPIED_PLAN_SCRIPT, copied], capture_output=True, text=True,
+                                encoding="utf-8", env=environment, cwd=project)
+        engine_used = result.stdout.splitlines()[-2] if result.returncode == 0 else ""
+        assert result.returncode == 0, result.stderr[-ERROR_TAIL_CHARACTERS:]
+        assert os.path.samefile(engine_used, os.path.join(work, "styles", "kinetic")), engine_used
+
+
+def test_the_fonts_folder_asked_for_wins_over_the_system_one():
+    """Con KINETIC_FONTS_DIR apuntando a una carpeta con LiberationSans-Bold.ttf, gana esa aunque el sistema tenga
+    arialbd.ttf (antes se recorrían primero los nombres y ganaba la del sistema)."""
+    windows_bold = fonts.find_font("grotesk", platform="win32")
+    previous = os.environ.get(fonts.FONTS_FOLDER_VARIABLE)
+    with tempfile.TemporaryDirectory() as folder:
+        liberation = os.path.join(folder, "LiberationSans-Bold.ttf")
+        with open(windows_bold, "rb") as source, open(liberation, "wb") as copy:
+            copy.write(source.read())
+        os.environ[fonts.FONTS_FOLDER_VARIABLE] = folder
+        try:
+            found = fonts.find_font("grotesk", platform="win32")
+        finally:
+            if previous is None:
+                os.environ.pop(fonts.FONTS_FOLDER_VARIABLE, None)
+            else:
+                os.environ[fonts.FONTS_FOLDER_VARIABLE] = previous
+    assert os.path.basename(found) == "LiberationSans-Bold.ttf", found
+    assert os.path.basename(fonts.find_font("grotesk", platform="win32")).casefold() == "arialbd.ttf"
+
+
+def test_behind_words_count_as_behind_only_where_the_scene_really_masks_the_person():
+    """Una palabra de la capa de atrás queda detrás de la persona solo si la escena tiene máscara. En la ventana de
+    presentación (sin máscara) se dibuja encima: el layout no la puede marcar «detrás» (el chequeo de la cara la
+    saltearía) y, como el mismo bloque pasa de una escena a la otra, va con otro id."""
+    import render
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext, IntroWindowScene, TalkingScene
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    block = WordBlock(build_title([TitleLine("heavy", [WordSpec("IMPORTA", 0.0)])], max_width=700), anchor=(540, 300),
+                      end=2.0, behind_subject=True)
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                           scenes=[TalkingScene(0.0, 1.0, timeline),
+                                   IntroWindowScene(1.0, 2.0, Framing(1.18, 760, 880), eye_boxes_start=1.1)],
+                           text_blocks=[block], defocus_intro=False)
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        for frame, time in enumerate((0.5, 1.5)):
+            recorder.begin_frame(frame)
+            render._compose(plan, FrameContext(time, display, analysis, FACE_SOURCE_POINT), recorder)
+        elements = {element["id"]: element for element in recorder.as_dict(2)["elements"]}
+    masked, unmasked = elements["text-0001-behind-01"], elements["text-0001-01"]
+    assert masked["behind_person"] and [box[0] for box in masked["boxes"]] == [0], masked
+    assert not unmasked.get("behind_person") and [box[0] for box in unmasked["boxes"]] == [1], unmasked
 
 
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():

@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from constants import FONT_GROTESK, WHITE
+from layout_record import KIND_GRAPHIC, composite_layer
 from motion import clamp01, ease_out_back, ease_out_cubic, lerp, multiply_alpha, paste_rgba
 from pixel_assets import (PIXEL_INK, PIXEL_WHITE, PIXEL_YELLOW, PIXEL_YELLOW_LIGHT, draw_pixel_stick,
                           make_pixel_hand, make_pixel_star, make_pixel_stopwatch, make_pixel_text, pixel_layer,
@@ -71,6 +72,9 @@ LEVEL_TITLE_GAP_CELLS = 0
 
 class Overlay:
     """Base: una animación con principio y fin, dibujada siempre adelante."""
+    LAYOUT_KIND = KIND_GRAPHIC
+    layout_label = "gráfico"
+    layout_scene = None     # nombre de la escena gráfica que forma (para avisar si se repite o dura muy poco)
 
     def __init__(self, start, end):
         self.start = start
@@ -119,6 +123,8 @@ def _robot_height(height, presence):
 
 class RobotWave(Overlay):
     """El robotito pixel aparece flotando sobre su propulsor y saluda con la mano."""
+    layout_label = "robotito que saluda"
+    layout_scene = "robotito_saluda"
 
     def __init__(self, start, end, foot, height, outfit="traje"):
         super().__init__(start, end)
@@ -144,6 +150,8 @@ class RobotTeach(Overlay):
     """El robotito de profe aparece al costado y toca unas palabras con su puntero de maestro: en cada momento de
     tap_times el puntero se retira un poquito y vuelve a tocar, con una chispa. side dice con qué brazo (el de la
     izquierda o el de la derecha de la pantalla)."""
+    layout_label = "robotito profe con puntero"
+    layout_scene = "robotito_profe"
 
     def __init__(self, start, tap_times, end, foot, height, target, side="left", outfit="profesor"):
         super().__init__(start, end)
@@ -180,7 +188,7 @@ class RobotTeach(Overlay):
                 x = _snap(tip[0] + distance * math.cos(math.radians(angle + 45)), pixel_size)
                 y = _snap(tip[1] + distance * math.sin(math.radians(angle + 45)), pixel_size)
                 draw.rectangle((x, y, x + pixel_size - 1, y + pixel_size - 1), fill=PIXEL_WHITE[:3] + (int(255 * (1 - progress)),))
-            canvas.alpha_composite(layer)
+            composite_layer(canvas, layer)
 
     def _draw(self, canvas, time):
         height = _robot_height(self.height, self._presence(time))
@@ -219,6 +227,8 @@ class RobotTeach(Overlay):
 class RobotRun(Overlay):
     """El robotito pixel cruza corriendo de izquierda a derecha con piernitas: brazos que bracean, mirada hacia
     adelante, estela, rayitas de velocidad y nubecitas de polvo en cada paso."""
+    layout_label = "robotito que corre"
+    layout_scene = "robotito_corre"
 
     def __init__(self, start, end, ground_y, height, from_x=-260, to_x=1340, outfit="traje"):
         super().__init__(start, end)
@@ -256,7 +266,7 @@ class RobotRun(Overlay):
             y = round(top + robot.height / pixel * height_ratio)
             wobble = 0.75 + 0.25 * math.sin(time * 23 + index * 1.7)
             draw.line([(right - length * wobble, y), (right, y)], fill=PIXEL_WHITE[:3] + (200,), width=1)
-        canvas.alpha_composite(upscale_layer(layer, pixel, canvas.size))
+        composite_layer(canvas, upscale_layer(layer, pixel, canvas.size))
 
     def _draw(self, canvas, time):
         swing = math.sin(math.pi * (time - self.start) / RUN_STEP_SECONDS)
@@ -276,6 +286,8 @@ class RobotRun(Overlay):
 class StopwatchSpin(Overlay):
     """Cronómetro pixel cuya aguja gira cada vez más rápido (hacer más en menos tiempo), con estela, temblor y
     rayitas de movimiento."""
+    layout_label = "cronómetro"
+    layout_scene = "cronometro"
 
     def __init__(self, start, end, center, pixel_size=8, turns_per_second=(1.2, 5.0)):
         super().__init__(start, end)
@@ -310,7 +322,7 @@ class StopwatchSpin(Overlay):
                 x = _snap(self.center[0] + offset_x * pixel, pixel)
                 y = _snap(self.center[1] + offset_y * pixel, pixel)
                 draw.rectangle((x, y, x + pixel - 1, y + 3 * pixel - 1), fill=PIXEL_WHITE)
-            canvas.alpha_composite(layer)
+            composite_layer(canvas, layer)
 
 
 class LevelUpBurst(Overlay):
@@ -319,6 +331,8 @@ class LevelUpBurst(Overlay):
 
     Con step_times, la barra sube de a saltos (uno por palabra, con un «+XP» que flota) hasta level_time.
     """
+    layout_label = "barra de XP y «LEVEL UP!»"
+    layout_scene = "level_up"
 
     def __init__(self, start, level_time, end, center, pixel_size=8, title_pixel_size=12, step_times=()):
         super().__init__(start, end)
@@ -372,7 +386,7 @@ class LevelUpBurst(Overlay):
             color = PIXEL_WHITE if flash else PIXEL_YELLOW
             draw.rectangle((x, top + pixel, x + pixel - 1, bottom - pixel - 1), fill=color)
             draw.rectangle((x, top + pixel, x + pixel - 1, top + 2 * pixel - 1), fill=PIXEL_WHITE if flash else PIXEL_YELLOW_LIGHT)
-        canvas.alpha_composite(layer)
+        composite_layer(canvas, layer)
         label = make_pixel_text(XP_LABEL, pixel, PIXEL_WHITE)
         paste_rgba(canvas, label, left - label.width - 2 * pixel, top + (bottom - top - label.height) / 2)
         self._xp_popups(canvas, time, pixel)
@@ -401,7 +415,7 @@ class LevelUpBurst(Overlay):
         center_x, center_y = self.center[0] / pixel, self.center[1] / pixel
         draw.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius),
                      outline=PIXEL_YELLOW[:3] + (int(255 * (1 - ring)),), width=1)
-        canvas.alpha_composite(upscale_layer(layer, pixel, canvas.size))
+        composite_layer(canvas, upscale_layer(layer, pixel, canvas.size))
         stars = clamp01(since / 0.6)
         star = make_pixel_star(max(2, round(pixel * (1 - 0.4 * stars))))
         for angle, speed in zip(self.star_angles, self.star_speeds):
@@ -440,6 +454,8 @@ def _paste_scaled(canvas, image, scale, anchor_x, anchor_bottom):
 class FollowTap(Overlay):
     """Botón azul «Seguir» (el de Instagram) con tu usuario arriba: aparece, la manito pixel lo toca y pasa a
     «Siguiendo»."""
+    layout_label = "botón «Seguir» con manito"
+    layout_scene = "boton_seguir"
 
     def __init__(self, start, tap_time, end, center, handle, size=(560, 140), hand_height=230):
         super().__init__(start, end)
@@ -497,5 +513,5 @@ class FollowTap(Overlay):
             center_x, center_y = target[0] / pixel, target[1] / pixel
             ImageDraw.Draw(layer).ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius),
                                           outline=PIXEL_WHITE[:3] + (int(230 * (1 - progress)),), width=1)
-            canvas.alpha_composite(upscale_layer(layer, pixel, canvas.size))
+            composite_layer(canvas, upscale_layer(layer, pixel, canvas.size))
         paste_rgba(canvas, multiply_alpha(hand, opacity), x - tip_x, y - tip_y)

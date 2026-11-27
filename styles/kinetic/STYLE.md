@@ -15,14 +15,16 @@
 ## Cómo se aplica
 - Con el motor de esta carpeta y un plan por reel: un `reel_plan.py` en la carpeta del proyecto. El ejemplo completo es `3 Editados/EXEN6302/reel_plan.py`: copialo a la carpeta del proyecto nuevo y cambiá el video, las palabras, los encuadres, las escenas y los textos.
 - `python reel_plan.py cuadros 1.5 8.2` saca cuadros sueltos para revisar el diseño (en `frames_v<VERSION>/`); sin argumentos renderiza el reel (unos 3 minutos para 37 s). Cada corrección sube `VERSION` en el plan: nunca se pisa la versión anterior.
+- El render dibuja los cuadros en varios procesos a la vez (hasta 6; `KINETIC_WORKERS=1` para uno solo) y deja al lado del reel su `<reel>.layout.json`: dónde quedó cada palabra, cada gráfico y la cara en cada cuadro. El verificador lo usa para controlar las zonas de Instagram, los textos encimados y la cara.
 - El render deja al lado del reel su `<reel>.cuts.json` (si el video de entrada tiene el suyo: `<video>.cuts.json`, o `<video>.cortes.json` en proyectos anteriores), con las rutas escritas con «/». Lo usa el verificador. Si el video de entrada no tiene lista, el reel sale sin ella y el hook bloquea la subida: guardala antes de renderizar.
 - Pruebas del motor: `python styles/kinetic/tests/test_kinetic_style.py`.
 - La primera prueba de este estilo, más simple (frases apiladas sin escenas ni transiciones), es `3 Editados/EXEN6302/estilo_referencia.py`.
 
 ## Antes de usarlo con otra grabación
-- El motor supone la cara del crudo cerca de (650, 650) (`FACE_SOURCE_POINT` en `constants.py`): con otra grabación, revisá con `cuadros` que los encuadres dejen la cara donde querés.
-- El texto «detrás de la cabeza» funciona con paredes lisas y poco saturadas (gris, blanco). Con una pared de color, mirá los cuadros: si la máscara se come el fondo, poné ese texto adelante.
-- Usa fuentes de Windows (Arial Bold, Arial Black, Times y Segoe UI de `C:/Windows/Fonts`): en Mac o Linux no anda tal cual.
+- **Dónde está la cara en el crudo:** los encuadres llevan ese punto al lugar pedido. Por defecto es (650, 650), la cara de EXEN6302; con otra grabación, armá los encuadres con `Shot = face_framing((x, y))` (por ejemplo, el centro de los ojos de `EYE_TRACKING_START`) y revisá con `cuadros`.
+- El texto «detrás de la cabeza» funciona con paredes lisas y poco saturadas (gris, blanco). Si la pared tiene color, el render avisa antes de dibujar (cuando más del 25 % de los costados parece persona): mirá los cuadros y, si se pierde, poné ese texto adelante.
+- Una grabación que no es vertical se agranda y se recorta al centro (no se estira).
+- Las fuentes (Arial Bold, Arial Black, Times, Segoe UI, Consolas y Segoe UI Emoji) se buscan en Windows, Mac y Linux (`fonts.py`, o en la carpeta de `KINETIC_FONTS_DIR`); si falta una, el error dice cuál. En Mac y Linux no se probó un reel entero: Segoe UI y los emojis a color se reemplazan por Arial y Apple Color Emoji, mirá los cuadros la primera vez.
 
 ## Reglas del estilo
 (Lo que se aprende del feedback de los videos con este estilo, con la fecha. Si alguna choca con lo de arriba, gana la regla.)
