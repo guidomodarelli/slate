@@ -384,5 +384,6 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     sheet = _contact_sheet(reel_path, info, layout_path, words)
     pages = ", ".join(sheet.pages)
     results.append(CheckResult("Cuadros", OK, f"{len(sheet.frames)} cuadros (uno por cada cambio de texto) para revisar a "
-                                              f"ojo, con las zonas de Instagram en rojo: {pages}"))
+                                              f"ojo, con las zonas de Instagram en rojo y la de precaución de arriba en "
+                                              f"amarillo: {pages}"))
     return results, sheet.pages[0]

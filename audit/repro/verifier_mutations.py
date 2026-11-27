@@ -105,8 +105,10 @@ MUTATIONS = [
     Mutation("formato", CHECKS, "if abs(loudness_lufs - TARGET_LOUDNESS_LUFS) <= LOUDNESS_TOLERANCE_LU:", "if True:",
              "cualquier volumen da OK"),
     # Zonas de Instagram, layout y hoja de cuadros (V1, V2, V3, E1)
-    Mutation("zonas", ZONES, "EDGE_MARGIN_PX = 65 ", "EDGE_MARGIN_PX = 0 ", "sin aire en los bordes"),
-    Mutation("zonas", ZONES, "RIGHT_BUTTONS_TOP_PX = 1040 ", "RIGHT_BUTTONS_TOP_PX = 1920 ", "sin la columna de íconos de la derecha"),
+    Mutation("zonas", ZONES, "SIDE_MARGIN_PX = 130 ", "SIDE_MARGIN_PX = 0 ", "sin aire a los costados"),
+    Mutation("zonas", ZONES, "RIGHT_BUTTONS_TOP_PX = 900 ", "RIGHT_BUTTONS_TOP_PX = 1460 ", "sin la columna de íconos de la derecha"),
+    Mutation("zonas", ZONES, "CAUTION_WHITE_MIN_HEIGHT_PX = 2 * INSTAGRAM_UI_TEXT_HEIGHT_PX",
+             "CAUTION_WHITE_MIN_HEIGHT_PX = 0", "un texto blanco chico en la zona de precaución deja de avisar"),
     Mutation("layout", LAYOUT, "if _overlap_ratio(first_box, second_box) >= TEXT_OVERLAP_RATIO:",
              "if _overlap_ratio(first_box, second_box) >= 2.0:", "deja de ver textos encimados"),
     Mutation("layout", THRESHOLDS, "TEXT_OVERLAP_RATIO = 0.50", "TEXT_OVERLAP_RATIO = 0.30",

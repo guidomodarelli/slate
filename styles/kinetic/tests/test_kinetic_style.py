@@ -6,7 +6,9 @@ Si pytest está instalado, también las encuentra:     python -m pytest styles/k
 import contextlib
 import io
 import json
+import math
 import os
+import pickle
 import subprocess
 import sys
 import tempfile
@@ -28,7 +30,7 @@ from motion import gaussian_blur_rgba  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
 from pixel_assets import make_pixel_hand, make_pixel_text  # noqa: E402
 from pixel_robot import PIXEL_LOOKS, pixel_size_for, render_pixel_robot  # noqa: E402
-from robot import ROBOT_STYLES, RobotPose, render_robot  # noqa: E402
+from robot import RobotPose  # noqa: E402
 from scenes import ANALYSIS_HIGHLIGHT_WORDS, AnalysisColumn, FrameContext  # noqa: E402
 from segmentation import person_mask, wall_foreground_share  # noqa: E402
 from sound import SoundEvent, chime, click, impact, pop, tick, whoosh  # noqa: E402
@@ -38,10 +40,12 @@ from transcript import CutList, Transcript, TranscriptError  # noqa: E402
 from typography import (GROTESK_ON_LIGHT, draw_text_with_emoji, load_font, render_sprite,  # noqa: E402
                         text_length_with_emoji, wrap_text_with_emoji)
 from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, ProfileFlowTimes,  # noqa: E402
-                         format_count, load_instagram_profile, make_document, make_follow_button, make_hand_pointer)
+                         format_count, load_instagram_profile, make_document, make_follow_button)
 from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError, read_frame_at  # noqa: E402
 import disk_cache  # noqa: E402
 import fonts  # noqa: E402
+import legibility  # noqa: E402
+import safe_layout  # noqa: E402
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -267,14 +271,6 @@ def _pixels_near(image, color):
     return int(close.sum())
 
 
-def test_robot_renders_every_style_at_the_requested_height_with_its_yellow_eyes():
-    for style in ROBOT_STYLES:
-        robot = render_robot(RobotPose(), 300, style)
-        assert robot.height == 300 and _alpha_sum(robot) > 0
-    assert _pixels_near(render_robot(RobotPose(), 300, "clasico"), YELLOW) > 50
-    assert _raises(ValueError, render_robot, RobotPose(), 300, "carnaval")
-
-
 def test_marker_puts_a_highlight_behind_the_word_only_when_asked():
     plain = render_sprite("cuenta", GROTESK_ON_LIGHT, 80, INK).image
     marked = render_sprite("cuenta", GROTESK_ON_LIGHT, 80, INK, False, YELLOW).image
@@ -432,10 +428,10 @@ def _max_white_runs(image):
     return best
 
 
-def test_hands_show_four_separate_fingers():
-    for hand, (tip_x, tip_y) in (make_pixel_hand(230), make_hand_pointer(230)):
-        assert _max_white_runs(hand) >= 4
-        assert hand.getpixel((int(tip_x), int(tip_y) + 2))[3] > 200
+def test_the_pixel_hand_shows_four_separate_fingers():
+    hand, (tip_x, tip_y) = make_pixel_hand(230)
+    assert _max_white_runs(hand) >= 4
+    assert hand.getpixel((int(tip_x), int(tip_y) + 2))[3] > 200
 
 
 def test_pixel_robot_looks_use_whole_pixels_and_reject_unknown_names():
@@ -874,6 +870,35 @@ def test_the_render_writes_where_each_text_graphic_and_the_face_went():
     assert all(abs(a - b) <= LAYOUT_TOLERANCE_PX for a, b in zip(drawn, recorded)), (drawn, recorded)
 
 
+def test_each_word_in_the_layout_says_if_it_is_colored_and_how_heavy_its_letter_is():
+    """Para saber si un texto se distingue de la interfaz de Instagram, el layout dice por palabra si es de color
+    («accent») y el grosor de su tipografía («weight»), con los mismos nombres que usa el verificador."""
+    import render
+    from constants import FONT_WEIGHTS, RED
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext, TalkingScene
+    from text_layers import is_accent
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    title = WordBlock(build_title([TitleLine("serif", [WordSpec("vos", 0.0)]),
+                                   TitleLine("heavy", [WordSpec("NO", 0.0, RED), WordSpec("IMPORTA", 0.0, YELLOW)])],
+                                  max_width=700), anchor=(540, 600), end=2.0)
+    stack = WordBlock(build_stack([[WordSpec("hola", 0.0)]], size=120), anchor=(200, 1200), end=2.0)
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                           scenes=[TalkingScene(0.0, 2.0, timeline)], text_blocks=[title, stack], defocus_intro=False)
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        recorder.begin_frame(0)
+        render._compose(plan, FrameContext(1.0, display, analysis, FACE_SOURCE_POINT), recorder)
+        words = {element["label"]: element for element in recorder.as_dict(1)["elements"] if element["kind"] == "text"}
+    assert (words["vos"].get("accent", False), words["vos"]["weight"]) == (False, "regular")
+    assert (words["NO"]["accent"], words["NO"]["weight"]) == (True, "heavy")
+    assert (words["IMPORTA"]["accent"], words["IMPORTA"]["weight"]) == (True, "heavy")
+    assert (words["hola"].get("accent", False), words["hola"]["weight"]) == (False, "bold")
+    assert set(FONT_WEIGHTS.values()) == set(safe_layout.ZONES.WEIGHTS), "los mismos nombres que el verificador"
+    assert not is_accent(WHITE) and not is_accent((128, 128, 128)) and not is_accent((0, 0, 0)) and is_accent(YELLOW)
+
+
 def test_drawing_in_several_processes_gives_the_same_reel_and_layout_as_in_one():
     """M3: el render reparte los cuadros entre procesos; el video y el layout tienen que salir iguales que en uno solo."""
     import render
@@ -990,6 +1015,316 @@ def test_a_colored_wall_is_detected_before_the_text_behind_the_head_gets_lost():
         with contextlib.redirect_stdout(printed):
             render._prepare(plan)
     assert "la pared del fondo tiene color" in printed.getvalue(), printed.getvalue()
+
+
+def _bottom_stack(anchor):
+    return WordBlock(build_stack([[WordSpec("todo", 0.0), WordSpec("lo", 0.1)], [WordSpec("trabajo", 0.2, YELLOW)]],
+                                 size=122, tilt_deg=3), anchor=anchor, end=3.0)
+
+
+def test_pin_puts_the_ink_of_a_block_against_the_requested_safe_edges():
+    block = safe_layout.pin(_bottom_stack((60, 1290)), left=safe_layout.SAFE_LEFT, bottom=safe_layout.SAFE_BOTTOM)
+    x0, _, _, y1 = safe_layout.block_box(block)
+    assert abs(x0 - safe_layout.SAFE_LEFT) <= 1 and abs(y1 - safe_layout.SAFE_BOTTOM) <= 1, (x0, y1)
+    assert not safe_layout.intrusions(safe_layout.block_box(block))
+
+
+def test_keep_inside_moves_what_instagram_would_cover_and_reports_what_does_not_fit():
+    """La zona segura (pedido de Guido): lo que cae bajo la descripción, los íconos o el borde se corre lo mínimo;
+    lo que es más grande que lo libre no se toca y se avisa."""
+    low = _bottom_stack((60, 1440))
+    assert {zone.name for zone in safe_layout.intrusions(safe_layout.block_box(low))} >= {"bottom_caption"}
+    huge = WordBlock(build_title([TitleLine("heavy", [WordSpec("INTELIGENCIA", 0.0)])], max_width=1400,
+                                 heavy_max_size=260), anchor=(540, 600), end=3.0)
+    watch = StopwatchSpin(0.5, 2.0, center=(1040, 600), pixel_size=8)
+    run = RobotRun(0.5, 1.5, ground_y=1760, height=200)
+    huge_anchor = huge.anchor
+    messages = []
+    safe_layout.keep_inside([low, huge, watch, run], report=messages.append)
+    assert not safe_layout.intrusions(safe_layout.block_box(low)), "el bloque de abajo quedó adentro"
+    assert safe_layout.block_box(low)[3] == safe_layout.SAFE_BOTTOM, "se corrió lo justo"
+    assert huge.anchor == huge_anchor and any("no entra" in message for message in messages), messages
+    assert not safe_layout.intrusions(safe_layout.graphic_box(watch)), "el cronómetro se corrió adentro"
+    run_box = safe_layout.graphic_box(run)
+    assert run_box[3] <= safe_layout.SAFE_BOTTOM and run_box[0] < 0, "el que corre sube, pero sigue cruzando el cuadro"
+
+
+def test_every_text_and_graphic_of_the_example_plan_is_inside_the_safe_area():
+    import importlib.util
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
+        spec = importlib.util.spec_from_file_location("account_intro_plan_safe", EXAMPLE_PLAN)
+        example = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(example)
+    for element in example.TEXT_BLOCKS:
+        box = safe_layout.element_box(element)
+        if box is None:
+            continue
+        if getattr(element, "crosses_frame", False):
+            box = (safe_layout.SAFE_LEFT, box[1], safe_layout.SAFE_LEFT + 1, box[3])
+        touched = [zone.name for zone in safe_layout.intrusions(box)]
+        label = element.layout_label() if callable(element.layout_label) else element.layout_label
+        assert not touched, f"«{label}» toca {touched} en {box}"
+
+
+def test_visible_fraction_counts_the_ink_the_person_does_not_cover_and_what_a_lift_uncovers():
+    alpha = np.zeros((400, 300), np.uint8)
+    alpha[100:200, 50:250] = 255                      # una «palabra» de 100 px de alto
+    mask = np.zeros((400, 300), np.uint8)
+    mask[150:, :] = 255                                # la persona tapa de la mitad para abajo
+    assert abs(legibility.visible_fraction(alpha, mask) - 0.5) < 1e-6
+    ink = legibility.WordInk(alpha, mask, max_lift=60)
+    assert abs(ink.visible(0) - 0.5) < 1e-6 and ink.visible(60) == 1.0 and abs(ink.visible(20) - 0.7) < 1e-6
+    # Solo guarda recortes: la palabra (100×200) y la franja de máscara que puede taparla subiéndola hasta 60 px
+    assert ink.ink.base is None and ink.person.base is None, "copias, no vistas del cuadro entero"
+    assert ink.ink.shape == (100, 200) and ink.person.shape == (160, 200), (ink.ink.shape, ink.person.shape)
+    assert _raises(ValueError, ink.visible, 61), "no se midió para subir más"
+    assert legibility.visible_fraction(np.zeros((4, 4), np.uint8), mask[:4, :4]) is None
+    hidden_then_seen = [{0: ink}] * 10 + [{0: legibility.WordInk(alpha, np.zeros_like(mask), max_lift=60)}] * 10
+    assert legibility.readable_share(hidden_then_seen) == 0.5 and legibility.readable_share(hidden_then_seen, 60) == 1.0
+
+
+def test_a_behind_text_read_only_part_of_the_time_goes_up_until_it_reads_almost_always_or_to_the_front():
+    """Guido («Sí, subilo»): no alcanza con que se lea un rato. Leída el 60 % del tiempo, sube lo justo para leerse
+    casi siempre; si con lo que puede subir no llega, pasa adelante; leída el 95 %, queda donde está."""
+    alpha = np.zeros((300, 300), np.uint8)
+    alpha[100:200, 50:250] = 255                       # una «palabra» de 100 px de alto
+    covered = np.zeros((300, 300), np.uint8)
+    covered[130:, :] = 255                             # la cabeza le tapa el 70 %: subiéndola L px se ve (30 + L) %
+    free = legibility.WordInk(alpha, np.zeros((300, 300), np.uint8), max_lift=60)
+    hidden = legibility.WordInk(alpha, covered, max_lift=60)
+    sometimes = [{0: free}] * 12 + [{0: hidden}] * 8
+    assert legibility.is_readable(sometimes) and legibility.readable_share(sometimes) == 0.6, "se lee, pero un rato"
+    assert legibility.lift_to_read(sometimes, 60) == 50, "con 50 px se ve el 80 % de la tinta en todos los cuadros"
+    assert legibility.lift_to_read(sometimes, 40) == legibility.FRONT, "subiendo 40 px no llega: va adelante"
+    almost_always = [{0: free}] * 19 + [{0: hidden}]
+    assert legibility.lift_to_read(almost_always, 60) == 0, "el 95 % del tiempo ya es casi siempre"
+    assert legibility.FIXED_READABLE_SHARE == 0.9
+
+
+def test_the_engine_asks_for_the_same_readable_run_as_the_verifier():
+    """A 25 cps y midiendo cuadro por medio, una palabra legible solo en los cuadros 0–11 (12 cuadros) no alcanza: el
+    verificador pide 13 seguidos. Con la cuenta redondeada hacia abajo, el motor la daba por legible."""
+    alpha = np.zeros((40, 40), np.uint8)
+    alpha[10:30, 10:30] = 255
+    seen = legibility.WordInk(alpha, np.zeros((40, 40), np.uint8))
+    hidden = legibility.WordInk(alpha, np.full((40, 40), 255, np.uint8))
+    frames_per_sample = legibility.SAMPLE_EVERY_FRAMES
+
+    def readable_frames(count):   # muestras en los cuadros 0, 2, 4…: legibles mientras el cuadro < count
+        return [{0: seen if frame < count else hidden} for frame in range(0, 40, frames_per_sample)]
+    verifier_frames = math.ceil(legibility.MIN_READABLE_SECONDS * FRAMES_PER_SECOND - 1e-9)
+    assert legibility.MIN_READABLE_FRAMES == verifier_frames == 13
+    assert not legibility.is_readable(readable_frames(12)), "cuadros 0–11: el verificador la marca"
+    assert legibility.is_readable(readable_frames(13)), "cuadros 0–12: alcanza"
+
+
+def test_the_cached_legibility_decision_changes_when_the_entrance_changes():
+    """entrance_seconds cambia posición, escala, desenfoque y opacidad de la palabra mientras entra: con otra entrada,
+    la decisión guardada en la caché no vale."""
+    from types import SimpleNamespace
+    block = WordBlock(build_title([TitleLine("heavy", [WordSpec("IMPORTA", 0.0)])], max_width=700), anchor=(540, 300),
+                      end=2.0, behind_subject=True)
+    plan = SimpleNamespace(scenes=[])
+    eye_track = np.zeros((10, 2), np.float32)
+    identity = ("video.mp4", 1, 1)
+    before = legibility._decision_key(plan, block, eye_track, identity)
+    block.entrance_seconds = 0.4
+    assert legibility._decision_key(plan, block, eye_track, identity) != before
+
+
+def test_lifting_a_block_that_recedes_moves_the_whole_animation():
+    """Con recede, subir solo el ancla se iba perdiendo mientras el bloque se aleja y desaparecía después: el destino
+    del recede se corre igual."""
+    from text_layers import Recede
+    block = WordBlock(build_stack([[WordSpec("hola", 0.0)]], size=140), anchor=(100, 900), end=3.0,
+                      recede=Recede(1.0, (100, 500), 0.5))
+    times = (0.6, 1.1, 2.0)   # antes, durante y después de alejarse
+    before = [safe_layout.block_box(block, time) for time in times]
+    legibility.lift_block(block, 30)
+    after = [safe_layout.block_box(block, time) for time in times]
+    for time, old, new in zip(times, before, after):
+        assert abs((old[1] - new[1]) - 30) <= 1 and abs((old[3] - new[3]) - 30) <= 1, (time, old, new)
+
+
+def test_the_safe_area_moves_a_receding_block_all_the_way_through():
+    """Con recede, pin() y keep_inside() corrían solo el ancla: la corrección se perdía mientras el bloque se aleja y
+    volvía abajo de la descripción. Ahora el destino del recede se corre igual."""
+    from text_layers import Recede
+
+    def receding():
+        return WordBlock(build_stack([[WordSpec("todo", 0.0)], [WordSpec("trabajo", 0.1)]], size=130),
+                         anchor=(safe_layout.SAFE_LEFT, 1440), end=3.0,
+                         recede=Recede(1.0, (safe_layout.SAFE_LEFT + 20, 1500), 0.6))
+    after_recede = 2.0
+    pinned = safe_layout.pin(receding(), left=safe_layout.SAFE_LEFT, bottom=safe_layout.SAFE_BOTTOM)
+    kept = receding()
+    safe_layout.keep_inside([kept], report=lambda message: None)
+    for block in (pinned, kept):
+        resting, receded = safe_layout.block_box(block), safe_layout.block_box(block, after_recede)
+        assert not safe_layout.intrusions(resting), resting
+        assert not safe_layout.intrusions(receded), f"durante el recede vuelve a la zona de abajo: {receded}"
+
+
+def test_the_safe_area_keeps_a_receding_block_inside_also_once_it_has_receded():
+    """En la v10, «¿te imaginás» se acomodaba mirando solo su caja en reposo (abajo): ya alejado (chico, arriba a la
+    izquierda) quedaba 5 px dentro del aire del borde. keep_inside lo corre lo justo para que quede adentro en los dos
+    momentos."""
+    from constants import RECEDE_SECONDS
+    from text_layers import Recede
+    block = WordBlock(build_stack([[WordSpec("¿te", 0.0)], [WordSpec("imaginás", 0.1)]], size=168, tilt_deg=3),
+                      anchor=(60, 1080), end=3.0, recede=Recede(1.5, (64, 560), 0.46))
+    safe_layout.keep_inside([block], report=lambda message: None)
+    resting = safe_layout.block_box(block)
+    receded = safe_layout.block_box(block, 1.5 + RECEDE_SECONDS)
+    assert not safe_layout.intrusions(resting) and not safe_layout.intrusions(receded), (resting, receded)
+    assert receded[0] - safe_layout.SAFE_LEFT <= safe_layout.GRID_NUDGE_PX, "lo justo, no más"
+
+
+def test_keep_inside_takes_ordinary_content_out_of_the_caution_zone():
+    """Codex (PR #10): una palabra blanca chica que arranca adentro de la zona de precaución, sin tocar lo que Instagram
+    tapa siempre, quedaba ahí (el ajuste no contaba esa zona) y el verificador avisaba que se confunde con los botones.
+    Lo común sale de la zona de precaución; solo la legibilidad la usa a propósito."""
+    small = safe_layout.pin(WordBlock(build_stack([[WordSpec("hola", 0.0)]], size=50), anchor=(400, 130), end=1.0),
+                            left=400, top=130)
+    box = safe_layout.block_box(small)
+    assert not safe_layout.ZONES.intrusions(box) and safe_layout.ZONES.cautions(box), box
+    safe_layout.keep_inside([small], report=lambda message: None)
+    moved = safe_layout.block_box(small)
+    assert moved[1] == safe_layout.SAFE_TOP and moved[0] == box[0] and not safe_layout.intrusions(moved), moved
+
+
+def test_the_fitting_shift_combines_the_limits_of_every_box_of_a_block():
+    """Codex (PR #10): la caja quieta pegada al costado izquierdo y la del recede abajo de todo. El corrimiento mínimo
+    de cada una no sirve para la otra, pero (90, −40) deja las dos adentro. Y la L: una caja más ancha que lo de abajo
+    solo entra arriba de los íconos, mientras la otra puede quedar abajo."""
+    left, top, right, bottom = safe_layout.SAFE_LEFT, safe_layout.SAFE_TOP, safe_layout.SAFE_RIGHT, safe_layout.SAFE_BOTTOM
+    assert safe_layout.shift_into_free([(40, 500, 140, 600), (450, 1400, 550, 1500)]) == (left - 40, bottom - 1500)
+    wide = (left - 30, 300, left - 30 + (right - left) + 60, 400)            # más ancha que el área de abajo
+    low = (left - 30, bottom - 100, left + 170, bottom + 40)
+    assert safe_layout.shift_into_free([wide, low]) == (30, -40)
+    assert safe_layout.shift_into_free([(0, top, safe_layout.UPPER_RIGHT - left + 1, top + 10)]) is None, "no entra"
+    assert safe_layout.shift_into_free([(left, top, right, top + 10)]) == (0, 0)
+
+
+def test_the_highest_allowed_lift_is_tried_even_if_it_is_not_a_multiple_of_the_step():
+    """Codex (PR #10): con el tope de 107 px se probaba hasta 100. Una palabra que se lee recién subiéndola 103 px (a
+    107 se ve el 79 % de su tinta) iba adelante de la persona."""
+    alpha = np.zeros((400, 300), np.uint8)
+    alpha[150:250, 50:250] = 255                       # una «palabra» de 100 px de alto
+    covered = np.zeros((400, 300), np.uint8)
+    covered[122:, :] = 255                             # subiéndola L px se ve (L − 28) % de su tinta
+    samples = [{0: legibility.WordInk(alpha, covered, max_lift=107)}] * 10
+    assert not legibility.is_readable(samples, 100) and legibility.is_readable(samples, 107)
+    assert legibility.lift_candidates(107)[-2:] == [100, 107] and legibility.lift_candidates(100)[-1] == 100
+    assert legibility.lift_to_read(samples, 107) == 107
+
+
+def _wall_with_person(path, person_top):
+    """Un crudo de 1 s: pared gris y una «persona» roja (saturada) desde person_top hasta abajo, en el medio."""
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=1080x1920:d=1:r=25",
+                    "-f", "lavfi", "-i", f"sine=frequency={RAW_TONE_HZ}:duration=1",
+                    "-vf", f"drawbox=x=400:y={person_top}:w=500:h={1920 - person_top}:color=red:t=fill",
+                    "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-t", "1", path], check=True, capture_output=True)
+
+
+# El título detrás de la cabeza arranca en SAFE_TOP: una «persona» 25 px más abajo lo tapa casi entero, y subiéndolo
+# dentro de la zona de precaución de arriba (sin llegar a la barra que Instagram tapa siempre) se lee.
+PERSON_COVERING_THE_TITLE = safe_layout.SAFE_TOP + 25
+
+
+def _behind_title_plan(video, output, line_kind="heavy", color=YELLOW, text="IMPORTA"):
+    import render
+    from scenes import TalkingScene
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    title = safe_layout.pin(WordBlock(build_title([TitleLine(line_kind, [WordSpec(text, 0.0, color)])], max_width=700,
+                                                  heavy_max_size=150), anchor=(540, 300), end=0.9, behind_subject=True),
+                            top=safe_layout.SAFE_TOP, center_x=540)
+    return render.ReelPlan(video_path=video, output_path=output, scenes=[TalkingScene(0.0, 1.0, timeline)],
+                           text_blocks=[title], framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                           defocus_intro=False), title
+
+
+def test_a_text_behind_the_head_that_is_never_readable_goes_up_into_the_margin_or_to_the_front():
+    """Regla de Guido (26/11/2026): «si la palabra nunca se va a ver, podés comer un poco de margen». Con la cabeza
+    tapando la palabra, el motor la sube dentro de la zona de precaución de arriba (se distingue de Instagram: grande
+    y de color), sin llegar a la barra de siempre; si ni así se lee, la pasa adelante."""
+    import render
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()) as printed:
+        video = os.path.join(folder, "persona.mp4")
+        _wall_with_person(video, PERSON_COVERING_THE_TITLE)
+        plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"))
+        covered_before = safe_layout.block_box(title)
+        render.render(plan)
+        with open(os.path.join(folder, "reel.layout.json"), encoding="utf-8") as layout_file:
+            layout = json.load(layout_file)
+        full = os.path.join(folder, "persona_entera.mp4")
+        _wall_with_person(full, 0)
+        hopeless_plan, hopeless = _behind_title_plan(full, os.path.join(folder, "reel_2.mp4"))
+        render._prepare(hopeless_plan)
+    lifted_top = safe_layout.block_box(title)[1]
+    assert safe_layout.CAUTION_TOP <= lifted_top < safe_layout.SAFE_TOP, (covered_before, lifted_top)
+    assert legibility.HIGHEST_TOP == safe_layout.CAUTION_TOP, "nunca a la barra que Instagram tapa siempre"
+    assert "lo subo" in printed.getvalue() and "zona de precaución" in printed.getvalue(), printed.getvalue()
+    assert "lo paso adelante" in printed.getvalue(), printed.getvalue()
+    word = next(element for element in layout["elements"] if element["label"] == "IMPORTA")
+    assert word["behind_person"] and word["accent"] and word["weight"] == "heavy" and "margin_tradeoff" not in word, word
+    assert max(fraction for _, fraction in word["visible"]) >= legibility.READABLE_VISIBLE_FRACTION, word["visible"][:5]
+    assert not hopeless.has_words_behind(), "si ni subiéndola se lee, va adelante"
+
+
+def test_a_behind_text_that_does_not_stand_out_from_instagram_goes_to_the_front_instead_of_the_caution_zone():
+    """En la zona de precaución entra solo lo que se distingue de la interfaz de Instagram. Una serif blanca (fina y
+    chica) tapada por la cabeza no sube ahí: pasa adelante de la persona, donde se queda."""
+    import render
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()) as printed:
+        video = os.path.join(folder, "persona.mp4")
+        _wall_with_person(video, PERSON_COVERING_THE_TITLE)
+        plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"), "serif", WHITE, "importa")
+        top_before = safe_layout.block_box(title)[1]
+        render._prepare(plan)
+    assert not title.has_words_behind() and safe_layout.block_box(title)[1] == top_before, printed.getvalue()
+    assert "lo paso adelante" in printed.getvalue(), printed.getvalue()
+
+
+def test_only_words_that_stand_out_from_instagram_may_enter_the_caution_zone():
+    """caution_limit: «NO» rojo grande entra entero; una palabra blanca fina más abajo frena la subida justo antes de
+    entrar (subiendo, lo que entra ya no sale)."""
+    looks_no = legibility.WordLook(highest_top=safe_layout.SAFE_TOP, height=140, weight="heavy", accent=True)
+    thin = legibility.WordLook(highest_top=safe_layout.SAFE_TOP + 150, height=50, weight="regular", accent=False)
+    big_white = legibility.WordLook(highest_top=safe_layout.SAFE_TOP + 150, height=120, weight="heavy", accent=False)
+    caution_height = safe_layout.CAUTION_BOTTOM - safe_layout.CAUTION_TOP
+    assert legibility.caution_limit([looks_no], caution_height) == caution_height
+    assert legibility.caution_limit([looks_no, thin], 400) == safe_layout.SAFE_TOP + 150 - safe_layout.CAUTION_BOTTOM
+    assert legibility.caution_limit([looks_no, big_white], 400) == 400
+    assert not thin.stands_out() and looks_no.stands_out() and big_white.stands_out()
+
+
+def test_a_plan_with_a_scene_that_cannot_be_pickled_still_gets_its_behind_text_fixed():
+    """Con una escena propia que no se puede serializar (una subclase local), la clave de la caché no se puede armar:
+    el render tiene que seguir (en un proceso) y decidir igual, sin caché."""
+    import render
+    from scenes import TalkingScene
+
+    class LocalScene(TalkingScene):
+        pass
+    previous = os.environ.get(render.RENDER_WORKERS_VARIABLE)
+    os.environ[render.RENDER_WORKERS_VARIABLE] = "1"
+    try:
+        with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
+            video = os.path.join(folder, "persona.mp4")
+            _wall_with_person(video, PERSON_COVERING_THE_TITLE)
+            plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"))
+            top_before = safe_layout.block_box(title)[1]
+            plan.scenes = [LocalScene(scene.start, scene.end, scene.timeline) for scene in plan.scenes]
+            assert _raises((pickle.PicklingError, TypeError, AttributeError), pickle.dumps, plan.scenes)
+            render._prepare(plan)
+    finally:
+        if previous is None:
+            os.environ.pop(render.RENDER_WORKERS_VARIABLE, None)
+        else:
+            os.environ[render.RENDER_WORKERS_VARIABLE] = previous
+    assert safe_layout.block_box(title)[1] < top_before, "se decidió igual: la palabra subió para que se lea"
 
 
 CARD_LAYOUT_TOLERANCE_PX = 24
@@ -1170,6 +1505,58 @@ def test_behind_words_count_as_behind_only_where_the_scene_really_masks_the_pers
     masked, unmasked = elements["text-0001-behind-01"], elements["text-0001-01"]
     assert masked["behind_person"] and [box[0] for box in masked["boxes"]] == [0], masked
     assert not unmasked.get("behind_person") and [box[0] for box in unmasked["boxes"]] == [1], unmasked
+
+
+def test_a_behind_word_drawn_on_top_keeps_unmasked_of_even_if_its_block_was_registered_before():
+    """Codex (PR #10): en el render de un proceso, «NO» (adelante) registra el bloque en la escena con máscara, sin
+    unmasked_of; cuando «IMPORTA» (detrás) pasa por la ventana sin máscara, el mismo id llegaba con unmasked_of y se
+    ignoraba: la palabra quedaba sin él y el verificador la contaba tapada. Tampoco «NO» se lo tiene que llevar,
+    pase primero la escena que pase."""
+    import render
+    from layout_record import LayoutRecorder
+    from scenes import IntroWindowScene, TalkingScene
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    block = WordBlock(build_title([TitleLine("heavy", [WordSpec("NO", 0.0)]),
+                                   TitleLine("heavy", [WordSpec("IMPORTA", 0.0)], behind_subject=True)], max_width=700),
+                      anchor=(540, 300), end=2.0)
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                           scenes=[TalkingScene(0.0, 1.0, timeline),
+                                   IntroWindowScene(1.0, 2.0, Framing(1.18, 760, 880), eye_boxes_start=1.1)],
+                           text_blocks=[block], defocus_intro=False)
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    for times in ((0.5, 1.5), (1.5, 0.5)):
+        with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+            for frame, time in enumerate(times):
+                recorder.begin_frame(frame)
+                render._compose(plan, FrameContext(time, display, analysis, FACE_SOURCE_POINT), recorder)
+            elements = {element["id"]: element for element in recorder.as_dict(2)["elements"]}
+        on_top, front = elements["text-0001-02"], elements["text-0001-01"]
+        assert on_top.get("unmasked_of") == "text-0001-behind-02" and "text-0001-behind-02" in elements, (times, on_top)
+        assert "unmasked_of" not in front, (times, front)
+
+
+def test_frames_without_a_person_mask_count_as_uncovered_for_the_behind_text():
+    """Si el título de detrás pasa por una escena sin máscara (la ventana de presentación), ahí va encima y se lee
+    entero: el motor no lo tiene que subir ni pasar adelante (antes salteaba esos cuadros), y el layout lo dice con
+    «unmasked_of» para que el verificador cuente lo mismo."""
+    import render
+    from scenes import IntroWindowScene, TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
+        video = os.path.join(folder, "persona.mp4")
+        _wall_with_person(video, PERSON_COVERING_THE_TITLE)
+        plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"))
+        timeline = plan.framing_timeline
+        plan.scenes = [TalkingScene(0.0, 0.06, timeline),   # tapa solo el primer cuadro medido: se lee el 92 %
+                       IntroWindowScene(0.06, 1.0, Framing(1.0, *FACE_SOURCE_POINT), eye_boxes_start=0.5)]
+        anchor_before = title.anchor
+        render.render(plan)
+        with open(os.path.join(folder, "reel.layout.json"), encoding="utf-8") as layout_file:
+            layout = json.load(layout_file)
+    assert title.anchor == anchor_before and title.has_words_behind(), title.anchor
+    elements = {element["id"]: element for element in layout["elements"] if element["kind"] == "text"}
+    on_top = [element for element in elements.values() if element.get("unmasked_of")]
+    assert on_top and all(element["unmasked_of"] in elements and not element.get("behind_person") for element in on_top)
 
 
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():

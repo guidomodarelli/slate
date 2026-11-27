@@ -1,12 +1,13 @@
 """Bloques de texto animados: pilas de palabras, títulos serif + pesada y subtítulos palabra por palabra."""
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from PIL import Image
 
-from constants import (BLOCK_EXIT_SECONDS, ENTRANCE_BLUR_PX, ENTRANCE_DISTANCE_PX, EXIT_BLUR_RADIUS_PX, EXIT_DROP_PX,
-                       FADE_BLUR_RADIUS_PX, RECEDE_SECONDS, SLAM_BLUR_RADIUS_PX, SLAM_START_SCALE,
-                       STACK_LINE_ADVANCE_EM, TITLE_LINE_GAP_EM, WHITE, WORD_ENTRANCE_SECONDS, WORD_SPACE_EM)
+from constants import (ACCENT_MIN_SATURATION, BLOCK_EXIT_SECONDS, ENTRANCE_BLUR_PX, ENTRANCE_DISTANCE_PX,
+                       EXIT_BLUR_RADIUS_PX, EXIT_DROP_PX, FADE_BLUR_RADIUS_PX, FONT_WEIGHTS, RECEDE_SECONDS,
+                       SLAM_BLUR_RADIUS_PX, SLAM_START_SCALE, STACK_LINE_ADVANCE_EM, TITLE_LINE_GAP_EM, WHITE,
+                       WORD_ENTRANCE_SECONDS, WORD_SPACE_EM)
 from layout_record import word_part
 from motion import (clamp01, directional_blur, ease_in_cubic, ease_in_out_cubic, ease_out_back, ease_out_cubic,
                     gaussian_blur_rgba, lerp, multiply_alpha, paste_rgba)
@@ -46,9 +47,18 @@ def _sprite(word, style, size):
     return render_sprite(word.text, style, int(size * word.scale), word.color, is_glowing(word.color), word.marker)
 
 
+def is_accent(color):
+    """¿Es un color de acento (amarillo, rojo…) y no blanco, gris o negro? Lo dice el layout («accent»)."""
+    if color is None:
+        return False
+    red, green, blue = color[:3]
+    return max(red, green, blue) - min(red, green, blue) >= ACCENT_MIN_SATURATION
+
+
 @dataclass
 class PlacedWord:
-    """Palabra ubicada respecto del ancla de su bloque. width es el ancho del texto (sin sombra ni brillo)."""
+    """Palabra ubicada respecto del ancla de su bloque. width es el ancho del texto (sin sombra ni brillo); color y
+    weight (el grosor de su tipografía: heavy, bold o regular) van al layout, para saber si se distingue de Instagram."""
     image: Image.Image
     center_x: float
     center_y: float
@@ -57,6 +67,8 @@ class PlacedWord:
     width: float = 0.0
     behind_subject: bool = False
     text: str = ""
+    color: tuple = None
+    weight: str = None
 
 
 @dataclass
@@ -104,6 +116,14 @@ class WordBlock:
     def has_words_behind(self):
         return any(word.behind_subject for word in self.words)
 
+    def translate(self, delta_x, delta_y):
+        """Corre el bloque entero: el ancla y, si se aleja (recede), también el lugar adonde va. Así toda la animación
+        queda corrida igual (correr solo el ancla se iba perdiendo durante el recede). Los gráficos tienen el mismo
+        método: la zona segura y la legibilidad corren cualquier elemento igual."""
+        self.anchor = (self.anchor[0] + delta_x, self.anchor[1] + delta_y)
+        if self.recede is not None:
+            self.recede = replace(self.recede, anchor=(self.recede.anchor[0] + delta_x, self.recede.anchor[1] + delta_y))
+
     def layout_label(self):
         """Lo que dice el bloque, para el layout del reel (y para los avisos de la zona segura)."""
         return " ".join(word.text for word in self.words if word.text) or "texto"
@@ -135,8 +155,9 @@ class WordBlock:
             self._scaled_cache[key] = image.resize(size, Image.Resampling.BICUBIC)
         return self._scaled_cache[key]
 
-    def draw(self, canvas, time, layer=ALL_LAYERS):
-        """Dibuja las palabras visibles. layer elige cuáles: todas, solo las de detrás o solo las de adelante."""
+    def draw(self, canvas, time, layer=ALL_LAYERS, only_word=None):
+        """Dibuja las palabras visibles. layer elige cuáles: todas, solo las de detrás o solo las de adelante;
+        only_word, una sola palabra (por su número en el bloque), para medir cuánto se ve."""
         if layer not in LAYERS:
             raise ValueError(f"WordBlock.draw: capa «{layer}» desconocida; usá una de {LAYERS}")
         if not self.is_visible(time):
@@ -148,11 +169,13 @@ class WordBlock:
                 return
             exit_progress = clamp01((time - self.end) / BLOCK_EXIT_SECONDS)
         for word_index, word in enumerate(self.words):
+            if only_word is not None and word_index != only_word:
+                continue
             if time < word.start - EARLY_VISIBILITY_SECONDS:
                 continue
             if (layer == BEHIND_LAYER and not word.behind_subject) or (layer == FRONT_LAYER and word.behind_subject):
                 continue
-            with word_part(word_index + 1, word.text or "palabra"):
+            with word_part(word_index + 1, word.text or "palabra", is_accent(word.color), word.weight):
                 self._draw_word(canvas, word_index, word, time, anchor_x, anchor_y, block_scale, exit_progress,
                                 recede_blur)
 
@@ -218,10 +241,17 @@ def _rotate_point(x, y, tilt_deg):
     return x * math.cos(radians) + y * math.sin(radians), -x * math.sin(radians) + y * math.cos(radians)
 
 
-def _place(sprite, center_x, center_y, start, entrance, tilt_deg, behind_subject=False, text=""):
+def _place(sprite, center_x, center_y, start, entrance, tilt_deg, behind_subject=False, word=None, style=None):
+    """La palabra (WordSpec) ya dibujada con su tipografía (style), ubicada y girada."""
     image = sprite.image if abs(tilt_deg) < 0.05 else sprite.image.rotate(tilt_deg, Image.Resampling.BICUBIC, expand=True)
     rotated_x, rotated_y = _rotate_point(center_x, center_y, tilt_deg)
-    return PlacedWord(image, rotated_x, rotated_y, start, entrance, sprite.width, behind_subject, text)
+    return PlacedWord(image, rotated_x, rotated_y, start, entrance, sprite.width, behind_subject,
+                      word.text if word else "", word.color if word else None, _weight(style))
+
+
+def _weight(style):
+    """El grosor de una tipografía, como lo dice el layout (None si no es de las del motor)."""
+    return FONT_WEIGHTS.get(style.font_path) if style is not None else None
 
 
 def _word_centers_x(sprites, space, align):
@@ -252,7 +282,7 @@ def build_stack(lines, size, align="left", tilt_deg=0.0, entrances=DEFAULT_STACK
         for word, sprite, center_x in zip(line, sprites, _word_centers_x(sprites, WORD_SPACE_EM * line_size, align)):
             center_y = y_cursor + line_height - sprite.height / 2
             placed.append(_place(sprite, center_x, center_y, word.start, entrances[entrance_index % len(entrances)], tilt_deg,
-                                 text=word.text))
+                                 word=word, style=style))
             entrance_index += 1
         y_cursor += line_size * line_advance_em
     return placed
@@ -287,7 +317,7 @@ def build_title(lines, max_width, heavy_max_size=190, serif_size=74, grotesk_siz
         sprites = [_sprite(word, style, size) for word in line.words]
         for word, sprite, center_x in zip(line.words, sprites, _word_centers_x(sprites, WORD_SPACE_EM * size, "center")):
             placed.append(_place(sprite, center_x, box_top + sprite.height / 2, word.start, TITLE_ENTRANCES[line.kind],
-                                 tilt_deg, line.behind_subject, word.text))
+                                 tilt_deg, line.behind_subject, word, style))
         previous_ink_bottom = box_top + ink_bottom
         previous_size = size
     return placed
@@ -299,6 +329,7 @@ def build_karaoke(words, anchor, size, end, style=GROTESK, entrance="pop"):
     for index, word in enumerate(words):
         word_end = words[index + 1].start if index + 1 < len(words) else end
         sprite = _sprite(word, style, size)
-        placed = [PlacedWord(sprite.image, 0.0, 0.0, word.start, entrance, sprite.width, text=word.text)]
+        placed = [PlacedWord(sprite.image, 0.0, 0.0, word.start, entrance, sprite.width, text=word.text, color=word.color,
+                             weight=_weight(style))]
         blocks.append(WordBlock(placed, anchor, word_end, exit_style="cut", entrance_seconds=0.10))
     return blocks

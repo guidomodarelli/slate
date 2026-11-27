@@ -7,15 +7,22 @@ El motor kinético escribe, por cada cuadro de salida, la caja de tinta de cada 
                   {"id": "xp-bar", "kind": "graphic", "label": "barra de XP", "boxes": […]},
                   {"id": "face", "kind": "face", "label": "cara", "boxes": […]}]}
 Los cuadros van desde 0; x1 e y1 son exclusivos y una caja se puede salir del cuadro (eso es lo que se controla).
-Dos claves opcionales por elemento: «behind_person» (true si el texto va detrás de la persona: no tapa la cara) y
-«scene» (el nombre de la escena gráfica a la que pertenece: sirve para ver escenas repetidas o muy cortas).
+Claves opcionales por elemento: «behind_person» (true si el texto va detrás de la persona: no tapa la cara), «scene»
+(el nombre de la escena gráfica a la que pertenece: sirve para ver escenas repetidas o muy cortas), «visible»
+([[cuadro, fracción], …]: qué parte de la tinta de un texto de detrás no tapa la persona), «unmasked_of» (el id de
+la versión de detrás de un texto que en una escena sin máscara va encima: esos cuadros se leen), «accent» (true si el
+texto es de color, como el amarillo o el rojo) y «weight» (el grosor de su letra: heavy, bold o regular).
 
 Qué se controla (un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS):
   · Bordes (error): un texto que se sale del cuadro queda cortado.
   · Encimados (error): dos textos que se pisan.
   · Instagram (aviso): un texto o un gráfico debajo de la barra de arriba, la columna de íconos o la descripción de
-    abajo, o pegado al borde (instagram_zones.py).
+    abajo, o pegado al borde (instagram_zones.py). En la zona de precaución de arriba («+ Reels Amigos», solo en el
+    primer reel), un texto que se distingue de la interfaz (grande y grueso, o de color y no chico) es información;
+    uno chico o fino, o un gráfico, es aviso: se confunde con los botones de Instagram.
   · Cara (aviso): un texto que tapa la cara.
+  · Legible (aviso): un texto detrás de la persona que no se lee nunca (regla de Guido, 26/11/2026): ninguna racha de
+    MIN_READABLE_SECONDS con al menos READABLE_VISIBLE_FRACTION de su tinta a la vista.
   · Escenas y huecos (aviso, reglas del estilo kinético): una escena gráfica que se ve menos de un segundo o que se
     repite, y palabras de una misma línea separadas por huecos grandes.
 """
@@ -25,10 +32,12 @@ import os
 from collections import defaultdict
 from dataclasses import dataclass
 
-from instagram_zones import EDGE_MARGIN_PX, EDGE_ZONE_NAME, intrusions
+from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
+                             FRAME_SIZE, WEIGHTS, cautions, intrusions, stands_out)
 from results import ERROR, INFO, OK, WARNING, CheckResult
 from thresholds import (FACE_COVER_RATIO, LAYOUT_SCHEMA, LAYOUT_SUFFIX, MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS,
-                      MIN_LAYOUT_ISSUE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX, REPEATED_SCENE_GAP_SECONDS,
+                      MIN_LAYOUT_ISSUE_SECONDS, MIN_READABLE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX,
+                      READABLE_VISIBLE_FRACTION, REPEATED_SCENE_GAP_SECONDS,
                       SAME_LINE_OVERLAP_RATIO, TEXT_OVERLAP_RATIO, ZONE_TOLERANCE_PX)
 
 TEXT_KIND, GRAPHIC_KIND, FACE_KIND = "text", "graphic", "face"
@@ -47,6 +56,10 @@ class Element:
     boxes: dict          # cuadro → (x0, y0, x1, y1)
     behind_person: bool = False
     scene: str = ""
+    visible: dict = None          # cuadro → fracción de la tinta a la vista (textos detrás de la persona)
+    unmasked_of: str = ""         # id de la versión de detrás de este texto, si acá va encima (escena sin máscara)
+    accent: bool = False          # texto de color (amarillo, rojo…), no blanco ni gris
+    weight: str = ""              # grosor de la letra (WEIGHTS) o "" si el layout no lo dice
 
 
 @dataclass(frozen=True)
@@ -82,8 +95,21 @@ def _parse_element(index, item, name):
                              f"cuadro desde 0, x0 < x1 e y0 < y1: {str(entry)[:80]}")
         boxes[entry[0]] = tuple(entry[1:])
     scene = item.get("scene", "")
+    visible = {}
+    for entry in item.get("visible", []) if isinstance(item.get("visible", []), list) else [None]:
+        if not (isinstance(entry, list) and len(entry) == 2 and _is_integer(entry[0])
+                and isinstance(entry[1], (int, float)) and not isinstance(entry[1], bool) and 0 <= entry[1] <= 1):
+            raise ValueError(f"{where} («{item['id']}») tiene un «visible» que no es [cuadro, fracción entre 0 y 1]: "
+                             f"{str(entry)[:80]}")
+        visible[entry[0]] = float(entry[1])
+    if not isinstance(item.get("accent", False), bool):
+        raise ValueError(f"{where} («{item['id']}») tiene «accent» = {item['accent']!r}; tiene que ser true o false")
+    if item.get("weight", WEIGHTS[0]) not in WEIGHTS:
+        raise ValueError(f"{where} («{item['id']}») tiene «weight» = {item['weight']!r}; tiene que ser {', '.join(WEIGHTS)}")
     return Element(item["id"], item["kind"], item["label"], boxes, bool(item.get("behind_person", False)),
-                   scene if isinstance(scene, str) else "")
+                   scene if isinstance(scene, str) else "", visible,
+                   item.get("unmasked_of") if isinstance(item.get("unmasked_of"), str) else "",
+                   item.get("accent", False), item.get("weight", ""))
 
 
 def load_layout(path):
@@ -213,25 +239,62 @@ def check_overlapping_texts(layout):
     return _result("Encimados", ERROR, problems, "ningún texto se encima con otro")
 
 
+def _looks(element, text_height, frame_height):
+    """Cómo es un texto, para decir por qué se confunde con la interfaz de Instagram (en píxeles de 1080×1920)."""
+    height = round(text_height * FRAME_SIZE[1] / frame_height)
+    weight = element.weight or "grosor sin dato"
+    return (f"{height} px de alto, {weight}, {'de color' if element.accent else 'blanco'}: se distingue en blanco y "
+            f"grueso desde {CAUTION_WHITE_MIN_HEIGHT_PX} px, o de color desde {CAUTION_ACCENT_MIN_HEIGHT_PX} px")
+
+
 def check_instagram_zones(layout):
-    """Textos y gráficos debajo de lo que dibuja Instagram o pegados al borde (aviso)."""
+    """Textos y gráficos debajo de lo que dibuja Instagram o pegados al borde (aviso). En la zona de precaución de
+    arriba («+ Reels Amigos», solo en el primer reel) un texto que se distingue de la interfaz (stands_out) es
+    información; uno que no, o un gráfico, es aviso: se confunde con los botones o lo tapa esa fila."""
     width, height = layout.size
     problems = []
+    distinct = []
     for element in layout.elements:
         if element.kind == FACE_KIND:
             continue
         touched = defaultdict(set)
         labels = {}
+        standing_out, confusing = set(), {}
         for frame, box in element.boxes.items():
-            for zone in intrusions(_shrunk(box, ZONE_TOLERANCE_PX), width, height):
+            shrunk = _shrunk(box, ZONE_TOLERANCE_PX)
+            for zone in intrusions(shrunk, width, height):
                 touched[zone.name].add(frame)
                 labels[zone.name] = zone.label
+            if cautions(shrunk, width, height):
+                text_height = box[3] - box[1]
+                if element.kind == TEXT_KIND and stands_out(text_height, element.weight, element.accent, height):
+                    standing_out.add(frame)
+                else:
+                    confusing[frame] = text_height
         for zone_name, frames in touched.items():
             for run in _long_runs(frames, layout.fps):
-                where = (f"queda pegado al borde (deja menos de {EDGE_MARGIN_PX} px de aire)" if zone_name == EDGE_ZONE_NAME
+                where = (f"queda pegado al borde (no deja {EDGE_ZONE_LABEL})" if zone_name == EDGE_ZONE_NAME
                          else f"cae debajo de {labels[zone_name]}")
                 problems.append(f"{_quoted(element)} {where} {_span(run, layout.fps)}")
-    return _result("Instagram", WARNING, problems, "textos y gráficos adentro de la zona segura de Instagram")
+        for run in _long_runs(confusing, layout.fps):
+            if element.kind == TEXT_KIND:
+                tallest = max(confusing[frame] for frame in range(run[0], run[1] + 1) if frame in confusing)
+                why = f"se confunde con los botones de Instagram ({_looks(element, tallest, height)})"
+            else:
+                why = "en el primer reel lo tapa «+ Reels Amigos»"
+            problems.append(f"{_quoted(element)} cae en la zona de precaución de arriba y {why} {_span(run, layout.fps)}")
+        if _long_runs(standing_out, layout.fps):
+            distinct.append(_quoted(element))
+    caution_note = ""
+    if distinct:
+        caution_note = (f"en la zona de precaución de arriba van {', '.join(distinct)}, que se distingue"
+                        f"{'n' if len(distinct) > 1 else ''} de la interfaz (en el primer reel ahí está «+ Reels Amigos»)")
+    if problems:
+        result = _result("Instagram", WARNING, problems, "")
+        return CheckResult(result.name, result.status, result.detail + (f"\n{caution_note}" if caution_note else ""))
+    if distinct:
+        return CheckResult("Instagram", INFO, f"textos y gráficos adentro de la zona segura de Instagram; {caution_note}")
+    return CheckResult("Instagram", OK, "textos y gráficos adentro de la zona segura de Instagram")
 
 
 def check_face_cover(layout):
@@ -249,6 +312,35 @@ def check_face_cover(layout):
                 worst = max(covering[frame] for frame in range(run[0], run[1] + 1) if frame in covering)
                 problems.append(f"{_quoted(element)} tapa el {worst * 100:.0f} % de la cara {_span(run, layout.fps)}")
     return _result("Cara", WARNING, problems, "ningún texto tapa la cara")
+
+
+def check_legibility(layout):
+    """Textos detrás de la persona que no se leen nunca (aviso): ni MIN_READABLE_SECONDS seguidos con al menos
+    READABLE_VISIBLE_FRACTION de su tinta a la vista. Regla de Guido (26/11/2026): «si la palabra nunca se va a ver,
+    podés comer un poco de margen» (el motor lo hace solo; esto avisa si igual quedó tapada)."""
+    behind = [element for element in layout.elements if element.kind == TEXT_KIND and element.behind_person]
+    measured = [element for element in behind if element.visible]
+    if not behind:
+        return CheckResult("Legible", OK, "no hay textos detrás de la persona")
+    if not measured:
+        return CheckResult("Legible", INFO, "el layout no dice cuánto se ve de los textos de detrás: no se controló")
+    needed = max(1, math.ceil(MIN_READABLE_SECONDS * layout.fps - 1e-9))
+    # El mismo texto, en una escena sin máscara, va encima de la persona: esos cuadros se leen enteros (la misma regla
+    # que usa el motor para decidir si lo sube).
+    on_top = {element.unmasked_of: set(element.boxes) for element in layout.elements if element.unmasked_of}
+    problems = []
+    for element in measured:
+        uncovered = on_top.get(element.id, set())
+        if len(element.visible) + len(uncovered) < needed:
+            continue
+        readable = {frame for frame, fraction in element.visible.items() if fraction >= READABLE_VISIBLE_FRACTION}
+        readable |= uncovered
+        if not any(run[1] - run[0] + 1 >= needed for run in visibility_runs(readable)):
+            best = max(element.visible.values())
+            problems.append(f"{_quoted(element)} va detrás de la persona y no se lee nunca: se ve como mucho el "
+                            f"{best * 100:.0f} % (hace falta el {READABLE_VISIBLE_FRACTION * 100:.0f} % durante "
+                            f"{MIN_READABLE_SECONDS:.1f} s)")
+    return _result("Legible", WARNING, problems, "los textos de detrás de la persona se llegan a leer")
 
 
 def check_graphic_scenes(layout):
@@ -330,4 +422,5 @@ def check_layout(reel_path, layout_path=None, reel_size=None):
         results.append(CheckResult("Layout", WARNING, f"el layout es de {layout.size[0]}×{layout.size[1]} y el reel de "
                                                        f"{reel_size[0]}×{reel_size[1]}: quizás es de otra versión"))
     return results + [check_out_of_frame(layout), check_overlapping_texts(layout), check_instagram_zones(layout),
-                      check_face_cover(layout), check_graphic_scenes(layout), check_word_gaps(layout)]
+                      check_face_cover(layout), check_legibility(layout), check_graphic_scenes(layout),
+                      check_word_gaps(layout)]

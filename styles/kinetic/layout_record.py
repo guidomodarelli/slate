@@ -9,7 +9,12 @@ píxeles del cuadro de salida, enteros, x1/y1 exclusivos y sin recortar al cuadr
 (text-0001-03 es la tercera palabra del bloque 1): así se controlan también los huecos entre palabras. Dos claves
 opcionales: "behind_person": true en los textos que van detrás de la persona (la persona los tapa: no cuentan como
 texto sobre la cara) y "scene": "<nombre>" en los gráficos que forman una escena (level up, cronómetro…), para avisar
-si una escena se repite o dura muy poco.
+si una escena se repite o dura muy poco. Los textos de detrás llevan además "visible": [[cuadro, fracción], …], la parte
+de su tinta que la persona no tapa en cada cuadro (chequeo «Legible»). Si el mismo texto de la capa de atrás pasa por una escena sin máscara (va encima de la persona), ahí es otro elemento, sin
+"behind_person" y con "unmasked_of": el id de su versión de detrás (para el chequeo «Legible», esos cuadros se leen).
+Cada palabra dice además cómo es su letra: "weight" (heavy, bold o regular: el grosor de su tipografía) y "accent": true
+si es de color (amarillo, rojo…; no blanco ni gris). Con eso y el alto de su caja, el verificador sabe si se distingue
+de la interfaz de Instagram en la zona de precaución de arriba.
 
 Cómo se registra: mientras el render dibuja un elemento (`with recorder.element(...)`), cada pegado sobre el cuadro
 (motion.paste_rgba y composite_layer) le avisa al registrador activo, que suma la caja de tinta de lo pegado. Lo que
@@ -20,11 +25,15 @@ import os
 import re
 from contextlib import contextmanager
 
+import numpy as np
+
 LAYOUT_SCHEMA = "slate.reel_layout/1"
 LAYOUT_SUFFIX = ".layout.json"
 KIND_TEXT, KIND_GRAPHIC, KIND_FACE = "text", "graphic", "face"
 INK_ALPHA_THRESHOLD = 128
 _INK_TABLE = [0] * INK_ALPHA_THRESHOLD + [255] * (256 - INK_ALPHA_THRESHOLD)
+OCCLUDER_LEVEL = 128          # la máscara de la persona tapa donde vale 50 % o más
+VISIBLE_DECIMALS = 3
 TEMPORARY_SUFFIX = ".tmp"
 _active = None
 
@@ -43,12 +52,13 @@ def note_paste(canvas, image, left, top):
 
 
 @contextmanager
-def word_part(number, label):
-    """Lo usa el bloque de texto al dibujar cada palabra: si se está registrando el layout, cada una tiene su caja."""
+def word_part(number, label, accent=False, weight=None):
+    """Lo usa el bloque de texto al dibujar cada palabra: si se está registrando el layout, cada una tiene su caja (y
+    dice si es de color y el grosor de su letra)."""
     if _active is None:
         yield
         return
-    with _active.part(number, label):
+    with _active.part(number, label, accent, weight):
         yield
 
 
@@ -94,7 +104,10 @@ class LayoutRecorder:
         self.frame = None
         self._target = None
         self._current = None
+        self._unmasked_of = None   # el id de detrás del elemento que se está dibujando, si acá va encima
         self._pending = {}
+        self._pending_visible = {}
+        self._occluder = None
         self._collectors = []
 
     def __enter__(self):
@@ -113,36 +126,63 @@ class LayoutRecorder:
         self._flush()
         self.frame = frame_index
 
-    def _register(self, element_id, kind, label, behind_person=False, scene=None):
-        if element_id not in self.elements:
+    def _register(self, element_id, kind, label, behind_person=False, scene=None, unmasked_of=None, accent=False,
+                  weight=None):
+        """Da de alta el elemento o, si ya estaba, le suma lo que ahora se sabe de él. Un mismo id puede llegar primero
+        sin un dato y después con él: por ejemplo, una palabra que se registró en otro proceso antes de pasar por una
+        escena sin máscara. Antes se quedaba con lo primero que llegaba y el layout dependía del orden."""
+        entry = self.elements.get(element_id)
+        if entry is None:
             entry = {"id": element_id, "kind": kind, "label": label, "boxes": []}
-            if behind_person:
-                entry["behind_person"] = True
-            if scene:
-                entry["scene"] = scene
             self.elements[element_id] = entry
             self.order.append(element_id)
+        if behind_person and not entry.get("behind_person"):
+            entry["behind_person"] = True
+            entry.setdefault("visible", [])
+        if scene and not entry.get("scene"):
+            entry["scene"] = scene
+        if unmasked_of:
+            entry["unmasked_of"] = unmasked_of
+        if accent:
+            entry["accent"] = True
+        if weight:
+            entry["weight"] = weight
 
     @contextmanager
-    def element(self, element_id, kind, label, target, behind_person=False, scene=None):
-        """Lo que se dibuje adentro sobre target (el cuadro) cuenta como este elemento en el cuadro actual."""
-        self._register(element_id, kind, label, behind_person, scene)
-        previous = (self._current, self._target)
-        self._current, self._target = element_id, target
+    def occluded_by(self, mask):
+        """Mientras se dibujan los textos de detrás: la máscara de la persona (L, 255 = persona) que los tapa."""
+        self._occluder = None if mask is None else np.asarray(mask) >= OCCLUDER_LEVEL
         try:
             yield
         finally:
-            self._current, self._target = previous
+            self._occluder = None
 
     @contextmanager
-    def part(self, number, label):
-        """Una parte del elemento actual con su propia caja (cada palabra de un bloque de texto)."""
+    def element(self, element_id, kind, label, target, behind_person=False, scene=None, unmasked_of=None):
+        """Lo que se dibuje adentro sobre target (el cuadro) cuenta como este elemento en el cuadro actual.
+        unmasked_of: el id del mismo texto cuando va detrás de la persona, si acá va encima (escena sin máscara)."""
+        self._register(element_id, kind, label, behind_person, scene, unmasked_of)
+        previous = (self._current, self._target, self._unmasked_of)
+        self._current, self._target, self._unmasked_of = element_id, target, unmasked_of
+        try:
+            yield
+        finally:
+            self._current, self._target, self._unmasked_of = previous
+
+    @contextmanager
+    def part(self, number, label, accent=False, weight=None):
+        """Una parte del elemento actual con su propia caja (cada palabra de un bloque de texto). Si el elemento va
+        encima en una escena sin máscara, la parte dice de qué palabra de detrás es (unmasked_of): sale del dibujo en
+        curso, no de lo guardado, porque el mismo bloque dibuja en el mismo cuadro sus palabras de adelante (sin
+        unmasked_of) y las de detrás que van encima (con)."""
         if self._current is None:
             yield
             return
         parent = self.elements[self._current]
         part_id = f"{self._current}-{number:02d}"
-        self._register(part_id, parent["kind"], label, parent.get("behind_person", False), parent.get("scene"))
+        unmasked_of = f"{self._unmasked_of}-{number:02d}" if self._unmasked_of else None
+        self._register(part_id, parent["kind"], label, parent.get("behind_person", False), parent.get("scene"),
+                       unmasked_of, accent, weight)
         previous = self._current
         self._current = part_id
         try:
@@ -154,8 +194,11 @@ class LayoutRecorder:
         """Suma las cajas que registró otro proceso (el render en paralelo) para los mismos elementos."""
         for element in elements:
             self._register(element["id"], element["kind"], element["label"], element.get("behind_person", False),
-                           element.get("scene"))
+                           element.get("scene"), element.get("unmasked_of"), element.get("accent", False),
+                           element.get("weight"))
             self.elements[element["id"]]["boxes"].extend(element["boxes"])
+            if "visible" in element:
+                self.elements[element["id"]]["visible"].extend(element["visible"])
 
     def add_box(self, element_id, kind, label, box):
         """Una caja calculada aparte (por ejemplo, la cara)."""
@@ -176,6 +219,23 @@ class LayoutRecorder:
             boxes.append(box)
         if self._current is not None and canvas is self._target:
             self._union(box)
+            if self.elements[self._current].get("behind_person"):
+                self._count_visible(image, left, top)
+
+    def _count_visible(self, image, left, top):
+        """Cuánta tinta de lo pegado queda a la vista (lo que está adentro del cuadro y no tapa la persona)."""
+        ink = np.asarray(image.getchannel("A")) >= INK_ALPHA_THRESHOLD
+        height, width = ink.shape
+        frame_height, frame_width = self.size[1], self.size[0]
+        x0, y0 = max(0, left), max(0, top)
+        x1, y1 = min(frame_width, left + width), min(frame_height, top + height)
+        if x1 <= x0 or y1 <= y0:
+            return
+        inside = ink[y0 - top:y1 - top, x0 - left:x1 - left]
+        covered = 0 if self._occluder is None else int((inside & self._occluder[y0:y1, x0:x1]).sum())
+        total = int(inside.sum())
+        seen, counted = self._pending_visible.get(self._current, (0, 0))
+        self._pending_visible[self._current] = (seen + total - covered, counted + total)
 
     def _union(self, box):
         current = self._pending.get(self._current)
@@ -189,7 +249,11 @@ class LayoutRecorder:
     def _flush(self):
         for element_id, box in self._pending.items():
             self.elements[element_id]["boxes"].append([self.frame] + box)
+        for element_id, (seen, counted) in self._pending_visible.items():
+            if counted:
+                self.elements[element_id]["visible"].append([self.frame, round(seen / counted, VISIBLE_DECIMALS)])
         self._pending = {}
+        self._pending_visible = {}
 
     def as_dict(self, frame_count):
         """El layout con el contrato de arriba. Los elementos van ordenados por id: así el archivo es el mismo se dibuje
@@ -198,6 +262,7 @@ class LayoutRecorder:
         elements = [self.elements[element_id] for element_id in sorted(self.order) if self.elements[element_id]["boxes"]]
         for element in elements:
             element["boxes"].sort()
+            element.get("visible", []).sort()
         return {"schema": LAYOUT_SCHEMA, "size": list(self.size), "fps": self.fps, "frame_count": frame_count,
                 "elements": elements}
 

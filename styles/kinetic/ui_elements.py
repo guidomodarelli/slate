@@ -1,6 +1,6 @@
-"""Interfaz y objetos dibujados a mano (genéricos, sin logos de ninguna red): manitos, documentos, botón «Seguir»,
-cronómetro y lo que se ve en la pantalla del celular: se busca la cuenta, se entra al perfil (con los datos reales
-de Instagram si se los pasás), se toca el reel y se reproduce."""
+"""Interfaz y objetos dibujados a mano (genéricos, sin logos de ninguna red): documentos, botón «Seguir» y lo que
+se ve en la pantalla del celular: se busca la cuenta, se entra al perfil (con los datos reales de Instagram si se
+los pasás), se toca el reel y se reproduce. La manito que toca es la de pixel art (pixel_assets.make_pixel_hand)."""
 import json
 import math
 import os
@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
-from constants import (FOLLOW_BLUE, FOLLOW_BLUE_PRESSED, FONT_HEAVY, FONT_UI, FONT_UI_BOLD, FONT_UI_SEMIBOLD, INK, RED,
+from constants import (FOLLOW_BLUE, FOLLOW_BLUE_PRESSED, FONT_HEAVY, FONT_UI, FONT_UI_BOLD, FONT_UI_SEMIBOLD, INK,
                        SOCIAL_DARK_BACKGROUND, SOCIAL_DARK_DIVIDER, SOCIAL_DARK_FIELD, SOCIAL_DARK_GREY_TEXT,
                        SOCIAL_DARK_TEXT, SOCIAL_DIVIDER, SOCIAL_GREY_TEXT, SOCIAL_LIGHT_GREY, WHITE, YELLOW)
 from framing import crop_center
@@ -21,44 +21,12 @@ from typography import draw_text_with_emoji, load_font, wrap_text_with_emoji
 
 SUPERSAMPLING = 3
 
-# ---------------------------------------------------------------- manitos (guante blanco con borde negro)
-HAND_SUPERSAMPLING = 4
-HAND_MARGIN = 14
-HAND_STROKE_UNITS = 0.85
-HAND_SHADOW_OFFSET = (7, 9)
-HAND_SHADOW_OPACITY = 0.35
-
-# Manito que toca: índice estirado, los otros tres dedos doblados (cada uno con su borde) y el pulgar.
-# Medidas en unidades de dibujo: (x0, y0, x1, y1, radio).
-POINTER_GRID = (29, 34)
-POINTER_PALM = (6.0, 15.5, 27.6, 31.6, 5.0)
-POINTER_INDEX = (8.6, 0.0, 14.2, 20.5, 2.8)
-POINTER_FOLDED_FINGERS = ((14.2, 8.2, 19.2, 21.0, 2.5), (19.2, 10.0, 23.8, 21.5, 2.3), (23.8, 12.6, 27.6, 22.0, 1.9))
-POINTER_FINGER_BASE_Y = 17.6
-POINTER_THUMB = ((8.4, 24.6), (3.0, 18.2), 5.2)
-
-# Manito que te señala (el índice viene hacia la cámara, como «¡vos!»): puño de frente, tres dedos doblados
-# apilados, el pulgar cruzado y la yema del índice adelante de todo.
-VIEWER_GRID = (30, 33)
-VIEWER_FIST = (5.0, 8.6, 27.6, 30.2, 8.0)
-VIEWER_CURLED_FINGERS = ((11.2, 23.4, 26.2, 29.0, 2.8), (10.6, 18.6, 27.2, 24.4, 2.9), (10.2, 13.8, 27.8, 19.8, 3.0))
-VIEWER_THUMB = ((3.6, 15.2), (12.6, 18.8), 6.0)
-VIEWER_FINGER_BASE = (7.4, 6.0, 20.6, 17.2)
-VIEWER_FINGERTIP = (5.2, 0.4, 19.2, 14.4)
-VIEWER_FINGERTIP_SHADE = (226, 230, 238)
-VIEWER_FINGERTIP_HIGHLIGHT = (238, 241, 246)
-
 DOCUMENT_STYLES = {"doc": ("DOC", (43, 111, 224)), "pdf": ("PDF", (222, 64, 46)), "xls": ("XLS", (24, 150, 86)),
                    "ppt": ("PPT", (232, 118, 30))}
 DOCUMENT_LINE = (206, 210, 218)
 DOCUMENT_TITLE = (64, 68, 78)
 DOCUMENT_FOLD = (222, 226, 232)
 DOCUMENT_LINE_WIDTHS = (0.84, 0.76, 0.88, 0.68, 0.82, 0.58, 0.74)
-
-STOPWATCH_FACE = (252, 252, 250)
-STOPWATCH_TICK = (70, 74, 84)
-STOPWATCH_BUTTON = (92, 96, 108)
-STOPWATCH_SHADOW_OPACITY = 0.35
 
 # ---------------------------------------------------------------- pantalla del celular
 STATUS_TIME = "9:41"
@@ -93,111 +61,7 @@ TABS_HEIGHT = 48
 PROFILE_REQUIRED_KEYS = ("usuario", "nombre", "bio")
 
 
-# ---------------------------------------------------------------- manitos
-
-class _GlovePainter:
-    """Dibuja una manito por partes en alta resolución: cada parte lleva su propio borde negro, así los dedos se
-    ven separados (y no como una sola mancha)."""
-
-    def __init__(self, grid, height):
-        self.unit = height / grid[1]
-        self.scale = HAND_SUPERSAMPLING
-        self.size = (int(grid[0] * self.unit + 2 * HAND_MARGIN), int(grid[1] * self.unit + 2 * HAND_MARGIN))
-        self.image = Image.new("RGBA", (self.size[0] * self.scale, self.size[1] * self.scale), (0, 0, 0, 0))
-        self.draw = ImageDraw.Draw(self.image)
-        self.stroke = HAND_STROKE_UNITS * self.unit * self.scale
-
-    def to_pixels(self, x, y):
-        """Punto en unidades de dibujo → píxeles de la imagen final (sin la sombra)."""
-        return HAND_MARGIN + x * self.unit, HAND_MARGIN + y * self.unit
-
-    def _point(self, x, y):
-        pixel_x, pixel_y = self.to_pixels(x, y)
-        return pixel_x * self.scale, pixel_y * self.scale
-
-    def _box(self, x0, y0, x1, y1, grow=0.0):
-        left, top = self._point(x0, y0)
-        right, bottom = self._point(x1, y1)
-        return [left - grow, top - grow, right + grow, bottom + grow]
-
-    def rounded(self, x0, y0, x1, y1, radius, fill=WHITE):
-        radius_px = radius * self.unit * self.scale
-        self.draw.rounded_rectangle(self._box(x0, y0, x1, y1, self.stroke), radius=radius_px + self.stroke, fill=INK)
-        self.draw.rounded_rectangle(self._box(x0, y0, x1, y1), radius=radius_px, fill=fill)
-
-    def ellipse(self, box, fill=WHITE):
-        self.draw.ellipse(self._box(*box, self.stroke), fill=INK)
-        self.draw.ellipse(self._box(*box), fill=fill)
-
-    def capsule(self, start, end, width, fill=WHITE):
-        for color, extra in ((INK, 2 * self.stroke), (fill, 0.0)):
-            line_width = width * self.unit * self.scale + extra
-            self.draw.line([self._point(*start), self._point(*end)], fill=color, width=int(line_width))
-            for x, y in (start, end):
-                center_x, center_y = self._point(x, y)
-                self.draw.ellipse([center_x - line_width / 2, center_y - line_width / 2, center_x + line_width / 2,
-                                   center_y + line_width / 2], fill=color)
-
-    def patch(self, x0, y0, x1, y1, bottom_radius, fill=WHITE):
-        """Relleno sin borde: tapa los bordes de las partes que quedan adentro de la palma."""
-        box = self._box(x0, y0, x1, y1)
-        radius_px = bottom_radius * self.unit * self.scale
-        self.draw.rounded_rectangle(box, radius=radius_px, fill=fill)
-        self.draw.rectangle([box[0], box[1], box[2], box[3] - radius_px], fill=fill)
-
-    def arc(self, box, start_deg, end_deg, width_units, fill=INK):
-        self.draw.arc(self._box(*box), start_deg, end_deg, fill=fill, width=max(1, int(width_units * self.unit * self.scale)))
-
-    def finish(self):
-        hand = self.image.resize(self.size, Image.Resampling.LANCZOS)
-        result = Image.new("RGBA", (self.size[0] + 12, self.size[1] + 12), (0, 0, 0, 0))
-        shadow = Image.new("RGBA", self.size, (0, 0, 0, 255))
-        shadow.putalpha(hand.getchannel("A").filter(ImageFilter.GaussianBlur(6))
-                        .point(lambda value: int(value * HAND_SHADOW_OPACITY)))
-        result.alpha_composite(shadow, HAND_SHADOW_OFFSET)
-        result.alpha_composite(hand, (0, 0))
-        return result
-
-
-@lru_cache(maxsize=8)
-def make_hand_pointer(height=170):
-    """Manito blanca con borde negro y el índice estirado (como al tocar un link), con los otros tres dedos
-    doblados y el pulgar bien separados. Devuelve (imagen, punta del dedo)."""
-    painter = _GlovePainter(POINTER_GRID, height)
-    painter.rounded(*POINTER_PALM)
-    for finger in reversed(POINTER_FOLDED_FINGERS):
-        painter.rounded(*finger)
-    painter.rounded(*POINTER_INDEX)
-    palm_left, _, palm_right, palm_bottom, palm_radius = POINTER_PALM
-    painter.patch(palm_left, POINTER_FINGER_BASE_Y, palm_right, palm_bottom, palm_radius)
-    painter.capsule(*POINTER_THUMB)
-    tip = painter.to_pixels((POINTER_INDEX[0] + POINTER_INDEX[2]) / 2, POINTER_INDEX[1] + 0.6)
-    return painter.finish(), tip
-
-
-@lru_cache(maxsize=16)
-def make_hand_pointing_at_viewer(height=200):
-    """Manito blanca que te señala a vos (el índice viene hacia la cámara). Devuelve (imagen, centro de la yema)."""
-    painter = _GlovePainter(VIEWER_GRID, height)
-    painter.rounded(*VIEWER_FIST)
-    for finger in VIEWER_CURLED_FINGERS:
-        painter.rounded(*finger)
-    painter.capsule(*VIEWER_THUMB)
-    painter.ellipse(VIEWER_FINGER_BASE)
-    painter.ellipse(VIEWER_FINGERTIP)
-    tip_left, tip_top, tip_right, tip_bottom = VIEWER_FINGERTIP
-    shade = (tip_left + (tip_right - tip_left) * 0.34, tip_top + (tip_bottom - tip_top) * 0.40, tip_right - 0.9,
-             tip_bottom - 0.9)
-    painter.draw.ellipse(painter._box(*shade), fill=VIEWER_FINGERTIP_SHADE)
-    painter.draw.ellipse(painter._box(tip_left + 0.9, tip_top + 0.9, tip_right - 2.2, tip_bottom - 2.2), fill=WHITE)
-    highlight_left, highlight_top = tip_left + 2.2, tip_top + 2.0
-    painter.draw.ellipse(painter._box(highlight_left, highlight_top, highlight_left + 2.6, highlight_top + 1.8),
-                         fill=VIEWER_FINGERTIP_HIGHLIGHT)
-    tip = painter.to_pixels((tip_left + tip_right) / 2, (tip_top + tip_bottom) / 2)
-    return painter.finish(), tip
-
-
-# ---------------------------------------------------------------- documentos, botón «Seguir» y cronómetro
+# ---------------------------------------------------------------- documentos y botón «Seguir»
 
 @lru_cache(maxsize=16)
 def make_document(kind, width=250):
@@ -252,78 +116,6 @@ def make_follow_button(width, height, following=False, pressed=False):
     ImageDraw.Draw(button).text(((width - font.getlength(label)) / 2, (height - ascent - descent) / 2 - height * 0.02),
                                 label, font=font, fill=INK if following else WHITE)
     return with_shadow(button, radius, blur=16, opacity=0.30, offset_y=8)
-
-
-@lru_cache(maxsize=4)
-def make_stopwatch(diameter=280):
-    """Cronómetro sin aguja (la aguja la dibuja la animación): borde negro, aro amarillo, rayitas, botón arriba y
-    botoncito al costado. Devuelve (imagen, centro de la esfera, radio de la esfera)."""
-    scale = SUPERSAMPLING
-    margin = int(diameter * 0.12)
-    crown = int(diameter * 0.2)
-    size = (diameter + 2 * margin, diameter + 2 * margin + crown)
-    center_x, center_y = size[0] / 2, margin + crown + diameter / 2
-    radius = diameter / 2
-
-    def scaled(*values):
-        return [value * scale for value in values]
-
-    large = Image.new("RGBA", (size[0] * scale, size[1] * scale), (0, 0, 0, 0))
-    shadow = Image.new("L", large.size, 0)
-    ImageDraw.Draw(shadow).ellipse(scaled(center_x - radius, center_y - radius + diameter * 0.05, center_x + radius,
-                                          center_y + radius + diameter * 0.05), fill=int(255 * STOPWATCH_SHADOW_OPACITY))
-    large.paste(Image.new("RGBA", large.size, (0, 0, 0, 255)), (0, 0), shadow.filter(ImageFilter.GaussianBlur(10 * scale)))
-    draw = ImageDraw.Draw(large)
-    side_x, side_y = center_x + radius * 0.80, center_y - radius * 0.80
-    draw.ellipse(scaled(side_x - diameter * 0.075, side_y - diameter * 0.075, side_x + diameter * 0.075,
-                        side_y + diameter * 0.075), fill=INK)
-    draw.rounded_rectangle(scaled(center_x - diameter * 0.06, center_y - radius - crown * 0.62, center_x + diameter * 0.06,
-                                  center_y - radius + 6), radius=4 * scale, fill=INK)
-    button = (center_x - diameter * 0.14, center_y - radius - crown, center_x + diameter * 0.14,
-              center_y - radius - crown * 0.5)
-    draw.rounded_rectangle(scaled(*button), radius=diameter * 0.05 * scale, fill=INK)
-    draw.rounded_rectangle(scaled(button[0] + 5, button[1] + 5, button[2] - 5, button[3] - 5),
-                           radius=diameter * 0.035 * scale, fill=STOPWATCH_BUTTON)
-    draw.ellipse(scaled(center_x - radius, center_y - radius, center_x + radius, center_y + radius), fill=INK)
-    rim = radius - diameter * 0.045
-    draw.ellipse(scaled(center_x - rim, center_y - rim, center_x + rim, center_y + rim), fill=YELLOW)
-    face = rim - diameter * 0.05
-    draw.ellipse(scaled(center_x - face, center_y - face, center_x + face, center_y + face), fill=STOPWATCH_FACE)
-    for index in range(60):
-        angle = 2 * math.pi * index / 60
-        major = index % 5 == 0
-        outer = face - diameter * 0.03
-        inner = outer - (diameter * 0.08 if major else diameter * 0.035)
-        draw.line([tuple(scaled(center_x + outer * math.sin(angle), center_y - outer * math.cos(angle))),
-                   tuple(scaled(center_x + inner * math.sin(angle), center_y - inner * math.cos(angle)))],
-                  fill=STOPWATCH_TICK, width=max(1, int(diameter * (0.018 if major else 0.007) * scale)))
-    return large.resize(size, Image.Resampling.LANCZOS), (center_x, center_y), face
-
-
-def draw_stopwatch_hand(image, center, face_radius, angle_deg, sweep_deg=0.0):
-    """Aguja roja del cronómetro (0° = las 12, en el sentido del reloj) con una estela amarilla detrás que muestra
-    lo rápido que gira."""
-    center_x, center_y = center
-    if sweep_deg > 1:
-        trail = Image.new("RGBA", image.size, (0, 0, 0, 0))
-        trail_draw = ImageDraw.Draw(trail)
-        slices = 10
-        box = (center_x - face_radius * 0.9, center_y - face_radius * 0.9, center_x + face_radius * 0.9,
-               center_y + face_radius * 0.9)
-        for index in range(slices):
-            end = angle_deg - sweep_deg * index / slices
-            start = angle_deg - sweep_deg * (index + 1) / slices
-            alpha = int(150 * (1 - index / slices) ** 1.6)
-            trail_draw.pieslice(box, start - 90, end - 90, fill=YELLOW + (alpha,))
-        image.alpha_composite(trail)
-    draw = ImageDraw.Draw(image)
-    radians = math.radians(angle_deg)
-    tip = (center_x + face_radius * 0.82 * math.sin(radians), center_y - face_radius * 0.82 * math.cos(radians))
-    tail = (center_x - face_radius * 0.18 * math.sin(radians), center_y + face_radius * 0.18 * math.cos(radians))
-    draw.line([tail, tip], fill=RED, width=max(3, int(face_radius * 0.05)))
-    cap = face_radius * 0.09
-    draw.ellipse((center_x - cap, center_y - cap, center_x + cap, center_y + cap), fill=INK)
-    draw.ellipse((center_x - cap * 0.45, center_y - cap * 0.45, center_x + cap * 0.45, center_y + cap * 0.45), fill=RED)
 
 
 def circle_photo(image, diameter):

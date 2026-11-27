@@ -43,9 +43,11 @@ sys.path.insert(0, ENGINE)
 
 from constants import INK, RED, WHITE, YELLOW  # noqa: E402
 from effects import LightLeak, Pixelate  # noqa: E402
-from framing import Framing, FramingTimeline  # noqa: E402
+from framing import FramingTimeline, face_framing  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
 from render import ReelPlan, render, render_stills  # noqa: E402
+from safe_layout import (SAFE_BOTTOM, SAFE_CENTER_X, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X,  # noqa: E402
+                         UPPER_RIGHT, keep_inside, pin)
 from scenes import (AnalysisScene, DocumentDrop, FolderScene, IntroWindowScene, MapCard, MapScene,  # noqa: E402
                     PhoneScene, TalkingScene)
 from sound import SoundEvent  # noqa: E402
@@ -67,6 +69,19 @@ PROPER_NAMES = {"guido": "Guido"}
 
 # Centro de los ojos en el crudo a los 6,6 s (para arrancar el seguimiento).
 EYE_TRACKING_START = (6.6, (654, 639))
+# Dónde está la cara en el crudo: los encuadres la llevan al lugar pedido. Con otra grabación, medila con «cuadros»
+# (o usá el centro de los ojos de EYE_TRACKING_START).
+FACE_POINT = (650, 650)
+Shot = face_framing(FACE_POINT)
+
+# ---------------------------------------------------------------- zona segura de Instagram
+# Todo va adentro de safe_area() (verification/instagram_zones.py): ni la barra de arriba, ni la columna de íconos,
+# ni la descripción de abajo, y con aire en los bordes. Arriba de los íconos (hasta ICONS_TOP) se llega hasta UPPER_RIGHT.
+UPPER_WIDTH = UPPER_RIGHT - SAFE_LEFT
+SAFE_WIDTH = SAFE_RIGHT - SAFE_LEFT
+TITLE_GLOW_ALLOWANCE = 40           # el brillo y la sombra de la letra salen un poco del ancho pedido
+UPPER_TITLE_WIDTH = UPPER_WIDTH - TITLE_GLOW_ALLOWANCE
+LOWER_TITLE_WIDTH = SAFE_WIDTH - TITLE_GLOW_ALLOWANCE
 
 # ---------------------------------------------------------------- lo que se dice, frase por frase
 SCRIPT = Transcript.load(WORDS_PATH)
@@ -116,20 +131,23 @@ def says(phrase, text, color=WHITE):
 
 
 # ---------------------------------------------------------------- cámara: «ángulos» de un mismo plano
+# Con la zona segura, los títulos de arriba empiezan en SAFE_TOP (y = 215). En el primer ángulo y en «para potenciar» (sin texto
+# abajo) la cara va 60–70 px más abajo que en la v7, para que la cabeza no tape la palabra fuerte que va detrás; en los
+# ángulos con texto abajo no se baja, porque el texto quedaría sobre la boca.
 TIMELINE = FramingTimeline([
-    (0.00, Framing(1.08, 640, 690)),
-    (QUESTION["todo"].start, Framing(1.30, 700, 790, rotation_deg=1.2)),
-    (QUESTION["si"].start, Framing(1.44, 470, 850, rotation_deg=-1.2)),
-    (QUESTION["la"].start, Framing(1.20, 600, 760)),
-    (HELLO["para"].start, Framing(1.25, 590, 800)),
-    (MAP_END, Framing(1.44, 470, 720, rotation_deg=-1.2)),
-    (CUT_DO_MORE, Framing(1.12, 620, 560)),
-    (CONTENT["y", 2].start, Framing(1.35, 720, 720, rotation_deg=1.2)),
-    (CUT_ANYONE, Framing(1.22, 600, 820)),
-    (ANYONE["ni"].start, Framing(1.32, 600, 840)),
-    (CUT_CLOSING, Framing(1.44, 470, 720, rotation_deg=-1.2)),
-    (CLOSING["llevar"].start, Framing(1.28, 700, 700, rotation_deg=1.2)),
-    (FOLLOW_ANGLE, Framing(1.30, 580, 700, push_per_second=0.03)),
+    (0.00, Shot(1.08, 640, 760)),
+    (QUESTION["todo"].start, Shot(1.30, 700, 790, rotation_deg=1.2)),
+    (QUESTION["si"].start, Shot(1.44, 470, 850, rotation_deg=-1.2)),
+    (QUESTION["la"].start, Shot(1.20, 600, 760)),
+    (HELLO["para"].start, Shot(1.25, 590, 860)),
+    (MAP_END, Shot(1.44, 470, 720, rotation_deg=-1.2)),
+    (CUT_DO_MORE, Shot(1.12, 620, 560)),
+    (CONTENT["y", 2].start, Shot(1.35, 720, 720, rotation_deg=1.2)),
+    (CUT_ANYONE, Shot(1.22, 600, 820)),
+    (ANYONE["ni"].start, Shot(1.32, 600, 840)),
+    (CUT_CLOSING, Shot(1.44, 470, 720, rotation_deg=-1.2)),
+    (CLOSING["llevar"].start, Shot(1.28, 700, 760, rotation_deg=1.2)),
+    (FOLLOW_ANGLE, Shot(1.30, 580, 700, push_per_second=0.03)),
 ])
 
 # ---------------------------------------------------------------- escenas
@@ -147,9 +165,11 @@ PROFILE_FLOW = ProfileFlowScreen(
                            reel_open_end=HELLO["usar"].start - 0.05),
     theme="oscuro",
 )
-PHONE_CENTER = (540, 1090)
-PHONE_TITLE_TOP = 150
-PHONE_KARAOKE_ANCHOR = (540, 1700)
+# El celular entra entre los títulos (desde SAFE_TOP) y las palabras de abajo (que terminan en SAFE_BOTTOM).
+PHONE_SCALE_SETTLED, PHONE_SCALE_HOLD = 0.62, 0.64
+PHONE_CENTER = (540, 975)
+PHONE_KARAOKE_HALF_HEIGHT = 40
+PHONE_KARAOKE_ANCHOR = (540, SAFE_BOTTOM - PHONE_KARAOKE_HALF_HEIGHT)
 PHONE_KARAOKE = HELLO.span("y en esta cuenta te voy a enseñar a usar la inteligencia artificial")
 PHONE_HIGHLIGHTED_WORDS = (HELLO["cuenta"], HELLO["enseñar"], HELLO["inteligencia"], HELLO["artificial"])
 # «nuevas formas de trabajar»: tres documentos caen adentro de la carpeta (sin tu cara).
@@ -163,18 +183,20 @@ LEARN_KARAOKE = build_karaoke([say(IDEA["lo"]), say(IDEA["que", 2]), say(IDEA["a
                               anchor=(300, 690), size=66, end=IDEA["en"].start, style=SERIF, entrance="fade")
 
 TOOLS, TIPS, EXAMPLES = CONTENT["herramientas"], CONTENT["consejos"], CONTENT["ejemplos"]
+# La tarjeta de «analizando» sube un poco para dejar lugar a «en tu propia profesión» abajo de la zona segura.
+ANALYSIS_CARD_CENTER = (540, 890)
 SCENES = [
     TalkingScene(0.00, CUT_HELLO, TIMELINE),
-    IntroWindowScene(CUT_HELLO, HELLO["y"].start, Framing(1.18, 760, 880), eye_boxes_start=HELLO["hola"].start + 0.05,
+    IntroWindowScene(CUT_HELLO, HELLO["y"].start, Shot(1.18, 760, 880), eye_boxes_start=HELLO["hola"].start + 0.05,
                      backdrop_radius=300),
-    PhoneScene(HELLO["y"].start, HELLO["para"].start, Framing(1.15, 540, 760), [], center=PHONE_CENTER,
-               scale_settled=0.78, scale_hold=0.80, screen_renderer=PROFILE_FLOW),
+    PhoneScene(HELLO["y"].start, HELLO["para"].start, Shot(1.15, 540, 760), [], center=PHONE_CENTER,
+               scale_settled=PHONE_SCALE_SETTLED, scale_hold=PHONE_SCALE_HOLD, screen_renderer=PROFILE_FLOW),
     TalkingScene(HELLO["para"].start, CUT_CONTENT, TIMELINE),
     MapScene(CUT_CONTENT, MAP_END, parchment_size=(1300, 3800), seed=3,
-             cards=[MapCard((640, 1000), (560, 700), -5, TOOLS.start - 0.12, Framing(1.60, 540, 900), "herramientas",
+             cards=[MapCard((640, 1000), (560, 700), -5, TOOLS.start - 0.12, Shot(1.60, 540, 900), "herramientas",
                             TOOLS.start),
-                    MapCard((450, 1880), (560, 700), 4, TIPS.start - 0.12, Framing(1.35, 560, 860), "consejos", TIPS.start),
-                    MapCard((630, 2760), (560, 700), -3, EXAMPLES.start - 0.12, Framing(1.15, 560, 820),
+                    MapCard((450, 1880), (560, 700), 4, TIPS.start - 0.12, Shot(1.35, 560, 860), "consejos", TIPS.start),
+                    MapCard((630, 2760), (560, 700), -3, EXAMPLES.start - 0.12, Shot(1.15, 560, 820),
                             "ejemplos prácticos", EXAMPLES.start)],
              camera_keys=[(CUT_CONTENT, 110, 40), (TIPS.start - 0.36, 110, 40), (TIPS.start - 0.02, 40, 900),
                           (EXAMPLES.start - 0.36, 40, 900), (EXAMPLES.start - 0.02, 150, 1780), (MAP_END, 160, 1840)],
@@ -187,7 +209,7 @@ SCENES = [
                 open_time=NEW_WAYS["trabajar"].start + 0.08, zoom_start=FOLDER_ZOOM_START, documents=DOCUMENT_DROPS),
     TalkingScene(CUT_ANYONE, CUT_IDEA, TIMELINE),
     AnalysisScene(CUT_IDEA, CUT_CLOSING,
-                  cards=[MapCard((540, 960), (600, 780), -2.5, CUT_IDEA + 0.09, Framing(1.30, 560, 860),
+                  cards=[MapCard(ANALYSIS_CARD_CENTER, (600, 780), -2.5, CUT_IDEA + 0.09, Shot(1.30, 560, 860),
                                  inner_blocks=LEARN_KARAOKE)]),
     TalkingScene(CUT_CLOSING, 60.0, TIMELINE),
 ]
@@ -203,120 +225,154 @@ HOOK_LINES = [
 HOOK_IMPACT = 0.42
 
 RUN_START, RUN_END = CONTENT["para"].start + 0.18, CONTENT["productivo"].start - 0.14
+# Cruza por la franja de abajo de la zona segura, donde todavía no entraron «más productivo».
+RUN_HEIGHT = 170   # más chico que en la v7 (288): cruza entre «puedas ser» y el borde de abajo
 STOPWATCH_START = CONTENT["menos"].start - 0.10
 STOPWATCH_END = CONTENT["y", 2].start - 0.06
 XP_STEP_TIMES = [word.start for word in CLOSING.span("llevar tu trabajo al siguiente")]
+LEVEL_UP_REACH_ABOVE = 216
+# El botón «Seguir» va abajo de la zona segura con una manito más chica que en la v7 (230): así no tapa la boca.
+FOLLOW_HAND_HEIGHT = 170
+FOLLOW_REACH_BELOW = 260     # lo que baja la manito (al tocar y al irse) por debajo del centro del botón   # lo que sube el «LEVEL UP!» con sus estrellas por encima del centro de la barra
 
 # 11 – 13 s: «para potenciar tu trabajo»; «tu trabajo» más grande, porque el robotito de profe lo toca con su puntero.
-POTENCIAR_ANCHOR = (540, 150)
 POTENCIAR_TITLE = build_title([TitleLine("serif", [say(HELLO["para"])], behind_subject=True),
                                TitleLine("heavy", [yellow(HELLO["potenciar"])], behind_subject=True),
-                               TitleLine("serif", says(HELLO, "tu trabajo"), size=112)], max_width=960,
+                               TitleLine("serif", says(HELLO, "tu trabajo"), size=112)], max_width=UPPER_TITLE_WIDTH,
                               heavy_max_size=190, serif_size=76)
+POTENCIAR_END = CUT_CONTENT - 0.05
+POTENCIAR_BLOCK = pin(WordBlock(POTENCIAR_TITLE, anchor=(UPPER_CENTER_X, SAFE_TOP), end=POTENCIAR_END, exit_style="blur"),
+                      top=SAFE_TOP, center_x=UPPER_CENTER_X)
+POTENCIAR_ANCHOR = POTENCIAR_BLOCK.anchor
 YOUR_WORK_STARTS = (HELLO["tu"].start, HELLO["trabajo"].start)
 YOUR_WORK = [placed for placed in POTENCIAR_TITLE if placed.start in YOUR_WORK_STARTS]
 YOUR_WORK_RIGHT = POTENCIAR_ANCHOR[0] + max(placed.center_x + placed.width / 2 for placed in YOUR_WORK)
 YOUR_WORK_MIDDLE = POTENCIAR_ANCHOR[1] + sum(placed.center_y for placed in YOUR_WORK) / len(YOUR_WORK)
 TEACH_TARGET = (YOUR_WORK_RIGHT + 12, YOUR_WORK_MIDDLE + 26)
 TEACH_START = HELLO["para"].start + 0.42
-POTENCIAR_END = CUT_CONTENT - 0.05
+# El robotito profe se para abajo a la derecha de «tu trabajo» (en la v7, 750 px abajo del ancla del título).
+TEACH_FOOT_BELOW_TITLE = 750
+TEACH_FOOT_FROM_RIGHT = 120  # el robotito entero queda antes del aire del borde derecho
 
 TEXT_BLOCKS = [
     # 0 – 6 s: gancho arriba («POTENCIAR» detrás de la cabeza, «tu trabajo» adelante) y la pregunta apilada abajo
-    WordBlock(build_title(HOOK_LINES, max_width=960, heavy_max_size=190, serif_size=76), anchor=(540, 118),
-              end=CUT_HELLO - 0.10, exit_style="blur"),
+    pin(WordBlock(build_title(HOOK_LINES, max_width=UPPER_TITLE_WIDTH, heavy_max_size=190, serif_size=76),
+                  anchor=(UPPER_CENTER_X, SAFE_TOP), end=CUT_HELLO - 0.10, exit_style="blur"),
+        top=SAFE_TOP, center_x=UPPER_CENTER_X),
     WordBlock(build_stack([[say(QUESTION["te"])], [say(QUESTION["imaginás"])]], size=168, align="left", tilt_deg=3,
                           entrances=("from_right", "from_below")),
               anchor=(60, 1080), end=QUESTION["si"].start - 0.06, exit_style="blur",
               recede=Recede(QUESTION["todo"].start - 0.02, (64, 560), 0.46)),
-    WordBlock(build_stack([says(QUESTION, "todo lo que"), says(QUESTION, "podrías hacer"),
-                           says(QUESTION, "en tu") + [yellow(QUESTION["trabajo"], 1.18)]],
-                          size=122, align="left", tilt_deg=3), anchor=(60, 1290), end=QUESTION["si"].start - 0.04,
-              exit_style="drop"),
-    WordBlock(build_stack([says(QUESTION, "si aprendieras"), [say(QUESTION["a"]), yellow(QUESTION["aprovechar"], 1.12)]],
-                          size=120, align="right", tilt_deg=-3,
+    pin(WordBlock(build_stack([says(QUESTION, "todo lo que"), says(QUESTION, "podrías hacer"),
+                               says(QUESTION, "en tu") + [yellow(QUESTION["trabajo"], 1.18)]],
+                              size=116, align="left", tilt_deg=3), anchor=(SAFE_LEFT, SAFE_TOP),
+                  end=QUESTION["si"].start - 0.04, exit_style="drop"), left=SAFE_LEFT, bottom=SAFE_BOTTOM),
+    pin(WordBlock(build_stack([says(QUESTION, "si aprendieras"), [say(QUESTION["a"]), yellow(QUESTION["aprovechar"], 1.12)]],
+                          size=112, align="right", tilt_deg=-3,
                           entrances=("from_left", "from_below", "from_right", "from_below")),
-              anchor=(1030, 1440), end=QUESTION["la"].start - 0.02, exit_style="drop"),
-    WordBlock(build_stack([[say(QUESTION["la"], scale=0.7)], [yellow(QUESTION["inteligencia"])],
-                           [yellow(QUESTION["artificial"])]], size=150, align="center",
-                          entrances=("from_below", "from_right", "from_left")), anchor=(540, 1240),
-              end=CUT_HELLO - 0.08, exit_style="blur"),
+              anchor=(SAFE_RIGHT, SAFE_TOP), end=QUESTION["la"].start - 0.02, exit_style="drop"),
+        right=SAFE_RIGHT, bottom=SAFE_BOTTOM),
+    pin(WordBlock(build_stack([[say(QUESTION["la"], scale=0.7)], [yellow(QUESTION["inteligencia"])],
+                               [yellow(QUESTION["artificial"])]], size=146, align="center",
+                              entrances=("from_below", "from_right", "from_left")), anchor=(SAFE_CENTER_X, SAFE_TOP),
+                  end=CUT_HELLO - 0.08, exit_style="blur"), center_x=SAFE_CENTER_X, bottom=SAFE_BOTTOM),
     # 6 – 8 s: presentación en la ventana, con el robotito saludando abajo del nombre
     WordBlock(build_stack([says(HELLO, "hola, soy"), [yellow(HELLO["guido"], 1.42)]], size=76, align="left",
-                          entrances=("from_left", "from_left", "from_below")), anchor=(64, 770),
+                          entrances=("from_left", "from_left", "from_below")), anchor=(SAFE_LEFT, 770),
               end=HELLO["y"].start - 0.02, exit_style="cut"),
     RobotWave(HELLO["hola"].start, HELLO["y"].start - 0.04, foot=(250, 1480), height=390),
     # 8 – 11 s: títulos arriba del celular (negro con resaltador) y cada palabra abajo
-    WordBlock(build_title([TitleLine("heavy", [ink(HELLO["esta"])]), TitleLine("heavy", [ink(HELLO["cuenta"], True)])],
-                          max_width=860, heavy_max_size=170, on_light_background=True), anchor=(540, PHONE_TITLE_TOP),
+    pin(WordBlock(build_title([TitleLine("heavy", [ink(HELLO["esta"])]), TitleLine("heavy", [ink(HELLO["cuenta"], True)])],
+                          max_width=UPPER_TITLE_WIDTH, heavy_max_size=170, on_light_background=True), anchor=(UPPER_CENTER_X, SAFE_TOP),
               end=HELLO["te"].start - 0.02, exit_style="cut"),
-    WordBlock(build_title([TitleLine("heavy", [ink(word) for word in HELLO.span("te voy a")]),
+        top=SAFE_TOP, center_x=UPPER_CENTER_X),
+    pin(WordBlock(build_title([TitleLine("heavy", [ink(word) for word in HELLO.span("te voy a")]),
                            TitleLine("heavy", [ink(HELLO["enseñar"], True)])],
-                          max_width=860, heavy_max_size=170, on_light_background=True), anchor=(540, PHONE_TITLE_TOP),
+                          max_width=UPPER_TITLE_WIDTH, heavy_max_size=170, on_light_background=True), anchor=(UPPER_CENTER_X, SAFE_TOP),
               end=HELLO["a", 2].start - 0.02, exit_style="cut"),
-    WordBlock(build_title([TitleLine("heavy", [ink(word) for word in HELLO.span("a usar la")]),
+        top=SAFE_TOP, center_x=UPPER_CENTER_X),
+    pin(WordBlock(build_title([TitleLine("heavy", [ink(word) for word in HELLO.span("a usar la")]),
                            TitleLine("heavy", [ink(HELLO["inteligencia"], True)]),
-                           TitleLine("heavy", [ink(HELLO["artificial"], True)])], max_width=860, heavy_max_size=170,
-                          on_light_background=True), anchor=(540, PHONE_TITLE_TOP - 30),
+                           TitleLine("heavy", [ink(HELLO["artificial"], True)])], max_width=UPPER_TITLE_WIDTH, heavy_max_size=170,
+                          on_light_background=True), anchor=(UPPER_CENTER_X, SAFE_TOP),
               end=HELLO["para"].start - 0.22, exit_style="blur"),
+        top=SAFE_TOP, center_x=UPPER_CENTER_X),
     *build_karaoke([ink(word, highlighted=word in PHONE_HIGHLIGHTED_WORDS) for word in PHONE_KARAOKE],
                    anchor=PHONE_KARAOKE_ANCHOR, size=72, end=HELLO["para"].start - 0.22, style=GROTESK_ON_LIGHT),
     # 11 – 13 s: «para potenciar tu trabajo» («POTENCIAR» detrás de la cabeza, «tu trabajo» adelante)
-    WordBlock(POTENCIAR_TITLE, anchor=POTENCIAR_ANCHOR, end=POTENCIAR_END, exit_style="blur"),
+    POTENCIAR_BLOCK,
     # El robotito pixel de profe aparece al costado y toca «tu» y «trabajo» con su puntero.
-    RobotTeach(TEACH_START, YOUR_WORK_STARTS, POTENCIAR_END, foot=(940, 900), height=336, target=TEACH_TARGET, side="left"),
+    RobotTeach(TEACH_START, YOUR_WORK_STARTS, POTENCIAR_END, foot=(UPPER_RIGHT - TEACH_FOOT_FROM_RIGHT, POTENCIAR_ANCHOR[1] + TEACH_FOOT_BELOW_TITLE),
+               height=336, target=TEACH_TARGET, side="left"),
     # 13 – 17 s: mapa con tarjetas
-    WordBlock(build_title([TitleLine("serif", says(CONTENT, "vamos a ver"))], max_width=700, serif_size=96),
-              anchor=(540, 150), end=TIPS.start - 0.40, exit_style="blur"),
+    pin(WordBlock(build_title([TitleLine("serif", says(CONTENT, "vamos a ver"))], max_width=700, serif_size=96),
+                  anchor=(UPPER_CENTER_X, SAFE_TOP), end=TIPS.start - 0.40, exit_style="blur"),
+        top=SAFE_TOP, center_x=UPPER_CENTER_X),
     # 17 – 19 s: el robotito pixel cruza corriendo abajo mientras dice «para que puedas ser», antes de «más productivo»
-    WordBlock(build_stack([says(CONTENT, "para que"), says(CONTENT, "puedas ser"), [say(CONTENT["más", 1])],
+    pin(WordBlock(build_stack([says(CONTENT, "para que"), says(CONTENT, "puedas ser"), [say(CONTENT["más", 1])],
                            [yellow(CONTENT["productivo"], 1.2)]], size=112, align="right", tilt_deg=-3,
                           entrances=("from_left", "from_below", "from_right", "from_below")),
-              anchor=(1035, 1262), end=CUT_DO_MORE - 0.05, exit_style="drop"),
-    RobotRun(RUN_START, RUN_END, ground_y=1764, height=288),
+              anchor=(SAFE_RIGHT, SAFE_TOP), end=CUT_DO_MORE - 0.05, exit_style="drop"),
+        right=SAFE_RIGHT, bottom=SAFE_BOTTOM),
+    RobotRun(RUN_START, RUN_END, ground_y=SAFE_BOTTOM, height=RUN_HEIGHT),
     # 19 – 21.6 s
-    WordBlock(build_title([TitleLine("serif", says(CONTENT, "hacer más en")), TitleLine("heavy", [yellow(CONTENT["menos"])]),
-                           TitleLine("heavy", [yellow(CONTENT["tiempo"])])], max_width=900, heavy_max_size=200,
-                          serif_size=80),
-              anchor=(540, 1150), end=STOPWATCH_END, exit_style="blur"),
+    pin(WordBlock(build_title([TitleLine("serif", says(CONTENT, "hacer más en")),
+                               TitleLine("heavy", [yellow(CONTENT["menos"])]), TitleLine("heavy", [yellow(CONTENT["tiempo"])])],
+                              max_width=LOWER_TITLE_WIDTH, heavy_max_size=200, serif_size=80),
+                  anchor=(SAFE_CENTER_X, SAFE_TOP), end=STOPWATCH_END, exit_style="blur"),
+        center_x=SAFE_CENTER_X, bottom=SAFE_BOTTOM),
     # «menos tiempo»: cronómetro pixel al costado de la cabeza, con la aguja cada vez más rápida
-    StopwatchSpin(STOPWATCH_START, STOPWATCH_END, center=(918, 610), pixel_size=8),
-    WordBlock(build_stack([[say(CONTENT["y", 2])], [yellow(CONTENT["descubrir"])]], size=150, align="left", tilt_deg=3,
-                          entrances=("from_right", "from_below")), anchor=(60, 1250), end=CUT_NEW_WAYS - 0.02,
-              exit_style="cut"),
+    StopwatchSpin(STOPWATCH_START, STOPWATCH_END, center=(UPPER_RIGHT - 160, 610), pixel_size=8),
+    pin(WordBlock(build_stack([[say(CONTENT["y", 2])], [yellow(CONTENT["descubrir"])]], size=150, align="left",
+                              tilt_deg=3, entrances=("from_right", "from_below")), anchor=(SAFE_LEFT, SAFE_TOP),
+                  end=CUT_NEW_WAYS - 0.02, exit_style="cut"), left=SAFE_LEFT, bottom=SAFE_BOTTOM),
     # 23 – 27 s: «no importa…» detrás de la cabeza, y abajo lo que cambia
-    WordBlock(build_title([TitleLine("heavy", [say(ANYONE["no"], RED)]), TitleLine("heavy", [yellow(ANYONE["importa"])])],
-                          max_width=900, heavy_max_size=200), anchor=(540, 70), end=CUT_IDEA - 0.06, exit_style="blur",
-              behind_subject=True),
-    WordBlock(build_title([TitleLine("serif", says(ANYONE, "qué te dediques"))], max_width=860, serif_size=96),
-              anchor=(540, 1400), end=ANYONE["ni"].start - 0.08, exit_style="blur"),
-    WordBlock(build_title([TitleLine("serif", says(ANYONE, "ni si tenés")), TitleLine("serif", [say(ANYONE["conocimientos"])]),
-                           TitleLine("heavy", [yellow(ANYONE["técnicos"])])], max_width=860, heavy_max_size=190,
-                          serif_size=88),
-              anchor=(540, 1330), end=CUT_IDEA - 0.06, exit_style="blur"),
+    pin(WordBlock(build_title([TitleLine("heavy", [say(ANYONE["no"], RED)]),
+                               TitleLine("heavy", [yellow(ANYONE["importa"])])],
+                              max_width=UPPER_TITLE_WIDTH, heavy_max_size=200), anchor=(UPPER_CENTER_X, SAFE_TOP),
+                  end=CUT_IDEA - 0.06, exit_style="blur", behind_subject=True), top=SAFE_TOP, center_x=UPPER_CENTER_X),
+    pin(WordBlock(build_title([TitleLine("serif", says(ANYONE, "qué te dediques"))], max_width=LOWER_TITLE_WIDTH,
+                              serif_size=96), anchor=(SAFE_CENTER_X, SAFE_TOP), end=ANYONE["ni"].start - 0.08,
+                  exit_style="blur"), center_x=SAFE_CENTER_X, bottom=SAFE_BOTTOM),
+    pin(WordBlock(build_title([TitleLine("serif", says(ANYONE, "ni si tenés")),
+                               TitleLine("serif", [say(ANYONE["conocimientos"])]),
+                               TitleLine("heavy", [yellow(ANYONE["técnicos"])])], max_width=LOWER_TITLE_WIDTH,
+                              heavy_max_size=190, serif_size=88),
+                  anchor=(SAFE_CENTER_X, SAFE_TOP), end=CUT_IDEA - 0.06, exit_style="blur"),
+        center_x=SAFE_CENTER_X, bottom=SAFE_BOTTOM),
     # 27 – 33 s: fondo «analizando» con una tarjeta grande
-    WordBlock(build_title([TitleLine("serif", says(IDEA, "la idea es que puedas")),
-                           TitleLine("heavy", [yellow(IDEA["aplicar"])])], max_width=780, heavy_max_size=190,
-                          serif_size=66),
-              anchor=(540, 110), end=CUT_CLOSING - 0.05, exit_style="blur"),
-    WordBlock(build_title([TitleLine("serif", says(IDEA, "en tu propia")), TitleLine("heavy", [yellow(IDEA["profesión"])])],
-                          max_width=880, heavy_max_size=190, serif_size=80), anchor=(540, 1440),
-              end=CUT_CLOSING - 0.05, exit_style="blur"),
+    pin(WordBlock(build_title([TitleLine("serif", says(IDEA, "la idea es que puedas")),
+                               TitleLine("heavy", [yellow(IDEA["aplicar"])])], max_width=780, heavy_max_size=190,
+                              serif_size=66),
+                  anchor=(UPPER_CENTER_X, SAFE_TOP), end=CUT_CLOSING - 0.05, exit_style="blur"),
+        top=SAFE_TOP, center_x=UPPER_CENTER_X),
+    pin(WordBlock(build_title([TitleLine("serif", says(IDEA, "en tu propia")),
+                               TitleLine("heavy", [yellow(IDEA["profesión"])])],
+                              max_width=LOWER_TITLE_WIDTH, heavy_max_size=190, serif_size=80),
+                  anchor=(SAFE_CENTER_X, SAFE_TOP), end=CUT_CLOSING - 0.05, exit_style="blur"),
+        center_x=SAFE_CENTER_X, bottom=SAFE_BOTTOM),
     # 33 – 37 s: cierre
-    WordBlock(build_stack([says(CLOSING, "así que"), [say(CLOSING["si"]), yellow(CLOSING["querés"])]], size=100,
-                          align="right", tilt_deg=-3, entrances=("from_left", "from_below", "from_right", "from_below")),
-              anchor=(1035, 1270), end=CLOSING["llevar"].start - 0.04, exit_style="drop"),
-    WordBlock(build_stack([says(CLOSING, "llevar tu"), says(CLOSING, "trabajo al"), [yellow(CLOSING["siguiente"], 1.12)],
-                           [yellow(CLOSING["nivel"], 1.12)]], size=130, align="left", tilt_deg=3), anchor=(55, 1150),
-              end=CLOSING["seguime"].start - 0.20, exit_style="blur"),
+    pin(WordBlock(build_stack([says(CLOSING, "así que"), [say(CLOSING["si"]), yellow(CLOSING["querés"])]], size=100,
+                              align="right", tilt_deg=-3, entrances=("from_left", "from_below", "from_right", "from_below")),
+                  anchor=(SAFE_RIGHT, SAFE_TOP), end=CLOSING["llevar"].start - 0.04, exit_style="drop"),
+        right=SAFE_RIGHT, bottom=SAFE_BOTTOM),
+    pin(WordBlock(build_stack([says(CLOSING, "llevar tu"), says(CLOSING, "trabajo al"),
+                               [yellow(CLOSING["siguiente"], 1.12)], [yellow(CLOSING["nivel"], 1.12)]], size=130,
+                              align="left", tilt_deg=3), anchor=(SAFE_LEFT, SAFE_TOP),
+                  end=CLOSING["seguime"].start - 0.20, exit_style="blur"), left=SAFE_LEFT, bottom=SAFE_BOTTOM),
     # «llevar tu trabajo al siguiente nivel»: la barra de experiencia sube un bloque por palabra desde «llevar» y
     # estalla en «LEVEL UP!» en «nivel», arriba de la cabeza
     LevelUpBurst(CLOSING["llevar"].start - 0.06, CLOSING["nivel"].start, CLOSING["seguime"].start - 0.02,
-                 center=(560, 182), pixel_size=7, title_pixel_size=11, step_times=XP_STEP_TIMES),
+                 center=(560, SAFE_TOP + LEVEL_UP_REACH_ABOVE), pixel_size=7, title_pixel_size=11,
+                 step_times=XP_STEP_TIMES),
     # «seguime»: botón «Seguir» con tu usuario; una manito lo toca y pasa a «Siguiendo»
-    FollowTap(CLOSING["seguime"].start - 0.02, CLOSING["seguime"].start + 0.48, 60.0, center=(540, 1250),
-              handle="@" + INSTAGRAM_HANDLE),
+    FollowTap(CLOSING["seguime"].start - 0.02, CLOSING["seguime"].start + 0.48, 60.0,
+              center=(SAFE_CENTER_X, SAFE_BOTTOM - FOLLOW_REACH_BELOW), handle="@" + INSTAGRAM_HANDLE,
+              hand_height=FOLLOW_HAND_HEIGHT),
 ]
+
+# Lo que todavía toque una zona de Instagram se corre lo mínimo (y se avisa al armar el plan).
+keep_inside(TEXT_BLOCKS)
 
 LIGHT_LEAKS = [LightLeak(0.10, 0), LightLeak(CUT_HELLO, 1), LightLeak(CUT_CONTENT, 0), LightLeak(ANYONE["ni"].start, 1),
                LightLeak(CUT_IDEA, 2), LightLeak(CUT_CLOSING, 0), LightLeak(FOLLOW_ANGLE, 1)]

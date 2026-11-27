@@ -6,8 +6,9 @@ llegaba a ver un hueco grande o dos líneas encimadas. Ahora hay un cuadro por c
   · sin layout, con <reel>.words.json, cada vez que empieza una palabra (los subtítulos cambian palabra por palabra);
   · sin ninguno, cuadros parejos como antes.
 El cuadro es el del medio de cada estado (así las entradas ya terminaron). En cada cuadro se pintan de rojo las
-zonas que tapa Instagram, el área segura con una línea verde (instagram_zones.py), las cajas de los textos del
-layout en amarillo y el segundo del video. Si hay más de CONTACT_SHEET_COLUMNS × CONTACT_SHEET_ROWS cuadros, la hoja
+zonas que tapa siempre Instagram, de amarillo la zona de precaución de arriba («+ Reels Amigos», solo en el primer
+reel: se puede usar con un texto que se distinga), el área segura con una línea verde (instagram_zones.py), las cajas
+de los textos del layout en celeste y el segundo del video. Si hay más de CONTACT_SHEET_COLUMNS × CONTACT_SHEET_ROWS cuadros, la hoja
 sigue en <reel>_frames_2.jpg, _3…; con más de CONTACT_SHEET_MAX_TILES se toman estados repartidos parejo.
 """
 import os
@@ -17,15 +18,17 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from instagram_zones import safe_area, zones
+from instagram_zones import caution_zones, safe_area, zones
 from layout_checks import visibility_runs
 from thresholds import (CONTACT_SHEET_COLUMNS, CONTACT_SHEET_MAX_TILES, CONTACT_SHEET_ROWS, CONTACT_SHEET_SUFFIX,
                       CONTACT_SHEET_TILE, FFMPEG, REVIEW_FOLDER)
 
 ZONE_TINT = (230, 40, 40, 90)
 ZONE_OUTLINE = (255, 60, 60, 255)
+CAUTION_TINT = (255, 205, 0, 80)          # amarillo: «se puede usar, pero con precaución» (Guido)
+CAUTION_OUTLINE = (255, 215, 0, 255)
 SAFE_AREA_OUTLINE = (40, 220, 90, 255)
-TEXT_BOX_OUTLINE = (255, 215, 0, 255)
+TEXT_BOX_OUTLINE = (0, 200, 255, 255)     # celeste: el amarillo es de la zona de precaución
 LABEL_BACKGROUND = (0, 0, 0, 170)
 LABEL_TEXT = (255, 255, 255, 255)
 LABEL_FONT_PX = 16
@@ -101,7 +104,8 @@ def _font():
 
 
 def _decorate(tile, frame, fps, frame_size, text_boxes, font):
-    """Pinta las zonas de Instagram, el área segura, las cajas de los textos y el segundo del cuadro."""
+    """Pinta las zonas de Instagram (rojo, y la de precaución en amarillo), el área segura, las cajas de los textos y
+    el segundo del cuadro."""
     scale_x, scale_y = tile.width / frame_size[0], tile.height / frame_size[1]
 
     def scaled(box):
@@ -114,6 +118,8 @@ def _decorate(tile, frame, fps, frame_size, text_boxes, font):
     draw = ImageDraw.Draw(overlay)
     for zone in zones(*frame_size):
         draw.rectangle(scaled(zone.box), fill=ZONE_TINT, outline=ZONE_OUTLINE)
+    for zone in caution_zones(*frame_size):
+        draw.rectangle(scaled(zone.box), fill=CAUTION_TINT, outline=CAUTION_OUTLINE)
     draw.rectangle(scaled(safe_area(*frame_size)), outline=SAFE_AREA_OUTLINE)
     for box in text_boxes:
         draw.rectangle(scaled(box), outline=TEXT_BOX_OUTLINE)
