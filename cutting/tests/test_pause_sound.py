@@ -251,6 +251,16 @@ def test_a_late_denoiser_is_put_back_in_time():
     assert fixed.shape == (len(reference), 1) and np.array_equal(fixed[:, 0], reference)
 
 
+def test_the_delay_of_a_short_audio_is_measured_without_failing():
+    generator = np.random.default_rng(5)
+    for seconds in (0.12, 0.5, 1.05):
+        reference = generator.normal(0, 0.1, int(SAMPLE_RATE * seconds)).astype(np.float32)
+        late = np.concatenate([np.zeros(240, np.float32), reference])[:len(reference)]
+        assert estimate_delay(reference, late, SAMPLE_RATE) == 240, seconds
+    tiny = np.ones(int(SAMPLE_RATE * 0.05), np.float32)
+    assert estimate_delay(tiny, tiny, SAMPLE_RATE) == 0
+
+
 def test_ffmpeg_denoisers_run_and_come_out_aligned_with_the_original():
     with tempfile.TemporaryDirectory() as folder:
         raw = _write_crudo(folder, _audio(hum=0.01))

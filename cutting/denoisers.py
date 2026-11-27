@@ -18,7 +18,7 @@ import numpy as np
 import cutting_paths  # noqa: F401
 from cut_settings import (AFFTDN_NOISE_REDUCTION_DB, AFWTDN_SIGMA, ANLMDN_STRENGTH, ARNNDN_MODEL_FILENAME,  # noqa: E402
                           ARNNDN_MODEL_FOLDER, ARNNDN_MODEL_SHA256, ARNNDN_MODEL_VARIABLE, DELAY_PROBE_SECONDS,
-                          MAX_DENOISER_DELAY_SECONDS, MIN_NOISE_SAMPLE_SECONDS)
+                          MAX_DENOISER_DELAY_SECONDS, MIN_DELAY_PROBE_SECONDS, MIN_NOISE_SAMPLE_SECONDS)
 from thresholds import ENERGY_WINDOW_SECONDS, FFMPEG  # noqa: E402
 
 RAW_AUDIO_FORMAT = "f32le"
@@ -115,9 +115,13 @@ def estimate_delay(reference, processed, sample_rate):
     segundo más fuerte del audio. anlmdn, por ejemplo, entrega la voz 8 ms tarde: sin corregirlo, los fundidos de
     las pausas caerían corridos y el audio se adelantaría al video."""
     length = min(len(reference), len(processed))
-    window = min(length, int(DELAY_PROBE_SECONDS * sample_rate))
-    search = int(MAX_DENOISER_DELAY_SECONDS * sample_rate)
-    if window <= 2 * search:
+    # La ventana deja lugar para correrse search muestras a cada lado: con un audio corto (de 0,1 a 1,1 s) la ventana
+    # de siempre no entraba y el rango donde buscar el pedazo más fuerte quedaba vacío. Si el audio es muy corto, se
+    # busca menos lejos antes que no medir.
+    minimum = int(MIN_DELAY_PROBE_SECONDS * sample_rate)
+    search = min(int(MAX_DENOISER_DELAY_SECONDS * sample_rate), max(0, (length - minimum) // 2))
+    window = min(int(DELAY_PROBE_SECONDS * sample_rate), length - 2 * search)
+    if search == 0 or window < minimum:
         return 0
     cumulative = np.concatenate([[0.0], np.cumsum(reference[:length].astype(np.float64) ** 2)])
     energy = cumulative[window:] - cumulative[:-window]
