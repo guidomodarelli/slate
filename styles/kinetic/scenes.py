@@ -308,10 +308,19 @@ def _touches_canvas(box):
     return box[0] < CANVAS_WIDTH and box[2] > 0 and box[1] < CANVAS_HEIGHT and box[3] > 0
 
 
+def _visible_in(box, size):
+    """La parte de la caja (x0, y0, x1, y1) que cae adentro de una imagen de ese tamaño, o None si queda toda afuera:
+    lo que paste_rgba recorta al pegar no se pinta."""
+    x0, y0, x1, y1 = max(0, box[0]), max(0, box[1]), min(size[0], box[2]), min(size[1], box[3])
+    return (x0, y0, x1, y1) if x0 < x1 and y0 < y1 else None
+
+
 def draw_video_card(canvas, card, zoom, context, center_x, center_y, layout_id=None):
     """Tarjeta redondeada con tu video (entra con rebote y desenfoque) y su etiqueta tipo píldora. Si el render está
     registrando el layout, anota el texto de adentro y la etiqueta en coordenadas del cuadro (layout_id los nombra):
-    lo que queda entero afuera del cuadro no se anota (no se ve), y lo que se ve en parte va con su caja entera."""
+    lo que queda entero afuera del cuadro no se anota (no se ve), y lo que se ve en parte va con su caja entera. El
+    texto de adentro cuenta solo hasta el borde de la tarjeta: lo que se sale (por ejemplo, mientras entra deslizándose)
+    no se pinta, y si queda entero afuera no se anota."""
     time = context.time
     if not (-OFFSCREEN_MARGIN_PX < center_y < CANVAS_HEIGHT + OFFSCREEN_MARGIN_PX):
         return
@@ -321,7 +330,7 @@ def draw_video_card(canvas, card, zoom, context, center_x, center_y, layout_id=N
     for block in card.inner_blocks:
         with collect_pastes(content) as boxes:
             block.draw(content, time)
-        inner_boxes.append((block, boxes))
+        inner_boxes.append((block, [part for part in (_visible_in(box, content.size) for box in boxes) if part]))
     rotation_deg = card.rotation_deg * lerp(2.2, 1.0, ease_out_cubic(progress))
     image = make_card(content, card.size, rotation_deg=rotation_deg)
     scale = lerp(0.72, 1.0, ease_out_back(progress))

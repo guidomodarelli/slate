@@ -375,6 +375,48 @@ def test_bio_emojis_are_drawn_in_color_next_to_the_text():
     assert abs(end - (10 + text_length_with_emoji("🚀 hola", font))) < 1
 
 
+# Una fuente de mapa de bits que hay en Windows: 8514fix.fon solo existe a 16 px (como NotoColorEmoji, que solo
+# existe a 109). Con el nombre de la de Linux, hace de fuente de emojis de mapa de bits en esta compu.
+BITMAP_STAND_IN_FONT = os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", "8514fix.fon")
+
+
+def test_a_bitmap_emoji_font_is_drawn_at_a_size_it_has_and_scaled():
+    """Codex (PR #9): en Linux, si el respaldo de emojis es NotoColorEmoji.ttf (mapa de bits, solo en tamaños fijos:
+    Pillow #6166), la bio de 21 px pide un emoji de 19 px y armar el ProfileFlowScreen tiraba RuntimeError. En Mac pasa
+    lo mismo con Apple Color Emoji. Acá no están: la prueba usa una fuente de mapa de bits de Windows con el nombre de
+    la de Linux (no se probó con las fuentes de verdad)."""
+    from PIL import ImageFont
+    import typography
+    assert os.path.exists(BITMAP_STAND_IN_FONT), f"falta la fuente de mapa de bits de prueba «{BITMAP_STAND_IN_FONT}»"
+    assert _raises(OSError, ImageFont.truetype, BITMAP_STAND_IN_FONT, 19), "a 19 px no abre, como NotoColorEmoji"
+    previous = os.environ.get(fonts.FONTS_FOLDER_VARIABLE)
+    with tempfile.TemporaryDirectory() as folder:
+        with open(BITMAP_STAND_IN_FONT, "rb") as source, open(os.path.join(folder, "NotoColorEmoji.ttf"), "wb") as copy:
+            copy.write(source.read())
+        os.environ[fonts.FONTS_FOLDER_VARIABLE] = folder
+        fonts.resolve.cache_clear()
+        typography.load_emoji_font.cache_clear()
+        try:
+            bio_font = load_font(FONT_UI, 21)
+            emoji_font = typography.emoji_font_for(bio_font)
+            image = Image.new("RGB", (300, 60), (0, 0, 0))
+            end = draw_text_with_emoji(image, (10, 10), "🚀 hola", bio_font, WHITE)
+            screen, context, reel_frame = _profile_flow("oscuro")
+            profile = screen.render(context, 1.0, reel_frame)
+        finally:
+            if previous is None:
+                os.environ.pop(fonts.FONTS_FOLDER_VARIABLE, None)
+            else:
+                os.environ[fonts.FONTS_FOLDER_VARIABLE] = previous
+            fonts.resolve.cache_clear()
+            typography.load_emoji_font.cache_clear()
+    assert isinstance(emoji_font, typography.ScaledBitmapFont) and (emoji_font.size, emoji_font.font.size) == (19, 16)
+    assert abs(emoji_font.getlength("🚀") - emoji_font.font.getlength("🚀") * 19 / 16) < 1e-6
+    assert abs(end - (10 + emoji_font.getlength("🚀") + bio_font.getlength(" hola"))) < 1
+    drawn = np.asarray(image.crop((10, 0, 10 + round(emoji_font.getlength("🚀")), 60))).max()
+    assert drawn > 0 and profile is not None, "el emoji se dibujó (escalado) y el perfil se armó"
+
+
 def test_long_bio_lines_wrap_by_words_within_the_width():
     font = load_font(FONT_UI, 21)
     text = "🤖 Potenciá tu trabajo con inteligencia artificial y mucho más todavía."
@@ -1292,6 +1334,29 @@ def test_a_card_label_that_is_entirely_off_the_frame_is_not_registered():
     outside = [(element["label"], box) for element in labels for box in element["boxes"]
                if not (box[1] < width and box[3] > 0 and box[2] < height and box[4] > 0)]
     assert not outside, outside[:3]
+
+
+def test_the_text_inside_a_card_counts_only_up_to_the_edge_of_the_card():
+    """Codex (PR #9): el texto de adentro de una tarjeta se juntaba con la caja entera del sprite antes de que
+    paste_rgba lo recortara a la tarjeta: se anotaba texto que nunca se pintó (encimados o avisos de Instagram falsos).
+    Ahora cuenta hasta el borde de la tarjeta, y lo que queda entero afuera no se anota."""
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext, MapCard, draw_video_card
+    size, center = (400, 500), (540, 900)
+    outside = WordBlock(build_stack([[WordSpec("afuera", 0.0)]], size=80), anchor=(size[0] + 60, 200), end=5.0)
+    half_out = WordBlock(build_stack([[WordSpec("mitad", 0.0)]], size=80), anchor=(size[0] - 100, 320), end=5.0)
+    card = MapCard(center, size, 0.0, 0.0, Framing(1.0, 540, 960), inner_blocks=[outside, half_out])
+    display = Image.new("RGB", CANVAS_SIZE, (90, 90, 90))
+    context = FrameContext(2.0, display, None, FACE_SOURCE_POINT)
+    canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 255))
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        recorder.begin_frame(0)
+        draw_video_card(canvas, card, 1.0, context, *center, layout_id="card")
+        elements = {element["id"]: element for element in recorder.as_dict(1)["elements"]}
+    card_right = center[0] + size[0] // 2
+    assert "card-text-01" not in elements, "queda entero afuera de la tarjeta: no se pinta ni se anota"
+    box = elements["card-text-02"]["boxes"][0][1:]
+    assert box[0] < card_right and box[2] == card_right, box
 
 
 def _changed_box(first, second):

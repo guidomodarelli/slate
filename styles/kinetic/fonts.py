@@ -28,6 +28,8 @@ FONT_ROLES = {
     "ui_semibold": ("Segoe UI Semibold", ("seguisb.ttf", "Arial Bold.ttf", "arialbd.ttf", "LiberationSans-Bold.ttf")),
     "mono": ("Consolas", ("consola.ttf", "Menlo.ttc", "Courier New.ttf", "LiberationMono-Regular.ttf",
                           "DejaVuSansMono.ttf")),
+    # Apple Color Emoji y NotoColorEmoji son de mapa de bits: typography.load_emoji_font las dibuja en un tamaño
+    # que traen y escala el glifo (FreeType no las abre en cualquier tamaño).
     "emoji": ("Segoe UI Emoji", ("seguiemj.ttf", "Apple Color Emoji.ttc", "NotoColorEmoji.ttf")),
 }
 
