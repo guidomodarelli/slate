@@ -377,6 +377,8 @@ def test_blocks_a_cut_reel_and_lets_good_reels_and_other_formats_through():
         results, sheet = verify_reel(good)
         assert os.path.exists(sheet)
         assert {result.name: result.status for result in results}["Formato"] == OK
+        sheet_note = {result.name: result.detail for result in results}["Cuadros"]
+        assert "en rojo" in sheet_note and "precaución de arriba en amarillo" in sheet_note, sheet_note
 
 
 def test_a_reel_without_its_cuts_list_is_blocked_unless_the_list_says_why():
