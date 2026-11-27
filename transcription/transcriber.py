@@ -15,7 +15,7 @@ from word_timing import VoiceTiming, assemble_words, close_short_gaps, refine_wi
 from settings import (CONFIDENCE_DECIMALS, DOUBTFUL_CONFIDENCE, MAX_CHUNK_SECONDS, MAX_EARLY_SHIFT_SECONDS,  # noqa: E402
                         MAX_EARLY_WORDS, MAX_END_EXTENSION_SECONDS, MAX_ONSET_DELAY_SECONDS, MIN_BOUNDARY_SILENCE_SECONDS,
                         MIN_CHUNK_SECONDS, MIN_ONSET_RUN_SECONDS, MIN_WORD_SECONDS, ONSET_LEAD_SECONDS,
-                        SPEECH_FRICATIVE_MIN_TILT_DB, SPEECH_SIBILANT_EXCESS_DB, TEMPORARY_SUFFIX, TEXT_SUFFIX,
+                        SPEECH_BREATH_MIN_SECONDS, SPEECH_SIBILANT_EXCESS_DB, TEMPORARY_SUFFIX, TEXT_SUFFIX,
                         TIME_DECIMALS, VOICE_GAP_TOLERANCE_SECONDS)
 from audio_chunks import split_into_chunks  # noqa: E402
 from thresholds import ANALYSIS_SAMPLE_RATE, ENERGY_WINDOW_SECONDS, WORDS_SUFFIX  # noqa: E402
@@ -70,7 +70,7 @@ def voice_masks_from_analysis(analysis):
     """Las máscaras de voice_masks a partir de un análisis ya hecho (el corte lo usa también para el chequeo de
     cortes del verificador, así el audio se analiza una sola vez)."""
     gap_windows = int(round(VOICE_GAP_TOLERANCE_SECONDS / ENERGY_WINDOW_SECONDS))
-    speech = speech_windows(analysis, SPEECH_SIBILANT_EXCESS_DB, SPEECH_FRICATIVE_MIN_TILT_DB)
+    speech = speech_windows(analysis, SPEECH_SIBILANT_EXCESS_DB, SPEECH_BREATH_MIN_SECONDS)
     return VoiceMasks(close_short_gaps(voice_windows(analysis), gap_windows), close_short_gaps(speech, gap_windows),
                       analysis.energy)
 

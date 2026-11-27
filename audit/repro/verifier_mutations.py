@@ -90,6 +90,12 @@ MUTATIONS = [
     Mutation("respiraciones", CHECKS, "hissing = sibilant_excess >= SIBILANT_EXCESS_DB and (still_sounding if cut is not None else loud)",
              "hissing = sibilant_excess >= SIBILANT_EXCESS_DB and loud",
              "la «s» de un corte vuelve a pedir volumen total (en una habitación ruidosa se escapa)"),
+    Mutation("respiraciones", CHECKS, "and is_breath_by_timbre(analysis, start, end):", "and False:",
+             "deja de reconocer por el timbre una inhalación pegada a la voz (X4)"),
+    Mutation("respiraciones", THRESHOLDS, "BREATH_MAX_TILT_DB = 0.0", "BREATH_MAX_TILT_DB = 40.0",
+             "una «s» pegada a la vocal pasa a ser una inhalación"),
+    Mutation("respiraciones", THRESHOLDS, "BREATH_MIN_TIMBRE_SECONDS = 0.12", "BREATH_MIN_TIMBRE_SECONDS = 0.0",
+             "una «j» o una «h» aspirada pegada a la vocal pasa a ser una inhalación"),
     Mutation("respiraciones", THRESHOLDS, "CUT_SIBILANT_PROBE_SECONDS = 0.02", "CUT_SIBILANT_PROBE_SECONDS = 0.04",
              "una «s» que se apagó 30 ms antes del corte vuelve a contar como cortada"),
     # Final del video

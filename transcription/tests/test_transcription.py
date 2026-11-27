@@ -177,17 +177,23 @@ def test_a_breath_does_not_count_as_speech_but_an_s_does():
 def test_in_a_quiet_room_a_breath_as_loud_as_an_s_is_told_apart_by_where_its_energy_is():
     import numpy as np
     from voice_analysis import VoiceAnalysis, speech_windows
-    from settings import SPEECH_FRICATIVE_MIN_TILT_DB, SPEECH_SIBILANT_EXCESS_DB
-    # ventanas: inhalación (agudos +30, más fuerte entre 1 y 2,5 kHz), silencio, «s» (+32, casi nada entre 1 y 2,5 kHz),
-    # vocal. Como en IMG_4554 (24,1 s), la inhalación sube en los agudos tanto como la «s».
-    analysis = VoiceAnalysis(energy=np.zeros(8), voice_band=np.array([4.0, 4.0, 4.0, 0.0, 3.0, 3.0, 25.0, 25.0]),
-                             sibilant_band=np.array([30.0, 30.0, 30.0, 2.0, 32.0, 32.0, 10.0, 10.0]),
-                             floor_db=0.0, room_voice_db=0.0, room_sibilant_db=0.0,
-                             breath_band=np.array([36.0, 36.0, 36.0, 0.0, 14.0, 14.0, 20.0, 20.0]))
-    speech = speech_windows(analysis, SPEECH_SIBILANT_EXCESS_DB, SPEECH_FRICATIVE_MIN_TILT_DB)
-    assert list(speech) == [False, False, False, False, True, True, True, True], list(speech)
+    from settings import SPEECH_BREATH_MIN_SECONDS, SPEECH_SIBILANT_EXCESS_DB
+    # ventanas de 10 ms: inhalación de 0,12 s (agudos +30, más fuerte entre 1 y 2,5 kHz), silencio, «s» (+32, casi nada
+    # entre 1 y 2,5 kHz), vocal, silencio, «f» de 0,04 s (como la inhalación pero corta) y vocal. Como en IMG_4554
+    # (24,1 s), la inhalación sube en los agudos tanto como la «s».
+    breath, silence, s, vowel, f = 12, 1, 2, 2, 4
+    voice = [4.0] * breath + [0.0] * silence + [3.0] * s + [25.0] * vowel + [0.0] * silence + [3.0] * f + [25.0] * vowel
+    sibilant = [30.0] * breath + [2.0] * silence + [32.0] * s + [10.0] * vowel + [2.0] * silence + [28.0] * f + [10.0] * vowel
+    breath_band = [36.0] * breath + [0.0] * silence + [14.0] * s + [20.0] * vowel + [0.0] * silence + [34.0] * f + [20.0] * vowel
+    analysis = VoiceAnalysis(energy=np.zeros(len(voice)), voice_band=np.array(voice), sibilant_band=np.array(sibilant),
+                             floor_db=0.0, room_voice_db=0.0, room_sibilant_db=0.0, breath_band=np.array(breath_band))
+    speech = list(speech_windows(analysis, SPEECH_SIBILANT_EXCESS_DB, SPEECH_BREATH_MIN_SECONDS))
+    assert speech[:breath + silence] == [False] * (breath + silence), "la inhalación no es habla"
+    assert all(speech[breath + silence:breath + silence + s + vowel]), "la «s» y la vocal sí"
+    tail = breath + silence + s + vowel + silence
+    assert all(speech[tail:tail + f + vowel]), "una «f» corta es parte de la palabra aunque tenga la energía abajo"
     without_band = replace(analysis, breath_band=None)
-    assert list(speech_windows(without_band, SPEECH_SIBILANT_EXCESS_DB, SPEECH_FRICATIVE_MIN_TILT_DB))[:3] == [True] * 3, (
+    assert all(list(speech_windows(without_band, SPEECH_SIBILANT_EXCESS_DB, SPEECH_BREATH_MIN_SECONDS))[:breath]), (
         "un análisis sin la banda de la respiración no separa nada")
 
 
