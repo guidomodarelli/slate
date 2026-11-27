@@ -60,7 +60,12 @@ def voice_masks(samples):
 
     Para partir en tramos alcanza con que no haya silencio (una respiración tampoco es lugar para cortar); para
     ubicar las palabras, la respiración no cuenta como voz."""
-    analysis = analyze(samples)
+    return voice_masks_from_analysis(analyze(samples))
+
+
+def voice_masks_from_analysis(analysis):
+    """Las máscaras de voice_masks a partir de un análisis ya hecho (el corte lo usa también para el chequeo de
+    cortes del verificador, así el audio se analiza una sola vez)."""
     gap_windows = int(round(VOICE_GAP_TOLERANCE_SECONDS / ENERGY_WINDOW_SECONDS))
     return VoiceMasks(close_short_gaps(voice_windows(analysis), gap_windows),
                       close_short_gaps(voice_windows(analysis, SPEECH_SIBILANT_EXCESS_DB), gap_windows),
