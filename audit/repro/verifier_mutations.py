@@ -35,6 +35,7 @@ HOOK = "verification/pre_upload_hook.py"
 ZONES = "verification/instagram_zones.py"
 LAYOUT = "verification/layout_checks.py"
 CONTACT_SHEET = "verification/contact_sheet.py"
+CONTRACTS = "verification/reel_contracts.py"
 DETECTED, SURVIVED, NOT_APPLICABLE, BROKEN = "LA DETECTAN", "SOBREVIVE", "no aplica", "ROMPE LA SUITE"
 
 sys.path.insert(0, str(REPO / FOLDER))
@@ -73,8 +74,8 @@ MUTATIONS = [
              "source = manifest[MANIFEST_SOURCE_KEY]", "la «fuente» se resuelve desde la carpeta actual y no desde la lista"),
     Mutation("cortes", CHECKS, "cuts_path = cuts_path or cuts_manifest_for(reel_path)", "cuts_path = cuts_path",
              "no busca la lista de cortes al lado del reel"),
-    Mutation("cortes", CHECKS, "    for suffix in (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX):",
-             "    for suffix in (CUTS_MANIFEST_SUFFIX,):", "deja de leer la lista con el nombre viejo (.cortes.json)"),
+    Mutation("cortes", CONTRACTS, "CUTS_MANIFEST_SUFFIXES = (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX)",
+             "CUTS_MANIFEST_SUFFIXES = (CUTS_MANIFEST_SUFFIX,)", "deja de leer la lista con el nombre viejo (.cortes.json)"),
     # Respiraciones (Q1) y «s» en una habitación ruidosa
     Mutation("respiraciones", THRESHOLDS, "BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.12", "BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.05",
              "una «s» final separada 0,07 s de la vocal pasa a ser una respiración"),
@@ -100,7 +101,7 @@ MUTATIONS = [
     Mutation("ruido", THRESHOLDS, "MIN_ROOM_MARGIN_DB = 20.0", "MIN_ROOM_MARGIN_DB = 5.0",
              "una habitación a 12 dB de la voz deja de avisar"),
     # Formato, peso y volumen
-    Mutation("formato", CHECKS, 'if (info["width"], info["height"]) != EXPECTED_SIZE:', "if False:",
+    Mutation("formato", CHECKS, 'if (info["width"], info["height"]) != REEL_SIZE:', "if False:",
              "acepta cualquier tamaño de video"),
     Mutation("formato", CHECKS, "if abs(loudness_lufs - TARGET_LOUDNESS_LUFS) <= LOUDNESS_TOLERANCE_LU:", "if True:",
              "cualquier volumen da OK"),
@@ -115,7 +116,7 @@ MUTATIONS = [
              "dos líneas bien apiladas (36 % de encime de cajas) pasan a estar encimadas"),
     Mutation("layout", THRESHOLDS, "MIN_LAYOUT_ISSUE_SECONDS = 0.30", "MIN_LAYOUT_ISSUE_SECONDS = 0.0",
              "una entrada de 0,16 s que pasa por el borde cuenta como texto cortado"),
-    Mutation("layout", LAYOUT, "if element.kind == TEXT_KIND and not element.behind_person", "if False",
+    Mutation("layout", LAYOUT, "if element.kind == KIND_TEXT and not element.behind_person", "if False",
              "deja de mirar si un texto tapa la cara"),
     Mutation("layout", LAYOUT, "outside = _outside_frame(box, width, height)", "outside = 0",
              "deja de ver textos cortados en el borde"),
