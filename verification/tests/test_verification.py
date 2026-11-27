@@ -741,11 +741,14 @@ def test_the_contact_sheet_has_a_frame_per_text_change_and_marks_the_instagram_z
         sheet = make_contact_sheet(reel, LAYOUT_FPS, 50, (1080, 1920), layout=layout)
         image = Image.open(sheet.pages[0]).convert("RGB")
         top_band, middle = image.getpixel((90, 8)), image.getpixel((90, 160))   # y = 48 del cuadro: la barra de siempre
+        caution = image.getpixel((90, (TOP_BAR_HEIGHT_PX + TOP_CAUTION_BOTTOM_PX) // 2 // 6))   # la hoja va a 1/6
         words = [Word("hola", 0.2, 0.7), Word("qué", 0.8, 1.3), Word("tal", 1.4, 1.9)]
         by_words = make_contact_sheet(reel, LAYOUT_FPS, 50, (1080, 1920), words=words)
     assert sheet.frames == (9, 27, 42), sheet.frames
     assert image.size == (6 * 180, 320) and len(sheet.pages) == 1
     assert top_band[0] > top_band[1] + 30 and abs(middle[0] - middle[1]) < 15, (top_band, middle)   # zona de Instagram en rojo
+    # la zona de precaución en amarillo: rojo y verde parejos, arriba del azul (en rojo, el verde queda abajo)
+    assert abs(caution[0] - caution[1]) < 30 and caution[1] > caution[2] + 30, (caution, top_band)
     assert by_words.frames == (2, 12, 27, 42), by_words.frames
 
 
