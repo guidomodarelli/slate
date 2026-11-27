@@ -2,7 +2,7 @@
 
 Correr con el Python del kit (no necesita pytest):  python transcription/tests/test_transcription.py
 
-Las pruebas con el modelo real usan el crudo de EXEN6302 («2 Crudos/EXEN6302.MP4», que no está en git): si no está
+Las pruebas con el modelo real usan los crudos de EXEN6302 e IMG_4554 («2 Crudos/», que no está en git): si no están
 en esta compu, o falta el modelo del kit, se omiten y lo dicen. Nada se escribe en «2 Crudos» ni en «3 Editados».
 """
 import io
@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
+from dataclasses import replace
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
@@ -29,9 +30,11 @@ use_utf8_output()
 PROGRAM = os.path.join(repo_paths.TRANSCRIPTION_FOLDER, "transcribe.py")
 GLOSSARY_PROGRAM = os.path.join(repo_paths.TRANSCRIPTION_FOLDER, "add_glossary_rule.py")
 RAW_EXEN6302 = os.path.join(repo_paths.REPO_FOLDER, "2 Crudos", "EXEN6302.MP4")
+RAW_IMG4554 = os.path.join(repo_paths.REPO_FOLDER, "2 Crudos", "IMG_4554.MOV")
 WINDOW = 0.01
 TIMING = VoiceTiming(window_seconds=WINDOW, max_end_extension=0.5, max_onset_delay=0.45, min_onset_run=0.03,
                      onset_lead=0.05, min_word=0.08)
+EARLY_TIMING = replace(TIMING, max_early_shift=0.8, max_early_words=3)
 TOLERANCE = 0.011
 # Tramos del crudo que forman el corte de las versiones 3 y 5 (los de EXEN6302_corte_v3.cortes.json, que pasaron la
 # auditoría). La v2 cortaba el séptimo tramo en 35,49 s, adentro de «profesión».
@@ -169,6 +172,56 @@ def test_a_breath_does_not_count_as_speech_but_an_s_does():
                              room_sibilant_db=0.0)
     assert list(voice_windows(analysis)) == [True, True, True, False], "para cortar, la respiración no es silencio"
     assert list(voice_windows(analysis, SPEECH_SIBILANT_EXCESS_DB)) == [False, True, True, False]
+
+
+def test_in_a_quiet_room_a_breath_as_loud_as_an_s_is_told_apart_by_where_its_energy_is():
+    import numpy as np
+    from voice_analysis import VoiceAnalysis, speech_windows
+    from settings import SPEECH_FRICATIVE_MIN_TILT_DB, SPEECH_SIBILANT_EXCESS_DB
+    # ventanas: inhalación (agudos +30, más fuerte entre 1 y 2,5 kHz), silencio, «s» (+32, casi nada entre 1 y 2,5 kHz),
+    # vocal. Como en IMG_4554 (24,1 s), la inhalación sube en los agudos tanto como la «s».
+    analysis = VoiceAnalysis(energy=np.zeros(8), voice_band=np.array([4.0, 4.0, 4.0, 0.0, 3.0, 3.0, 25.0, 25.0]),
+                             sibilant_band=np.array([30.0, 30.0, 30.0, 2.0, 32.0, 32.0, 10.0, 10.0]),
+                             floor_db=0.0, room_voice_db=0.0, room_sibilant_db=0.0,
+                             breath_band=np.array([36.0, 36.0, 36.0, 0.0, 14.0, 14.0, 20.0, 20.0]))
+    speech = speech_windows(analysis, SPEECH_SIBILANT_EXCESS_DB, SPEECH_FRICATIVE_MIN_TILT_DB)
+    assert list(speech) == [False, False, False, False, True, True, True, True], list(speech)
+    without_band = replace(analysis, breath_band=None)
+    assert list(speech_windows(without_band, SPEECH_SIBILANT_EXCESS_DB, SPEECH_FRICATIVE_MIN_TILT_DB))[:3] == [True] * 3, (
+        "un análisis sin la banda de la respiración no separa nada")
+
+
+def test_a_word_the_model_put_in_the_silence_moves_to_the_voice_and_shares_it_by_letters():
+    # «No importa» de EXEN6302: el modelo pone «No» de 25,80 a 26,12 y la voz arranca a las 26,06
+    words = [_word("No", 25.80, 26.12), _word("importa", 26.12, 26.60, last_piece_start=26.44)]
+    voiced = _voiced(28.0, [(26.06, 26.59)])
+    before = refine_with_voice(words, voiced, TIMING)
+    refined = refine_with_voice(words, voiced, EARLY_TIMING)
+    assert _near(before[0].start, 25.80), "sin el ajuste, «No» queda en el silencio"
+    assert _near(refined[0].start, 26.01), refined[0]
+    no_share = refined[1].start - refined[0].start
+    assert _near(refined[0].end, refined[1].start) and 0.08 <= no_share < refined[1].end - refined[1].start, refined
+    assert _near(refined[1].end, 26.59), refined[1]
+
+
+def test_two_words_before_the_voice_move_together_and_a_short_word_with_its_own_voice_stays():
+    # «En el próximo» de IMG_4554: «En» y «el» enteras antes de la voz, que arranca a las 139,46
+    words = [_word("En", 138.98, 139.30), _word("el", 139.30, 139.38), _word("próximo", 139.54, 139.94, 139.78)]
+    refined = refine_with_voice(words, _voiced(141.0, [(139.46, 139.93)]), EARLY_TIMING)
+    assert _near(refined[0].start, 139.41) and refined[0].start < refined[1].start < refined[2].start, refined
+    assert all(word.end - word.start >= 0.08 - 1e-9 for word in refined), refined
+    assert _near(refined[0].end, refined[1].start) and _near(refined[1].end, refined[2].start)
+    # «la» dura 80 ms y su voz arranca en su segunda mitad: es suya, no se toca
+    words = [_word("la", 79.99, 80.07), _word("inteligencia", 80.07, 80.71, 80.55)]
+    refined = refine_with_voice(words, _voiced(82.0, [(80.02, 80.70)]), EARLY_TIMING)
+    assert _near(refined[0].start, 79.99) and _near(refined[1].start, 80.07), refined
+
+
+def test_a_word_far_from_any_voice_keeps_the_model_times_even_with_the_early_word_fix():
+    words = [_word("eh", 5.0, 5.3, last_piece_start=5.1), _word("bueno", 6.5, 6.9, last_piece_start=6.7)]
+    refined = refine_with_voice(words, _voiced(8.0, [(6.5, 6.9)]), EARLY_TIMING)
+    assert _near(refined[0].start, 5.0) and _near(refined[0].end, 5.3), refined[0]
+    assert _near(refined[1].start, 6.5), refined[1]
 
 
 def test_short_gaps_inside_the_voice_are_filled_and_edges_are_not():
@@ -333,18 +386,74 @@ def test_the_person_comes_from_project_txt_or_the_old_proyecto_txt_and_the_agent
     assert not transcribe.is_agent_session({})
 
 
-# ── Con el modelo real y el crudo de EXEN6302 ───────────────────────────────────
+# ── Con el modelo real y los crudos de EXEN6302 e IMG_4554 ──────────────────────
 
-def _real_transcription():
-    if not os.path.exists(RAW_EXEN6302):
-        raise Skipped(f"no está el crudo «{os.path.relpath(RAW_EXEN6302, repo_paths.REPO_FOLDER)}» en esta compu")
+def _real_transcription(raw=RAW_EXEN6302):
+    if not os.path.exists(raw):
+        raise Skipped(f"no está el crudo «{os.path.relpath(raw, repo_paths.REPO_FOLDER)}» en esta compu")
     from speech_model import load_recognizer, missing_model_files
     if missing_model_files():
         raise Skipped("falta el modelo de transcripción del kit")
-    if "exen6302" not in _cache:
+    if raw not in _cache:
         from transcriber import transcribe_file
-        _cache["exen6302"] = transcribe_file(RAW_EXEN6302, load_recognizer(), [])
-    return _cache["exen6302"]
+        if "recognizer" not in _cache:
+            _cache["recognizer"] = load_recognizer()
+        _cache[raw] = transcribe_file(raw, _cache["recognizer"], [])
+    return _cache[raw]
+
+
+def _real_analysis(raw):
+    key = ("analysis", raw)
+    if key not in _cache:
+        from voice_analysis import analyze, load_mono
+        _cache[key] = analyze(load_mono(raw))
+    return _cache[key]
+
+
+def _words_after_a_pause(words, min_pause_seconds):
+    previous_end = 0.0
+    for word in words:
+        if word.start - previous_end >= min_pause_seconds:
+            yield word
+        previous_end = word.end
+
+
+def test_real_after_a_pause_no_word_starts_before_its_voice_in_either_recording():
+    # Q3 y X3: antes, después de una pausa el subtítulo salía hasta 0,48 s antes de la voz («¿Te» en EXEN6302 y
+    # «En» a las 138,98 en IMG_4554), o sobre una inhalación («Podés» a las 24,06 en IMG_4554)
+    from settings import ONSET_LEAD_SECONDS
+    from transcriber import voice_masks_from_analysis
+    checked = 0
+    for raw in (RAW_EXEN6302, RAW_IMG4554):
+        try:
+            transcription = _real_transcription(raw)
+        except Skipped:
+            continue
+        speech = voice_masks_from_analysis(_real_analysis(raw)).speech
+        late = []
+        for word in _words_after_a_pause(transcription.words, 0.25):
+            first = int(round(word.start / WINDOW))
+            onset = next((index for index in range(first, min(first + 100, len(speech))) if speech[index]), None)
+            if onset is not None and onset * WINDOW - word.start > ONSET_LEAD_SECONDS + TOLERANCE:
+                late.append(f"«{word.text}» {word.start:.2f} s (voz a las {onset * WINDOW:.2f})")
+            checked += 1
+        assert not late, f"{os.path.basename(raw)}: palabras que empiezan antes de su voz: {late}"
+        if raw == RAW_IMG4554:
+            podes = next(word for word in transcription.words if word.text.startswith("Podés"))
+            assert podes.start >= 24.30, f"«Podés» empieza en {podes.start:.2f} s, sobre la inhalación (24,06–24,34)"
+    if not checked:
+        raise Skipped("no están los crudos de EXEN6302 ni de IMG_4554 en esta compu")
+
+
+def test_real_a_cut_in_the_middle_of_a_breath_does_not_count_as_cutting_the_next_word():
+    # X3: el verificador marcaba que un corte en la inhalación de las 24,2 s de IMG_4554 se comía «Podés»
+    transcription = _real_transcription(RAW_IMG4554)
+    from checks import Word, find_cut_problems
+    analysis = _real_analysis(RAW_IMG4554)
+    words = [Word(word.text, word.start, word.end) for word in transcription.words]
+    assert find_cut_problems(analysis, words, [[24.20, 26.0]]) == []
+    problems = find_cut_problems(analysis, words, [[24.45, 26.0]])
+    assert len(problems) == 1 and "Podés" in problems[0], f"un corte en la voz de «Podés» sí es un error: {problems}"
 
 
 def test_real_raw_profesion_ends_where_the_voice_stops_and_no_chunk_splits_a_word():
@@ -360,9 +469,8 @@ def test_real_raw_profesion_ends_where_the_voice_stops_and_no_chunk_splits_a_wor
 
 def test_the_verifier_with_the_new_times_still_passes_the_good_cuts_and_catches_the_v2_cut():
     transcription = _real_transcription()
-    from voice_analysis import analyze, load_mono
     from checks import Word, find_cut_problems
-    analysis = analyze(load_mono(RAW_EXEN6302))
+    analysis = _real_analysis(RAW_EXEN6302)
     words = [Word(word.text, word.start, word.end) for word in transcription.words]
     assert find_cut_problems(analysis, words, GOOD_SEGMENTS) == []
     v2_segments = [segment[:] for segment in GOOD_SEGMENTS]

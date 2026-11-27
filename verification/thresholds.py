@@ -29,6 +29,9 @@ WORD_DECAY_DB = 10.0
 SPECTRUM_FRAME_SAMPLES = 512
 VOICE_BAND_HZ = (150, 1000)
 SIBILANT_BAND_HZ = (2500, 7000)
+# Donde suena una inhalación y casi nada una «s» (X3): medido en EXEN6302 e IMG_4554, una inhalación tiene entre 1 y
+# 2,5 kHz tanto o más que en los agudos (de −1,8 a +9 dB respecto de la banda de las «s»); una «s», de 8 a 28 dB menos
+BREATH_BAND_HZ = (1000, 2500)
 VOICE_EXCESS_DB = 9.0
 SIBILANT_EXCESS_DB = 12.0
 

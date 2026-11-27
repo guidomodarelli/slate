@@ -8,20 +8,22 @@ import time
 from dataclasses import dataclass, field
 
 import repo_paths  # noqa: F401
-from voice_analysis import analyze, load_mono, voice_windows  # noqa: E402
+from voice_analysis import analyze, load_mono, speech_windows, voice_windows  # noqa: E402
 from glossary import apply_glossary  # noqa: E402
 from speech_model import decode  # noqa: E402
 from word_timing import VoiceTiming, assemble_words, close_short_gaps, refine_with_voice, to_json_items  # noqa: E402
-from settings import (CONFIDENCE_DECIMALS, DOUBTFUL_CONFIDENCE, MAX_CHUNK_SECONDS, MAX_END_EXTENSION_SECONDS,  # noqa: E402
-                        MAX_ONSET_DELAY_SECONDS, MIN_BOUNDARY_SILENCE_SECONDS, MIN_CHUNK_SECONDS, MIN_ONSET_RUN_SECONDS,
-                        MIN_WORD_SECONDS, ONSET_LEAD_SECONDS, SPEECH_SIBILANT_EXCESS_DB, TEMPORARY_SUFFIX, TEXT_SUFFIX,
+from settings import (CONFIDENCE_DECIMALS, DOUBTFUL_CONFIDENCE, MAX_CHUNK_SECONDS, MAX_EARLY_SHIFT_SECONDS,  # noqa: E402
+                        MAX_EARLY_WORDS, MAX_END_EXTENSION_SECONDS, MAX_ONSET_DELAY_SECONDS, MIN_BOUNDARY_SILENCE_SECONDS,
+                        MIN_CHUNK_SECONDS, MIN_ONSET_RUN_SECONDS, MIN_WORD_SECONDS, ONSET_LEAD_SECONDS,
+                        SPEECH_FRICATIVE_MIN_TILT_DB, SPEECH_SIBILANT_EXCESS_DB, TEMPORARY_SUFFIX, TEXT_SUFFIX,
                         TIME_DECIMALS, VOICE_GAP_TOLERANCE_SECONDS)
 from audio_chunks import split_into_chunks  # noqa: E402
 from thresholds import ANALYSIS_SAMPLE_RATE, ENERGY_WINDOW_SECONDS, WORDS_SUFFIX  # noqa: E402
 
 VOICE_TIMING = VoiceTiming(window_seconds=ENERGY_WINDOW_SECONDS, max_end_extension=MAX_END_EXTENSION_SECONDS,
                            max_onset_delay=MAX_ONSET_DELAY_SECONDS, min_onset_run=MIN_ONSET_RUN_SECONDS,
-                           onset_lead=ONSET_LEAD_SECONDS, min_word=MIN_WORD_SECONDS)
+                           onset_lead=ONSET_LEAD_SECONDS, min_word=MIN_WORD_SECONDS,
+                           max_early_shift=MAX_EARLY_SHIFT_SECONDS, max_early_words=MAX_EARLY_WORDS)
 
 
 @dataclass
@@ -59,7 +61,8 @@ def voice_masks(samples):
     """Las dos máscaras con los huecos cortos (una «t», una «p») rellenos, y la energía de cada ventana.
 
     Para partir en tramos alcanza con que no haya silencio (una respiración tampoco es lugar para cortar); para
-    ubicar las palabras, la respiración no cuenta como voz."""
+    ubicar las palabras, la respiración no cuenta como voz, aunque en una habitación silenciosa suba tanto como una
+    «s» (speech_windows la reconoce por el timbre)."""
     return voice_masks_from_analysis(analyze(samples))
 
 
@@ -67,8 +70,8 @@ def voice_masks_from_analysis(analysis):
     """Las máscaras de voice_masks a partir de un análisis ya hecho (el corte lo usa también para el chequeo de
     cortes del verificador, así el audio se analiza una sola vez)."""
     gap_windows = int(round(VOICE_GAP_TOLERANCE_SECONDS / ENERGY_WINDOW_SECONDS))
-    return VoiceMasks(close_short_gaps(voice_windows(analysis), gap_windows),
-                      close_short_gaps(voice_windows(analysis, SPEECH_SIBILANT_EXCESS_DB), gap_windows),
+    speech = speech_windows(analysis, SPEECH_SIBILANT_EXCESS_DB, SPEECH_FRICATIVE_MIN_TILT_DB)
+    return VoiceMasks(close_short_gaps(voice_windows(analysis), gap_windows), close_short_gaps(speech, gap_windows),
                       analysis.energy)
 
 
