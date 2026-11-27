@@ -138,22 +138,29 @@ def readable_share(samples, lift=0):
 
 
 def _measured_frames(plan, block, frame_count, scene_at):
+    """Los cuadros medidos del bloque: todos los de su tiempo en pantalla (cuadro por medio). En las escenas sin máscara
+    la capa de atrás va encima de la persona: esos cuadros cuentan como sin tapar (ver _samples)."""
     first = max(0, int(block.start * FRAMES_PER_SECOND))
     last = min(frame_count - 1, int(block.end * FRAMES_PER_SECOND))
-    return [index for index in range(first, last + 1, SAMPLE_EVERY_FRAMES)
-            if scene_at(plan.scenes, index / FRAMES_PER_SECOND).supports_subject_mask]
+    return list(range(first, last + 1, SAMPLE_EVERY_FRAMES))
 
 
 def _samples(plan, block, frames, eye_track, read_analysis, scene_at, max_lift=0):
     """Por cada cuadro medido, la tinta de cada palabra de detrás con la máscara de la persona (lo justo para medir
-    subidas hasta max_lift)."""
+    subidas hasta max_lift). En una escena sin máscara nada la tapa: la máscara va vacía (la regla de «detrás» del
+    layout: solo cuenta lo que de verdad va detrás)."""
+    masked = [index for index in frames if scene_at(plan.scenes, index / FRAMES_PER_SECOND).supports_subject_mask]
     with ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
-        analyses = list(pool.map(read_analysis, frames))
+        analyses = dict(zip(masked, pool.map(read_analysis, masked)))
+    nobody = np.zeros((CANVAS_SIZE[1], CANVAS_SIZE[0]), np.uint8)
     samples = []
-    for index, analysis in zip(frames, analyses):
+    for index in frames:
         time = index / FRAMES_PER_SECOND
-        mask = np.asarray(scene_at(plan.scenes, time).subject_mask(FrameContext(time, None, analysis,
-                                                                                  tuple(eye_track[index]))))
+        if index in analyses:
+            mask = np.asarray(scene_at(plan.scenes, time).subject_mask(FrameContext(time, None, analyses[index],
+                                                                                      tuple(eye_track[index]))))
+        else:
+            mask = nobody
         sample = {}
         for word_index, word in enumerate(block.words):
             if not word.behind_subject:

@@ -11,7 +11,9 @@ opcionales: "behind_person": true en los textos que van detrás de la persona (l
 texto sobre la cara) y "scene": "<nombre>" en los gráficos que forman una escena (level up, cronómetro…), para avisar
 si una escena se repite o dura muy poco. Los textos de detrás llevan además "visible": [[cuadro, fracción], …], la parte
 de su tinta que la persona no tapa en cada cuadro (chequeo «Legible»), y "margin_tradeoff": true si el motor los subió
-a propósito dentro de la barra de arriba de Instagram para que se lean (legibility.py): no es un aviso de zona.
+a propósito dentro de la barra de arriba de Instagram para que se lean (legibility.py): no es un aviso de zona. Si el
+mismo texto de la capa de atrás pasa por una escena sin máscara (va encima de la persona), ahí es otro elemento, sin
+"behind_person" y con "unmasked_of": el id de su versión de detrás (para el chequeo «Legible», esos cuadros se leen).
 
 Cómo se registra: mientras el render dibuja un elemento (`with recorder.element(...)`), cada pegado sobre el cuadro
 (motion.paste_rgba y composite_layer) le avisa al registrador activo, que suma la caja de tinta de lo pegado. Lo que
@@ -121,7 +123,8 @@ class LayoutRecorder:
         self._flush()
         self.frame = frame_index
 
-    def _register(self, element_id, kind, label, behind_person=False, scene=None, margin_tradeoff=False):
+    def _register(self, element_id, kind, label, behind_person=False, scene=None, margin_tradeoff=False,
+                  unmasked_of=None):
         if element_id not in self.elements:
             entry = {"id": element_id, "kind": kind, "label": label, "boxes": []}
             if behind_person:
@@ -131,6 +134,8 @@ class LayoutRecorder:
                 entry["scene"] = scene
             if margin_tradeoff:
                 entry["margin_tradeoff"] = True
+            if unmasked_of:
+                entry["unmasked_of"] = unmasked_of
             self.elements[element_id] = entry
             self.order.append(element_id)
 
@@ -144,9 +149,11 @@ class LayoutRecorder:
             self._occluder = None
 
     @contextmanager
-    def element(self, element_id, kind, label, target, behind_person=False, scene=None, margin_tradeoff=False):
-        """Lo que se dibuje adentro sobre target (el cuadro) cuenta como este elemento en el cuadro actual."""
-        self._register(element_id, kind, label, behind_person, scene, margin_tradeoff)
+    def element(self, element_id, kind, label, target, behind_person=False, scene=None, margin_tradeoff=False,
+                unmasked_of=None):
+        """Lo que se dibuje adentro sobre target (el cuadro) cuenta como este elemento en el cuadro actual.
+        unmasked_of: el id del mismo texto cuando va detrás de la persona, si acá va encima (escena sin máscara)."""
+        self._register(element_id, kind, label, behind_person, scene, margin_tradeoff, unmasked_of)
         previous = (self._current, self._target)
         self._current, self._target = element_id, target
         try:
@@ -162,8 +169,9 @@ class LayoutRecorder:
             return
         parent = self.elements[self._current]
         part_id = f"{self._current}-{number:02d}"
+        unmasked_of = f"{parent['unmasked_of']}-{number:02d}" if parent.get("unmasked_of") else None
         self._register(part_id, parent["kind"], label, parent.get("behind_person", False), parent.get("scene"),
-                       parent.get("margin_tradeoff", False))
+                       parent.get("margin_tradeoff", False), unmasked_of)
         previous = self._current
         self._current = part_id
         try:
@@ -175,7 +183,7 @@ class LayoutRecorder:
         """Suma las cajas que registró otro proceso (el render en paralelo) para los mismos elementos."""
         for element in elements:
             self._register(element["id"], element["kind"], element["label"], element.get("behind_person", False),
-                           element.get("scene"), element.get("margin_tradeoff", False))
+                           element.get("scene"), element.get("margin_tradeoff", False), element.get("unmasked_of"))
             self.elements[element["id"]]["boxes"].extend(element["boxes"])
             if "visible" in element:
                 self.elements[element["id"]]["visible"].extend(element["visible"])

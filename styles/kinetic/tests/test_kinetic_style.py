@@ -1251,6 +1251,29 @@ def test_behind_words_count_as_behind_only_where_the_scene_really_masks_the_pers
     assert not unmasked.get("behind_person") and [box[0] for box in unmasked["boxes"]] == [1], unmasked
 
 
+def test_frames_without_a_person_mask_count_as_uncovered_for_the_behind_text():
+    """Si el título de detrás pasa por una escena sin máscara (la ventana de presentación), ahí va encima y se lee
+    entero: el motor no lo tiene que subir ni pasar adelante (antes salteaba esos cuadros), y el layout lo dice con
+    «unmasked_of» para que el verificador cuente lo mismo."""
+    import render
+    from scenes import IntroWindowScene, TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
+        video = os.path.join(folder, "persona.mp4")
+        _wall_with_person(video, 300)
+        plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"))
+        timeline = plan.framing_timeline
+        plan.scenes = [TalkingScene(0.0, 0.4, timeline),
+                       IntroWindowScene(0.4, 1.0, Framing(1.0, *FACE_SOURCE_POINT), eye_boxes_start=0.5)]
+        anchor_before = title.anchor
+        render.render(plan)
+        with open(os.path.join(folder, "reel.layout.json"), encoding="utf-8") as layout_file:
+            layout = json.load(layout_file)
+    assert title.anchor == anchor_before and not title.margin_tradeoff and title.has_words_behind(), title.anchor
+    elements = {element["id"]: element for element in layout["elements"] if element["kind"] == "text"}
+    on_top = [element for element in elements.values() if element.get("unmasked_of")]
+    assert on_top and all(element["unmasked_of"] in elements and not element.get("behind_person") for element in on_top)
+
+
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():
     import render
     with tempfile.TemporaryDirectory() as folder:

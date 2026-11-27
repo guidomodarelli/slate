@@ -9,8 +9,9 @@ El motor kinético escribe, por cada cuadro de salida, la caja de tinta de cada 
 Los cuadros van desde 0; x1 e y1 son exclusivos y una caja se puede salir del cuadro (eso es lo que se controla).
 Claves opcionales por elemento: «behind_person» (true si el texto va detrás de la persona: no tapa la cara), «scene»
 (el nombre de la escena gráfica a la que pertenece: sirve para ver escenas repetidas o muy cortas), «visible»
-([[cuadro, fracción], …]: qué parte de la tinta de un texto de detrás no tapa la persona) y «margin_tradeoff» (true si
-el motor lo subió a propósito dentro de la barra de arriba para que se lea, hasta TOP_BAR_TRADEOFF_MAX_PX).
+([[cuadro, fracción], …]: qué parte de la tinta de un texto de detrás no tapa la persona), «unmasked_of» (el id de
+la versión de detrás de un texto que en una escena sin máscara va encima: esos cuadros se leen) y «margin_tradeoff»
+(true si el motor lo subió a propósito dentro de la barra de arriba para que se lea, hasta TOP_BAR_TRADEOFF_MAX_PX).
 
 Qué se controla (un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS):
   · Bordes (error): un texto que se sale del cuadro queda cortado.
@@ -55,6 +56,7 @@ class Element:
     scene: str = ""
     visible: dict = None          # cuadro → fracción de la tinta a la vista (textos detrás de la persona)
     margin_tradeoff: bool = False
+    unmasked_of: str = ""         # id de la versión de detrás de este texto, si acá va encima (escena sin máscara)
 
 
 @dataclass(frozen=True)
@@ -98,7 +100,8 @@ def _parse_element(index, item, name):
                              f"{str(entry)[:80]}")
         visible[entry[0]] = float(entry[1])
     return Element(item["id"], item["kind"], item["label"], boxes, bool(item.get("behind_person", False)),
-                   scene if isinstance(scene, str) else "", visible, bool(item.get("margin_tradeoff", False)))
+                   scene if isinstance(scene, str) else "", visible, bool(item.get("margin_tradeoff", False)),
+                   item.get("unmasked_of") if isinstance(item.get("unmasked_of"), str) else "")
 
 
 def load_layout(path):
@@ -299,11 +302,16 @@ def check_legibility(layout):
     if not measured:
         return CheckResult("Legible", INFO, "el layout no dice cuánto se ve de los textos de detrás: no se controló")
     needed = max(1, math.ceil(MIN_READABLE_SECONDS * layout.fps - 1e-9))
+    # El mismo texto, en una escena sin máscara, va encima de la persona: esos cuadros se leen enteros (la misma regla
+    # que usa el motor para decidir si lo sube).
+    on_top = {element.unmasked_of: set(element.boxes) for element in layout.elements if element.unmasked_of}
     problems = []
     for element in measured:
-        if len(element.visible) < needed:
+        uncovered = on_top.get(element.id, set())
+        if len(element.visible) + len(uncovered) < needed:
             continue
         readable = {frame for frame, fraction in element.visible.items() if fraction >= READABLE_VISIBLE_FRACTION}
+        readable |= uncovered
         if not any(run[1] - run[0] + 1 >= needed for run in visibility_runs(readable)):
             best = max(element.visible.values())
             problems.append(f"{_quoted(element)} va detrás de la persona y no se lee nunca: se ve como mucho el "

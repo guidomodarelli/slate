@@ -602,6 +602,21 @@ def test_layout_warns_when_a_text_behind_the_person_is_never_readable():
     assert without_data.status == INFO, without_data
 
 
+def test_a_behind_text_that_is_read_on_top_in_a_scene_without_mask_is_legible():
+    """El mismo «IMPORTA» va tapado detrás de la cabeza en una escena y encima en otra sin máscara (con «unmasked_of»):
+    en esa segunda escena se lee entero, así que no hay aviso (la misma regla que usa el motor)."""
+    box = (60, 420, 1020, 570)
+    covered = _element("text-1-behind-02", "text", "importa", [(_seconds(0, 1), box)], behind_person=True,
+                       visible=_visible([(_seconds(0, 1), 0.30)]))
+    on_top = _element("text-1-02", "text", "importa", [(_seconds(1, 2), box)], unmasked_of="text-1-behind-02")
+    short_on_top = _element("text-1-02", "text", "importa", [(_seconds(1, 1.2), box)], unmasked_of="text-1-behind-02")
+    with tempfile.TemporaryDirectory() as folder:
+        readable = _layout_results(folder, [covered, on_top])["Legible"]
+        too_short = _layout_results(folder, [covered, short_on_top])["Legible"]
+    assert readable.status == OK, readable
+    assert too_short.status == WARNING, "0,2 s encima no alcanzan"
+
+
 def test_a_text_lifted_into_the_top_bar_to_be_read_is_not_an_instagram_warning():
     lifted_box = (200, 150, 880, 300)
     with tempfile.TemporaryDirectory() as folder:
