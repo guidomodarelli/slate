@@ -217,6 +217,19 @@ def test_two_words_before_the_voice_move_together_and_a_short_word_with_its_own_
     assert _near(refined[0].start, 79.99) and _near(refined[1].start, 80.07), refined
 
 
+def test_a_moved_word_followed_by_a_pause_ends_where_its_voice_stops_not_at_the_next_word():
+    # Hallazgo de Codex en el PR 13: «Hola» se estiraba por todo el silencio hasta «Adiós»
+    words = [_word("Hola", 1.0, 1.2), _word("Adiós", 5.0, 5.4, last_piece_start=5.2)]
+    refined = refine_with_voice(words, _voiced(6.0, [(1.3, 1.6), (5.0, 5.4)]), EARLY_TIMING)
+    assert _near(refined[0].start, 1.25) and _near(refined[0].end, 1.60), refined[0]
+    assert _near(refined[1].start, 5.0) and _near(refined[1].end, 5.4), refined[1]
+    # dos palabras corridas antes de la pausa: se reparten esa voz y la segunda termina donde se apaga
+    words = [_word("Y", 1.0, 1.1), _word("bueno", 1.1, 1.2), _word("Adiós", 5.0, 5.4, last_piece_start=5.2)]
+    refined = refine_with_voice(words, _voiced(6.0, [(1.3, 1.7), (5.0, 5.4)]), EARLY_TIMING)
+    assert _near(refined[0].start, 1.25) and _near(refined[0].end, refined[1].start), refined
+    assert refined[1].start < refined[1].end and _near(refined[1].end, 1.70), refined[1]
+
+
 def test_a_word_far_from_any_voice_keeps_the_model_times_even_with_the_early_word_fix():
     words = [_word("eh", 5.0, 5.3, last_piece_start=5.1), _word("bueno", 6.5, 6.9, last_piece_start=6.7)]
     refined = refine_with_voice(words, _voiced(8.0, [(6.5, 6.9)]), EARLY_TIMING)

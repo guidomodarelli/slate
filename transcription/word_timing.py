@@ -176,6 +176,14 @@ def _first_voiced(voiced, first_window, after_last_window):
     return None
 
 
+def _voice_run_end(voiced, first_window, timing):
+    """Dónde se apaga la voz que suena desde first_window (en segundos)."""
+    index = first_window
+    while index < len(voiced) and voiced[index]:
+        index += 1
+    return index * timing.window_seconds
+
+
 def _letters(text):
     """Cuántas letras (o números) tiene la palabra: con eso se reparte el tramo entre las palabras corridas."""
     return max(1, sum(character.isalnum() for character in text))
@@ -204,7 +212,7 @@ def _is_before_the_voice(words, index, onset, timing):
 
 
 def _early_run(words, starts, index, voiced, timing):
-    """Si el modelo puso words[index] entera antes de que arranque la voz, (onset, ancla): el momento en que arranca
+    """Si el modelo puso words[index] entera antes de que arranque la voz, (ventana, ancla): la ventana en que arranca
     la voz y la primera palabra siguiente que sí tiene voz adentro. Si no, None."""
     word = words[index]
     first = _window(starts[index], timing)
@@ -221,15 +229,16 @@ def _early_run(words, starts, index, voiced, timing):
         anchor += 1              # esta también quedó entera antes de la voz
     if anchor >= len(words) or anchor - index > timing.max_early_words:
         return None
-    return onset, anchor
+    return onset_window, anchor
 
 
 def _realign_early_words(words, starts, voiced, timing):
     """Corre hasta la voz las palabras que el modelo puso enteras en el silencio de antes (Q3).
 
     La primera palabra que sí tiene voz adentro es el ancla. Si el ancla ya empieza bien después de que arranca la
-    voz, las palabras corridas se reparten el tramo de la voz hasta el ancla; si no, el ancla entra en el reparto
-    hasta su fin. Devuelve los inicios nuevos y el fin de cada palabra corrida (donde empieza la siguiente)."""
+    voz, las palabras corridas se reparten la voz que arranca ahí, hasta que se apaga o hasta el ancla (si después
+    viene una pausa, la última no se estira por el silencio); si no, el ancla entra en el reparto hasta su fin.
+    Devuelve los inicios nuevos y el fin de cada palabra corrida."""
     starts = list(starts)
     fixed_ends = {}
     index = 0
@@ -238,20 +247,23 @@ def _realign_early_words(words, starts, voiced, timing):
         if found is None:
             index += 1
             continue
-        onset, anchor = found
-        span_start = max(starts[index], onset - timing.onset_lead)
+        onset_window, anchor = found
+        span_start = max(starts[index], onset_window * timing.window_seconds - timing.onset_lead)
         early = words[index:anchor]
         if starts[anchor] - span_start >= timing.min_word * (len(early) + 1):
-            shared, span_end = early, starts[anchor]
+            voice_end = max(_voice_run_end(voiced, onset_window, timing), span_start + timing.min_word * len(early))
+            shared, span_end = early, min(starts[anchor], voice_end)
         else:
             shared, span_end = words[index:anchor + 1], words[anchor].model_end
-        if span_end - span_start < timing.min_word * len(shared):
+        if span_end - span_start < timing.min_word * len(shared) - TIME_EPSILON:
             index = anchor
             continue             # no hay lugar para todas: mejor dejar lo que dio el modelo
-        for offset, start in enumerate(_split_by_letters(shared, span_start, span_end, timing.min_word)):
+        shared_starts = _split_by_letters(shared, span_start, span_end, timing.min_word)
+        for offset, start in enumerate(shared_starts):
             starts[index + offset] = start
         for offset in range(len(early)):
-            fixed_ends[index + offset] = starts[index + offset + 1]
+            # cada palabra corrida termina donde empieza la siguiente; la última sin ancla, donde se apaga su voz
+            fixed_ends[index + offset] = shared_starts[offset + 1] if offset + 1 < len(shared) else span_end
         index = anchor
     return starts, fixed_ends
 
