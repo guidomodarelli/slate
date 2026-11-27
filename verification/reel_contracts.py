@@ -31,6 +31,7 @@ proyectos que ya están en «3 Editados» dejan de leerse: por eso el nombre vie
 aceptando.
 """
 import os
+import re
 
 # ── Formato del reel ──
 REEL_WIDTH = 1080
@@ -70,6 +71,15 @@ LAYOUT_KINDS = (KIND_TEXT, KIND_GRAPHIC, KIND_FACE)
 # se distingue de la interfaz de Instagram (instagram_zones.stands_out)
 WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR = "heavy", "bold", "regular"
 LAYOUT_WEIGHTS = (WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR)
+# Cada palabra de un bloque de texto del motor es text-<bloque>-<palabra> (text-0001-03: la tercera del bloque 1),
+# con un sufijo si es la capa de atrás. Ids de otra forma no dicen de qué bloque son.
+TEXT_WORD_ID_PATTERN = re.compile(r"^(text-\d+)-\d+")
+
+
+def text_block_of(element_id):
+    """El bloque de texto de una palabra del layout («text-0001-03» → «text-0001»), o None si su id no lo dice."""
+    match = TEXT_WORD_ID_PATTERN.match(element_id)
+    return match.group(1) if match else None
 
 
 def companion_path(video_path, suffix):

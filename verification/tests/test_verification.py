@@ -775,6 +775,20 @@ def test_layout_warns_about_big_gaps_between_words_of_a_line():
     assert wide.status == WARNING and "220 px" in wide.detail and fine.status == OK, (wide, fine)
 
 
+def test_word_gaps_are_measured_only_inside_one_text_block():
+    # IMG_4554 v5: «contexto» y «fuente» son etiquetas de dos objetos, en dos bloques del motor (text-0040, text-0041):
+    # a la misma altura y lejos, pero no son una línea repartida. Las de un mismo bloque sí se miden.
+    def word(identifier, label, left):
+        return _element(identifier, "text", label, [(_seconds(0, 1), (left, 800, left + 160, 880))])
+
+    two_labels = [word("text-0040-01", "contexto", 100), word("text-0041-01", "fuente", 620)]
+    one_spread_line = [word("text-0040-01", "usá", 100), word("text-0040-02", "la", 620)]
+    with tempfile.TemporaryDirectory() as folder:
+        labels = _layout_results(folder, two_labels)["Huecos"]
+        spread = _layout_results(folder, one_spread_line)["Huecos"]
+    assert labels.status == OK and spread.status == WARNING, (labels, spread)
+
+
 def test_word_gaps_are_measured_only_between_neighbouring_words():
     # Cuatro palabras de 100×80 px con 30 px entre cada una: ningún hueco real pasa el límite, aunque la primera y la
     # cuarta estén a 290 px.

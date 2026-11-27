@@ -1092,6 +1092,47 @@
       "date": "2026-11-27",
       "commit": null,
       "verified_by": "Cada bloque de texto se dibuja adelantado WordBlock.lead_seconds (TEXT_LEAD_SECONDS = WORD_ENTRANCE_SECONDS): entrada, reposo y salida juntas, así no cambia la distancia entre bloques. El karaoke (una palabra por vez) va sin adelanto, porque adelantado una palabra corta se iba antes de sonar (pasó en la v3 con «que» y «y» del celular), y los gráficos tampoco. La legibilidad mide cada momento del texto contra el cuadro en que se ve. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: una palabra ya está quieta en su lugar en el cuadro en que empieza a sonar y los gráficos no se adelantan (falla con el adelanto en 0), el karaoke muestra cada palabra mientras suena (falla con el karaoke adelantado) y la legibilidad se mide en los cuadros adelantados; 91/91 pruebas del motor. En la v4 de IMG_4554, 188 de 205 palabras están quietas en su lugar al empezar a sonar (en la v2, 2) y las 17 del karaoke aparecen un cuadro después (0,04 s); el verificador da todo bien."
+    },
+    {
+      "id": "M15",
+      "title": "Objetos en pixel art de lo que se dice, en vez de repetir las escenas del video de presentación",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Feedback de Guido sobre IMG_4554 v4 (27/11/2026): «Crea assets según lo que está diciendo la persona en el video»",
+      "evidence": "El estilo kinético repetía en cada video las escenas del de presentación (EXEN6302): en IMG_4554 había ventana con recuadros en los ojos («era para el primer video, donde yo me presentaba»), celular y mapa aunque lo que se decía no los pedía, y los recuadros quedaron sobre la frente. El motor no tenía cómo ilustrar con objetos propios lo que se dice (un contrato, una balanza…).",
+      "files": [
+        "styles/kinetic/pixel_props.py",
+        "styles/kinetic/prop_overlays.py",
+        "styles/kinetic/system_scene.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/STYLE.md",
+        "assets/export_assets.py",
+        "assets/tests/test_export_assets.py",
+        "assets/README.md",
+        "assets/props/",
+        "profiles/guido.md"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "verified_by": "pixel_props.py dibuja 15 objetos en pixel art con el contorno y la sombra del robotito; prop_overlays.py los anima (PixelProp, PixelPropSequence, SpinningGears y PromptBubble) y system_scene.py pone al robotito con sus partes conectadas por cables. Seis pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py (cada celda es un cuadrado entero con contorno oscuro, el objeto crece de a píxeles y solo se ve en su tiempo, el chat cambia en cada palabra, los engranajes giran, el globo escribe cada palabra al decirla, la escena conecta cada parte al nombrarla); 97/97 pruebas del motor. assets/export_assets.py exporta los objetos a assets/props/ (prueba de assets al día). La regla quedó en «Reglas del estilo» de styles/kinetic/STYLE.md y en la ficha de Guido. La v5 de IMG_4554 usa 17 objetos y la escena «sistema», sin ventana, celular ni mapa; el verificador da todo bien."
+    },
+    {
+      "id": "V7",
+      "title": "El chequeo de huecos tomaba dos textos distintos a la misma altura como una línea",
+      "area": "verification",
+      "impact": "low",
+      "status": "done",
+      "source": "Verificación de IMG_4554 v5 (27/11/2026)",
+      "evidence": "check_word_gaps comparaba cualquier par de palabras a la misma altura. En la escena «sistema» de IMG_4554 v5, las etiquetas «contexto» y «fuente», cada una debajo de su objeto y en bloques distintos del motor, daban «hueco de 357 px» entre 64,04 y 67,04 s.",
+      "files": [
+        "verification/layout_checks.py",
+        "verification/reel_contracts.py",
+        "verification/tests/test_verification.py"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "verified_by": "reel_contracts.text_block_of lee el bloque de cada palabra del layout (text-<bloque>-<palabra>) y check_word_gaps mide huecos solo entre palabras del mismo bloque; si un id no dice su bloque, se mide como antes. Prueba nueva: dos etiquetas de bloques distintos no avisan y la misma separación dentro de un bloque sí (falla sin el arreglo); 52/52 pruebas del verificador. La v5 de IMG_4554 pasa sin avisos."
     }
   ],
   "renamed_paths": [

@@ -35,6 +35,7 @@ EXPECTED_FILES = (
     os.path.join("game", "level_up.png"),
     os.path.join("game", "xp_bar.png"),
     os.path.join("objects", "follow_button.png"),
+    os.path.join("props", "contract.png"),
 )
 
 

@@ -26,6 +26,7 @@ from graphics import make_cursor  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
 from overlays import LevelUpBurst  # noqa: E402
 from pixel_assets import make_pixel_hand, make_pixel_star, make_pixel_stopwatch, make_pixel_text  # noqa: E402
+from pixel_props import PROPS, make_prop  # noqa: E402
 from pixel_robot import (DEFAULT_LOOK, DEFAULT_OUTFIT, PIXEL_LOOKS, PIXEL_OUTFITS, grid_to_image,  # noqa: E402
                          palette_for, pixel_robot_grid)
 from robot import RobotPose  # noqa: E402
@@ -51,6 +52,7 @@ OTHER_VERSIONS_FOLDER = os.path.join(PIXEL_FOLDER, "other_versions")
 HANDS_FOLDER = "hands"
 GAME_FOLDER = "game"
 OBJECTS_FOLDER = "objects"
+PROPS_FOLDER = "props"
 
 
 @dataclass
@@ -142,8 +144,15 @@ def export_objects(output_dir):
     return written
 
 
+def export_props(output_dir):
+    """Los objetos pixel para ilustrar lo que se dice (contrato, balanza, candado, lupa…): pixel_props.PROPS."""
+    return [_save(make_prop(name, PIXEL_EXPORT_SIZE), output_dir, os.path.join(PROPS_FOLDER, f"{name}.png"))
+            for name in PROPS]
+
+
 EXPORT_GROUPS = (("Robotito en pixel art", export_pixel_robot), ("Manito pixel", export_hands),
-                 ("Cosas de juego (level up, cronómetro)", export_game), ("Objetos e interfaz", export_objects))
+                 ("Cosas de juego (level up, cronómetro)", export_game), ("Objetos e interfaz", export_objects),
+                 ("Objetos pixel de lo que se dice", export_props))
 
 
 def export_all(output_dir=ASSETS_DIR):
