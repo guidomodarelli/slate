@@ -6,6 +6,7 @@ voz, cuánto se despega la voz, el «salto» del fondo al lado de la voz, cuánt
 si cambia el timbre de la voz (por octava, contra la versión tal cual).
 """
 import json
+import math
 import os
 import string
 import sys
@@ -133,31 +134,47 @@ def build_ab(media, words, names, start, end, folder, on_variant=None):
         letter, path, plan, measured = built[name]
         deltas, largest = timbre_change(reference, measured)
         rows.append({"letra": letter, "variante": name, "que_hace": VARIANTS[name].describe(), "archivo": path,
-                     "ruido_pausas_db": round(measured.pause_db, 1), "voz_db": round(measured.voice_db, 1),
-                     "voz_sobre_ruido_db": round(measured.separation_db, 1),
-                     "salto_del_fondo_db": round(measured.background_jump_db, 1),
-                     "respiraciones_sobre_el_fondo_db": round(measured.breath_over_pause_db, 1),
-                     "timbre_por_octava_db": [round(delta, 1) for delta in deltas],
-                     "timbre_cambio_maximo_db": round(largest, 1),
-                     "ruido_por_octava_db": [round(delta, 1) for delta in noise_change(reference, measured)],
-                     "lufs": round(measure_loudness(path), 1), "respiraciones_bajadas": len(plan.breaths)})
+                     "ruido_pausas_db": measured_value(measured.pause_db), "voz_db": measured_value(measured.voice_db),
+                     "voz_sobre_ruido_db": measured_value(measured.separation_db),
+                     "salto_del_fondo_db": measured_value(measured.background_jump_db),
+                     "respiraciones_sobre_el_fondo_db": measured_value(measured.breath_over_pause_db),
+                     "timbre_por_octava_db": [measured_value(delta) for delta in deltas],
+                     "timbre_cambio_maximo_db": measured_value(largest),
+                     "ruido_por_octava_db": [measured_value(delta) for delta in noise_change(reference, measured)],
+                     "lufs": measured_value(measure_loudness(path)), "respiraciones_bajadas": len(plan.breaths)})
     return rows
+
+
+def measured_value(value, digits=1):
+    """Una medición redondeada, o None si no se pudo medir (un tramo sin respiraciones da NaN): así el --json es JSON
+    válido para cualquier lector, también los estrictos como JSON.parse."""
+    if value is None or not math.isfinite(value):
+        return None
+    return round(value, digits)
+
+
+UNMEASURED_CELL = "—"
+
+
+def _cell(value):
+    """Una medición para la tabla: con coma decimal, o una raya si no se pudo medir."""
+    return UNMEASURED_CELL if value is None else decimal(value, 1)
 
 
 def print_table(rows, stream):
     stream.write(f"{'':3s}{'variante':18s} {'pausas':>8s} {'voz':>8s} {'voz−ruido':>10s} {'salto':>7s} "
                  f"{'resp.':>7s} {'timbre máx':>11s}\n")
     for row in rows:
-        stream.write(f"{row['letra']:3s}{row['variante']:18s} {decimal(row['ruido_pausas_db'], 1):>8s} "
-                     f"{decimal(row['voz_db'], 1):>8s} {decimal(row['voz_sobre_ruido_db'], 1):>10s} "
-                     f"{decimal(row['salto_del_fondo_db'], 1):>7s} {decimal(row['respiraciones_sobre_el_fondo_db'], 1):>7s} "
-                     f"{decimal(row['timbre_cambio_maximo_db'], 1):>11s}\n")
+        stream.write(f"{row['letra']:3s}{row['variante']:18s} {_cell(row['ruido_pausas_db']):>8s} "
+                     f"{_cell(row['voz_db']):>8s} {_cell(row['voz_sobre_ruido_db']):>10s} "
+                     f"{_cell(row['salto_del_fondo_db']):>7s} {_cell(row['respiraciones_sobre_el_fondo_db']):>7s} "
+                     f"{_cell(row['timbre_cambio_maximo_db']):>11s}\n")
     octaves = ", ".join(f"{low}-{high}" for low, high in TIMBRE_BANDS_HZ)
     for key, title in (("timbre_por_octava_db", "timbre de la voz"), ("ruido_por_octava_db", "ruido de las pausas")):
         stream.write(f"{title} por octava ({octaves} Hz), contra tal cual (dB):\n")
         for row in rows:
             stream.write(f"  {row['letra']} {row['variante']:18s}"
-                         + " ".join(f"{decimal(delta, 1):>6s}" for delta in row[key]) + "\n")
+                         + " ".join(f"{_cell(delta):>6s}" for delta in row[key]) + "\n")
     for row in rows:
         stream.write(f"{row['letra']} · {row['que_hace']}: {display_path(row['archivo'])}\n")
 

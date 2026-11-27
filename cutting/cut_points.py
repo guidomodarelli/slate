@@ -197,11 +197,20 @@ def place_end(words, index, masks, frames_per_second, duration, is_last):
     end = max(min(word.end + OUT_TAIL_SECONDS, upper), lower)
     if not is_silent_at(masks.not_silent, end):
         # Todavía suena la cola de la palabra (una «s» larga): el borde va en el primer silencio después
-        end = earliest_silence(masks.not_silent, end, upper) or end
+        silent = earliest_silence(masks.not_silent, end, upper)
+        if silent is None:
+            raise PlacementError(f"después de «{word.text}» ({_decimal(word.end)} s) sigue sonando algo hasta el final "
+                                 "del lugar disponible (la cola de la palabra o una respiración pegada): no hay silencio "
+                                 "para terminar el tramo. Terminá el tramo una palabra antes o después, o pedilo con "
+                                 "--tiempos")
+        end = silent
     return snap_to_silent_frame(end, frames_per_second, lower, upper, masks.not_silent, prefer_earlier=False)
 
 
 def _place_times(request, frames_per_second, duration):
+    if request.start >= duration or min(request.end, duration) <= request.start:
+        raise PlacementError(f"el tramo empieza en {_decimal(request.start)} s y el crudo dura {_decimal(duration)} s: "
+                             "pedí tiempos adentro del crudo")
     frame = 1 / frames_per_second
     start, start_aligned = snap_to_frame(request.start, frames_per_second, max(0.0, request.start - frame), request.start, True)
     end, end_aligned = snap_to_frame(min(request.end, duration), frames_per_second, request.end, min(duration, request.end + frame), False)

@@ -400,6 +400,30 @@ def test_a_tramo_never_starts_inside_the_breath_before_its_first_word():
         assert "no hay silencio" in str(error), str(error)
 
 
+def test_a_tramo_whose_word_keeps_sounding_until_there_is_no_room_is_rejected():
+    # Codex en el PR 5: sin silencio antes del final, el fin quedaba adentro de lo que suena y el verificador lo dejaba
+    # pasar (la transcripción ya tenía 0,30 s de aire).
+    words = _words([("final", 0.6, 1.0)])
+    masks = PlacementMasks(_mask(2.0, [(0.6, 2.0)]), _mask(2.0, [(0.6, 1.0)]))
+    try:
+        place_segments(words, resolve_all(words, [TextRequest("final", "final")]), masks, FPS, 2.0)
+        raise AssertionError("no hay silencio después de «final»")
+    except PlacementError as error:
+        assert "sigue sonando" in str(error), str(error)
+
+
+def test_a_time_request_outside_the_raw_is_rejected():
+    # Codex en el PR 5: «--tiempos 10 12» con un crudo de 9 s quedaba como [10, 9].
+    for request in (TimeRequest(10.0, 12.0), TimeRequest(9.0, 9.5)):
+        try:
+            place_segments([], resolve_all([], [request]), None, FPS, 9.0)
+            raise AssertionError(f"{request.describe()} está fuera de un crudo de 9 s")
+        except PlacementError as error:
+            assert "dura 9" in str(error), str(error)
+    placed = place_segments([], resolve_all([], [TimeRequest(8.0, 12.0)]), None, FPS, 9.0)
+    assert placed[0].end <= 9.0 and placed[0].end > placed[0].start, placed[0]
+
+
 def test_a_tramo_never_ends_inside_the_tail_of_its_last_word():
     # La misma clase que el principio: una «s» larga que sigue sonando más allá del aire de siempre
     words = _words([("técnicos.", 0.6, 1.0), ("La", 2.0, 2.3)])
