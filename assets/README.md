@@ -44,6 +44,24 @@ En el estilo kinético se anima con código (`styles/kinetic/overlays.py`): `Rob
   con `LevelUpBurst` (la barra sube un bloque por palabra y estalla en «LEVEL UP!»).
 - `game/stopwatch_pixel.png`: cronómetro pixel. Animado con `StopwatchSpin` (la aguja gira cada vez más rápido).
 
+## Objetos pixel de lo que se dice: `props/`
+Para ilustrar lo que dice la persona (regla de Guido del 2026-11-27: «Crea assets según lo que está diciendo la
+persona en el video»). Pixel art con contorno oscuro y sombra dura; cada píxel del dibujo mide 10 píxeles. El dibujo
+está en `styles/kinetic/pixel_props.py` (`PROPS`, `make_prop`, y `make_gear` para un engranaje girado).
+- `props/contract.png` (contrato firmado y sellado) y `props/contract_blank.png` (sin firmar).
+- `props/scales.png` (balanza de la justicia) y `props/gavel.png` (martillo de juez): lo legal.
+- `props/padlock.png` (candado: «seguro»), `props/magnifier.png` (lupa: «revisar»), `props/warning.png`
+  (advertencia: «importante») y `props/bug.png` (bichito: «errores»).
+- `props/chat_short.png`, `props/chat.png` y `props/chat_long.png`: un globo de chat cada vez más largo.
+- `props/gear.png` (engranaje: «sistema», «engineering»), `props/book.png` (libro: «contexto»),
+  `props/checklist.png` (lista con tildes: «instrucciones», «reglas») y `props/shield.png` (escudo: «control»).
+
+En el estilo kinético se animan con `styles/kinetic/prop_overlays.py`: `PixelProp` (aparece creciendo de a
+píxeles enteros, flota y se va; con `move_to` se desliza, como la lupa sobre el contrato), `PixelPropSequence`
+(cambia de dibujo en cada palabra: el chat que se alarga), `SpinningGears` (dos engranajes que giran) y
+`PromptBubble` (globo de chat con un pedido que se escribe mientras se dice). `styles/kinetic/system_scene.py`
+(`SystemScene`) pone el robotito al centro y conecta con cables, de a uno, los objetos que se nombran.
+
 ## Objetos e interfaz: `objects/`
 No van en pixel art porque imitan una interfaz real; los usa el motor.
 - `objects/document_doc.png`, `document_pdf.png`, `document_xls.png`, `document_ppt.png`: documentos genéricos

@@ -1721,6 +1721,104 @@ def test_karaoke_words_are_on_screen_while_they_sound():
             assert shown == [word.text], (time, shown)
 
 
+def _ink_box(image):
+    return image.getchannel("A").getbbox()
+
+
+def test_pixel_props_are_whole_pixels_with_a_dark_outline_and_unknown_names_fail():
+    """Los objetos pixel (contrato, balanza…) son pixel art de verdad: cada celda es un cuadrado entero de pixel_size,
+    con el contorno oscuro del robotito. Un nombre que no existe falla diciendo cuáles hay."""
+    from pixel_assets import PIXEL_INK
+    from pixel_props import PROPS, make_prop
+    pixel_size = 4
+    for name in PROPS:
+        image = make_prop(name, pixel_size)
+        assert image.width % pixel_size == 0 and image.height % pixel_size == 0, name
+        cells = image.resize((image.width // pixel_size, image.height // pixel_size), Image.Resampling.NEAREST)
+        rebuilt = cells.resize(image.size, Image.Resampling.NEAREST)
+        assert rebuilt.tobytes() == image.tobytes(), f"«{name}» tiene celdas que no son cuadrados enteros"
+        colors = {color for _, color in image.getcolors(image.width * image.height)}
+        assert PIXEL_INK in colors, f"«{name}» no tiene contorno oscuro"
+    try:
+        make_prop("unicornio", pixel_size)
+    except ValueError as error:
+        assert "contract" in str(error)
+    else:
+        raise AssertionError("un objeto que no existe tiene que fallar")
+
+
+def test_a_pixel_prop_grows_by_whole_pixels_and_only_draws_inside_its_time():
+    from prop_overlays import PixelProp
+    prop = PixelProp(1.0, 2.0, "contract", (540, 700), pixel_size=6)
+    sizes = {}
+    for time in (0.95, 1.05, 1.5, 2.01):
+        canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+        prop.draw(canvas, time)
+        box = _ink_box(canvas)
+        sizes[time] = None if box is None else box[2] - box[0]
+    assert sizes[0.95] is None and sizes[2.01] is None, "fuera de su tiempo no se dibuja"
+    assert 0 < sizes[1.05] < sizes[1.5], "aparece creciendo"
+
+
+def test_a_prop_sequence_changes_drawing_on_each_word():
+    """El chat «cada vez más largo»: en cada momento cambia de dibujo y, con anchor="top", crece hacia abajo."""
+    from prop_overlays import PixelPropSequence
+    sequence = PixelPropSequence([(1.0, "chat_short"), (1.5, "chat"), (2.0, "chat_long")], 3.0, (400, 500),
+                                 pixel_size=5, anchor="top")
+    boxes = []
+    for time in (1.4, 1.9, 2.5):
+        canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+        sequence.draw(canvas, time)
+        boxes.append(_ink_box(canvas))
+    heights = [box[3] - box[1] for box in boxes]
+    assert heights[0] < heights[1] < heights[2], heights
+    from prop_overlays import PROP_BOB_PX
+    tops = [box[1] for box in boxes]
+    assert max(tops) - min(tops) <= 2 * PROP_BOB_PX + 5, ("el borde de arriba queda quieto (salvo el flotar)", boxes)
+
+
+def test_spinning_gears_turn_over_time():
+    from prop_overlays import SpinningGears
+    gears = SpinningGears(0.0, 3.0, (540, 900), pixel_size=5)
+    frames = []
+    for time in (1.0, 1.4):
+        canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+        gears.draw(canvas, time)
+        frames.append(canvas)
+    assert _ink_box(frames[0]) is not None
+    assert frames[0].tobytes() != frames[1].tobytes(), "los engranajes giran"
+
+
+def test_the_prompt_bubble_writes_each_word_when_it_is_said():
+    from prop_overlays import PromptBubble
+    words = [WordSpec("analizá", 1.0), WordSpec("este", 1.3), WordSpec("contrato", 1.6)]
+    bubble = PromptBubble(0.5, 3.0, (540, 1200), words, width=500)
+
+    def dark_pixels(time):
+        canvas = Image.new("RGBA", CANVAS_SIZE, (255, 255, 255, 0))
+        bubble.draw(canvas, time)
+        pixels = np.asarray(canvas)
+        return int(((pixels[..., 3] > 0) & (pixels[..., :3].max(axis=2) < 60)).sum())
+
+    empty, first, all_words = dark_pixels(0.95), dark_pixels(1.1), dark_pixels(2.0)
+    assert empty < first < all_words, (empty, first, all_words)
+
+
+def test_the_system_scene_connects_each_part_when_it_is_named():
+    """El robotito al centro y cada objeto conectado con su cable recién cuando se nombra."""
+    from scenes import FrameContext
+    from system_scene import CABLE_SECONDS, NODE_POP_SECONDS, SystemNode, SystemScene
+    node = SystemNode(1.0, "book", (250, 500))
+    scene = SystemScene(0.0, 3.0, (540, 900), [node, SystemNode(1.5, "shield", (800, 1200))], pixel_size=6)
+
+    def region(time):
+        frame = np.asarray(scene.render(FrameContext(time, None, None, None))).astype(np.int16)
+        return frame[440:560, 190:310]
+
+    before, after = region(0.9), region(node.time + CABLE_SECONDS + NODE_POP_SECONDS + 0.1)
+    assert np.abs(after - before).max() > 60, "el objeto aparece cuando se conecta"
+
+
 def test_readability_is_measured_on_the_frames_where_the_text_is_seen():
     """La legibilidad de lo que va detrás de la cabeza se mide contra los cuadros en que de verdad se ve el texto, que
     van adelantados como todos los textos: si no, se mediría con la máscara de la persona de 0,16 s más tarde."""

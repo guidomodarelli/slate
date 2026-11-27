@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
                              FRAME_SIZE, cautions, intrusions, stands_out)
 from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_KINDS, LAYOUT_SCHEMA, LAYOUT_SUFFIX, LAYOUT_WEIGHTS,
-                            companion_path)
+                            companion_path, text_block_of)
 from results import ERROR, INFO, OK, WARNING, CheckResult
 from thresholds import (FACE_COVER_RATIO, MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS, MIN_LAYOUT_ISSUE_SECONDS,
                       MIN_READABLE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX, READABLE_VISIBLE_FRACTION,
@@ -383,14 +383,24 @@ def _same_line(first_box, second_box):
     return shared_height >= SAME_LINE_OVERLAP_RATIO * smaller_height
 
 
+def _same_block(first, second):
+    """¿Pueden ser de la misma línea de texto? Dos palabras de bloques distintos del motor (dos etiquetas, un texto a
+    cada lado) no forman una línea; si un id no dice su bloque, se las compara igual."""
+    first_block, second_block = text_block_of(first.id), text_block_of(second.id)
+    return first_block is None or second_block is None or first_block == second_block
+
+
 def check_word_gaps(layout):
-    """Palabras de una misma línea separadas por un hueco más grande que MAX_WORD_GAP_HEIGHTS veces su alto (aviso)."""
+    """Palabras de una misma línea separadas por un hueco más grande que MAX_WORD_GAP_HEIGHTS veces su alto (aviso).
+    Una línea es de un solo bloque de texto: en IMG_4554 v5, las etiquetas «contexto» y «fuente», cada una debajo de
+    su objeto, salían como un hueco de 357 px."""
     gaps = defaultdict(dict)
     for frame, items in _frames_by_kind(layout, KIND_TEXT).items():
         for first, first_box in items:
             # Solo contra la palabra que sigue en la línea: con tres o más, las de en medio no son hueco.
             following = [(second, second_box) for second, second_box in items
-                         if second is not first and second_box[0] > first_box[0] and _same_line(first_box, second_box)]
+                         if second is not first and second_box[0] > first_box[0] and _same_line(first_box, second_box)
+                         and _same_block(first, second)]
             if not following:
                 continue
             second, second_box = min(following, key=lambda item: item[1][0])
