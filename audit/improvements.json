@@ -1029,6 +1029,69 @@
       "date": "2026-11-27",
       "commit": null,
       "verified_by": "verification/voice_analysis.py: is_breath_by_timbre da por inhalación un tramo de solo agudos que toca el borde del corte si suena como una (BREATH_MAX_TILT_DB, el mismo criterio de X3, ahora en verification/thresholds.py) y dura al menos BREATH_MIN_TIMBRE_SECONDS (0,12 s), aunque esté pegado a la voz. Lo usa solo el chequeo de cortes (checks._voice_is_on): cutting/quiet_pauses.py sigue con is_breath y deja como está la inhalación pegada a la voz, como eligió Guido. En la máscara de habla de la transcripción, un tramo cuenta como inhalación desde SPEECH_BREATH_MIN_SECONDS (0,08 s): «fuente,» vuelve a empezar en su «f» y no cambia ninguna otra palabra de las dos grabaciones. audit/benchmarks/verifier_margins.py en IMG_4554: entradas buenas 23/27 → 25/27 (dejan de marcarse las de «En» a las 15,16 y 148,70 s); salidas buenas 26/27, salidas malas 14/26 y entradas malas 10/14 sin cambios, y los cortes malos que se escapan son los mismos. EXEN6302, igual (10/10, 10/10, 9/10 y 3/3). Pruebas nuevas en verification/tests: una inhalación pegada antes y después de la palabra pasa; una «s» y una «j» corta con el mismo lugar se marcan. Además, la parte del tramo que toca el corte tiene que sonar como una inhalación: si la inhalación pasa sin silencio a una «s», las dos quedan en un mismo tramo y el promedio dice «inhalación» (caso de Codex en el PR 15, con prueba propia). audit/repro/verifier_mutations.py suma cuatro mutaciones (sin el timbre, sin el límite de timbre, sin la duración mínima y sin mirar el borde del corte): detecta las 43."
+    },
+    {
+      "id": "V6",
+      "title": "El chequeo de la cara no ve el mentón cuando se graba cerca de la cámara",
+      "area": "verification",
+      "impact": "medium",
+      "status": "pending",
+      "source": "Edición de IMG_4554 (27/11/2026)",
+      "evidence": "La caja de la cara va de 0,9 a 1,6 veces la distancia entre los ojos por arriba y por debajo de ellos (FACE_ABOVE_EYES_EYE_SPANS y FACE_BELOW_EYES_EYE_SPANS en styles/kinetic/scenes.py), calibrada con EXEN6302. En IMG_4554 (grabado cerca, con el celular un poco más abajo que la cara) el mentón está 2,05 distancias debajo de los ojos (ojos en y 635 y mentón en y 990 del crudo a los 1,0 s, con 173 px entre los ojos) y la boca, a 1,36. En la v1 de IMG_4554 el verificador dijo «ningún texto tapa la cara», pero en la hoja de cuadros «mucho más interesante», «contexto, fuente, instrucciones», «reemplace» y «te enseño cómo armar» tapaban el mentón. Con 2,05 en vez de 1,6, una revisión previa del plan marcaba esos mismos textos (hasta 46 % de la cara).",
+      "files": [
+        "styles/kinetic/scenes.py",
+        "verification/checks.py"
+      ],
+      "next_step": "Medir el mentón en cada reel en vez de una proporción fija (por ejemplo, con la máscara de la persona que ya usa legibility.py: el borde de abajo de la cara es donde la máscara se ensancha en los hombros) o, como mínimo, subir FACE_BELOW_EYES_EYE_SPANS a ~2,0 y revisar que EXEN6302 no empiece a dar avisos falsos."
+    },
+    {
+      "id": "M12",
+      "title": "Con la cara moviéndose mucho, los encuadres del motor agrandan el zoom hasta 1,6",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "pending",
+      "source": "Edición de IMG_4554 (27/11/2026)",
+      "evidence": "face_framing usa un solo punto de la cara para todo el reel. En IMG_4554 los ojos van de x 330 a 700 y de y 450 a 680 en el crudo: con el plan de la v1 escrito como el de EXEN6302, FramingTimeline subió el zoom de 21 de los 34 ángulos (por ejemplo, de 1,15 a 1,64 a los 63,4 s y de 1,15 a 1,61 a los 49,1 s), con la cara enorme y el texto de abajo encima de la boca. Se resolvió en el plan del proyecto (3 Editados/IMG_4554/reel_plan.py, fuera del repo): cada ángulo usa la mediana de los ojos de su tramo (guardada en IMG_4554_cut.eyes.json con tracking.py) y reachable_face corre la cara lo justo para que el zoom pedido cubra el cuadro; con eso ningún ángulo de la v2 sube el zoom de más.",
+      "files": [
+        "styles/kinetic/framing.py",
+        "styles/kinetic/tracking.py",
+        "styles/kinetic/examples/account_intro_plan.py"
+      ],
+      "next_step": "Pasar al motor el seguimiento guardado por reel, la mediana por ángulo y reachable_face (por ejemplo, un FramingTimeline que reciba los ojos y pida solo zoom y posición), con prueba, y usarlo en el plan de ejemplo."
+    },
+    {
+      "id": "M13",
+      "title": "El seguimiento de los ojos se pierde si la persona entra caminando al cuadro",
+      "area": "kinetic_engine",
+      "impact": "low",
+      "status": "pending",
+      "source": "Edición de IMG_4554 (27/11/2026)",
+      "evidence": "tracking.track_eye_band arranca de un solo punto y sigue por parecido cuadro a cuadro. En el primer corte de IMG_4554, una toma en la que Guido volvía caminando a la cámara (117,8 s del crudo) hizo que el seguimiento quedara clavado en (144, 272) desde los 77 s hasta el final, también en la toma siguiente, donde estaba quieto. Con eso, el layout anota la cara en un lugar equivocado y el chequeo de la cara del verificador no sirve en ese tramo. Esa toma no quedó en el reel (se usó otra), y con el corte final el seguimiento anda de punta a punta.",
+      "files": [
+        "styles/kinetic/tracking.py",
+        "styles/kinetic/render.py"
+      ],
+      "next_step": "Volver a ubicar los ojos después de cada corte (o cuando la coincidencia cae) en vez de confiar en el radio de búsqueda, y avisar al renderizar si el seguimiento queda quieto en un borde."
+    },
+    {
+      "id": "M14",
+      "title": "Los textos del motor kinético llegaban 0,16 s tarde respecto de la voz",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Feedback de Guido sobre IMG_4554 v2 (27/11/2026): «están desalineados los textos con el audio»",
+      "evidence": "Cada palabra empezaba a entrar en el momento en que empieza a sonar (su start de la transcripción) y quedaba en su lugar 0,16 s después (WORD_ENTRANCE_SECONDS, 4 cuadros a 25 cps), con desplazamiento y desenfoque mientras tanto: se veía llegar tarde. Medido en la v2 de IMG_4554: el audio del reel coincide con la transcripción (mediana de ±0,03 s por tramo de 10 s, retranscribiendo el reel), la imagen con el corte y el corte con el crudo (±1 cuadro, por correlación del movimiento) y DOOM no recodifica; pero en el cuadro en que empieza a sonar cada palabra, 198 de las 205 todavía no se veían.",
+      "files": [
+        "styles/kinetic/constants.py",
+        "styles/kinetic/text_layers.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/legibility.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "verified_by": "Cada bloque de texto se dibuja adelantado WordBlock.lead_seconds (TEXT_LEAD_SECONDS = WORD_ENTRANCE_SECONDS): entrada, reposo y salida juntas, así no cambia la distancia entre bloques. El karaoke (una palabra por vez) va sin adelanto, porque adelantado una palabra corta se iba antes de sonar (pasó en la v3 con «que» y «y» del celular), y los gráficos tampoco. La legibilidad mide cada momento del texto contra el cuadro en que se ve. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: una palabra ya está quieta en su lugar en el cuadro en que empieza a sonar y los gráficos no se adelantan (falla con el adelanto en 0), el karaoke muestra cada palabra mientras suena (falla con el karaoke adelantado) y la legibilidad se mide en los cuadros adelantados; 91/91 pruebas del motor. En la v4 de IMG_4554, 188 de 205 palabras están quietas en su lugar al empezar a sonar (en la v2, 2) y las 17 del karaoke aparecen un cuadro después (0,04 s); el verificador da todo bien."
     }
   ],
   "renamed_paths": [

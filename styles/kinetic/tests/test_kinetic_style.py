@@ -1662,6 +1662,76 @@ def test_render_ends_cleanly_when_its_output_goes_through_a_pipe():
             assert "✔" in result.stdout.decode("utf-8", errors="replace"), f"{output_name}: el ✔ final no llegó entero"
 
 
+def test_each_word_is_already_in_place_when_it_starts_to_sound_and_graphics_keep_their_time():
+    """Los textos van adelantados TEXT_LEAD_SECONDS (lo que dura la entrada de una palabra): en el cuadro en que una
+    palabra empieza a sonar ya está quieta en su lugar, y un poco antes de empezar a entrar no se ve. Los gráficos no se
+    adelantan. En IMG_4554 (27/11/2026) Guido vio los textos desalineados con el audio: cada palabra empezaba a entrar
+    con la voz y llegaba a su lugar 0,16 s después."""
+    import render
+    from constants import TEXT_LEAD_SECONDS
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext, TalkingScene
+    word_start = 1.0
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    word_block = WordBlock(build_stack([[WordSpec("hola", word_start)]], size=120, entrances=("from_right",)),
+                           anchor=(200, 1200), end=2.0)
+    stopwatch = StopwatchSpin(word_start, 2.0, center=(800, 600), pixel_size=6)
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline,
+                           eye_tracking_start=(0.0, FACE_SOURCE_POINT), scenes=[TalkingScene(0.0, 3.0, timeline)],
+                           text_blocks=[word_block, stopwatch], defocus_intro=False)
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+
+    def boxes_at(time):
+        with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+            recorder.begin_frame(0)
+            render._compose(plan, FrameContext(time, display, analysis, FACE_SOURCE_POINT), recorder)
+            return {element["label"]: element["boxes"][0][1:] for element in recorder.as_dict(1)["elements"]
+                    if element["kind"] != "face"}
+
+    resting = boxes_at(word_start + 0.5)["hola"]
+    at_the_voice = boxes_at(word_start)
+    assert "hola" in at_the_voice, "cuando la palabra empieza a sonar ya se ve"
+    assert all(abs(a - b) <= PIXEL_TOLERANCE for a, b in zip(at_the_voice["hola"], resting)), \
+        ("cuando empieza a sonar ya está quieta en su lugar", at_the_voice["hola"], resting)
+    assert "hola" not in boxes_at(word_start - TEXT_LEAD_SECONDS - 0.06), "antes de empezar a entrar no se ve"
+    assert stopwatch.layout_label not in boxes_at(word_start - 0.04), "los gráficos no se adelantan"
+    assert stopwatch.layout_label in boxes_at(word_start + 0.04)
+
+
+def test_karaoke_words_are_on_screen_while_they_sound():
+    """El karaoke (una palabra por vez, cada una hasta que entra la siguiente) no se adelanta: adelantado, una palabra
+    corta se iba antes de sonar (en IMG_4554, «que» y «y» del celular). Mientras suena, se ve esa palabra y no otra."""
+    import render
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext, TalkingScene
+    words = [WordSpec("que", 1.0), WordSpec("y", 1.16), WordSpec("listo", 1.32)]
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    plan = render.ReelPlan(video_path="", output_path="", framing_timeline=timeline,
+                           eye_tracking_start=(0.0, FACE_SOURCE_POINT), scenes=[TalkingScene(0.0, 3.0, timeline)],
+                           text_blocks=build_karaoke(words, anchor=(540, 1200), size=72, end=2.0), defocus_intro=False)
+    display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+    analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+    for word, sounding_until in zip(words, [following.start for following in words[1:]] + [2.0]):
+        for time in (word.start + 0.04, sounding_until - 0.02):
+            with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+                recorder.begin_frame(0)
+                render._compose(plan, FrameContext(time, display, analysis, FACE_SOURCE_POINT), recorder)
+                shown = [element["label"] for element in recorder.as_dict(1)["elements"] if element["kind"] == "text"]
+            assert shown == [word.text], (time, shown)
+
+
+def test_readability_is_measured_on_the_frames_where_the_text_is_seen():
+    """La legibilidad de lo que va detrás de la cabeza se mide contra los cuadros en que de verdad se ve el texto, que
+    van adelantados como todos los textos: si no, se mediría con la máscara de la persona de 0,16 s más tarde."""
+    from constants import TEXT_LEAD_SECONDS
+    block = WordBlock(build_stack([[WordSpec("detrás", 1.0)]], size=120), anchor=(200, 400), end=2.0,
+                      behind_subject=True)
+    frames = legibility._measured_frames(None, block, 1000, None)
+    assert frames[0] == int((1.0 - TEXT_LEAD_SECONDS) * FRAMES_PER_SECOND)
+    assert frames[-1] <= int((2.0 - TEXT_LEAD_SECONDS) * FRAMES_PER_SECOND)
+
+
 def run_all():
     tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
     failures = 0

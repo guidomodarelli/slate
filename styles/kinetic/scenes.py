@@ -245,8 +245,8 @@ class PhoneScene(Scene):
         if self.screen_renderer is not None:
             screen = self.screen_renderer.render(context, time, screen)
         screen = screen.convert("RGBA")
-        for block in self.inner_blocks:
-            block.draw(screen, time)
+        for block in self.inner_blocks:   # los textos de adentro van adelantados, como todos (moment_at)
+            block.draw(screen, block.moment_at(time))
         phone = self.mockup.compose(screen)
         scale, blur = self._scale_and_blur(time)
         canvas = ui_background().convert("RGBA")
@@ -329,7 +329,7 @@ def draw_video_card(canvas, card, zoom, context, center_x, center_y, layout_id=N
     inner_boxes = []
     for block in card.inner_blocks:
         with collect_pastes(content) as boxes:
-            block.draw(content, time)
+            block.draw(content, block.moment_at(time))
         inner_boxes.append((block, [part for part in (_visible_in(box, content.size) for box in boxes) if part]))
     rotation_deg = card.rotation_deg * lerp(2.2, 1.0, ease_out_cubic(progress))
     image = make_card(content, card.size, rotation_deg=rotation_deg)

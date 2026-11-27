@@ -24,7 +24,7 @@ from reel_contracts import CUTS_MANIFEST_SUFFIX, companion_path, find_cuts_manif
 from scenes import FrameContext
 from segmentation import wall_foreground_share
 from sound import build_soundtrack
-from text_layers import BEHIND_LAYER, FRONT_LAYER
+from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
 from tracking import track_eye_band
 from video_io import TRAILING_REPEAT_LIMIT, FrameReader, FrameWriter, VideoReadError, probe_duration, read_frame_at
 
@@ -95,26 +95,34 @@ def _draw(block, index, canvas, time, layer, recorder, behind_person=False):
         block.draw(canvas, time, layer)
 
 
+def _element_time(element, time):
+    """El momento en que se dibuja un elemento en el cuadro de time: los textos van adelantados (WordBlock.moment_at)
+    para que cada palabra termine de entrar cuando empieza a sonar; los gráficos, en su momento (sus toques ya van con
+    la voz)."""
+    return element.moment_at(time) if isinstance(element, WordBlock) else time
+
+
 def _compose(plan, context, recorder=None):
     """Un cuadro completo: base de la escena, textos (los de atrás quedan detrás de la persona) y transiciones.
     Con recorder (un LayoutRecorder), anota dónde quedó cada texto, cada gráfico y la cara."""
     time = context.time
     scene = _scene_at(plan.scenes, time)
     canvas = scene.render(context).convert("RGBA")
-    visible = [(index, block) for index, block in enumerate(plan.text_blocks, 1) if block.is_visible(time)]
+    visible = [(index, block) for index, block in enumerate(plan.text_blocks, 1)
+               if block.is_visible(_element_time(block, time))]
     behind = [(index, block) for index, block in visible if block.has_words_behind()]
     mask = scene.subject_mask(context) if behind and scene.supports_subject_mask else None
     if behind and mask is not None:
         layered = canvas.copy()
         with (recorder.occluded_by(mask) if recorder is not None else nullcontext()):
             for index, block in behind:
-                _draw(block, index, layered, time, BEHIND_LAYER, recorder, behind_person=True)
+                _draw(block, index, layered, _element_time(block, time), BEHIND_LAYER, recorder, behind_person=True)
         canvas = Image.composite(canvas, layered, mask)
     else:
         for index, block in behind:   # sin máscara, la capa de atrás queda encima de la persona
-            _draw(block, index, canvas, time, BEHIND_LAYER, recorder, behind_person=False)
+            _draw(block, index, canvas, _element_time(block, time), BEHIND_LAYER, recorder, behind_person=False)
     for index, block in visible:
-        _draw(block, index, canvas, time, FRONT_LAYER, recorder)
+        _draw(block, index, canvas, _element_time(block, time), FRONT_LAYER, recorder)
     if recorder is not None:
         face = scene.face_box(context)
         if face is not None:

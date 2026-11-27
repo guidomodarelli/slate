@@ -124,10 +124,11 @@ def readable_share(samples, lift=0):
 
 
 def _measured_frames(plan, block, frame_count, scene_at):
-    """Los cuadros medidos del bloque: todos los de su tiempo en pantalla (cuadro por medio). En las escenas sin máscara
-    la capa de atrás va encima de la persona: esos cuadros cuentan como sin tapar (ver _samples)."""
-    first = max(0, int(block.start * FRAMES_PER_SECOND))
-    last = min(frame_count - 1, int(block.end * FRAMES_PER_SECOND))
+    """Los cuadros medidos del bloque: todos los de su tiempo en pantalla (cuadro por medio), que van adelantados como
+    todos los textos (WordBlock.video_time_of). En las escenas sin máscara la capa de atrás va encima de la persona: esos
+    cuadros cuentan como sin tapar (ver _samples)."""
+    first = max(0, int(block.video_time_of(block.start) * FRAMES_PER_SECOND))
+    last = min(frame_count - 1, int(block.video_time_of(block.end) * FRAMES_PER_SECOND))
     return list(range(first, last + 1, SAMPLE_EVERY_FRAMES))
 
 
@@ -152,7 +153,7 @@ def _samples(plan, block, frames, eye_track, read_analysis, scene_at, max_lift=0
             if not word.behind_subject:
                 continue
             canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
-            block.draw(canvas, time, BEHIND_LAYER, only_word=word_index)
+            block.draw(canvas, block.moment_at(time), BEHIND_LAYER, only_word=word_index)
             ink = WordInk(np.asarray(canvas.getchannel("A")), mask, max_lift)
             if not ink.empty:
                 sample[word_index] = ink
@@ -185,7 +186,8 @@ def _word_looks(block, frames):
     rest = resting_time(block)
     looks = []
     for word_index, word in enumerate(block.words):
-        tops = [box[1] for box in (_word_ink_box(block, index / FRAMES_PER_SECOND, word_index) for index in frames) if box]
+        tops = [box[1] for box in (_word_ink_box(block, block.moment_at(index / FRAMES_PER_SECOND), word_index)
+                                   for index in frames) if box]
         rest_box = _word_ink_box(block, rest, word_index)
         if tops and rest_box:
             looks.append(WordLook(min(tops), rest_box[3] - rest_box[1], word.weight, is_accent(word.color)))
@@ -243,9 +245,10 @@ def _decision_key(plan, block, eye_track, video_identity):
     # Todo lo que cambia dónde y cómo se ve cada palabra: entrance_seconds mueve, escala, desenfoca y transparenta
     # la palabra mientras entra.
     digest.update(pickle.dumps((block.words, block.anchor, block.start, block.end, block.exit_style, block.recede,
-                                block.entrance_seconds), protocol=pickle.HIGHEST_PROTOCOL))
+                                block.entrance_seconds, block.lead_seconds), protocol=pickle.HIGHEST_PROTOCOL))
     digest.update(pickle.dumps(plan.scenes, protocol=pickle.HIGHEST_PROTOCOL))
     digest.update(np.ascontiguousarray(eye_track).tobytes())
+    # lead_seconds cambia contra qué cuadro del video (y qué máscara) se mide cada momento del texto.
     return cache_key(video_identity, digest.hexdigest(), READABLE_VISIBLE_FRACTION, MIN_READABLE_SECONDS,
                      SAFE_TOP, HIGHEST_TOP, FIXED_READABLE_SHARE,
                      source_fingerprint("legibility", "segmentation", "text_layers", "scenes"))

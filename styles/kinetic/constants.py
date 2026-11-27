@@ -94,6 +94,12 @@ SPRITE_PADDING_EM = 0.62
 
 # Animación de palabras y bloques
 WORD_ENTRANCE_SECONDS = 0.16
+# Los bloques de texto se dibujan adelantados lo que dura la entrada de una palabra: así cada palabra termina de entrar
+# justo cuando empieza a sonar. Antes empezaba a entrar con la voz y quedaba en su lugar 0,16 s después (4 cuadros a
+# 25 cps): en IMG_4554 Guido vio los textos desalineados con el audio. Se adelanta el bloque entero (entrada, reposo y
+# salida), así la distancia entre un bloque y el siguiente no cambia. El karaoke (una palabra por vez) no se adelanta
+# (WordBlock.lead_seconds) y los gráficos tampoco: sus toques ya van en el momento de la palabra.
+TEXT_LEAD_SECONDS = WORD_ENTRANCE_SECONDS
 ENTRANCE_DISTANCE_PX = 190
 ENTRANCE_BLUR_PX = 120
 SLAM_START_SCALE = 1.24
