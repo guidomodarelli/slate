@@ -8,6 +8,7 @@ import io
 import json
 import math
 import os
+import pickle
 import subprocess
 import sys
 import tempfile
@@ -1060,6 +1061,32 @@ def test_a_text_behind_the_head_that_is_never_readable_goes_up_into_the_margin_o
     assert word["behind_person"] and word["margin_tradeoff"], word
     assert max(fraction for _, fraction in word["visible"]) >= legibility.READABLE_VISIBLE_FRACTION, word["visible"][:5]
     assert not hopeless.has_words_behind(), "si ni subiéndola se lee, va adelante"
+
+
+def test_a_plan_with_a_scene_that_cannot_be_pickled_still_gets_its_behind_text_fixed():
+    """Con una escena propia que no se puede serializar (una subclase local), la clave de la caché no se puede armar:
+    el render tiene que seguir (en un proceso) y decidir igual, sin caché."""
+    import render
+    from scenes import TalkingScene
+
+    class LocalScene(TalkingScene):
+        pass
+    previous = os.environ.get(render.RENDER_WORKERS_VARIABLE)
+    os.environ[render.RENDER_WORKERS_VARIABLE] = "1"
+    try:
+        with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
+            video = os.path.join(folder, "persona.mp4")
+            _wall_with_person(video, 300)
+            plan, title = _behind_title_plan(video, os.path.join(folder, "reel.mp4"))
+            plan.scenes = [LocalScene(scene.start, scene.end, scene.timeline) for scene in plan.scenes]
+            assert _raises((pickle.PicklingError, TypeError, AttributeError), pickle.dumps, plan.scenes)
+            render._prepare(plan)
+    finally:
+        if previous is None:
+            os.environ.pop(render.RENDER_WORKERS_VARIABLE, None)
+        else:
+            os.environ[render.RENDER_WORKERS_VARIABLE] = previous
+    assert title.margin_tradeoff, "se decidió igual: la palabra subió para que se lea"
 
 
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():

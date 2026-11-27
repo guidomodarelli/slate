@@ -40,6 +40,8 @@ LIFT_STEP_PX = 10
 MASK_PERSON_LEVEL = 128
 READ_WORKERS = 8
 FRONT = -1   # en la caché: «pasalo adelante»
+# Lo que da pickle con una escena que no se puede serializar (por ejemplo, una subclase definida adentro de una función)
+UNPICKLABLE_ERRORS = (pickle.PicklingError, TypeError, AttributeError)
 # Cuando hay que arreglarlo, que se lea al menos la mitad del tiempo: con «NO IMPORTA» de la v8, subirlo 50 px ya da
 # 0,5 s seguidos legibles pero solo el 24 % del tiempo; 110 px, el 55 %; 140 px, el 94 %.
 FIXED_READABLE_SHARE = 0.5
@@ -220,9 +222,13 @@ def keep_readable(plan, frame_count, eye_track, read_analysis, scene_at, report=
     for block in plan.text_blocks:
         if not isinstance(block, WordBlock) or not block.has_words_behind():
             continue
-        key = _decision_key(plan, block, eye_track, video_identity)
-        decision = int(cached_array("legibility", key, lambda: np.array(
-            _decide(plan, block, frame_count, eye_track, read_analysis, scene_at)))[()])
+        def decide():
+            return _decide(plan, block, frame_count, eye_track, read_analysis, scene_at)
+        try:
+            key = _decision_key(plan, block, eye_track, video_identity)
+        except UNPICKLABLE_ERRORS:
+            key = None   # una escena propia del plan que no se puede serializar: se decide igual, sin caché
+        decision = decide() if key is None else int(cached_array("legibility", key, lambda: np.array(decide()))[()])
         if decision == 0:
             continue
         label = block.layout_label()
