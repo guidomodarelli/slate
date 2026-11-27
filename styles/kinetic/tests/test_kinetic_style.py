@@ -1155,6 +1155,32 @@ def _load_example_plan(folder):
     return example
 
 
+def test_a_card_label_that_is_entirely_off_the_frame_is_not_registered():
+    """Codex (PR #9): mientras la cámara del mapa se va, la etiqueta «herramientas» queda entera afuera del cuadro
+    (16,0 a 16,9 s) y se seguía anotando: el verificador la daba por texto cortado en el borde. Lo que no toca el
+    cuadro no va al layout; lo que se ve en parte, sí, con su caja entera."""
+    import render
+    from layout_record import LayoutRecorder
+    from scenes import FrameContext
+    with tempfile.TemporaryDirectory() as folder:
+        example = _load_example_plan(folder)
+        display = Image.new("RGB", CANVAS_SIZE, (128, 128, 128))
+        analysis = np.full((CANVAS_SIZE[1] // 2, CANVAS_SIZE[0] // 2, 3), 128, np.uint8)
+        eye = example.EYE_TRACKING_START[1]
+        times = [example.TOOLS.start + 0.4] + [16.0 + step / 10 for step in range(10)]
+        with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+            for frame, time in enumerate(times):
+                recorder.begin_frame(frame)
+                render._compose(example.PLAN, FrameContext(time, display, analysis, eye), recorder)
+            labels = [element for element in recorder.as_dict(len(times))["elements"] if element["id"].endswith("-label")]
+    width, height = CANVAS_SIZE
+    tools = [element for element in labels if element["label"] == "herramientas"]
+    assert tools and any(box[0] == 0 for element in tools for box in element["boxes"]), "cuando se ve, se anota"
+    outside = [(element["label"], box) for element in labels for box in element["boxes"]
+               if not (box[1] < width and box[3] > 0 and box[2] < height and box[4] > 0)]
+    assert not outside, outside[:3]
+
+
 def _changed_box(first, second):
     rows, columns = np.nonzero(np.abs(first.astype(np.int16) - second.astype(np.int16)).max(axis=2) > 40)
     return columns.min(), rows.min(), columns.max() + 1, rows.max() + 1
