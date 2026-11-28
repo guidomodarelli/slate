@@ -1116,6 +1116,22 @@ def test_the_director_sheets_show_the_reel_at_phone_size_and_strips_around_each_
     assert border[0] > 200 and border[1] > 170 and border[2] < 90, ("el cuadro del momento va con borde amarillo", border)
 
 
+def test_a_broken_cuts_list_reports_its_error_instead_of_breaking_the_director_sheets():
+    """Codex en el PR #30: con un tramo que no es un par de números, «Cortes» da su error y las hojas del director
+    salen igual (sin tiras de cortes), en vez de cortar la verificación con un TypeError."""
+    from review_sheets import cut_moments
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _fast_prop_layout(folder)
+        cuts = os.path.join(folder, "reel" + CUTS_MANIFEST_SUFFIX)
+        _write_json(cuts, {"fuente": "crudo.mp4", "transcripcion_fuente": "crudo.words.json",
+                           "segmentos": [None, [2, 3]]})
+        results, _ = verify_reel(reel)
+        moments = cut_moments(cuts, LAYOUT_FPS)
+    by_name = {result.name: result for result in results}
+    assert moments == [] and by_name["Cortes"].status == ERROR and by_name["Director"].status == INFO, by_name
+
+
 def test_the_verifier_lists_the_director_sheets_and_the_upload_hook_skips_them():
     with tempfile.TemporaryDirectory() as folder:
         reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)

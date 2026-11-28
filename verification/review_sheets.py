@@ -206,8 +206,20 @@ def layout_moments(layout):
     return moments
 
 
+def _segment_seconds(segment):
+    """(inicio, fin) de un tramo de la lista de cortes, o None si no es un par de números."""
+    if not isinstance(segment, (list, tuple)) or len(segment) != 2:
+        return None
+    try:
+        return float(segment[0]), float(segment[1])
+    except (TypeError, ValueError):
+        return None
+
+
 def cut_moments(cuts_path, fps):
-    """Un momento por cada corte del crudo: dónde termina cada tramo en el reel (los tramos van uno detrás de otro)."""
+    """Un momento por cada corte del crudo: dónde termina cada tramo en el reel (los tramos van uno detrás de otro).
+    Con una lista de cortes rota (un tramo que no es un par de números) no hay tiras de cortes: el chequeo «Cortes» ya
+    dice qué tiene mal, y las hojas son opcionales, así que no frenan el informe."""
     if not cuts_path or not os.path.exists(cuts_path):
         return []
     try:
@@ -217,10 +229,15 @@ def cut_moments(cuts_path, fps):
         return []   # el chequeo de cortes ya avisa qué tiene mal
     if not isinstance(manifest, dict) or MANIFEST_UNVERIFIABLE_KEY in manifest:
         return []
+    segments = manifest.get(MANIFEST_SEGMENTS_KEY)
+    if not isinstance(segments, list):
+        return []
+    seconds = [_segment_seconds(segment) for segment in segments]
+    if any(pair is None for pair in seconds):
+        return []
     moments, elapsed = [], 0.0
-    segments = manifest.get(MANIFEST_SEGMENTS_KEY) or []
-    for start, end in segments[:-1]:
-        elapsed += float(end) - float(start)
+    for start, end in seconds[:-1]:
+        elapsed += end - start
         moments.append(Moment(round(elapsed * fps), "corte", WEIGHT_CUT))
     return moments
 
