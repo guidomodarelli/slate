@@ -139,7 +139,7 @@ Pedido de Guido (27/11/2026, con #4): a veces graba varios ganchos seguidos al p
 
 ## Pregunta final: cada guion y cada reel invitan a comentar
 Pedido de Guido (28/11/2026): que cada video cierre con una pregunta abierta sobre el tema, para que la gente comente, comparta y le dé me gusta.
-- **En el guion** es el campo `cierre` (lo último que se dice). DOOM lo muestra aparte como «Pregunta final», lo cuenta en la duración, se edita en la página y se lee en «Leer mientras grabo», también en el celu. Cómo se escribe: `skill-rules/preproduccion.md`.
+- **En el guion** es el campo `cierre` (lo último que se dice). DOOM lo muestra aparte como «Pregunta final», lo cuenta en la duración, se edita en la página y se lee en «Leer mientras grabo», también en el celu. Como con los ganchos, se proponen 3: las otras dos van en `cierres_extra` y en la página se elige cuál queda; la elegida es la que se copia y se lee. Cómo se escribe: `skill-rules/preproduccion.md`.
 - **Se revisa sola:** `verification/script_hook.py` (en `.claude/settings.json`) frena `preproduccion.py guardar` si al guion le falta la pregunta final o no tiene «?». `preproduccion.py` avisa si es muy corta, muy larga o de sí o no.
 - **En el reel** va al final, completa y también en pantalla (`skill-rules/editar-reels.md`). El verificador la busca en lo último que se dice (chequeo «Pregunta final», un aviso).
 
