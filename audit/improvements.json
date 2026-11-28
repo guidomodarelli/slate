@@ -728,10 +728,9 @@
       "title": "El instalador del kit duplica parte de feedback-doom al actualizar",
       "area": "repo",
       "impact": "medium",
-      "status": "in_progress",
+      "status": "discarded",
       "source": "Revisión de las reglas de las skills (26/11/2026)",
-      "evidence": "instalar.py «reglas_guardadas» busca «## Mis reglas» con find() en cualquier parte del texto. feedback-doom lo nombra en una oración (línea 60) y no tiene la sección: simulando esa función sobre la skill instalada, la próxima actualización le pegaría 25 líneas de su propio texto al final. Es código del kit (se reemplaza en cada versión), así que no se arregla acá; link_skill_rules.py no cae en ese error porque exige el título en su propia línea. Reproducido con el instalador real (instalar.py, reglas_guardadas y adaptar_a_windows) en kit-check/tests: la skill queda más larga que su copia del instalador. La red quedó en main: python kit-check/check_kit.py detecta el texto repetido y --reparar lo saca.",
-      "next_step": "Ya está la red: después de actualizar el kit, python kit-check/check_kit.py detecta el texto repetido y --reparar lo saca (guarda antes una copia en ~/editar-con-ia/respaldos). Falta que Guido le avise a Emi: «En instalar.py, reglas_guardadas busca ## Mis reglas con find() en cualquier parte del texto; en feedback-doom la marca aparece en una oración (línea 60) y la actualización le pega al final 25 líneas de su propio texto. Buscar el título en su propia línea (^## Mis reglas$) lo arregla.»",
+      "evidence": "instalar.py «reglas_guardadas» busca «## Mis reglas» con find() en cualquier parte del texto. feedback-doom lo nombra en una oración (línea 60) y no tiene la sección: simulando esa función sobre la skill instalada, la próxima actualización le pegaría 25 líneas de su propio texto al final. Es código del kit (se reemplaza en cada versión), así que no se arregla acá; link_skill_rules.py no cae en ese error porque exige el título en su propia línea. Reproducido con el instalador real (instalar.py, reglas_guardadas y adaptar_a_windows) en kit-check/tests: la skill queda más larga que su copia del instalador. La red quedó en main: python kit-check/check_kit.py detecta el texto repetido y --reparar lo saca. Descartado el 28/11/2026: Guido decidió no actualizar el kit desde la fuente oficial (lo mantiene él, con Claude), así que se borró kit-check/ con sus pruebas y el aviso del pre-commit.",
       "files": [
         "kit-check/skill_copies.py",
         "kit-check/tests/test_check_kit.py"
@@ -742,9 +741,9 @@
       "title": "Anotar la versión del kit con la que se probó slate y avisar si cambia",
       "area": "repo",
       "impact": "medium",
-      "status": "done",
+      "status": "discarded",
       "source": "Pregunta de Guido sobre guardar el instalador en el repo (26/11/2026)",
-      "evidence": "El instalador, los «Abrir DOOM en …», EMPEZÁ ACÁ.txt y QUÉ SE INSTALA.txt son del kit: el actualizador los reemplaza en cada versión (instalar.py, «ARCHIVOS_DE_LA_CARPETA» y la carpeta instalador/), así que versionarlos llenaría git de cambios ajenos. Lo que sí importa es qué versión del kit usa slate: el hook copia la gramática de doom.py subir, la transcripción usa ff.py y el modelo, el registro de reglas depende de cómo el instalador conserva «Mis reglas». Hoy el kit está en 2.7.4 (actualizar.py revisar).",
+      "evidence": "El instalador, los «Abrir DOOM en …», EMPEZÁ ACÁ.txt y QUÉ SE INSTALA.txt son del kit: el actualizador los reemplaza en cada versión (instalar.py, «ARCHIVOS_DE_LA_CARPETA» y la carpeta instalador/), así que versionarlos llenaría git de cambios ajenos. Lo que sí importa es qué versión del kit usa slate: el hook copia la gramática de doom.py subir, la transcripción usa ff.py y el modelo, el registro de reglas depende de cómo el instalador conserva «Mis reglas». Hoy el kit está en 2.7.4 (actualizar.py revisar). Descartado el 28/11/2026: Guido decidió no actualizar el kit desde la fuente oficial (lo mantiene él, con Claude), así que se borró kit-check/ con sus pruebas y el aviso del pre-commit.",
       "date": "2026-11-26",
       "commit": "de8459f",
       "verified_by": "kit-check/tests/test_check_kit.py 11/11: un kit falso con otra versión, otro doom.py y otro sherpa-onnx sale con 1 y dice qué revisar de cada uno; --anotar lo deja como probado y conserva qué revisar; sin kit no frena. Contra el kit real: 2.7.4, los 9 archivos y paquetes iguales y las 13 skills iguales a su copia del instalador. Sin --carpeta compara contra la carpeta que el kit anotó en ~/editar-con-ia/.instalado («kit=…»), así que también anda desde un worktree o un clon, que no tienen instalador/.",
@@ -1567,6 +1566,29 @@
       "date": "2026-11-28",
       "commit": "866d532",
       "verified_by": "verify_reel.py arma además, en review/, la hoja a tamaño celu (<reel>_phone.jpg: los mismos cuadros de la hoja de cuadros a 360 px de ancho, 4 × 2 por página, sin marcas) y las tiras de movimiento (<reel>_motion.jpg: 10 cuadros seguidos desde 3 antes de cada momento, con el del momento en amarillo). Los momentos salen del layout (entra un bloque de texto o un gráfico, un gráfico se mueve 24 px por cuadro o más, arranca una escena) y de la lista de cortes; si hay más de 24 quedan los que más pesan, y una tira de lo que entra o se mueve sin corte ni escena va recortada alrededor de eso. El resultado «Director» dice dónde están y qué mirar; el hook de subida no las arma. CLAUDE.md («Verificar siempre») pide la revisión como director con puntaje del 1 al 10 en siete criterios (gancho en 2 s, legibilidad a tamaño celu, movimiento, algo nuevo cada 2–4 s, composición, que lo mostrado sea cierto, sincronía del sonido), mirando a propósito letras comidas por la máscara y objetos sobre la cara; los 3 problemas más grandes con su segundo, arreglarlos, rerenderizar solo lo afectado y repetir hasta 8 o más. Con #4 (solo leído, hojas en una carpeta temporal): reel_h1_v3 da 6 páginas a tamaño celu y 24 tiras en 4,2 s; mirándolas se ve el robotito pegado a la cabeza a los 7–8 s y, en reel_h3_v7, la «X» y el informe que saltan de costado en el corte de 3,76 s (581 px en un cuadro) y el título rojo «COMPROBARLO:» detrás del pelo en cada cuadro. Pruebas nuevas: con un layout de prueba, las tiras del texto que entra, del objeto que cruza (la única recortada, con el borde amarillo) y del corte, y la hoja del celu a 360 px; el verificador las lista en «Director» y el hook no las arma. Fallan con el verificador de main."
+    },
+    {
+      "id": "V11",
+      "title": "Pregunta final: cada guion y cada reel cierran con una pregunta abierta para que comenten",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido (28/11/2026): un call to action final en los guiones, con preguntas abiertas sobre el tema para que la gente comente, comparta y dé me gusta, en DOOM, en las reglas y en el verificador",
+      "evidence": "Los guiones de DOOM no tenían cierre propio: «Informes con IA que podés verificar» y «Antes de cambiar de IA» terminaban con una frase, y los reels anteriores (IMG_4554, #4) cierran sin preguntarle nada a quien mira («En el próximo video te enseño…», «…comprobar y usar en tu trabajo»).",
+      "files": [
+        "verification/closing_question.py",
+        "verification/script_hook.py",
+        "verification/pre_upload_hook.py",
+        "verification/checks.py",
+        "verification/tests/test_verification.py",
+        ".claude/settings.json",
+        "skill-rules/preproduccion.md",
+        "skill-rules/editar-reels.md",
+        "CLAUDE.md"
+      ],
+      "date": "2026-11-28",
+      "commit": null,
+      "verified_by": "DOOM (cambio nativo en ~/editar-con-ia: _worker.js guarda «cierre», preproduccion.html y lite.html lo muestran como «Pregunta final», lo cuentan en la duración y lo leen en «Leer mientras grabo»; preproduccion.py lo acepta y avisa si falta) probado en la página: el guion 20261128-141708 muestra la pregunta al final, la duración pasa a 1:06 con ella, editarla en la página la guarda y el celu la muestra. verification/script_hook.py frena «preproduccion.py guardar» sin pregunta final o sin «?» (también con variables, cd, PowerShell y «-m preproduccion»; falla cerrado si no encuentra o no puede leer el JSON) y usa el lector de comandos del hook de subidas (pre_upload_hook.scan_commands). El verificador suma el chequeo «Pregunta final» (aviso) sobre las dos últimas oraciones del reel: las transcripciones del repo traen los signos («¿Creés…»), y los reels de #3 y #4 dan aviso porque no cierran con pregunta. 8 pruebas nuevas en verification/tests (73/73 pasan)."
     }
   ],
   "renamed_paths": [

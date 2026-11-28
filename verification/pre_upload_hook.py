@@ -282,13 +282,23 @@ def _change_directory(arguments, folder, variables, powershell):
     return to_native_path(target, folder)
 
 
-def find_uploads(command, working_folder, powershell=False):
-    """Las subidas del comando, cada una con su video resuelto o el problema que impide verificarla."""
-    try:
-        tokens = _tokens(command, powershell)
-    except ValueError as error:
-        return [Upload("comando", problem=f"no pude leer el comando ({error}): revisá las comillas")]
-    uploads, words, variables = [], [], {}
+def expand_variables(text, variables):
+    """$X, ${X} y $env:X reemplazadas con las variables del comando o del entorno: (texto, nombres sin resolver)."""
+    return _expand(text, variables)
+
+
+def basename_of(token):
+    """El último tramo de una ruta, con barras de Windows o de Git Bash."""
+    return _basename(token)
+
+
+def scan_commands(command, working_folder, powershell, find_in_words):
+    """Recorre cada comando simple siguiendo la carpeta (cd, pushd, subshells) y las variables asignadas, y junta lo
+    que devuelve find_in_words(palabras, carpeta, variables). Lo usan este hook y el de los guiones (script_hook.py).
+
+    ValueError si no se pueden leer las palabras del comando (comillas sin cerrar)."""
+    tokens = _tokens(command, powershell)
+    found, words, variables = [], [], {}
     folder, subshell_folders, pushed_folders = working_folder, [], []
     for token in tokens + [";"]:
         if token not in (SUBSHELL_OPEN, SUBSHELL_CLOSE) and not _is_separator(token):
@@ -305,12 +315,20 @@ def find_uploads(command, working_folder, powershell=False):
             elif first in POP_DIRECTORY_COMMANDS:
                 folder = pushed_folders.pop() if pushed_folders else None
             elif first not in NON_EXECUTING_COMMANDS:
-                uploads += _uploads_in(command_words, folder, variables)
+                found += find_in_words(command_words, folder, variables)
         if token == SUBSHELL_OPEN:
             subshell_folders.append(folder)
         elif token == SUBSHELL_CLOSE and subshell_folders:
             folder = subshell_folders.pop()
-    return uploads
+    return found
+
+
+def find_uploads(command, working_folder, powershell=False):
+    """Las subidas del comando, cada una con su video resuelto o el problema que impide verificarla."""
+    try:
+        return scan_commands(command, working_folder, powershell, _uploads_in)
+    except ValueError as error:
+        return [Upload("comando", problem=f"no pude leer el comando ({error}): revisá las comillas")]
 
 
 def mentions_upload(text):

@@ -3,7 +3,7 @@
 #   git config core.hooksPath githooks
 # Corre los chequeos rápidos que es fácil olvidar: que el registro de mejoras y su Markdown estén al día
 # (audit/improvements.py --check) y que no queden reglas de las skills del kit fuera del repo
-# (skill-rules/link_skill_rules.py --check). Si el kit de Emi no es el que se probó con slate, solo avisa.
+# (skill-rules/link_skill_rules.py --check).
 #
 # Revisa lo que se va a commitear, no lo que hay en el disco: copia el index (el de este commit, también con
 # «git commit -a» o «git commit <archivos>», que usan su propio GIT_INDEX_FILE) a una carpeta temporal y corre los
@@ -38,11 +38,6 @@ export PYTHONIOENCODING=utf-8 NO_COLOR=1
 failed=0
 "$python_bin" "$snapshot/audit/improvements.py" --check || failed=1
 "$python_bin" "$snapshot/skill-rules/link_skill_rules.py" --check || failed=1
-# El kit no depende de lo que se commitea. check_kit.py compara contra la carpeta donde se instaló el kit (la que
-# tiene instalador/), así que también anda desde un worktree.
-if ! "$python_bin" kit-check/check_kit.py --check >/dev/null 2>&1; then
-  echo "⚠ pre-commit: el kit de Emi cambió desde que se probó slate: corré python kit-check/check_kit.py" >&2
-fi
 
 if [ "$failed" -ne 0 ]; then
   echo "✘ pre-commit: no se commiteó nada. python audit/improvements.py regenera el Markdown y" >&2

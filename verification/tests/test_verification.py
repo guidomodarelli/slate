@@ -25,7 +25,9 @@ from layout_checks import check_layout, load_layout  # noqa: E402
 from instagram_zones import (BOTTOM_CAPTION_TOP_PX, CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX,  # noqa: E402
                              EDGE_ZONE_NAME, FRAME_SIZE, RIGHT_BUTTONS_LEFT_PX, RIGHT_BUTTONS_TOP_PX, SIDE_MARGIN_PX,
                              TOP_BAR_HEIGHT_PX, TOP_CAUTION_BOTTOM_PX, ZONES, cautions, intrusions, safe_area)
+from closing_question import check_closing_question, closing_of_script, review_closing, spoken_ending  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
+from script_hook import find_saves  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: E402
                             LEGACY_LAYOUT_SCHEMAS, MANIFEST_UNVERIFIABLE_KEY, TARGET_LOUDNESS_LUFS, WORDS_SUFFIX)
 from terminal_report import Reporter  # noqa: E402
@@ -40,6 +42,7 @@ for _stream in (sys.stdout, sys.stderr):
 
 ROOM_TONE_AMPLITUDE = 0.002
 HOOK_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "pre_upload_hook.py"))
+SCRIPT_HOOK = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "script_hook.py"))
 KIT_PYTHON = "~/editar-con-ia/python/Scripts/python.exe"
 KIT_TOOLS = "~/editar-con-ia/herramientas"
 POWERSHELL_PYTHON = '"$HOME\\editar-con-ia\\python\\Scripts\\python.exe"'
@@ -1167,8 +1170,119 @@ def test_plain_report_has_no_color_codes():
     assert "\033[" not in output and "palabra cortada" in output and "[1/5]" in output
 
 
+def _script(closing=None):
+    script = {"titulo": "Prueba", "segundos": 30, "gancho": "Durante un tiempo cometí un error con la IA.",
+              "lineas": ["Yo antes pensaba que era mala.", "Hasta que entendí cómo prepararla."]}
+    if closing is not None:
+        script["cierre"] = closing
+    return script
+
+
+def _run_script_hook(folder, command, script=None, tool_name="Bash"):
+    if script is not None:
+        os.makedirs(os.path.join(folder, ".kit"), exist_ok=True)
+        with open(os.path.join(folder, ".kit", "guion.json"), "w", encoding="utf-8") as script_file:
+            json.dump(script, script_file, ensure_ascii=False)
+    payload = {"tool_name": tool_name, "cwd": folder, "tool_input": {"command": command}}
+    result = subprocess.run([sys.executable, SCRIPT_HOOK], input=json.dumps(payload).encode("utf-8"), capture_output=True)
+    return result.returncode, result.stderr.decode("utf-8", errors="replace")
+
+
+def test_an_open_closing_question_passes_and_a_missing_one_is_an_error():
+    assert review_closing("¿Y vos, cuál de estas cinco partes te falta? Contame en los comentarios.") == []
+    assert [status for status, _ in review_closing("")] == [ERROR]
+    assert [status for status, _ in review_closing("<em> </em>")] == [ERROR]
+    no_question = review_closing("Contame en los comentarios qué te pasó a vos con la IA.")
+    assert [status for status, _ in no_question] == [ERROR] and "?" in no_question[0][1]
+
+
+def test_a_yes_or_no_closing_question_or_a_long_one_is_a_warning():
+    yes_or_no = review_closing("¿Alguna vez te pasó esto mismo con la inteligencia artificial?")
+    assert [status for status, _ in yes_or_no] == [WARNING] and "sí o no" in yes_or_no[0][1]
+    assert review_closing("¿Alguna vez te pasó esto mismo? Contame en los comentarios.") == []
+    too_long = review_closing("¿Qué " + "otra cosa muy larga " * 8 + "te pasó?")
+    assert [status for status, _ in too_long] == [WARNING] and "palabras" in too_long[0][1]
+    # «que» sin tilde no hace abierta la pregunta: «¿Te pasó lo que conté en este video, con tu IA?» es de sí o no
+    assert [status for status, _ in review_closing("¿Te pasó lo que conté en este video, con tu IA?")] == [WARNING]
+
+
+def test_the_closing_question_of_a_script_must_be_text():
+    assert closing_of_script(_script("¿Qué te pasó a vos? Contame.")) == "¿Qué te pasó a vos? Contame."
+    assert closing_of_script(_script()) == ""
+    try:
+        closing_of_script(_script(["¿Qué?"]))
+    except ValueError as error:
+        assert "cierre" in str(error)
+    else:
+        raise AssertionError("una pregunta final que no es texto tendría que dar error")
+
+
+def test_the_verifier_warns_when_a_reel_does_not_end_with_a_question():
+    asking = [Word("No", 0.0, 0.2), Word("cambié", 0.2, 0.5), Word("de", 0.5, 0.6), Word("IA.", 0.6, 0.8),
+              Word("¿Qué", 1.0, 1.2), Word("te", 1.2, 1.3), Word("pasó", 1.3, 1.5), Word("a", 1.5, 1.6), Word("vos?", 1.6, 1.9)]
+    assert check_closing_question(asking).status == OK
+    assert spoken_ending(asking) == "No cambié de IA. ¿Qué te pasó a vos?"
+    statement = [Word("Te", 0.0, 0.2), Word("enseño", 0.2, 0.5), Word("cómo.", 0.5, 0.8)]
+    result = check_closing_question(statement)
+    assert result.status == WARNING and "no cierra con una pregunta" in result.detail and "cómo." in result.detail
+    closed = [Word("¿Te", 0.0, 0.2), Word("pasó", 0.2, 0.5), Word("alguna", 0.5, 0.7), Word("vez?", 0.7, 0.9)]
+    assert check_closing_question(closed).status == WARNING
+    assert check_closing_question(None).status == WARNING
+
+
+def test_the_closing_question_check_runs_inside_the_verifier():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(reel, reel, GOOD_REEL_WORDS, [[0.0, 2.0]])
+        statuses = {result.name: result.status for result in verify_reel(reel, director_sheets=False)[0]}
+        assert statuses["Pregunta final"] == WARNING          # «hola chau» no es una pregunta: avisa, no frena la subida
+
+
+def test_the_script_hook_finds_saves_through_variables_and_folders():
+    with tempfile.TemporaryDirectory() as folder:
+        os.makedirs(os.path.join(folder, ".kit"))
+        script_path = os.path.join(folder, ".kit", "guion.json")
+        with open(script_path, "w", encoding="utf-8") as script_file:
+            json.dump(_script("¿Qué te pasó?"), script_file)
+        command = f'PY={KIT_PYTHON}; H={KIT_TOOLS}; $PY $H/preproduccion.py guardar ".kit/guion.json" --id 20261128-141708 --abrir'
+        assert [save.path for save in find_saves(command, folder)] == [os.path.normpath(script_path)]
+        moved = f'cd "{os.path.dirname(folder)}" && {KIT_PYTHON} {KIT_TOOLS}/preproduccion.py guardar "{os.path.basename(folder)}/.kit/guion.json"'
+        assert [save.path for save in find_saves(moved, os.path.expanduser("~"))] == [os.path.normpath(script_path)]
+        assert find_saves(f'grep guardar {KIT_TOOLS}/preproduccion.py', folder) == []
+        assert find_saves(f"{KIT_PYTHON} {KIT_TOOLS}/preproduccion.py ver 20261128-141708", folder) == []
+        assert find_saves(f"{KIT_PYTHON} -m preproduccion guardar .kit/guion.json", folder)[0].path == os.path.normpath(script_path)
+
+
+def test_the_script_hook_blocks_a_script_without_its_closing_question():
+    save = f'{KIT_PYTHON} {KIT_TOOLS}/preproduccion.py guardar ".kit/guion.json"'
+    with tempfile.TemporaryDirectory() as folder:
+        code, message = _run_script_hook(folder, save, _script("¿Y a vos qué te pasó? Contame en los comentarios."))
+        assert code == 0 and message == "", message
+        code, message = _run_script_hook(folder, save, _script("¿Te pasó alguna vez?"))    # de sí o no: avisa al guardar, no frena
+        assert code == 0, message
+        code, message = _run_script_hook(folder, save, _script())
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "falta la pregunta final" in message and "cierre" in message, message
+        code, message = _run_script_hook(folder, save, _script("Contame en los comentarios."))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "no es una pregunta" in message, message
+        powershell = f'& "$HOME\\editar-con-ia\\python\\Scripts\\python.exe" "{POWERSHELL_TOOLS}\\preproduccion.py" guardar ".kit\\guion.json"'
+        code, message = _run_script_hook(folder, powershell, _script(), tool_name="PowerShell")
+        assert code == CLAUDE_CODE_BLOCKING_EXIT, message
+        code, message = _run_script_hook(folder, "ls -la", None)
+        assert code == 0 and message == ""
+
+
+def test_the_script_hook_fails_closed_when_it_cannot_read_the_script():
+    with tempfile.TemporaryDirectory() as folder:
+        code, message = _run_script_hook(folder, f'{KIT_PYTHON} {KIT_TOOLS}/preproduccion.py guardar "no_existe.json"')
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "no encontré el guion" in message, message
+        with open(os.path.join(folder, "roto.json"), "w", encoding="utf-8") as broken:
+            broken.write("{ esto no es JSON")
+        code, message = _run_script_hook(folder, f'{KIT_PYTHON} {KIT_TOOLS}/preproduccion.py guardar roto.json')
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "No pude leer el guion" in message, message
+
+
 def run_all():
-    tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
+    tests =[(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
     failures = 0
     for name, function in tests:
         try:

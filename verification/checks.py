@@ -1,5 +1,5 @@
 """Chequeos de un reel terminado: formato, peso, volumen, que ningún corte se coma una palabra, el ruido de la
-habitación del crudo, que la última palabra suene completa, dónde quedan los textos (con el layout del motor: bordes,
+habitación del crudo, que la última palabra suene completa, que cierre con la pregunta final (aviso), dónde quedan los textos (con el layout del motor: bordes,
 encimados, zonas de Instagram, la cara), una hoja de cuadros para revisar a ojo (un cuadro por cada cambio de texto) y,
 para la revisión como director, la hoja a tamaño celu y las tiras de movimiento (review_sheets.py)."""
 import json
@@ -8,6 +8,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 
+from closing_question import check_closing_question
 from contact_sheet import make_contact_sheet
 from layout_checks import check_layout, layout_path_for, load_layout
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,
@@ -408,13 +409,14 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     results.append(check_loudness(measure_loudness(reel_path)))
     notify("Final del audio")
     results.append(check_ending(reel_path, info["duration"], transcription_path))
+    words = load_words(transcription_path) if transcription_path and os.path.exists(transcription_path) else None
+    results.append(check_closing_question(words))
     notify("Cortes")
     results += check_cuts_and_room(cuts_path)
     notify("Textos y zonas de Instagram")
     layout_path = layout_path_for(reel_path)
     results += check_layout(reel_path, layout_path, (info["width"], info["height"]))
     notify("Hoja de cuadros")
-    words = load_words(transcription_path) if transcription_path and os.path.exists(transcription_path) else None
     sheet = _contact_sheet(reel_path, info, layout_path, words)
     pages = ", ".join(sheet.pages)
     eyes = (", y la cara con el punto de los ojos que usó el motor en magenta (si no cae entre los ojos, el seguimiento "
