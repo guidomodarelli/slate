@@ -3,9 +3,11 @@
 El motor y el verificador tienen que nombrar y medir las cosas igual, así que el motor usa los mismos módulos:
   · reel_contracts.py: el tamaño del reel, el volumen, la lista de cortes, la transcripción y el layout;
   · instagram_zones.py: las zonas que tapa Instagram y el área segura (safe_layout.py);
-  · thresholds.py: cuándo se lee un texto de detrás de la persona (legibility.py);
+  · thresholds.py: cuándo se lee un texto de detrás de la persona (legibility.py) y desde cuánto un gráfico tapa la
+    cara (face_avoidance.py);
   · layout_checks.py: el chequeo de las zonas de Instagram, con el que el render avisa antes de dibujar si un gráfico
-    de una escena cae en una zona (safe_layout.warn_about_scenes).
+    de una escena cae en una zona (safe_layout.warn_about_scenes), y qué parte del óvalo de la cara tapa una caja
+    (face_cover_share), con la que el render corre los gráficos que van al costado de la cara (face_avoidance.py).
 Los módulos del motor que usan alguno de esos lo importan antes (`import kinetic_paths  # noqa: F401`), como hace el
 corte con cutting/cutting_paths.py. verification/ va al final de sys.path: un módulo del motor nunca queda tapado por
 uno del verificador (hoy no hay nombres repetidos).

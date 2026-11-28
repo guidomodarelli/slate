@@ -135,12 +135,15 @@ def _rotated_extent(half_width, half_height, rotation_deg, radius=0.0):
 
 @dataclass
 class FrameContext:
-    """Todo lo que una escena necesita para dibujar un cuadro."""
+    """Todo lo que una escena necesita para dibujar un cuadro. eye_span es la distancia entre los ojos en píxeles del
+    crudo (la caja de la cara y los recuadros de los ojos se miden con ella): la que midió el render
+    (face_size.py) o, por defecto, la de una cara de cerca."""
     time: float
     display: Image.Image
     analysis: np.ndarray
     eye_center: tuple
     _source_mask: Image.Image = None
+    eye_span: float = EYE_SPAN_SOURCE_PX
 
     def source_mask(self):
         """Máscara de la persona a la resolución del cuadro de análisis (la mitad del crudo): se encuadra con
@@ -192,10 +195,11 @@ class Scene:
         return self._part_id(f"card-{card_index}")
 
 
-def _face_box_around(eye_x, eye_y, source_to_canvas):
+def _face_box_around(eye_x, eye_y, source_to_canvas, eye_span=EYE_SPAN_SOURCE_PX):
     """Caja aproximada de la cara (de la frente al mentón) alrededor del centro de los ojos, con la escala del crudo
-    al cuadro. Las proporciones salen de la distancia entre los ojos (EYE_SPAN_SOURCE_PX)."""
-    span = EYE_SPAN_SOURCE_PX * source_to_canvas
+    al cuadro. Las proporciones salen de la distancia entre los ojos en el crudo (eye_span: la del contexto del cuadro,
+    FrameContext.eye_span; por defecto, la de una cara de cerca)."""
+    span = eye_span * source_to_canvas
     return (eye_x - FACE_HALF_WIDTH_EYE_SPANS * span, eye_y - FACE_ABOVE_EYES_EYE_SPANS * span,
             eye_x + FACE_HALF_WIDTH_EYE_SPANS * span, eye_y + FACE_BELOW_EYES_EYE_SPANS * span)
 
@@ -231,7 +235,7 @@ class TalkingScene(Scene):
 
     def face_box(self, context):
         _, zoom, _, _ = self.timeline.at(context.time)
-        return _face_box_around(*self.eye_point(context), zoom)
+        return _face_box_around(*self.eye_point(context), zoom, context.eye_span)
 
 
 class IntroWindowScene(Scene):
@@ -269,7 +273,7 @@ class IntroWindowScene(Scene):
 
     def face_box(self, context):
         scale, _, _ = self._band_placement(context.time)
-        return _face_box_around(*self.eye_point(context), self._zoom(context.time) * scale)
+        return _face_box_around(*self.eye_point(context), self._zoom(context.time) * scale, context.eye_span)
 
     def render(self, context):
         time = context.time
@@ -289,7 +293,7 @@ class IntroWindowScene(Scene):
         canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 255))
         canvas.paste(band, (left, top))
         eye_on_canvas = (left + eye_x * scale, top + (eye_y - self.band_top) * scale)
-        draw_eye_boxes(canvas, eye_on_canvas, EYE_SPAN_SOURCE_PX * zoom * scale, -3 - self.framing.rotation_deg,
+        draw_eye_boxes(canvas, eye_on_canvas, context.eye_span * zoom * scale, -3 - self.framing.rotation_deg,
                        (time - self.eye_boxes_start) / 0.25)
         return canvas.convert("RGB")
 

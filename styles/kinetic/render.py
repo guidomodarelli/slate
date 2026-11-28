@@ -14,10 +14,12 @@ import numpy as np
 from PIL import Image
 
 import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato de la lista de cortes)
-from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, FRAMES_PER_SECOND,
-                       GRAIN_STRENGTH, LOUDNESS_FILTER, TRACKING_SIZE, VIDEO_CRF)
+from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
+                       FRAMES_PER_SECOND, GRAIN_STRENGTH, LOUDNESS_FILTER, TRACKING_SIZE, VIDEO_CRF)
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from effects import defocus
+from face_avoidance import keep_off_face
+from face_size import EyeSpan, estimate_eye_span, sample_frames
 from layout_record import KIND_FACE, KIND_GRAPHIC, LayoutRecorder, element_identity
 from legibility import keep_readable
 from reel_contracts import CUTS_MANIFEST_SUFFIX, companion_path, find_cuts_manifest, rebase_cuts_manifest
@@ -58,7 +60,12 @@ class ReelPlan:
     eye_tracking_start es (segundo, (x, y)): dónde están los ojos (el punto entre los dos, en píxeles del crudo) en un
     cuadro donde se ven de frente; el motor los sigue desde ahí en todo el video. eye_track_path, opcional, es un
     <video>.eyes.json con los ojos ya medidos (contrato en verification/reel_contracts.py): si está, se usa tal cual y
-    no se sigue nada (para un video donde el seguimiento avisó tramos dudosos y se midieron a mano)."""
+    no se sigue nada (para un video donde el seguimiento avisó tramos dudosos y se midieron a mano).
+
+    eye_span_px, opcional, es la distancia entre los centros de los ojos en píxeles del crudo: con ella se arma la caja
+    de la cara (el chequeo «tapa la cara» y los gráficos que se corren para no taparla) y los recuadros de los ojos. Sin
+    ella, el render la mide (face_size.py): si la cara sale chica (se grabó más lejos) usa la medida; si no, la de una
+    cara de cerca, como siempre. eye_span_in_use es la que quedó (la completa el render antes de dibujar)."""
     video_path: str
     output_path: str
     scenes: list
@@ -70,6 +77,13 @@ class ReelPlan:
     sound_events: list = field(default_factory=list)
     defocus_intro: bool = True
     eye_track_path: str = None
+    eye_span_px: float = None
+    eye_span_in_use: float = field(default=None, init=False, repr=False)
+
+
+def _eye_span_of(plan):
+    """La distancia entre los ojos (píxeles del crudo) con que se arma la caja de la cara de este plan."""
+    return plan.eye_span_in_use or plan.eye_span_px or EYE_SPAN_SOURCE_PX
 
 
 def _use_utf8_output():
@@ -228,18 +242,49 @@ def _warn_if_the_wall_breaks_the_mask(plan, frame_count):
               flush=True)
 
 
+def _measure_eye_span(plan, frame_count, eye_track):
+    """La distancia entre los ojos de la caja de la cara (face_size.EyeSpan): la del plan (eye_span_px) o la medida en
+    cuadros del crudo con el punto de los ojos del seguimiento. La medida queda en la caché en disco (la segunda
+    corrida con el mismo video y los mismos ojos no lee ningún cuadro). Si la cara sale chica, lo dice."""
+    if plan.eye_span_px:
+        return EyeSpan(float(plan.eye_span_px), float(plan.eye_span_px))
+    frames = sample_frames(frame_count)
+    centers = tuple(tuple(round(float(value), 1) for value in eye_track[index]) for index in frames)
+    key = cache_key(file_identity(plan.video_path), FRAMES_PER_SECOND, frame_count, centers, CANVAS_SIZE,
+                    source_fingerprint("face_size", "video_io"))
+
+    def measure():
+        with ThreadPoolExecutor(max_workers=STILL_READ_WORKERS) as pool:
+            stills = list(pool.map(lambda index: _read_still(plan.video_path, index, CANVAS_SIZE), frames))
+        span = estimate_eye_span(zip(stills, centers))
+        return np.array([span.in_use, np.nan if span.measured is None else span.measured])
+    in_use, measured = cached_array("eye_span", key, measure)
+    span = EyeSpan(float(in_use), None if np.isnan(measured) else float(measured))
+    if span.is_small:
+        print(f"  · cara: sale chica (se grabó más lejos): de un ojo al otro hay ~{span.measured:.0f} px del crudo "
+              f"(de cerca, ~{EYE_SPAN_SOURCE_PX}). La caja de la cara usa {span.in_use:.0f}: mirala en la hoja de "
+              "cuadros (si no cae en la cara, pasale la distancia al plan con eye_span_px).", flush=True)
+    return span
+
+
 def _prepare(plan):
     """Lo que se hace antes de dibujar: cuántos cuadros hay, avisar si un gráfico de una escena cae en una zona de
-    Instagram (safe_layout.warn_about_scenes), el seguimiento de ojos y que los textos de detrás de la persona se
-    lleguen a leer (legibility.py: los sube o los pasa adelante si la cabeza los tapa siempre)."""
+    Instagram (safe_layout.warn_about_scenes), el seguimiento de ojos, el tamaño de la cara (face_size.py: la caja de
+    la cara usa la distancia entre los ojos de verdad si se grabó de lejos), que los textos de detrás de la persona se
+    lleguen a leer (legibility.py: los sube o los pasa adelante si la cabeza los tapa siempre) y que los gráficos que
+    van al costado de la cara no la tapen (face_avoidance.py: los corre hacia el costado del área segura y, si la cara
+    se mueve, los mueve con ella: saltan en los cortes del plan y del video, y en una misma toma se deslizan)."""
     duration = probe_duration(plan.video_path)
     frame_count = int(duration * FRAMES_PER_SECOND)
     warn_about_scenes(plan.scenes, frame_count, _scene_at)
     _warn_if_the_wall_breaks_the_mask(plan, frame_count)
     print("[1/3] Siguiendo tus ojos cuadro a cuadro…", flush=True)
     eye_track = _eye_track(plan, frame_count)
+    plan.eye_span_in_use = _measure_eye_span(plan, frame_count, eye_track).in_use
     keep_readable(plan, frame_count, eye_track,
                   lambda frame_index: _read_still(plan.video_path, frame_index, ANALYSIS_SIZE), _scene_at)
+    keep_off_face(plan, frame_count, eye_track, plan.eye_span_in_use, _scene_at,
+                  video_cut_times=_video_cut_times(plan.video_path))
     return frame_count, eye_track
 
 
@@ -250,7 +295,8 @@ def _frames(plan, frame_count, eye_track):
         for frame_index in range(frame_count):
             display = Image.fromarray(display_reader.read())
             analysis = analysis_reader.read()
-            yield frame_index, FrameContext(frame_index / FRAMES_PER_SECOND, display, analysis, tuple(eye_track[frame_index]))
+            yield frame_index, FrameContext(frame_index / FRAMES_PER_SECOND, display, analysis, tuple(eye_track[frame_index]),
+                                            eye_span=_eye_span_of(plan))
     finally:
         display_reader.close()
         analysis_reader.close()
@@ -298,7 +344,8 @@ def _start_worker(plan_bytes):
 
 def _draw_in_worker(frame_index, display, analysis, eye_center):
     """Un cuadro dibujado en un proceso aparte, con las cajas de su layout (que el proceso principal junta)."""
-    context = FrameContext(frame_index / FRAMES_PER_SECOND, Image.fromarray(display), analysis, eye_center)
+    context = FrameContext(frame_index / FRAMES_PER_SECOND, Image.fromarray(display), analysis, eye_center,
+                           eye_span=_eye_span_of(_worker_plan))
     with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
         recorder.begin_frame(frame_index)
         frame = _compose(_worker_plan, context, recorder)
@@ -459,7 +506,8 @@ def render_stills(plan, times, output_folder):
         paths = []
         for frame_index in sorted(wanted):
             context = FrameContext(frame_index / FRAMES_PER_SECOND, Image.fromarray(displays[frame_index].result()),
-                                   analyses[frame_index].result(), tuple(eye_track[frame_index]))
+                                   analyses[frame_index].result(), tuple(eye_track[frame_index]),
+                                   eye_span=_eye_span_of(plan))
             path = os.path.join(output_folder, f"cuadro_{wanted[frame_index]:06.2f}.png")
             Image.fromarray(_compose(plan, context)).save(path, compress_level=STILL_PNG_COMPRESSION)
             paths.append(path)
