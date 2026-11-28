@@ -30,7 +30,7 @@ from checks import load_cuts_manifest  # noqa: E402
 from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JOIN_BACKUP_SUFFIX,  # noqa: E402
                           JOIN_FRAME_TOLERANCE, JOIN_ID_PREFIX, JOIN_TOOL_VERSION, JOIN_VIDEO_CRF, OUTPUT_PIXEL_FORMAT,
                           SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TIME_DECIMALS, VIDEO_CODEC, VIDEO_PRESET)
-from loudness_normalization import MODE_ONE_PASS, plan_normalization, run_measurement  # noqa: E402
+from loudness_normalization import MODE_ONE_PASS, LoudnessError, plan_normalization, run_measurement  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_EYES_KEY, LAYOUT_SCHEMAS, LAYOUT_SUFFIX,  # noqa: E402
                             MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
                             MANIFEST_UNVERIFIABLE_KEY, WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY,
@@ -131,7 +131,8 @@ def _inputs(pieces):
 
 def joined_loudness(pieces):
     """Cómo dejar el sonido unido en -14 LUFS (loudness_normalization.LoudnessPlan): mide solo el sonido de las piezas
-    unidas (sin decodificar el video) con la cadena que pide plan_normalization."""
+    unidas (sin decodificar el video) con la cadena que pide plan_normalization. Si ffmpeg no puede medirlo, JoinError
+    (así join_pieces.py lo informa como cualquier otra falla de la unión, también con --json)."""
     audio_labels = "".join(f"[a{index}]" for index in range(len(pieces)))
 
     def measure(chain):
@@ -140,7 +141,11 @@ def joined_loudness(pieces):
         return run_measurement([FFMPEG, "-hide_banner", "-nostats", *_inputs(pieces), "-filter_complex", graph,
                                 "-map", "[measured]", "-f", "null", "-"],
                                f"el sonido unido de {len(pieces)} piezas")
-    return plan_normalization(measure)
+    try:
+        return plan_normalization(measure)
+    except LoudnessError as error:
+        raise JoinError(f"piece_join: no pude medir el volumen del sonido unido de "
+                        f"{', '.join(os.path.basename(piece.path) for piece in pieces)}: {error}") from error
 
 
 def join_media(pieces, output_path, loudness=None):

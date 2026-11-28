@@ -180,6 +180,22 @@ def test_the_joined_reel_is_at_minus_14_with_one_fixed_gain():
     assert "ganancia fija" in result.loudness and "limitador" in result.loudness, result.loudness
 
 
+def test_a_loudness_measurement_that_fails_is_a_join_error():
+    """Codex en el PR #30: si ffmpeg no puede medir el sonido unido, la falla es un JoinError (join_pieces.py la
+    informa, también con --json), no un traceback de loudness_normalization."""
+    from fractions import Fraction
+    from piece_join import PieceVideo, joined_loudness
+    with tempfile.TemporaryDirectory() as folder:
+        missing = PieceVideo(os.path.join(folder, "no_existe.mp4"), SIZE[0], SIZE[1], Fraction(FPS), HOOK_FRAMES, True)
+        try:
+            joined_loudness([missing, missing])
+        except JoinError as error:
+            message = str(error)
+        else:
+            raise AssertionError("tenía que fallar con JoinError")
+    assert "volumen" in message and "no_existe.mp4" in message, message
+
+
 def test_does_not_overwrite_a_version_without_force():
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder)
