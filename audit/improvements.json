@@ -1318,6 +1318,33 @@
       "verified_by": "«report», «report_checked» (el informe con un tilde verde en cada renglón, para «verificá las referencias», pedido con el feedback de la v1: en lugar de la pantalla «analizando»), «link» y «building» en pixel_props.PROPS (con el contorno y la sombra de los demás), exportados por assets/export_assets.py a assets/props/ y en el catálogo. Se ven en los tres reels de #4 (hoja de cuadros del verificador)."
     },
     {
+      "id": "M19",
+      "title": "Con la cara chica, la máscara de la persona se comía el techo y la pared: a «SEGUNDO» y «TERCERO», detrás de la persona, les faltaba una letra",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Feedback de Guido sobre el video #4 (27/11/2026): «para segundo y tercero se corta la palabra»",
+      "evidence": "styles/kinetic/segmentation.py (person_mask) rellenaba cada columna de la zona de la cabeza (los ojos ± 250 px del crudo, desde 520 arriba de los ojos hasta los hombros) desde lo PRIMERO que parecía persona contando desde arriba, suponiendo que era el borde del pelo. En #4 Guido grabó lejos (~110 px del crudo de un ojo al otro) y en esa zona entraban el techo gris y la junta techo–pared, que _foreground toma como persona (oscuros o un poco de cada): la máscara era el rectángulo entero de la zona desde el techo (en 8,6 s de #4_body_cut.mp4, desde y ≈ 540 del crudo, con el pelo empezando en y ≈ 630), con la pared de los costados de la cabeza, y algunas columnas subían hasta la lámpara. A «SEGUNDO» le faltaba la «N» y a «TERCERO» la «R», 250 px arriba de la cabeza. legibility.py y el chequeo «Legible» del verificador miden con esta misma máscara y dieron «se lee»: con el plan del cuerpo de #4, «SEGUNDO» se veía el 86–88 % (más del 75 % que pide «Legible») y «TERCERO» el 89 % en la mediana, con cuadros de hasta el 26 %. El render solo avisaba que «el 26 % de los costados parece persona». La sesión de #4 los pasó adelante en la v2 del plan.",
+      "files": [
+        "styles/kinetic/segmentation.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "verified_by": "La cabeza es ahora lo que parece persona y está conectado con la cara sin pasar por fondo (segmentation._connected_to, desde un recuadro de piel entre los ojos y la nariz; sin recorrer píxel por píxel: suma tramos enteros de filas y de columnas hasta que no crece más). Se rellena en cada columna desde su borde de arriba, como antes (los ojos y los dientes siguen siendo persona), y en cada fila solo hasta lo más ancho de la cabeza en las filas cercanas (± ROW_SPAN_REACH_SOURCE_PX, 40 px del crudo): la pared de abajo de un cuadro colgado pegado al pelo ya no cuenta. Si alrededor de los ojos no hay nada que parezca persona, la zona de la cabeza no se rellena. Con el video real (solo leído): con el plan del cuerpo de #4 y «SEGUNDO» y «TERCERO» otra vez detrás (como en la v1), «SEGUNDO» se ve el 100 % en los 14 cuadros medidos (antes, 86–88 %) y «TERCERO» del 88 al 100 %, mediana 100 % (antes, desde el 26 %); en el cuadro de 8,4 s, con la máscara de main falta la «N» y con la nueva se lee entero. En 1, 8,6 y 15 s la máscara deja de tomar entre el 6,5 y el 6,9 % del cuadro (el techo, la pared de los costados de la cabeza y la de abajo de los cuadros colgados) y no suma nada. Caras de cerca, en un cuadro por segundo de TUSM1096 (68 cuadros), IMG_4554 (85), EXEN6302 (38) y del cuerpo de #4 (64): la máscara nueva nunca marca persona donde la de main no, la cara (de 0,4 distancias entre ojos arriba de los ojos a 1 abajo, ± 0,6 a los costados) queda cubierta igual, el 100 % en todos, y el recuadro de los ojos siempre encuentra piel; saca en promedio el 4,4 % del cuadro en TUSM1096, el 1,6 % en IMG_4554, el 1,0 % en EXEN6302 y el 6,7 % en #4, y en los 10 cuadros que se miraron a ojo lo que saca es pared y techo. Alcanzan de 2 a 4 pasadas. Tarda unos 8 ms más por cuadro (de ~52 a ~60 ms, casi todo sigue siendo _foreground). Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: una cara chica con la junta del techo oscura dentro de la zona de la cabeza y un cuadro colgado pegado al pelo (la pared de arriba, la junta, la pared de al lado de la cara y la de abajo del cuadro no son persona; el pelo, los ojos, los dientes, el cuello y la remera sí) y el punto de los ojos en la pared (la cabeza no se rellena): las dos fallan con la máscara de main. 114/114 pruebas del motor y 56/56 del verificador."
+    },
+    {
+      "id": "M20",
+      "title": "Con la cara chica, los hombros de afuera de la zona de la cabeza no cuentan como persona",
+      "area": "kinetic_engine",
+      "impact": "low",
+      "status": "pending",
+      "source": "Revisión de M19 (27/11/2026)",
+      "evidence": "segmentation.person_mask toma como persona, arriba de la fila de los hombros (los ojos + SHOULDERS_BELOW_EYES_SOURCE_PX = 380 px del crudo), solo lo que está en la zona de la cabeza (los ojos ± 250 px). Las dos medidas son de una cara de cerca. En #4 (~110 px del crudo de un ojo al otro), en 8,6 s de #4_body_cut.mp4 el hombro derecho empieza en y 1100 (x 810), 1114 (x 840) y 1146 (x 880) del crudo, y la máscara recién en y 1238: un texto detrás de la persona a esa altura se dibujaría encima del hombro. No se vio todavía en un render (los textos de detrás de #4 van arriba).",
+      "next_step": "Que la zona de la cabeza y la fila de los hombros salgan del tamaño de la cara (la misma estimación que pide M18), o que arriba de los hombros cuente también, afuera de la zona, lo conectado con la cara (segmentation._connected_to); medirlo con los hombros de #4 y con las caras de cerca."
+    },
+    {
       "id": "M21",
       "title": "Escena pixel a pantalla completa: objetos pixel y el robotito que aparecen, siguen un recorrido y se van",
       "area": "kinetic_engine",

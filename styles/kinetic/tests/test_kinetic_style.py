@@ -257,6 +257,49 @@ def test_person_mask_separates_a_saturated_person_from_a_grey_wall():
     assert mask[400, 100] < 0.1 and mask[1400, 1000] < 0.1
 
 
+def _far_face_under_a_dark_ceiling():
+    """Un cuadro de análisis (540×960) como los de #4: la persona lejos de la cámara (cara chica), una pared clara, el
+    techo arriba con la junta techo–pared oscura (parece persona) dentro de la zona donde se busca la cabeza, y un
+    cuadro colgado oscuro pegado al pelo. Devuelve el cuadro y el centro de los ojos en píxeles del crudo."""
+    frame = np.full((960, 540, 3), 200, np.uint8)                 # pared gris clara
+    frame[:235] = 170                                             # techo
+    frame[235:250] = 70                                           # la junta techo–pared, oscura
+    frame[300:360, 318:360] = (60, 50, 45)                        # cuadro colgado oscuro, tocando el pelo
+    frame[320:380, 220:320] = (40, 30, 25)                        # pelo
+    frame[370:520, 225:315] = (200, 150, 120)                     # cara (piel saturada)
+    frame[425:436, 240:258] = frame[425:436, 282:300] = 235       # el blanco de los ojos (parece pared)
+    frame[485:496, 255:285] = 235                                 # dientes
+    frame[520:560, 250:290] = (200, 150, 120)                     # cuello
+    frame[560:, 120:420] = (30, 30, 35)                           # remera oscura
+    return frame, (540, 860)
+
+
+def test_person_mask_starts_the_head_at_the_hair_connected_to_the_face_not_at_a_dark_ceiling():
+    """En #4 (la persona lejos, la cara chica) «SEGUNDO» y «TERCERO», detrás de la persona, perdían una letra en el
+    techo: la cabeza se rellenaba desde lo primero que parecía persona contando desde arriba (la junta del techo), así
+    que todo el rectángulo de la zona de la cabeza, con la pared y el techo, era «persona». Ahora la cabeza es lo
+    conectado con la cara: el pelo, la cara con sus ojos y dientes, y lo que la toca (el cuadro colgado), pero no la
+    pared de arriba, la de los costados ni la que queda debajo del cuadro."""
+    frame, eyes = _far_face_under_a_dark_ceiling()
+    mask = np.asarray(person_mask(frame, eyes), np.float32) / 255
+    wall = {"la pared entre el techo y el pelo": (270, 290), "la junta del techo": (200, 242),
+            "la pared al lado de la cara": (180, 450), "la pared debajo del cuadro colgado": (345, 450)}
+    for name, (x, y) in wall.items():
+        assert mask[y, x] < 0.1, f"{name} ({x}, {y}) quedó como persona ({mask[y, x]:.2f})"
+    for name, (x, y) in {"el pelo": (270, 340), "el ojo izquierdo": (249, 430), "el ojo derecho": (291, 430),
+                         "los dientes": (270, 490), "el cuello": (270, 540), "la remera": (270, 800)}.items():
+        assert mask[y, x] > 0.9, f"{name} ({x}, {y}) no quedó como persona ({mask[y, x]:.2f})"
+
+
+def test_person_mask_leaves_the_head_empty_when_nothing_looks_like_a_person_around_the_eyes():
+    """Si alrededor de los ojos no hay nada que parezca persona (el punto de los ojos cayó en la pared), la zona de la
+    cabeza no se rellena: antes, igual se rellenaba desde lo primero oscuro de arriba."""
+    frame, _ = _far_face_under_a_dark_ceiling()
+    mask = np.asarray(person_mask(frame, (900, 860)), np.float32) / 255
+    assert mask[:600].max() < 0.1, "sin cara alrededor de los ojos, arriba de los hombros no hay persona"
+    assert mask[800, 270] > 0.9, "debajo de los hombros sigue lo que parece persona"
+
+
 def test_synthesized_sounds_are_stereo_and_bounded():
     for sound in (whoosh(), impact(), click()):
         assert sound.ndim == 2 and sound.shape[1] == 2
