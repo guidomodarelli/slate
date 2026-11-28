@@ -1228,6 +1228,62 @@
       "date": "2026-11-27",
       "commit": "da60aee",
       "verified_by": "Las letras de un gráfico van aparte en el layout: layout_record.lettering() las anota como otro gráfico con «letters», «accent» y «weight» (el «LEVEL UP!»: amarillo y heavy; «XP» y «+XP» son chicas y siguen dentro del gráfico), y una ScenePart puede decir lo mismo con look. check_instagram_zones las juzga como un texto en la zona de precaución (stands_out) y warn_about_scenes lo hereda; keep_inside las mide aparte con el registrador del render (safe_layout.graphic_parts) y las deja quedarse en esa zona si se distinguen, nunca arriba de y 108, mientras lo demás del gráfico sigue afuera. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: un «LEVEL UP!» amarillo grande con las letras en y 150 da información en el layout que dibuja el motor, uno chico o una figura pixel ahí da aviso y arriba de y 108 también (falla con el LevelUpBurst o el verificador de antes); keep_inside deja ahí las letras grandes de un letrero pixel, baja las chicas a 215 y sube a 108 las que están más arriba; el título de una escena con look se juzga como texto antes de dibujar y en el layout. En verification/tests/test_verification.py, lo mismo sobre un layout escrito a mano y un «letters» inválido da error. 110/110 pruebas del motor y 56/56 del verificador. Con el plan de TUSM1096, el «level up» sigue bajando 74 px: lo empujan sus estrellas, que son parte del gráfico."
+    },
+    {
+      "id": "C5",
+      "title": "Unir piezas ya renderizadas en un reel (un gancho y el cuerpo), con su lista de cortes, su layout y su transcripción",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026): «las primeras tres frases son ganchos […] generá tres videos cortitos por cada gancho y después un video para todo el resto […] simplemente los concatenás»",
+      "evidence": "No había cómo armar un reel con piezas renderizadas aparte: unirlas a mano con ffmpeg deja el reel sin <reel>.cuts.json (el hook de subida lo bloquea), sin layout (el verificador no revisa textos ni zonas de Instagram) y sin transcripción (DOOM vuelve a transcribir). Renderizar cada reel entero repite el cuerpo, que es lo más largo (en #4, 63 s de 69).",
+      "files": [
+        "cutting/join_pieces.py",
+        "cutting/piece_join.py",
+        "cutting/cut_settings.py",
+        "cutting/tests/test_join_pieces.py",
+        "CLAUDE.md"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "verified_by": "cutting/join_pieces.py une video y sonido con el filtro concat (el sonido de cada pieza recortado o completado al largo exacto de su video, contado en paquetes, y el reel entero con LOUDNORM_FILTER), y deja al lado la lista de cortes (los tramos de todas las piezas en orden; de crudos distintos, «sin_cortes_verificables» con aviso), el layout (elementos corridos a su cuadro, ids renumerados sin pisarse y que text_block_of sigue leyendo, una sola cara con sus ojos) y la transcripción corrida. No pisa un reel (--force), escribe todo en temporales y publica la lista última. cutting/tests/test_join_pieces.py 7/7 con piezas sintéticas reales (ffmpeg). Con #4: los tres reels (gancho 1, 2 y 3 + el mismo cuerpo, 68,6 a 69,6 s) pasan verify_reel.py sin errores ni avisos: -14,2 LUFS, 12 tramos sin palabras cortadas, layout con textos, zonas, cara y legibilidad en verde; unir cada uno tarda unos 24 s contra ~2 min de renderizar el reel entero."
+    },
+    {
+      "id": "R6",
+      "title": "Regla: preguntar si el video trae varios ganchos y, si los trae, un reel por gancho con el cuerpo renderizado una vez",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026): «estas preguntas de si el video tiene ganchos […] la hagas en el proyecto, lo dejes como una regla»",
+      "evidence": "El flujo de edición asumía un gancho por video: con varios ganchos grabados al principio había que adivinarlo y armar a mano un reel por gancho.",
+      "files": [
+        "CLAUDE.md"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "depends_on": [
+        "C5"
+      ],
+      "verified_by": "«Antes de editar un video» suma la pregunta con botones «¿El video trae varios ganchos grabados?», y la sección nueva «Videos con varios ganchos» dice cómo: cortar cada gancho y el cuerpo con cut.py (<crudo>_hook1_cut…, <crudo>_body_cut), 3 textos de arriba por gancho en el borrador, renderizar cada pieza una vez en pieces/, el destello partido en la unión, unir con cutting/join_pieces.py, nombres reel_h1_v1.mp4…, verificar y subir cada uno, y qué se rerenderiza en cada corrección. El ejemplo es 3 Editados/#4 (plan_common.py, plan_hooks.py, plan_body.py)."
+    },
+    {
+      "id": "B4",
+      "title": "Objetos pixel nuevos: informe con gráfico, enlace de cadena y edificio oficial",
+      "area": "styles",
+      "impact": "low",
+      "status": "done",
+      "source": "Regla de Guido (27/11/2026): crear assets en pixel art para lo que se dice, en cada video (#4: informes, el enlace de donde salió, fuentes oficiales)",
+      "evidence": "En #4 se habla de informes, de acompañar cada afirmación con su enlace y de buscar en fuentes oficiales: no había un objeto pixel para ninguno de los tres.",
+      "files": [
+        "styles/kinetic/pixel_props.py",
+        "assets/props/report.png",
+        "assets/props/link.png",
+        "assets/props/building.png",
+        "assets/README.md"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "verified_by": "«report», «link» y «building» en pixel_props.PROPS (con el contorno y la sombra de los demás), exportados por assets/export_assets.py a assets/props/ y en el catálogo. Se ven en los tres reels de #4 (hoja de cuadros del verificador)."
     }
   ],
   "renamed_paths": [

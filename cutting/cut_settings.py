@@ -101,6 +101,16 @@ ARNNDN_MODEL_URL = ("https://raw.githubusercontent.com/richardpl/arnndn-models/"
 ARNNDN_MODEL_BYTES = 302903
 MODEL_DOWNLOAD_TIMEOUT_SECONDS = 60
 
+# Unir piezas ya renderizadas (cutting/join_pieces.py): un gancho y el cuerpo de un video con varios ganchos grabados
+# (CLAUDE.md, «Videos con varios ganchos»). El cuerpo se renderiza una vez y se une a cada gancho.
+JOIN_TOOL_NAME = "Unir piezas"
+JOIN_TOOL_VERSION = "1.0.0"
+JOIN_VIDEO_CRF = 18                # se vuelve a comprimir una sola vez: casi sin pérdida (el motor usa 20)
+JOIN_AUDIO_SAMPLE_RATE = 48000
+JOIN_LOUDNORM_FILTER = LOUDNORM_FILTER   # el reel unido queda en el mismo volumen que pide el verificador
+JOIN_FRAME_TOLERANCE = 2           # cuadros de diferencia aceptados entre el layout de una pieza y su video
+JOIN_ID_PREFIX = "p"               # ids del layout sin número (raros): «p2-<id>» en la pieza 2
+
 # Códigos de salida
 EXIT_OK = 0
 EXIT_FAILED = 1
