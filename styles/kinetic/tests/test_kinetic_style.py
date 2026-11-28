@@ -510,6 +510,18 @@ def test_a_stage_actor_turns_into_the_robot_on_its_pixel_grid_and_lays_out_its_i
             assert "StageActor" in str(error) or "pixel_props" in str(error), error
 
 
+def test_a_robot_that_shrinks_into_a_one_pixel_prop_never_disappears_while_it_transforms():
+    """Codex en el PR #30: del robotito (píxel de 8) a un objeto de píxel 1, el resorte del tamaño se pasa por debajo
+    de 1 y el actor desaparecía unos cuadros. Nunca baja del píxel más chico de los dos dibujos."""
+    from pixel_morph import MORPH_SECONDS
+    from pixel_stage import ROBOT, PixelStageScene, StageActor
+    actor = StageActor(ROBOT, ((0.0, (540, 900)),), appear=0.0, pixel_size=1, bob=False, height=360,
+                       changes=((1.0, "report"),))
+    scene = PixelStageScene(0.0, 3.0, [actor])
+    for frame in range(int(1.0 * FRAMES_PER_SECOND), int((1.0 + MORPH_SECONDS) * FRAMES_PER_SECOND) + 2):
+        assert scene._sprite(actor, frame / FRAMES_PER_SECOND) is not None, f"desaparece a los {frame} cuadros"
+
+
 def test_a_morphing_stage_actor_under_instagram_is_warned_before_drawing():
     import render
     from pixel_stage import PixelStageScene, StageActor

@@ -185,7 +185,10 @@ class PixelStageScene(Scene):
         (el de partida hasta la mitad, el de llegada después), así empieza y termina exactamente donde estaba."""
         blend = spring_pop(time - since, actor.morph_seconds)
         from_pixel, to_pixel = actor.pixel_size_of(previous), actor.pixel_size_of(kind)
-        pixel = round(lerp(from_pixel, to_pixel, blend) * presence)
+        # el resorte se pasa: al achicarse (del robotito de 8 a un objeto de 1) bajaría de 1 y el actor desaparecería
+        # unos cuadros; nunca baja del píxel más chico de los dos dibujos
+        drawing_pixel = max(min(from_pixel, to_pixel), lerp(from_pixel, to_pixel, blend))
+        pixel = round(drawing_pixel * presence)
         frame = morph_frame(actor.drawing(previous), actor.drawing(kind), progress, pixel)
         if frame is None:
             return None
