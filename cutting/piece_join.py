@@ -25,8 +25,8 @@ from fractions import Fraction
 
 import cutting_paths  # noqa: F401
 from checks import load_cuts_manifest  # noqa: E402
-from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JOIN_FRAME_TOLERANCE,  # noqa: E402
-                          JOIN_ID_PREFIX, JOIN_LOUDNORM_FILTER, JOIN_TOOL_VERSION, JOIN_VIDEO_CRF, OUTPUT_PIXEL_FORMAT,
+from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JOIN_BACKUP_SUFFIX,  # noqa: E402
+                          JOIN_FRAME_TOLERANCE, JOIN_ID_PREFIX, JOIN_LOUDNORM_FILTER, JOIN_TOOL_VERSION, JOIN_VIDEO_CRF, OUTPUT_PIXEL_FORMAT,
                           SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TIME_DECIMALS, VIDEO_CODEC, VIDEO_PRESET)
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_EYES_KEY, LAYOUT_SCHEMAS, LAYOUT_SUFFIX,  # noqa: E402
                             MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
@@ -287,6 +287,52 @@ def output_paths(reel_path):
             "layout": companion_path(reel_path, LAYOUT_SUFFIX), "words": companion_path(reel_path, WORDS_SUFFIX)}
 
 
+def _restore(published, backups):
+    """Saca lo nuevo que llegó a publicarse y devuelve a su lugar lo de antes. Si algo de antes no se puede devolver,
+    JoinError dice dónde quedó su copia (nunca se borra)."""
+    for path in published:
+        if os.path.exists(path):
+            os.remove(path)
+    stuck = []
+    for path, backup in backups.items():
+        try:
+            os.replace(backup, path)
+        except OSError:
+            stuck.append(f"«{os.path.basename(backup)}» → «{os.path.basename(path)}»")
+    if stuck:
+        raise JoinError("no pude devolver el reel de antes a su lugar; sus archivos quedaron como copia: "
+                        + ", ".join(stuck) + ". Renombralos a mano")
+
+
+def publish(staged, targets):
+    """Pone en su lugar lo que se armó en temporales (staged: clave → temporal; targets: clave → destino).
+
+    Con --force, lo de antes (el video, la lista de cortes, el layout y la transcripción) primero se aparta como copia
+    (JOIN_BACKUP_SUFFIX), el video último: si no se puede apartar (por ejemplo, está abierto en un reproductor de
+    Windows) o algo falla después, también un Ctrl+C, todo vuelve a quedar como estaba, nunca un reel viejo con la
+    lista o el layout de otro. Lo nuevo se publica con la lista de cortes última (si está, el reel está entero), y las
+    copias se borran recién cuando todo quedó en su lugar."""
+    backups, published = {}, []
+    try:
+        for key in ("cuts", "layout", "words", "video"):
+            path = targets[key]
+            if os.path.exists(path):
+                backup = path + JOIN_BACKUP_SUFFIX
+                if os.path.exists(backup):
+                    os.remove(backup)   # una copia vieja de un intento anterior que ya terminó
+                os.replace(path, backup)
+                backups[path] = backup
+        for key in ("layout", "words", "video", "cuts"):
+            if key in staged:
+                os.replace(staged[key], targets[key])
+                published.append(targets[key])
+    except BaseException:
+        _restore(published, backups)
+        raise
+    for backup in backups.values():
+        os.remove(backup)
+
+
 def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=None):
     """Une las piezas en reel_path y deja al lado su lista de cortes, su layout y su transcripción.
 
@@ -324,15 +370,9 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
             staged["layout"] = _write_json(targets["layout"], layout, compact=True)
         if words is not None:
             staged["words"] = _write_json(targets["words"], words)
-        if os.path.exists(targets["cuts"]):
-            os.remove(targets["cuts"])
-        for key in ("layout", "words"):
-            if key in staged:
-                os.replace(staged.pop(key), targets[key])
-            elif os.path.exists(targets[key]):
-                os.remove(targets[key])   # con --force, no queda el de antes pegado a un reel nuevo
-        os.replace(staged_video, targets["video"])
-        os.replace(staged.pop("cuts"), targets["cuts"])
+        staged["video"] = staged_video
+        publish(staged, targets)
+        staged.clear()
     finally:
         for leftover in [staged_video, *staged.values()]:
             if os.path.exists(leftover):

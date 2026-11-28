@@ -148,6 +148,39 @@ def test_does_not_overwrite_a_version_without_force():
         join_pieces([paths["hook"], paths["body"]], reel, force=True)
 
 
+def _bundle(reel):
+    """Los bytes del reel y de lo que lo acompaña (None si no está)."""
+    contents = {}
+    for suffix in (".mp4", ".cuts.json", ".layout.json", ".words.json"):
+        path = os.path.splitext(reel)[0] + suffix
+        contents[suffix] = open(path, "rb").read() if os.path.exists(path) else None
+    return contents
+
+
+def test_force_keeps_the_previous_reel_whole_if_publishing_fails():
+    """Con --force, si el video de antes no se puede reemplazar (en Windows, abierto en un reproductor), el reel de
+    antes queda entero: su lista de cortes, su layout y su transcripción no se borran ni se cambian por los nuevos."""
+    if os.name != "nt":
+        raise Skipped("en Windows un archivo abierto no se puede reemplazar; en Mac y Linux sí")
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        reel = os.path.join(folder, "reel.mp4")
+        words = [os.path.join(folder, "hook_cut.words.json"), os.path.join(folder, "body_cut.words.json")]
+        join_pieces([paths["hook"], paths["body"]], reel, words)
+        before = _bundle(reel)
+        with open(reel, "rb"):   # el reel abierto, como en un reproductor
+            try:
+                join_pieces([paths["body"], paths["hook"]], reel, force=True)
+                raise AssertionError("tenía que fallar: el video de antes está abierto")
+            except PermissionError:
+                pass
+        assert _bundle(reel) == before
+        assert not [name for name in os.listdir(folder) if name.endswith((".tmp", ".anterior"))], os.listdir(folder)
+        result = join_pieces([paths["body"], paths["hook"]], reel, force=True)   # cerrado, se reemplaza entero
+        assert result.words is None and _bundle(reel)[".words.json"] is None
+        assert _bundle(reel)[".cuts.json"] != before[".cuts.json"]
+
+
 def test_pieces_from_different_raws_are_marked_unverifiable():
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder, body_source="other_raw.mp4")
@@ -201,17 +234,25 @@ def test_command_json_and_usage_errors():
         assert again.returncode == 2 and "--force" in again.stderr
 
 
+class Skipped(Exception):
+    """La prueba no aplica en esta compu (el motivo va en el mensaje)."""
+
+
 def run_all():
     tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
-    failures = 0
+    failures = skipped = 0
     for name, function in tests:
         try:
             function()
             print(f"  ✔ {name}")
+        except Skipped as reason:
+            skipped += 1
+            print(f"  · {name} (omitida: {reason})")
         except Exception:
             failures += 1
             print(f"  ✘ {name}\n{traceback.format_exc()}")
-    print(f"{len(tests) - failures}/{len(tests)} pruebas pasaron")
+    ran = len(tests) - skipped
+    print(f"{ran - failures}/{ran} pruebas pasaron" + (f", {skipped} omitida(s)" if skipped else ""))
     return failures
 
 

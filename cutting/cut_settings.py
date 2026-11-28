@@ -110,6 +110,7 @@ JOIN_AUDIO_SAMPLE_RATE = 48000
 JOIN_LOUDNORM_FILTER = LOUDNORM_FILTER   # el reel unido queda en el mismo volumen que pide el verificador
 JOIN_FRAME_TOLERANCE = 2           # cuadros de diferencia aceptados entre el layout de una pieza y su video
 JOIN_ID_PREFIX = "p"               # ids del layout sin número (raros): «p2-<id>» en la pieza 2
+JOIN_BACKUP_SUFFIX = ".anterior"   # con --force, el reel de antes se aparta así hasta que el nuevo quedó entero
 
 # Códigos de salida
 EXIT_OK = 0
