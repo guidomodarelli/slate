@@ -18,10 +18,11 @@ from cli_support import decimal, display_path, fail, make_reporter  # noqa: E402
 from checks import measure_loudness  # noqa: E402
 from cleanup import Cleanup, clean_audio, plan_for  # noqa: E402
 from cut_render import RenderError, run_ffmpeg  # noqa: E402
-from cut_settings import (AB_DEFAULT_SECONDS, AB_LOUDNORM_FILTER, AB_TRIAL_BACKGROUND_DB, EXIT_FAILED, EXIT_OK,  # noqa: E402
+from cut_settings import (AB_DEFAULT_SECONDS, AB_TRIAL_BACKGROUND_DB, EXIT_FAILED, EXIT_OK,  # noqa: E402
                           EXIT_USAGE, TOOL_VERSION, VOICE_HIGHPASS_FILTER)
 from cut_words import TranscriptionError, load_precise_words  # noqa: E402
 from denoisers import DenoiserError  # noqa: E402
+from loudness_normalization import LoudnessError, normalization_for_input  # noqa: E402
 from media_probe import MediaError, probe  # noqa: E402
 from quiet_pauses import plan_pauses  # noqa: E402
 from reel_contracts import TARGET_LOUDNESS_LUFS, WORDS_SUFFIX  # noqa: E402
@@ -97,13 +98,20 @@ def build_parser():
 
 
 def _write_excerpt(audio, media, start, end, path):
-    """El tramo del audio limpio, al volumen de los reels (TARGET_LOUDNESS_LUFS), en un .wav."""
+    """El tramo del audio limpio, al volumen de los reels (TARGET_LOUDNESS_LUFS), en un .wav. Se normaliza como el
+    motor, en dos pasadas (verification/loudness_normalization.py): así las variantes se comparan con una ganancia fija
+    cada una, sin el bombeo de la pasada única."""
     first, last = int(start * media.audio_sample_rate), int(end * media.audio_sample_rate)
+    name = os.path.basename(path)
     with tempfile.TemporaryDirectory(prefix="slate_ab_") as work:
         raw = os.path.join(work, "tramo.raw")
         audio[first:last].tofile(raw)
-        run_ffmpeg(["-f", "f32le", "-ar", str(media.audio_sample_rate), "-ac", str(media.audio_channels), "-i", raw,
-                    "-af", AB_LOUDNORM_FILTER, "-ar", str(media.audio_sample_rate), path], f"armar {os.path.basename(path)}")
+        source = ["-f", "f32le", "-ar", str(media.audio_sample_rate), "-ac", str(media.audio_channels), "-i", raw]
+        try:
+            loudness = normalization_for_input(source, f"el tramo de «{name}»")
+        except LoudnessError as error:
+            raise RenderError(f"voice_ab: no pude medir el volumen de «{name}»: {error}") from error
+        run_ffmpeg([*source, "-af", loudness.audio_filter, "-ar", str(media.audio_sample_rate), path], f"armar {name}")
 
 
 def build_ab(media, words, names, start, end, folder, on_variant=None):

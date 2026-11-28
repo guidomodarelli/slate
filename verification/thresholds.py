@@ -95,6 +95,28 @@ CONTACT_SHEET_MAX_TILES = 96
 REVIEW_FOLDER = "review"
 CONTACT_SHEET_SUFFIX = "_frames.jpg"
 
+# Revisión como director (V10, review_sheets.py; los criterios están en CLAUDE.md, «Revisión como director»).
+# Hoja a tamaño celu: los mismos cuadros de la hoja de cuadros a 360 px de ancho (el ancho de un celular en puntos),
+# 4 × 2 por página (1440 × 1280: se mira sin achicar) y a lo sumo 48.
+PHONE_SHEET_TILE = (360, 640)
+PHONE_SHEET_COLUMNS = 4
+PHONE_SHEET_ROWS = 2
+PHONE_SHEET_MAX_TILES = 48
+PHONE_SHEET_SUFFIX = "_phone.jpg"
+# Tiras de movimiento: 10 cuadros seguidos (0,4 s a 25 cps) desde 3 antes de cada momento de movimiento rápido, 6 tiras
+# por página y a lo sumo 24. Un gráfico se mueve rápido desde 24 px por cuadro (en #4, el 99 % de los pasos de los
+# gráficos y textos mide menos de 28; los objetos que vuelan a la carpeta, hasta 109). El recorte alrededor de un solo
+# gráfico deja un margen del 60 % de su tamaño a cada lado y mide al menos 360 px de ancho del reel.
+MOTION_STRIP_FRAMES = 10
+MOTION_STRIP_LEAD_FRAMES = 3
+MOTION_STRIP_TILE = (150, 267)
+MOTION_STRIPS_PER_PAGE = 6
+MOTION_MAX_STRIPS = 24
+MOTION_SHEET_SUFFIX = "_motion.jpg"
+FAST_MOTION_PX_PER_FRAME = 24
+MOTION_CROP_MARGIN_RATIO = 0.6
+MOTION_CROP_MIN_WIDTH_PX = 360
+
 # La lista de cortes (<reel>.cuts.json), la transcripción del reel (<reel>.words.json, la deja reel.py del kit al lado
 # del reel) y el layout (<reel>.layout.json) se llaman como dice reel_contracts.py.
 

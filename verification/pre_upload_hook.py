@@ -337,7 +337,7 @@ def _report(upload):
     try:
         if upload.skill != REEL_SKILL and not looks_like_reel(probe_video(upload.video)):
             return None   # carrusel, historias sin audio o video horizontal: no es un reel y no se verifica
-        results, _ = verify_reel(upload.video, upload.transcription)
+        results, _ = verify_reel(upload.video, upload.transcription, director_sheets=False)
     except Exception as error:   # fallar cerrado: lo que no se pudo verificar no se sube
         return f"No pude verificar «{upload.video}»: {type(error).__name__}: {error}"
     if not any(result.status == ERROR for result in results):

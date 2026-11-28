@@ -309,6 +309,204 @@ def test_synthesized_sounds_are_stereo_and_bounded():
 def test_sound_event_uses_default_gain_and_rejects_unknown_kinds():
     assert SoundEvent(1.0, "whoosh").gain_db < 0
     assert _raises(ValueError, SoundEvent, 1.0, "explosion")
+    assert _raises(ValueError, SoundEvent, 1.0, "whoosh", None, "middle")
+
+
+def _read_stereo_wav(path):
+    import wave
+    with wave.open(path, "rb") as wav_file:
+        frames = wav_file.readframes(wav_file.getnframes())
+    return np.frombuffer(frames, np.int16).reshape(-1, 2).astype(np.float32) / 32768
+
+
+def test_a_peak_sound_lands_its_measured_peak_on_the_requested_time():
+    """M24: con peak_sound, el pico medido del efecto (el máximo de su envolvente) cae justo en el segundo pedido: el
+    whoosh en el corte, sin restarle 0,13 s a mano. Un SoundEvent de siempre sigue arrancando en su segundo, muestra por
+    muestra igual que antes (los planes viejos no cambian de sonido), y un pico pedido al principio del reel recorta
+    lo que caería antes del cero en vez de fallar."""
+    from sound import SAMPLE_RATE, build_soundtrack, effect_peak_seconds, envelope_peak_seconds, peak_sound
+    assert 0.2 < effect_peak_seconds("whoosh") < 0.35 and effect_peak_seconds("click") < 0.01
+    with tempfile.TemporaryDirectory() as folder:
+        voice = os.path.join(folder, "voz.wav")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"anullsrc=r={SAMPLE_RATE}:cl=stereo",
+                        "-t", "3", voice], check=True)
+        mix = os.path.join(folder, "mezcla.wav")
+        build_soundtrack(voice, [peak_sound(0.1, "whoosh"), peak_sound(1.0, "whoosh"), SoundEvent(2.0, "chime")], mix)
+        samples = _read_stereo_wav(mix)
+    def peak_between(start, end):
+        return start + envelope_peak_seconds(samples[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)])
+    assert abs(peak_between(0.6, 1.5) - 1.0) < 0.005, peak_between(0.6, 1.5)
+    assert abs(peak_between(0.0, 0.5) - 0.1) < 0.005, peak_between(0.0, 0.5)
+    first_sound = int(1.6 * SAMPLE_RATE) + np.flatnonzero(np.abs(samples[int(1.6 * SAMPLE_RATE):]).max(axis=1) > 0)[0]
+    assert 0 <= first_sound - int(2.0 * SAMPLE_RATE) <= SAMPLE_RATE // 1000, ("el «ding» de siempre arranca en su "
+                                                                             "segundo", first_sound / SAMPLE_RATE)
+
+
+def test_a_spring_passes_its_target_a_little_and_comes_back():
+    """M23: el resorte va de 0 a 1 en forma cerrada (una función pura del tiempo): arranca quieto, cruza el objetivo,
+    se pasa un poco (leve, como pidió Guido: un 9 % al aparecer y un 3 % en un recorrido) y vuelve; a su tiempo de
+    asentarse ya casi no se mueve."""
+    from motion import PATH_DAMPING_RATIO, POP_DAMPING_RATIO, spring
+    settle = 0.25
+    for damping, most in ((POP_DAMPING_RATIO, 1.10), (PATH_DAMPING_RATIO, 1.04)):
+        values = [spring(step / 1000, settle, damping) for step in range(0, 1001)]
+        crossing = next(index for index, value in enumerate(values) if value >= 1) / 1000
+        assert values[0] == 0.0 and values[1] < 0.01, "arranca quieto"
+        assert 1.0 < max(values) <= most, (damping, max(values))
+        assert crossing < settle, (damping, crossing)
+        assert abs(spring(settle, settle, damping) - 1) < 0.03 and abs(spring(2 * settle, settle, damping) - 1) < 0.005
+    assert _raises(ValueError, spring, 0.1, settle, 1.0)
+
+
+def test_a_path_with_several_targets_is_one_spring_per_change():
+    """Un recorrido con varios puntos es la suma de un resorte por cada cambio de objetivo (Guido, 28/11/2026): cada
+    uno arranca en su punto de partida con la diferencia hasta el siguiente. Así no se simula nada cuadro a cuadro, no
+    salta al cambiar de objetivo y, en el segundo de cada punto, el actor ya está ahí."""
+    from motion import PATH_DAMPING_RATIO, PATH_SETTLE_SHARE, spring, spring_path
+    from pixel_stage import StageActor
+    path = ((0.0, (300, 900)), (1.0, (780, 700)), (1.6, (540, 1200)), (1.6, (540, 1200)))
+    actor = StageActor("report", path, appear=0.0, bob=False)
+    for frame in range(0, 2 * FRAMES_PER_SECOND + 1):
+        time = frame / FRAMES_PER_SECOND
+        first = spring(time, 1.0 * PATH_SETTLE_SHARE, PATH_DAMPING_RATIO)
+        second = spring(time - 1.0, 0.6 * PATH_SETTLE_SHARE, PATH_DAMPING_RATIO)
+        expected = (300 + 480 * first - 240 * second, 900 - 200 * first + 500 * second)
+        assert all(abs(got - want) < 1e-9 for got, want in zip(actor.center(time), expected)), (time, actor.center(time))
+    for time in (1.0, 1.6):
+        before, after = actor.center(time - 1e-6), actor.center(time + 1e-6)
+        assert math.hypot(after[0] - before[0], after[1] - before[1]) < 1e-3, f"salta en {time}"
+    assert math.hypot(*(got - want for got, want in zip(actor.center(1.0), (780, 700)))) < 0.01 * 520
+    assert spring_path(0.5, ((0.0, 10.0), (0.01, 50.0))) == 50.0, "un tramo de menos de medio cuadro es un salto"
+
+
+def _sizes_and_centers(overlay, times, cell_width):
+    sizes, centers = [], []
+    for time in times:
+        canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+        overlay.draw(canvas, time)
+        box = _ink_box(canvas)
+        if box is None:
+            sizes.append(0)
+            centers.append(None)
+            continue
+        assert (box[2] - box[0]) % cell_width == 0, ("el ancho no es de celdas enteras", time, box)
+        pixel = (box[2] - box[0]) // cell_width
+        assert box[0] % pixel == 0 and box[1] % pixel == 0, ("fuera de la grilla de su píxel", time, box)
+        sizes.append(pixel)
+        centers.append((box[0] + box[2]) / 2)
+    return sizes, centers
+
+
+def test_a_pixel_prop_grows_with_a_spring_one_pixel_past_its_size_and_back():
+    """La entrada de un objeto pixel crece con un resorte: llega a su tamaño, se pasa un píxel del dibujo y vuelve,
+    siempre de a píxeles enteros. Con pixel_size 6, la curva de antes (ease_out_back, un 8 %) nunca llegaba a 7."""
+    from pixel_props import make_prop
+    from prop_overlays import PixelProp
+    cell_width = _ink_box(make_prop("contract", 1))[2] - _ink_box(make_prop("contract", 1))[0]
+    prop = PixelProp(1.0, 3.0, "contract", (540, 700), pixel_size=6, bob=False)
+    sizes, _ = _sizes_and_centers(prop, [1.0 + frame / FRAMES_PER_SECOND for frame in range(20)], cell_width)
+    peak = sizes.index(max(sizes))
+    assert max(sizes) == 7 and sizes[-1] == 6, sizes
+    assert sizes[:peak + 1] == sorted(sizes[:peak + 1]) and 6 in sizes[peak:], sizes
+
+
+def test_a_pixel_prop_slides_to_its_target_with_a_spring_on_its_pixel_grid():
+    """move_to va con un resorte: se pasa apenas del punto de llegada y vuelve antes de irse, siempre en la grilla de
+    su píxel (antes iba a velocidad pareja y recién llegaba al irse)."""
+    from pixel_props import make_prop
+    from prop_overlays import PixelProp
+    cell_width = _ink_box(make_prop("magnifier", 1))[2] - _ink_box(make_prop("magnifier", 1))[0]
+    times = [1.3 + frame / FRAMES_PER_SECOND for frame in range(38)]   # de 1,3 a 2,78 s: ya creció y todavía no se va
+    sliding = PixelProp(1.0, 3.0, "magnifier", (300, 900), pixel_size=6, move_to=(780, 900), bob=False)
+    still = PixelProp(1.0, 3.0, "magnifier", (780, 900), pixel_size=6, bob=False)
+    _, centers = _sizes_and_centers(sliding, times, cell_width)
+    _, target = _sizes_and_centers(still, times[-1:], cell_width)
+    furthest = max(centers)
+    assert target[0] < furthest <= target[0] + 0.03 * 480 + 6, (furthest, target)
+    assert abs(centers[-1] - target[0]) <= 6, (centers[-1], target)
+    assert centers.index(furthest) < len(centers) - 3, "vuelve antes de irse"
+
+
+def _frame_of(overlay, time):
+    canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
+    overlay.draw(canvas, time)
+    return canvas
+
+
+def _ink_colors(image):
+    pixels = np.asarray(image).reshape(-1, 4)
+    return {tuple(pixel) for pixel in pixels[pixels[:, 3] > 0]}
+
+
+def test_a_prop_sequence_can_turn_one_drawing_into_the_next_cell_by_cell():
+    """M26: con morph_seconds, el informe se vuelve el informe con tildes celda por celda en vez de cambiar de golpe.
+    Antes y después de la transformación es exactamente lo de siempre; en el medio hay celdas de los dos dibujos, sin
+    mezclar colores, y la imagen sigue hecha de celdas enteras. Sin morph_seconds, cambia de golpe como antes."""
+    from pixel_morph import MORPH_SECONDS
+    from prop_overlays import PixelPropSequence
+    changes = [(1.0, "report"), (2.0, "report_checked")]
+    morphing = PixelPropSequence(changes, 3.5, (540, 900), pixel_size=6, morph_seconds=MORPH_SECONDS)
+    instant = PixelPropSequence(changes, 3.5, (540, 900), pixel_size=6)
+    report_only = PixelPropSequence(changes[:1], 3.5, (540, 900), pixel_size=6)
+    middle_time, after_time = 2.0 + MORPH_SECONDS / 2, 2.0 + MORPH_SECONDS + 0.05
+    assert _frame_of(morphing, 1.98).tobytes() == _frame_of(instant, 1.98).tobytes()
+    assert _frame_of(morphing, after_time).tobytes() == _frame_of(instant, after_time).tobytes()
+    middle = _frame_of(morphing, middle_time)
+    report, checked = _frame_of(report_only, middle_time), _frame_of(instant, middle_time)
+    assert _ink_colors(middle) <= _ink_colors(report) | _ink_colors(checked), "no se mezclan colores"
+    pixels = np.asarray(middle)
+    from_report = np.all(pixels == np.asarray(report), axis=2) & (pixels[..., 3] > 0)
+    from_checked = np.all(pixels == np.asarray(checked), axis=2) & (pixels[..., 3] > 0)
+    differs = ~np.all(np.asarray(report) == np.asarray(checked), axis=2)
+    assert (from_report & differs).any() and (from_checked & differs).any(), "en el medio hay celdas de los dos"
+    left, top, right, bottom = _ink_box(middle)
+    grid = middle.crop((left - left % 6, top - top % 6, right + (-right) % 6, bottom + (-bottom) % 6))
+    cells = grid.resize((grid.width // 6, grid.height // 6), Image.Resampling.NEAREST)
+    assert cells.resize(grid.size, Image.Resampling.NEAREST).tobytes() == grid.tobytes(), "celdas enteras de 6"
+    assert _raises(ValueError, PixelPropSequence, changes, 3.5, (540, 900), 6, "center", -1.0)
+
+
+def test_a_stage_actor_turns_into_the_robot_on_its_pixel_grid_and_lays_out_its_ink():
+    """Un actor de la escena pixel que cambia de dibujo en su recorrido (la carpeta que se vuelve el robotito): antes y
+    después es igual que cada uno solo; mientras se transforma, la caja del layout es su tinta y su etiqueta nombra
+    los dos dibujos. Los cambios en desorden o con un objeto que no existe fallan."""
+    from layout_record import placed_ink_box
+    from pixel_morph import MORPH_SECONDS
+    from pixel_stage import ROBOT, PixelStageScene, StageActor
+    common = dict(path=((0.0, (540, 900)),), appear=0.0, pixel_size=8, bob=False, height=360)
+    actor = StageActor("folder", changes=((1.0, ROBOT),), **common)
+    scene = PixelStageScene(0.0, 3.0, [actor])
+    folder_alone = PixelStageScene(0.0, 3.0, [StageActor("folder", **common)])
+    robot_alone = PixelStageScene(0.0, 3.0, [StageActor(ROBOT, **common)])
+
+    def same(first, second):
+        return first[1:] == second[1:] and first[0].tobytes() == second[0].tobytes()
+    assert same(scene._sprite(actor, 0.9), folder_alone._sprite(folder_alone.actors[0], 0.9))
+    late = 1.0 + MORPH_SECONDS + 0.4
+    assert same(scene._sprite(actor, late), robot_alone._sprite(robot_alone.actors[0], late))
+    middle_time = 1.0 + MORPH_SECONDS / 2
+    image, left, top = scene._sprite(actor, middle_time)
+    assert left % 8 == 0 and top % 8 == 0 and image.width % 8 == 0 and image.height % 8 == 0, (left, top, image.size)
+    assert not same((image, left, top), folder_alone._sprite(folder_alone.actors[0], middle_time))
+    parts = scene.layout_parts(middle_time)
+    assert parts[0].box == placed_ink_box(image, left, top), parts
+    assert "«folder»" in parts[0].label and "robotito" in parts[0].label, parts[0].label
+    for broken in (lambda: StageActor("folder", changes=((2.0, ROBOT), (1.0, "report")), **common),
+                   lambda: StageActor("folder", changes=((1.0, "no_existe"),), **common)):
+        try:
+            broken()
+            raise AssertionError("tenía que fallar")
+        except ValueError as error:
+            assert "StageActor" in str(error) or "pixel_props" in str(error), error
+
+
+def test_a_morphing_stage_actor_under_instagram_is_warned_before_drawing():
+    import render
+    from pixel_stage import PixelStageScene, StageActor
+    actor = StageActor("report", ((0.0, (930, 1300)),), appear=0.0, bob=False, changes=((0.4, "report_checked"),))
+    warned = safe_layout.warn_about_scenes([PixelStageScene(0.0, 1.0, [actor])], FRAMES_PER_SECOND, render._scene_at,
+                                           report=lambda message: None)
+    assert warned and "«report_checked»" in warned[0] and "íconos" in warned[0], warned
 
 
 def _pixels_near(image, color):
@@ -995,21 +1193,26 @@ QUIET_GAIN_DB = -30
 
 
 def test_the_engine_loudness_filter_leaves_the_audio_where_the_verifier_wants_it():
-    """M8: el volumen es un contrato con el verificador. El filtro con el que el motor normaliza el reel (y el A/B del
-    corte) sale del objetivo de verification/reel_contracts.py: un audio muy bajo queda en el volumen que acepta el
-    chequeo «Volumen»."""
+    """M8 y M25: el volumen es un contrato con el verificador. El motor (y la unión de piezas y el A/B del corte) mide
+    primero y aplica después una ganancia fija con verification/loudness_normalization.py, hacia el objetivo de
+    reel_contracts.py: un audio muy bajo que sube y baja (sílabas de un tono) queda a ±0,5 de -14 LUFS, con una
+    ganancia lineal."""
     from checks import OK, check_loudness, measure_loudness
-    from constants import LOUDNESS_FILTER
+    from loudness_normalization import MODE_LINEAR, normalization_for_input
+    from reel_contracts import TARGET_LOUDNESS_LUFS
+    syllables = f"volume='{10 ** (QUIET_GAIN_DB / 20):.4f}*gt(sin(2*PI*3*t),0.2)':eval=frame"
     with tempfile.TemporaryDirectory() as folder:
         quiet = os.path.join(folder, "bajo.wav")
-        normalized = os.path.join(folder, "normalizado.wav")
+        normalized = os.path.join(folder, "normalizado.m4a")
         subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=frequency=300:duration={LOUDNESS_PROBE_SECONDS}",
-                        "-af", f"volume={QUIET_GAIN_DB}dB", quiet], check=True)
-        subprocess.run([FFMPEG, "-v", "error", "-y", "-i", quiet, "-af", LOUDNESS_FILTER, "-ar", "48000", normalized],
-                       check=True)
+                        "-af", syllables, quiet], check=True)
+        plan = normalization_for_input(["-i", quiet], "el audio bajo de prueba", FFMPEG)
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-i", quiet, "-af", plan.audio_filter, "-ar", "48000", "-c:a", "aac",
+                        normalized], check=True)
         before, after = measure_loudness(quiet), measure_loudness(normalized)
     assert check_loudness(before).status != OK, f"el audio de prueba ya estaba en volumen ({before:.1f} LUFS)"
-    assert check_loudness(after).status == OK, f"quedó en {after:.1f} LUFS"
+    assert plan.mode == MODE_LINEAR, plan
+    assert abs(after - TARGET_LOUDNESS_LUFS) <= 0.5, f"quedó en {after:.1f} LUFS"
 
 
 def test_drawing_in_several_processes_gives_the_same_reel_and_layout_as_in_one():
@@ -1043,6 +1246,10 @@ def test_drawing_in_several_processes_gives_the_same_reel_and_layout_as_in_one()
             reader.close()
             with open(os.path.splitext(plan.output_path)[0] + ".layout.json", encoding="utf-8") as layout_file:
                 outputs[workers] = (frames, json.load(layout_file))
+        from checks import measure_loudness
+        from reel_contracts import TARGET_LOUDNESS_LUFS
+        reel_loudness = measure_loudness(os.path.join(folder, "reel_1.mp4"))
+    assert abs(reel_loudness - TARGET_LOUDNESS_LUFS) <= 0.5, f"el reel quedó en {reel_loudness:.1f} LUFS (M25)"
     (one_frames, one_layout), (many_frames, many_layout) = outputs["1"], outputs["3"]
     assert all(np.array_equal(first, second) for first, second in zip(one_frames, many_frames)), "los cuadros cambian"
     assert one_layout == many_layout, "el layout cambia según cuántos procesos dibujan"
@@ -2534,12 +2741,12 @@ def _stage_scene():
 
 def test_the_pixel_stage_moves_each_actor_along_its_path_in_whole_pixels():
     """Escena pixel a pantalla completa (regla de Guido del 27/11/2026: una animación que explique cada frase, también
-    sin la cara): cada actor aparece en su momento, sigue su recorrido (quieto hasta 1 s, después hasta (780, 700)) y se
-    va; siempre en píxeles enteros de su dibujo, así no se deforma."""
+    sin la cara): cada actor aparece en su momento, sigue su recorrido (quieto hasta 1 s, después hasta (780, 700), con
+    un resorte que llega antes de los 2 s) y se va; siempre en píxeles enteros de su dibujo, así no se deforma."""
     from pixel_stage import POP_SECONDS
     scene, report, robot = _stage_scene()
     assert scene._sprite(report, 0.1) is None, "antes de aparecer no se ve"
-    still, moving, arrived = scene._sprite(report, 0.9), scene._sprite(report, 1.5), scene._sprite(report, 2.2)
+    still, moving, arrived = scene._sprite(report, 0.9), scene._sprite(report, 1.25), scene._sprite(report, 2.2)
     for image, left, top in (still, moving, arrived):
         assert left % STAGE_PIXEL == 0 and top % STAGE_PIXEL == 0, (left, top)
         assert image.width % STAGE_PIXEL == 0 and image.height % STAGE_PIXEL == 0, image.size

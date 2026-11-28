@@ -74,7 +74,8 @@ def main(arguments=None):
         return fail(reporter, json_mode, document, "cancelado", "cancelado: no quedó nada a medias", code, PROGRAM)
 
     document.update({"reel": result.video, "lista": result.cuts, "layout": result.layout, "transcripcion": result.words,
-                     "duracion": round(result.duration, 3), "tramos": result.segments, "avisos": result.warnings})
+                     "duracion": round(result.duration, 3), "tramos": result.segments, "avisos": result.warnings,
+                     "volumen": result.loudness})
     if json_mode:
         print(json.dumps(document, ensure_ascii=False))
         return EXIT_OK
@@ -82,7 +83,7 @@ def main(arguments=None):
     for warning in result.warnings:
         reporter.line(f"{SUMMARY_SYMBOLS['aviso']} {warning}", "aviso")
     message = (f"Reel unido: {len(options.piezas)} piezas, {decimal(result.duration, 1)} s, {result.segments} tramos del "
-               "crudo. Verificalo antes de mostrarlo")
+               f"crudo; volumen {result.loudness}. Verificalo antes de mostrarlo")
     style = "aviso" if result.warnings else "ok"
     if agent:   # bajo un agente, una línea: el recuadro es decoración que se paga en tokens
         reporter.line(f"{SUMMARY_SYMBOLS[style]} {message}")

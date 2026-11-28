@@ -1,6 +1,7 @@
 """Chequeos de un reel terminado: formato, peso, volumen, que ningún corte se coma una palabra, el ruido de la
 habitación del crudo, que la última palabra suene completa, dónde quedan los textos (con el layout del motor: bordes,
-encimados, zonas de Instagram, la cara) y una hoja de cuadros para revisar a ojo (un cuadro por cada cambio de texto)."""
+encimados, zonas de Instagram, la cara), una hoja de cuadros para revisar a ojo (un cuadro por cada cambio de texto) y,
+para la revisión como director, la hoja a tamaño celu y las tiras de movimiento (review_sheets.py)."""
 import json
 import os
 import re
@@ -14,6 +15,7 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, M
                             WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX, companion_path,
                             find_cuts_manifest)
 from results import ERROR, INFO, OK, WARNING, CheckResult  # noqa: F401  (los usan el hook y las pruebas)
+from review_sheets import make_review_sheets
 from thresholds import (CUT_PROBE_SECONDS, CUT_SIBILANT_PROBE_SECONDS, ENDING_PROBE_SECONDS, FFMPEG, FFPROBE,
                         LOUDNESS_TOLERANCE_LU, MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS,
                         MIN_LEAD_BEFORE_WORD_SECONDS, MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, SIBILANT_EXCESS_DB,
@@ -347,25 +349,53 @@ def cuts_manifest_for(reel_path):
     return find_cuts_manifest(reel_path) or companion_path(reel_path, CUTS_MANIFEST_SUFFIX)
 
 
+def _readable_layout(layout_path):
+    """El layout del reel si se puede leer (si no, None: el chequeo «Layout» ya avisa qué tiene mal)."""
+    if not os.path.exists(layout_path):
+        return None
+    try:
+        return load_layout(layout_path)
+    except ValueError:
+        return None
+
+
+def _sheet_timing(info, layout):
+    """(cuadros por segundo, cantidad de cuadros, tamaño) del reel: los del layout si está, si no los del video."""
+    if layout is not None:
+        return layout.fps, layout.frame_count, layout.size
+    fps = info["fps"] or DEFAULT_SHEET_FPS
+    return fps, max(1, int(info["duration"] * fps)), (info["width"], info["height"])
+
+
 def _contact_sheet(reel_path, info, layout_path, words):
     """La hoja de cuadros con el layout si se puede leer (si no, con la transcripción o cuadros parejos)."""
-    layout = None
-    if os.path.exists(layout_path):
-        try:
-            layout = load_layout(layout_path)
-        except ValueError:
-            layout = None       # el chequeo «Layout» ya avisa qué tiene mal
+    layout = _readable_layout(layout_path)
+    fps, frame_count, size = _sheet_timing(info, layout)
     if layout is not None:
-        return make_contact_sheet(reel_path, layout.fps, layout.frame_count, layout.size, layout=layout)
-    fps = info["fps"] or DEFAULT_SHEET_FPS
-    return make_contact_sheet(reel_path, fps, max(1, int(info["duration"] * fps)), (info["width"], info["height"]), words=words)
+        return make_contact_sheet(reel_path, fps, frame_count, size, layout=layout)
+    return make_contact_sheet(reel_path, fps, frame_count, size, words=words)
 
 
-def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None):
+def check_director_sheets(reel_path, info, layout_path, cuts_path, sheet_frames):
+    """La hoja a tamaño celu (los cuadros de la hoja de cuadros, a 360 px) y las tiras de movimiento, para la revisión
+    como director (CLAUDE.md): un resultado con dónde quedaron y qué mirar."""
+    layout = _readable_layout(layout_path)
+    fps, frame_count, size = _sheet_timing(info, layout)
+    sheets = make_review_sheets(reel_path, fps, frame_count, size, sheet_frames, layout, cuts_path)
+    motion = (f"{sheets.strips} tiras de movimiento (cada entrada, movimiento rápido, escena y corte, cuadro por cuadro): "
+              f"{', '.join(sheets.motion_pages)}") if sheets.strips else "sin tiras de movimiento (no hay layout ni cortes)"
+    return CheckResult("Director", INFO, f"para revisar como director (CLAUDE.md, «Revisión como director»): hoja a "
+                                         f"tamaño celu, {', '.join(sheets.phone_pages)}; {motion}. Mirá también letras "
+                                         f"de títulos comidas por la máscara y objetos que tapan la cara")
+
+
+def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None, director_sheets=True):
     """Corre todos los chequeos. on_step(nombre) se llama antes de cada uno (para mostrar el avance).
 
     La lista de cortes es la de cuts_path o, si no se pasa, la que está al lado del reel (cuts_manifest_for); si no
-    existe, el chequeo de cortes da error. Los textos y las zonas se controlan con <reel>.layout.json si está.
+    existe, el chequeo de cortes da error. Los textos y las zonas se controlan con <reel>.layout.json si está. Con
+    director_sheets (lo de siempre al verificar a mano) arma además la hoja a tamaño celu y las tiras de movimiento; el
+    hook de subida no las pide (no cambian si se sube o no, y tardan unos segundos).
     Devuelve (resultados, ruta de la primera página de la hoja de cuadros)."""
     transcription_path = transcription_path or default_companion(reel_path, WORDS_SUFFIX)
     cuts_path = cuts_path or cuts_manifest_for(reel_path)
@@ -392,4 +422,7 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     results.append(CheckResult("Cuadros", OK, f"{len(sheet.frames)} cuadros (uno por cada cambio de texto) para revisar a "
                                               f"ojo, con las zonas de Instagram en rojo y la de precaución de arriba en "
                                               f"amarillo{eyes}: {pages}"))
+    if director_sheets:
+        notify("Hoja a tamaño celu y tiras de movimiento")
+        results.append(check_director_sheets(reel_path, info, layout_path, cuts_path, sheet.frames))
     return results, sheet.pages[0]

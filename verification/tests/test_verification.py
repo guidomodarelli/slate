@@ -27,7 +27,7 @@ from instagram_zones import (BOTTOM_CAPTION_TOP_PX, CAUTION_ACCENT_MIN_HEIGHT_PX
                              TOP_BAR_HEIGHT_PX, TOP_CAUTION_BOTTOM_PX, ZONES, cautions, intrusions, safe_area)
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: E402
-                            LEGACY_LAYOUT_SCHEMAS, MANIFEST_UNVERIFIABLE_KEY, WORDS_SUFFIX)
+                            LEGACY_LAYOUT_SCHEMAS, MANIFEST_UNVERIFIABLE_KEY, TARGET_LOUDNESS_LUFS, WORDS_SUFFIX)
 from terminal_report import Reporter  # noqa: E402
 from thresholds import ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUT_SIBILANT_PROBE_SECONDS, FFMPEG, REVIEW_FOLDER  # noqa: E402
 
@@ -287,6 +287,123 @@ def test_ending_must_leave_the_last_word_complete():
     assert len(find_ending_problems(cut_short, duration, [Word("seguime", 2.4, 2.95)])) == 2
     with_air = _audio(duration, [(0.5, 1.0, "voice"), (2.0, 2.5, "voice")])
     assert find_ending_problems(with_air, duration, [Word("seguime", 2.0, 2.5)]) == []
+
+
+SPEECH_SAMPLE_RATE = 48000
+SPEECH_SECONDS = 10
+SPEECH_SYLLABLES_PER_SECOND = 3.1
+SPEECH_NOISE_LEVEL = 0.02
+SPEECH_CLICK_LEVEL = 0.9          # golpes cortos muy por encima del volumen medio, como las «p» de la voz de Guido
+LOUDNESS_TEST_TOLERANCE_LU = 0.5
+
+
+def _write_mono_wav(path, samples, sample_rate=SPEECH_SAMPLE_RATE):
+    import wave
+    with wave.open(path, "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(sample_rate)
+        wav_file.writeframes((np.clip(samples, -1, 1) * 32767).astype(np.int16).tobytes())
+    return path
+
+
+def _speech_like(seconds=SPEECH_SECONDS, louder_after=None, step_db=0.0, seed=1):
+    """Un audio que se comporta como la voz para el volumen: sílabas de ruido que van y vienen (rango de volumen > 0),
+    con golpes cortos muy por encima del promedio (picos de 30 dB sobre el volumen, como en #4). Desde louder_after
+    segundos suena step_db más fuerte."""
+    rng = np.random.default_rng(seed)
+    times = np.arange(int(seconds * SPEECH_SAMPLE_RATE)) / SPEECH_SAMPLE_RATE
+    syllables = (np.sin(2 * np.pi * SPEECH_SYLLABLES_PER_SECOND * times) > 0.2).astype(float)
+    swell = 0.3 + 0.7 * np.sin(2 * np.pi * 0.23 * times) ** 2
+    samples = rng.standard_normal(len(times)) * SPEECH_NOISE_LEVEL * syllables * swell
+    for second in range(1, int(seconds)):
+        start = second * SPEECH_SAMPLE_RATE
+        samples[start:start + 48] += SPEECH_CLICK_LEVEL * np.hanning(48)
+    if louder_after is not None:
+        samples[times >= louder_after] *= 10 ** (step_db / 20)
+    return samples
+
+
+def _decoded_mono(path):
+    result = subprocess.run([FFMPEG, "-v", "error", "-i", path, "-ac", "1", "-ar", str(SPEECH_SAMPLE_RATE), "-f", "f32le",
+                             "-"], capture_output=True, check=True)
+    return np.frombuffer(result.stdout, np.float32)
+
+
+def _normalize_with(path, audio_filter, output):
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", path, "-af", audio_filter, "-ar", str(SPEECH_SAMPLE_RATE),
+                    "-c:a", "aac", "-b:a", "192k", output], check=True)
+    return output
+
+
+def test_two_passes_leave_a_voice_with_high_peaks_at_minus_14_lufs():
+    """M25: medir primero y aplicar después una ganancia fija deja en -14 LUFS (±0,5) un audio con picos muy por
+    encima de su volumen, como la voz de #4. La pasada única de antes lo dejaba en -18 LUFS."""
+    from checks import measure_loudness
+    from loudness_normalization import MODE_LIMITED, normalization_for_input
+    from reel_contracts import LOUDNORM_FILTER
+    with tempfile.TemporaryDirectory() as folder:
+        source = _write_mono_wav(os.path.join(folder, "voz.wav"), _speech_like())
+        plan = normalization_for_input(["-i", source], "la voz de prueba")
+        two_passes = measure_loudness(_normalize_with(source, plan.audio_filter, os.path.join(folder, "dos.m4a")))
+        one_pass = measure_loudness(_normalize_with(source, LOUDNORM_FILTER, os.path.join(folder, "una.m4a")))
+    assert plan.mode == MODE_LIMITED and plan.limited_db > 10, plan
+    assert abs(two_passes - TARGET_LOUDNESS_LUFS) <= LOUDNESS_TEST_TOLERANCE_LU, two_passes
+    assert abs(one_pass - TARGET_LOUDNESS_LUFS) > LOUDNESS_TEST_TOLERANCE_LU, ("la pasada única ya llegaba", one_pass)
+
+
+def test_two_passes_keep_the_difference_between_a_quiet_part_and_a_loud_one():
+    """Sin bombeo: con una ganancia fija, lo que suena 10 dB más fuerte sigue sonando 10 dB más fuerte (la pasada única
+    sube lo bajo y baja lo alto mientras suena). Con sílabas de un tono (picos que entran sin limitar), la segunda
+    pasada es lineal."""
+    from loudness_normalization import MODE_LINEAR, normalization_for_input
+    step_db, change = 10.0, SPEECH_SECONDS / 2
+    times = np.arange(SPEECH_SECONDS * SPEECH_SAMPLE_RATE) / SPEECH_SAMPLE_RATE
+    syllables = (np.sin(2 * np.pi * SPEECH_SYLLABLES_PER_SECOND * times) > 0.2).astype(float)
+    voice = 0.01 * np.sin(2 * np.pi * 300 * times) * syllables
+    voice[times >= change] *= 10 ** (step_db / 20)
+    with tempfile.TemporaryDirectory() as folder:
+        source = _write_mono_wav(os.path.join(folder, "voz.wav"), voice)
+        plan = normalization_for_input(["-i", source], "la voz de prueba")
+        output = _decoded_mono(_normalize_with(source, plan.audio_filter, os.path.join(folder, "dos.m4a")))
+    middle = int(change * SPEECH_SAMPLE_RATE)
+    margin = SPEECH_SAMPLE_RATE // 2
+
+    def loud_over_quiet(samples):
+        quiet, loud = samples[margin:middle - margin], samples[middle + margin:len(voice) - margin]
+        return 20 * np.log10(np.sqrt(np.mean(loud ** 2)) / np.sqrt(np.mean(quiet ** 2)))
+    before, after = loud_over_quiet(voice), loud_over_quiet(output)
+    assert plan.mode == MODE_LINEAR, plan
+    assert abs(after - before) <= 0.2, f"la diferencia pasó de {before:.2f} a {after:.2f} dB (bombeo)"
+
+
+def test_the_peak_limiter_does_not_move_the_voice_against_the_video():
+    """El limitador mira 5 ms adelante; latency=true lo compensa: cada golpe queda en su lugar (a menos de 1 ms) y el
+    audio dura lo mismo, así la voz no se corre respecto del video."""
+    from loudness_normalization import normalization_for_input
+    with tempfile.TemporaryDirectory() as folder:
+        source = _write_mono_wav(os.path.join(folder, "voz.wav"), _speech_like())
+        plan = normalization_for_input(["-i", source], "la voz de prueba")
+        output = os.path.join(folder, "dos.wav")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-i", source, "-af", plan.audio_filter, "-ar",
+                        str(SPEECH_SAMPLE_RATE), "-c:a", "pcm_f32le", output], check=True)
+        samples = _decoded_mono(output)
+    assert abs(len(samples) - SPEECH_SECONDS * SPEECH_SAMPLE_RATE) <= 1, len(samples)
+    window = SPEECH_SAMPLE_RATE // 20
+    for second in (1, 5, 9):
+        start = second * SPEECH_SAMPLE_RATE - window
+        peak = (start + int(np.argmax(np.abs(samples[start:start + 2 * window])))) / SPEECH_SAMPLE_RATE
+        assert abs(peak - (second + 24 / SPEECH_SAMPLE_RATE)) < 0.001, (second, peak)
+
+
+def test_loudness_of_silence_falls_back_to_one_pass_and_says_so():
+    from loudness_normalization import MODE_ONE_PASS, normalization_for_input
+    from reel_contracts import LOUDNORM_FILTER
+    with tempfile.TemporaryDirectory() as folder:
+        source = _write_mono_wav(os.path.join(folder, "silencio.wav"), np.zeros(2 * SPEECH_SAMPLE_RATE))
+        plan = normalization_for_input(["-i", source], "el silencio")
+    assert plan.mode == MODE_ONE_PASS and plan.audio_filter == LOUDNORM_FILTER, plan
+    assert "silencio" in plan.describe(), plan.describe()
 
 
 def _synthetic_video(folder, name, voiced_spans=(), size=(1080, 1920), with_audio=True, duration=2.0):
@@ -915,6 +1032,62 @@ def test_the_contact_sheet_marks_the_face_and_the_eye_point_the_engine_used():
     for pixel in (marked, box_edge):   # magenta (con el JPEG, una raya de un píxel pierde un poco de color)
         assert pixel[0] > pixel[1] + 60 and pixel[2] > pixel[1] + 50, (pixel, "magenta")
     assert abs(plain[0] - plain[1]) < 15, (plain, "fuera de la marca queda el gris del video")
+
+
+def _fast_prop_layout(folder):
+    """Un reel de 2 s (50 cuadros) con un bloque de texto que entra en el cuadro 5 y un objeto pixel que cruza rápido
+    (40 px por cuadro) del cuadro 20 al 30, solo en el cuadro."""
+    words = [_element("text-0001-01", "text", "hola", [(range(5, 50), (200, 1200, 500, 1300))]),
+             _element("text-0001-02", "text", "vos", [(range(5, 50), (540, 1200, 800, 1300))])]
+    prop = _element("prop", "graphic", "objeto pixel «report»",
+                    {frame: (200 + 40 * (frame - 20), 600, 330 + 40 * (frame - 20), 780) for frame in range(20, 31)})
+    return _write_layout(folder, words + [prop], frame_count=50)
+
+
+def test_the_director_sheets_show_the_reel_at_phone_size_and_strips_around_each_fast_moment():
+    """V10: además de la hoja de cuadros, el verificador arma una hoja a tamaño celu (los mismos cuadros, a 360 px de
+    ancho y sin marcas) y tiras de 10 cuadros seguidos en cada momento de movimiento rápido: el bloque de texto que
+    entra, el objeto que cruza (recortado alrededor de él, con el cuadro más rápido en amarillo) y el corte del crudo."""
+    from review_sheets import choose_strips, cut_moments, layout_moments, make_review_sheets
+    from thresholds import (MOTION_STRIP_FRAMES, MOTION_STRIP_TILE, PHONE_SHEET_COLUMNS, PHONE_SHEET_SUFFIX,
+                            PHONE_SHEET_TILE)
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _fast_prop_layout(folder)
+        cuts = os.path.join(folder, "reel" + CUTS_MANIFEST_SUFFIX)
+        _write_json(cuts, {"fuente": "crudo.mp4", "transcripcion_fuente": "crudo.words.json",
+                           "segmentos": [[10.0, 11.6], [20.0, 20.4]]})            # un corte a los 1,6 s (cuadro 40)
+        layout = load_layout(os.path.join(folder, "reel.layout.json"))
+        frames = choose_frames(LAYOUT_FPS, 50, layout=layout)
+        moments = layout_moments(layout) + cut_moments(cuts, LAYOUT_FPS)
+        sheets = make_review_sheets(reel, LAYOUT_FPS, 50, (1080, 1920), frames, layout, cuts)
+        phone = Image.open(sheets.phone_pages[0]).convert("RGB")
+        motion = Image.open(sheets.motion_pages[0]).convert("RGB")
+        in_review_folder = all(os.path.dirname(path) == os.path.join(folder, REVIEW_FOLDER)
+                               for path in sheets.phone_pages + sheets.motion_pages)
+    reasons = {(moment.frame, moment.reason.split(" ")[0]) for moment in moments}
+    assert {(5, "entra"), (20, "entra"), (40, "corte")} <= reasons, reasons
+    assert any(reason.startswith("se mueve") for _, reason in ((m.frame, m.reason) for m in moments)), moments
+    assert sheets.phone_pages[0].endswith("reel" + PHONE_SHEET_SUFFIX) and in_review_folder
+    assert phone.size == (min(len(frames), PHONE_SHEET_COLUMNS) * PHONE_SHEET_TILE[0], PHONE_SHEET_TILE[1]), phone.size
+    assert sheets.strips == 3, sheets   # el texto (cuadro 5), el objeto (20 a 30) y el corte (40)
+    cropped = [strip.region is not None for strip in choose_strips(moments, 50, (1080, 1920))]
+    assert cropped == [False, True, False], ("solo la tira del objeto va recortada", cropped)
+    row_height = motion.height // 3
+    assert motion.width == MOTION_STRIP_FRAMES * MOTION_STRIP_TILE[0] and row_height > MOTION_STRIP_TILE[1], motion.size
+    border = motion.getpixel((3 * MOTION_STRIP_TILE[0] + 1, row_height + row_height // 2))   # el cuadro 20, borde izquierdo
+    assert border[0] > 200 and border[1] > 170 and border[2] < 90, ("el cuadro del momento va con borde amarillo", border)
+
+
+def test_the_verifier_lists_the_director_sheets_and_the_upload_hook_skips_them():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _fast_prop_layout(folder)
+        results, _ = verify_reel(reel)
+        director = {result.name: result for result in results}["Director"]
+        quick, _ = verify_reel(reel, director_sheets=False)
+    assert director.status == INFO and "_phone.jpg" in director.detail and "_motion.jpg" in director.detail, director
+    assert "Director" not in {result.name for result in quick}
 
 
 def test_a_layout_with_a_broken_eye_point_is_an_error_that_says_what_is_wrong():

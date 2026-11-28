@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw
 from constants import CANVAS_SIZE
 from graphics import vignette_mask
 from layout_record import placed_ink_box
-from motion import clamp01, ease_out_back, paste_rgba
+from motion import clamp01, paste_rgba, spring_pop
 from pixel_assets import PIXEL_INK, PIXEL_YELLOW, pixel_layer, upscale_layer
 from pixel_props import make_prop
 from pixel_robot import DEFAULT_LOOK, PIXEL_LOOKS, pixel_size_for, render_pixel_robot
@@ -92,8 +92,8 @@ class SystemScene(Scene):
         canvas.alpha_composite(upscale_layer(layer, self.pixel_size, CANVAS_SIZE))
 
     def _robot_sprite(self, time):
-        """(imagen, izquierda, arriba) del robotito en ese momento (aparece con rebote y flota), o None antes."""
-        appear = ease_out_back(clamp01((time - self.start) / ROBOT_POP_SECONDS))
+        """(imagen, izquierda, arriba) del robotito en ese momento (aparece con un resorte y flota), o None antes."""
+        appear = spring_pop(time - self.start, ROBOT_POP_SECONDS)
         canvas_height = PIXEL_LOOKS[DEFAULT_LOOK].canvas[1]
         height = round(self.robot_height * appear / canvas_height) * canvas_height
         if height <= 0:
@@ -107,7 +107,7 @@ class SystemScene(Scene):
     def _node_sprite(self, node, time):
         """(imagen, izquierda, arriba) de un objeto en ese momento (aparece cuando le llega el cable), o None antes."""
         arrived = node.time + CABLE_SECONDS * NODE_ARRIVAL_SHARE
-        appear = ease_out_back(clamp01((time - arrived) / NODE_POP_SECONDS))
+        appear = spring_pop(time - arrived, NODE_POP_SECONDS)
         size = round(self.pixel_size * appear)
         if size <= 0:
             return None

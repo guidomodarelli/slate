@@ -15,11 +15,12 @@ from PIL import Image
 
 import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato de la lista de cortes)
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, FRAMES_PER_SECOND,
-                       GRAIN_STRENGTH, LOUDNESS_FILTER, TRACKING_SIZE, VIDEO_CRF)
+                       GRAIN_STRENGTH, TRACKING_SIZE, VIDEO_CRF)
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from effects import defocus
 from layout_record import KIND_FACE, KIND_GRAPHIC, LayoutRecorder, element_identity
 from legibility import keep_readable
+from loudness_normalization import normalization_for_input
 from reel_contracts import CUTS_MANIFEST_SUFFIX, companion_path, find_cuts_manifest, rebase_cuts_manifest
 from safe_layout import warn_about_scenes
 from scenes import FrameContext
@@ -28,7 +29,8 @@ from sound import build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
 from tracking import doubtful_stretches, load_eye_track, track_eye_band_with_similarity
 from transcript import CutList, TranscriptError
-from video_io import TRAILING_REPEAT_LIMIT, FrameReader, FrameWriter, VideoReadError, probe_duration, read_frame_at
+from video_io import (FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, FrameWriter, VideoReadError, probe_duration,
+                      read_frame_at)
 
 PROGRESS_EVERY_FRAMES = 50
 # Cada cuadro se dibuja aparte del anterior, así que el render reparte los cuadros entre varios procesos.
@@ -407,12 +409,14 @@ def render(plan):
     print("[2/3] Mezclando tu voz con los efectos de sonido…", flush=True)
     audio_path = os.path.splitext(plan.output_path)[0] + ".mezcla.wav"
     build_soundtrack(plan.video_path, plan.sound_events, audio_path)
+    loudness = normalization_for_input(["-i", audio_path], f"la mezcla de «{os.path.basename(plan.output_path)}»", FFMPEG)
+    print(f"  · volumen: {loudness.describe()}", flush=True)
     workers = render_workers()
     plan_bytes = _plan_for_workers(plan, workers)
     in_parallel = f" en {workers} procesos" if plan_bytes else ""
     print(f"[3/3] Dibujando {frame_count} cuadros{in_parallel}…", flush=True)
     writer = FrameWriter(plan.output_path, CANVAS_SIZE, FRAMES_PER_SECOND, audio_path, VIDEO_CRF, GRAIN_STRENGTH,
-                         LOUDNESS_FILTER)
+                         loudness.audio_filter)
     with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
         try:
             if plan_bytes:

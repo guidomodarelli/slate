@@ -14,7 +14,9 @@ video, se juntan lo que acompaña a cada pieza, para que el reel unido se verifi
     usa DOOM (doom.py subir --transcripcion) para no volver a transcribir.
 
 El video se une con el filtro concat de ffmpeg: cada pieza se recorta o se completa para que su sonido dure lo mismo
-que su video (así no se corre la sincronía en la unión) y el reel entero se normaliza al volumen de los reels.
+que su video (así no se corre la sincronía en la unión) y el reel entero se normaliza al volumen de los reels en dos
+pasadas (verification/loudness_normalization.py, M25): primero se mide el sonido unido y después se le aplica una
+ganancia fija, la misma que usa el motor.
 """
 import json
 import os
@@ -26,8 +28,9 @@ from fractions import Fraction
 import cutting_paths  # noqa: F401
 from checks import load_cuts_manifest  # noqa: E402
 from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JOIN_BACKUP_SUFFIX,  # noqa: E402
-                          JOIN_FRAME_TOLERANCE, JOIN_ID_PREFIX, JOIN_LOUDNORM_FILTER, JOIN_TOOL_VERSION, JOIN_VIDEO_CRF, OUTPUT_PIXEL_FORMAT,
+                          JOIN_FRAME_TOLERANCE, JOIN_ID_PREFIX, JOIN_TOOL_VERSION, JOIN_VIDEO_CRF, OUTPUT_PIXEL_FORMAT,
                           SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TIME_DECIMALS, VIDEO_CODEC, VIDEO_PRESET)
+from loudness_normalization import MODE_ONE_PASS, plan_normalization, run_measurement  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_EYES_KEY, LAYOUT_SCHEMAS, LAYOUT_SUFFIX,  # noqa: E402
                             MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
                             MANIFEST_UNVERIFIABLE_KEY, WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY,
@@ -73,6 +76,7 @@ class JoinResult:
     duration: float = 0.0
     segments: int = 0
     warnings: list = field(default_factory=list)
+    loudness: str = ""      # cómo quedó el volumen (loudness_normalization.LoudnessPlan.describe)
 
 
 def _run(command, step):
@@ -114,23 +118,49 @@ def check_compatible(pieces):
                             f"a {float(first.fps):g}: renderizalas con el mismo motor")
 
 
-def join_media(pieces, output_path):
+def _audio_chain(index, piece):
+    """El sonido de una pieza, recortado o completado para que dure lo mismo que su video."""
+    seconds = f"{piece.duration:.6f}"
+    return (f"[{index}:a:0]aresample={JOIN_AUDIO_SAMPLE_RATE},atrim=0:{seconds},asetpts=PTS-STARTPTS,"
+            f"apad=whole_dur={seconds}[a{index}]")
+
+
+def _inputs(pieces):
+    return [argument for piece in pieces for argument in ("-i", piece.path)]
+
+
+def joined_loudness(pieces):
+    """Cómo dejar el sonido unido en -14 LUFS (loudness_normalization.LoudnessPlan): mide solo el sonido de las piezas
+    unidas (sin decodificar el video) con la cadena que pide plan_normalization."""
+    audio_labels = "".join(f"[a{index}]" for index in range(len(pieces)))
+
+    def measure(chain):
+        graph = ";".join([_audio_chain(index, piece) for index, piece in enumerate(pieces)]
+                         + [f"{audio_labels}concat=n={len(pieces)}:v=0:a=1[joined]", f"[joined]{chain}[measured]"])
+        return run_measurement([FFMPEG, "-hide_banner", "-nostats", *_inputs(pieces), "-filter_complex", graph,
+                                "-map", "[measured]", "-f", "null", "-"],
+                               f"el sonido unido de {len(pieces)} piezas")
+    return plan_normalization(measure)
+
+
+def join_media(pieces, output_path, loudness=None):
     """Une video y sonido (filtro concat) en output_path: el sonido de cada pieza dura lo mismo que su video y el reel
-    entero queda en el volumen de los reels (-14 LUFS)."""
-    inputs, chains, pairs = [], [], ""
+    entero queda en el volumen de los reels (-14 LUFS), con loudness (un LoudnessPlan; si no se pasa, se mide acá).
+    Devuelve el LoudnessPlan usado."""
+    loudness = loudness or joined_loudness(pieces)
+    chains, pairs = [], ""
     for index, piece in enumerate(pieces):
-        inputs += ["-i", piece.path]
-        seconds = f"{piece.duration:.6f}"
         chains.append(f"[{index}:v:0]setpts=PTS-STARTPTS,format={OUTPUT_PIXEL_FORMAT}[v{index}]")
-        chains.append(f"[{index}:a:0]aresample={JOIN_AUDIO_SAMPLE_RATE},atrim=0:{seconds},asetpts=PTS-STARTPTS,"
-                      f"apad=whole_dur={seconds}[a{index}]")
+        chains.append(_audio_chain(index, piece))
         pairs += f"[v{index}][a{index}]"
+    inputs = _inputs(pieces)
     graph = ";".join(chains + [f"{pairs}concat=n={len(pieces)}:v=1:a=1[video][joined]",
-                               f"[joined]{JOIN_LOUDNORM_FILTER},aresample={JOIN_AUDIO_SAMPLE_RATE}[audio]"])
+                               f"[joined]{loudness.audio_filter},aresample={JOIN_AUDIO_SAMPLE_RATE}[audio]"])
     _run([FFMPEG, "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[video]", "-map", "[audio]",
           "-c:v", VIDEO_CODEC, "-crf", str(JOIN_VIDEO_CRF), "-preset", VIDEO_PRESET, "-pix_fmt", OUTPUT_PIXEL_FORMAT,
           "-c:a", AUDIO_CODEC, "-b:a", AUDIO_BITRATE, "-ar", str(JOIN_AUDIO_SAMPLE_RATE), "-movflags", "+faststart",
           "-f", "mp4", output_path], "unir el video y el sonido")
+    return loudness
 
 
 # ---------------------------------------------------------------- lista de cortes
@@ -363,7 +393,9 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
     staged_video = reel_path + TEMPORARY_SUFFIX
     staged = {}
     try:
-        join_media(pieces, staged_video)
+        loudness = join_media(pieces, staged_video)
+        if loudness.mode == MODE_ONE_PASS:
+            warnings.append(f"volumen: {loudness.describe()}")
         step("Guardando la lista de cortes, el layout y la transcripción")
         staged["cuts"] = _write_json(targets["cuts"], cuts)
         if layout is not None:
@@ -380,4 +412,4 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
     segments = len(cuts.get(MANIFEST_SEGMENTS_KEY, []))
     return JoinResult(targets["video"], targets["cuts"], targets["layout"] if layout is not None else None,
                       targets["words"] if words is not None else None, sum(piece.duration for piece in pieces), segments,
-                      warnings)
+                      warnings, loudness.describe())

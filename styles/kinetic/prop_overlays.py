@@ -2,18 +2,23 @@
 (PixelProp), uno que cambia de dibujo en cada palabra (PixelPropSequence: el chat que se alarga), engranajes que
 giran (SpinningGears) y un globo de chat con un pedido que se escribe mientras se dice (PromptBubble).
 
-Se comportan como los demás gráficos (overlays.Overlay): van adelante, crecen de a píxeles enteros y la zona segura
-los corre con translate. Los dibujos están en pixel_props.py.
+Se comportan como los demás gráficos (overlays.Overlay): van adelante, crecen de a píxeles enteros con un resorte y
+la zona segura los corre con translate. Los dibujos están en pixel_props.py.
+
+Movimiento (M23): lo que se desliza (move_to) lo hace con un resorte (motion.spring_path), siempre de a píxeles enteros
+del dibujo. Continuidad (M26): la secuencia puede transformar un dibujo en el siguiente celda por celda
+(morph_seconds, pixel_morph.py) en vez de cambiarlo de golpe.
 """
 import math
 
 from PIL import Image, ImageDraw
 
 from constants import FONT_GROTESK, INK
-from motion import clamp01, lerp, paste_rgba
+from motion import paste_rgba, spring_path
 from overlays import Overlay
 from pixel_props import CHAT_BLUE, MARGIN_CELLS, outline_cells, gear_angle_step, make_gear, make_prop
 from pixel_assets import _with_hard_shadow
+from pixel_morph import Drawing, morph_frame, reference_size
 from typography import load_font
 
 PROP_BOB_PX = 8
@@ -36,9 +41,9 @@ def _bob(time, start, pixel_size):
 
 
 class PixelProp(Overlay):
-    """Un objeto pixel (una clave de pixel_props.PROPS) que aparece creciendo de a píxeles enteros con un rebote,
-    flota y se va achicando. Con move_to se desliza de center a move_to mientras está (por ejemplo, la lupa que
-    recorre el contrato)."""
+    """Un objeto pixel (una clave de pixel_props.PROPS) que aparece creciendo de a píxeles enteros con un resorte,
+    flota y se va achicando. Con move_to va de center a move_to mientras está, con un resorte que se asienta al irse
+    (por ejemplo, la lupa que recorre el contrato)."""
 
     def translate(self, delta_x, delta_y):
         """Corre el gráfico entero (para la zona segura)."""
@@ -55,8 +60,7 @@ class PixelProp(Overlay):
     def _position(self, time):
         if self.move_to is None:
             return self.center
-        progress = clamp01((time - self.start) / max(1e-6, self.end - self.start))
-        return lerp(self.center[0], self.move_to[0], progress), lerp(self.center[1], self.move_to[1], progress)
+        return spring_path(time, ((self.start, self.center), (self.end, self.move_to)))
 
     def _draw(self, canvas, time):
         size = round(self.pixel_size * self._presence(time))
@@ -69,15 +73,19 @@ class PixelProp(Overlay):
 
 
 class PixelPropSequence(Overlay):
-    """Un lugar donde el objeto cambia de dibujo en cada momento de changes ([(momento, objeto), …]), con un saltito
-    en cada cambio: el chat que se alarga «cada vez más». anchor dice qué borde queda fijo al cambiar de tamaño
-    («top»: crece hacia abajo; «bottom»: hacia arriba; «center»)."""
+    """Un lugar donde el objeto cambia de dibujo en cada momento de changes ([(momento, objeto), …]): el chat que se
+    alarga «cada vez más», el informe que se llena de tildes. anchor dice qué borde queda fijo al cambiar de tamaño
+    («top»: crece hacia abajo; «bottom»: hacia arriba; «center»).
+
+    morph_seconds: con 0 (lo de siempre) cambia de golpe, con un saltito; con más (pixel_morph.MORPH_SECONDS en los
+    planes nuevos), cada cambio transforma el dibujo anterior en el nuevo celda por celda durante ese tiempo
+    (pixel_morph.py), sin cortar."""
 
     def translate(self, delta_x, delta_y):
         """Corre el gráfico entero (para la zona segura)."""
         self.center = (self.center[0] + delta_x, self.center[1] + delta_y)
 
-    def __init__(self, changes, end, center, pixel_size=6, anchor="center"):
+    def __init__(self, changes, end, center, pixel_size=6, anchor="center", morph_seconds=0.0):
         if not changes:
             raise ValueError("PixelPropSequence: hace falta al menos un objeto en changes")
         if anchor not in ("top", "bottom", "center"):
@@ -86,23 +94,50 @@ class PixelPropSequence(Overlay):
         super().__init__(changes[0][0], end)
         for _, prop in changes:
             make_prop(prop, 1)
+        if morph_seconds < 0:
+            raise ValueError(f"PixelPropSequence: morph_seconds no puede ser negativo ({morph_seconds})")
         self.changes, self.center, self.pixel_size, self.anchor = changes, center, int(pixel_size), anchor
+        self.morph_seconds = float(morph_seconds)
         self.layout_label = "objeto pixel que cambia: " + " → ".join(prop for _, prop in changes)
 
+    def _current_index(self, time):
+        return max((index for index, change in enumerate(self.changes) if change[0] <= time), default=0)
+
     def _current(self, time):
-        return max((change for change in self.changes if change[0] <= time), default=self.changes[0])
+        return self.changes[self._current_index(time)]
+
+    def _place(self, width, height, size):
+        """(izquierda, arriba) de un dibujo de ese tamaño, con el borde de anchor fijo y en la grilla de su píxel."""
+        top = {"top": self.center[1], "bottom": self.center[1] - height, "center": self.center[1] - height / 2}[self.anchor]
+        return _snap(self.center[0] - width / 2, size), _snap(top, size)
+
+    def _morph(self, time):
+        """(dibujo de partida, de llegada, avance) si en ese momento se está transformando, o None."""
+        index = self._current_index(time)
+        changed_at = self.changes[index][0]
+        if self.morph_seconds <= 0 or index == 0 or time - changed_at >= self.morph_seconds:
+            return None
+        return self.changes[index - 1][1], self.changes[index][1], (time - changed_at) / self.morph_seconds
 
     def _draw(self, canvas, time):
+        morph = self._morph(time)
+        if morph is not None:
+            size = round(self.pixel_size * self._presence(time))
+            frame = morph_frame(Drawing(morph[0]), Drawing(morph[1]), morph[2], size, self.anchor)
+            if frame is None:
+                return
+            left, top = self._place(*reference_size(frame), size)
+            paste_rgba(canvas, frame.image, left - frame.reference_offset[0],
+                       top - frame.reference_offset[1] + _bob(time, self.start, size))
+            return
         changed_at, prop = self._current(time)
-        bounce = 1 if changed_at > self.start and time - changed_at < SWAP_BOUNCE_SECONDS else 0
+        bounce = 1 if self.morph_seconds <= 0 and changed_at > self.start and time - changed_at < SWAP_BOUNCE_SECONDS else 0
         size = round(self.pixel_size * self._presence(time)) + bounce
         if size <= 0:
             return
         image = make_prop(prop, size)
-        top = {"top": self.center[1], "bottom": self.center[1] - image.height,
-               "center": self.center[1] - image.height / 2}[self.anchor]
-        paste_rgba(canvas, image, _snap(self.center[0] - image.width / 2, size),
-                   _snap(top, size) + _bob(time, self.start, size))
+        left, top = self._place(image.width, image.height, size)
+        paste_rgba(canvas, image, left, top + _bob(time, self.start, size))
 
 
 class SpinningGears(Overlay):

@@ -133,6 +133,53 @@ def test_joins_video_cuts_layout_and_words():
         assert not [name for name in os.listdir(folder) if name.endswith(".tmp")]
 
 
+QUIET_HOOK_DB, LOUD_BODY_DB = -32, -22     # el cuerpo suena 10 dB más fuerte que el gancho
+# Una voz de prueba: un tono parejo con un golpe corto (como una «p») cada 0,3 s, muy por encima de su volumen. Con
+# picos así, la pasada única de antes quedaba lejos de -14
+VOICE_WITH_PEAKS = "aevalsrc='0.5*sin(2*PI*440*t)+20*lt(mod(t,0.3),0.002)*sin(2*PI*1500*t)':s=48000"
+
+
+def _louder_body(paths):
+    """Rehace las piezas con el gancho bajo y el cuerpo 10 dB más fuerte (los dos muy por debajo de -14 LUFS)."""
+    for name, frames, gain in (("hook", HOOK_FRAMES, QUIET_HOOK_DB), ("body", BODY_FRAMES, LOUD_BODY_DB)):
+        seconds = frames / FPS
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size={SIZE[0]}x{SIZE[1]}:rate={FPS}",
+                        "-f", "lavfi", "-i", VOICE_WITH_PEAKS, "-t", f"{seconds:.3f}",
+                        "-af", f"volume={gain}dB", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
+                        paths[name]], check=True)
+
+
+def _tone_db(samples, window=480):
+    """El nivel del tono, sin los golpes: la mediana del volumen eficaz en ventanas de 10 ms (los golpes y lo que el
+    limitador tarda en soltar caen en pocas ventanas)."""
+    import numpy as np
+    windows = samples[:len(samples) // window * window].reshape(-1, window)
+    return 20 * np.log10(np.median(np.sqrt(np.mean(np.square(windows), axis=1))))
+
+
+def test_the_joined_reel_is_at_minus_14_with_one_fixed_gain():
+    """M25: el sonido unido se mide primero y se le aplica después una sola ganancia (con un limitador de picos antes,
+    porque los golpes no entran): queda en -14 LUFS (±0,5) y el cuerpo sigue sonando 10 dB más fuerte que el gancho (sin
+    el bombeo de la pasada única, que los acerca)."""
+    import numpy as np
+    from checks import measure_loudness
+    from reel_contracts import TARGET_LOUDNESS_LUFS
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        _louder_body(paths)
+        reel = os.path.join(folder, "reel_h1_v1.mp4")
+        result = join_pieces([paths["hook"], paths["body"]], reel)
+        loudness = measure_loudness(reel)
+        decoded = subprocess.run([FFMPEG, "-v", "error", "-i", reel, "-ac", "1", "-ar", "48000", "-f", "f32le", "-"],
+                                 capture_output=True, check=True).stdout
+    samples = np.frombuffer(decoded, np.float32)
+    margin, split = 4800, int(HOOK_FRAMES / FPS * 48000)
+    difference = _tone_db(samples[split + margin:-margin]) - _tone_db(samples[margin:split - margin])
+    assert abs(loudness - TARGET_LOUDNESS_LUFS) <= 0.5, loudness
+    assert abs(difference - (LOUD_BODY_DB - QUIET_HOOK_DB)) <= 0.5, f"la diferencia quedó en {difference:.2f} dB"
+    assert "ganancia fija" in result.loudness and "limitador" in result.loudness, result.loudness
+
+
 def test_does_not_overwrite_a_version_without_force():
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder)

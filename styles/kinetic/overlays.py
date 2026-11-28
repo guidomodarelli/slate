@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from constants import FONT_GROTESK, WHITE
 from layout_record import KIND_GRAPHIC, LetterLook, composite_layer, lettering
-from motion import clamp01, ease_out_back, ease_out_cubic, lerp, multiply_alpha, paste_rgba
+from motion import clamp01, ease_out_cubic, lerp, multiply_alpha, paste_rgba, spring_pop
 from pixel_assets import (PIXEL_INK, PIXEL_WHITE, PIXEL_YELLOW, PIXEL_YELLOW_LIGHT, draw_pixel_stick,
                           make_pixel_hand, make_pixel_star, make_pixel_stopwatch, make_pixel_text, pixel_layer,
                           upscale_layer)
@@ -22,8 +22,9 @@ from text_layers import BEHIND_LAYER, is_accent
 from typography import load_font
 from ui_elements import make_follow_button
 
-POP_SECONDS = 0.25
+POP_SECONDS = 0.25          # lo que tarda en asentarse el resorte con que aparece cada gráfico (M23)
 LEAVE_SECONDS = 0.15
+LEVEL_TITLE_POP_SECONDS = 0.28
 WAVE_PERIOD_SECONDS = 0.5
 WAVE_SWING_DEG = 24
 HOVER_BOB_PX = 10
@@ -104,8 +105,9 @@ class Overlay:
         self._draw(canvas, time)
 
     def _presence(self, time):
-        """Escala de aparición (rebote al entrar) y de salida (se achica al irse)."""
-        appear = ease_out_back(clamp01((time - self.start) / POP_SECONDS))
+        """Escala de aparición (crece con un resorte: se pasa un poco y vuelve, M23) y de salida (se achica al irse).
+        Es una función pura del tiempo, así que da lo mismo en un cuadro suelto que en el render entero."""
+        appear = spring_pop(time - self.start, POP_SECONDS)
         leave = ease_out_cubic(clamp01((self.end - time) / LEAVE_SECONDS))
         return max(0.0, appear * leave)
 
@@ -462,7 +464,7 @@ class LevelUpBurst(Overlay):
         since = time - self.level_time
         if since < 0:
             return
-        pixel = max(0, round(self.title_pixel_size * ease_out_back(clamp01(since / 0.28)) * self._presence(time)))
+        pixel = max(0, round(self.title_pixel_size * spring_pop(since, LEVEL_TITLE_POP_SECONDS) * self._presence(time)))
         if pixel <= 0:
             return
         title = make_pixel_text(LEVEL_TEXT, pixel, LEVEL_TITLE_COLOR)
