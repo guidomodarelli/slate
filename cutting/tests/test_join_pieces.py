@@ -1,0 +1,260 @@
+"""Pruebas de la unión de piezas (cutting/join_pieces.py y cutting/piece_join.py).
+
+Correr con el Python del kit (no necesita pytest):  python cutting/tests/test_join_pieces.py
+
+Arman dos piezas sintéticas reales con ffmpeg (video de prueba y un tono, con su lista de cortes, su layout y su
+transcripción) en una carpeta temporal, las unen con la herramienta de verdad y miran lo que quedó escrito: el video,
+la lista de cortes, el layout y la transcripción del reel. Nada se escribe en «2 Crudos» ni en «3 Editados».
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import traceback
+
+CUTTING_FOLDER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, CUTTING_FOLDER)
+
+import cutting_paths  # noqa: E402,F401
+from checks import load_cuts_manifest, probe_video  # noqa: E402
+from cli_common import use_utf8_output  # noqa: E402
+from layout_checks import load_layout  # noqa: E402
+from piece_join import JoinError, join_pieces, probe_piece, renumber_id  # noqa: E402
+from reel_contracts import (MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,  # noqa: E402
+                            MANIFEST_UNVERIFIABLE_KEY, text_block_of)
+from thresholds import FFMPEG  # noqa: E402
+
+use_utf8_output()
+
+PROGRAM = os.path.join(CUTTING_FOLDER, "join_pieces.py")
+FPS = 25
+SIZE = (216, 384)
+HOOK_FRAMES, BODY_FRAMES = 30, 45          # 1,2 s y 1,8 s
+RAW_SEGMENTS = {"hook": [[0.1, 1.3]], "body": [[2.0, 2.9], [3.3, 4.2]]}
+
+
+def _make_video(path, frames, frequency):
+    seconds = frames / FPS
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size={SIZE[0]}x{SIZE[1]}:rate={FPS}",
+                    "-f", "lavfi", "-i", f"sine=frequency={frequency}:sample_rate=48000", "-t", f"{seconds:.3f}",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path], check=True)
+
+
+def _write(path, data):
+    with open(path, "w", encoding="utf-8") as output_file:
+        json.dump(data, output_file, ensure_ascii=False)
+
+
+def _layout(frames, text_number, with_eyes=True):
+    face = {"id": "face", "kind": "face", "label": "cara", "boxes": [[0, 60, 80, 150, 200], [frames - 1, 62, 80, 152, 200]]}
+    if with_eyes:
+        face["eyes"] = [[0, 105, 120], [frames - 1, 107, 121]]
+    text_id = f"text-{text_number:04d}"
+    return {"schema": "slate.reel_layout/2", "size": list(SIZE), "fps": FPS, "frame_count": frames,
+            "elements": [face,
+                         {"id": f"{text_id}-01", "kind": "text", "label": "HOLA", "boxes": [[2, 20, 300, 120, 340]],
+                          "weight": "heavy", "accent": True, "behind_person": True, "visible": [[2, 0.9]]},
+                         {"id": f"{text_id}-01-front", "kind": "text", "label": "HOLA", "boxes": [[3, 20, 300, 120, 340]],
+                          "weight": "heavy", "unmasked_of": f"{text_id}-01"},
+                         {"id": "pixel-prop-0007", "kind": "graphic", "label": "objeto pixel «report»",
+                          "boxes": [[4, 10, 10, 50, 60]]}]}
+
+
+def _make_project(folder, body_source="raw.mp4", with_layout=True):
+    """Dos piezas (pieces/hook_v1.mp4 y pieces/body_v1.mp4) con lo que deja el motor al lado, como en un proyecto."""
+    pieces = os.path.join(folder, "pieces")
+    os.makedirs(pieces, exist_ok=True)
+    open(os.path.join(folder, "raw.mp4"), "wb").close()
+    open(os.path.join(folder, "other_raw.mp4"), "wb").close()
+    paths = {}
+    for name, frames, frequency, source in (("hook", HOOK_FRAMES, 330, "raw.mp4"), ("body", BODY_FRAMES, 550, body_source)):
+        video = os.path.join(pieces, f"{name}_v1.mp4")
+        _make_video(video, frames, frequency)
+        transcription = os.path.splitext(source)[0] + ".words.json"
+        _write(os.path.join(pieces, f"{name}_v1.cuts.json"),
+               {MANIFEST_SOURCE_KEY: f"../{source}", MANIFEST_TRANSCRIPTION_KEY: f"../{transcription}",
+                MANIFEST_SEGMENTS_KEY: RAW_SEGMENTS[name]})
+        if with_layout:
+            _write(os.path.join(pieces, f"{name}_v1.layout.json"), _layout(frames, 3 if name == "hook" else 1))
+        _write(os.path.join(folder, f"{name}_cut.words.json"),
+               [{"word": f"{name}uno", "start": 0.1, "end": 0.5, "conf": 0.9},
+                {"word": f"{name}dos", "start": 0.6, "end": 1.0}])
+        paths[name] = video
+    return paths
+
+
+def test_renumber_id_keeps_text_blocks_apart():
+    assert renumber_id("text-0003-02", 1) == "text-0003-02"
+    assert renumber_id("text-0003-02", 2) == "text-20003-02"
+    assert text_block_of(renumber_id("text-0003-02", 2)) == "text-20003"
+    assert renumber_id("analysis-scene-04043-card-1", 3) == "analysis-scene-304043-card-1"
+    assert renumber_id("face", 2) == "face"
+    assert renumber_id("weird", 2) == "p2-weird"
+
+
+def test_joins_video_cuts_layout_and_words():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        reel = os.path.join(folder, "reel_h1_v1.mp4")
+        steps = []
+        result = join_pieces([paths["hook"], paths["body"]], reel,
+                             [os.path.join(folder, "hook_cut.words.json"), os.path.join(folder, "body_cut.words.json")],
+                             on_step=steps.append)
+        assert steps == ["Revisando las piezas", "Uniendo el video y el sonido",
+                         "Guardando la lista de cortes, el layout y la transcripción"], steps
+        assert result.warnings == [], result.warnings
+        # el video: un cuadro por cada cuadro de las piezas, con sonido
+        assert probe_piece(reel).frames == HOOK_FRAMES + BODY_FRAMES
+        info = probe_video(reel)
+        assert info["has_audio"] and (info["width"], info["height"]) == SIZE
+        # la lista de cortes: los tramos de las dos piezas, con las rutas relativas al reel
+        manifest = load_cuts_manifest(result.cuts)
+        assert manifest[MANIFEST_SEGMENTS_KEY] == RAW_SEGMENTS["hook"] + RAW_SEGMENTS["body"]
+        assert manifest[MANIFEST_SOURCE_KEY] == "raw.mp4" and manifest[MANIFEST_TRANSCRIPTION_KEY] == "raw.words.json"
+        # el layout: lo lee el verificador; la cara es una sola y lo del cuerpo va corrido HOOK_FRAMES cuadros
+        layout = load_layout(result.layout)
+        assert layout.frame_count == HOOK_FRAMES + BODY_FRAMES
+        by_id = {element.id: element for element in layout.elements}
+        faces = [element for element in layout.elements if element.kind == "face"]
+        assert len(faces) == 1 and sorted(faces[0].boxes) == [0, HOOK_FRAMES - 1, HOOK_FRAMES, HOOK_FRAMES + BODY_FRAMES - 1]
+        assert sorted(faces[0].eyes) == [0, HOOK_FRAMES - 1, HOOK_FRAMES, HOOK_FRAMES + BODY_FRAMES - 1]
+        assert list(by_id["text-0003-01"].boxes) == [2]
+        assert list(by_id["text-20001-01"].boxes) == [HOOK_FRAMES + 2]
+        assert by_id["text-20001-01"].visible == {HOOK_FRAMES + 2: 0.9}
+        assert by_id["text-20001-01-front"].unmasked_of == "text-20001-01"
+        assert list(by_id["pixel-prop-20007"].boxes) == [HOOK_FRAMES + 4]
+        # la transcripción: las palabras del cuerpo empiezan donde termina el gancho
+        with open(result.words, encoding="utf-8") as words_file:
+            words = json.load(words_file)
+        assert [word["word"] for word in words] == ["hookuno", "hookdos", "bodyuno", "bodydos"]
+        assert abs(words[2]["start"] - (HOOK_FRAMES / FPS + 0.1)) < 0.011 and words[0]["conf"] == 0.9
+        # nada a medias al lado del reel
+        assert not [name for name in os.listdir(folder) if name.endswith(".tmp")]
+
+
+def test_does_not_overwrite_a_version_without_force():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        reel = os.path.join(folder, "reel_h1_v1.mp4")
+        join_pieces([paths["hook"], paths["body"]], reel)
+        before = os.path.getmtime(reel)
+        try:
+            join_pieces([paths["hook"], paths["body"]], reel)
+            raise AssertionError("tenía que negarse a pisar el reel")
+        except JoinError as error:
+            assert "--force" in str(error)
+        assert os.path.getmtime(reel) == before
+        join_pieces([paths["hook"], paths["body"]], reel, force=True)
+
+
+def _bundle(reel):
+    """Los bytes del reel y de lo que lo acompaña (None si no está)."""
+    contents = {}
+    for suffix in (".mp4", ".cuts.json", ".layout.json", ".words.json"):
+        path = os.path.splitext(reel)[0] + suffix
+        contents[suffix] = open(path, "rb").read() if os.path.exists(path) else None
+    return contents
+
+
+def test_force_keeps_the_previous_reel_whole_if_publishing_fails():
+    """Con --force, si el video de antes no se puede reemplazar (en Windows, abierto en un reproductor), el reel de
+    antes queda entero: su lista de cortes, su layout y su transcripción no se borran ni se cambian por los nuevos."""
+    if os.name != "nt":
+        raise Skipped("en Windows un archivo abierto no se puede reemplazar; en Mac y Linux sí")
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        reel = os.path.join(folder, "reel.mp4")
+        words = [os.path.join(folder, "hook_cut.words.json"), os.path.join(folder, "body_cut.words.json")]
+        join_pieces([paths["hook"], paths["body"]], reel, words)
+        before = _bundle(reel)
+        with open(reel, "rb"):   # el reel abierto, como en un reproductor
+            try:
+                join_pieces([paths["body"], paths["hook"]], reel, force=True)
+                raise AssertionError("tenía que fallar: el video de antes está abierto")
+            except PermissionError:
+                pass
+        assert _bundle(reel) == before
+        assert not [name for name in os.listdir(folder) if name.endswith((".tmp", ".anterior"))], os.listdir(folder)
+        result = join_pieces([paths["body"], paths["hook"]], reel, force=True)   # cerrado, se reemplaza entero
+        assert result.words is None and _bundle(reel)[".words.json"] is None
+        assert _bundle(reel)[".cuts.json"] != before[".cuts.json"]
+
+
+def test_pieces_from_different_raws_are_marked_unverifiable():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder, body_source="other_raw.mp4")
+        result = join_pieces([paths["hook"], paths["body"]], os.path.join(folder, "reel.mp4"))
+        manifest = load_cuts_manifest(result.cuts)
+        assert MANIFEST_UNVERIFIABLE_KEY in manifest and "crudos distintos" in manifest[MANIFEST_UNVERIFIABLE_KEY]
+        assert result.warnings and "crudos distintos" in result.warnings[0]
+
+
+def test_without_layout_the_reel_has_none_and_warns():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder, with_layout=False)
+        result = join_pieces([paths["hook"], paths["body"]], os.path.join(folder, "reel.mp4"))
+        assert result.layout is None and not os.path.exists(os.path.join(folder, "reel.layout.json"))
+        assert any("sin layout" in warning for warning in result.warnings), result.warnings
+
+
+def test_refuses_pieces_without_cuts_or_of_another_size():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        os.remove(os.path.join(folder, "pieces", "body_v1.cuts.json"))
+        try:
+            join_pieces([paths["hook"], paths["body"]], os.path.join(folder, "reel.mp4"))
+            raise AssertionError("tenía que pedir la lista de cortes")
+        except JoinError as error:
+            assert "lista de cortes" in str(error)
+        other = os.path.join(folder, "pieces", "wide.mp4")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size=384x216:rate={FPS}", "-f",
+                        "lavfi", "-i", "sine", "-t", "1", "-pix_fmt", "yuv420p", "-shortest", other], check=True)
+        try:
+            join_pieces([paths["hook"], other], os.path.join(folder, "reel.mp4"))
+            raise AssertionError("tenía que negarse a unir tamaños distintos")
+        except JoinError as error:
+            assert "mide" in str(error)
+        assert not os.path.exists(os.path.join(folder, "reel.mp4"))
+
+
+def test_command_json_and_usage_errors():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        reel = os.path.join(folder, "reel.mp4")
+        result = subprocess.run([sys.executable, PROGRAM, paths["hook"], paths["body"], "--salida", reel, "--json"],
+                                capture_output=True, text=True, encoding="utf-8")
+        document = json.loads(result.stdout)
+        assert result.returncode == 0 and document["ok"] and document["tramos"] == 3, result.stdout + result.stderr
+        missing_output = subprocess.run([sys.executable, PROGRAM, paths["hook"], paths["body"], "--json"],
+                                        capture_output=True, text=True, encoding="utf-8")
+        assert missing_output.returncode == 2 and json.loads(missing_output.stdout)["ok"] is False
+        again = subprocess.run([sys.executable, PROGRAM, paths["hook"], paths["body"], "--salida", reel],
+                               capture_output=True, text=True, encoding="utf-8")
+        assert again.returncode == 2 and "--force" in again.stderr
+
+
+class Skipped(Exception):
+    """La prueba no aplica en esta compu (el motivo va en el mensaje)."""
+
+
+def run_all():
+    tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
+    failures = skipped = 0
+    for name, function in tests:
+        try:
+            function()
+            print(f"  ✔ {name}")
+        except Skipped as reason:
+            skipped += 1
+            print(f"  · {name} (omitida: {reason})")
+        except Exception:
+            failures += 1
+            print(f"  ✘ {name}\n{traceback.format_exc()}")
+    ran = len(tests) - skipped
+    print(f"{ran - failures}/{ran} pruebas pasaron" + (f", {skipped} omitida(s)" if skipped else ""))
+    return failures
+
+
+if __name__ == "__main__":
+    sys.exit(1 if run_all() else 0)

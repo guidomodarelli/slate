@@ -1,6 +1,7 @@
 """Objetos en pixel art para ilustrar lo que se dice (regla de Guido del 2026-11-27: «Crea assets según lo que está
 diciendo la persona en el video»): contrato, balanza, martillo de juez, candado, lupa, chat, advertencia, bichito de
-error, engranaje, libro, lista con tildes, escudo, maletín, carpeta y diana.
+error, engranaje, libro, lista con tildes, escudo, maletín, carpeta y diana; desde #4 (27/11/2026), un informe con
+gráfico, un enlace de cadena y un edificio oficial con columnas.
 
 Cada objeto se dibuja en una grilla chica (una celda = un píxel del dibujo), con la paleta del robotito, contorno
 oscuro de una celda y sombra dura, y se agranda con cada celda como un cuadrado (sin suavizar). make_prop(nombre,
@@ -191,6 +192,53 @@ def _folder(draw):
     draw.rectangle((0, 10, 29, 10), fill=PIXEL_YELLOW_LIGHT)
 
 
+def _report(draw):
+    """Un informe: hoja con título, un gráfico de barras y renglones (los «informes profesionales» de #4)."""
+    draw.rectangle((0, 0, 21, 29), fill=PAPER)
+    draw.polygon([(16, 0), (21, 5), (16, 5)], fill=PAPER_SHADE)        # la esquina doblada
+    draw.rectangle((3, 3, 12, 4), fill=PIXEL_INK)                       # el título
+    draw.rectangle((3, 8, 18, 18), fill=PAPER_SHADE)                    # el fondo del gráfico
+    for left, top, color in ((5, 14, BLUE), (9, 11, GREEN), (13, 9, PIXEL_RED)):
+        draw.rectangle((left, top, left + 2, 17), fill=color)          # las barras, cada una más alta
+    draw.rectangle((4, 17, 17, 17), fill=STEEL_DARK)                    # el eje
+    for index in range(3):
+        y = 21 + 3 * index
+        draw.rectangle((3, y, 18 - (index % 2) * 5, y), fill=LINE_GREY)
+
+
+def _report_checked(draw):
+    """El informe ya revisado: el mismo gráfico y un tilde verde en cada renglón («verificá vos las referencias»)."""
+    _report(draw)
+    for index in range(3):
+        y = 21 + 3 * index
+        draw.rectangle((3, y - 1, 18, y + 1), fill=PAPER)              # tapa el renglón gris
+        draw.line([(3, y), (4, y + 1), (6, y - 1)], fill=GREEN_DARK)    # el tilde
+        draw.rectangle((8, y, 17 - (index % 2) * 4, y), fill=LINE_GREY)
+
+
+def _link(draw):
+    """Un enlace: dos eslabones de cadena cruzados (el «enlace de donde salió»)."""
+    draw.rounded_rectangle((0, 7, 17, 17), radius=5, fill=STEEL)        # el eslabón de la izquierda
+    draw.rounded_rectangle((3, 10, 14, 14), radius=2, fill=(0, 0, 0, 0))
+    draw.rounded_rectangle((11, 0, 28, 10), radius=5, fill=BLUE)        # el de la derecha, que pasa por adentro
+    draw.rounded_rectangle((14, 3, 25, 7), radius=2, fill=(0, 0, 0, 0))
+    draw.rectangle((11, 9, 14, 10), fill=STEEL)                         # el cruce: el de la izquierda pasa adelante
+    draw.rectangle((2, 8, 4, 8), fill=GLASS_LIGHT)                      # los brillos
+    draw.rectangle((13, 1, 15, 1), fill=GLASS_LIGHT)
+
+
+def _building(draw):
+    """Un edificio oficial con frontón y columnas (las «fuentes oficiales»)."""
+    draw.polygon([(15, 0), (30, 7), (0, 7)], fill=PAPER_SHADE)          # el frontón
+    draw.rectangle((13, 3, 17, 5), fill=PIXEL_YELLOW)                   # el escudo del frontón
+    draw.rectangle((1, 8, 29, 10), fill=PAPER)                          # el friso
+    for left in (3, 9, 15, 21):                                         # las columnas
+        draw.rectangle((left, 11, left + 3, 22), fill=PAPER)
+        draw.rectangle((left + 3, 11, left + 3, 22), fill=PAPER_SHADE)
+    draw.rectangle((0, 23, 30, 24), fill=PAPER_SHADE)                   # las escalinatas
+    draw.rectangle((0, 25, 30, 26), fill=STEEL)
+
+
 def _target(draw):
     for inset, color in ((0, PIXEL_RED), (3, PIXEL_WHITE), (6, PIXEL_RED), (9, PIXEL_WHITE), (11, PIXEL_RED)):
         draw.ellipse((inset, 2 + inset, 25 - inset, 27 - inset), fill=color)   # los anillos
@@ -218,6 +266,10 @@ PROPS = {
     "briefcase": PropDrawing((28, 22), _briefcase),
     "folder": PropDrawing((30, 24), _folder),
     "target": PropDrawing((29, 28), _target),
+    "report": PropDrawing((22, 30), _report),
+    "report_checked": PropDrawing((22, 30), _report_checked),
+    "link": PropDrawing((29, 18), _link),
+    "building": PropDrawing((31, 27), _building),
 }
 
 

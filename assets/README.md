@@ -57,6 +57,10 @@ está en `styles/kinetic/pixel_props.py` (`PROPS`, `make_prop`, y `make_gear` pa
   `props/checklist.png` (lista con tildes: «instrucciones», «reglas») y `props/shield.png` (escudo: «control»).
 - `props/briefcase.png` (maletín: «un profesional»), `props/folder.png` (carpeta con hojas: «la información») y
   `props/target.png` (diana con la flecha en el centro: «el resultado», «los criterios»).
+- `props/report.png` (informe con gráfico de barras: «informes»), `props/report_checked.png` (el mismo informe con un
+  tilde verde en cada renglón: «verificá las referencias»), `props/link.png` (dos eslabones de cadena: «el
+  enlace de donde salió») y `props/building.png` (edificio oficial con columnas: «fuentes oficiales»). Hechos para #4
+  (27/11/2026).
 
 En el estilo kinético se animan con `styles/kinetic/prop_overlays.py`: `PixelProp` (aparece creciendo de a
 píxeles enteros, flota y se va; con `move_to` se desliza, como la lupa sobre el contrato), `PixelPropSequence`
