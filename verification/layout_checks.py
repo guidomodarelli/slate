@@ -28,7 +28,8 @@ Qué se controla (un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS):
     primer reel), un texto que se distingue de la interfaz (grande y grueso, o de color y no chico) es información;
     uno chico o fino, o un gráfico, es aviso: se confunde con los botones de Instagram. Las letras que un gráfico
     dibuja («letters») se juzgan como un texto; arriba de la zona de precaución, nada.
-  · Cara (aviso): un texto o un gráfico (objeto pixel, robotito) que tapa la cara, en los cuadros que la tienen.
+  · Cara (aviso): un texto que tapa la cara, o un gráfico (objeto pixel, robotito) que tapa su óvalo en cualquier
+    cuadro (aunque dure uno solo), en los cuadros que la tienen.
   · Legible (aviso): un texto detrás de la persona que no se lee nunca (regla de Guido, 26/11/2026): ninguna racha de
     MIN_READABLE_SECONDS con al menos READABLE_VISIBLE_FRACTION de su tinta a la vista.
   · Escenas y huecos (aviso, reglas del estilo kinético): una escena gráfica que se ve menos de un segundo o que se
@@ -46,8 +47,8 @@ from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_EYES_KEY,
                             LAYOUT_SCHEMA, LAYOUT_SCHEMAS, LAYOUT_SUFFIX, LAYOUT_WEIGHTS, LEGACY_LAYOUT_SCHEMAS,
                             companion_path, text_block_of)
 from results import ERROR, INFO, OK, WARNING, CheckResult
-from thresholds import (FACE_COVER_RATIO, GRAPHIC_FACE_COVER_RATIO, MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS,
-                      MIN_LAYOUT_ISSUE_SECONDS, MIN_READABLE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX,
+from thresholds import (FACE_COVER_RATIO, FACE_OVAL_ROWS, GRAPHIC_FACE_COVER_RATIO, MAX_WORD_GAP_HEIGHTS,
+                      MIN_GRAPHIC_SECONDS, MIN_LAYOUT_ISSUE_SECONDS, MIN_READABLE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX,
                       READABLE_VISIBLE_FRACTION, REPEATED_SCENE_GAP_SECONDS, SAME_LINE_OVERLAP_RATIO,
                       TEXT_OVERLAP_RATIO, ZONE_TOLERANCE_PX)
 
@@ -332,36 +333,54 @@ def check_instagram_zones(layout):
     return CheckResult("Instagram", OK, "textos y gráficos adentro de la zona segura de Instagram")
 
 
-def _face_cover_ratio(element):
-    """Desde qué parte de la caja de la cara tapada avisa un elemento: un texto de adelante, FACE_COVER_RATIO; un
-    gráfico (objeto pixel, robotito, letras pixel), GRAPHIC_FACE_COVER_RATIO; un texto detrás de la persona, nunca
-    (None)."""
-    if element.kind == KIND_TEXT and not element.behind_person:
-        return FACE_COVER_RATIO
-    if element.kind == KIND_GRAPHIC:
-        return GRAPHIC_FACE_COVER_RATIO
-    return None
+def face_cover_share(box, face):
+    """La parte del óvalo de la cara (la elipse adentro de su caja: las esquinas de la caja no son cara) que tapa una
+    caja (x0, y0, x1, y1), de 0 a 1. Se mide de a FACE_OVAL_ROWS filas. La usan este chequeo y el motor kinético
+    (face_avoidance.py), para avisar lo mismo."""
+    half_width, half_height = (face[2] - face[0]) / 2, (face[3] - face[1]) / 2
+    if half_width <= 0 or half_height <= 0:
+        return 0.0
+    center_x, center_y = (face[0] + face[2]) / 2, (face[1] + face[3]) / 2
+    covered = total = 0.0
+    for row in range(FACE_OVAL_ROWS):
+        height_share = -1 + (row + 0.5) * 2 / FACE_OVAL_ROWS
+        reach = half_width * math.sqrt(1 - height_share ** 2)
+        total += 2 * reach
+        if box[1] <= center_y + height_share * half_height < box[3]:
+            covered += max(0.0, min(center_x + reach, box[2]) - max(center_x - reach, box[0]))
+    return covered / total if total else 0.0
+
+
+def _text_covers(box, face):
+    """La parte de la caja de la cara que tapa la caja de un texto (de 0 a 1)."""
+    return _area(_intersection(box, face)) / _area(face) if _area(face) else 0.0
 
 
 def check_face_cover(layout):
-    """Textos y gráficos que tapan la cara (aviso): un texto que cubre al menos FACE_COVER_RATIO de la caja de la cara
-    o un gráfico que cubre al menos GRAPHIC_FACE_COVER_RATIO (Guido, 27/11/2026: «hay ciertos pixel art que me tapan
-    la cara»; el motor los corre solo hacia el costado, face_avoidance.py, y esto avisa si igual quedó alguno). Solo
-    cuenta en los cuadros con la cara: la escena «sistema» o la carpeta, sin la persona, no la tienen en el layout."""
+    """Textos y gráficos que tapan la cara (aviso). Un texto de adelante, si cubre al menos FACE_COVER_RATIO de la caja
+    de la cara durante MIN_LAYOUT_ISSUE_SECONDS (detrás de la persona, nunca). Un gráfico (objeto pixel, robotito,
+    letras pixel), si cubre al menos GRAPHIC_FACE_COVER_RATIO del óvalo de la cara en cualquier cuadro, aunque sea uno
+    solo: Guido (27/11/2026): «hay ciertos pixel art que me tapan la cara», y el motor puede mover un gráfico con la cara
+    (en un corte o deslizándose), así que un cuadro suelto cuenta. El motor los corre solo (face_avoidance.py); esto
+    avisa si igual quedó alguno. Solo cuenta en los cuadros con la cara: la escena «sistema» o la carpeta, sin la
+    persona, no la tienen en el layout."""
     faces = {frame: box for element in layout.elements if element.kind == KIND_FACE for frame, box in element.boxes.items()}
     if not faces:
         return CheckResult("Cara", INFO, "el layout no trae la cara: no se controló si un texto o un gráfico la tapa")
     problems = []
     for element in layout.elements:
-        threshold = _face_cover_ratio(element)
-        if threshold is None:
+        if element.kind == KIND_TEXT and not element.behind_person:
+            covered = {frame: _text_covers(box, faces[frame]) for frame, box in element.boxes.items() if frame in faces}
+            covering = {frame: share for frame, share in covered.items() if share >= FACE_COVER_RATIO}
+            runs, what = _long_runs(covering, layout.fps), ""
+        elif element.kind == KIND_GRAPHIC:
+            covered = {frame: face_cover_share(box, faces[frame]) for frame, box in element.boxes.items() if frame in faces}
+            covering = {frame: share for frame, share in covered.items() if share >= GRAPHIC_FACE_COVER_RATIO}
+            runs, what = visibility_runs(covering), " (gráfico: correlo al costado o achicalo)"
+        else:
             continue
-        covered = {frame: _area(_intersection(box, faces[frame])) / _area(faces[frame])
-                   for frame, box in element.boxes.items() if frame in faces and _area(faces[frame])}
-        covering = {frame: ratio for frame, ratio in covered.items() if ratio >= threshold}
-        for run in _long_runs(covering, layout.fps):
+        for run in runs:
             worst = max(covering[frame] for frame in range(run[0], run[1] + 1) if frame in covering)
-            what = "" if element.kind == KIND_TEXT else " (gráfico: correlo al costado o achicalo)"
             problems.append(f"{_quoted(element)} tapa el {worst * 100:.0f} % de la cara {_span(run, layout.fps)}{what}")
     return _result("Cara", WARNING, problems, "ningún texto ni gráfico tapa la cara")
 

@@ -112,11 +112,15 @@ ZONE_TOLERANCE_PX = 4
 TEXT_OVERLAP_RATIO = 0.50
 # Un texto tapa la cara si cubre al menos esta fracción de la caja de la cara (salvo que vaya detrás de la persona)
 FACE_COVER_RATIO = 0.25
-# Un gráfico (un objeto pixel, el robotito) tapa la cara si cubre al menos esta fracción de la caja de la cara: es
-# opaco, así que tapa más que un texto con la misma caja. Cada esquina de la caja que queda afuera del óvalo de la cara
-# es ~5 % de la caja (un gráfico ahí no toca la cara); en el gancho 3 de #4, el informe pixel que Guido marcó («me tapan
-# la cara») cubría el 12 % (27/11/2026).
-GRAPHIC_FACE_COVER_RATIO = 0.08
+# Un gráfico (un objeto pixel, el robotito) tapa la cara si cubre al menos esta fracción del óvalo de la cara (la
+# elipse adentro de su caja: las esquinas de la caja no son cara), en cualquier cuadro (Guido, 27/11/2026: «hay ciertos
+# pixel art que me tapan la cara»). Con el 2 % no cuenta un roce de unos píxeles en el borde del óvalo; en el gancho 3
+# de #4 (reel_h3_v5, con la caja de la cara de su layout, de antes de M18) el informe pixel que Guido marcó tapaba el
+# 14 % del óvalo y la lupa, el 8 %. El motor kinético usa el mismo umbral para avisar antes de dibujar
+# (face_avoidance.py).
+GRAPHIC_FACE_COVER_RATIO = 0.02
+# Filas con que se mide qué parte del óvalo de la cara tapa una caja
+FACE_OVAL_ROWS = 64
 # Reglas del estilo kinético que se pueden medir (E1): una escena gráfica se tiene que poder entender (el «level up»
 # dura más de un segundo; dos relojes en el segundo de una frase no se leen) y no se repite en el mismo video.
 MIN_GRAPHIC_SECONDS = 1.0

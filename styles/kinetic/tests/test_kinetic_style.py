@@ -2578,23 +2578,37 @@ def _face_plan(blocks, angles=((0.0, TEST_FACE_ON_FRAME),), scenes=None, video_p
                                defocus_intro=False, eye_track_path=eye_track_path, eye_span_px=eye_span_px)
 
 
-def _keep_off_face(plan, eye_span=SMALL_EYE_SPAN):
-    """face_avoidance.keep_off_face con los ojos quietos: (decisiones, lo que avisó)."""
+def _still_eyes():
+    """Los ojos quietos en TEST_EYES_SOURCE en todos los cuadros de la prueba."""
+    return np.tile(np.array(TEST_EYES_SOURCE, np.float32), (int(TEST_FACE_SECONDS * FRAMES_PER_SECOND), 1))
+
+
+def _walking_eyes(from_x, to_x, first_frame, last_frame):
+    """Los ojos que se corren a lo ancho en el crudo de from_x a to_x entre esos cuadros, sin cortes (la persona se
+    mueve en una misma toma)."""
+    eyes = _still_eyes()
+    frames = np.arange(len(eyes))
+    progress = np.clip((frames - first_frame) / (last_frame - first_frame), 0, 1)
+    eyes[:, 0] = from_x + (to_x - from_x) * progress
+    return eyes
+
+
+def _keep_off_face(plan, eye_span=SMALL_EYE_SPAN, eye_track=None):
+    """face_avoidance.keep_off_face con esos ojos (quietos, si no se dicen): (decisiones, lo que avisó)."""
     import render
     from face_avoidance import keep_off_face
-    frame_count = int(TEST_FACE_SECONDS * FRAMES_PER_SECOND)
-    eye_track = np.tile(np.array(TEST_EYES_SOURCE, np.float32), (frame_count, 1))
+    eye_track = _still_eyes() if eye_track is None else eye_track
     messages = []
-    decisions = keep_off_face(plan, frame_count, eye_track, eye_span, render._scene_at, report=messages.append)
+    decisions = keep_off_face(plan, len(eye_track), eye_track, eye_span, render._scene_at, report=messages.append)
     return decisions, messages
 
 
-def _faces_and_boxes(plan, graphic, eye_span=SMALL_EYE_SPAN):
+def _faces_and_boxes(plan, graphic, eye_span=SMALL_EYE_SPAN, eye_track=None):
     """({cuadro: caja de la cara}, {cuadro: caja de tinta del gráfico}) en todos los cuadros de la prueba."""
     import render
     from face_avoidance import face_boxes, ink_boxes
-    frames = list(range(int(TEST_FACE_SECONDS * FRAMES_PER_SECOND)))
-    eye_track = np.tile(np.array(TEST_EYES_SOURCE, np.float32), (len(frames), 1))
+    eye_track = _still_eyes() if eye_track is None else eye_track
+    frames = list(range(len(eye_track)))
     return (face_boxes(plan.scenes, frames, eye_track, eye_span, render._scene_at), ink_boxes(graphic, frames))
 
 
@@ -2677,9 +2691,10 @@ def test_a_pixel_prop_away_from_the_face_one_left_alone_and_one_without_the_pers
 
 
 def test_a_magnifier_moves_with_its_report_and_a_prop_that_fits_nowhere_or_sits_above_the_head_is_warned():
-    """La lupa que recorre el informe se corre lo mismo que él (no se separan). Si la cara cambia de lado mientras el
-    objeto se ve y no queda libre en ningún costado, se deja donde menos tapa y se avisa antes de dibujar; si tapa
-    la cara desde arriba (no está al costado), no se corre solo: se avisa."""
+    """La lupa que recorre el informe se corre lo mismo que él (no se separan). Si no queda libre en ningún lugar (es
+    más ancho que el lugar que hay al costado de la cara), se deja donde menos tapa y se avisa antes de dibujar; si
+    tapa la cara desde arriba (no está al costado), no se corre solo: se avisa, y si solo roza una esquina de la caja
+    de la cara (afuera del óvalo), se dice sin avisar (en el cuerpo de #4, la lupa de «revise» avisaba «el 0 %»)."""
     from prop_overlays import PixelProp
     report = PixelProp(0.0, TEST_FACE_SECONDS, "report", (740, 650), 7)
     magnifier = PixelProp(0.5, TEST_FACE_SECONDS, "magnifier", (700, 590), 5, move_to=(780, 720), bob=False)
@@ -2687,19 +2702,106 @@ def test_a_magnifier_moves_with_its_report_and_a_prop_that_fits_nowhere_or_sits_
     assert len(decisions) == 1 and len(decisions[0].labels) == 2, decisions
     assert report.center[0] - 740 == magnifier.center[0] - 700 == decisions[0].shift > 0, (report.center, magnifier.center)
     assert magnifier.move_to == (780 + decisions[0].shift, 720), magnifier.move_to
-    wide_angles = ((0.0, (400, 640)), (1.0, (690, 640)))       # la cara pasa de la izquierda a la derecha
-    stuck = PixelProp(0.0, TEST_FACE_SECONDS, "report", (560, 650), 7)
-    plan = _face_plan([stuck], angles=wide_angles)
-    faces, before = _faces_and_boxes(plan, stuck)
+    too_wide = PixelProp(0.0, TEST_FACE_SECONDS, "report", (600, 650), 12)   # no entra entre la cara y un borde
+    plan = _face_plan([too_wide])
+    faces, before = _faces_and_boxes(plan, too_wide)
     worst_before = max(_overlap(before[frame], faces[frame]) for frame in before)
     decisions, messages = _keep_off_face(plan)
-    faces, after = _faces_and_boxes(plan, stuck)
+    faces, after = _faces_and_boxes(plan, too_wide)
     worst_after = max(_overlap(after[frame], faces[frame]) for frame in after)
     assert len(messages) == 1 and "no entra a ningún costado" in messages[0], messages
     assert decisions[0].warning == messages[0] and worst_after < worst_before, (worst_before, worst_after)
     above = PixelProp(0.0, TEST_FACE_SECONDS, "link", (560, 470), 7)
     decisions, messages = _keep_off_face(_face_plan([above]))
     assert above.center == (560, 470) and len(messages) == 1 and "desde arriba" in messages[0], messages
+    assert decisions[0].warning == messages[0], decisions
+    corner = PixelProp(0.0, TEST_FACE_SECONDS, "magnifier", (760, 465), 5, bob=False)   # la esquina de arriba de la caja
+    plan = _face_plan([corner])
+    faces, boxes = _faces_and_boxes(plan, corner)
+    assert any(_boxes_touch(boxes[frame], faces[frame]) for frame in boxes), "toca la caja de la cara"
+    decisions, messages = _keep_off_face(plan)
+    assert corner.center == (760, 465) and len(messages) == 1 and "roza apenas" in messages[0], messages
+    assert decisions[0].warning is None and decisions[0].note == messages[0], decisions
+
+
+def test_a_prop_waits_beside_the_face_and_jumps_to_the_other_side_at_the_cut_that_moves_the_face():
+    """El gancho 3 de #4: el informe aparece a la derecha con la cara a la izquierda (lejos de ella) y, en el corte a
+    «lo difícil», la cámara pasa la cara a la derecha. Quieto en un solo lugar no entraba en ningún costado (lo dejaba a
+    la izquierda tapando el costado de la cara antes del corte). Ahora se mueve con la cara, como dijo Guido («Podés
+    moverlo cuando se mueve mi cara»): queda donde lo puso el plan mientras está libre y salta al otro costado en el
+    primer cuadro del ángulo nuevo, donde el corte cambia todo el cuadro. No toca la cara en ningún cuadro, queda
+    quieto en cada ángulo, el plan no cambia y el recorrido sobrevive a pasar a los procesos del render."""
+    from face_avoidance import CUT, LEFT, Move, ink_boxes
+    from prop_overlays import PixelProp
+    from safe_layout import SAFE_LEFT
+    angles = ((0.0, (400, 640)), (1.0, (690, 640)))             # la cara pasa de la izquierda a la derecha
+    report = PixelProp(0.0, TEST_FACE_SECONDS, "report", (800, 650), 7)
+    plan = _face_plan([report], angles=angles)
+    faces, before = _faces_and_boxes(plan, report)
+    assert any(_boxes_touch(before[frame], faces[frame]) for frame in before), "en el segundo ángulo tapa la cara"
+    decisions, messages = _keep_off_face(plan)
+    faces, after = _faces_and_boxes(plan, report)
+    assert len(decisions) == 1 and decisions[0].moves == [Move(1.0, LEFT, CUT)], decisions
+    assert decisions[0].warning is None and decisions[0].note is None, messages
+    assert len(messages) == 1 and "salta en el corte" in messages[0] and "izquierdo" in messages[0], messages
+    assert report.center == (800, 650), ("el plan queda igual: se corre al dibujarlo", report.center)
+    assert not any(_boxes_touch(after[frame], faces[frame]) for frame in after), "no toca la cara en ningún cuadro"
+    first_angle = {after[frame][0] for frame in after if 0.4 <= frame / FRAMES_PER_SECOND < 1.0}
+    second_angle = {after[frame][0] for frame in after if 1.0 <= frame / FRAMES_PER_SECOND < TEST_FACE_SECONDS - 0.2}
+    assert first_angle == {before[10][0]} and len(second_angle) == 1, (first_angle, second_angle)
+    assert min(second_angle) >= SAFE_LEFT and min(second_angle) < SAFE_LEFT + 8, ("al borde izquierdo", second_angle)
+    copy = pickle.loads(pickle.dumps(report))
+    assert ink_boxes(copy, [40]) == {40: after[40]}, "el render dibuja en otros procesos: el recorrido va con el plan"
+
+
+def test_a_prop_slides_away_smoothly_when_the_face_comes_closer_in_the_same_shot():
+    """Sin corte, la persona se corre hacia el objeto, y el borde de su costado está ocupado por un texto que se va
+    antes (en el otro borde hay otro texto todo el tiempo): no hay un lugar libre todo su tramo. El objeto queda donde
+    lo puso el plan mientras el texto está y, cuando se va, se desliza hasta el borde con aceleración y frenado, antes
+    de que la cara lo alcance: no toca la cara ni el texto, no salta y no tiembla (siempre hacia afuera, de a pasos
+    chicos). Con el motor de antes quedaba en un solo lugar y tapaba la cara o pisaba un texto."""
+    from face_avoidance import RIGHT, SLIDE, ink_boxes
+    from prop_overlays import PixelProp
+    from safe_layout import SAFE_LEFT, UPPER_RIGHT, pin
+    eyes = _walking_eyes(560, 600, 25, 45)                          # la cara se corre 56 px a la derecha en el cuadro
+    book = PixelProp(0.0, TEST_FACE_SECONDS, "book", (790, 650), 5, bob=False)
+    leaving = pin(WordBlock(build_stack([[WordSpec("SÍ", 0.0)]], size=60), anchor=(800, 600), end=0.6),
+                  right=UPPER_RIGHT, top=600)                         # en el borde, sin tocar el libro del plan
+    staying = pin(WordBlock(build_stack([[WordSpec("NO", 0.0)]], size=110), anchor=(200, 600), end=TEST_FACE_SECONDS),
+                  left=SAFE_LEFT, top=600)
+    plan = _face_plan([book, leaving, staying])
+    _, before = _faces_and_boxes(plan, book, eye_track=eyes)
+    decisions, messages = _keep_off_face(plan, eye_track=eyes)
+    faces, after = _faces_and_boxes(plan, book, eye_track=eyes)
+    text = ink_boxes(leaving, list(after))
+    assert len(decisions) == 1 and [(move.place, move.how) for move in decisions[0].moves] == [(RIGHT, SLIDE)], decisions
+    assert "se desliza" in messages[0] and decisions[0].message == decisions[0].info, messages
+    assert not any(_boxes_touch(after[frame], faces[frame]) for frame in after), "no toca la cara en ningún cuadro"
+    assert not any(_boxes_touch(after[frame], text[frame]) for frame in text), "no pisa el texto que se va"
+    lefts = [after[frame][0] for frame in sorted(after)]
+    assert lefts[8] == before[8][0], ("al principio, donde lo puso el plan", lefts[8], before[8][0])
+    assert UPPER_RIGHT - 5 <= after[44][2] <= UPPER_RIGHT, ("termina en el borde derecho", after[44])
+    steps = np.diff(lefts[8:])
+    assert (steps >= 0).all() and steps.max() <= 25, ("siempre hacia afuera y de a pasos chicos", steps)
+    assert len(set(lefts[8:])) >= 5, ("se desliza, no salta", sorted(set(lefts[8:])))
+
+
+def test_a_prop_shrinks_and_grows_on_the_other_side_when_the_face_crosses_it_in_the_same_shot():
+    """Sin corte, la cara pasa por donde está el objeto (de la izquierda a la derecha): deslizándose le pasaría por
+    encima. Se achica hasta desaparecer, cambia de costado y vuelve a crecer del otro lado, y no toca la cara."""
+    from face_avoidance import HOP, LEFT
+    from prop_overlays import PixelProp
+    eyes = _walking_eyes(374, 720, 10, 35)                          # la cara cruza de x 300 a 784 en el cuadro
+    book = PixelProp(0.0, TEST_FACE_SECONDS, "book", (820, 650), 5, bob=False)
+    plan = _face_plan([book])
+    decisions, messages = _keep_off_face(plan, eye_track=eyes)
+    faces, after = _faces_and_boxes(plan, book, eye_track=eyes)
+    assert len(decisions) == 1 and [(move.place, move.how) for move in decisions[0].moves] == [(LEFT, HOP)], decisions
+    hop_frame = round(decisions[0].moves[0].time * FRAMES_PER_SECOND)
+    assert hop_frame not in after, ("en el salto no se ve", hop_frame)
+    assert not any(_boxes_touch(after[frame], faces[frame]) for frame in after), "no toca la cara en ningún cuadro"
+    assert after[hop_frame - 6][0] > faces[hop_frame - 6][2] and after[hop_frame + 6][2] < faces[hop_frame + 6][0]
+    assert "vuelve a crecer" in messages[0], messages
 
 
 def _overlap(first, second):
@@ -2721,6 +2823,17 @@ def test_a_prop_is_not_moved_on_top_of_a_text_beside_the_face():
     text = block_box(word)
     assert decisions[0].side == LEFT and min(box[0] for box in after.values()) >= SAFE_LEFT, decisions
     assert not any(_boxes_touch(box, text) for box in after.values()), (text, after)
+    # Con un texto en cada borde, queda libre de la cara aunque pise uno, y se avisa (no se deja tapando la cara)
+    report = PixelProp(0.0, TEST_FACE_SECONDS, "report", (740, 650), 7)
+    left_word = pin(WordBlock(build_stack([[WordSpec("NO", 0.0)]], size=110), anchor=(200, 600), end=TEST_FACE_SECONDS),
+                    left=SAFE_LEFT, top=600)
+    right_word = pin(WordBlock(build_stack([[WordSpec("SÍ", 0.0)]], size=110), anchor=(800, 600), end=TEST_FACE_SECONDS),
+                     right=UPPER_RIGHT, top=600)
+    plan = _face_plan([report, left_word, right_word])
+    decisions, messages = _keep_off_face(plan)
+    faces, after = _faces_and_boxes(plan, report)
+    assert len(messages) == 1 and "pisa un texto" in messages[0] and decisions[0].warning == messages[0], messages
+    assert not any(_boxes_touch(after[frame], faces[frame]) for frame in after), "libre de la cara"
 
 
 def test_the_render_measures_a_far_face_and_keeps_a_pixel_prop_off_it_before_drawing():

@@ -6,7 +6,8 @@ Se comportan como los demás gráficos (overlays.Overlay): van adelante, crecen 
 los corre con translate. Los dibujos están en pixel_props.py.
 
 Los objetos, la secuencia y los engranajes van al costado de la cara: si la tapan, el render los corre hacia el
-costado del área segura antes de dibujar (face_avoidance.py; pedido de Guido del 27/11/2026). avoid_face=False deja
+costado del área segura antes de dibujar y, si la cara se mueve, los mueve con ella (face_avoidance.py y
+overlays.FaceShift; pedido de Guido del 27/11/2026). avoid_face=False deja
 uno donde lo puso el plan (por ejemplo, una marca pegada a una palabra del título). El globo de chat no se corre: es un
 texto ancho que va abajo.
 """

@@ -272,7 +272,8 @@ def _prepare(plan):
     Instagram (safe_layout.warn_about_scenes), el seguimiento de ojos, el tamaño de la cara (face_size.py: la caja de
     la cara usa la distancia entre los ojos de verdad si se grabó de lejos), que los textos de detrás de la persona se
     lleguen a leer (legibility.py: los sube o los pasa adelante si la cabeza los tapa siempre) y que los gráficos que
-    van al costado de la cara no la tapen (face_avoidance.py: los corre hacia el costado del área segura)."""
+    van al costado de la cara no la tapen (face_avoidance.py: los corre hacia el costado del área segura y, si la cara
+    se mueve, los mueve con ella: saltan en los cortes del plan y del video, y en una misma toma se deslizan)."""
     duration = probe_duration(plan.video_path)
     frame_count = int(duration * FRAMES_PER_SECOND)
     warn_about_scenes(plan.scenes, frame_count, _scene_at)
@@ -282,7 +283,8 @@ def _prepare(plan):
     plan.eye_span_in_use = _measure_eye_span(plan, frame_count, eye_track).in_use
     keep_readable(plan, frame_count, eye_track,
                   lambda frame_index: _read_still(plan.video_path, frame_index, ANALYSIS_SIZE), _scene_at)
-    keep_off_face(plan, frame_count, eye_track, plan.eye_span_in_use, _scene_at)
+    keep_off_face(plan, frame_count, eye_track, plan.eye_span_in_use, _scene_at,
+                  video_cut_times=_video_cut_times(plan.video_path))
     return frame_count, eye_track
 
 

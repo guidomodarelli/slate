@@ -5,13 +5,14 @@ Se comportan como los bloques de texto para el render: is_visible, has_words_beh
 Siempre van adelante de la persona. Lo pixelado crece de a píxeles enteros para que no se deforme.
 """
 import math
+from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from constants import FONT_GROTESK, WHITE
 from layout_record import KIND_GRAPHIC, LetterLook, composite_layer, lettering
-from motion import clamp01, ease_out_back, ease_out_cubic, lerp, multiply_alpha, paste_rgba
+from motion import clamp01, ease_in_out_cubic, ease_out_back, ease_out_cubic, lerp, multiply_alpha, paste_rgba
 from pixel_assets import (PIXEL_INK, PIXEL_WHITE, PIXEL_YELLOW, PIXEL_YELLOW_LIGHT, draw_pixel_stick,
                           make_pixel_hand, make_pixel_star, make_pixel_stopwatch, make_pixel_text, pixel_layer,
                           upscale_layer)
@@ -77,18 +78,54 @@ LEVEL_TITLE_LAYOUT_SUFFIX = "title"
 LEVEL_TITLE_LOOK = LetterLook(accent=is_accent(LEVEL_TITLE_COLOR), weight=PIXEL_LETTERS_WEIGHT)
 
 
+@dataclass(frozen=True)
+class FaceShift:
+    """Cuánto se corre a lo ancho un gráfico en cada momento para no tapar la cara (lo arma face_avoidance.py).
+
+    points es ((segundo, píxeles), …) en orden: entre dos puntos con distinto corrimiento el gráfico se desliza con
+    aceleración y frenado (ease_in_out_cubic); entre dos iguales, o antes del primero y después del último, queda
+    quieto. Dos puntos casi juntos son un salto (en un corte de cámara, donde cambia todo el cuadro). El corrimiento es
+    siempre de píxeles enteros. hops son los momentos en que salta al otro lado de la cara sin un corte: ahí se achica
+    hasta desaparecer (LEAVE_SECONDS), salta y vuelve a crecer con un rebote (POP_SECONDS), como cuando entra y sale."""
+    points: tuple
+    hops: tuple = ()
+
+    def at(self, time):
+        """El corrimiento a lo ancho (píxeles enteros) en ese momento."""
+        points = self.points
+        if time <= points[0][0]:
+            return int(points[0][1])
+        for (start, from_shift), (end, to_shift) in zip(points, points[1:]):
+            if time < end:
+                progress = ease_in_out_cubic(clamp01((time - start) / max(1e-9, end - start)))
+                return int(round(lerp(from_shift, to_shift, progress)))
+        return int(points[-1][1])
+
+    def presence(self, time):
+        """La escala por los saltos al otro lado de la cara (1 lejos de un salto, 0 justo en el salto)."""
+        scale = 1.0
+        for hop in self.hops:
+            if hop - LEAVE_SECONDS <= time < hop:
+                scale *= ease_out_cubic(clamp01((hop - time) / LEAVE_SECONDS))
+            elif hop <= time < hop + POP_SECONDS:
+                scale *= ease_out_back(clamp01((time - hop) / POP_SECONDS))
+        return scale
+
+
 class Overlay:
     """Base: una animación con principio y fin, dibujada siempre adelante.
 
-    avoids_face dice si el render lo corre solo hacia el costado del área segura cuando tapa la cara
-    (face_avoidance.py): lo hacen los gráficos que van al costado de la cabeza (los objetos pixel, los engranajes, el
-    cronómetro, el robotito que saluda). Cada uno se puede dejar quieto con avoid_face=False al crearlo (o poniendo
-    avoids_face = False)."""
+    avoids_face dice si el render lo corre hacia el costado del área segura cuando tapa la cara (face_avoidance.py): lo
+    hacen los gráficos que van al costado de la cabeza (los objetos pixel, los engranajes, el cronómetro, el robotito
+    que saluda). Cada uno se puede dejar quieto con avoid_face=False al crearlo (o poniendo avoids_face = False).
+    face_shift (un FaceShift) es cuánto se corre en cada momento: se suma al dibujarlo, sin cambiar dónde lo puso el
+    plan."""
     LAYOUT_KIND = KIND_GRAPHIC
     layout_label = "gráfico"
     layout_scene = None     # nombre de la escena gráfica que forma (para avisar si se repite o dura muy poco)
     crosses_frame = False   # True si a propósito entra por un costado y sale por el otro (no se acomoda a lo ancho)
     avoids_face = False     # True si el render lo corre hacia el costado cuando tapa la cara (face_avoidance.py)
+    face_shift = None       # FaceShift: cuánto se corre a lo ancho en cada momento para no tapar la cara
 
     def translate(self, delta_x, delta_y):
         """Corre el gráfico entero: cada gráfico sabe qué puntos lo ubican (pie, centro, piso…)."""
@@ -107,13 +144,23 @@ class Overlay:
     def draw(self, canvas, time, layer="all"):
         if layer == BEHIND_LAYER or not self.is_visible(time):
             return
-        self._draw(canvas, time)
+        shift = self.face_shift.at(time) if self.face_shift is not None else 0
+        if not shift:
+            self._draw(canvas, time)
+            return
+        self.translate(shift, 0)   # enteros: al volver queda exactamente donde lo puso el plan
+        try:
+            self._draw(canvas, time)
+        finally:
+            self.translate(-shift, 0)
 
     def _presence(self, time):
-        """Escala de aparición (rebote al entrar) y de salida (se achica al irse)."""
+        """Escala de aparición (rebote al entrar), de salida (se achica al irse) y de los saltos al otro lado de la
+        cara (face_shift)."""
         appear = ease_out_back(clamp01((time - self.start) / POP_SECONDS))
         leave = ease_out_cubic(clamp01((self.end - time) / LEAVE_SECONDS))
-        return max(0.0, appear * leave)
+        hop = self.face_shift.presence(time) if self.face_shift is not None else 1.0
+        return max(0.0, appear * leave * hop)
 
     def _draw(self, canvas, time):
         raise NotImplementedError

@@ -665,27 +665,41 @@ def test_layout_warns_when_a_text_covers_the_face_unless_it_goes_behind_the_pers
     assert hidden.status == OK and without_face.status == INFO, (hidden, without_face)
 
 
-def test_layout_warns_when_a_pixel_graphic_covers_the_face_but_not_in_scenes_without_the_person():
-    """Guido, con #4 (27/11/2026): «hay ciertos pixel art que me tapan la cara». En el gancho 3 el informe pixel cubría
-    el 12 % de la caja de la cara y el verificador decía «ningún texto tapa la cara»: los gráficos no se miraban. Un
-    gráfico en una esquina de la caja (afuera del óvalo de la cara) no avisa, ni uno en los cuadros sin la persona (la
-    escena «sistema», la carpeta: ahí el layout no trae la cara)."""
+def test_layout_warns_when_a_pixel_graphic_covers_the_face_in_any_frame_but_not_in_scenes_without_the_person():
+    """Guido, con #4 (27/11/2026): «hay ciertos pixel art que me tapan la cara». En el gancho 3 el informe pixel tapaba
+    el costado de la cara y el verificador decía «ningún texto tapa la cara»: los gráficos no se miraban. Ahora avisa un
+    gráfico sobre el óvalo de la cara aunque sea en un solo cuadro (el motor puede mover un gráfico con la cara); uno en
+    una esquina de la caja (afuera del óvalo) no, ni uno en los cuadros sin la persona (la escena «sistema», la
+    carpeta: ahí el layout no trae la cara)."""
     face_box = (480, 530, 800, 890)                       # 320 × 360: como la cara del gancho 3 de #4
     face = _element("face", "face", "cara", [(_seconds(0, 2), face_box)])
     report = _element("pixel-prop-0007", "graphic", "objeto pixel «report»",
-                      [(_seconds(0.5, 1.5), (735, 520, 905, 745))])          # tapa 65 × 215 px: el 12 %
+                      [(_seconds(0.5, 1.5), (735, 520, 905, 745))])          # el costado de la frente y la sien
+    one_frame = _element("pixel-prop-0009", "graphic", "objeto pixel «bug»", {40: (560, 640, 700, 760)})
     corner = _element("pixel-prop-0008", "graphic", "objeto pixel «book»",
-                      [(_seconds(0.5, 1.5), (760, 500, 930, 610))])          # la esquina de arriba: el 3 %
+                      [(_seconds(0.5, 1.5), (760, 500, 930, 610))])          # la esquina de la caja: no es cara
     robot = _element("system-scene-00300-robot", "graphic", "robotito de la escena «sistema»",
                      [(_seconds(2, 3), (400, 500, 800, 900))])               # después de la cara: otra escena
     with tempfile.TemporaryDirectory() as folder:
         covering = _layout_results(folder, [face, report])["Cara"]
+        for_a_frame = _layout_results(folder, [face, one_frame])["Cara"]
         in_the_corner = _layout_results(folder, [face, corner])["Cara"]
         without_person = _layout_results(folder, [face, robot])["Cara"]
-    assert covering.status == WARNING and "«report»" in covering.detail and "12 %" in covering.detail, covering
+    assert covering.status == WARNING and "«report»" in covering.detail and "10 %" in covering.detail, covering
     assert "gráfico" in covering.detail, covering
+    assert for_a_frame.status == WARNING and "«bug»" in for_a_frame.detail and "1.60 y 1.64 s" in for_a_frame.detail, \
+        for_a_frame
     assert in_the_corner.status == OK and "ni gráfico" in in_the_corner.detail, in_the_corner
     assert without_person.status == OK, without_person
+
+
+def test_the_face_oval_share_counts_the_face_and_not_the_corners_of_its_box():
+    from layout_checks import face_cover_share
+    face = (0, 0, 200, 300)
+    assert abs(face_cover_share(face, face) - 1.0) < 1e-9
+    assert abs(face_cover_share((0, 0, 100, 300), face) - 0.5) < 0.01, "la mitad izquierda es la mitad del óvalo"
+    assert face_cover_share((0, 0, 30, 40), face) == 0.0, "una esquina de la caja no es cara"
+    assert face_cover_share((300, 0, 400, 300), face) == 0.0
 
 
 def _visible(fractions_by_span):
