@@ -2788,17 +2788,21 @@ def test_a_prop_slides_away_smoothly_when_the_face_comes_closer_in_the_same_shot
 
 def test_a_prop_shrinks_and_grows_on_the_other_side_when_the_face_crosses_it_in_the_same_shot():
     """Sin corte, la cara pasa por donde está el objeto (de la izquierda a la derecha): deslizándose le pasaría por
-    encima. Se achica hasta desaparecer, cambia de costado y vuelve a crecer del otro lado, y no toca la cara."""
+    encima. Se achica hasta desaparecer, cambia de costado y vuelve a crecer del otro lado, y no toca la cara. Al
+    volver a crecer rebota (un objeto de 7 px se dibuja de 8 un momento) y tampoco ahí sale del área segura: Codex,
+    en el PR #29, vio que el borde se medía sin el rebote y el libro quedaba 10 px afuera en un cuadro."""
     from face_avoidance import HOP, LEFT
     from prop_overlays import PixelProp
+    from safe_layout import SAFE_LEFT
     eyes = _walking_eyes(374, 720, 10, 35)                          # la cara cruza de x 300 a 784 en el cuadro
-    book = PixelProp(0.0, TEST_FACE_SECONDS, "book", (820, 650), 5, bob=False)
+    book = PixelProp(0.0, TEST_FACE_SECONDS, "book", (820, 650), 7, bob=False)
     plan = _face_plan([book])
     decisions, messages = _keep_off_face(plan, eye_track=eyes)
     faces, after = _faces_and_boxes(plan, book, eye_track=eyes)
     assert len(decisions) == 1 and [(move.place, move.how) for move in decisions[0].moves] == [(LEFT, HOP)], decisions
     hop_frame = round(decisions[0].moves[0].time * FRAMES_PER_SECOND)
     assert hop_frame not in after, ("en el salto no se ve", hop_frame)
+    assert min(box[0] for box in after.values()) >= SAFE_LEFT, ("adentro del área segura, también al rebotar", after)
     assert not any(_boxes_touch(after[frame], faces[frame]) for frame in after), "no toca la cara en ningún cuadro"
     assert after[hop_frame - 6][0] > faces[hop_frame - 6][2] and after[hop_frame + 6][2] < faces[hop_frame + 6][0]
     assert "vuelve a crecer" in messages[0], messages

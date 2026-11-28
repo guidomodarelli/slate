@@ -25,8 +25,9 @@ cara de su tamaño real, face_size.py, y los cortes del video y del plan):
      de su caja (afuera del óvalo de la cara), se dice sin avisar.
   4. Si está al costado, tiene tres lugares, siempre a la misma altura: donde lo puso el plan y el borde de cada costado
      del área segura (instagram_zones.py: x 130 a la izquierda; a la derecha, x 845, o 950 si todo el grupo queda
-     arriba de la columna de íconos, y 900), bien afuera de la cara como pidió Guido. Si la grilla de sus píxeles lo
-     deja unos píxeles afuera del área segura, se vuelve a medir y se corre lo que falta: nunca sale.
+     arriba de la columna de íconos, y 900), bien afuera de la cara como pidió Guido. Si la grilla de sus píxeles (o el
+     rebote al volver a crecer después de un salto, paso 6) lo deja unos píxeles afuera del área segura, se vuelve a
+     medir lo que de verdad se dibuja y se corre lo que falta: nunca sale.
   5. En cada cuadro medido, cada lugar cuesta algo: tapar el óvalo de la cara (lo que mide el verificador,
      verification/layout_checks.face_cover_share) es lo peor; después, tocar la caja de la cara, pisar un texto u
      otro gráfico que se ve al mismo tiempo y tocar el margen; no estar donde lo puso el plan, o estar del otro lado
@@ -57,7 +58,7 @@ import kinetic_paths  # noqa: F401  (suma verification/: «tapa la cara» se mid
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
 from layout_checks import face_cover_share  # noqa: E402
 from layout_record import KIND_GRAPHIC, LayoutRecorder, active_recorder, ink_box
-from overlays import FaceShift
+from overlays import POP_SECONDS, FaceShift
 from safe_layout import ICONS_TOP, SAFE_LEFT, SAFE_RIGHT, UPPER_RIGHT
 from scenes import FACE_HALF_WIDTH_EYE_SPANS, FrameContext
 from text_layers import ALL_LAYERS, WordBlock
@@ -570,16 +571,38 @@ def _trajectory(group, frames, path, places, faces, rates, cut_frames, fps):
     return FaceShift(tuple(points), tuple(hops)), moves
 
 
-def _boxes_along(group, places, face_shift, fps):
-    """Las cajas del grupo en cada cuadro medido con su recorrido: las medidas del lugar donde está o, mientras se
-    desliza, las del plan corridas."""
-    by_shift = {place.shift: place.boxes for place in places.values()}
-    boxes = {}
-    for frame, base in group.boxes.items():
-        shift = face_shift.at(frame / fps)
-        measured = by_shift.get(shift, {})
-        boxes[frame] = measured.get(frame) or _shifted(base, shift)
-    return boxes
+def _place_of(frames, path, frame):
+    """El lugar del recorrido en un cuadro cualquiera: el del último cuadro medido hasta ese."""
+    return path[max(0, bisect.bisect_right(frames, frame) - 1)]
+
+
+def _settled_trajectory(group, frames, path, places, faces, rates, cut_frames, fps):
+    """El recorrido (FaceShift y sus Move) con el grupo adentro del área segura en lo que de verdad se dibuja. Se le
+    pone el recorrido a cada gráfico del grupo y se mide el grupo así, también en cada cuadro en que vuelve a crecer
+    después de un salto al otro lado de la cara (el rebote lo agranda una celda: un objeto de 7 px se dibuja de 8 y
+    salía 10 px del área segura). Si en algún lugar se sale, ese lugar se corre lo que falta y se arma de nuevo. Deja
+    el recorrido puesto y las cajas medidas en group.boxes."""
+    last = max(frames)
+    for _ in range(SETTLE_ATTEMPTS):
+        face_shift, moves = _trajectory(group, frames, path, places, faces, rates, cut_frames, fps)
+        for member in group.members:
+            member.face_shift = face_shift
+        regrowing = {frame for hop in face_shift.hops
+                     for frame in range(math.ceil(hop * fps - 1e-9), math.ceil((hop + POP_SECONDS) * fps) + 1)}
+        measured_frames = sorted(set(frames) | {frame for frame in regrowing if frame <= last})
+        boxes = _measured(group.members, measured_frames, fps)
+        nudged = False
+        for key in set(path):
+            there = {frame: box for frame, box in boxes.items() if _place_of(frames, path, frame) == key}
+            nudge = _overflow_nudge(there) if there else 0
+            if nudge:
+                place = places[key]
+                places[key] = _Place(place.shift + nudge, {frame: _shifted(box, nudge) for frame, box in place.boxes.items()})
+                nudged = True
+        if not nudged:
+            break
+    group.boxes = boxes
+    return face_shift, moves
 
 
 def _describe_moves(group, path, moves):
@@ -656,10 +679,8 @@ def _decide(group, faces, obstacles, cut_frames, fps):
     else:
         for side in set(path) - {PLAN}:   # cada borde, medido con los cuadros en que el grupo está ahí
             places[side] = _edge_place(group, side, fps, [frame for frame, place in zip(frames, path) if place == side])
-        decision.face_shift, decision.moves = _trajectory(group, frames, path, places, faces, rates, cut_frames, fps)
-        for member in group.members:
-            member.face_shift = decision.face_shift
-        group.boxes = _boxes_along(group, places, decision.face_shift, fps)
+        decision.face_shift, decision.moves = _settled_trajectory(group, frames, path, places, faces, rates,
+                                                                  cut_frames, fps)
     return _with_message(decision, group, path, faces, obstacles, fps)
 
 
