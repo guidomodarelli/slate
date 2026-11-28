@@ -206,6 +206,16 @@ def _report(draw):
         draw.rectangle((3, y, 18 - (index % 2) * 5, y), fill=LINE_GREY)
 
 
+def _report_checked(draw):
+    """El informe ya revisado: el mismo gráfico y un tilde verde en cada renglón («verificá vos las referencias»)."""
+    _report(draw)
+    for index in range(3):
+        y = 21 + 3 * index
+        draw.rectangle((3, y - 1, 18, y + 1), fill=PAPER)              # tapa el renglón gris
+        draw.line([(3, y), (4, y + 1), (6, y - 1)], fill=GREEN_DARK)    # el tilde
+        draw.rectangle((8, y, 17 - (index % 2) * 4, y), fill=LINE_GREY)
+
+
 def _link(draw):
     """Un enlace: dos eslabones de cadena cruzados (el «enlace de donde salió»)."""
     draw.rounded_rectangle((0, 7, 17, 17), radius=5, fill=STEEL)        # el eslabón de la izquierda
@@ -257,6 +267,7 @@ PROPS = {
     "folder": PropDrawing((30, 24), _folder),
     "target": PropDrawing((29, 28), _target),
     "report": PropDrawing((22, 30), _report),
+    "report_checked": PropDrawing((22, 30), _report_checked),
     "link": PropDrawing((29, 18), _link),
     "building": PropDrawing((31, 27), _building),
 }

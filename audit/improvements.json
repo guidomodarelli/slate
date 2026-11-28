@@ -1299,7 +1299,7 @@
     },
     {
       "id": "B4",
-      "title": "Objetos pixel nuevos: informe con gráfico, enlace de cadena y edificio oficial",
+      "title": "Objetos pixel nuevos: informe con gráfico, informe con tildes, enlace de cadena y edificio oficial",
       "area": "styles",
       "impact": "low",
       "status": "done",
@@ -1308,13 +1308,14 @@
       "files": [
         "styles/kinetic/pixel_props.py",
         "assets/props/report.png",
+        "assets/props/report_checked.png",
         "assets/props/link.png",
         "assets/props/building.png",
         "assets/README.md"
       ],
       "date": "2026-11-27",
       "commit": null,
-      "verified_by": "«report», «link» y «building» en pixel_props.PROPS (con el contorno y la sombra de los demás), exportados por assets/export_assets.py a assets/props/ y en el catálogo. Se ven en los tres reels de #4 (hoja de cuadros del verificador)."
+      "verified_by": "«report», «report_checked» (el informe con un tilde verde en cada renglón, para «verificá las referencias», pedido con el feedback de la v1: en lugar de la pantalla «analizando»), «link» y «building» en pixel_props.PROPS (con el contorno y la sombra de los demás), exportados por assets/export_assets.py a assets/props/ y en el catálogo. Se ven en los tres reels de #4 (hoja de cuadros del verificador)."
     }
   ],
   "renamed_paths": [
