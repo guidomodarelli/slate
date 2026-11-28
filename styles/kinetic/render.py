@@ -180,6 +180,15 @@ def _warn_about_doubtful_eyes(similarity, start_time):
           "se corrió, medilos y pasáselos al plan en un <video>.eyes.json (eye_track_path).", flush=True)
 
 
+def _report_eye_band(track):
+    """Si el seguimiento tuvo que usar una franja de los ojos más angosta que la de siempre (la cara sale chica: se
+    grabó más lejos), lo dice, para que se mire el punto de los ojos en la hoja de cuadros."""
+    if track.band_scale < 1.0:
+        print(f"  · ojos: la cara sale chica (se grabó más lejos): los sigo con una franja más angosta, el "
+              f"{track.band_scale * 100:.0f} % de la de siempre. Mirá el punto de los ojos en la hoja de cuadros.",
+              flush=True)
+
+
 def _eye_track(plan, frame_count):
     """El seguimiento de ojos de todo el video, en píxeles del crudo (un centro por cuadro).
 
@@ -198,6 +207,7 @@ def _eye_track(plan, frame_count):
     def follow():
         track = track_eye_band_with_similarity(plan.video_path, FRAMES_PER_SECOND, frame_count, start_time,
                                                start_center, cut_times)
+        _report_eye_band(track)
         return np.column_stack([track.centers, track.similarity]).astype(np.float32)
     stored = cached_array("eye_track", key, follow)
     _warn_about_doubtful_eyes(stored[:, 2], start_time)
