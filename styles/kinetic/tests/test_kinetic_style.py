@@ -2477,6 +2477,97 @@ def test_a_scene_title_in_letters_is_judged_as_text_before_drawing_and_in_the_la
         ("graphic", True, True, "heavy"), title
 
 
+STAGE_SECONDS = 3.0
+STAGE_REPORT_PATH = ((0.0, (300, 900)), (1.0, (300, 900)), (2.0, (780, 700)))
+STAGE_PIXEL = 8
+
+
+def _stage_scene():
+    from pixel_stage import ROBOT, PixelStageScene, StageActor
+    report = StageActor("report", STAGE_REPORT_PATH, appear=0.2, leave=2.4, pixel_size=STAGE_PIXEL, bob=False)
+    robot = StageActor(ROBOT, ((0.0, (540, 1200)),), appear=0.5, height=300, bob=False)
+    return PixelStageScene(0.0, STAGE_SECONDS, [report, robot]), report, robot
+
+
+def test_the_pixel_stage_moves_each_actor_along_its_path_in_whole_pixels():
+    """Escena pixel a pantalla completa (regla de Guido del 27/11/2026: una animación que explique cada frase, también
+    sin la cara): cada actor aparece en su momento, sigue su recorrido (quieto hasta 1 s, después hasta (780, 700)) y se
+    va; siempre en píxeles enteros de su dibujo, así no se deforma."""
+    from pixel_stage import POP_SECONDS
+    scene, report, robot = _stage_scene()
+    assert scene._sprite(report, 0.1) is None, "antes de aparecer no se ve"
+    still, moving, arrived = scene._sprite(report, 0.9), scene._sprite(report, 1.5), scene._sprite(report, 2.2)
+    for image, left, top in (still, moving, arrived):
+        assert left % STAGE_PIXEL == 0 and top % STAGE_PIXEL == 0, (left, top)
+        assert image.width % STAGE_PIXEL == 0 and image.height % STAGE_PIXEL == 0, image.size
+    centers = [(left + image.width / 2, top + image.height / 2) for image, left, top in (still, moving, arrived)]
+    assert abs(centers[0][0] - 300) <= STAGE_PIXEL and abs(centers[2][0] - 780) <= STAGE_PIXEL, centers
+    assert centers[0][0] < centers[1][0] < centers[2][0] and centers[0][1] > centers[1][1] > centers[2][1], centers
+    assert scene._sprite(report, 2.4 + POP_SECONDS + 0.01) is None, "después de irse no se ve"
+    assert scene._sprite(robot, 1.0) is not None and scene._sprite(robot, 0.4) is None
+
+
+def test_the_pixel_stage_paints_its_actors_and_lays_out_their_ink():
+    """Lo que se pinta es lo que va al layout: la caja de cada actor coincide con la tinta que cambia contra el fondo
+    (a un píxel del dibujo, por la sombra dura), y la escena no muestra a la persona."""
+    scene, report, robot = _stage_scene()
+    background = np.asarray(scene.render(FrameContext(0.05, None, None, None))).astype(np.int16)
+    frame = np.asarray(scene.render(FrameContext(0.9, None, None, None))).astype(np.int16)
+    parts = scene.layout_parts(0.9)
+    assert [part.label for part in parts] == ["objeto pixel «report» de la escena pixel", "robotito de la escena pixel"]
+    changed = np.abs(frame - background).max(axis=2) > 30
+    for part in parts:
+        x0, y0, x1, y1 = part.box
+        inside = changed[y0:y1, x0:x1]
+        rows, columns = np.nonzero(inside)
+        assert len(rows), part
+        assert columns.min() <= STAGE_PIXEL and rows.min() <= STAGE_PIXEL, (part, columns.min(), rows.min())
+        assert inside.shape[1] - 1 - columns.max() <= STAGE_PIXEL * 2 and inside.shape[0] - 1 - rows.max() <= STAGE_PIXEL * 2
+    outside = changed.copy()
+    for part in parts:
+        x0, y0, x1, y1 = part.box
+        outside[max(0, y0 - STAGE_PIXEL):y1 + STAGE_PIXEL * 2, max(0, x0 - STAGE_PIXEL):x1 + STAGE_PIXEL * 2] = False
+    assert not outside.any(), "no se pinta nada fuera de los actores"
+    assert scene.face_box(None) is None and scene.eye_point(None) is None
+
+
+def test_the_pixel_stage_warns_before_drawing_an_actor_under_instagram():
+    """Un actor debajo de la columna de íconos de Instagram se avisa antes de dibujar, como en las demás escenas."""
+    import render
+    from pixel_stage import PixelStageScene, StageActor
+    under_icons = PixelStageScene(0.0, 1.0, [StageActor("report", ((0.0, (930, 1300)),), appear=0.0, bob=False)])
+    safe = PixelStageScene(0.0, 1.0, [StageActor("report", ((0.0, (540, 900)),), appear=0.0, bob=False)])
+    frames = FRAMES_PER_SECOND
+    warned = safe_layout.warn_about_scenes([under_icons], frames, render._scene_at, report=lambda message: None)
+    assert warned and "«report»" in warned[0] and "íconos" in warned[0], warned
+    assert safe_layout.warn_about_scenes([safe], frames, render._scene_at, report=lambda message: None) == []
+
+
+def test_the_pixel_stage_refuses_unknown_props_and_paths_out_of_order():
+    from pixel_stage import StageActor
+    for broken in (lambda: StageActor("no_existe", ((0.0, (0, 0)),), appear=0.0),
+                   lambda: StageActor("report", ((1.0, (0, 0)), (0.5, (10, 10))), appear=0.0),
+                   lambda: StageActor("report", (), appear=0.0)):
+        try:
+            broken()
+            raise AssertionError("tenía que fallar")
+        except ValueError as error:
+            assert "StageActor" in str(error) or "pixel_props" in str(error), error
+
+
+def test_the_system_scene_keeps_its_background():
+    """La escena «sistema» usa el fondo compartido de las escenas pixel: el mismo degradé con la grilla de puntos de
+    siempre (un píxel de grilla cada GRID_STEP_CELLS píxeles del dibujo)."""
+    from pixel_stage import GRID_DOT, GRID_STEP_CELLS, pixel_grid_background
+    from system_scene import SystemNode, SystemScene
+    scene = SystemScene(0.0, 1.0, (540, 900), [SystemNode(5.0, "book", (250, 500))], pixel_size=6)
+    background = np.asarray(scene.background)
+    assert np.array_equal(background, np.asarray(pixel_grid_background(6)))
+    step = GRID_STEP_CELLS * 6
+    assert tuple(background[step // 2, step // 2]) == GRID_DOT and tuple(background[step // 2 + 5, step // 2 + 5]) == GRID_DOT
+    assert tuple(background[step // 2 + 6, step // 2]) != GRID_DOT
+
+
 def run_all():
     tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
     failures = 0

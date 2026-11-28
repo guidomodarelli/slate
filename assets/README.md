@@ -59,7 +59,9 @@ está en `styles/kinetic/pixel_props.py` (`PROPS`, `make_prop`, y `make_gear` pa
   `props/target.png` (diana con la flecha en el centro: «el resultado», «los criterios»).
 - `props/report.png` (informe con gráfico de barras: «informes»), `props/report_checked.png` (el mismo informe con un
   tilde verde en cada renglón: «verificá las referencias»), `props/link.png` (dos eslabones de cadena: «el
-  enlace de donde salió») y `props/building.png` (edificio oficial con columnas: «fuentes oficiales»). Hechos para #4
+  enlace de donde salió») y `props/building.png` (edificio oficial con columnas: «fuentes oficiales»).
+- `props/check.png` (tilde verde) y `props/cross.png` (X roja): para contraponer lo que está bien o es fácil y lo que
+  está mal o es difícil. En la portada pueden reemplazar esas palabras; en el guion van al lado. Hechos para #4
   (27/11/2026).
 
 En el estilo kinético se animan con `styles/kinetic/prop_overlays.py`: `PixelProp` (aparece creciendo de a
