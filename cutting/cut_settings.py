@@ -1,6 +1,5 @@
 """Parámetros del corte del crudo. Cambiarlos acá, no en el código."""
 import cutting_paths  # noqa: F401
-from reel_contracts import LOUDNORM_FILTER  # noqa: E402
 from thresholds import MIN_LEAD_BEFORE_WORD_SECONDS, MIN_TAIL_AFTER_WORD_SECONDS  # noqa: E402
 
 TOOL_NAME = "Corte del crudo"
@@ -74,7 +73,6 @@ DEFAULT_DENOISER = "arnndn_50"
 NO_DENOISER = "ninguno"            # --quitar-ruido ninguno: sin reductor
 AB_TRIAL_BACKGROUND_DB = 8.0   # cuánto baja el fondo en las variantes «pausas» del A/B (cutting/voice_ab.py)
 AB_DEFAULT_SECONDS = 15.0
-AB_LOUDNORM_FILTER = LOUDNORM_FILTER    # el A/B se escucha con el volumen igualado, el mismo filtro que el motor
 # El filtro de graves que se descartó (S1: Guido escuchó el A/B el 26/11/2026, «igual o peor»). Queda solo como
 # referencia de un cambio de timbre que se oye, en voice_ab.py (variante graves_100).
 VOICE_HIGHPASS_FILTER = "highpass=f=100:poles=2"
@@ -107,7 +105,6 @@ JOIN_TOOL_NAME = "Unir piezas"
 JOIN_TOOL_VERSION = "1.0.0"
 JOIN_VIDEO_CRF = 18                # se vuelve a comprimir una sola vez: casi sin pérdida (el motor usa 20)
 JOIN_AUDIO_SAMPLE_RATE = 48000
-JOIN_LOUDNORM_FILTER = LOUDNORM_FILTER   # el reel unido queda en el mismo volumen que pide el verificador
 JOIN_FRAME_TOLERANCE = 2           # cuadros de diferencia aceptados entre el layout de una pieza y su video
 JOIN_ID_PREFIX = "p"               # ids del layout sin número (raros): «p2-<id>» en la pieza 2
 JOIN_BACKUP_SUFFIX = ".anterior"   # con --force, el reel de antes se aparta así hasta que el nuevo quedó entero

@@ -1455,6 +1455,118 @@
         "B5"
       ],
       "verified_by": "Regla en «Reglas aprendidas» de profiles/guido.md: al texto del guion (lo que se dice) se le suma pixel art y nunca se le saca una palabra; en la portada del gancho (que no es literal) una palabra simple puede pasar a ser su pixel art, como «fácil» y «difícil» en el gancho 3 de #4."
+    },
+    {
+      "id": "M23",
+      "title": "Resortes en vez de curvas fijas: lo pixel aparece y se mueve con un resorte amortiguado, de a píxeles enteros",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Artículo de Raphael Aubry («i made 10+ motion videos with opus 5.5 in 3 days», skill abierta howseen-ai/claude-motion-design) que compartió Guido; ideas aprobadas el 28/11/2026. Se descartó usar esa herramienta (arma el video como página web) y su desenfoque por subcuadros (borronea el pixel art y multiplica por 8 el render). Detalle de Guido: si un valor cambia de objetivo varias veces, la suma de un resorte por cada cambio (pura función del tiempo) y un sobreimpulso leve como máximo",
+      "evidence": "Las entradas crecían con ease_out_back (un 8 % de sobreimpulso fijo, que con píxeles de 6 nunca se veía: 6 × 1,08 = 6,48 redondea a 6) y lo que se desliza iba con curvas fijas: PixelProp(move_to) a velocidad pareja (recién llegaba al irse) y los actores de la escena pixel con ease_in_out_cubic, sin peso.",
+      "files": [
+        "styles/kinetic/motion.py",
+        "styles/kinetic/overlays.py",
+        "styles/kinetic/prop_overlays.py",
+        "styles/kinetic/pixel_stage.py",
+        "styles/kinetic/system_scene.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "depends_on": [
+        "M22"
+      ],
+      "date": "2026-11-28",
+      "commit": null,
+      "verified_by": "motion.spring: resorte amortiguado en forma cerrada (1 - e^(-z·w·t)·(cos(wd·t) + (z·w/wd)·sin(wd·t))), definido por cuánto tarda en asentarse; spring_pop (amortiguación 0,6: se pasa un 9,5 %) para las entradas de los gráficos (Overlay._presence, el «LEVEL UP!», la escena «sistema», la escena pixel y el volver a crecer del otro lado de la cara) y spring_path (0,75: se pasa un 2,8 %) para los recorridos: la suma de un resorte por cada tramo, que arranca en su punto de partida con la diferencia hasta el siguiente y se asienta a los 3/4 del tramo (en el segundo del punto ya está a menos del 0,7 %); un tramo de menos de medio cuadro es un salto. Lo usan PixelProp(move_to), el recorrido de los StageActor y overlays.FaceShift (el objeto que se corre con la cara, M22: se desliza con un resorte por cada cambio de lugar y salta en un corte). Tamaño y posición siguen en la grilla del píxel del dibujo. Pruebas nuevas: el resorte cruza el objetivo, se pasa poco (≤10 % y ≤4 %) y vuelve; el recorrido es exactamente la suma de resortes y no salta al cambiar de objetivo, y FaceShift también; un objeto de píxel 6 llega a 7 un par de cuadros y vuelve a 6, en su grilla; la lupa que se desliza se pasa apenas y vuelve antes de irse. Con el motor de main fallan las cuatro (no existe spring; con ease_out_back el objeto nunca pasa de 6; con la velocidad pareja nunca llega). Dos pruebas de M22 cambian: el deslizamiento admite pasarse un píxel del dibujo y volver una vez, y la lupa que recorre el informe va con él a cualquier costado (con el resorte llega antes a su punto y el borde derecho le deja 10 px menos, así que el informe y la lupa van juntos al izquierdo, donde no tocan el margen de la cara). Los planes no cambian."
+    },
+    {
+      "id": "M24",
+      "title": "Efectos de sonido en su pico medido: peak_sound pone el máximo de la envolvente justo en el segundo pedido",
+      "area": "sound",
+      "impact": "medium",
+      "status": "done",
+      "source": "Artículo de Raphael Aubry («i made 10+ motion videos with opus 5.5 in 3 days», skill abierta howseen-ai/claude-motion-design) que compartió Guido; ideas aprobadas el 28/11/2026. Se descartó usar esa herramienta (arma el video como página web) y su desenfoque por subcuadros (borronea el pixel art y multiplica por 8 el render)",
+      "evidence": "build_soundtrack ponía cada efecto desde su primera muestra y los planes compensaban a mano (SoundEvent(leak.peak_time - 0.13, \"whoosh\"), time - 0.08 para el soft_whoosh). Medido: el pico de un whoosh está a 0,27–0,28 s de su principio, el del soft_whoosh a 0,19–0,20 y el del «ding» a 0,23, así que con la compensación el whoosh pegaba 0,14 s después del destello. Además, un efecto con el segundo negativo rompía la mezcla (el recorte de numpy contaba desde el final).",
+      "files": [
+        "styles/kinetic/sound.py",
+        "styles/kinetic/examples/account_intro_plan.py",
+        "styles/kinetic/STYLE.md",
+        "CLAUDE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "date": "2026-11-28",
+      "commit": null,
+      "verified_by": "SoundEvent tiene align (ALIGN_START, lo de siempre, o ALIGN_PEAK) y peak_sound(segundo, tipo) arma uno con el pico ahí: el motor mide la envolvente (volumen eficaz en una ventana de 10 ms) del efecto que va a sonar, con su semilla, y lo corre. Lo que caería antes del principio del reel se recorta. Un SoundEvent de antes arranca en la misma muestra que siempre (los planes de 3 Editados no cambian de sonido). El plan de ejemplo usa peak_sound sin compensaciones y la ficha del estilo lo pide para los planes nuevos (regla del 2026-11-28); CLAUDE.md, para el whoosh del final de cada gancho. Prueba nueva: en la mezcla, el pico de un whoosh pedido a 1,0 s cae a menos de 5 ms, uno pedido a 0,1 s también (sin fallar) y un «ding» de siempre arranca en su muestra; falla con el motor de main."
+    },
+    {
+      "id": "M25",
+      "title": "Volumen en dos pasadas: se mide y se aplica una sola ganancia fija, -14 LUFS sin bombeo",
+      "area": "sound",
+      "impact": "high",
+      "status": "done",
+      "source": "Artículo de Raphael Aubry («i made 10+ motion videos with opus 5.5 in 3 days», skill abierta howseen-ai/claude-motion-design) que compartió Guido; ideas aprobadas el 28/11/2026. Se descartó usar esa herramienta (arma el video como página web) y su desenfoque por subcuadros (borronea el pixel art y multiplica por 8 el render)",
+      "evidence": "El reel se normalizaba con loudnorm de una pasada (modo dinámico): sube y baja la ganancia mientras suena y no sabe cuánto suena el audio entero. Medido el 28/11/2026: el cuerpo de #4 quedaba en -15,4 LUFS; una voz de prueba con picos altos, en -18,2; y un escalón de 10,3 dB entre una parte baja y una alta quedaba en 4,4 dB (bombeo). La voz de Guido tiene picos 22,6 dB sobre su volumen (#4: -36,8 LUFS con picos de -14,2 dBTP), así que la segunda pasada lineal sola no alcanza: loudnorm vuelve en silencio al modo dinámico si el pico más la ganancia pasa -1,5 dBTP. De paso apareció que loudnorm mide de menos en su modo dinámico, más cuanto más corto el audio (el gancho 1 de #4, 6,4 s: -40,15 en vez de -39,78 según ebur128, el medidor del verificador).",
+      "files": [
+        "verification/loudness_normalization.py",
+        "verification/reel_contracts.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/constants.py",
+        "cutting/piece_join.py",
+        "cutting/join_pieces.py",
+        "cutting/voice_ab.py",
+        "cutting/cut_settings.py",
+        "verification/tests/test_verification.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "cutting/tests/test_join_pieces.py"
+      ],
+      "date": "2026-11-28",
+      "commit": null,
+      "verified_by": "El contrato está en reel_contracts.py (LOUDNORM_MEASURE_FILTER y loudnorm_linear_filter) y lo corre verification/loudness_normalization.py, que usan el motor (render.py), la unión de piezas (piece_join.py, midiendo solo el sonido unido) y el A/B de la voz. Primera pasada: loudnorm con print_format=json, a 192 kHz y en su modo lineal sin ganancia (así mide como ebur128). Si los picos entran, la segunda es loudnorm lineal con lo medido; si no, antes va la ganancia y un limitador (alimiter a 192 kHz, techo 1 dB debajo de -1,5 dBTP, latency=true para no correr el audio) y se vuelve a medir, corrigiendo la ganancia y el techo hasta que la segunda pasada sea lineal. Con el video real de #4 (solo leído): el cuerpo pasa de -36,7 a -14,0 LUFS medido en el AAC final, con una ganancia fija y el limitador bajando 12,7 dB los picos (tres mediciones, 1,7 s); el gancho 1, de -39,8 a -14,0. Pruebas nuevas: una voz de prueba con picos queda a ±0,5 de -14 (la pasada única, en -18); un escalón de 10 dB sigue siendo de 10 (±0,2); el limitador no corre ningún golpe más de 1 ms ni cambia el largo; el silencio vuelve a la pasada única y lo dice; el motor deja un reel en -14 ±0,5; dos piezas unidas quedan en -14 y el cuerpo sigue 10 dB arriba del gancho (con la unión de main: -23,0 LUFS). El verificador mide igual que antes, con su tolerancia."
+    },
+    {
+      "id": "M26",
+      "title": "Continuidad entre animaciones: un objeto pixel se transforma en el siguiente celda por celda",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Artículo de Raphael Aubry («i made 10+ motion videos with opus 5.5 in 3 days», skill abierta howseen-ai/claude-motion-design) que compartió Guido; ideas aprobadas el 28/11/2026. Se descartó usar esa herramienta (arma el video como página web) y su desenfoque por subcuadros (borronea el pixel art y multiplica por 8 el render). Guido aprobó sumar la idea de «una sola forma que nunca se corta» en su pixel art: «Sí, sumala y también agrega la idea nueva»",
+      "evidence": "PixelPropSequence cambiaba de dibujo de golpe (con un saltito) y en la escena pixel un actor era siempre el mismo dibujo: para pasar de la carpeta al robotito, uno se iba y aparecía el otro.",
+      "files": [
+        "styles/kinetic/pixel_morph.py",
+        "styles/kinetic/prop_overlays.py",
+        "styles/kinetic/pixel_stage.py",
+        "styles/kinetic/STYLE.md",
+        "profiles/guido.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "date": "2026-11-28",
+      "commit": null,
+      "depends_on": [
+        "M23"
+      ],
+      "verified_by": "styles/kinetic/pixel_morph.py: los dos dibujos (de pixel_props.PROPS o el robotito) en una misma grilla de celdas y cada celda pasa de uno al otro en su turno, un barrido en diagonal con el borde tramado (Bayer 4×4); nunca se suaviza ni se mezclan colores, y el primer y el último cuadro son exactamente cada dibujo solo, en su lugar. PixelPropSequence(…, morph_seconds=MORPH_SECONDS) transforma en cada cambio (sin morph_seconds cambia de golpe como antes) y StageActor(…, changes=((segundo, dibujo), …)) cambia de dibujo en su recorrido, con el tamaño del píxel de un dibujo al otro con un resorte. El layout anota la caja de cada cuadro de la transformación (la tinta pegada), así el aviso de Instagram y el verificador la controlan. Reglas: en profiles/guido.md (la de cada frase con una animación) y en las del estilo. Pruebas nuevas: el informe que se llena de tildes (antes y después igual que de golpe, en el medio celdas de los dos, solo sus colores y celdas enteras de 6), la carpeta que se vuelve el robotito (igual que cada uno solo al principio y al final, en su grilla, la caja del layout es su tinta y la etiqueta nombra los dos) y un actor que se transforma debajo de los íconos se avisa antes de dibujar. Fallan con el motor de main. Sin assets nuevos: usa los dibujos que ya había."
+    },
+    {
+      "id": "V10",
+      "title": "Revisión como director: hoja a tamaño celu, tiras de movimiento y puntaje del 1 al 10 antes de mostrar",
+      "area": "visual_review",
+      "impact": "high",
+      "status": "done",
+      "source": "Artículo de Raphael Aubry («i made 10+ motion videos with opus 5.5 in 3 days», skill abierta howseen-ai/claude-motion-design) que compartió Guido; ideas aprobadas el 28/11/2026. Se descartó usar esa herramienta (arma el video como página web) y su desenfoque por subcuadros (borronea el pixel art y multiplica por 8 el render)",
+      "evidence": "La hoja de cuadros (180 px de ancho, con zonas y cajas encima) sirve para ver si algo se sale o se encima, pero no qué se lee de verdad en el teléfono ni cómo se mueve: un rebote que se pasa, un objeto que salta en un corte, una letra que una máscara se come mientras entra. En #4 el verificador dejó pasar una letra de un título tapada por una máscara mala y objetos pixel tapando la cara.",
+      "files": [
+        "verification/review_sheets.py",
+        "verification/checks.py",
+        "verification/verify_reel.py",
+        "verification/pre_upload_hook.py",
+        "verification/thresholds.py",
+        "CLAUDE.md",
+        "verification/tests/test_verification.py"
+      ],
+      "date": "2026-11-28",
+      "commit": null,
+      "verified_by": "verify_reel.py arma además, en review/, la hoja a tamaño celu (<reel>_phone.jpg: los mismos cuadros de la hoja de cuadros a 360 px de ancho, 4 × 2 por página, sin marcas) y las tiras de movimiento (<reel>_motion.jpg: 10 cuadros seguidos desde 3 antes de cada momento, con el del momento en amarillo). Los momentos salen del layout (entra un bloque de texto o un gráfico, un gráfico se mueve 24 px por cuadro o más, arranca una escena) y de la lista de cortes; si hay más de 24 quedan los que más pesan, y una tira de lo que entra o se mueve sin corte ni escena va recortada alrededor de eso. El resultado «Director» dice dónde están y qué mirar; el hook de subida no las arma. CLAUDE.md («Verificar siempre») pide la revisión como director con puntaje del 1 al 10 en siete criterios (gancho en 2 s, legibilidad a tamaño celu, movimiento, algo nuevo cada 2–4 s, composición, que lo mostrado sea cierto, sincronía del sonido), mirando a propósito letras comidas por la máscara y objetos sobre la cara; los 3 problemas más grandes con su segundo, arreglarlos, rerenderizar solo lo afectado y repetir hasta 8 o más. Con #4 (solo leído, hojas en una carpeta temporal): reel_h1_v3 da 6 páginas a tamaño celu y 24 tiras en 4,2 s; mirándolas se ve el robotito pegado a la cabeza a los 7–8 s y, en reel_h3_v7, la «X» y el informe que saltan de costado en el corte de 3,76 s (581 px en un cuadro) y el título rojo «COMPROBARLO:» detrás del pelo en cada cuadro. Pruebas nuevas: con un layout de prueba, las tiras del texto que entra, del objeto que cruza (la única recortada, con el borde amarillo) y del corte, y la hoja del celu a 360 px; el verificador las lista en «Director» y el hook no las arma. Fallan con el verificador de main."
     }
   ],
   "renamed_paths": [

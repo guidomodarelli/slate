@@ -5,9 +5,11 @@ Qué es contrato y quién lo usa:
   · Formato del reel (REEL_SIZE, 1080×1920): el motor dibuja en ese lienzo (constants.py), las zonas de Instagram
     están medidas en él (instagram_zones.py) y el verificador exige ese tamaño (checks.py: «Formato», y un video con
     otro tamaño no es un reel para el hook de subida).
-  · Volumen (TARGET_LOUDNESS_LUFS, -14 LUFS integrados, y LOUDNORM_FILTER, el filtro que lo deja ahí): el motor
-    normaliza el reel con el filtro (render.py), el A/B de la voz se escucha igual (cutting/voice_ab.py) y el
-    verificador avisa si el reel se aleja del objetivo (checks.py: «Volumen»).
+  · Volumen (TARGET_LOUDNESS_LUFS, -14 LUFS integrados): desde el 28/11/2026 (M25) en dos pasadas, primero se mide
+    con LOUDNORM_MEASURE_FILTER y después se aplica loudnorm_linear_filter con lo medido (una ganancia fija, sin
+    bombeo). Lo corre verification/loudness_normalization.py, que usan el motor (render.py) y la unión de piezas
+    (cutting/piece_join.py). LOUDNORM_FILTER, la pasada única de antes, queda de respaldo y para el A/B de la voz
+    (cutting/voice_ab.py). El verificador avisa si el reel se aleja del objetivo (checks.py: «Volumen»).
   · Lista de cortes (<video>.cuts.json): la escriben cutting/cut.py y cutting/attach_cuts.py (cut_manifest.py); el
     motor la lee para ubicar los cortes del plan (transcript.CutList) y la copia al lado de cada reel con las rutas
     reescritas (render.py); el verificador la lee para revisar que ningún corte se coma una palabra (checks.py). Forma:
@@ -50,7 +52,38 @@ REEL_SIZE = (REEL_WIDTH, REEL_HEIGHT)
 TARGET_LOUDNESS_LUFS = -14.0
 LOUDNORM_TRUE_PEAK_DBTP = -1.5
 LOUDNORM_RANGE_LU = 11
+LOUDNORM_MAX_RANGE_LU = 50   # el máximo que acepta loudnorm para LRA
+# La pasada de una sola vez (la de antes del 28/11/2026, y la de respaldo si no se puede medir): loudnorm en su modo
+# dinámico, que sube y baja la ganancia mientras suena (se oye como bombeo) y no siempre llega a -14
 LOUDNORM_FILTER = f"loudnorm=I={TARGET_LOUDNESS_LUFS:g}:TP={LOUDNORM_TRUE_PEAK_DBTP:g}:LRA={LOUDNORM_RANGE_LU:g}"
+# Dos pasadas (M25): primero se mide con LOUDNORM_MEASURE_FILTER (imprime un JSON al final) y después se aplica
+# loudnorm_linear_filter con lo medido: una sola ganancia fija para todo el reel, que lo deja en -14 sin bombeo. Lo
+# corre verification/loudness_normalization.py (lo usan el motor y la unión de piezas).
+# Se mide a 192 kHz (lo que usa loudnorm para el pico real) y con loudnorm en su modo lineal sin ganancia (los valores
+# «medidos» de relleno solo lo ponen en ese modo): en el modo dinámico, loudnorm mide de menos, más cuanto más corto es
+# el audio (medido el 28/11/2026 contra ebur128, el medidor del verificador: el gancho 1 de #4, de 6,4 s, -40,15 en vez
+# de -39,78; el cuerpo, de 63 s, -36,77 en vez de -36,65; un audio de prueba de 10 s, -33,88 en vez de -33,68). Así
+# medido coincide con ebur128 a la centésima que muestra.
+LOUDNORM_SAMPLE_RATE = 192000
+REEL_AUDIO_SAMPLE_RATE = 48000   # el sonido del reel (el motor, la unión de piezas y los efectos van a 48 kHz)
+LOUDNORM_MEASURE_FILTER = (f"aresample={LOUDNORM_SAMPLE_RATE},loudnorm=I={TARGET_LOUDNESS_LUFS:g}"
+                           f":TP={LOUDNORM_TRUE_PEAK_DBTP:g}:LRA={LOUDNORM_RANGE_LU:g}:measured_I={TARGET_LOUDNESS_LUFS:g}"
+                           ":measured_TP=-99:measured_LRA=1:measured_thresh=-24:offset=0:linear=true:print_format=json")
+# Las claves del JSON de loudnorm que hacen falta para la segunda pasada, y la que dice qué modo usó
+LOUDNORM_JSON_KEYS = ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+LOUDNORM_JSON_MODE_KEY = "normalization_type"
+LOUDNORM_LINEAR_MODE = "linear"
+
+
+def loudnorm_linear_filter(input_i, input_tp, input_lra, input_thresh, target_offset):
+    """La segunda pasada de loudnorm con lo que midió la primera: modo lineal (una ganancia fija). loudnorm solo lo
+    usa si los picos entran (input_tp + la ganancia ≤ LOUDNORM_TRUE_PEAK_DBTP); si no, vuelve al modo dinámico, por eso
+    quien la arma limita antes los picos (verification/loudness_normalization.py). El rango (LRA) solo cuenta en el modo
+    dinámico: si el audio tiene más que LOUDNORM_RANGE_LU, se le da el suyo para que loudnorm no descarte el lineal."""
+    allowed_range = min(LOUDNORM_MAX_RANGE_LU, max(float(LOUDNORM_RANGE_LU), round(float(input_lra) + 0.1, 1)))
+    return (f"loudnorm=I={TARGET_LOUDNESS_LUFS:g}:TP={LOUDNORM_TRUE_PEAK_DBTP:g}:LRA={allowed_range:g}"
+            f":measured_I={float(input_i):.2f}:measured_TP={float(input_tp):.2f}:measured_LRA={float(input_lra):.2f}"
+            f":measured_thresh={float(input_thresh):.2f}:offset={float(target_offset):.2f}:linear=true:print_format=json")
 
 # ── Lista de cortes (<video>.cuts.json) ──
 CUTS_MANIFEST_SUFFIX = ".cuts.json"

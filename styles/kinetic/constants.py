@@ -3,7 +3,7 @@
 El lienzo, el volumen y los grosores de letra son contratos con el verificador: salen de verification/reel_contracts.py.
 """
 import kinetic_paths  # noqa: F401  (suma verification/, donde están los contratos con el verificador)
-from reel_contracts import LOUDNORM_FILTER, REEL_HEIGHT, REEL_WIDTH, WEIGHT_BOLD, WEIGHT_HEAVY, WEIGHT_REGULAR
+from reel_contracts import REEL_HEIGHT, REEL_WIDTH, WEIGHT_BOLD, WEIGHT_HEAVY, WEIGHT_REGULAR
 
 # El lienzo es el formato del reel
 CANVAS_WIDTH = REEL_WIDTH
@@ -130,7 +130,7 @@ HAIR_ABOVE_EYES_SOURCE_PX = 375
 # Video de salida (el grano fuerte hace que el archivo pese muchísimo: 5 → 314 MB en 37 s)
 VIDEO_CRF = 20
 GRAIN_STRENGTH = 2
-LOUDNESS_FILTER = LOUDNORM_FILTER   # deja el reel en el volumen que pide el verificador (TARGET_LOUDNESS_LUFS)
+# El volumen (-14 LUFS) se deja en dos pasadas con verification/loudness_normalization.py (M25): ver render.py
 COLOR_GRADE_FILTER = ("eq=contrast=1.10:brightness=-0.03:saturation=0.86,"
                       "curves=all='0/0 0.25/0.19 0.5/0.45 0.75/0.74 1/0.94',"
                       "colorbalance=rs=0.03:bs=-0.03:rh=0.02:bh=-0.02,vignette=PI/4.6")

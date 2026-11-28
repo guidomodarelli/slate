@@ -1,4 +1,12 @@
-"""Efectos de sonido sintetizados (sin descargar nada): whoosh, golpe grave y click, mezclados con tu voz."""
+"""Efectos de sonido sintetizados (sin descargar nada): whoosh, golpe grave y click, mezclados con tu voz.
+
+Dónde cae cada efecto (M24): un SoundEvent se ubica por su principio (ALIGN_START, lo de siempre) o por su pico
+medido (ALIGN_PEAK, con peak_sound): el máximo de su envolvente cae justo en el segundo pedido. Un whoosh tiene su pico
+a los ~0,27 s y un «ding» a los 0,23 s; un click, un pop o un golpe, casi al principio. Los planes de antes compensaban
+a mano (SoundEvent(leak.peak_time - 0.13, "whoosh")) y siguen sonando igual porque el principio es lo de siempre; los
+planes nuevos usan peak_sound(segundo, tipo) y ponen el segundo en el que tiene que pegar (el corte, el destello, la
+palabra), sin restar nada.
+"""
 import math
 import subprocess
 import wave
@@ -16,19 +24,35 @@ DEFAULT_GAIN_DB = {"whoosh": -22.0, "soft_whoosh": -29.0, "impact": -27.0, "clic
                    "pop": -22.0, "tick": -30.0}
 CHIME_NOTES_HZ = (1046.5, 1318.5, 1568.0, 2093.0)
 CHIME_NOTE_SECONDS = 0.075
+ALIGN_START = "start"   # el efecto arranca en el segundo pedido (lo de siempre: los planes viejos compensan a mano)
+ALIGN_PEAK = "peak"     # el pico medido del efecto cae en el segundo pedido (los planes nuevos, con peak_sound)
+SOUND_ALIGNMENTS = (ALIGN_START, ALIGN_PEAK)
+# La envolvente es el volumen eficaz (RMS) en una ventana centrada de 10 ms: sigue la forma del whoosh sin saltar con
+# el ruido y corre un transitorio (un click) a lo sumo medio ventana, 5 ms (un octavo de cuadro a 25 cps).
+ENVELOPE_WINDOW_SECONDS = 0.01
 
 
 @dataclass
 class SoundEvent:
+    """Un efecto en el segundo time del reel. align dice qué parte del efecto cae ahí: su principio (ALIGN_START, lo
+    de siempre) o su pico medido (ALIGN_PEAK, lo que usan los planes nuevos con peak_sound)."""
     time: float
     kind: str
     gain_db: float = None
+    align: str = ALIGN_START
 
     def __post_init__(self):
         if self.kind not in SOUND_KINDS:
             raise ValueError(f"SoundEvent: tipo «{self.kind}» desconocido; usá uno de {SOUND_KINDS}")
+        if self.align not in SOUND_ALIGNMENTS:
+            raise ValueError(f"SoundEvent: align «{self.align}» desconocido; usá uno de {SOUND_ALIGNMENTS}")
         if self.gain_db is None:
             self.gain_db = DEFAULT_GAIN_DB[self.kind]
+
+
+def peak_sound(time, kind, gain_db=None):
+    """Un efecto con su pico medido justo en time (el corte, el destello, la palabra): lo de los planes nuevos (M24)."""
+    return SoundEvent(time, kind, gain_db, ALIGN_PEAK)
 
 
 def _one_pole_lowpass(signal, cutoffs_hz):
@@ -129,6 +153,42 @@ SYNTHESIZERS = {
 }
 
 
+def envelope_peak_seconds(samples):
+    """En qué segundo, desde su primera muestra, está el máximo de la envolvente de un sonido (muestras × canales):
+    el volumen eficaz en una ventana centrada de ENVELOPE_WINDOW_SECONDS."""
+    power = np.square(np.asarray(samples, np.float64)).mean(axis=1)
+    window = max(1, int(ENVELOPE_WINDOW_SECONDS * SAMPLE_RATE))
+    envelope = np.convolve(power, np.ones(window) / window, mode="same")
+    return float(np.argmax(envelope)) / SAMPLE_RATE
+
+
+def effect_peak_seconds(kind, seed=0):
+    """Dónde tiene su pico un efecto de ese tipo (con esa semilla, que es su lugar en la lista de efectos del plan)."""
+    if kind not in SYNTHESIZERS:
+        raise ValueError(f"sound.effect_peak_seconds: tipo «{kind}» desconocido; usá uno de {SOUND_KINDS}")
+    return envelope_peak_seconds(SYNTHESIZERS[kind](seed))
+
+
+def effect_start_sample(event, effect):
+    """La muestra del reel donde arranca el efecto: la de event.time o, con ALIGN_PEAK, la que deja su pico ahí.
+
+    Con el principio se redondea como siempre (hacia abajo), así un plan viejo suena muestra por muestra igual."""
+    if event.align == ALIGN_PEAK:
+        return int(round((event.time - envelope_peak_seconds(effect)) * SAMPLE_RATE))
+    return int(event.time * SAMPLE_RATE)
+
+
+def mix_effect(mix, effect, start):
+    """Suma effect a mix desde la muestra start. Lo que cae antes del principio o después del final del reel se
+    recorta (un efecto con el pico al principio del reel arranca antes de que empiece)."""
+    first = max(0, -start)
+    begin = max(0, start)
+    end = min(len(mix), start + len(effect))
+    if end <= begin or first >= len(effect):
+        return
+    mix[begin:end] += effect[first:first + end - begin]
+
+
 def extract_voice(video_path):
     result = subprocess.run([FFMPEG, "-v", "error", "-i", video_path, "-vn", "-ac", str(CHANNELS), "-ar", str(SAMPLE_RATE),
                              "-f", "s16le", "-"], capture_output=True)
@@ -144,11 +204,7 @@ def build_soundtrack(video_path, events, output_wav):
     mix = voice.copy()
     for seed, event in enumerate(events):
         effect = SYNTHESIZERS[event.kind](seed) * 10 ** (event.gain_db / 20)
-        start = int(event.time * SAMPLE_RATE)
-        if start >= len(mix):
-            continue
-        end = min(len(mix), start + len(effect))
-        mix[start:end] += effect[:end - start]
+        mix_effect(mix, effect, effect_start_sample(event, effect))
     peak = np.abs(mix).max()
     if peak > PEAK_LIMIT:
         mix *= PEAK_LIMIT / peak

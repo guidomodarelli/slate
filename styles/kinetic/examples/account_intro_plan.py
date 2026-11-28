@@ -50,7 +50,7 @@ from safe_layout import (SAFE_BOTTOM, SAFE_CENTER_X, SAFE_LEFT, SAFE_RIGHT, SAFE
                          UPPER_RIGHT, keep_inside, pin)
 from scenes import (AnalysisScene, DocumentDrop, FolderScene, IntroWindowScene, MapCard, MapScene,  # noqa: E402
                     PhoneScene, TalkingScene)
-from sound import SoundEvent  # noqa: E402
+from sound import peak_sound  # noqa: E402
 from text_layers import (Recede, TitleLine, WordBlock, WordSpec, build_karaoke, build_stack,  # noqa: E402
                          build_title)
 from transcript import CutList, Transcript  # noqa: E402
@@ -392,28 +392,30 @@ CARD_AND_SCENE_ENTRANCES = (HELLO["y"].start - 0.06, HELLO["para"].start - 0.20,
                             EXAMPLES.start - 0.18, CUT_NEW_WAYS - 0.06, FOLDER_ZOOM_START)
 KEY_WORD_IMPACTS = (HOOK_IMPACT, HELLO["potenciar"].start, CONTENT["menos"].start, ANYONE["no"].start,
                     ANYONE["técnicos"].start, IDEA["aplicar"].start, IDEA["profesión"].start)
+# Cada efecto con su pico medido donde tiene que pegar (peak_sound, M24): el destello, el corte, la palabra, sin
+# restarle a mano lo que tarda en sonar fuerte (antes, leak.peak_time - 0.13 para el whoosh)
 SOUND_EVENTS = (
-    [SoundEvent(leak.peak_time - 0.13, "whoosh") for leak in LIGHT_LEAKS[1:]]
-    + [SoundEvent(time - 0.08, "soft_whoosh") for time in ANGLE_CHANGES]
-    + [SoundEvent(time, "soft_whoosh") for time in CARD_AND_SCENE_ENTRANCES]
-    + [SoundEvent(time, "impact") for time in KEY_WORD_IMPACTS]
-    + [SoundEvent(NEW_WAYS["trabajar"].start + 0.02, "click")]
+    [peak_sound(leak.peak_time, "whoosh") for leak in LIGHT_LEAKS[1:]]
+    + [peak_sound(time, "soft_whoosh") for time in ANGLE_CHANGES]
+    + [peak_sound(time, "soft_whoosh") for time in CARD_AND_SCENE_ENTRANCES]
+    + [peak_sound(time, "impact") for time in KEY_WORD_IMPACTS]
+    + [peak_sound(NEW_WAYS["trabajar"].start + 0.02, "click")]
     # robotito, buscador, toques en el celular, documentos que caen, «level up» y botón «Seguir»
-    + [SoundEvent(HELLO["hola"].start + 0.02, "pop"), SoundEvent(CLOSING["seguime"].start, "pop"),
-       SoundEvent(CLOSING["nivel"].start, "chime")]
-    + [SoundEvent(PROFILE_FLOW.times.typing_start + 0.034 * index, "tick") for index in range(11)]
-    + [SoundEvent(time, "click") for time in (PROFILE_FLOW.times.result_tap, PROFILE_FLOW.times.reel_tap,
+    + [peak_sound(HELLO["hola"].start + 0.02, "pop"), peak_sound(CLOSING["seguime"].start, "pop"),
+       peak_sound(CLOSING["nivel"].start, "chime")]
+    + [peak_sound(PROFILE_FLOW.times.typing_start + 0.034 * index, "tick") for index in range(11)]
+    + [peak_sound(time, "click") for time in (PROFILE_FLOW.times.result_tap, PROFILE_FLOW.times.reel_tap,
                                               CLOSING["seguime"].start + 0.48)]
-    + [SoundEvent(time, "soft_whoosh") for time in (PROFILE_FLOW.times.profile_in, PROFILE_FLOW.times.reel_tap + 0.04)]
-    + [SoundEvent(drop.start, "soft_whoosh") for drop in DOCUMENT_DROPS]
-    + [SoundEvent(drop.start + 0.34, "pop") for drop in DOCUMENT_DROPS]
+    + [peak_sound(time, "soft_whoosh") for time in (PROFILE_FLOW.times.profile_in, PROFILE_FLOW.times.reel_tap + 0.04)]
+    + [peak_sound(drop.start, "soft_whoosh") for drop in DOCUMENT_DROPS]
+    + [peak_sound(drop.start + 0.34, "pop") for drop in DOCUMENT_DROPS]
     # el robotito profe toca «tu trabajo», corre en «más productivo», el cronómetro y los saltos de experiencia
-    + [SoundEvent(TEACH_START, "pop")] + [SoundEvent(time, "click") for time in YOUR_WORK_STARTS]
-    + [SoundEvent(RUN_START, "soft_whoosh")]
-    + [SoundEvent(RUN_START + 0.13 * step, "tick") for step in range(int((RUN_END - RUN_START) / 0.13))]
-    + [SoundEvent(STOPWATCH_START, "pop")]
-    + [SoundEvent(STOPWATCH_START + 0.12 + 0.075 * step, "tick") for step in range(11)]
-    + [SoundEvent(time, "tick") for time in XP_STEP_TIMES]
+    + [peak_sound(TEACH_START, "pop")] + [peak_sound(time, "click") for time in YOUR_WORK_STARTS]
+    + [peak_sound(RUN_START, "soft_whoosh")]
+    + [peak_sound(RUN_START + 0.13 * step, "tick") for step in range(int((RUN_END - RUN_START) / 0.13))]
+    + [peak_sound(STOPWATCH_START, "pop")]
+    + [peak_sound(STOPWATCH_START + 0.12 + 0.075 * step, "tick") for step in range(11)]
+    + [peak_sound(time, "tick") for time in XP_STEP_TIMES]
 )
 
 PLAN = ReelPlan(video_path=VIDEO_PATH, output_path=OUTPUT_PATH, scenes=SCENES, text_blocks=TEXT_BLOCKS,

@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from constants import FONT_GROTESK, WHITE
 from layout_record import KIND_GRAPHIC, LetterLook, composite_layer, lettering
-from motion import clamp01, ease_in_out_cubic, ease_out_back, ease_out_cubic, lerp, multiply_alpha, paste_rgba
+from motion import clamp01, ease_out_cubic, lerp, multiply_alpha, paste_rgba, spring_path, spring_pop
 from pixel_assets import (PIXEL_INK, PIXEL_WHITE, PIXEL_YELLOW, PIXEL_YELLOW_LIGHT, draw_pixel_stick,
                           make_pixel_hand, make_pixel_star, make_pixel_stopwatch, make_pixel_text, pixel_layer,
                           upscale_layer)
@@ -23,8 +23,9 @@ from text_layers import BEHIND_LAYER, is_accent
 from typography import load_font
 from ui_elements import make_follow_button
 
-POP_SECONDS = 0.25
+POP_SECONDS = 0.25          # lo que tarda en asentarse el resorte con que aparece cada gráfico (M23)
 LEAVE_SECONDS = 0.15
+LEVEL_TITLE_POP_SECONDS = 0.28
 WAVE_PERIOD_SECONDS = 0.5
 WAVE_SWING_DEG = 24
 HOVER_BOB_PX = 10
@@ -82,24 +83,19 @@ LEVEL_TITLE_LOOK = LetterLook(accent=is_accent(LEVEL_TITLE_COLOR), weight=PIXEL_
 class FaceShift:
     """Cuánto se corre a lo ancho un gráfico en cada momento para no tapar la cara (lo arma face_avoidance.py).
 
-    points es ((segundo, píxeles), …) en orden: entre dos puntos con distinto corrimiento el gráfico se desliza con
-    aceleración y frenado (ease_in_out_cubic); entre dos iguales, o antes del primero y después del último, queda
-    quieto. Dos puntos casi juntos son un salto (en un corte de cámara, donde cambia todo el cuadro). El corrimiento es
-    siempre de píxeles enteros. hops son los momentos en que salta al otro lado de la cara sin un corte: ahí se achica
-    hasta desaparecer (LEAVE_SECONDS), salta y vuelve a crecer con un rebote (POP_SECONDS), como cuando entra y sale."""
+    points es ((segundo, píxeles), …) en orden: entre dos puntos con distinto corrimiento el gráfico se desliza con un
+    resorte (motion.spring_path: la suma de un resorte por cada cambio de lugar, que se pasa apenas y vuelve, M23);
+    entre dos iguales, o antes del primero y después del último, queda quieto. Dos puntos casi juntos son un salto (en
+    un corte de cámara, donde cambia todo el cuadro). El corrimiento es siempre de píxeles enteros. hops son los
+    momentos en que salta al otro lado de la cara sin un corte: ahí se achica hasta desaparecer (LEAVE_SECONDS), salta y
+    vuelve a crecer con un resorte (POP_SECONDS), como cuando entra y sale."""
     points: tuple
     hops: tuple = ()
 
     def at(self, time):
-        """El corrimiento a lo ancho (píxeles enteros) en ese momento."""
-        points = self.points
-        if time <= points[0][0]:
-            return int(points[0][1])
-        for (start, from_shift), (end, to_shift) in zip(points, points[1:]):
-            if time < end:
-                progress = ease_in_out_cubic(clamp01((time - start) / max(1e-9, end - start)))
-                return int(round(lerp(from_shift, to_shift, progress)))
-        return int(points[-1][1])
+        """El corrimiento a lo ancho (píxeles enteros) en ese momento: una función pura del tiempo, sin simular nada
+        cuadro a cuadro (se dibuja igual en cualquier proceso del render)."""
+        return int(round(spring_path(time, self.points)))
 
     def presence(self, time):
         """La escala por los saltos al otro lado de la cara (1 lejos de un salto, 0 justo en el salto)."""
@@ -108,7 +104,7 @@ class FaceShift:
             if hop - LEAVE_SECONDS <= time < hop:
                 scale *= ease_out_cubic(clamp01((hop - time) / LEAVE_SECONDS))
             elif hop <= time < hop + POP_SECONDS:
-                scale *= ease_out_back(clamp01((time - hop) / POP_SECONDS))
+                scale *= spring_pop(time - hop, POP_SECONDS)
         return scale
 
 
@@ -155,9 +151,10 @@ class Overlay:
             self.translate(-shift, 0)
 
     def _presence(self, time):
-        """Escala de aparición (rebote al entrar), de salida (se achica al irse) y de los saltos al otro lado de la
-        cara (face_shift)."""
-        appear = ease_out_back(clamp01((time - self.start) / POP_SECONDS))
+        """Escala de aparición (crece con un resorte: se pasa un poco y vuelve, M23), de salida (se achica al irse) y
+        de los saltos al otro lado de la cara (face_shift). Es una función pura del tiempo, así que da lo mismo en un
+        cuadro suelto que en el render entero."""
+        appear = spring_pop(time - self.start, POP_SECONDS)
         leave = ease_out_cubic(clamp01((self.end - time) / LEAVE_SECONDS))
         hop = self.face_shift.presence(time) if self.face_shift is not None else 1.0
         return max(0.0, appear * leave * hop)
@@ -519,7 +516,7 @@ class LevelUpBurst(Overlay):
         since = time - self.level_time
         if since < 0:
             return
-        pixel = max(0, round(self.title_pixel_size * ease_out_back(clamp01(since / 0.28)) * self._presence(time)))
+        pixel = max(0, round(self.title_pixel_size * spring_pop(since, LEVEL_TITLE_POP_SECONDS) * self._presence(time)))
         if pixel <= 0:
             return
         title = make_pixel_text(LEVEL_TEXT, pixel, LEVEL_TITLE_COLOR)

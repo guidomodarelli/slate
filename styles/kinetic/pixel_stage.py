@@ -7,6 +7,11 @@ Incluso también podría ocupar toda la pantalla»). Cada actor es un objeto de 
 recorrido: el plan dice dónde está en cada momento y la escena lo mueve entre esos puntos, siempre de a píxeles enteros
 del dibujo (crece al aparecer, se achica al irse y avanza por la grilla de su propio píxel), así no se deforma.
 
+Movimiento (M23): aparece con un resorte (se pasa un poco y vuelve) y recorre su camino con un resorte por cada tramo
+(motion.spring_path), una función pura del tiempo. Continuidad (M26): un actor puede cambiar de dibujo en su
+recorrido (changes) y se transforma celda por celda en el nuevo (pixel_morph.py) en vez de cortar: la carpeta que se
+vuelve el robotito, el informe que se llena de tildes.
+
 Los nombres o rótulos van como textos del plan (WordBlock), como en la escena «sistema»: entran con la voz y el
 verificador los revisa. Cada actor va al layout como un gráfico (layout_parts): el verificador avisa si Instagram lo
 tapa y el render lo avisa antes de dibujar (safe_layout.warn_about_scenes).
@@ -20,14 +25,15 @@ from PIL import Image
 from constants import ANALYSIS_BACKGROUND_BOTTOM, ANALYSIS_BACKGROUND_TOP, CANVAS_HEIGHT, CANVAS_WIDTH
 from graphics import vignette_mask
 from layout_record import placed_ink_box
-from motion import clamp01, ease_in_cubic, ease_in_out_cubic, ease_out_back, lerp, paste_rgba
+from motion import clamp01, ease_in_cubic, lerp, paste_rgba, spring_path, spring_pop
+from pixel_morph import MORPH_SECONDS, ROBOT, Drawing, morph_frame, reference_size, robot_pixel_size
 from pixel_props import make_prop
 from pixel_robot import DEFAULT_LOOK, DEFAULT_OUTFIT, PIXEL_LOOKS, pixel_size_for, render_pixel_robot
 from robot import RobotPose
 from scenes import Scene, ScenePart, visible_parts
 
-ROBOT = "robot"                 # el actor que es el robotito (los demás son claves de pixel_props.PROPS)
-POP_SECONDS = 0.25              # lo que tarda un actor en aparecer (crece con rebote) o en irse (se achica)
+# ROBOT (de pixel_morph) es el actor que es el robotito; los demás son claves de pixel_props.PROPS
+POP_SECONDS = 0.25              # lo que tarda un actor en aparecer (crece con un resorte) o en irse (se achica)
 BOB_PX = 10
 BOB_PERIOD_SECONDS = 1.1
 GRID_STEP_CELLS = 6
@@ -58,10 +64,13 @@ class StageActor:
     """Un objeto pixel o el robotito dentro de una escena pixel.
 
     kind: una clave de pixel_props.PROPS, o ROBOT. path: ((segundo, (x, y)), …), el centro en el cuadro en cada
-    momento del reel; antes de la primera clave está en la primera, después de la última en la última, y entre dos se
-    mueve con aceleración y frenado suaves. appear: cuándo aparece; leave: cuándo empieza a irse (None = hasta que
-    termina la escena). pixel_size: el tamaño de cada píxel de un objeto. bob: si flota quieto en su lugar. Para el
-    robotito: height (alto en píxeles), pose (robot.RobotPose) y outfit (vestuario de pixel_robot)."""
+    momento del reel; antes de la primera clave está en la primera y entre dos va con un resorte que arranca en la
+    primera y se asienta en la segunda (se pasa apenas y vuelve). appear: cuándo aparece; leave: cuándo empieza a irse
+    (None = hasta que termina la escena). pixel_size: el tamaño de cada píxel de un objeto. bob: si flota quieto en su
+    lugar. Para el robotito: height (alto en píxeles), pose (robot.RobotPose) y outfit (vestuario de pixel_robot).
+    changes: ((segundo, dibujo), …), en orden: desde ese momento el actor es otro dibujo (una clave de PROPS o ROBOT)
+    y se transforma celda por celda en morph_seconds (0 = de golpe); el tamaño de su píxel pasa del de un dibujo al
+    del otro con un resorte."""
     kind: str
     path: tuple
     appear: float
@@ -71,6 +80,8 @@ class StageActor:
     height: int = 360
     pose: object = None
     outfit: str = DEFAULT_OUTFIT
+    changes: tuple = ()
+    morph_seconds: float = MORPH_SECONDS
 
     def __post_init__(self):
         if not self.path:
@@ -78,28 +89,52 @@ class StageActor:
         times = [time for time, _ in self.path]
         if times != sorted(times):
             raise ValueError(f"StageActor: los puntos del recorrido de «{self.kind}» tienen que ir en orden de tiempo")
-        if self.kind != ROBOT:
-            make_prop(self.kind, 1)   # falla enseguida, diciendo cuáles hay, si el objeto no existe
+        for kind in (self.kind, *(kind for _, kind in self.changes)):
+            if kind != ROBOT:
+                make_prop(kind, 1)   # falla enseguida, diciendo cuáles hay, si el objeto no existe
+        change_times = [time for time, _ in self.changes]
+        if change_times != sorted(change_times):
+            raise ValueError(f"StageActor: los cambios de dibujo de «{self.kind}» tienen que ir en orden de tiempo")
+        if self.morph_seconds < 0:
+            raise ValueError(f"StageActor: morph_seconds de «{self.kind}» no puede ser negativo ({self.morph_seconds})")
 
     def presence(self, time, scene_end):
-        """De 0 a algo más de 1: cuánto se ve (al aparecer rebota un poco; al irse se achica hasta 0)."""
-        grow = ease_out_back(clamp01((time - self.appear) / POP_SECONDS)) if time >= self.appear else 0.0
+        """De 0 a algo más de 1: cuánto se ve (al aparecer crece con un resorte; al irse se achica hasta 0)."""
+        grow = spring_pop(time - self.appear, POP_SECONDS) if time >= self.appear else 0.0
         leave = scene_end if self.leave is None else self.leave
         shrink = 1.0 - ease_in_cubic(clamp01((time - leave) / POP_SECONDS))
         return grow * shrink if time >= self.appear else 0.0
 
     def center(self, time):
-        """Dónde está el centro en ese momento, siguiendo el recorrido."""
-        if time <= self.path[0][0]:
-            return self.path[0][1]
-        for (start, start_point), (end, end_point) in zip(self.path, self.path[1:]):
-            if time <= end:
-                progress = ease_in_out_cubic(clamp01((time - start) / max(1e-6, end - start)))
-                return (lerp(start_point[0], end_point[0], progress), lerp(start_point[1], end_point[1], progress))
-        return self.path[-1][1]
+        """Dónde está el centro en ese momento, siguiendo el recorrido: un resorte por tramo (motion.spring_path)."""
+        return spring_path(time, self.path)
+
+    def drawing_at(self, time):
+        """(dibujo de ahora, el de antes si se está transformando o None, avance de la transformación, desde cuándo)."""
+        current, previous, since = self.kind, None, None
+        for changed_at, kind in self.changes:
+            if changed_at > time:
+                break
+            current, previous, since = kind, current, changed_at
+        if previous is None or self.morph_seconds <= 0 or time - since >= self.morph_seconds or previous == current:
+            return current, None, 1.0, since
+        return current, previous, (time - since) / self.morph_seconds, since
+
+    def drawing(self, kind):
+        """El dibujo de pixel_morph para una de las formas del actor (el robotito, con su pose y su vestuario)."""
+        return Drawing(kind, self.pose, self.outfit) if kind == ROBOT else Drawing(kind)
+
+    def pixel_size_of(self, kind):
+        """El tamaño del píxel de un dibujo del actor: el del robotito sale de su alto; el de un objeto, pixel_size."""
+        return robot_pixel_size(self.height) if kind == ROBOT else self.pixel_size
 
     def label(self):
-        return "robotito" if self.kind == ROBOT else f"objeto pixel «{self.kind}»"
+        names = [_drawing_label(self.kind)] + [_drawing_label(kind) for _, kind in self.changes]
+        return " → ".join(dict.fromkeys(names))
+
+
+def _drawing_label(kind):
+    return "robotito" if kind == ROBOT else f"objeto pixel «{kind}»"
 
 
 class PixelStageScene(Scene):
@@ -118,7 +153,10 @@ class PixelStageScene(Scene):
         presence = actor.presence(time, self.end)
         if presence <= 0:
             return None
-        if actor.kind == ROBOT:
+        kind, previous, progress, since = actor.drawing_at(time)
+        if previous is not None:
+            return self._morph_sprite(actor, time, presence, kind, previous, progress, since)
+        if kind == ROBOT:
             canvas_height = PIXEL_LOOKS[DEFAULT_LOOK].canvas[1]
             height = round(actor.height * presence / canvas_height) * canvas_height
             if height <= 0:
@@ -129,13 +167,33 @@ class PixelStageScene(Scene):
             pixel = round(actor.pixel_size * presence)
             if pixel <= 0:
                 return None
-            image = make_prop(actor.kind, pixel)
+            image = make_prop(kind, pixel)
+        left, top = self._grid_place(actor, time, image.width, image.height, pixel)
+        return image, left, top
+
+    @staticmethod
+    def _grid_place(actor, time, width, height, pixel):
+        """(izquierda, arriba) de un dibujo de ese tamaño centrado donde va el actor, en la grilla de su píxel."""
         center_x, center_y = actor.center(time)
         if actor.bob:
             center_y += BOB_PX * math.sin(2 * math.pi * (time - actor.appear) / BOB_PERIOD_SECONDS)
-        left = round((center_x - image.width / 2) / pixel) * pixel
-        top = round((center_y - image.height / 2) / pixel) * pixel
-        return image, left, top
+        return round((center_x - width / 2) / pixel) * pixel, round((center_y - height / 2) / pixel) * pixel
+
+    def _morph_sprite(self, actor, time, presence, kind, previous, progress, since):
+        """El actor mientras se transforma de previous en kind: las celdas cambian en su turno y el tamaño del píxel pasa
+        del de un dibujo al del otro con un resorte, siempre en enteros. Se ubica como el dibujo de referencia solo
+        (el de partida hasta la mitad, el de llegada después), así empieza y termina exactamente donde estaba."""
+        blend = spring_pop(time - since, actor.morph_seconds)
+        from_pixel, to_pixel = actor.pixel_size_of(previous), actor.pixel_size_of(kind)
+        # el resorte se pasa: al achicarse (del robotito de 8 a un objeto de 1) bajaría de 1 y el actor desaparecería
+        # unos cuadros; nunca baja del píxel más chico de los dos dibujos
+        drawing_pixel = max(min(from_pixel, to_pixel), lerp(from_pixel, to_pixel, blend))
+        pixel = round(drawing_pixel * presence)
+        frame = morph_frame(actor.drawing(previous), actor.drawing(kind), progress, pixel)
+        if frame is None:
+            return None
+        left, top = self._grid_place(actor, time, *reference_size(frame), frame.pixel_size)
+        return frame.image, left - frame.reference_offset[0], top - frame.reference_offset[1]
 
     def layout_parts(self, time):
         """Cada actor que se ve, con la caja de tinta con que se pega en el cuadro."""
