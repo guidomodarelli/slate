@@ -1998,6 +1998,26 @@ SYNTHETIC_CUT_JUMP = (46, -18)
 SYNTHETIC_BLINKS = (120, 380)
 BLINK_FRAMES = 4
 HIDDEN_FACE_FRAMES = range(600, 640)        # 1,6 s sin la cara (fuera de cuadro)
+TEST_SKIN_LEVEL = 128
+# Una grabación de lejos, como #4 (~100 px del crudo de un ojo al otro): la cara de prueba a la mitad (19 px de un ojo
+# al otro en el cuadro de seguimiento), con rasgos suaves, delante de dos cuadros colgados iguales; uno, al lado de la
+# cabeza (adentro de la franja de siempre). La cabeza va y viene; la pared, no. Los cortes son de la misma toma.
+DISTANT_FACE_SIZE = 0.5
+DISTANT_FACE_CONTRAST = 0.4
+DISTANT_FACE_FRAMES = 400
+DISTANT_FACE_CUTS = (100, 220, 330)
+DISTANT_FACE_BLINK_EVERY = 90
+HANGING_PICTURES = ((140, 185), (200, 330))     # esquina de arriba a la izquierda de cada cuadro colgado
+HANGING_PICTURE_SIZE = (36, 46)
+HANGING_PICTURE_PHOTO = ((40, 200, 90), (180, 30, 150), (60, 220, 110), (200, 70, 20))
+# Un corte de la misma toma con una mano delante de los ojos justo en el cuadro del corte, y un retrato colgado lejos
+SAME_TAKE_FRAMES = 80
+SAME_TAKE_CUT = 40
+PORTRAIT_CENTER = (60, 70)
+PORTRAIT_SIZE = (110, 130)
+PORTRAIT_BACKGROUND = 200
+HAND_BOX = (-60, -30, 50, 40)               # alrededor de los ojos
+HAND_LEVEL = 150
 
 
 def _synthetic_face_path():
@@ -2011,34 +2031,56 @@ def _synthetic_face_path():
     return np.column_stack([x, y])
 
 
-def _synthetic_face_frame(center, eyes_open, brightness, random, wall):
-    """Un cuadro gris de 270×480 con una cara de prueba (pelo, cejas, ojos, nariz, boca y hombros) con los ojos en
-    center, más claro u oscuro según brightness y con ruido de cámara. center None: la pared sola."""
-    image = Image.fromarray(wall)
-    if center is not None:
-        draw = ImageDraw.Draw(image)
-        x, y = center
-        draw.rectangle([x - 90, y + 105, x + 90, TRACK_HEIGHT], fill=35)                    # hombros
-        draw.ellipse([x - 52, y - 78, x + 52, y + 30], fill=45)                             # pelo
-        draw.ellipse([x - 46, y - 52, x + 46, y + 88], fill=128)                            # cara
-        for side in (-1, 1):
-            draw.line([x + side * 8, y - 11, x + side * 31, y - 13], fill=40, width=4)      # cejas
-            if eyes_open:
-                draw.ellipse([x + side * 19 - 9, y - 5, x + side * 19 + 9, y + 5], fill=225)
-                draw.ellipse([x + side * 19 - 4, y - 4, x + side * 19 + 4, y + 4], fill=30)
-            else:
-                draw.line([x + side * 19 - 9, y + 1, x + side * 19 + 9, y + 1], fill=70, width=2)
-        draw.line([x, y + 4, x - 5, y + 30], fill=95, width=3)                              # nariz
-        draw.ellipse([x - 17, y + 44, x + 17, y + 54], fill=70)                             # boca
+def _draw_test_face(draw, center, eyes_open, size=1.0, contrast=1.0):
+    """Dibuja una cara de prueba (pelo, cejas, ojos, nariz, boca y hombros) con los ojos en center. size la achica
+    (con 1, de un ojo al otro hay 38 px del cuadro de seguimiento: ~150 del crudo) y contrast suaviza sus rasgos contra
+    la piel (con 1, los de un dibujo; una cámara real los da mucho más suaves)."""
+    x, y = center
+
+    def box(left, top, right, bottom):
+        return [x + left * size, y + top * size, x + right * size, y + bottom * size]
+
+    def tone(level):
+        return int(round(TEST_SKIN_LEVEL + (level - TEST_SKIN_LEVEL) * contrast))
+    draw.rectangle([x - 90 * size, y + 105 * size, x + 90 * size, TRACK_HEIGHT], fill=35)              # hombros
+    draw.ellipse(box(-52, -78, 52, 30), fill=tone(45))                                                # pelo
+    draw.ellipse(box(-46, -52, 46, 88), fill=TEST_SKIN_LEVEL)                                         # cara
+    for side in (-1, 1):
+        draw.line(box(side * 8, -11, side * 31, -13), fill=tone(40), width=max(1, round(4 * size)))   # cejas
+        if eyes_open:
+            draw.ellipse(box(side * 19 - 9, -5, side * 19 + 9, 5), fill=tone(225))
+            draw.ellipse(box(side * 19 - 4, -4, side * 19 + 4, 4), fill=tone(30))
+        else:
+            draw.line(box(side * 19 - 9, 1, side * 19 + 9, 1), fill=tone(70), width=max(1, round(2 * size)))
+    draw.line(box(0, 4, -5, 30), fill=tone(95), width=max(1, round(3 * size)))                       # nariz
+    draw.ellipse(box(-17, 44, 17, 54), fill=tone(70))                                                 # boca
+
+
+def _with_camera_noise(image, random, brightness=1.0):
+    """El cuadro gris como lo da una cámara: más claro u oscuro según brightness y con ruido."""
     pixels = np.asarray(image, np.float32) * brightness + random.normal(0, 4, (TRACK_HEIGHT, TRACK_WIDTH))
     return np.clip(pixels, 0, 255).astype(np.uint8)
+
+
+def _test_wall(random):
+    """La pared de las pruebas: gris, un poco más oscura abajo y con ruido."""
+    rows = np.linspace(0, 1, TRACK_HEIGHT)[:, None]
+    return np.clip(170 - 25 * rows + random.normal(0, 3, (TRACK_HEIGHT, TRACK_WIDTH)), 0, 255).astype(np.uint8)
+
+
+def _synthetic_face_frame(center, eyes_open, brightness, random, wall):
+    """Un cuadro gris de 270×480 con la cara de prueba con los ojos en center, más claro u oscuro según brightness y
+    con ruido de cámara. center None: la pared sola."""
+    image = Image.fromarray(wall)
+    if center is not None:
+        _draw_test_face(ImageDraw.Draw(image), center, eyes_open)
+    return _with_camera_noise(image, random, brightness)
 
 
 def _synthetic_face_frames(hide_face=False):
     """Los cuadros de una grabación de prueba: la cara se mueve, parpadea, la luz cambia y hay dos cortes."""
     random = np.random.default_rng(7)
-    rows = np.linspace(0, 1, TRACK_HEIGHT)[:, None]
-    wall = np.clip(170 - 25 * rows + random.normal(0, 3, (TRACK_HEIGHT, TRACK_WIDTH)), 0, 255).astype(np.uint8)
+    wall = _test_wall(random)
     path = _synthetic_face_path()
     frames = []
     for index, center in enumerate(path):
@@ -2068,6 +2110,7 @@ def test_the_eye_tracking_follows_a_face_that_moves_blinks_and_jumps_at_cuts_wit
     assert errors[worst] <= EYE_TRACK_TOLERANCE_PX, f"en el cuadro {worst} el punto quedó a {errors[worst]:.1f} px"
     assert tuple(track.centers[25]) == tuple(np.round(path[25])), "el camino pasa por el punto de arranque"
     assert tracking.doubtful_stretches(track.similarity, FRAMES_PER_SECOND) == [], "con la cara a la vista no avisa"
+    assert track.band_scale == 1.0, f"una cara de cerca se sigue con la franja de siempre, no ×{track.band_scale}"
 
 
 def test_the_eye_tracking_finds_the_face_again_after_a_cut_nobody_announced():
@@ -2111,6 +2154,100 @@ def test_the_eye_tracking_stays_still_and_warns_when_the_start_point_has_nothing
     track = tracking.follow_eye_band(frames, 0, (135, 200), cut_frames=())
     assert np.all(track.centers == np.array([135, 200], np.float32)), track.centers[-1]
     assert tracking.doubtful_stretches(track.similarity, FRAMES_PER_SECOND) == [(1 / FRAMES_PER_SECOND, 2.0, 0.0)]
+
+
+def _hanging_pictures_wall(random):
+    """La pared de prueba con los cuadros colgados (marco claro con borde oscuro y la misma foto en los dos)."""
+    image = Image.fromarray(_test_wall(random))
+    draw = ImageDraw.Draw(image)
+    photo = Image.fromarray(np.array(HANGING_PICTURE_PHOTO, np.uint8)).resize(
+        (HANGING_PICTURE_SIZE[0] - 10, HANGING_PICTURE_SIZE[1] - 10), Image.NEAREST)
+    for left, top in HANGING_PICTURES:
+        draw.rectangle([left, top, left + HANGING_PICTURE_SIZE[0], top + HANGING_PICTURE_SIZE[1]], fill=235,
+                       outline=60, width=2)
+        image.paste(photo, (left + 5, top + 5))
+    return np.asarray(image)
+
+
+def _distant_face_frames():
+    """Los cuadros de una grabación de lejos (DISTANT_FACE_*) y dónde están los ojos en cada uno."""
+    random = np.random.default_rng(5)
+    wall = _hanging_pictures_wall(random)
+    frames_index = np.arange(DISTANT_FACE_FRAMES)
+    path = np.column_stack([120 + 14 * np.sin(2 * np.pi * frames_index / 120) + 3 * np.sin(2 * np.pi * frames_index / 29),
+                            210 + 5 * np.sin(2 * np.pi * frames_index / 170 + 1.0)])
+    frames = []
+    for index, center in enumerate(path):
+        image = Image.fromarray(wall)
+        _draw_test_face(ImageDraw.Draw(image), center, index % DISTANT_FACE_BLINK_EVERY >= BLINK_FRAMES,
+                        size=DISTANT_FACE_SIZE, contrast=DISTANT_FACE_CONTRAST)
+        frames.append(_with_camera_noise(image, random))
+    return frames, path
+
+
+def test_the_eye_tracking_keeps_a_distant_face_instead_of_the_pictures_on_the_wall():
+    """Con la cara chica (se grabó de lejos), la franja de los ojos de siempre abarca la pared y el cuadro colgado al
+    lado de la cabeza, y eso es lo que más pesa en ella: su camino se queda en la pared mientras la cabeza va y viene
+    (en #4 marcaba los cuadros colgados a los 2 s y el techo de 45 a 63 s). Ahora se prueban franjas más angostas y se
+    usa la del camino cuyos ojos se parecen a los del arranque con todas las franjas: el punto no se aleja de los ojos
+    en ningún cuadro, y el render dice que la cara sale chica."""
+    import render
+    import tracking
+    frames, path = _distant_face_frames()
+    cut_frames = {cut + offset for cut in DISTANT_FACE_CUTS for offset in (0, 1)}
+    start = tuple(int(round(value)) for value in path[25])
+    widest = tracking._follow_band(frames, 25, start, cut_frames, tracking._template(frames[25], start))
+    widest_errors = _track_errors(widest, path)
+    assert max(widest_errors.values()) > 4 * EYE_TRACK_TOLERANCE_PX, "con la franja de siempre se pierde (así era antes)"
+    track = tracking.follow_eye_band(frames, 25, path[25], cut_frames)
+    errors = _track_errors(track, path)
+    worst = max(errors, key=errors.get)
+    assert errors[worst] <= EYE_TRACK_TOLERANCE_PX, f"en el cuadro {worst} el punto quedó a {errors[worst]:.1f} px"
+    assert track.band_scale < 1.0, "se sigue con una franja más angosta que la de siempre"
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        render._report_eye_band(track)
+    assert "la cara sale chica" in output.getvalue() and f"{track.band_scale * 100:.0f} %" in output.getvalue(), \
+        output.getvalue()
+
+
+def _same_take_cut_frames():
+    """Una toma con un corte (SAME_TAKE_CUT) en el que una mano tapa los ojos, y un retrato de la misma persona con
+    los ojos cerrados colgado lejos. Devuelve los cuadros y dónde están los ojos en cada uno."""
+    random = np.random.default_rng(3)
+    portrait = Image.new("L", PORTRAIT_SIZE, PORTRAIT_BACKGROUND)
+    portrait_eyes = (PORTRAIT_SIZE[0] // 2, PORTRAIT_SIZE[1] * 6 // 13)
+    _draw_test_face(ImageDraw.Draw(portrait), portrait_eyes, eyes_open=False)
+    wall = Image.fromarray(_test_wall(random))
+    wall.paste(portrait, (PORTRAIT_CENTER[0] - portrait_eyes[0], PORTRAIT_CENTER[1] - portrait_eyes[1]))
+    frames, path = [], []
+    for index in range(SAME_TAKE_FRAMES):
+        center = (150 + 4 * np.sin(index / 6), 300)
+        image = wall.copy()
+        draw = ImageDraw.Draw(image)
+        _draw_test_face(draw, center, eyes_open=True)
+        if index == SAME_TAKE_CUT:
+            draw.rounded_rectangle([center[0] + HAND_BOX[0], center[1] + HAND_BOX[1], center[0] + HAND_BOX[2],
+                                    center[1] + HAND_BOX[3]], radius=18, fill=HAND_LEVEL)
+        frames.append(_with_camera_noise(image, random))
+        path.append(center)
+    return frames, np.array(path)
+
+
+def test_a_cut_of_the_same_take_does_not_send_the_point_to_the_wall_for_one_frame():
+    """En un corte, moverse no costaba nada: si en el cuadro del corte los ojos no se veían bien (una mano delante),
+    el camino se iba a lo que más se pareciera en la pared y volvía gratis en el cuadro siguiente (en #4, a los
+    48,5 s, se fue 322 px por un cuadro; acá, al retrato colgado). Ahora moverse en un corte cuesta poco pero no cero:
+    el punto se queda en la cara."""
+    import tracking
+    frames, path = _same_take_cut_frames()
+    track = tracking.follow_eye_band(frames, 10, path[10], {SAME_TAKE_CUT, SAME_TAKE_CUT + 1})
+    errors = _track_errors(track, path)
+    to_portrait = float(np.hypot(*(track.centers[SAME_TAKE_CUT] - PORTRAIT_CENTER)))
+    assert errors[SAME_TAKE_CUT] < to_portrait / 4, f"en el corte el punto fue a {tuple(track.centers[SAME_TAKE_CUT])}"
+    others = {index: error for index, error in errors.items() if index != SAME_TAKE_CUT}
+    worst = max(others, key=others.get)
+    assert others[worst] <= EYE_TRACK_TOLERANCE_PX, f"en el cuadro {worst} el punto quedó a {others[worst]:.1f} px"
 
 
 def _encode_gray_video(path, frames, scale):

@@ -9,9 +9,21 @@ Cómo se sigue (desde el 27/11/2026; ver M16 en audit/improvements.json):
      CANDIDATES_PER_FRAME lugares más parecidos. Así, después de un movimiento brusco o de un corte, la cara se vuelve
      a encontrar en vez de perderse para siempre.
   3. Entre los candidatos de todos los cuadros se elige el camino más parecido que no salta sin razón (Viterbi):
-     moverse cuesta MOTION_COST_PER_PX por píxel de un cuadro al siguiente, salvo en un corte, donde la cara puede
-     aparecer en otro lado. Un cuadro raro (un parpadeo, una mano delante) no arrastra el punto a otro lado.
+     moverse cuesta MOTION_COST_PER_PX por píxel de un cuadro al siguiente. En un corte la cara puede aparecer en otro
+     lado y moverse cuesta diez veces menos (CUT_MOTION_COST_PER_PX), pero no es gratis: si lo fuera, un corte de la
+     misma toma (cámara quieta) dejaba al camino irse al fondo por un cuadro y volver gratis en el siguiente (#4, a los
+     48,5 s). Un cuadro raro (un parpadeo, una mano delante) no arrastra el punto a otro lado.
   4. El punto elegido se afina a resolución completa y se suaviza sin mezclar los dos lados de un corte.
+  5. El ancho de la franja depende de qué tan lejos grabó la persona (desde el 27/11/2026; ver M17): la de siempre
+     (TEMPLATE_HALF_WIDTH × TEMPLATE_HALF_HEIGHT, 288×104 px del crudo) es para una cara de cerca. Con la cara chica (en
+     #4 hay ~100 px del crudo de un ojo al otro; en IMG_4554, 175) esa franja abarca mucha pared y los cuadros colgados
+     al lado de la cabeza, y lo que más pesa en ella es la pared: el camino se iba a los cuadros, al techo o se quedaba
+     quieto en la pared mientras la cara se movía. Por eso se sigue con cada franja de BAND_SCALES (de la más ancha a
+     la más angosta) y se usa la del camino en el que los ojos más se parecen a los del arranque medidos con todas las
+     franjas (band_agreement). Los ojos se parecen en las cuatro; un camino pegado a la pared se parece solo con la
+     franja ancha (que tiene la pared) y uno en algo que se parece a los ojos solo de cerca (el cuello de la remera),
+     solo con la angosta. Ante un casi empate (BAND_AGREEMENT_TOLERANCE) gana la más ancha: una cara de cerca se sigue
+     igual que antes.
 Cada cuadro tiene además su parecido con la franja de arranque: si baja de DOUBTFUL_SIMILARITY por al menos
 DOUBTFUL_SECONDS, el render avisa (doubtful_stretches) para que se mire ese tramo en la hoja de cuadros.
 
@@ -30,9 +42,19 @@ from constants import CANVAS_WIDTH, TRACKING_SIZE
 from reel_contracts import EYES_CENTERS_KEY, EYES_DESCRIPTION_KEY, EYES_FPS_KEY
 from video_io import TRAILING_REPEAT_LIMIT, FrameReader
 
-# La franja de los ojos, en píxeles del cuadro de seguimiento (270×480: un píxel son 4 del crudo)
+# La franja de los ojos de una cara de cerca, en píxeles del cuadro de seguimiento (270×480: un píxel son 4 del crudo)
 TEMPLATE_HALF_WIDTH = 36
 TEMPLATE_HALF_HEIGHT = 13
+# Los anchos de franja que se prueban (proporción de la de siempre), de la más ancha a la más angosta. En #4 (cara a
+# ~100 px de un ojo al otro) la de siempre se iba a la pared en 850 de 1577 cuadros; con 0,8 y 0,65, ninguno. La más
+# angosta es 0,5 (36×12): con menos, la franja tiene tan pocos píxeles a media resolución que se confunde con cualquier
+# cosa; ya con 0,5, en #4 se iba al cuello de la remera (619 cuadros) y se elige solo si las demás quedan peor.
+BAND_SCALES = (1.0, 0.8, 0.65, 0.5)
+# Una franja más angosta reemplaza a una más ancha solo si los ojos de su camino se parecen a los del arranque más que
+# esto (NCC promedio con todas las franjas, _band_agreement). Medido: en TUSM1096 e IMG_4554 (caras de cerca, ya
+# revisadas en M16) la franja de siempre queda a 0,001 y 0,004 de la mejor; en #4, 0,085 abajo y en su tercer gancho,
+# 0,096.
+BAND_AGREEMENT_TOLERANCE = 0.015
 # Los candidatos se buscan a media resolución (cuatro veces menos cuentas) y el elegido se afina a resolución completa
 DETECTION_FACTOR = 2
 CANDIDATES_PER_FRAME = 8
@@ -45,6 +67,10 @@ REFINE_RADIUS_PX = 2              # cuánto se puede correr el punto al afinarlo
 # Cuánto parecido «cuesta» mover el punto un píxel (del cuadro de seguimiento) de un cuadro al siguiente. Medido en
 # TUSM1096: de 0,02 a 0,04 dan el mismo camino; con 0,005 el punto llegaba a saltar a la pared.
 MOTION_COST_PER_PX = 0.03
+# En un corte, diez veces menos: saltar 50 px (la cara en otro lado después del corte) cuesta 0,15, menos que lo que
+# se gana en un cuadro; ir al fondo 300 px y volver en el cuadro siguiente cuesta 1,8 (0,9 de ida y 0,9 de vuelta),
+# más de lo que se puede ganar en un cuadro. En TUSM1096 e IMG_4554 el camino queda idéntico al de los saltos gratis.
+CUT_MOTION_COST_PER_PX = 0.003
 SMOOTHING_WINDOW = 3
 # Parecido (NCC) de la franja de los ojos que ya es dudoso: en TUSM1096 e IMG_4554, con la cara de frente, de costado,
 # inclinada o con los ojos cerrados, el camino elegido nunca bajó de 0,33; con la cara tapada (la prueba sintética)
@@ -65,9 +91,12 @@ class EyeTrackError(ValueError):
 class EyeTrack:
     """El seguimiento de todo el video: centers (N×2: en píxeles del crudo 1080×1920 con track_eye_band_with_similarity,
     del cuadro de seguimiento con follow_eye_band) y similarity (N, de -1 a 1: el parecido de cada punto con la franja de
-    los ojos del arranque)."""
+    los ojos del arranque). band_scale es el ancho de la franja que se usó (proporción de la de siempre, BAND_SCALES) y
+    band_agreement, cuánto se parecen los ojos del camino a los del arranque con todas las franjas (_band_agreement)."""
     centers: np.ndarray
     similarity: np.ndarray
+    band_scale: float = 1.0
+    band_agreement: float = 1.0
 
 
 def _fast_length(value):
@@ -124,11 +153,18 @@ def _half(frame):
     return blocks.mean(axis=(1, 3))
 
 
-def _template(frame, center):
-    """La franja de los ojos alrededor de center (en píxeles del cuadro de seguimiento)."""
+def _band_half_size(band_scale):
+    """Medio ancho y medio alto de la franja de los ojos de ese ancho (proporción de la de siempre), en píxeles del
+    cuadro de seguimiento."""
+    return int(round(TEMPLATE_HALF_WIDTH * band_scale)), int(round(TEMPLATE_HALF_HEIGHT * band_scale))
+
+
+def _template(frame, center, half_size=(TEMPLATE_HALF_WIDTH, TEMPLATE_HALF_HEIGHT)):
+    """La franja de los ojos alrededor de center (en píxeles del cuadro de seguimiento); half_size es (medio ancho,
+    medio alto), por defecto el de la franja de siempre."""
     x, y = center
-    return frame[y - TEMPLATE_HALF_HEIGHT:y + TEMPLATE_HALF_HEIGHT,
-                 x - TEMPLATE_HALF_WIDTH:x + TEMPLATE_HALF_WIDTH].astype(np.float32)
+    half_width, half_height = half_size
+    return frame[y - half_height:y + half_height, x - half_width:x + half_width].astype(np.float32)
 
 
 def _corner_to_center(row, column, template_shape):
@@ -170,7 +206,7 @@ def _candidates(scores, template_shape, leaders):
 
 class _BestPath:
     """Viterbi: elige, cuadro por cuadro, el candidato que maximiza la suma de parecidos menos MOTION_COST_PER_PX por
-    píxel recorrido entre cuadros seguidos (moverse no cuesta nada al entrar a un cuadro de corte)."""
+    píxel recorrido entre cuadros seguidos (CUT_MOTION_COST_PER_PX al entrar a un cuadro de corte)."""
 
     def __init__(self, cut_frames):
         self.cut_frames = set(cut_frames)
@@ -190,12 +226,10 @@ class _BestPath:
             self.totals = values.copy()
         else:
             previous_centers = self.candidates[-1][0]
-            if index in self.cut_frames:
-                reach = np.broadcast_to(self.totals, (len(values), len(self.totals)))
-            else:
-                distance = np.hypot(centers[:, None, 0] - previous_centers[None, :, 0],
-                                    centers[:, None, 1] - previous_centers[None, :, 1])
-                reach = self.totals[None, :] - MOTION_COST_PER_PX * distance
+            distance = np.hypot(centers[:, None, 0] - previous_centers[None, :, 0],
+                                centers[:, None, 1] - previous_centers[None, :, 1])
+            cost = CUT_MOTION_COST_PER_PX if index in self.cut_frames else MOTION_COST_PER_PX
+            reach = self.totals[None, :] - cost * distance
             previous = reach.argmax(axis=1)
             self.totals = reach[np.arange(len(values)), previous] + values
             self.choices.append(previous)
@@ -235,20 +269,9 @@ def _parabola_peak(before, peak, after):
     return 0.0 if abs(curvature) < VARIANCE_FLOOR else float(np.clip(0.5 * (before - after) / curvature, -0.5, 0.5))
 
 
-def follow_eye_band(frames, start_index, start_center, cut_frames=()):
-    """El seguimiento sobre cuadros ya leídos (grises, del tamaño de seguimiento), en esos mismos píxeles.
-
-    frames: secuencia de cuadros 2D; start_index y start_center (x, y): dónde están los ojos en un cuadro (el camino
-    pasa siempre por ahí); cut_frames: los cuadros que empiezan después de un corte. Devuelve EyeTrack (en píxeles del
-    cuadro de seguimiento, sin suavizar)."""
-    start_center = (int(round(start_center[0])), int(round(start_center[1])))
-    template = _template(frames[start_index], start_center)
-    if template.std() < MIN_STD_LEVELS:
-        # Ahí no hay nada que seguir (el punto de arranque cae en una zona pareja): el punto queda quieto y el
-        # parecido en 0, así el render avisa que no encuentra los ojos
-        similarity = np.zeros(len(frames), np.float32)
-        similarity[start_index] = 1.0
-        return EyeTrack(np.tile(np.array(start_center, np.float32), (len(frames), 1)), similarity)
+def _follow_band(frames, start_index, start_center, cut_frames, template):
+    """El seguimiento con esa franja de los ojos (del cuadro de arranque): EyeTrack en píxeles del cuadro de
+    seguimiento, sin suavizar."""
     small_template = _half(template)
     correlator = _Correlator(small_template, _half(frames[0]).shape)
     best_path = _BestPath(cut_frames)
@@ -258,9 +281,8 @@ def follow_eye_band(frames, start_index, start_center, cut_frames=()):
         else:
             best_path.add(index, *_candidates(correlator.scores(_half(frame)), small_template.shape,
                                               best_path.leaders()))
-    path = best_path.path()
     centers, similarity = [], []
-    for index, (frame, center) in enumerate(zip(frames, path)):
+    for index, (frame, center) in enumerate(zip(frames, best_path.path())):
         if index == start_index:
             refined, value = start_center, 1.0
         else:
@@ -270,8 +292,44 @@ def follow_eye_band(frames, start_index, start_center, cut_frames=()):
     return EyeTrack(np.array(centers, np.float32), np.array(similarity, np.float32))
 
 
+def _band_agreement(frames, start_index, centers, templates):
+    """Cuánto se parecen los ojos de un camino a los del arranque, con todas las franjas: el promedio, en todos los
+    cuadros menos el de arranque, del parecido (NCC afinada) de cada franja en el punto del camino. Un camino en los
+    ojos se parece con todas; uno que se fue a la pared, solo con la franja que tiene pared (en #4: 0,53 el de la
+    franja de siempre, 0,62 el de la de 0,8, que queda en los ojos)."""
+    values = [_refine(frame, template, center)[1]
+              for index, (frame, center) in enumerate(zip(frames, centers)) if index != start_index
+              for template in templates]
+    return float(np.mean(values)) if values else 1.0
+
+
+def follow_eye_band(frames, start_index, start_center, cut_frames=()):
+    """El seguimiento sobre cuadros ya leídos (grises, del tamaño de seguimiento), en esos mismos píxeles.
+
+    frames: secuencia de cuadros 2D; start_index y start_center (x, y): dónde están los ojos en un cuadro (el camino
+    pasa siempre por ahí); cut_frames: los cuadros que empiezan después de un corte. Se sigue con cada franja de
+    BAND_SCALES y se devuelve el seguimiento de la más ancha cuyos ojos se parecen a los del arranque (band_agreement)
+    casi tanto (BAND_AGREEMENT_TOLERANCE) como los del mejor: EyeTrack en píxeles del cuadro de seguimiento, sin
+    suavizar, con band_scale y band_agreement."""
+    start_center = (int(round(start_center[0])), int(round(start_center[1])))
+    if _template(frames[start_index], start_center).std() < MIN_STD_LEVELS:
+        # Ahí no hay nada que seguir (el punto de arranque cae en una zona pareja): el punto queda quieto y el
+        # parecido en 0, así el render avisa que no encuentra los ojos
+        similarity = np.zeros(len(frames), np.float32)
+        similarity[start_index] = 1.0
+        return EyeTrack(np.tile(np.array(start_center, np.float32), (len(frames), 1)), similarity)
+    templates = [_template(frames[start_index], start_center, _band_half_size(band_scale))
+                 for band_scale in BAND_SCALES]
+    tracks = [_follow_band(frames, start_index, start_center, cut_frames, template) for template in templates]
+    agreements = [_band_agreement(frames, start_index, track.centers, templates) for track in tracks]
+    chosen = next(index for index, agreement in enumerate(agreements)
+                  if agreement >= max(agreements) - BAND_AGREEMENT_TOLERANCE)
+    return EyeTrack(tracks[chosen].centers, tracks[chosen].similarity, BAND_SCALES[chosen], agreements[chosen])
+
+
 def track_eye_band_with_similarity(video_path, fps, frame_count, start_time, start_center_source, cut_times):
-    """El seguimiento de todo el video en píxeles del crudo (1080×1920), suavizado, con el parecido de cada cuadro."""
+    """El seguimiento de todo el video en píxeles del crudo (1080×1920), suavizado, con el parecido de cada cuadro y la
+    franja que se usó (EyeTrack.band_scale)."""
     scale = CANVAS_WIDTH / TRACKING_SIZE[0]
     reader = FrameReader(video_path, TRACKING_SIZE, fps, gray=True)
     try:
@@ -282,7 +340,8 @@ def track_eye_band_with_similarity(video_path, fps, frame_count, start_time, sta
     start_center = (start_center_source[0] / scale, start_center_source[1] / scale)
     cut_frames = cut_frame_indices(cut_times, fps)
     track = follow_eye_band(frames, start_index, start_center, cut_frames)
-    return EyeTrack(_smooth(track.centers * scale, cut_frames), track.similarity)
+    return EyeTrack(_smooth(track.centers * scale, cut_frames), track.similarity, track.band_scale,
+                    track.band_agreement)
 
 
 def track_eye_band(video_path, fps, frame_count, start_time, start_center_source, cut_times):
