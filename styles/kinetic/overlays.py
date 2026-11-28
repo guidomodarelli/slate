@@ -78,11 +78,17 @@ LEVEL_TITLE_LOOK = LetterLook(accent=is_accent(LEVEL_TITLE_COLOR), weight=PIXEL_
 
 
 class Overlay:
-    """Base: una animación con principio y fin, dibujada siempre adelante."""
+    """Base: una animación con principio y fin, dibujada siempre adelante.
+
+    avoids_face dice si el render lo corre solo hacia el costado del área segura cuando tapa la cara
+    (face_avoidance.py): lo hacen los gráficos que van al costado de la cabeza (los objetos pixel, los engranajes, el
+    cronómetro, el robotito que saluda). Cada uno se puede dejar quieto con avoid_face=False al crearlo (o poniendo
+    avoids_face = False)."""
     LAYOUT_KIND = KIND_GRAPHIC
     layout_label = "gráfico"
     layout_scene = None     # nombre de la escena gráfica que forma (para avisar si se repite o dura muy poco)
     crosses_frame = False   # True si a propósito entra por un costado y sale por el otro (no se acomoda a lo ancho)
+    avoids_face = False     # True si el render lo corre hacia el costado cuando tapa la cara (face_avoidance.py)
 
     def translate(self, delta_x, delta_y):
         """Corre el gráfico entero: cada gráfico sabe qué puntos lo ubican (pie, centro, piso…)."""
@@ -134,7 +140,8 @@ def _robot_height(height, presence):
 
 
 class RobotWave(Overlay):
-    """El robotito pixel aparece flotando sobre su propulsor y saluda con la mano."""
+    """El robotito pixel aparece flotando sobre su propulsor y saluda con la mano. Va al costado de la cabeza: si la
+    tapa, el render lo corre hacia el costado (avoid_face=False lo deja donde está)."""
     layout_label = "robotito que saluda"
     layout_scene = "robotito_saluda"
 
@@ -142,11 +149,12 @@ class RobotWave(Overlay):
         """Corre el gráfico entero (para la zona segura)."""
         self.foot = (self.foot[0] + delta_x, self.foot[1] + delta_y)
 
-    def __init__(self, start, end, foot, height, outfit="traje"):
+    def __init__(self, start, end, foot, height, outfit="traje", avoid_face=True):
         super().__init__(start, end)
         self.foot = foot
         self.height = int(height)
         self.outfit = outfit
+        self.avoids_face = bool(avoid_face)
 
     def _draw(self, canvas, time):
         height = _robot_height(self.height, self._presence(time))
@@ -311,7 +319,8 @@ class RobotRun(Overlay):
 
 class StopwatchSpin(Overlay):
     """Cronómetro pixel cuya aguja gira cada vez más rápido (hacer más en menos tiempo), con estela, temblor y
-    rayitas de movimiento."""
+    rayitas de movimiento. Va al costado de la cabeza: si la tapa, el render lo corre hacia el costado
+    (avoid_face=False lo deja donde está)."""
     layout_label = "cronómetro"
     layout_scene = "cronometro"
 
@@ -319,11 +328,12 @@ class StopwatchSpin(Overlay):
         """Corre el gráfico entero (para la zona segura)."""
         self.center = (self.center[0] + delta_x, self.center[1] + delta_y)
 
-    def __init__(self, start, end, center, pixel_size=8, turns_per_second=(1.2, 5.0)):
+    def __init__(self, start, end, center, pixel_size=8, turns_per_second=(1.2, 5.0), avoid_face=True):
         super().__init__(start, end)
         self.center = center
         self.pixel_size = int(pixel_size)
         self.turns_per_second = turns_per_second
+        self.avoids_face = bool(avoid_face)
 
     def turns(self, elapsed):
         """Vueltas acumuladas con una velocidad que sube de forma pareja de la lenta a la rápida."""

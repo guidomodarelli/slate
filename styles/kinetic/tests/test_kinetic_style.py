@@ -2520,6 +2520,244 @@ def test_a_scene_title_in_letters_is_judged_as_text_before_drawing_and_in_the_la
         ("graphic", True, True, "heavy"), title
 
 
+# Objetos pixel que no tapan la cara (M22) y la caja de la cara del tamaño de la cara (M18). Guido, con #4 (27/11/2026):
+# «hay ciertos pixel art que me tapan la cara. Lo pones al costado de mi cara y podría estar más al costado».
+SMALL_EYE_SPAN = 100            # px del crudo de un ojo al otro: la cara de #4 (grabó de lejos)
+CLOSE_EYE_SPAN = 180            # la de EXEN6302 (de cerca)
+# En #4 hay 86 px entre el comienzo de las cejas y ~99 entre los ojos: la cara de prueba lo dibuja igual
+EYEBROW_HEADS_SHARE = 0.87
+TEST_EYES_SOURCE = (560, 840)   # el punto entre los ojos en el crudo de prueba
+TEST_FACE_ZOOM = 1.4
+TEST_FACE_ON_FRAME = (560, 640)
+TEST_FACE_SECONDS = 2.0
+FACE_TEST_SKIN, FACE_TEST_WALL, FACE_TEST_HAIR = (200, 140, 110), (190, 195, 205), (45, 35, 30)
+
+
+def _raw_face_frame(eye_span, seed, center=TEST_EYES_SOURCE):
+    """Un cuadro del crudo (1080×1920, RGB) con una cara de frente con los ojos a eye_span px y el punto entre los ojos
+    en center: pelo, piel, cejas con el comienzo oscuro y grueso junto a la nariz y la cola fina (como en las
+    grabaciones de Guido), ojos claros, nariz, boca y ruido de cámara."""
+    image = Image.new("RGB", CANVAS_SIZE, FACE_TEST_WALL)
+    draw = ImageDraw.Draw(image)
+    x, y = center
+    unit = eye_span / 100.0
+    draw.ellipse([x - 125 * unit, y - 150 * unit, x + 125 * unit, y + 60 * unit], fill=FACE_TEST_HAIR)
+    draw.ellipse([x - 112 * unit, y - 120 * unit, x + 112 * unit, y + 170 * unit], fill=FACE_TEST_SKIN)
+    for side in (-1, 1):
+        head_x, brow_y = x + side * EYEBROW_HEADS_SHARE * eye_span / 2, y - 30 * unit
+        tail_x = head_x + side * 55 * unit
+        draw.polygon([(head_x, brow_y - 6 * unit), (tail_x, brow_y - 4 * unit), (tail_x, brow_y),
+                      (head_x, brow_y + 6 * unit)], fill=(95, 70, 55))
+        draw.ellipse([head_x - 7 * unit, brow_y - 6 * unit, head_x + 9 * unit, brow_y + 6 * unit], fill=(40, 30, 25))
+        eye_x = x + side * eye_span / 2
+        draw.ellipse([eye_x - 17 * unit, y - 7 * unit, eye_x + 17 * unit, y + 7 * unit], fill=(235, 230, 225))
+        draw.ellipse([eye_x - 7 * unit, y - 7 * unit, eye_x + 7 * unit, y + 7 * unit], fill=(130, 150, 130))
+        draw.ellipse([eye_x - 2.5 * unit, y - 2.5 * unit, eye_x + 2.5 * unit, y + 2.5 * unit], fill=(40, 40, 40))
+    draw.line([(x, y + 5 * unit), (x - 8 * unit, y + 55 * unit)], fill=(170, 115, 90), width=max(1, round(4 * unit)))
+    draw.ellipse([x - 30 * unit, y + 85 * unit, x + 30 * unit, y + 100 * unit], fill=(150, 80, 70))
+    noise = np.random.default_rng(seed).normal(0, 3, (CANVAS_SIZE[1], CANVAS_SIZE[0], 3))
+    return np.clip(np.asarray(image, np.float32) + noise, 0, 255).astype(np.uint8)
+
+
+def _face_timeline(angles=((0.0, TEST_FACE_ON_FRAME),)):
+    """Encuadres quietos (sin acercarse) con la cara de prueba en cada lugar pedido: [(momento, (x, y)), …]."""
+    return FramingTimeline([(time, Framing(TEST_FACE_ZOOM, *where, push_per_second=0.0, source_point=TEST_EYES_SOURCE))
+                            for time, where in angles])
+
+
+def _face_plan(blocks, angles=((0.0, TEST_FACE_ON_FRAME),), scenes=None, video_path="", eye_track_path=None,
+               eye_span_px=None):
+    """Un plan con la persona hablando (o las escenas pedidas), los ojos quietos en TEST_EYES_SOURCE y esos bloques."""
+    import render
+    from scenes import TalkingScene
+    timeline = _face_timeline(angles)
+    with contextlib.redirect_stdout(io.StringIO()):
+        return render.ReelPlan(video_path=video_path, output_path="", text_blocks=list(blocks),
+                               scenes=scenes or [TalkingScene(0.0, TEST_FACE_SECONDS, timeline)],
+                               framing_timeline=timeline, eye_tracking_start=(0.0, TEST_EYES_SOURCE),
+                               defocus_intro=False, eye_track_path=eye_track_path, eye_span_px=eye_span_px)
+
+
+def _keep_off_face(plan, eye_span=SMALL_EYE_SPAN):
+    """face_avoidance.keep_off_face con los ojos quietos: (decisiones, lo que avisó)."""
+    import render
+    from face_avoidance import keep_off_face
+    frame_count = int(TEST_FACE_SECONDS * FRAMES_PER_SECOND)
+    eye_track = np.tile(np.array(TEST_EYES_SOURCE, np.float32), (frame_count, 1))
+    messages = []
+    decisions = keep_off_face(plan, frame_count, eye_track, eye_span, render._scene_at, report=messages.append)
+    return decisions, messages
+
+
+def _faces_and_boxes(plan, graphic, eye_span=SMALL_EYE_SPAN):
+    """({cuadro: caja de la cara}, {cuadro: caja de tinta del gráfico}) en todos los cuadros de la prueba."""
+    import render
+    from face_avoidance import face_boxes, ink_boxes
+    frames = list(range(int(TEST_FACE_SECONDS * FRAMES_PER_SECOND)))
+    eye_track = np.tile(np.array(TEST_EYES_SOURCE, np.float32), (len(frames), 1))
+    return (face_boxes(plan.scenes, frames, eye_track, eye_span, render._scene_at), ink_boxes(graphic, frames))
+
+
+def _boxes_touch(first, second):
+    return first[0] < second[2] and second[0] < first[2] and first[1] < second[3] and second[1] < first[3]
+
+
+def test_a_small_face_gets_a_face_box_of_its_real_size_and_a_close_face_keeps_the_old_one():
+    """M18: la caja de la cara suponía siempre una cara de cerca (170 px del crudo de un ojo al otro). En #4 (~100 px)
+    salía ~1,7 veces más grande que la cara. Ahora se mide: una cara chica tiene la caja de su tamaño; una de cerca,
+    la de siempre (TUSM1096, IMG_4554 y EXEN6302 quedan iguales), y una medida que no se puede hacer (una pared
+    lisa) deja la de siempre."""
+    from constants import EYE_SPAN_SOURCE_PX
+    from face_size import estimate_eye_span
+    from scenes import FACE_HALF_WIDTH_EYE_SPANS, TalkingScene
+    small = estimate_eye_span([(_raw_face_frame(SMALL_EYE_SPAN, seed), TEST_EYES_SOURCE) for seed in range(6)])
+    close = estimate_eye_span([(_raw_face_frame(CLOSE_EYE_SPAN, seed), TEST_EYES_SOURCE) for seed in range(6)])
+    wall = estimate_eye_span([(np.full((CANVAS_SIZE[1], CANVAS_SIZE[0], 3), 190, np.uint8), TEST_EYES_SOURCE)] * 6)
+    assert small.is_small and abs(small.in_use - SMALL_EYE_SPAN) <= 0.08 * SMALL_EYE_SPAN, small
+    assert close.in_use == EYE_SPAN_SOURCE_PX and not close.is_small, close
+    assert wall.in_use == EYE_SPAN_SOURCE_PX and wall.measured is None, wall
+    scene = TalkingScene(0.0, 1.0, _face_timeline())
+    measured_box = scene.face_box(FrameContext(0.0, None, None, TEST_EYES_SOURCE, eye_span=small.in_use))
+    old_box = scene.face_box(FrameContext(0.0, None, None, TEST_EYES_SOURCE))
+    drawn_face_width = 2 * 112 * SMALL_EYE_SPAN / 100 * TEST_FACE_ZOOM     # la piel de _raw_face_frame
+    measured_width, old_width = measured_box[2] - measured_box[0], old_box[2] - old_box[0]
+    assert abs(measured_width - drawn_face_width) <= 0.12 * drawn_face_width, (measured_width, drawn_face_width)
+    assert old_width >= 1.5 * drawn_face_width, (old_width, drawn_face_width)
+    assert abs(measured_width - 2 * FACE_HALF_WIDTH_EYE_SPANS * small.in_use * TEST_FACE_ZOOM) < 1e-6
+
+
+def test_the_eye_span_of_the_face_box_goes_from_small_to_close_without_jumps():
+    from constants import EYE_SPAN_SOURCE_PX
+    from face_size import CLOSE_FACE_EYE_SPAN_PX, SMALL_FACE_EYE_SPAN_PX, face_eye_span
+    assert face_eye_span(None) == EYE_SPAN_SOURCE_PX and face_eye_span(SMALL_EYE_SPAN) == SMALL_EYE_SPAN
+    assert face_eye_span(CLOSE_FACE_EYE_SPAN_PX) == EYE_SPAN_SOURCE_PX == face_eye_span(CLOSE_EYE_SPAN)
+    spans = [face_eye_span(measured) for measured in np.arange(SMALL_FACE_EYE_SPAN_PX - 5, CLOSE_FACE_EYE_SPAN_PX + 5, 0.5)]
+    steps = np.diff(spans)
+    assert (steps >= 0).all() and steps.max() < 4, ("sube sin saltos", steps.max())
+
+
+def test_a_pixel_prop_beside_the_face_moves_to_the_edge_of_the_safe_area_once_and_stays_still():
+    """El informe pixel al costado derecho de la cara la tapaba (gancho 3 de #4): se corre hasta el borde derecho del
+    área segura (arriba de la columna de íconos se llega a x 950), una sola vez, y ya no toca la cara en ningún cuadro.
+    Con el motor de antes se quedaba donde lo puso el plan."""
+    from face_avoidance import FACE_MARGIN_EYE_SPANS, RIGHT
+    from prop_overlays import PixelProp
+    from safe_layout import UPPER_RIGHT
+    report = PixelProp(0.0, TEST_FACE_SECONDS, "report", (740, 650), 7)
+    plan = _face_plan([report])
+    faces, before = _faces_and_boxes(plan, report)
+    assert any(_boxes_touch(before[frame], faces[frame]) for frame in before), "el informe empieza tapando la cara"
+    decisions, messages = _keep_off_face(plan)
+    faces, after = _faces_and_boxes(plan, report)
+    assert len(decisions) == 1 and decisions[0].side == RIGHT and decisions[0].warning is None, decisions
+    assert report.center == (740 + decisions[0].shift, 650), ("se corrió una vez, solo a lo ancho", report.center)
+    assert len(messages) == 1 and "lo corro" in messages[0] and "derecho" in messages[0], messages
+    # Pegado al borde: la grilla de sus píxeles (8 px mientras rebota al entrar) lo deja a menos de una celda
+    assert UPPER_RIGHT - 8 <= max(box[2] for box in after.values()) <= UPPER_RIGHT, after
+    margin = FACE_MARGIN_EYE_SPANS * SMALL_EYE_SPAN * TEST_FACE_ZOOM
+    assert all(after[frame][0] >= faces[frame][2] + margin for frame in after), "no toca la cara ni su margen"
+    resting = [box[0] for frame, box in after.items() if 0.4 < frame / FRAMES_PER_SECOND < TEST_FACE_SECONDS - 0.2]
+    assert len(set(resting)) == 1, ("quieto mientras se ve: no tiembla", set(resting))
+
+
+def test_a_pixel_prop_away_from_the_face_one_left_alone_and_one_without_the_person_do_not_move():
+    from prop_overlays import PixelProp, SpinningGears
+    from scenes import Scene
+
+    class WithoutThePerson(Scene):
+        def render(self, context):
+            return Image.new("RGB", CANVAS_SIZE, (20, 20, 30))
+    away = PixelProp(0.0, TEST_FACE_SECONDS, "book", (250, 1250), 6)
+    left_alone = SpinningGears(0.0, TEST_FACE_SECONDS, (700, 650), 6, avoid_face=False)
+    decisions, messages = _keep_off_face(_face_plan([away, left_alone]))
+    over_no_face = PixelProp(0.0, TEST_FACE_SECONDS, "report", (740, 650), 7)
+    no_face_decisions, _ = _keep_off_face(_face_plan([over_no_face], scenes=[WithoutThePerson(0.0, TEST_FACE_SECONDS)]))
+    assert decisions == [] and messages == [] and no_face_decisions == [], (decisions, messages, no_face_decisions)
+    assert away.center == (250, 1250) and left_alone.center == (700, 650) and over_no_face.center == (740, 650)
+
+
+def test_a_magnifier_moves_with_its_report_and_a_prop_that_fits_nowhere_or_sits_above_the_head_is_warned():
+    """La lupa que recorre el informe se corre lo mismo que él (no se separan). Si la cara cambia de lado mientras el
+    objeto se ve y no queda libre en ningún costado, se deja donde menos tapa y se avisa antes de dibujar; si tapa
+    la cara desde arriba (no está al costado), no se corre solo: se avisa."""
+    from prop_overlays import PixelProp
+    report = PixelProp(0.0, TEST_FACE_SECONDS, "report", (740, 650), 7)
+    magnifier = PixelProp(0.5, TEST_FACE_SECONDS, "magnifier", (700, 590), 5, move_to=(780, 720), bob=False)
+    decisions, _ = _keep_off_face(_face_plan([report, magnifier]))
+    assert len(decisions) == 1 and len(decisions[0].labels) == 2, decisions
+    assert report.center[0] - 740 == magnifier.center[0] - 700 == decisions[0].shift > 0, (report.center, magnifier.center)
+    assert magnifier.move_to == (780 + decisions[0].shift, 720), magnifier.move_to
+    wide_angles = ((0.0, (400, 640)), (1.0, (690, 640)))       # la cara pasa de la izquierda a la derecha
+    stuck = PixelProp(0.0, TEST_FACE_SECONDS, "report", (560, 650), 7)
+    plan = _face_plan([stuck], angles=wide_angles)
+    faces, before = _faces_and_boxes(plan, stuck)
+    worst_before = max(_overlap(before[frame], faces[frame]) for frame in before)
+    decisions, messages = _keep_off_face(plan)
+    faces, after = _faces_and_boxes(plan, stuck)
+    worst_after = max(_overlap(after[frame], faces[frame]) for frame in after)
+    assert len(messages) == 1 and "no entra a ningún costado" in messages[0], messages
+    assert decisions[0].warning == messages[0] and worst_after < worst_before, (worst_before, worst_after)
+    above = PixelProp(0.0, TEST_FACE_SECONDS, "link", (560, 470), 7)
+    decisions, messages = _keep_off_face(_face_plan([above]))
+    assert above.center == (560, 470) and len(messages) == 1 and "desde arriba" in messages[0], messages
+
+
+def _overlap(first, second):
+    return max(0, min(first[2], second[2]) - max(first[0], second[0])) * \
+        max(0, min(first[3], second[3]) - max(first[1], second[1]))
+
+
+def test_a_prop_is_not_moved_on_top_of_a_text_beside_the_face():
+    """Si en el borde de su costado hay un texto al mismo tiempo, el objeto va al otro costado."""
+    from face_avoidance import LEFT
+    from prop_overlays import PixelProp
+    from safe_layout import SAFE_LEFT, UPPER_RIGHT, block_box, pin
+    report = PixelProp(0.0, TEST_FACE_SECONDS, "report", (740, 650), 7)
+    word = pin(WordBlock(build_stack([[WordSpec("SÍ", 0.0)]], size=110), anchor=(800, 600), end=TEST_FACE_SECONDS),
+               right=UPPER_RIGHT, top=600)
+    plan = _face_plan([report, word])
+    decisions, _ = _keep_off_face(plan)
+    _, after = _faces_and_boxes(plan, report)
+    text = block_box(word)
+    assert decisions[0].side == LEFT and min(box[0] for box in after.values()) >= SAFE_LEFT, decisions
+    assert not any(_boxes_touch(box, text) for box in after.values()), (text, after)
+
+
+def test_the_render_measures_a_far_face_and_keeps_a_pixel_prop_off_it_before_drawing():
+    """Con un crudo de verdad (una cara de prueba grabada de lejos) y los ojos medidos: el render mide la distancia
+    entre los ojos (la caja de la cara de cada cuadro la usa), lo dice y corre el informe que la tapaba."""
+    import render
+    import tracking
+    from prop_overlays import PixelProp
+    from scenes import FACE_HALF_WIDTH_EYE_SPANS
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        still = os.path.join(folder, "cara.png")
+        Image.fromarray(_raw_face_frame(SMALL_EYE_SPAN, seed=3)).save(still)
+        video = os.path.join(folder, "crudo_cut.mp4")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-loop", "1", "-i", still, "-f", "lavfi", "-i",
+                        f"sine=frequency={RAW_TONE_HZ}:duration={TEST_FACE_SECONDS}", "-map", "0:v", "-map", "1:a",
+                        "-r", str(FRAMES_PER_SECOND), "-t", str(TEST_FACE_SECONDS), "-c:v", "libx264", "-preset",
+                        "ultrafast", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "aac", video],
+                       check=True, capture_output=True)
+        eyes = companion_path(video, EYES_SUFFIX)
+        frame_count = int(TEST_FACE_SECONDS * FRAMES_PER_SECOND)
+        tracking.write_eye_track(eyes, [TEST_EYES_SOURCE] * frame_count, FRAMES_PER_SECOND, "prueba")
+        report = PixelProp(0.0, TEST_FACE_SECONDS, "report", (740, 650), 7)
+        plan = _face_plan([report], video_path=video, eye_track_path=eyes)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            frame_count, eye_track = render._prepare(plan)
+        frames = render._frames(plan, 1, eye_track)
+        _, context = next(frames)
+        frames.close()
+        face = plan.scenes[0].face_box(context)
+    assert abs(plan.eye_span_in_use - SMALL_EYE_SPAN) <= 0.08 * SMALL_EYE_SPAN, (plan.eye_span_in_use, output.getvalue())
+    assert context.eye_span == plan.eye_span_in_use, "cada cuadro usa la distancia medida"
+    assert abs((face[2] - face[0]) - 2 * FACE_HALF_WIDTH_EYE_SPANS * plan.eye_span_in_use * TEST_FACE_ZOOM) < 0.01
+    assert "sale chica" in output.getvalue() and "lo corro" in output.getvalue(), output.getvalue()
+    assert report.center[0] > 740, report.center
+
+
 def run_all():
     tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
     failures = 0

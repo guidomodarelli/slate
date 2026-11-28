@@ -1255,10 +1255,22 @@
       "title": "La caja de la cara y los recuadros de los ojos suponen una cara de cerca",
       "area": "kinetic_engine",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Revisión de M17 (27/11/2026)",
       "evidence": "scenes._face_box_around (la caja de la cara del layout, que usa el chequeo «tapa la cara» del verificador) y los recuadros de los ojos de la ventana de presentación (draw_eye_boxes) toman la distancia entre los ojos de una constante, EYE_SPAN_SOURCE_PX = 170 px del crudo. En #4 hay ~100 (medido a ojo con grilla en el cuadro de arranque): la caja de la cara sale ~1,7 veces más ancha y alta que la cara, así que el verificador puede avisar «tapa la cara» con textos que no la tocan, y los recuadros de los ojos quedarían grandes. No se midió todavía en un render de #4.",
-      "next_step": "Que el plan pueda decir la distancia entre los ojos (o que el motor la estime del ancho de franja que eligió el seguimiento, M17) y que _face_box_around y draw_eye_boxes la usen; mirar la caja de la cara en la hoja de cuadros del primer reel de #4."
+      "files": [
+        "styles/kinetic/face_size.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/STYLE.md"
+      ],
+      "depends_on": [
+        "M17"
+      ],
+      "date": "2026-11-28",
+      "commit": null,
+      "verified_by": "La caja de la cara y los recuadros de los ojos usan la distancia entre los ojos del contexto de cada cuadro (FrameContext.eye_span), que el render mide antes de dibujar (face_size.py): en 15 cuadros repartidos en el video, alrededor del punto de los ojos que ya tiene (el seguimiento o el <video>.eyes.json), busca el par de manchas oscuras iguales a los dos lados (laplaciano de gaussiana a la escala de cada distancia candidata): en las grabaciones de Guido es el comienzo de las cejas. La mediana, por 1,15 (en #4, 86 px entre las cejas y ~99 entre los ojos), es la distancia entre los ojos. Hasta 120 px la caja usa la medida; desde 135, la de siempre (EYE_SPAN_SOURCE_PX, 170); en el medio se mezcla sin saltos. Si en menos de 5 cuadros hay un par o las medidas no coinciden, queda la de siempre. El plan puede decirla (ReelPlan.eye_span_px). M17 no alcanzaba: con los ojos medidos (#4 y TUSM1096 usan eye_track_path) no hay seguimiento ni ancho de franja, y la franja de 0,8 de #4 daba 136 px, todavía 1,36 veces la cara. Con el video real (solo leído): los tres ganchos de #4 miden 99, 101 y 101 (los 15 cuadros de cada uno entre 99 y 113) y el cuerpo 115; TUSM1096 145, IMG_4554 216 y EXEN6302 214, así que esas tres quedan con la caja de siempre, igual que antes. Tarda unos 4 s por video y queda en la caché en disco. En la hoja de cuadros del gancho 3 renderizado con el motor nuevo, la caja magenta va de las cejas al mentón y de mejilla a mejilla (antes era 1,7 veces más grande: con los layouts de main, el verificador nuevo decía que el robotito que saluda en el cuerpo tapaba el 10 % de la cara, y con la caja real no la toca). Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: una cara de prueba de lejos (100 px entre ojos) tiene una caja de su ancho (±12 %) y la de antes era 1,5 veces o más; una de cerca (180) y una pared lisa dejan la de siempre; la mezcla entre las dos sube sin saltos; y un render de un crudo con esa cara y los ojos medidos mide ~100, lo dice y cada cuadro usa esa medida. Fallan con el motor de antes."
     },
     {
       "id": "C5",
@@ -1343,6 +1355,32 @@
       "source": "Revisión de M19 (27/11/2026)",
       "evidence": "segmentation.person_mask toma como persona, arriba de la fila de los hombros (los ojos + SHOULDERS_BELOW_EYES_SOURCE_PX = 380 px del crudo), solo lo que está en la zona de la cabeza (los ojos ± 250 px). Las dos medidas son de una cara de cerca. En #4 (~110 px del crudo de un ojo al otro), en 8,6 s de #4_body_cut.mp4 el hombro derecho empieza en y 1100 (x 810), 1114 (x 840) y 1146 (x 880) del crudo, y la máscara recién en y 1238: un texto detrás de la persona a esa altura se dibujaría encima del hombro. No se vio todavía en un render (los textos de detrás de #4 van arriba).",
       "next_step": "Que la zona de la cabeza y la fila de los hombros salgan del tamaño de la cara (la misma estimación que pide M18), o que arriba de los hombros cuente también, afuera de la zona, lo conectado con la cara (segmentation._connected_to); medirlo con los hombros de #4 y con las caras de cerca."
+    },
+    {
+      "id": "M22",
+      "title": "Los objetos pixel que van al costado de la cara la tapaban: el motor los corre solo hacia el costado del área segura y el verificador avisa si un gráfico tapa la cara",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026): «hay ciertos pixel art que me tapan la cara. Lo pones al costado de mi cara y podría estar más al costado y se vería bien igual, para que no me tape la cara, tanto del lado izquierdo como del lado derecho»; y con la hoja de cuadros: «tenés bastante espacio a los costados»",
+      "evidence": "Los planes ponen los objetos pixel en posiciones fijas «al costado» (en #4, PROP_LEFT = (260, 620) y PROP_RIGHT = (820, 640)) y la cara se mueve con cada ángulo: en el gancho 3 de #4 el informe pixel de (820, 640) y la lupa que lo recorre tapaban el costado derecho de la cara cuando la cara pasaba a la derecha (x de los ojos ~640, zoom ~1,4). El motor solo los acomodaba a las zonas de Instagram (safe_layout.keep_inside) y el verificador decía «ningún texto tapa la cara»: no miraba los gráficos. Con el verificador nuevo sobre el layout del reel_h3_v5 de #4 (solo leído), el informe tapa el 12 % de la caja de la cara de 3,76 a 5,84 s.",
+      "files": [
+        "styles/kinetic/face_avoidance.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/overlays.py",
+        "styles/kinetic/prop_overlays.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/STYLE.md",
+        "verification/layout_checks.py",
+        "verification/thresholds.py",
+        "verification/tests/test_verification.py"
+      ],
+      "depends_on": [
+        "M18"
+      ],
+      "date": "2026-11-28",
+      "commit": null,
+      "verified_by": "Antes de dibujar, el render (face_avoidance.keep_off_face) mide cada gráfico con avoids_face (objetos pixel, la secuencia, los engranajes, el cronómetro y el robotito que saluda; avoid_face=False deja uno quieto) en los cuadros en que se ve, con el mismo registrador del layout, y los que se pisan van juntos (la lupa con su informe). Si el grupo toca la caja de la cara (de su tamaño real, M18) con un margen de 0,2 distancias entre ojos en algún cuadro con la persona, y está al costado, se corre una sola vez a lo ancho hasta el borde del área segura de su lado (x 130; a la derecha, 950 arriba de los íconos y 845 desde ahí), como pidió Guido («tenés bastante espacio a los costados»); si ahí toca la cara o pisa un texto u otro gráfico que se ve al mismo tiempo, el otro costado; después los dos sin el margen. Si en ningún costado queda libre, queda donde menos tapa y avisa antes de dibujar; si la toca desde arriba o abajo, avisa sin correrlo. Si la grilla de píxeles lo deja afuera del área segura, se vuelve a medir y se corre lo que falta. El verificador avisa en «Cara» un gráfico que cubre al menos el 8 % de la caja de la cara (GRAPHIC_FACE_COVER_RATIO: cada esquina de la caja afuera del óvalo de la cara es ~5 %), solo en cuadros con la cara. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: el informe al costado derecho de la cara se corre hasta x 942–950, una sola vez, queda quieto y fuera de la cara y su margen en todos los cuadros; uno lejos de la cara, uno con avoid_face=False y uno en una escena sin la persona no se mueven; la lupa se corre lo mismo que su informe; con la cara que cambia de lado se avisa y se deja donde menos tapa; uno arriba de la cabeza se avisa sin moverlo; uno que en el borde pisaría un texto va al otro costado; el render (con un crudo y ojos medidos) lo corre antes de dibujar. En verification/tests/test_verification.py, el informe que tapa el 12 % de la cara avisa y uno en la esquina de la caja o en una escena sin la persona no. Todas fallan con el código de antes. Con #4 (copia temporal del plan apuntada al motor nuevo, con «check» y «cross» cambiados por otros objetos porque no están en main): en los ganchos 1 y 2 ningún objeto toca la cara y nada se mueve; en el gancho 3 el informe aparece con la cara a la izquierda (x de los ojos ~430–470) y sigue cuando pasa a la derecha (~640), así que no entra quieto en ningún costado: el render lo avisa y lo deja con la lupa al costado izquierdo, donde a los 4,6 s (el cuadro que marcó Guido) no tocan la cara y de 3,1 a 3,6 s tapan el 10 % de la caja (el costado de la cabeza); el verificador del reel renderizado avisa lo mismo. Para que quede libre hay que cambiar el plan (que el informe aparezca en «lo difícil» o más chico)."
     }
   ],
   "renamed_paths": [

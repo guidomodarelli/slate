@@ -4,6 +4,11 @@ giran (SpinningGears) y un globo de chat con un pedido que se escribe mientras s
 
 Se comportan como los demás gráficos (overlays.Overlay): van adelante, crecen de a píxeles enteros y la zona segura
 los corre con translate. Los dibujos están en pixel_props.py.
+
+Los objetos, la secuencia y los engranajes van al costado de la cara: si la tapan, el render los corre hacia el
+costado del área segura antes de dibujar (face_avoidance.py; pedido de Guido del 27/11/2026). avoid_face=False deja
+uno donde lo puso el plan (por ejemplo, una marca pegada a una palabra del título). El globo de chat no se corre: es un
+texto ancho que va abajo.
 """
 import math
 
@@ -38,7 +43,7 @@ def _bob(time, start, pixel_size):
 class PixelProp(Overlay):
     """Un objeto pixel (una clave de pixel_props.PROPS) que aparece creciendo de a píxeles enteros con un rebote,
     flota y se va achicando. Con move_to se desliza de center a move_to mientras está (por ejemplo, la lupa que
-    recorre el contrato)."""
+    recorre el contrato). Si tapa la cara, el render lo corre hacia el costado (avoid_face=False lo deja quieto)."""
 
     def translate(self, delta_x, delta_y):
         """Corre el gráfico entero (para la zona segura)."""
@@ -46,10 +51,11 @@ class PixelProp(Overlay):
         if self.move_to is not None:
             self.move_to = (self.move_to[0] + delta_x, self.move_to[1] + delta_y)
 
-    def __init__(self, start, end, prop, center, pixel_size=6, move_to=None, bob=True):
+    def __init__(self, start, end, prop, center, pixel_size=6, move_to=None, bob=True, avoid_face=True):
         super().__init__(start, end)
         make_prop(prop, 1)   # falla enseguida, diciendo cuáles hay, si el objeto no existe
         self.prop, self.center, self.pixel_size, self.move_to, self.bob = prop, center, int(pixel_size), move_to, bob
+        self.avoids_face = bool(avoid_face)
         self.layout_label = f"objeto pixel «{prop}»"
 
     def _position(self, time):
@@ -71,13 +77,14 @@ class PixelProp(Overlay):
 class PixelPropSequence(Overlay):
     """Un lugar donde el objeto cambia de dibujo en cada momento de changes ([(momento, objeto), …]), con un saltito
     en cada cambio: el chat que se alarga «cada vez más». anchor dice qué borde queda fijo al cambiar de tamaño
-    («top»: crece hacia abajo; «bottom»: hacia arriba; «center»)."""
+    («top»: crece hacia abajo; «bottom»: hacia arriba; «center»). Si tapa la cara, el render lo corre hacia el costado
+    (avoid_face=False lo deja quieto)."""
 
     def translate(self, delta_x, delta_y):
         """Corre el gráfico entero (para la zona segura)."""
         self.center = (self.center[0] + delta_x, self.center[1] + delta_y)
 
-    def __init__(self, changes, end, center, pixel_size=6, anchor="center"):
+    def __init__(self, changes, end, center, pixel_size=6, anchor="center", avoid_face=True):
         if not changes:
             raise ValueError("PixelPropSequence: hace falta al menos un objeto en changes")
         if anchor not in ("top", "bottom", "center"):
@@ -87,6 +94,7 @@ class PixelPropSequence(Overlay):
         for _, prop in changes:
             make_prop(prop, 1)
         self.changes, self.center, self.pixel_size, self.anchor = changes, center, int(pixel_size), anchor
+        self.avoids_face = bool(avoid_face)
         self.layout_label = "objeto pixel que cambia: " + " → ".join(prop for _, prop in changes)
 
     def _current(self, time):
@@ -107,16 +115,17 @@ class PixelPropSequence(Overlay):
 
 class SpinningGears(Overlay):
     """Dos engranajes pixel que giran engranados (uno grande y uno chico, en sentido contrario): «engineering»,
-    «sistema»."""
+    «sistema». Si tapan la cara, el render los corre hacia el costado (avoid_face=False los deja quietos)."""
     layout_label = "engranajes que giran"
 
     def translate(self, delta_x, delta_y):
         """Corre el gráfico entero (para la zona segura)."""
         self.center = (self.center[0] + delta_x, self.center[1] + delta_y)
 
-    def __init__(self, start, end, center, pixel_size=6, radius_cells=10):
+    def __init__(self, start, end, center, pixel_size=6, radius_cells=10, avoid_face=True):
         super().__init__(start, end)
         self.center, self.pixel_size, self.radius_cells = center, int(pixel_size), int(radius_cells)
+        self.avoids_face = bool(avoid_face)
 
     def _draw(self, canvas, time):
         size = round(self.pixel_size * self._presence(time))
