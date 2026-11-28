@@ -1379,7 +1379,7 @@
       "depends_on": [
         "M21"
       ],
-      "verified_by": "Regla en «Reglas aprendidas» de profiles/guido.md (frase por frase, un objeto o mecanismo que se reconoce y cuyo movimiento cuenta lo que se dice, al costado de la cara o a pantalla completa por un tramo corto, sin repetir recursos seguidos) y en «Reglas del estilo» del kinético, con la escena pixel (M21) como forma de ocupar toda la pantalla. Se evaluaron dos recursos externos: anatomy (ilustraciones isométricas vectoriales, no pixel art, de una a cuatro horas por figura: no sirve; se adoptó su idea de que el objeto es la explicación) e Ink Studio (escenas 3D con aspecto pixel art; prueba aparte)."
+      "verified_by": "Regla en «Reglas aprendidas» de profiles/guido.md (frase por frase, un objeto o mecanismo que se reconoce y cuyo movimiento cuenta lo que se dice, al costado de la cara o a pantalla completa por un tramo corto, sin repetir recursos seguidos) y en «Reglas del estilo» del kinético, con la escena pixel (M21) como forma de ocupar toda la pantalla. Se evaluaron dos recursos externos: anatomy (ilustraciones isométricas vectoriales, no pixel art, de una a cuatro horas por figura: no sirve; se adoptó su idea de que el objeto es la explicación) e Ink Studio (escenas 3D con aspecto pixel art: arranca sin instalar nada y sale prolijo con el contorno agregado, pero cada objeto se modela de nuevo en JS y tarda ~1 s por cuadro; Guido vio la prueba al lado de sus assets y prefirió sus assets 2D, así que no se integra: queda anotado en profiles/guido.md)."
     },
     {
       "id": "B5",

@@ -9,6 +9,7 @@
 ## Lo que le gusta y lo que no
 - No le gusta: palabras separadas con huecos grandes (líneas repartidas a lo ancho). Siempre espacio normal entre palabras. Tampoco su cara en elementos gráficos (documentos, papeles).
 - **Le gusta mucho el pixel art:** los gráficos de sus videos (robotito, manitos, íconos, cosas de juego) van en pixel art.
+- **Prefiere sus assets 2D** (el robotito y los objetos de `assets/`, planos, con contorno oscuro) al pixel art 3D: el 27/11/2026 vio la prueba de Ink Studio (edificio, informe que cae y tilde, en 3D con aspecto pixel) al lado de sus assets y dijo «Me gusta más los assets de Guido». Las animaciones se arman con la escena pixel del motor (`PixelStageScene`) y sus assets; Ink Studio no se usa.
 - No le gusta que el robotito señale hacia el frente (a la cámara): cuando señala algo, que sea al costado (palabras, objetos).
 - Quiere mejorar: más ritmo (cortar silencios y pausas), subtítulos palabra por palabra claros y lindos, ganchos más fuertes en los primeros segundos y un look más prolijo y coherente (colores, tipografías, textos).
 
