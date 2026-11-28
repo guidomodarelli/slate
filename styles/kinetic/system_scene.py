@@ -17,13 +17,14 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image, ImageDraw
 
-from constants import ANALYSIS_BACKGROUND_BOTTOM, ANALYSIS_BACKGROUND_TOP, CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH
+from constants import CANVAS_SIZE
 from graphics import vignette_mask
 from layout_record import placed_ink_box
 from motion import clamp01, ease_out_back, paste_rgba
 from pixel_assets import PIXEL_INK, PIXEL_YELLOW, pixel_layer, upscale_layer
 from pixel_props import make_prop
 from pixel_robot import DEFAULT_LOOK, PIXEL_LOOKS, pixel_size_for, render_pixel_robot
+from pixel_stage import pixel_grid_background
 from robot import RobotPose
 from scenes import Scene, ScenePart, visible_parts
 
@@ -33,8 +34,6 @@ NODE_ARRIVAL_SHARE = 0.7        # el objeto aparece cuando el cable hizo el 70 %
 ROBOT_POP_SECONDS = 0.3
 ROBOT_BOB_PX = 10
 ROBOT_BOB_PERIOD_SECONDS = 1.1
-GRID_STEP_CELLS = 6
-GRID_DOT = (52, 60, 86)
 VIGNETTE_STRENGTH = 0.45
 SCENE_NAME = "sistema"
 ROBOT_PART_LABEL = f"robotito de la escena «{SCENE_NAME}»"
@@ -69,19 +68,7 @@ class SystemScene(Scene):
             make_prop(node.prop, 1)   # falla enseguida, diciendo cuáles hay, si el objeto no existe
         self.robot_center, self.nodes = robot_center, sorted(nodes, key=lambda node: node.time)
         self.robot_height, self.pixel_size, self.outfit = int(robot_height), int(pixel_size), outfit
-        self.background = self._background()
-
-    def _background(self):
-        rows = np.linspace(0, 1, CANVAS_HEIGHT, dtype=np.float32)[:, None, None]
-        top, bottom = (np.array(color, np.float32) for color in (ANALYSIS_BACKGROUND_TOP, ANALYSIS_BACKGROUND_BOTTOM))
-        pixels = np.repeat((top + (bottom - top) * rows).astype(np.uint8), CANVAS_WIDTH, axis=1)
-        step = GRID_STEP_CELLS * self.pixel_size
-        pixels[step // 2::step, step // 2::step] = GRID_DOT
-        for offset in range(1, self.pixel_size):   # cada punto de la grilla es un píxel del dibujo entero
-            pixels[step // 2 + offset::step, step // 2::step] = GRID_DOT
-            pixels[step // 2::step, step // 2 + offset::step] = GRID_DOT
-            pixels[step // 2 + offset::step, step // 2 + offset::step] = GRID_DOT
-        return Image.fromarray(pixels)
+        self.background = pixel_grid_background(self.pixel_size)
 
     def _cell(self, point):
         return int(point[0] // self.pixel_size), int(point[1] // self.pixel_size)

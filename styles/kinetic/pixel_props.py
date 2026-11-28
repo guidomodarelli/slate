@@ -216,6 +216,19 @@ def _report_checked(draw):
         draw.rectangle((8, y, 17 - (index % 2) * 4, y), fill=LINE_GREY)
 
 
+def _check(draw):
+    """Un tilde verde grueso: lo que está bien o es fácil (con la X roja, para contraponer)."""
+    draw.line([(1, 8), (6, 13), (16, 2)], fill=GREEN_DARK, width=4)
+    draw.line([(1, 7), (6, 12), (16, 1)], fill=GREEN, width=3)
+
+
+def _cross(draw):
+    """Una X roja gruesa: lo que está mal o es difícil (con el tilde verde, para contraponer)."""
+    for line in (((2, 2), (13, 13)), ((13, 2), (2, 13))):
+        draw.line([(x, y + 1) for x, y in line], fill=RED_DARK, width=4)
+        draw.line(line, fill=PIXEL_RED, width=3)
+
+
 def _link(draw):
     """Un enlace: dos eslabones de cadena cruzados (el «enlace de donde salió»)."""
     draw.rounded_rectangle((0, 7, 17, 17), radius=5, fill=STEEL)        # el eslabón de la izquierda
@@ -268,6 +281,8 @@ PROPS = {
     "target": PropDrawing((29, 28), _target),
     "report": PropDrawing((22, 30), _report),
     "report_checked": PropDrawing((22, 30), _report_checked),
+    "check": PropDrawing((18, 16), _check),
+    "cross": PropDrawing((16, 17), _cross),
     "link": PropDrawing((29, 18), _link),
     "building": PropDrawing((31, 27), _building),
 }
