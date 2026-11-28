@@ -1276,7 +1276,7 @@
         "CLAUDE.md"
       ],
       "date": "2026-11-27",
-      "commit": null,
+      "commit": "f8b7e8b",
       "verified_by": "cutting/join_pieces.py une video y sonido con el filtro concat (el sonido de cada pieza recortado o completado al largo exacto de su video, contado en paquetes, y el reel entero con LOUDNORM_FILTER), y deja al lado la lista de cortes (los tramos de todas las piezas en orden; de crudos distintos, «sin_cortes_verificables» con aviso), el layout (elementos corridos a su cuadro, ids renumerados sin pisarse y que text_block_of sigue leyendo, una sola cara con sus ojos) y la transcripción corrida. No pisa un reel (--force), escribe todo en temporales y publica la lista última; con --force aparta el reel de antes como copia (.anterior) y, si la publicación falla (el video abierto en un reproductor de Windows, un Ctrl+C), lo devuelve entero (review de Codex en el PR #26). cutting/tests/test_join_pieces.py 8/8 con piezas sintéticas reales (ffmpeg); la de la vuelta atrás falla con la publicación anterior. Con #4: los tres reels (gancho 1, 2 y 3 + el mismo cuerpo, 68,6 a 69,6 s) pasan verify_reel.py sin errores ni avisos: -14,2 LUFS, 12 tramos sin palabras cortadas, layout con textos, zonas, cara y legibilidad en verde; unir cada uno tarda unos 24 s contra ~2 min de renderizar el reel entero."
     },
     {
@@ -1291,7 +1291,7 @@
         "CLAUDE.md"
       ],
       "date": "2026-11-27",
-      "commit": null,
+      "commit": "f8b7e8b",
       "depends_on": [
         "C5"
       ],
@@ -1314,7 +1314,7 @@
         "assets/README.md"
       ],
       "date": "2026-11-27",
-      "commit": null,
+      "commit": "f8b7e8b",
       "verified_by": "«report», «report_checked» (el informe con un tilde verde en cada renglón, para «verificá las referencias», pedido con el feedback de la v1: en lugar de la pantalla «analizando»), «link» y «building» en pixel_props.PROPS (con el contorno y la sombra de los demás), exportados por assets/export_assets.py a assets/props/ y en el catálogo. Se ven en los tres reels de #4 (hoja de cuadros del verificador)."
     },
     {
@@ -1343,6 +1343,79 @@
       "source": "Revisión de M19 (27/11/2026)",
       "evidence": "segmentation.person_mask toma como persona, arriba de la fila de los hombros (los ojos + SHOULDERS_BELOW_EYES_SOURCE_PX = 380 px del crudo), solo lo que está en la zona de la cabeza (los ojos ± 250 px). Las dos medidas son de una cara de cerca. En #4 (~110 px del crudo de un ojo al otro), en 8,6 s de #4_body_cut.mp4 el hombro derecho empieza en y 1100 (x 810), 1114 (x 840) y 1146 (x 880) del crudo, y la máscara recién en y 1238: un texto detrás de la persona a esa altura se dibujaría encima del hombro. No se vio todavía en un render (los textos de detrás de #4 van arriba).",
       "next_step": "Que la zona de la cabeza y la fila de los hombros salgan del tamaño de la cara (la misma estimación que pide M18), o que arriba de los hombros cuente también, afuera de la zona, lo conectado con la cara (segmentation._connected_to); medirlo con los hombros de #4 y con las caras de cerca."
+    },
+    {
+      "id": "M21",
+      "title": "Escena pixel a pantalla completa: objetos pixel y el robotito que aparecen, siguen un recorrido y se van",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026): «por cada frase trate de crear animaciones que expliquen lo que yo estoy contando. Incluso también podría ocupar toda la pantalla […] Podrías hacer lo mismo con alguna animación con pixel art»",
+      "evidence": "Las únicas escenas a pantalla completa eran fijas para un caso (la carpeta, el celular, el mapa, «analizando», la escena «sistema»): para explicar otra frase con una animación pixel sin la cara había que escribir una escena nueva cada vez.",
+      "files": [
+        "styles/kinetic/pixel_stage.py",
+        "styles/kinetic/system_scene.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "verified_by": "styles/kinetic/pixel_stage.py: PixelStageScene con StageActor (un objeto de pixel_props.PROPS o el robotito, con su recorrido ((segundo, (x, y)), …), cuándo aparece y cuándo se va); crece con rebote, se mueve con aceleración suave y se achica al irse, siempre en píxeles enteros de su dibujo, sobre el fondo de grilla de las escenas pixel (pixel_grid_background, que ahora comparte la escena «sistema»). Cada actor va al layout (layout_parts) y se avisa antes de dibujar si Instagram lo tapa. 5 pruebas nuevas (recorrido en píxeles enteros, la caja del layout contra la tinta pintada, el aviso de Instagram, errores claros y el mismo fondo de la escena «sistema»): 117/117 del motor. Usada en #4 (body_v3) para «dale acceso a tus informes anteriores, documentos de referencia y bibliografía»."
+    },
+    {
+      "id": "R7",
+      "title": "Regla: una animación pixel que explique cada frase, también a pantalla completa",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026)",
+      "evidence": "Los objetos pixel se agregaban en algunas palabras; Guido pidió que cada frase tenga una animación que la explique, y que pueda ocupar toda la pantalla sin su cara, en pixel art.",
+      "files": [
+        "profiles/guido.md",
+        "styles/kinetic/STYLE.md"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "depends_on": [
+        "M21"
+      ],
+      "verified_by": "Regla en «Reglas aprendidas» de profiles/guido.md (frase por frase, un objeto o mecanismo que se reconoce y cuyo movimiento cuenta lo que se dice, al costado de la cara o a pantalla completa por un tramo corto, sin repetir recursos seguidos) y en «Reglas del estilo» del kinético, con la escena pixel (M21) como forma de ocupar toda la pantalla. Se evaluaron dos recursos externos: anatomy (ilustraciones isométricas vectoriales, no pixel art, de una a cuatro horas por figura: no sirve; se adoptó su idea de que el objeto es la explicación) e Ink Studio (escenas 3D con aspecto pixel art: arranca sin instalar nada y sale prolijo con el contorno agregado, pero cada objeto se modela de nuevo en JS y tarda ~1 s por cuadro; Guido vio la prueba al lado de sus assets y prefirió sus assets 2D, así que no se integra: queda anotado en profiles/guido.md)."
+    },
+    {
+      "id": "B5",
+      "title": "Tilde verde y X roja en pixel art para contraponer lo que está bien y lo que está mal",
+      "area": "styles",
+      "impact": "low",
+      "status": "done",
+      "source": "Feedback de Guido sobre el gancho 3 de #4 (27/11/2026): «ahí podrías usar emojis […] estilo pixel art, que sean tipo un tilde y una X […] que la tilde esté en verde y que la X esté en rojo. Es más visual»",
+      "evidence": "La portada del gancho 3 («escribirlo: fácil / COMPROBARLO: difícil») contraponía fácil y difícil solo con palabras.",
+      "files": [
+        "styles/kinetic/pixel_props.py",
+        "assets/props/check.png",
+        "assets/props/cross.png",
+        "assets/README.md"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "verified_by": "«check» y «cross» en pixel_props.PROPS (con el contorno y la sombra de los demás), exportados a assets/props/ y en el catálogo. En el gancho 3 de #4 reemplazan a «fácil» y «difícil» en la portada y aparecen cuando se dicen."
+    },
+    {
+      "id": "R8",
+      "title": "Regla: pixel art acompañando al texto siempre que se pueda; en la portada puede reemplazar palabras, en el guion nunca",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026): «para el texto del guión agregás pixel art, nunca lo reemplazás. Pero […] para la portada […] ahí sí»",
+      "evidence": "No estaba dicho dónde el pixel art puede ocupar el lugar de una palabra y dónde solo va al lado.",
+      "files": [
+        "profiles/guido.md"
+      ],
+      "date": "2026-11-27",
+      "commit": null,
+      "depends_on": [
+        "B5"
+      ],
+      "verified_by": "Regla en «Reglas aprendidas» de profiles/guido.md: al texto del guion (lo que se dice) se le suma pixel art y nunca se le saca una palabra; en la portada del gancho (que no es literal) una palabra simple puede pasar a ser su pixel art, como «fácil» y «difícil» en el gancho 3 de #4."
     }
   ],
   "renamed_paths": [
