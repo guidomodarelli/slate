@@ -14,7 +14,7 @@ cuánto se ahorraría en el render entero, usando el tiempo acumulado que midió
   6. Desenfoque gaussiano de palabras y tarjetas: alfa premultiplicado nativo de PIL (modo RGBa).
   7. Fondo del mapa: viñeta con ImageChops en vez de cuentas en float.
 
-Uso, desde la raíz del repo:  ~/editar-con-ia/python/Scripts/python.exe audit/repro/performance_prototypes.py
+Uso, desde la raíz del repo:  ~/ekia/python/Scripts/python.exe audit/repro/performance_prototypes.py
 """
 import os
 import subprocess

@@ -2,7 +2,7 @@
 
 **Commit auditado:** `ba018ef` (Crear slate: motor kinético, verificador y reglas de edición) · **Fecha:** 26/11/2026
 **Alcance:** `Estilos/estilo_kinetico/`, `Verificacion/`, `.claude/settings.json`, `CLAUDE.md`; el contrato con el kit
-(`doom.py`, `escala.py`, `estudio.py`, `placas.py`, `reel.py`, `instalar.py` en `~/editar-con-ia/`) y el único consumidor del
+(`felia.py`, `escala.py`, `estudio.py`, `placas.py`, `reel.py`, `instalar.py` en `~/ekia/`) y el único consumidor del
 motor, `3 Editados/EXEN6302/reel_plan.py` en su versión 5 (la que renderizó `reel_v5.mp4`).
 La auditoría no cambió código: todo lo de esta carpeta es nuevo (se commiteó después, en `ea6c298`).
 
@@ -28,8 +28,8 @@ La auditoría no cambió código: todo lo de esta carpeta es nuevo (se commiteó
 
 ## Cómo reproducir
 
-Desde la raíz del repo, con el Python del kit (`~/editar-con-ia/python/Scripts/python.exe` en Git Bash, o
-`& "$HOME\editar-con-ia\python\Scripts\python.exe"` en PowerShell; abajo dice `python` para abreviar):
+Desde la raíz del repo, con el Python del kit (`~/ekia/python/Scripts/python.exe` en Git Bash, o
+`& "$HOME\ekia\python\Scripts\python.exe"` en PowerShell; abajo dice `python` para abreviar):
 
 | Script | Qué muestra | Tiempo |
 |---|---|---|
@@ -62,10 +62,10 @@ Ninguno sube nada: el hook se prueba llamando a `run(payload)` o pasándole el J
 - `:29-31` solo entiende `$HOME`; `${HOME}`, `$env:USERPROFILE` y cualquier variable (`"$V"`, `"$f"` de un `for`) quedan como texto.
 - `:59` `cd`/`Set-Location` toman el token siguiente tal cual: `Set-Location -Path "<carpeta>"` usa `-Path` como carpeta,
   y `cd C:\carpeta;` (sin comillas) se queda con el `;`. `Push-Location` y `(cd …)` no se reconocen.
-- `:63` y `:87` solo reconocen `doom.py` como texto literal: `"$DOOM"`, `$doom` o `python -m doom` no se detectan.
+- `:63` y `:87` solo reconocen `felia.py` como texto literal: `"$Felia"`, `$felia` o `python -m felia` no se detectan.
 - `:95` `if not os.path.exists(video): continue`: si la ruta que armó el hook no existe, deja pasar sin decir nada.
 
-El parser reimplementa a mano la gramática de `argparse` de `doom.py:616-621`, que acepta `--opcion=valor`, opciones
+El parser reimplementa a mano la gramática de `argparse` de `felia.py:616-621`, que acepta `--opcion=valor`, opciones
 antes del video y abreviaturas (`--trans`).
 
 **Reproducción:** `python audit/repro/hook_cases.py`
@@ -74,8 +74,8 @@ antes del video y abreviaturas (`--trans`).
  5. FUGA  Bash · nombre de archivo que empieza con un número
  6. FUGA  Bash · --titulo=… antes del video
  8. FUGA  Bash · ruta con ${HOME} (con llaves)
- 9. FUGA  Bash · doom.py guardado en una variable
-10. FUGA  Bash · python -m doom
+ 9. FUGA  Bash · felia.py guardado en una variable
+10. FUGA  Bash · python -m felia
 13. FUGA  Bash · el video en una variable
 14. FUGA  Bash · bucle for sobre los videos
 17. FUGA  PowerShell · cd carpeta; (sin comillas)
@@ -87,19 +87,19 @@ Subidas malas que pasan sin verificar: 20  (17 de 22 formas de escribir el coman
 Confirmado también **con el hook real de Claude Code** (sin subir nada, con `echo`): la ruta absoluta del reel cortado quedó
 bloqueada (`PreToolUse:Bash hook error: … 1 problema(s)`), y el mismo comando con `"3 Editados/X/cortado.mp4"` corrió.
 
-**Por qué importa:** la forma que indican las skills y el `LEEME.md` del kit (`$PY $H/doom.py subir "<video>"`) con la
+**Por qué importa:** la forma que indican las skills y el `LEEME.md` del kit (`$PY $H/felia.py subir "<video>"`) con la
 ruta relativa que Claude escribe desde la raíz del proyecto es justamente una de las que se escapan.
 
-**Arreglo mínimo:** (1) en el hook, parsear los argumentos con la misma definición de `argparse` que `doom.py:616-620`
+**Arreglo mínimo:** (1) en el hook, parsear los argumentos con la misma definición de `argparse` que `felia.py:616-620`
 (`parse_known_args` sobre los tokens que siguen a `subir`) en vez del bucle a mano; (2) expandir variables con
 `os.path.expandvars` además de `$HOME`; (3) **fallar cerrado**: si el comando menciona la subida y no se encuentra un
-video existente, bloquear con «no encontré el video: pasá la ruta absoluta entre comillas»; (4) reconocer `-m doom`.
+video existente, bloquear con «no encontré el video: pasá la ruta absoluta entre comillas»; (4) reconocer `-m felia`.
 
 ### 2. El chequeo de cortes se apaga sin avisar cuando falta `<reel>.cortes.json`, y `reel.py` nunca lo escribe — **alto**
 
 **Dónde:** `Verificacion/chequeos.py:165-166` (sin manifiesto devuelve **aviso**, no error), `:231` (lo busca al lado del
 reel), `Verificacion/hook_antes_de_subir.py:104` (solo bloquea con errores; los avisos no se muestran),
-`~/editar-con-ia/herramientas/reel.py:152-156` (escribe solo `<reel>.words.json`) y `CLAUDE.md:45` del commit, que pide
+`~/ekia/herramientas/reel.py:152-156` (escribe solo `<reel>.words.json`) y `CLAUDE.md:45` del commit, que pide
 guardar el manifiesto «junto al video cortado», no junto al reel. El motor kinético sí lo copia
 (`Estilos/estilo_kinetico/render.py:97-114`), así que el hueco queda en los reels de `reel.py` y del resto de las skills.
 
@@ -135,19 +135,19 @@ El caso 26 es el flujo normal: `placas.py:361-363` arma `revision.mp4` sin audio
 `carruseles-e-historias` (`SKILL.md:27`) manda subir justamente ese archivo.
 
 **Por qué importa:** `carrusel-de-video`, `carruseles-e-historias`, `editar-podcast` y `toolkit-youtube` no pueden subir a
-DOOM en este proyecto sin desactivar el hook, que `CLAUDE.md` prohíbe. Los bloqueos falsos además empujan a buscar
+Felia en este proyecto sin desactivar el hook, que `CLAUDE.md` prohíbe. Los bloqueos falsos además empujan a buscar
 atajos, y el hallazgo 1 muestra que los atajos son triviales. Si se arreglara solo el formato, un podcast de una hora haría
 que el análisis de voz use del orden de 4 GB y pasara el timeout de 180 s (estimado del código, no medido).
 
 **Arreglo mínimo:** verificar solo cuando la subida es un reel (`--skill reel`, o el video mide 1080×1920 y tiene audio) y
 dejar pasar el resto.
 
-### 4. Hay subidas a DOOM que nunca pasan por el hook — **alto**
+### 4. Hay subidas a Felia que nunca pasan por el hook — **alto**
 
-**Dónde:** `~/editar-con-ia/herramientas/escala.py:676-690` (`hacer` y el ayudante de «Renderizar con Claude») y
-`:1011-1017` (`cortado`) llaman a `doom.py subir` con `subprocess` desde Python; `estudio.py:101-119` sube archivos (también
-mp4) directo a la API de DOOM. El hook solo mira los comandos de las herramientas `Bash|PowerShell`
-(`.claude/settings.json:5`) y solo si el comando contiene «doom.py» (`hook_antes_de_subir.py:87`).
+**Dónde:** `~/ekia/herramientas/escala.py:676-690` (`hacer` y el ayudante de «Renderizar con Claude») y
+`:1011-1017` (`cortado`) llaman a `felia.py subir` con `subprocess` desde Python; `estudio.py:101-119` sube archivos (también
+mp4) directo a la API de Felia. El hook solo mira los comandos de las herramientas `Bash|PowerShell`
+(`.claude/settings.json:5`) y solo si el comando contiene «felia.py» (`hook_antes_de_subir.py:87`).
 
 **Reproducción:** `hook_cases.py`, caso 12 (`escala.py hacer mi-tablero pedido-1 --video "<reel cortado>"` → deja pasar),
 y la lectura de `escala.py:676-690` y `estudio.py:101-119`. El ayudante de escala corre en segundo plano y sube solo: ni
@@ -162,7 +162,7 @@ hook trate `escala.py hacer … --video X` y `escala.py cortado` como subidas (v
 
 ### 5. Mover, renombrar o clonar la carpeta del proyecto bloquea todos los comandos (o apaga el hook) — **alto**
 
-**Dónde:** `.claude/settings.json:9,11` apunta al Python de esta compu (`C:/Users/guido/editar-con-ia/python/Scripts/python.exe`)
+**Dónde:** `.claude/settings.json:9,11` apunta al Python de esta compu (`C:/Users/guido/ekia/python/Scripts/python.exe`)
 y al script por ruta absoluta (`C:/Users/guido/Documents/Editar con IA/Verificacion/hook_antes_de_subir.py`).
 
 **Reproducción:** `hook_cases.py`, sección 4, y `portability.py`, sección 4:
@@ -193,7 +193,7 @@ reescriben todo lo anterior a esa marca con el texto nuevo del kit.
 
 **Reproducción:** `python audit/repro/claude_md.py`
 ```
-huella guardada por la instalación del kit (~/editar-con-ia/.claude-md): b560c86a9f3e6319
+huella guardada por la instalación del kit (~/ekia/.claude-md): b560c86a9f3e6319
 huella del CLAUDE.md del commit:                                        837d8e6e6a3187be
 huella del commit sin el bullet «Git» ni «Verificar siempre»:            b560c86a9f3e6319 → son agregados a mano encima del texto del kit
 SE PIERDE **Git:** · SE PIERDE ## Verificar siempre · SE PIERDE hook_antes_de_subir.py · SE PIERDE verificar_reel.py
@@ -233,9 +233,9 @@ y el `ff.py` del kit sí lo resuelven.
 
 **Reproducción:**
 ```
-$ ~/editar-con-ia/python/Scripts/python.exe Verificacion/tests/test_verificacion.py > /dev/null; echo $?
+$ ~/ekia/python/Scripts/python.exe Verificacion/tests/test_verificacion.py > /dev/null; echo $?
 UnicodeEncodeError: 'charmap' codec can't encode character '\u2718' in position 2   →   1
-$ PYTHONIOENCODING=utf-8 ~/editar-con-ia/python/Scripts/python.exe Verificacion/tests/test_verificacion.py | tail -1
+$ PYTHONIOENCODING=utf-8 ~/ekia/python/Scripts/python.exe Verificacion/tests/test_verificacion.py | tail -1
 13/13 pruebas pasaron
 ```
 Lo mismo pasa al capturar la salida desde Claude (Git Bash o PowerShell, que la leen por un pipe): así arrancó esta
@@ -284,7 +284,7 @@ del hueco entre palabras en em; `_compose` con una máscara.
 - `Estilos/estilo_kinetico/render.py:112`: `os.path.relpath` escribe el manifiesto con `\` en Windows
   (`reel_v5.cortes.json`: `"..\\..\\2 Crudos\\EXEN6302.MP4"`); en Mac/Linux esa ruta no existe y la verificación falla.
 - `CLAUDE.md:48` da solo la ruta de Python de Windows, aunque `CLAUDE.md:17` dice que las skills son para Mac.
-- No es problema: `ffmpeg` (`video_io.py:7-9`, `umbrales.py:4-7`) apunta a `~/editar-con-ia/bin`, y el instalador
+- No es problema: `ffmpeg` (`video_io.py:7-9`, `umbrales.py:4-7`) apunta a `~/ekia/bin`, y el instalador
   lo crea en los tres sistemas (`instalador/instalar.py:300-317`).
 - Las rutas de `.claude/settings.json` son el hallazgo 5.
 
@@ -408,9 +408,9 @@ posiciones de las escenas.
 
 ### 17. Falsos positivos del parser: comandos que solo nombran la subida, o partidos en dos líneas — **bajo**
 
-`hook_cases.py`, casos 27 y 28: un `echo …/doom.py subir "<reel cortado>"` queda bloqueado (también en vivo), y un reel
+`hook_cases.py`, casos 27 y 28: un `echo …/felia.py subir "<reel cortado>"` queda bloqueado (también en vivo), y un reel
 bien hecho con la línea continuada (`\`) justo después de `subir` se bloquea porque el hook toma la carpeta como si fuera
-el video. Con el arreglo del hallazgo 1 (parsear con `argparse` solo cuando `doom.py` es el script que ejecuta Python)
+el video. Con el arreglo del hallazgo 1 (parsear con `argparse` solo cuando `felia.py` es el script que ejecuta Python)
 desaparecen.
 
 ### Seguridad
@@ -473,7 +473,7 @@ Así quedó cada hallazgo:
 
 | Hallazgo | Arreglo | Antes (`ba018ef`) | Después |
 |---|---|---|---|
-| 1. Formas de escribir la subida | El hook lee los argumentos con la misma gramática `argparse` que `doom.py`; resuelve las variables del mismo comando, `${HOME}`, `$env:`, `cd`, `Set-Location -Path`, `Push-Location`, subshells y líneas continuadas; y falla cerrado si no encuentra el video | 17 de 22 formas pasan sin verificar | 0 de 22 |
+| 1. Formas de escribir la subida | El hook lee los argumentos con la misma gramática `argparse` que `felia.py`; resuelve las variables del mismo comando, `${HOME}`, `$env:`, `cd`, `Set-Location -Path`, `Push-Location`, subshells y líneas continuadas; y falla cerrado si no encuentra el video | 17 de 22 formas pasan sin verificar | 0 de 22 |
 | 2. Sin lista de cortes | Sin `<reel>.cortes.json` es error, con instrucciones; se valida la forma de la lista; salida explícita `sin_cortes_verificables` para piezas de varios videos | la v2 real (con «profesión» cortada) pasa sin aviso | la v2 real se bloquea |
 | 3. Reglas de reel para todo | Solo se verifican reels (`--skill reel`, o 1080×1920 con audio) | carrusel, horizontal e historias, bloqueados | pasan |
 | 4. `escala.py` | `escala.py hacer --video X` se verifica; sin `--video` se bloquea con el camino verificable (`unir` → verificar → `hacer --video`) | pasa sin verificar | se verifica o se bloquea |

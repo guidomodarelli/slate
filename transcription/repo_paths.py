@@ -2,7 +2,7 @@
 
 - `verification/`: el análisis de voz (`voice_analysis.py`), los umbrales y la salida en la terminal (`terminal_report.py`), para
   que el transcriptor y el verificador midan la voz con el mismo criterio.
-- Las herramientas del kit (`~/editar-con-ia/herramientas`): `ff.py`, que sabe dónde está el modelo y ffmpeg.
+- Las herramientas del kit (`~/ekia/herramientas`): `ff.py`, que sabe dónde está el modelo y ffmpeg.
 """
 import os
 import sys

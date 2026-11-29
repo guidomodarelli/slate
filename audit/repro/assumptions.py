@@ -7,7 +7,7 @@
   4. reel_plan.py elige palabras por posición (word(9), start(22)…): qué pasa si la transcripción cambia una palabra.
   5. reel_plan.py copia a mano los tiempos de corte del .cortes.json (6.18, 12.91…).
 
-Uso, desde la raíz del repo:  ~/editar-con-ia/python/Scripts/python.exe audit/repro/assumptions.py
+Uso, desde la raíz del repo:  ~/ekia/python/Scripts/python.exe audit/repro/assumptions.py
 Las imágenes de la máscara quedan en una carpeta temporal (la imprime al final).
 """
 import ast

@@ -14,7 +14,7 @@ root=$(git rev-parse --show-toplevel) || exit 1
 cd "$root" || exit 1
 
 python_bin=""
-for candidate in "$HOME/editar-con-ia/python/Scripts/python.exe" "$HOME/editar-con-ia/python/bin/python"; do
+for candidate in "$HOME/ekia/python/Scripts/python.exe" "$HOME/ekia/python/bin/python"; do
   if [ -x "$candidate" ]; then python_bin=$candidate; break; fi
 done
 if [ -z "$python_bin" ]; then

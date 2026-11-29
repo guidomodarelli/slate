@@ -1,4 +1,4 @@
-"""Verifica un reel terminado antes de mostrarlo o subirlo a DOOM.
+"""Verifica un reel terminado antes de mostrarlo o subirlo a Felia.
 
 Revisa: formato y peso, volumen, que ningún corte se coma el principio o el final de una palabra (con la lista
 de cortes <reel>.cuts.json, o <reel>.cortes.json en proyectos anteriores) y el ruido de la habitación del crudo, que la
@@ -35,7 +35,7 @@ for _stream in (sys.stdout, sys.stderr):
 
 
 def main(arguments=None):
-    parser = argparse.ArgumentParser(description="Verifica un reel terminado antes de subirlo a DOOM.")
+    parser = argparse.ArgumentParser(description="Verifica un reel terminado antes de subirlo a Felia.")
     parser.add_argument("reel", help="el video terminado (mp4)")
     parser.add_argument("--transcripcion", help="palabras del reel con sus tiempos (por defecto <reel>.words.json)")
     parser.add_argument("--cortes", help="lista de cortes del crudo (por defecto <reel>.cuts.json, o <reel>.cortes.json si es un proyecto anterior)")

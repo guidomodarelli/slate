@@ -4,7 +4,7 @@ Para cada mutación: copia el árbol del commit auditado (git archive, ver commo
 fragmento exacto de un archivo, corre las dos suites con el Python del kit y anota qué pruebas fallan. Si no falla
 ninguna, la mutación «sobrevive»: ese comportamiento no está protegido por los tests. El repo no se toca.
 
-Uso, desde la raíz del repo:  ~/editar-con-ia/python/Scripts/python.exe audit/repro/mutations.py
+Uso, desde la raíz del repo:  ~/ekia/python/Scripts/python.exe audit/repro/mutations.py
 Con AUDITORIA_COMMIT=despues usa otra tanda, sobre los arreglos del hook y del verificador (solo la suite del verificador).
 """
 import os

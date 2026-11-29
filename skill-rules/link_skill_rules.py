@@ -1,6 +1,6 @@
 """Mantiene las reglas propias de las skills del kit dentro del repo.
 
-Las skills del kit (editar-reels, feedback-doom…) viven en ~/.claude/skills y el instalador del kit las reemplaza
+Las skills del kit (editar-reels, feedback-felia…) viven en ~/.claude/skills y el instalador del kit las reemplaza
 en cada actualización, conservando solo la sección «## Mis reglas». Esas reglas son de esta carpeta, así que su
 fuente única es el repo: skill-rules/<skill>.md. En la skill instalada, «Mis reglas» queda con una sola línea que
 apunta al archivo del repo (y esa línea sobrevive a las actualizaciones del kit).
@@ -28,7 +28,7 @@ SKILL_FILENAME = "SKILL.md"
 KIT_RULES_HEADER = "## Mis reglas"      # la marca que conserva el instalador del kit (instalar.py, «MARCA»)
 KIT_INTRO_PREFIX = "(Acá se suman"      # la línea del kit que explica la sección; el instalador la vuelve a poner
 # El título tiene que estar solo en su línea: el texto de algunas skills nombra «## Mis reglas» en una oración
-# (feedback-doom, línea 60) y ahí no empieza ninguna sección.
+# (feedback-felia, línea 60) y ahí no empieza ninguna sección.
 KIT_RULES_HEADER_PATTERN = re.compile(r"^## Mis reglas[ \t]*\r?$", re.MULTILINE)
 NEXT_SECTION_PATTERN = re.compile(r"^#{1,2} ", re.MULTILINE)
 REPO_RULES_HEADER = "## Reglas"

@@ -4,7 +4,7 @@
   "items": [
     {
       "id": "B1",
-      "title": "Nace slate: motor del estilo kinético, verificador de reels, hook antes de subir a DOOM y reglas de edición",
+      "title": "Nace slate: motor del estilo kinético, verificador de reels, hook antes de subir a Felia y reglas de edición",
       "area": "repo",
       "impact": "high",
       "status": "done",
@@ -47,7 +47,7 @@
       "source": "Auditoría, hallazgo 1",
       "date": "2026-11-26",
       "commit": "f5e05b0",
-      "evidence": "Antes, 17 de 22 formas de escribir la subida pasaban sin verificar (ruta «3 Editados/…», --opcion=valor, ${HOME}, $env:USERPROFILE, variables, python -m doom, Set-Location -Path, Push-Location).",
+      "evidence": "Antes, 17 de 22 formas de escribir la subida pasaban sin verificar (ruta «3 Editados/…», --opcion=valor, ${HOME}, $env:USERPROFILE, variables, python -m felia, Set-Location -Path, Push-Location).",
       "verified_by": "audit/repro/hook_cases.py: 0 de 22 formas se escapan; 0 de 18 mutaciones sobre los arreglos sobreviven."
     },
     {
@@ -83,7 +83,7 @@
       "source": "Auditoría, hallazgo 4",
       "date": "2026-11-26",
       "commit": "f5e05b0",
-      "evidence": "escala.py y estudio.py suben a DOOM por dentro. Lo que sube el ayudante de escala por su cuenta y el Estudio sigue sin pasar por el hook (CLAUDE.md lo dice).",
+      "evidence": "escala.py y estudio.py suben a Felia por dentro. Lo que sube el ayudante de escala por su cuenta y el Estudio sigue sin pasar por el hook (CLAUDE.md lo dice).",
       "verified_by": "audit/repro/hook_cases.py, caso 12."
     },
     {
@@ -206,7 +206,7 @@
       "source": "Revisión del flujo completo (26/11/2026)",
       "date": "2026-11-26",
       "commit": "f5e05b0",
-      "evidence": "El glosario del kit vive en ~/editar-con-ia/herramientas y instalar.py copia esa carpeta entera encima en cada actualización: lo que sumaba la persona se perdía.",
+      "evidence": "El glosario del kit vive en ~/ekia/herramientas y instalar.py copia esa carpeta entera encima en cada actualización: lo que sumaba la persona se perdía.",
       "verified_by": "Pruebas del glosario: gana la regla de la persona, las líneas mal escritas se avisan sin cortar y la regla sumada se vuelve a leer.",
       "files": [
         "transcription/glossary.py",
@@ -289,7 +289,7 @@
     },
     {
       "id": "T6",
-      "title": "reel.py y doom.py subir vuelven a transcribir con el transcriptor del kit",
+      "title": "reel.py y felia.py subir vuelven a transcribir con el transcriptor del kit",
       "area": "transcription",
       "impact": "medium",
       "status": "done",
@@ -628,7 +628,7 @@
       "impact": "medium",
       "status": "done",
       "source": "Revisión del flujo completo (26/11/2026)",
-      "evidence": "El estilo kinético juntó 14 reglas en dos días. Las medibles pasaron a chequeos del layout (avisos): una escena gráfica no se repite en el mismo video ni se ve menos de 1 s («No repetir una escena gráfica»; el «level up» «dura más de un segundo y se entiende»; dos relojes en el segundo de una frase no se leen), palabras de una misma línea sin huecos mayores que su alto («Nunca separar palabras con huecos grandes»), el «level up» y todo lo demás fuera de las zonas de Instagram, textos sin encimarse ni tapar la cara (CLAUDE.md). Las de las manitos de cuatro dedos, los píxeles enteros del pixel art y el espacio normal ya tienen prueba en el motor. No se pueden medir solas: copiar la referencia «al máximo», no usar la cara de la persona en gráficos, que el robotito no señale a la cámara, el perfil real en el celular, los títulos negros con resaltador amarillo sobre fondo claro (se podría con los colores del cuadro, pero hace falta saber cuál es el título) y qué escena va con cada frase («esta cuenta», «más productivo», «menos tiempo»): quedan para la hoja de cuadros y la revisión en DOOM. Para las escenas, el motor tiene que nombrarlas con la clave «scene» del layout.",
+      "evidence": "El estilo kinético juntó 14 reglas en dos días. Las medibles pasaron a chequeos del layout (avisos): una escena gráfica no se repite en el mismo video ni se ve menos de 1 s («No repetir una escena gráfica»; el «level up» «dura más de un segundo y se entiende»; dos relojes en el segundo de una frase no se leen), palabras de una misma línea sin huecos mayores que su alto («Nunca separar palabras con huecos grandes»), el «level up» y todo lo demás fuera de las zonas de Instagram, textos sin encimarse ni tapar la cara (CLAUDE.md). Las de las manitos de cuatro dedos, los píxeles enteros del pixel art y el espacio normal ya tienen prueba en el motor. No se pueden medir solas: copiar la referencia «al máximo», no usar la cara de la persona en gráficos, que el robotito no señale a la cámara, el perfil real en el celular, los títulos negros con resaltador amarillo sobre fondo claro (se podría con los colores del cuadro, pero hace falta saber cuál es el título) y qué escena va con cada frase («esta cuenta», «más productivo», «menos tiempo»): quedan para la hoja de cuadros y la revisión en Felia. Para las escenas, el motor tiene que nombrarlas con la clave «scene» del layout.",
       "date": "2026-11-26",
       "commit": "f5e05b0",
       "verified_by": "verification/tests 38/38: un mapa que vuelve a los 5 s y un cronómetro de 0,6 s dan aviso y un «level up» de 1,4 s no; sin escenas nombradas, línea informativa; dos palabras de una línea con 220 px de hueco (alto 80) dan aviso y con 30 px no. Mutaciones de los dos chequeos de escenas: las detecta la suite.",
@@ -716,8 +716,8 @@
       "source": "Pedido de Guido (26/11/2026)",
       "date": "2026-11-26",
       "commit": "f5e05b0",
-      "evidence": "Las 5 reglas de «Mis reglas» de editar-reels estaban solo en ~/.claude/skills (fuera de git): se perdían con una compu nueva. Ahora su fuente única es skill-rules/editar-reels.md y en la skill queda una línea que apunta al repo (el instalador conserva «Mis reglas» al actualizar). Las otras 12 skills del kit no tenían reglas propias (solo la ruta de Python que adapta el instalador). El glosario del kit no tenía agregados y no hay skills propias sumadas a DOOM. La skill completa no se copia al repo: viene con el kit, que la actualiza y una copia quedaría congelada y duplicada.",
-      "verified_by": "skill-rules/tests/test_link_skill_rules.py 6/6 (incluye el caso de feedback-doom, que nombra «## Mis reglas» en una oración, y un --check sobre las skills instaladas de verdad). El contenido del kit de editar-reels quedó idéntico al del instalador.",
+      "evidence": "Las 5 reglas de «Mis reglas» de editar-reels estaban solo en ~/.claude/skills (fuera de git): se perdían con una compu nueva. Ahora su fuente única es skill-rules/editar-reels.md y en la skill queda una línea que apunta al repo (el instalador conserva «Mis reglas» al actualizar). Las otras 12 skills del kit no tenían reglas propias (solo la ruta de Python que adapta el instalador). El glosario del kit no tenía agregados y no hay skills propias sumadas a Felia. La skill completa no se copia al repo: viene con el kit, que la actualiza y una copia quedaría congelada y duplicada.",
+      "verified_by": "skill-rules/tests/test_link_skill_rules.py 6/6 (incluye el caso de feedback-felia, que nombra «## Mis reglas» en una oración, y un --check sobre las skills instaladas de verdad). El contenido del kit de editar-reels quedó idéntico al del instalador.",
       "files": [
         "skill-rules/link_skill_rules.py",
         "skill-rules/editar-reels.md"
@@ -725,12 +725,12 @@
     },
     {
       "id": "K1",
-      "title": "El instalador del kit duplica parte de feedback-doom al actualizar",
+      "title": "El instalador del kit duplica parte de feedback-felia al actualizar",
       "area": "repo",
       "impact": "medium",
       "status": "discarded",
       "source": "Revisión de las reglas de las skills (26/11/2026)",
-      "evidence": "instalar.py «reglas_guardadas» busca «## Mis reglas» con find() en cualquier parte del texto. feedback-doom lo nombra en una oración (línea 60) y no tiene la sección: simulando esa función sobre la skill instalada, la próxima actualización le pegaría 25 líneas de su propio texto al final. Es código del kit (se reemplaza en cada versión), así que no se arregla acá; link_skill_rules.py no cae en ese error porque exige el título en su propia línea. Reproducido con el instalador real (instalar.py, reglas_guardadas y adaptar_a_windows) en kit-check/tests: la skill queda más larga que su copia del instalador. La red quedó en main: python kit-check/check_kit.py detecta el texto repetido y --reparar lo saca. Descartado el 28/11/2026: Guido decidió no actualizar el kit desde la fuente oficial (lo mantiene él, con Claude), así que se borró kit-check/ con sus pruebas y el aviso del pre-commit.",
+      "evidence": "instalar.py «reglas_guardadas» busca «## Mis reglas» con find() en cualquier parte del texto. feedback-felia lo nombra en una oración (línea 60) y no tiene la sección: simulando esa función sobre la skill instalada, la próxima actualización le pegaría 25 líneas de su propio texto al final. Es código del kit (se reemplaza en cada versión), así que no se arregla acá; link_skill_rules.py no cae en ese error porque exige el título en su propia línea. Reproducido con el instalador real (instalar.py, reglas_guardadas y adaptar_a_windows) en kit-check/tests: la skill queda más larga que su copia del instalador. La red quedó en main: python kit-check/check_kit.py detecta el texto repetido y --reparar lo saca. Descartado el 28/11/2026: Guido decidió no actualizar el kit desde la fuente oficial (lo mantiene él, con Claude), así que se borró kit-check/ con sus pruebas y el aviso del pre-commit.",
       "files": [
         "kit-check/skill_copies.py",
         "kit-check/tests/test_check_kit.py"
@@ -743,10 +743,10 @@
       "impact": "medium",
       "status": "discarded",
       "source": "Pregunta de Guido sobre guardar el instalador en el repo (26/11/2026)",
-      "evidence": "El instalador, los «Abrir DOOM en …», EMPEZÁ ACÁ.txt y QUÉ SE INSTALA.txt son del kit: el actualizador los reemplaza en cada versión (instalar.py, «ARCHIVOS_DE_LA_CARPETA» y la carpeta instalador/), así que versionarlos llenaría git de cambios ajenos. Lo que sí importa es qué versión del kit usa slate: el hook copia la gramática de doom.py subir, la transcripción usa ff.py y el modelo, el registro de reglas depende de cómo el instalador conserva «Mis reglas». Hoy el kit está en 2.7.4 (actualizar.py revisar). Descartado el 28/11/2026: Guido decidió no actualizar el kit desde la fuente oficial (lo mantiene él, con Claude), así que se borró kit-check/ con sus pruebas y el aviso del pre-commit.",
+      "evidence": "El instalador, los «Abrir Felia en …», EMPEZÁ ACÁ.txt y QUÉ SE INSTALA.txt son del kit: el actualizador los reemplaza en cada versión (instalar.py, «ARCHIVOS_DE_LA_CARPETA» y la carpeta instalador/), así que versionarlos llenaría git de cambios ajenos. Lo que sí importa es qué versión del kit usa slate: el hook copia la gramática de felia.py subir, la transcripción usa ff.py y el modelo, el registro de reglas depende de cómo el instalador conserva «Mis reglas». Hoy el kit está en 2.7.4 (actualizar.py revisar). Descartado el 28/11/2026: Guido decidió no actualizar el kit desde la fuente oficial (lo mantiene él, con Claude), así que se borró kit-check/ con sus pruebas y el aviso del pre-commit.",
       "date": "2026-11-26",
       "commit": "f5e05b0",
-      "verified_by": "kit-check/tests/test_check_kit.py 11/11: un kit falso con otra versión, otro doom.py y otro sherpa-onnx sale con 1 y dice qué revisar de cada uno; --anotar lo deja como probado y conserva qué revisar; sin kit no frena. Contra el kit real: 2.7.4, los 9 archivos y paquetes iguales y las 13 skills iguales a su copia del instalador. Sin --carpeta compara contra la carpeta que el kit anotó en ~/editar-con-ia/.instalado («kit=…»), así que también anda desde un worktree o un clon, que no tienen instalador/.",
+      "verified_by": "kit-check/tests/test_check_kit.py 11/11: un kit falso con otra versión, otro felia.py y otro sherpa-onnx sale con 1 y dice qué revisar de cada uno; --anotar lo deja como probado y conserva qué revisar; sin kit no frena. Contra el kit real: 2.7.4, los 9 archivos y paquetes iguales y las 13 skills iguales a su copia del instalador. Sin --carpeta compara contra la carpeta que el kit anotó en ~/ekia/.instalado («kit=…»), así que también anda desde un worktree o un clon, que no tienen instalador/.",
       "files": [
         "kit-check/check_kit.py",
         "kit-check/kit_state.py",
@@ -1079,7 +1079,7 @@
       "impact": "high",
       "status": "done",
       "source": "Feedback de Guido sobre IMG_4554 v2 (27/11/2026): «están desalineados los textos con el audio»",
-      "evidence": "Cada palabra empezaba a entrar en el momento en que empieza a sonar (su start de la transcripción) y quedaba en su lugar 0,16 s después (WORD_ENTRANCE_SECONDS, 4 cuadros a 25 cps), con desplazamiento y desenfoque mientras tanto: se veía llegar tarde. Medido en la v2 de IMG_4554: el audio del reel coincide con la transcripción (mediana de ±0,03 s por tramo de 10 s, retranscribiendo el reel), la imagen con el corte y el corte con el crudo (±1 cuadro, por correlación del movimiento) y DOOM no recodifica; pero en el cuadro en que empieza a sonar cada palabra, 198 de las 205 todavía no se veían.",
+      "evidence": "Cada palabra empezaba a entrar en el momento en que empieza a sonar (su start de la transcripción) y quedaba en su lugar 0,16 s después (WORD_ENTRANCE_SECONDS, 4 cuadros a 25 cps), con desplazamiento y desenfoque mientras tanto: se veía llegar tarde. Medido en la v2 de IMG_4554: el audio del reel coincide con la transcripción (mediana de ±0,03 s por tramo de 10 s, retranscribiendo el reel), la imagen con el corte y el corte con el crudo (±1 cuadro, por correlación del movimiento) y Felia no recodifica; pero en el cuadro en que empieza a sonar cada palabra, 198 de las 205 todavía no se veían.",
       "files": [
         "styles/kinetic/constants.py",
         "styles/kinetic/text_layers.py",
@@ -1278,7 +1278,7 @@
       "impact": "high",
       "status": "done",
       "source": "Pedido de Guido con #4 (27/11/2026): «las primeras tres frases son ganchos […] generá tres videos cortitos por cada gancho y después un video para todo el resto […] simplemente los concatenás»",
-      "evidence": "No había cómo armar un reel con piezas renderizadas aparte: unirlas a mano con ffmpeg deja el reel sin <reel>.cuts.json (el hook de subida lo bloquea), sin layout (el verificador no revisa textos ni zonas de Instagram) y sin transcripción (DOOM vuelve a transcribir). Renderizar cada reel entero repite el cuerpo, que es lo más largo (en #4, 63 s de 69).",
+      "evidence": "No había cómo armar un reel con piezas renderizadas aparte: unirlas a mano con ffmpeg deja el reel sin <reel>.cuts.json (el hook de subida lo bloquea), sin layout (el verificador no revisa textos ni zonas de Instagram) y sin transcripción (Felia vuelve a transcribir). Renderizar cada reel entero repite el cuerpo, que es lo más largo (en #4, 63 s de 69).",
       "files": [
         "cutting/join_pieces.py",
         "cutting/piece_join.py",
@@ -1573,8 +1573,8 @@
       "area": "verification",
       "impact": "medium",
       "status": "done",
-      "source": "Pedido de Guido (28/11/2026): un call to action final en los guiones, con preguntas abiertas sobre el tema para que la gente comente, comparta y dé me gusta, en DOOM, en las reglas y en el verificador",
-      "evidence": "Los guiones de DOOM no tenían cierre propio: «Informes con IA que podés verificar» y «Antes de cambiar de IA» terminaban con una frase, y los reels anteriores (IMG_4554, #4) cierran sin preguntarle nada a quien mira («En el próximo video te enseño…», «…comprobar y usar en tu trabajo»).",
+      "source": "Pedido de Guido (28/11/2026): un call to action final en los guiones, con preguntas abiertas sobre el tema para que la gente comente, comparta y dé me gusta, en Felia, en las reglas y en el verificador",
+      "evidence": "Los guiones de Felia no tenían cierre propio: «Informes con IA que podés verificar» y «Antes de cambiar de IA» terminaban con una frase, y los reels anteriores (IMG_4554, #4) cierran sin preguntarle nada a quien mira («En el próximo video te enseño…», «…comprobar y usar en tu trabajo»).",
       "files": [
         "verification/closing_question.py",
         "verification/script_hook.py",
@@ -1588,7 +1588,7 @@
       ],
       "date": "2026-11-28",
       "commit": null,
-      "verified_by": "DOOM (cambio nativo en ~/editar-con-ia: _worker.js guarda «cierre», preproduccion.html y lite.html lo muestran como «Pregunta final», lo cuentan en la duración y lo leen en «Leer mientras grabo»; preproduccion.py lo acepta y avisa si falta) probado en la página: el guion 20261128-141708 muestra la pregunta al final, la duración pasa a 1:06 con ella, editarla en la página la guarda y el celu la muestra. verification/script_hook.py frena «preproduccion.py guardar» sin pregunta final o sin «?» (también con variables, cd, PowerShell y «-m preproduccion»; falla cerrado si no encuentra o no puede leer el JSON) y usa el lector de comandos del hook de subidas (pre_upload_hook.scan_commands). El verificador suma el chequeo «Pregunta final» (aviso) sobre las dos últimas oraciones del reel: las transcripciones del repo traen los signos («¿Creés…»), y los reels de #3 y #4 dan aviso porque no cierran con pregunta. 8 pruebas nuevas en verification/tests (73/73 pasan). Después se sumaron opciones para elegir, como con los ganchos: hasta 2 preguntas más en «cierres_extra» (_worker.js las guarda, preproduccion.py las acepta y las muestra en «ver»); en la página aparecen debajo de la pregunta final con «Elegir», que la intercambia con la actual. Probado en el guion 20261128-141708: al elegir la opción 2 pasa a «cierre», la anterior queda como opción, «Copiar guion» y «Leer mientras grabo» usan la elegida, y al volver a elegir queda como estaba."
+      "verified_by": "Felia (cambio nativo en ~/ekia: _worker.js guarda «cierre», preproduccion.html y lite.html lo muestran como «Pregunta final», lo cuentan en la duración y lo leen en «Leer mientras grabo»; preproduccion.py lo acepta y avisa si falta) probado en la página: el guion 20261128-141708 muestra la pregunta al final, la duración pasa a 1:06 con ella, editarla en la página la guarda y el celu la muestra. verification/script_hook.py frena «preproduccion.py guardar» sin pregunta final o sin «?» (también con variables, cd, PowerShell y «-m preproduccion»; falla cerrado si no encuentra o no puede leer el JSON) y usa el lector de comandos del hook de subidas (pre_upload_hook.scan_commands). El verificador suma el chequeo «Pregunta final» (aviso) sobre las dos últimas oraciones del reel: las transcripciones del repo traen los signos («¿Creés…»), y los reels de #3 y #4 dan aviso porque no cierran con pregunta. 8 pruebas nuevas en verification/tests (73/73 pasan). Después se sumaron opciones para elegir, como con los ganchos: hasta 2 preguntas más en «cierres_extra» (_worker.js las guarda, preproduccion.py las acepta y las muestra en «ver»); en la página aparecen debajo de la pregunta final con «Elegir», que la intercambia con la actual. Probado en el guion 20261128-141708: al elegir la opción 2 pasa a «cierre», la anterior queda como opción, «Copiar guion» y «Leer mientras grabo» usan la elegida, y al volver a elegir queda como estaba."
     }
   ],
   "renamed_paths": [

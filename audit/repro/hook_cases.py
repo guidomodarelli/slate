@@ -1,11 +1,11 @@
-"""Tabla de casos del hook que bloquea subidas a DOOM (Verificacion/hook_antes_de_subir.py).
+"""Tabla de casos del hook que bloquea subidas a Felia (Verificacion/hook_antes_de_subir.py).
 
 Crea en una carpeta temporal un reel sintético con la última palabra cortada (la verificación tiene que bloquearlo),
 uno bien, un carrusel 1080×1350 y un video horizontal 1920×1080, y le pasa a run(payload) del hook distintas formas
 reales de pedir la misma subida, en Bash y en PowerShell. No se sube nada: run() solo decide si bloquearía (código 2)
 o dejaría pasar (código 0). Al final corre el hook como proceso, igual que Claude Code, con datos rotos.
 
-Uso, desde la raíz del repo:  ~/editar-con-ia/python/Scripts/python.exe audit/repro/hook_cases.py
+Uso, desde la raíz del repo:  ~/ekia/python/Scripts/python.exe audit/repro/hook_cases.py
 """
 import json
 import os
@@ -20,11 +20,11 @@ from hook_antes_de_subir import EXIT_BLOCK, run
 BLOCKS = "bloquea"
 ALLOWS = "deja pasar"
 HOOK_SCRIPT = common.VERIFICATION_FOLDER / "hook_antes_de_subir.py"
-BASH_PYTHON = "~/editar-con-ia/python/Scripts/python.exe"
-BASH_TOOLS = "~/editar-con-ia/herramientas"
-POWERSHELL_PYTHON = '"$HOME\\editar-con-ia\\python\\Scripts\\python.exe"'
-POWERSHELL_TOOLS = "$HOME\\editar-con-ia\\herramientas"
-UPLOAD_SCRIPT = "doom.py"
+BASH_PYTHON = "~/ekia/python/Scripts/python.exe"
+BASH_TOOLS = "~/ekia/herramientas"
+POWERSHELL_PYTHON = '"$HOME\\ekia\\python\\Scripts\\python.exe"'
+POWERSHELL_TOOLS = "$HOME\\ekia\\herramientas"
+UPLOAD_SCRIPT = "felia.py"
 TITLE = '--titulo "Prueba · v1"'
 CUT_REEL_SPANS = ((0.2, 0.8), (1.3, 2.0))   # la voz suena hasta el último cuadro: la última palabra queda cortada
 GOOD_REEL_SPANS = ((0.2, 0.8), (1.0, 1.4))
@@ -103,14 +103,14 @@ def build_cases(project, reels, plain):
              f'cd "{reels_bash}" && {upload_bash} --transcripcion=cortado.words.json cortado.mp4 {TITLE}', project, BLOCKS),
         Case("Bash · ruta con ${HOME} (con llaves)", "Bash",
              f'{upload_bash} "${{HOME}}/{home_relative.as_posix()}/cortado.mp4" {TITLE}', project, BLOCKS),
-        Case("Bash · doom.py guardado en una variable", "Bash",
-             f'DOOM={BASH_TOOLS}/{UPLOAD_SCRIPT}; cd "{reels_bash}" && {BASH_PYTHON} "$DOOM" subir cortado.mp4 {TITLE}',
+        Case("Bash · felia.py guardado en una variable", "Bash",
+             f'Felia={BASH_TOOLS}/{UPLOAD_SCRIPT}; cd "{reels_bash}" && {BASH_PYTHON} "$Felia" subir cortado.mp4 {TITLE}',
              project, BLOCKS),
-        Case("Bash · python -m doom", "Bash",
-             f'cd {BASH_TOOLS} && {BASH_PYTHON} -m doom subir "{reels_bash}/cortado.mp4" {TITLE}', project, BLOCKS),
+        Case("Bash · python -m felia", "Bash",
+             f'cd {BASH_TOOLS} && {BASH_PYTHON} -m felia subir "{reels_bash}/cortado.mp4" {TITLE}', project, BLOCKS),
         Case("Bash · subshell (cd …) entre paréntesis", "Bash",
              f'(cd "{reels_bash}" && {upload_bash} cortado.mp4 {TITLE})', project, BLOCKS),
-        Case("Bash · escala.py hacer --video (escala.py:676 llama a doom.py subir por dentro)", "Bash",
+        Case("Bash · escala.py hacer --video (escala.py:676 llama a felia.py subir por dentro)", "Bash",
              f'{BASH_PYTHON} {BASH_TOOLS}/escala.py hacer mi-tablero pedido-1 --video "{reels_bash}/cortado.mp4"',
              project, BLOCKS),
         Case("Bash · el video en una variable", "Bash",
@@ -131,8 +131,8 @@ def build_cases(project, reels, plain):
              f'{upload_powershell} "$env:USERPROFILE\\{home_relative}\\cortado.mp4" {TITLE}', project, BLOCKS),
         Case("PowerShell · ruta relativa «3 Editados\\…»", "PowerShell",
              f'{upload_powershell} "3 Editados\\X\\cortado.mp4" {TITLE}', project, BLOCKS),
-        Case("PowerShell · doom.py guardado en una variable", "PowerShell",
-             f'$doom = "{POWERSHELL_TOOLS}\\{UPLOAD_SCRIPT}"; & {POWERSHELL_PYTHON} $doom subir "{reels}\\cortado.mp4" {TITLE}',
+        Case("PowerShell · felia.py guardado en una variable", "PowerShell",
+             f'$felia = "{POWERSHELL_TOOLS}\\{UPLOAD_SCRIPT}"; & {POWERSHELL_PYTHON} $felia subir "{reels}\\cortado.mp4" {TITLE}',
              project, BLOCKS),
         Case("Reel 1080×1920 bien hecho (control)", "Bash",
              f'{upload_bash} "{reels_bash}/bien.mp4" {TITLE} --skill reel', project, ALLOWS),

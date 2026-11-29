@@ -11,7 +11,7 @@ video, se juntan lo que acompaña a cada pieza, para que el reel unido se verifi
     ser «text-20003-02»: el bloque de texto se sigue leyendo igual). La cara de todas las piezas es un solo elemento.
     Si alguna pieza no tiene layout, el reel sale sin él y se avisa.
   · La transcripción (<pieza>.words.json, o la que se pase): las palabras de cada pieza corridas a su lugar. Es la que
-    usa DOOM (doom.py subir --transcripcion) para no volver a transcribir.
+    usa Felia (felia.py subir --transcripcion) para no volver a transcribir.
 
 El video se une con el filtro concat de ffmpeg: cada pieza se recorta o se completa para que su sonido dure lo mismo
 que su video (así no se corre la sincronía en la unión) y el reel entero se normaliza al volumen de los reels en dos
@@ -302,7 +302,7 @@ def merge_words(pieces, words_paths):
         offset += piece.duration
     if missing:
         return None, [f"sin transcripción de {', '.join(missing)}: el reel sale sin <reel>.words.json (pasala con "
-                      "--transcripcion, o DOOM la vuelve a transcribir)"]
+                      "--transcripcion, o Felia la vuelve a transcribir)"]
     return merged, []
 
 

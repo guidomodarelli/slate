@@ -6,7 +6,7 @@
   3. Cuánto se escribe a mano en 3 Editados/EXEN6302/reel_plan.py: líneas, números, coordenadas y referencias por índice.
 
 Criterio de «trivial» (no cuenta): 0, 1, -1 y 2 (mitades y dobles), como dice la regla de literales del CLAUDE.md global.
-Uso, desde la raíz del repo:  ~/editar-con-ia/python/Scripts/python.exe audit/repro/literals.py
+Uso, desde la raíz del repo:  ~/ekia/python/Scripts/python.exe audit/repro/literals.py
 """
 import ast
 import re
@@ -23,7 +23,7 @@ CONTRACTS = (
     ("sufijo del manifiesto de cortes", r'"\.cortes\.json"'),
     ("claves del manifiesto (fuente / transcripcion_fuente)", r'"transcripcion_fuente"'),
     ("sufijo de la transcripción del reel", r'"\.words\.json"'),
-    ("carpeta bin del kit (ffmpeg/ffprobe)", r'editar-con-ia/bin|KIT_FOLDER, "bin"'),
+    ("carpeta bin del kit (ffmpeg/ffprobe)", r'ekia/bin|KIT_FOLDER, "bin"'),
     ("gris de fondo de interfaz (236, 238, 241)", r"\(236, 238, 241\)"),
     ("volumen objetivo -14 LUFS", r"I=-14|TARGET_LOUDNESS_LUFS = -14"),
     ("tamaño del reel 1080×1920", r"\(1080, 1920\)|CANVAS_WIDTH = 1080"),

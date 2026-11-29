@@ -2,7 +2,7 @@
 
 Es para los videos con varios ganchos grabados (CLAUDE.md, «Videos con varios ganchos»): cada gancho y el cuerpo se
 cortan y se renderizan por separado, una sola vez, y este comando arma un reel por gancho. El reel unido se verifica
-(verification/verify_reel.py) y se sube a DOOM como cualquier otro. Las piezas no se tocan.
+(verification/verify_reel.py) y se sube a Felia como cualquier otro. Las piezas no se tocan.
 """
 import json
 import os
@@ -29,7 +29,7 @@ EPILOG = f"""ejemplos:
 qué deja al lado del reel:
   <reel>.cuts.json     los tramos del crudo de todas las piezas, en orden (lo pide el verificador y el hook de subida)
   <reel>.layout.json   dónde quedó cada texto y gráfico, si todas las piezas lo traen (lo usa el verificador)
-  <reel>.words.json    las palabras corridas a su lugar, si están (para doom.py subir --transcripcion)
+  <reel>.words.json    las palabras corridas a su lugar, si están (para felia.py subir --transcripcion)
 
 códigos de salida:
   0    reel unido

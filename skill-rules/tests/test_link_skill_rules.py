@@ -22,7 +22,7 @@ for _stream in (sys.stdout, sys.stderr):
 
 PROGRAM = os.path.join(SKILL_RULES_FOLDER, "link_skill_rules.py")
 KIT_BODY = "---\nname: {name}\n---\n# Skill del kit\n\n## 1. Método\n- Paso del kit uno.\n- Paso del kit dos.\n\n"
-KIT_INTRO = "(Acá se suman las correcciones que dejes en DOOM, con la fecha. Si alguna choca, gana la tuya.)"
+KIT_INTRO = "(Acá se suman las correcciones que dejes en Felia, con la fecha. Si alguna choca, gana la tuya.)"
 RULE_A = "- 2026-11-25 · **Regla A** de la carpeta."
 RULE_B = "- 2026-11-26 · **Regla B**, larga,\n  que sigue en otra línea."
 
@@ -76,10 +76,10 @@ def test_loose_rules_move_to_the_repo_and_the_skill_keeps_its_kit_text_and_a_poi
 
 
 def test_a_skill_that_only_names_the_section_inside_a_sentence_is_not_touched():
-    # Como feedback-doom: el texto dice «sumala en ## Mis reglas» en una oración y después vienen viñetas del kit.
+    # Como feedback-felia: el texto dice «sumala en ## Mis reglas» en una oración y después vienen viñetas del kit.
     with tempfile.TemporaryDirectory() as root:
         skills, rules = _folders(root)
-        path = os.path.join(skills, "feedback-doom", "SKILL.md")
+        path = os.path.join(skills, "feedback-felia", "SKILL.md")
         os.makedirs(os.path.dirname(path))
         original = ("# Feedback\n\n1. Guardá lo aprendido en la sección `## Mis reglas` de la skill.\n"
                     "- Viñeta del kit que no es una regla.\n- Otra viñeta del kit.\n")

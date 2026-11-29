@@ -9,7 +9,7 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LAYOUT_SUFFIX, 
                             MANIFEST_UNVERIFIABLE_KEY, TARGET_LOUDNESS_LUFS, WORDS_SUFFIX)
 from reel_contracts import REEL_SIZE as EXPECTED_SIZE  # noqa: F401
 
-KIT_FOLDER = os.path.expanduser("~/editar-con-ia")
+KIT_FOLDER = os.path.expanduser("~/ekia")
 KIT_BIN = os.path.join(KIT_FOLDER, "bin")
 FFMPEG = os.path.join(KIT_BIN, "ffmpeg.exe" if os.name == "nt" else "ffmpeg")
 FFPROBE = os.path.join(KIT_BIN, "ffprobe.exe" if os.name == "nt" else "ffprobe")

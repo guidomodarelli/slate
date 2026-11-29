@@ -4,7 +4,7 @@ El instalador del kit (instalador/instalar.py:510-517 y 528-545) reescribe CLAUD
 «## Mi estilo» y conserva solo lo que está de ahí en adelante (deja un respaldo y una nota PARA CLAUDE). Acá se recalcula
 su huella igual que parte_del_kit y se simula la unión de unir_claude_md, sin importar instalar.py (importarlo instalaría).
 
-Uso, desde la raíz del repo:  ~/editar-con-ia/python/Scripts/python.exe audit/repro/claude_md.py
+Uso, desde la raíz del repo:  ~/ekia/python/Scripts/python.exe audit/repro/claude_md.py
 """
 import hashlib
 import re
@@ -38,7 +38,7 @@ def main():
                           encoding="utf-8", check=True).stdout.replace("\r\n", "\n")
     stored = STORED_FINGERPRINT.read_text(encoding="utf-8").strip()
     pristine = ADDED_SECTION.sub("", ADDED_BULLET.sub("", text))
-    print(f"  huella guardada por la instalación del kit (~/editar-con-ia/.claude-md): {stored}")
+    print(f"  huella guardada por la instalación del kit (~/ekia/.claude-md): {stored}")
     print(f"  huella del CLAUDE.md del commit:                                        {kit_fingerprint(text)}")
     print(f"  huella del commit sin el bullet «Git» ni «Verificar siempre»:            {kit_fingerprint(pristine)}"
           f" → {'igual a la guardada: son agregados a mano encima del texto del kit' if kit_fingerprint(pristine) == stored else 'distinta'}")

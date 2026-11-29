@@ -4,7 +4,7 @@
      y close() no mira el código de salida de ffmpeg (que además corre con «-v fatal»).
   2. verificar_reel.py --cortes con una ruta mal escrita: no es un error, es un aviso, y el reel «pasa».
 
-Uso, desde la raíz del repo:  ~/editar-con-ia/python/Scripts/python.exe audit/repro/silent_errors.py
+Uso, desde la raíz del repo:  ~/ekia/python/Scripts/python.exe audit/repro/silent_errors.py
 """
 import subprocess
 import sys

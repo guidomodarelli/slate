@@ -5,7 +5,7 @@ import tempfile
 
 import numpy as np
 
-KIT_BIN = os.path.expanduser("~/editar-con-ia/bin")
+KIT_BIN = os.path.expanduser("~/ekia/bin")
 FFMPEG = os.path.join(KIT_BIN, "ffmpeg.exe" if os.name == "nt" else "ffmpeg")
 FFPROBE = os.path.join(KIT_BIN, "ffprobe.exe" if os.name == "nt" else "ffprobe")
 

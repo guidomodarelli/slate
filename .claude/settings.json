@@ -7,13 +7,13 @@
           {
             "type": "command",
             "shell": "bash",
-            "command": "home=\"${HOME:-$USERPROFILE}\"; hook=\"$CLAUDE_PROJECT_DIR/verification/pre_upload_hook.py\"; for python in \"$home/editar-con-ia/python/Scripts/python.exe\" \"$home/editar-con-ia/python/bin/python\"; do if [ -x \"$python\" ] && [ -f \"$hook\" ]; then exec \"$python\" \"$hook\"; fi; done; echo \"pre_upload_hook: no encontré el Python del kit (~/editar-con-ia/python) o el script del hook: las subidas a DOOM no se están verificando\" >&2; exit 1",
+            "command": "home=\"${HOME:-$USERPROFILE}\"; hook=\"$CLAUDE_PROJECT_DIR/verification/pre_upload_hook.py\"; for python in \"$home/ekia/python/Scripts/python.exe\" \"$home/ekia/python/bin/python\"; do if [ -x \"$python\" ] && [ -f \"$hook\" ]; then exec \"$python\" \"$hook\"; fi; done; echo \"pre_upload_hook: no encontré el Python del kit (~/ekia/python) o el script del hook: las subidas a Felia no se están verificando\" >&2; exit 1",
             "timeout": 180
           },
           {
             "type": "command",
             "shell": "bash",
-            "command": "home=\"${HOME:-$USERPROFILE}\"; hook=\"$CLAUDE_PROJECT_DIR/verification/script_hook.py\"; for python in \"$home/editar-con-ia/python/Scripts/python.exe\" \"$home/editar-con-ia/python/bin/python\"; do if [ -x \"$python\" ] && [ -f \"$hook\" ]; then exec \"$python\" \"$hook\"; fi; done; echo \"script_hook: no encontré el Python del kit (~/editar-con-ia/python) o el script del hook: los guiones no se están revisando\" >&2; exit 1",
+            "command": "home=\"${HOME:-$USERPROFILE}\"; hook=\"$CLAUDE_PROJECT_DIR/verification/script_hook.py\"; for python in \"$home/ekia/python/Scripts/python.exe\" \"$home/ekia/python/bin/python\"; do if [ -x \"$python\" ] && [ -f \"$hook\" ]; then exec \"$python\" \"$hook\"; fi; done; echo \"script_hook: no encontré el Python del kit (~/ekia/python) o el script del hook: los guiones no se están revisando\" >&2; exit 1",
             "timeout": 30
           }
         ]

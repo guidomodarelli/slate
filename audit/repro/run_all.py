@@ -1,7 +1,7 @@
 """Corre todas las reproducciones de la auditoría, una por una, y guarda cada salida en audit/outputs/<nombre>.txt.
 
 Uso, desde la raíz del repo (tarda unos 7 minutos; --rapido saltea mutaciones, prototipos y perfil):
-  ~/editar-con-ia/python/Scripts/python.exe audit/repro/run_all.py [--rapido]
+  ~/ekia/python/Scripts/python.exe audit/repro/run_all.py [--rapido]
 
 Las dos suites se corren dos veces: sobre el commit auditado (copia exportada, ver common.py) y sobre el árbol de trabajo.
 Nada escribe en «2 Crudos», «3 Editados», Estilos/ ni Verificacion/.

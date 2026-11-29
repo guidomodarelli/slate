@@ -6,7 +6,7 @@ variante puede tener varias palabras («cloud code => Claude Code») y entonces 
 Se leen tres archivos, y si dos reglas chocan gana la primera:
 1. el de la persona (`profiles/<persona>.glossary.txt`): nombres, marcas y palabras de sus videos;
 2. el del repo (`transcription/glossary.txt`): lo que vale para cualquier video;
-3. el del kit (`~/editar-con-ia/herramientas/glosario.txt`): se reemplaza con cada actualización del kit, así que lo
+3. el del kit (`~/ekia/herramientas/glosario.txt`): se reemplaza con cada actualización del kit, así que lo
    propio nunca se escribe ahí.
 """
 import os

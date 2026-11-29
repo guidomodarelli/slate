@@ -5,7 +5,7 @@
   3. reel_v5.cortes.json guarda rutas con «\\»: se resuelven como lo haría Python en Mac o Linux (posixpath).
   4. .claude/settings.json apunta a una carpeta fija: en otra copia del repo, el hook corre el script de otra carpeta.
 
-Uso, desde la raíz del repo:  ~/editar-con-ia/python/Scripts/python.exe audit/repro/portability.py
+Uso, desde la raíz del repo:  ~/ekia/python/Scripts/python.exe audit/repro/portability.py
 """
 import json
 import os
@@ -43,7 +43,7 @@ def fonts_section():
         path = getattr(constants, name)
         print(f"  {name:<17} {path}  {'(existe acá)' if os.path.exists(path) else '(no existe)'}")
     kit_fonts = sorted(path.name for path in (common.KIT_FOLDER / "fuentes").glob("*.*tf"))
-    print(f"  fuentes que trae el kit en ~/editar-con-ia/fuentes: {', '.join(kit_fonts) or 'ninguna'}")
+    print(f"  fuentes que trae el kit en ~/ekia/fuentes: {', '.join(kit_fonts) or 'ninguna'}")
     environment = {**os.environ, "WINDIR": MISSING_WINDOWS_FOLDER, "PYTHONIOENCODING": "utf-8"}
     result = subprocess.run([sys.executable, "-c", RENDER_SPRITE_PROBE, str(common.ENGINE_FOLDER)], capture_output=True, text=True,
                             encoding="utf-8", errors="replace", env=environment)

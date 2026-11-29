@@ -72,7 +72,7 @@ el sonido de las pausas:
 qué escribe (en --salida; si no, en la carpeta de la transcripción):
   <crudo>_cut.mp4         el video cortado (HDR de iPhone pasado a SDR, solo la pista de audio AAC)
   <crudo>_cut.cuts.json   la lista de cortes que lee el verificador
-  <crudo>_cut.words.json  la transcripción del corte, con los tiempos del corte (para reel.py y doom.py subir)
+  <crudo>_cut.words.json  la transcripción del corte, con los tiempos del corte (para reel.py y felia.py subir)
   <crudo>_cut.txt         el texto
   Con --plan no escribe nada: muestra los tramos, las pausas, las muletillas y las palabras dudosas (el borrador).
 

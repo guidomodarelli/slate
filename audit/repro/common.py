@@ -2,8 +2,8 @@
 
 Ninguna reproducción escribe en «2 Crudos», «3 Editados», Estilos/ ni Verificacion/: todo lo que generan va a una
 carpeta temporal nueva (la imprimen al final). Se corren desde la raíz del repo con el Python del kit, por ejemplo:
-  ~/editar-con-ia/python/Scripts/python.exe audit/repro/hook_cases.py          (Windows, Git Bash)
-  & "$HOME\\editar-con-ia\\python\\Scripts\\python.exe" audit\\repro\\hook_cases.py   (PowerShell)
+  ~/ekia/python/Scripts/python.exe audit/repro/hook_cases.py          (Windows, Git Bash)
+  & "$HOME\\ekia\\python\\Scripts\\python.exe" audit\\repro\\hook_cases.py   (PowerShell)
 
 El código que se prueba no es el del árbol de trabajo (puede estar cambiando): es el del commit auditado, exportado con
 `git archive` a una carpeta temporal. Por defecto ba018ef; para otro: AUDITORIA_COMMIT=<commit> antes del comando.
@@ -53,7 +53,7 @@ PROJECT_FOLDER = REPO / "3 Editados" / "EXEN6302"
 FROZEN_PLAN = Path(__file__).resolve().parent / "data" / "reel_plan_v5.py"
 RAW_VIDEO = REPO / "2 Crudos" / "EXEN6302.MP4"
 RAW_WORDS = PROJECT_FOLDER / "EXEN6302.words.json"
-KIT_FOLDER = Path.home() / "editar-con-ia"
+KIT_FOLDER = Path.home() / "ekia"
 KIT_TOOLS_FOLDER = KIT_FOLDER / "herramientas"
 SYNTHETIC_TONE_HZ = 220
 SYNTHETIC_FPS = 25

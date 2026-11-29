@@ -43,10 +43,10 @@ for _stream in (sys.stdout, sys.stderr):
 ROOM_TONE_AMPLITUDE = 0.002
 HOOK_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "pre_upload_hook.py"))
 SCRIPT_HOOK = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "script_hook.py"))
-KIT_PYTHON = "~/editar-con-ia/python/Scripts/python.exe"
-KIT_TOOLS = "~/editar-con-ia/herramientas"
-POWERSHELL_PYTHON = '"$HOME\\editar-con-ia\\python\\Scripts\\python.exe"'
-POWERSHELL_TOOLS = "$HOME\\editar-con-ia\\herramientas"
+KIT_PYTHON = "~/ekia/python/Scripts/python.exe"
+KIT_TOOLS = "~/ekia/herramientas"
+POWERSHELL_PYTHON = '"$HOME\\ekia\\python\\Scripts\\python.exe"'
+POWERSHELL_TOOLS = "$HOME\\ekia\\herramientas"
 CUT_REEL_SPANS = [(0.2, 0.8), (1.3, 2.0)]      # la voz suena hasta el último cuadro: la última palabra queda cortada
 GOOD_REEL_SPANS = [(0.2, 0.8), (1.0, 1.4)]
 GOOD_REEL_WORDS = [("hola", 0.2, 0.8), ("chau", 1.0, 1.4)]
@@ -474,24 +474,24 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
         bash_reels = _git_bash_path(reels)
         under_home = os.path.relpath(reels, os.path.expanduser("~"))
         bash_under_home = under_home.replace(os.sep, "/")
-        upload = f"{KIT_PYTHON} {KIT_TOOLS}/doom.py subir"
+        upload = f"{KIT_PYTHON} {KIT_TOOLS}/felia.py subir"
         cases = [
             ("Bash", f'cd "{bash_reels}" && {upload} reel.mp4 --titulo v1', target),
-            ("Bash", f'PY={KIT_PYTHON}; H={KIT_TOOLS}; $PY $H/doom.py subir "3 Editados/X/reel.mp4" --titulo v1', target),
+            ("Bash", f'PY={KIT_PYTHON}; H={KIT_TOOLS}; $PY $H/felia.py subir "3 Editados/X/reel.mp4" --titulo v1', target),
             ("Bash", f'cd "{bash_reels}" && {upload} 2026_reel.mp4 --titulo v1', os.path.join(reels, "2026_reel.mp4")),
             ("Bash", f'cd "{bash_reels}" && {upload} --titulo=v1 reel.mp4', target),
             ("Bash", f'cd "{bash_reels}" && {upload} --transcripcion=reel.words.json reel.mp4 --titulo v1', target),
             ("Bash", f'{upload} "$HOME/{bash_under_home}/reel.mp4" --titulo v1', target),
             ("Bash", f'{upload} "${{HOME}}/{bash_under_home}/reel.mp4" --titulo v1', target),
-            ("Bash", f'DOOM={KIT_TOOLS}/doom.py; cd "{bash_reels}" && {KIT_PYTHON} "$DOOM" subir reel.mp4 --titulo v1', target),
-            ("Bash", f'cd {KIT_TOOLS} && {KIT_PYTHON} -m doom subir "{bash_reels}/reel.mp4" --titulo v1', target),
+            ("Bash", f'Felia={KIT_TOOLS}/felia.py; cd "{bash_reels}" && {KIT_PYTHON} "$Felia" subir reel.mp4 --titulo v1', target),
+            ("Bash", f'cd {KIT_TOOLS} && {KIT_PYTHON} -m felia subir "{bash_reels}/reel.mp4" --titulo v1', target),
             ("Bash", f'(cd "{bash_reels}" && {upload} reel.mp4 --titulo v1)', target),
             ("Bash", f'V="{bash_reels}/reel.mp4"; {upload} "$V" --titulo v1', target),
             ("Bash", f'cd "{bash_reels}" && {upload} \\\n  reel.mp4 --titulo v1 2>&1 | tail -1', target),
             ("Bash", f'{KIT_PYTHON} {KIT_TOOLS}/escala.py hacer tablero pedido-1 --video "{bash_reels}/reel.mp4"', target),
         ]
         if os.name == "nt":
-            powershell_upload = f'& {POWERSHELL_PYTHON} "{POWERSHELL_TOOLS}\\doom.py" subir'
+            powershell_upload = f'& {POWERSHELL_PYTHON} "{POWERSHELL_TOOLS}\\felia.py" subir'
             cases += [
                 ("PowerShell", f'{powershell_upload} "{target}" --titulo "v1"', target),
                 ("PowerShell", f'cd {plain}; {powershell_upload} reel.mp4 --titulo "v1"', os.path.join(plain, "reel.mp4")),
@@ -499,7 +499,7 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
                 ("PowerShell", f'Push-Location "{reels}"; {powershell_upload} reel.mp4', target),
                 ("PowerShell", f'{powershell_upload} "$env:USERPROFILE\\{under_home}\\reel.mp4"', target),
                 ("PowerShell", f'{powershell_upload} "3 Editados\\X\\reel.mp4"', target),
-                ("PowerShell", f'$doom = "{POWERSHELL_TOOLS}\\doom.py"; & {POWERSHELL_PYTHON} $doom subir "{target}"', target),
+                ("PowerShell", f'$felia = "{POWERSHELL_TOOLS}\\felia.py"; & {POWERSHELL_PYTHON} $felia subir "{target}"', target),
             ]
         for shell, command, expected in cases:
             uploads = find_uploads(command, project, powershell=shell == "PowerShell")
@@ -511,14 +511,14 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
 def test_blocks_uploads_whose_video_it_cannot_find():
     with tempfile.TemporaryDirectory() as folder:
         open(os.path.join(folder, "reel.mp4"), "wb").close()
-        upload = f"{KIT_PYTHON} {KIT_TOOLS}/doom.py subir"
+        upload = f"{KIT_PYTHON} {KIT_TOOLS}/felia.py subir"
         commands = [
             f'for f in *.mp4; do {upload} "$f" --titulo v1; done',             # el video sale de un bucle
             f'{upload} no_existe.mp4 --titulo v1',                                 # el archivo no está
             f'{upload} --titulo v1',                                               # falta el video
             f'{upload} "reel.mp4 --titulo v1',                                     # comillas sin cerrar
             f'cd "$CARPETA_SIN_DEFINIR" && {upload} reel.mp4',                    # no se sabe en qué carpeta está
-            '"$DOOM_SIN_DEFINIR" subir reel.mp4 --titulo v1',                      # no se sabe qué script sube
+            '"$FELIA_SIN_DEFINIR" subir reel.mp4 --titulo v1',                      # no se sabe qué script sube
             f'{KIT_PYTHON} {KIT_TOOLS}/escala.py hacer tablero pedido-1',         # escala arma y sube sin verificar
         ]
         for command in commands:
@@ -531,8 +531,8 @@ def test_blocks_uploads_whose_video_it_cannot_find():
 def test_lets_through_commands_that_do_not_upload():
     with tempfile.TemporaryDirectory() as folder:
         open(os.path.join(folder, "reel.mp4"), "wb").close()
-        commands = ["ls -la", f"echo {KIT_TOOLS}/doom.py subir reel.mp4", 'grep -n "doom.py subir" CLAUDE.md',
-                    'git commit -m "subir el doom nuevo"', f"{KIT_PYTHON} {KIT_TOOLS}/doom.py lista",
+        commands = ["ls -la", f"echo {KIT_TOOLS}/felia.py subir reel.mp4", 'grep -n "felia.py subir" CLAUDE.md',
+                    'git commit -m "subir el felia nuevo"', f"{KIT_PYTHON} {KIT_TOOLS}/felia.py lista",
                     f"{KIT_PYTHON} {KIT_TOOLS}/escala.py unir tablero pedido-1 --salida base.mp4"]
         for command in commands:
             assert _hook(command, folder) == (EXIT_ALLOW, ""), command
@@ -550,7 +550,7 @@ def test_blocks_a_cut_reel_and_lets_good_reels_and_other_formats_through():
                  ("carrusel.mp4", "--skill carrusel-podcast", EXIT_ALLOW), ("horizontal.mp4", "--skill podcast", EXIT_ALLOW),
                  ("historias.mp4", "--skill historias", EXIT_ALLOW), ("carrusel.mp4", "--skill reel", EXIT_BLOCK)]
         for name, options, expected in cases:
-            command = f'{KIT_PYTHON} {KIT_TOOLS}/doom.py subir "{os.path.join(folder, name)}" --titulo v1 {options}'
+            command = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py subir "{os.path.join(folder, name)}" --titulo v1 {options}'
             exit_code, message = _hook(command, folder)
             assert exit_code == expected, f"{name} {options}: esperaba {expected} y dio {exit_code}\n{message}"
         results, sheet = verify_reel(good)
@@ -565,7 +565,7 @@ def test_a_reel_without_its_cuts_list_is_blocked_unless_the_list_says_why():
         reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
         _write_json(os.path.join(folder, "reel" + WORDS_SUFFIX),
                     [{"word": text, "start": start, "end": end} for text, start, end in GOOD_REEL_WORDS])
-        command = f'{KIT_PYTHON} {KIT_TOOLS}/doom.py subir "{reel}" --titulo v1'
+        command = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py subir "{reel}" --titulo v1'
         cuts_list = os.path.splitext(reel)[0] + CUTS_MANIFEST_SUFFIX
         exit_code, message = _hook(command, folder)
         assert exit_code == EXIT_BLOCK and "lista de cortes" in message, message
@@ -584,7 +584,7 @@ def test_blocks_a_reel_that_cannot_be_verified():
         reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
         _write_json(os.path.splitext(reel)[0] + CUTS_MANIFEST_SUFFIX, {MANIFEST_UNVERIFIABLE_KEY: "prueba"})
         _write_json(os.path.join(folder, "reel" + WORDS_SUFFIX), [{"word": "hola", "start": None, "end": None}])
-        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/doom.py subir "{reel}" --titulo v1', folder)
+        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/felia.py subir "{reel}" --titulo v1', folder)
         assert exit_code == EXIT_BLOCK and "No pude verificar" in message, message
 
 
@@ -613,7 +613,7 @@ def test_an_older_project_with_its_cuts_list_under_the_old_name_is_still_verifie
         _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.58]], suffix=LEGACY_CUTS_MANIFEST_SUFFIX)
         cuts = {result.name: result for result in verify_reel(reel)[0]}["Cortes"]
         assert cuts.status == ERROR and "trabajo" in cuts.detail, "la lista con el nombre viejo se tiene que leer"
-        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/doom.py subir "{reel}" --titulo v1', folder)
+        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/felia.py subir "{reel}" --titulo v1', folder)
         assert exit_code == EXIT_BLOCK and "trabajo" in message, message
         _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.95]])   # la nueva, buena, al lado de la vieja
         assert {result.name: result.status for result in verify_reel(reel)[0]}["Cortes"] == OK
@@ -624,9 +624,9 @@ def test_hook_process_blocks_with_exit_code_2_and_explains_on_stderr():
         cut = _synthetic_video(folder, "cortado.mp4", CUT_REEL_SPANS)
         good = _synthetic_video(folder, "bien.mp4", GOOD_REEL_SPANS)
         _write_cuts_list(good, good, GOOD_REEL_WORDS, [[0.0, 2.0]])
-        upload = f'{KIT_PYTHON} {KIT_TOOLS}/doom.py subir "{cut}" --titulo v1'
+        upload = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py subir "{cut}" --titulo v1'
         from_home = os.path.relpath(good, os.path.expanduser("~")).replace(os.sep, "/")
-        good_upload_from_home = f'{KIT_PYTHON} {KIT_TOOLS}/doom.py subir "$HOME/{from_home}" --titulo v1'
+        good_upload_from_home = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py subir "$HOME/{from_home}" --titulo v1'
         without_home = {name: value for name, value in os.environ.items() if name.upper() != "HOME"}
         cases = [({"tool_name": "Bash", "cwd": folder, "tool_input": {"command": upload}}, CLAUDE_CODE_BLOCKING_EXIT, None),
                  ({"tool_name": "Bash", "cwd": folder, "tool_input": {"command": "ls"}}, 0, None),
@@ -1264,7 +1264,7 @@ def test_the_script_hook_blocks_a_script_without_its_closing_question():
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "falta la pregunta final" in message and "cierre" in message, message
         code, message = _run_script_hook(folder, save, _script("Contame en los comentarios."))
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "no es una pregunta" in message, message
-        powershell = f'& "$HOME\\editar-con-ia\\python\\Scripts\\python.exe" "{POWERSHELL_TOOLS}\\preproduccion.py" guardar ".kit\\guion.json"'
+        powershell = f'& "$HOME\\ekia\\python\\Scripts\\python.exe" "{POWERSHELL_TOOLS}\\preproduccion.py" guardar ".kit\\guion.json"'
         code, message = _run_script_hook(folder, powershell, _script(), tool_name="PowerShell")
         assert code == CLAUDE_CODE_BLOCKING_EXIT, message
         code, message = _run_script_hook(folder, "ls -la", None)

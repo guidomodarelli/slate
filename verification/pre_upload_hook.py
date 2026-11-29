@@ -1,9 +1,9 @@
-"""Hook de Claude Code (PreToolUse): antes de cada subida a DOOM verifica el video con el verificador de reels.
+"""Hook de Claude Code (PreToolUse): antes de cada subida a Felia verifica el video con el verificador de reels.
 
 Encuentra las subidas en el comando que Claude va a correr con Bash o PowerShell:
-  · «doom.py subir <video> …», con el script por ruta, en una variable del mismo comando o con «python -m doom»;
+  · «felia.py subir <video> …», con el script por ruta, en una variable del mismo comando o con «python -m felia»;
   · «escala.py hacer <tablero> <pedido> --video <video>» (escala.py sube ese video por dentro).
-Lee los argumentos con la misma gramática que doom.py (argparse: opciones en cualquier orden, «--opcion=valor» y
+Lee los argumentos con la misma gramática que felia.py (argparse: opciones en cualquier orden, «--opcion=valor» y
 abreviaturas) y resuelve la ruta como la shell: cd, pushd, Set-Location, Push-Location, subshells, ~, $HOME, ${HOME},
 $env:NOMBRE y las variables asignadas en el mismo comando.
 
@@ -23,14 +23,14 @@ from dataclasses import dataclass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-UPLOAD_SCRIPT = "doom.py"
-UPLOAD_MODULE = "doom"
+UPLOAD_SCRIPT = "felia.py"
+UPLOAD_MODULE = "felia"
 UPLOAD_ACTION = "subir"
 SCALE_SCRIPT = "escala.py"
 SCALE_UPLOAD_ACTION = "hacer"
 REEL_SKILL = "reel"
 MODULE_FLAG = "-m"
-UPLOAD_OPTIONS = ("--titulo", "--carpeta", "--estado", "--fps", "--skill", "--transcripcion", "--codigo")  # doom.py:616-620
+UPLOAD_OPTIONS = ("--titulo", "--carpeta", "--estado", "--fps", "--skill", "--transcripcion", "--codigo")  # felia.py:616-620
 SCALE_POSITIONALS = ("tablero", "pedido")
 SCALE_OPTIONS = ("--video", "--chat", "--nombre")
 SCALE_REPEATED_OPTIONS = ("--pieza",)
@@ -64,7 +64,7 @@ PATH_SEPARATORS = re.compile(r"[\\/]")
 HOME_VARIABLE = "home"
 EXIT_ALLOW = 0
 EXIT_BLOCK = 2
-BLOCK_HEADER = "Subida a DOOM bloqueada por la verificación automática (verification/pre_upload_hook.py)."
+BLOCK_HEADER = "Subida a Felia bloqueada por la verificación automática (verification/pre_upload_hook.py)."
 FIX_ADVICE = "Corregí el problema en una versión nueva del video, verificala con verification/verify_reel.py y volvé a subirla."
 PATH_ADVICE = "Escribí la ruta del video entera y entre comillas (por ejemplo \"$HOME/Documents/…/reel_v2.mp4\")."
 SCALE_WITHOUT_VIDEO_ADVICE = (
@@ -84,7 +84,7 @@ class Upload:
 
 
 class CommandArgumentError(Exception):
-    """Los argumentos de la subida no siguen la gramática de doom.py (o de escala.py)."""
+    """Los argumentos de la subida no siguen la gramática de felia.py (o de escala.py)."""
 
 
 class _CommandParser(argparse.ArgumentParser):
@@ -95,7 +95,7 @@ class _CommandParser(argparse.ArgumentParser):
 
 
 def _upload_parser():
-    """La misma gramática que «doom.py subir» (doom.py:616-620)."""
+    """La misma gramática que «felia.py subir» (felia.py:616-620)."""
     parser = _CommandParser(prog=f"{UPLOAD_SCRIPT} {UPLOAD_ACTION}", add_help=False)
     parser.add_argument("video")
     for option in UPLOAD_OPTIONS:

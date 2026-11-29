@@ -8,7 +8,7 @@ contra el manifiesto real de la v3 (EXEN6302_corte_v3.cortes.json). Después:
   3. verificar_reel.py de punta a punta sobre copias en una carpeta temporal (nada se escribe en «3 Editados»);
   4. el hook con la v2 real: sin .cortes.json al lado (como la dejó reel.py) y con el manifiesto reconstruido.
 
-Uso, desde la raíz del repo:  ~/editar-con-ia/python/Scripts/python.exe audit/repro/calibration.py
+Uso, desde la raíz del repo:  ~/ekia/python/Scripts/python.exe audit/repro/calibration.py
 """
 import json
 import subprocess
@@ -187,8 +187,8 @@ def main():
     common.link_or_copy(common.PROJECT_FOLDER / "reel_v2.words.json", without_manifest / "reel_v2.words.json")
     hook_results = {}
     for label, folder in (("sin .cortes.json", without_manifest), ("con .cortes.json", temp / "v2")):
-        command = (f'cd "{common.to_git_bash(folder)}" && ~/editar-con-ia/python/Scripts/python.exe '
-                   f'~/editar-con-ia/herramientas/doom.py subir reel_v2.mp4 --titulo "v2" --transcripcion reel_v2.words.json')
+        command = (f'cd "{common.to_git_bash(folder)}" && ~/ekia/python/Scripts/python.exe '
+                   f'~/ekia/herramientas/felia.py subir reel_v2.mp4 --titulo "v2" --transcripcion reel_v2.words.json')
         started = time.monotonic()
         exit_code, message = run({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(folder)})
         hook_results[label] = exit_code
