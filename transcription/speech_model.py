@@ -14,22 +14,22 @@ FALLBACK_CPU_COUNT = 4
 
 
 def model_folder():
-    return ff.MODELO
+    return ff.MODEL_DIR
 
 
 def missing_model_files():
-    return [name for name in MODEL_FILES.values() if not os.path.exists(os.path.join(ff.MODELO, name))]
+    return [name for name in MODEL_FILES.values() if not os.path.exists(os.path.join(ff.MODEL_DIR, name))]
 
 
 def load_recognizer():
     """Carga el modelo una vez (tarda unos segundos). RuntimeError si falta o si sherpa-onnx es viejo."""
     missing = missing_model_files()
     if missing:
-        raise RuntimeError(f"speech_model.load_recognizer: faltan {', '.join(missing)} en «{ff.MODELO}». "
+        raise RuntimeError(f"speech_model.load_recognizer: faltan {', '.join(missing)} en «{ff.MODEL_DIR}». "
                            "Pedile a Claude que corra de nuevo el instalador del kit.")
     import sherpa_onnx
     threads = max(MIN_THREADS, min(MAX_THREADS, os.cpu_count() or FALLBACK_CPU_COUNT))
-    paths = {key: os.path.join(ff.MODELO, name) for key, name in MODEL_FILES.items()}
+    paths = {key: os.path.join(ff.MODEL_DIR, name) for key, name in MODEL_FILES.items()}
     return sherpa_onnx.OfflineRecognizer.from_transducer(model_type=MODEL_TYPE, num_threads=threads, **paths)
 
 
