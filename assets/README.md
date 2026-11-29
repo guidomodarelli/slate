@@ -1,0 +1,91 @@
+# Assets de Guido
+
+Todo lo que se dibujó para los videos de Guido, en PNG con fondo transparente, listo para reusar en otros videos o en
+cualquier editor (CapCut, Premiere, Canva…). Los PNG salen del código del motor (`styles/kinetic`): si
+cambia un dibujo, se regeneran todos con
+
+    python assets/export_assets.py        (con el Python del kit)
+
+Su estilo es el **pixel art**: la mascota, la manito, los íconos y las cosas de juego van en pixel art. Lo único que
+no es pixel art es lo que imita una interfaz real y lo usa el motor (el botón «Seguir» de Instagram, los documentos
+y la flechita del mouse) y la foto de perfil, que es una foto. Lo dibujado que ya no se usaba (el robotito dibujado
+con sus disfraces, las manitos dibujadas y el cronómetro dibujado) se borró el 2026-11-26; sus disfraces de fechas
+pasaron al robotito pixel. Una prueba falla si en `assets/` queda un PNG que el motor ya no exporta.
+
+Los nombres de archivo van en inglés y en minúsculas. Adentro del motor las poses y vestuarios siguen en castellano
+(`traje`, `saluda`…): el exportador los traduce con las tablas `OUTFIT_FILE_NAMES`, `PIXEL_ROBOT_POSES` y
+`LOOK_FILE_NAMES` de `export_assets.py`.
+
+## Robotito (la mascota de Guido): `robot/`
+Versión elegida: **pixel art de 16 bits con sombras, de traje con corbata** (2026-11-26).
+- `robot/pixel/robot_<vestuario>_<pose>.png`: poses `idle` (parado), `wave` (saluda), `run_1` y `run_2` (los dos
+  pasos de la corrida) y `point` (brazo arriba, para el puntero). Cada píxel del dibujo mide 10 píxeles. Vestuarios
+  (siempre con el traje, que es su marca):
+  - `suit`: el de siempre, traje con corbata.
+  - `teacher`: profesor, con birrete y anteojos.
+  - `christmas`: Navidad, con gorro de Papá Noel (sin el mechón, que queda abajo del gorro) y bufanda verde a rayas.
+  - `valentines`: San Valentín, con ojos de corazón y corazoncitos flotando alrededor de la cabeza.
+  - `easter`: Pascua, con orejas de conejo y un huevo de Pascua celeste al lado de la mano.
+- `robot/pixel/1x/`: los mismos en tamaño original (40×48). Para agrandarlos sin que se vean borrosos, usá
+  «vecino más cercano» (nearest neighbor).
+- `robot/pixel/other_versions/`: las otras opciones en pixel art que se probaron (`robot_8bit`, `robot_big_head`
+  cabezón y `robot_black_yellow` negro y amarillo).
+
+En el estilo kinético se anima con código (`styles/kinetic/overlays.py`): `RobotWave` (saluda),
+`RobotTeach` (de profe, toca palabras con un puntero) y `RobotRun` (cruza corriendo). Las tres aceptan
+`outfit=` con la clave del motor: `traje`, `profesor`, `navidad`, `san_valentin` o `pascuas`. El dibujo está en
+`pixel_robot.py` (`render_pixel_robot`; los vestuarios, en `PIXEL_OUTFITS`).
+
+## Manito: `hands/`
+- `hands/hand_pixel.png`: la manito pixel que toca (la de los videos: el botón «Seguir» y la pantalla del celular).
+
+## Juego (pixel art): `game/`
+- `game/level_up.png`, `game/plus_xp.png`, `game/star.png`, `game/xp_bar.png`: el «level up». Animado
+  con `LevelUpBurst` (la barra sube un bloque por palabra y estalla en «LEVEL UP!»).
+- `game/stopwatch_pixel.png`: cronómetro pixel. Animado con `StopwatchSpin` (la aguja gira cada vez más rápido).
+
+## Objetos pixel de lo que se dice: `props/`
+Para ilustrar lo que dice la persona (regla de Guido del 2026-11-27: «Crea assets según lo que está diciendo la
+persona en el video»). Pixel art con contorno oscuro y sombra dura; cada píxel del dibujo mide 10 píxeles. El dibujo
+está en `styles/kinetic/pixel_props.py` (`PROPS`, `make_prop`, y `make_gear` para un engranaje girado).
+- `props/contract.png` (contrato firmado y sellado) y `props/contract_blank.png` (sin firmar).
+- `props/scales.png` (balanza de la justicia) y `props/gavel.png` (martillo de juez): lo legal.
+- `props/padlock.png` (candado: «seguro»), `props/magnifier.png` (lupa: «revisar»), `props/warning.png`
+  (advertencia: «importante») y `props/bug.png` (bichito: «errores»).
+- `props/chat_short.png`, `props/chat.png` y `props/chat_long.png`: un globo de chat cada vez más largo.
+- `props/gear.png` (engranaje: «sistema», «engineering»), `props/book.png` (libro: «contexto»),
+  `props/checklist.png` (lista con tildes: «instrucciones», «reglas») y `props/shield.png` (escudo: «control»).
+- `props/briefcase.png` (maletín: «un profesional»), `props/folder.png` (carpeta con hojas: «la información») y
+  `props/target.png` (diana con la flecha en el centro: «el resultado», «los criterios»).
+- `props/report.png` (informe con gráfico de barras: «informes»), `props/report_checked.png` (el mismo informe con un
+  tilde verde en cada renglón: «verificá las referencias»), `props/link.png` (dos eslabones de cadena: «el
+  enlace de donde salió») y `props/building.png` (edificio oficial con columnas: «fuentes oficiales»).
+- `props/check.png` (tilde verde) y `props/cross.png` (X roja): para contraponer lo que está bien o es fácil y lo que
+  está mal o es difícil. En la portada pueden reemplazar esas palabras; en el guion van al lado. Hechos para #4
+  (27/11/2026).
+
+En el estilo kinético se animan con `styles/kinetic/prop_overlays.py`: `PixelProp` (aparece creciendo de a
+píxeles enteros, flota y se va; con `move_to` se desliza, como la lupa sobre el contrato), `PixelPropSequence`
+(cambia de dibujo en cada palabra: el chat que se alarga), `SpinningGears` (dos engranajes que giran) y
+`PromptBubble` (globo de chat con un pedido que se escribe mientras se dice). `styles/kinetic/system_scene.py`
+(`SystemScene`) pone el robotito al centro y conecta con cables, de a uno, los objetos que se nombran.
+
+## Objetos e interfaz: `objects/`
+No van en pixel art porque imitan una interfaz real; los usa el motor.
+- `objects/document_doc.png`, `document_pdf.png`, `document_xls.png`, `document_ppt.png`: documentos genéricos
+  (sin la cara de nadie). Caen en la carpeta de `FolderScene` (`DocumentDrop`).
+- `objects/follow_button.png` y `objects/following_button.png`: el botón «Seguir» / «Siguiendo» de Instagram
+  (`FollowTap` lo anima con la manito pixel).
+- `objects/cursor.png`: flechita del mouse (la de `FolderScene`).
+
+## Perfil de Instagram de Guido: `guido/instagram/`
+- `guido/instagram/profile.json`: usuario, nombre, bio, números y foto, tal como están en Instagram (al 2026-11-26:
+  0 publicaciones, 7 seguidores, 1 seguido). Las claves van en castellano (`usuario`, `seguidores`…), que es lo que lee
+  `load_instagram_profile`. **Antes de usarlo en un video nuevo, actualizá los números** (`publicaciones`,
+  `seguidores`, `seguidos`) y, si cambió, la bio o la foto.
+- `guido/instagram/profile_photo.png`: su foto de perfil (la nombra `"foto"` en `profile.json`).
+
+El celular lo muestra con `ProfileFlowScreen` y `load_instagram_profile` (ejemplo: `3 Editados/EXEN6302/reel_plan.py`).
+
+## Pruebas
+`python assets/tests/test_export_assets.py`

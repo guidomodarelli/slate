@@ -1,0 +1,7 @@
+# Glosario de la transcripción (del repo: vale para todos los videos y no se borra al actualizar el kit)
+# Formato: lo que el transcriptor escribe mal => cómo tiene que quedar. Una regla por línea.
+# No distingue mayúsculas. Varias variantes se separan con |. Una variante de varias palabras se junta en una.
+# Lo que es de una sola persona (su nombre, su marca, sus clientes) va en profiles/<persona>.glossary.txt.
+# Para sumar una regla: python transcription/add_glossary_rule.py "mal | variante" "bien" [--persona NOMBRE]
+# Si una regla de acá choca con una del kit, gana esta; si choca con una de la persona, gana la de la persona.
+# Sumá solo errores que viste de verdad en una transcripción.

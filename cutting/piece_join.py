@@ -1,0 +1,420 @@
+"""Une piezas ya renderizadas en un reel: un gancho y el cuerpo de un video con varios ganchos grabados.
+
+El cuerpo se renderiza una sola vez y se une a cada gancho (CLAUDE.md, «Videos con varios ganchos»). Además del
+video, se juntan lo que acompaña a cada pieza, para que el reel unido se verifique y se suba como cualquier otro:
+
+  · La lista de cortes (<pieza>.cuts.json, contrato en verification/reel_contracts.py): los tramos de todas las piezas
+    en orden, si salen del mismo crudo. Si salen de crudos distintos, o alguna no se puede verificar, el reel lleva
+    {"sin_cortes_verificables": "<por qué>"} y se avisa.
+  · El layout (<pieza>.layout.json, «slate.reel_layout/2»): los elementos de cada pieza, con sus cuadros corridos a
+    donde empieza la pieza en el reel y sus ids renumerados para que no se pisen («text-0003-02» de la pieza 2 pasa a
+    ser «text-20003-02»: el bloque de texto se sigue leyendo igual). La cara de todas las piezas es un solo elemento.
+    Si alguna pieza no tiene layout, el reel sale sin él y se avisa.
+  · La transcripción (<pieza>.words.json, o la que se pase): las palabras de cada pieza corridas a su lugar. Es la que
+    usa DOOM (doom.py subir --transcripcion) para no volver a transcribir.
+
+El video se une con el filtro concat de ffmpeg: cada pieza se recorta o se completa para que su sonido dure lo mismo
+que su video (así no se corre la sincronía en la unión) y el reel entero se normaliza al volumen de los reels en dos
+pasadas (verification/loudness_normalization.py, M25): primero se mide el sonido unido y después se le aplica una
+ganancia fija, la misma que usa el motor.
+"""
+import json
+import os
+import re
+import subprocess
+from dataclasses import dataclass, field
+from fractions import Fraction
+
+import cutting_paths  # noqa: F401
+from checks import load_cuts_manifest  # noqa: E402
+from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JOIN_BACKUP_SUFFIX,  # noqa: E402
+                          JOIN_FRAME_TOLERANCE, JOIN_ID_PREFIX, JOIN_TOOL_VERSION, JOIN_VIDEO_CRF, OUTPUT_PIXEL_FORMAT,
+                          SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TIME_DECIMALS, VIDEO_CODEC, VIDEO_PRESET)
+from loudness_normalization import MODE_ONE_PASS, LoudnessError, plan_normalization, run_measurement  # noqa: E402
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_EYES_KEY, LAYOUT_SCHEMAS, LAYOUT_SUFFIX,  # noqa: E402
+                            MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
+                            MANIFEST_UNVERIFIABLE_KEY, WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY,
+                            WORD_TEXT_KEY, WORDS_SUFFIX, companion_path, find_cuts_manifest, relative_path)
+from thresholds import FFMPEG, FFPROBE  # noqa: E402
+
+FACE_ELEMENT_ID = "face"
+NUMBERED_ID_PATTERN = re.compile(r"^(.*?-)(\d+)(.*)$")
+FRAME_KEYS = ("boxes", "visible", LAYOUT_EYES_KEY)     # listas cuyo primer valor es el número de cuadro
+DESCRIPTION_KEY = "descripcion"
+PIECES_KEY = "piezas"
+TOOL_KEY = "herramienta"
+TOOL_LABEL = f"cutting/join_pieces.py {JOIN_TOOL_VERSION}"
+ERROR_PREVIEW_CHARACTERS = 600
+
+
+class JoinError(ValueError):
+    """Las piezas no se pueden unir así: el mensaje dice qué pasa y qué hacer."""
+
+
+@dataclass(frozen=True)
+class PieceVideo:
+    """Una pieza renderizada: su video y lo que se midió de él."""
+    path: str
+    width: int
+    height: int
+    fps: Fraction
+    frames: int
+    has_audio: bool
+
+    @property
+    def duration(self):
+        return float(self.frames / self.fps)
+
+
+@dataclass
+class JoinResult:
+    """Lo que se escribió (rutas) y lo que hay que contarle a la persona (avisos)."""
+    video: str
+    cuts: str
+    layout: str = None
+    words: str = None
+    duration: float = 0.0
+    segments: int = 0
+    warnings: list = field(default_factory=list)
+    loudness: str = ""      # cómo quedó el volumen (loudness_normalization.LoudnessPlan.describe)
+
+
+def _run(command, step):
+    result = subprocess.run(command, capture_output=True)
+    if result.returncode != 0:
+        detail = result.stderr.decode("utf-8", errors="replace").strip()[-ERROR_PREVIEW_CHARACTERS:]
+        raise JoinError(f"piece_join: {os.path.basename(command[0])} falló al {step}: {detail}")
+    return result.stdout
+
+
+def probe_piece(path):
+    """El tamaño, los cuadros por segundo y la cantidad de cuadros del video de una pieza (contando paquetes, que es
+    exacto), y si tiene sonido."""
+    if not os.path.isfile(path):
+        raise JoinError(f"no encuentro la pieza «{path}»")
+    output = _run([FFPROBE, "-v", "error", "-count_packets", "-show_entries",
+                   "stream=codec_type,width,height,r_frame_rate,nb_read_packets", "-of", "json", path],
+                  f"leer «{os.path.basename(path)}»")
+    streams = json.loads(output).get("streams", [])
+    video = next((stream for stream in streams if stream.get("codec_type") == "video"), None)
+    if video is None:
+        raise JoinError(f"«{os.path.basename(path)}» no tiene video")
+    return PieceVideo(path, int(video["width"]), int(video["height"]), Fraction(video["r_frame_rate"]),
+                      int(video["nb_read_packets"]), any(stream.get("codec_type") == "audio" for stream in streams))
+
+
+def check_compatible(pieces):
+    """Todas las piezas tienen que tener el mismo tamaño, los mismos cuadros por segundo y sonido."""
+    first = pieces[0]
+    for piece in pieces:
+        name = os.path.basename(piece.path)
+        if not piece.has_audio:
+            raise JoinError(f"«{name}» no tiene sonido: las piezas de un reel salen del motor con tu voz")
+        if (piece.width, piece.height) != (first.width, first.height):
+            raise JoinError(f"«{name}» mide {piece.width}×{piece.height} y «{os.path.basename(first.path)}» "
+                            f"{first.width}×{first.height}: renderizalas con el mismo motor")
+        if piece.fps != first.fps:
+            raise JoinError(f"«{name}» va a {float(piece.fps):g} cuadros por segundo y «{os.path.basename(first.path)}» "
+                            f"a {float(first.fps):g}: renderizalas con el mismo motor")
+
+
+def _audio_chain(index, piece):
+    """El sonido de una pieza, recortado o completado para que dure lo mismo que su video."""
+    seconds = f"{piece.duration:.6f}"
+    return (f"[{index}:a:0]aresample={JOIN_AUDIO_SAMPLE_RATE},atrim=0:{seconds},asetpts=PTS-STARTPTS,"
+            f"apad=whole_dur={seconds}[a{index}]")
+
+
+def _inputs(pieces):
+    return [argument for piece in pieces for argument in ("-i", piece.path)]
+
+
+def joined_loudness(pieces):
+    """Cómo dejar el sonido unido en -14 LUFS (loudness_normalization.LoudnessPlan): mide solo el sonido de las piezas
+    unidas (sin decodificar el video) con la cadena que pide plan_normalization. Si ffmpeg no puede medirlo, JoinError
+    (así join_pieces.py lo informa como cualquier otra falla de la unión, también con --json)."""
+    audio_labels = "".join(f"[a{index}]" for index in range(len(pieces)))
+
+    def measure(chain):
+        graph = ";".join([_audio_chain(index, piece) for index, piece in enumerate(pieces)]
+                         + [f"{audio_labels}concat=n={len(pieces)}:v=0:a=1[joined]", f"[joined]{chain}[measured]"])
+        return run_measurement([FFMPEG, "-hide_banner", "-nostats", *_inputs(pieces), "-filter_complex", graph,
+                                "-map", "[measured]", "-f", "null", "-"],
+                               f"el sonido unido de {len(pieces)} piezas")
+    try:
+        return plan_normalization(measure)
+    except LoudnessError as error:
+        raise JoinError(f"piece_join: no pude medir el volumen del sonido unido de "
+                        f"{', '.join(os.path.basename(piece.path) for piece in pieces)}: {error}") from error
+
+
+def join_media(pieces, output_path, loudness=None):
+    """Une video y sonido (filtro concat) en output_path: el sonido de cada pieza dura lo mismo que su video y el reel
+    entero queda en el volumen de los reels (-14 LUFS), con loudness (un LoudnessPlan; si no se pasa, se mide acá).
+    Devuelve el LoudnessPlan usado."""
+    loudness = loudness or joined_loudness(pieces)
+    chains, pairs = [], ""
+    for index, piece in enumerate(pieces):
+        chains.append(f"[{index}:v:0]setpts=PTS-STARTPTS,format={OUTPUT_PIXEL_FORMAT}[v{index}]")
+        chains.append(_audio_chain(index, piece))
+        pairs += f"[v{index}][a{index}]"
+    inputs = _inputs(pieces)
+    graph = ";".join(chains + [f"{pairs}concat=n={len(pieces)}:v=1:a=1[video][joined]",
+                               f"[joined]{loudness.audio_filter},aresample={JOIN_AUDIO_SAMPLE_RATE}[audio]"])
+    _run([FFMPEG, "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[video]", "-map", "[audio]",
+          "-c:v", VIDEO_CODEC, "-crf", str(JOIN_VIDEO_CRF), "-preset", VIDEO_PRESET, "-pix_fmt", OUTPUT_PIXEL_FORMAT,
+          "-c:a", AUDIO_CODEC, "-b:a", AUDIO_BITRATE, "-ar", str(JOIN_AUDIO_SAMPLE_RATE), "-movflags", "+faststart",
+          "-f", "mp4", output_path], "unir el video y el sonido")
+    return loudness
+
+
+# ---------------------------------------------------------------- lista de cortes
+def merge_cuts(piece_paths, reel_path):
+    """(lista de cortes del reel, avisos). Los tramos de todas las piezas en orden, con las rutas relativas al reel."""
+    reel_folder = os.path.dirname(os.path.abspath(reel_path))
+    sources, transcriptions, segments, unverifiable, described = set(), set(), [], [], []
+    for path in piece_paths:
+        name = os.path.basename(path)
+        manifest_path = find_cuts_manifest(path)
+        if manifest_path is None:
+            raise JoinError(f"«{name}» no tiene su lista de cortes («{os.path.basename(companion_path(path, CUTS_MANIFEST_SUFFIX))}»"
+                            "): renderizala desde un video cortado con cutting/cut.py, que la deja al lado")
+        try:
+            manifest = load_cuts_manifest(manifest_path)
+        except ValueError as error:
+            raise JoinError(f"la lista de cortes de «{name}» no se puede usar: {error}") from error
+        described.append({"video": relative_path(path, reel_folder), "lista": relative_path(manifest_path, reel_folder)})
+        if MANIFEST_UNVERIFIABLE_KEY in manifest:
+            unverifiable.append(f"«{name}»: {manifest[MANIFEST_UNVERIFIABLE_KEY]}")
+            continue
+        manifest_folder = os.path.dirname(os.path.abspath(manifest_path))
+        sources.add(os.path.normcase(os.path.normpath(os.path.join(manifest_folder, manifest[MANIFEST_SOURCE_KEY]))))
+        transcriptions.add(os.path.normcase(os.path.normpath(os.path.join(manifest_folder,
+                                                                          manifest[MANIFEST_TRANSCRIPTION_KEY]))))
+        segments += [[round(float(start), SEGMENT_DECIMALS), round(float(end), SEGMENT_DECIMALS)]
+                     for start, end in manifest[MANIFEST_SEGMENTS_KEY]]
+    if unverifiable:
+        reason = "unido de piezas que no se pueden revisar (" + "; ".join(unverifiable) + ")"
+        return {MANIFEST_UNVERIFIABLE_KEY: reason, PIECES_KEY: described, TOOL_KEY: TOOL_LABEL}, [reason]
+    if len(sources) > 1 or len(transcriptions) > 1:
+        reason = ("unido de piezas de crudos distintos (" + ", ".join(sorted(os.path.basename(source) for source in sources))
+                  + "): el verificador revisa los cortes de un solo crudo")
+        return {MANIFEST_UNVERIFIABLE_KEY: reason, PIECES_KEY: described, TOOL_KEY: TOOL_LABEL}, [reason]
+    source, transcription = next(iter(sources)), next(iter(transcriptions))
+    return ({DESCRIPTION_KEY: f"Tramos del crudo que forman {os.path.basename(reel_path)}, en orden (segundos del crudo): "
+                              "los de cada pieza unida, una detrás de otra.",
+             MANIFEST_SOURCE_KEY: relative_path(source, reel_folder),
+             MANIFEST_TRANSCRIPTION_KEY: relative_path(transcription, reel_folder),
+             MANIFEST_SEGMENTS_KEY: segments, PIECES_KEY: described, TOOL_KEY: TOOL_LABEL}, [])
+
+
+# ---------------------------------------------------------------- layout
+def renumber_id(element_id, piece_index):
+    """El id de un elemento de la pieza piece_index (desde 1) en el reel unido. La pieza 1 queda igual; en las demás,
+    el primer número lleva delante el de la pieza («text-0003-02» → «text-20003-02» en la pieza 2), así el bloque de
+    texto (verification/reel_contracts.text_block_of) se sigue leyendo igual y no se pisa con el de otra pieza."""
+    if piece_index == 1 or element_id == FACE_ELEMENT_ID:
+        return element_id
+    match = NUMBERED_ID_PATTERN.match(element_id)
+    if match is None:
+        return f"{JOIN_ID_PREFIX}{piece_index}-{element_id}"
+    return f"{match.group(1)}{piece_index}{match.group(2)}{match.group(3)}"
+
+
+def _shifted(entries, offset):
+    return [[entry[0] + offset, *entry[1:]] for entry in entries]
+
+
+def _load_layout(path):
+    try:
+        with open(path, encoding="utf-8") as layout_file:
+            return json.load(layout_file)
+    except (OSError, json.JSONDecodeError) as error:
+        raise JoinError(f"no pude leer el layout «{os.path.basename(path)}»: {error}") from error
+
+
+def merge_layouts(pieces):
+    """(layout del reel o None, avisos). None si alguna pieza no tiene layout: el reel sale sin él."""
+    paths = [companion_path(piece.path, LAYOUT_SUFFIX) for piece in pieces]
+    missing = [os.path.basename(piece.path) for piece, path in zip(pieces, paths) if not os.path.exists(path)]
+    if missing:
+        return None, [f"sin layout en {', '.join(missing)}: el reel sale sin layout y el verificador no revisa dónde caen "
+                      "los textos (solo la hoja de cuadros)"]
+    layouts = [_load_layout(path) for path in paths]
+    schemas = {layout.get("schema") for layout in layouts}
+    if len(schemas) != 1 or not schemas <= set(LAYOUT_SCHEMAS):
+        raise JoinError(f"los layouts de las piezas tienen esquemas distintos o desconocidos ({sorted(map(str, schemas))}):"
+                        " renderizalas con el mismo motor")
+    warnings, elements, face, offset = [], [], None, 0
+    for index, (piece, layout) in enumerate(zip(pieces, layouts), 1):
+        name = os.path.basename(piece.path)
+        if list(layout.get("size", [])) != [piece.width, piece.height] or float(layout.get("fps", 0)) != float(piece.fps):
+            raise JoinError(f"el layout de «{name}» no es de ese video (tamaño o cuadros por segundo distintos)")
+        if abs(int(layout.get("frame_count", 0)) - piece.frames) > JOIN_FRAME_TOLERANCE:
+            raise JoinError(f"el layout de «{name}» tiene {layout.get('frame_count')} cuadros y el video {piece.frames}: "
+                            "no es de ese render")
+        for element in layout.get("elements", []):
+            moved = dict(element)
+            for key in FRAME_KEYS:
+                if isinstance(moved.get(key), list):
+                    moved[key] = _shifted(moved[key], offset)
+            if moved.get("id") == FACE_ELEMENT_ID:
+                if face is None:
+                    face = moved
+                    elements.append(face)
+                else:
+                    for key in ("boxes", LAYOUT_EYES_KEY):
+                        if moved.get(key):
+                            face[key] = face.get(key, []) + moved[key]
+                continue
+            moved["id"] = renumber_id(moved["id"], index)
+            if isinstance(moved.get("unmasked_of"), str):
+                moved["unmasked_of"] = renumber_id(moved["unmasked_of"], index)
+            elements.append(moved)
+        offset += piece.frames
+    first = layouts[0]
+    return ({"schema": first["schema"], "size": first["size"], "fps": first["fps"], "frame_count": offset,
+             "elements": elements}, warnings)
+
+
+# ---------------------------------------------------------------- transcripción
+def merge_words(pieces, words_paths):
+    """(palabras del reel o None, avisos). words_paths: una por pieza (None busca <pieza>.words.json al lado)."""
+    merged, offset, missing = [], 0.0, []
+    for piece, path in zip(pieces, words_paths):
+        path = path or companion_path(piece.path, WORDS_SUFFIX)
+        if not os.path.exists(path):
+            missing.append(os.path.basename(piece.path))
+            offset += piece.duration
+            continue
+        try:
+            with open(path, encoding="utf-8") as words_file:
+                words = json.load(words_file)
+        except (OSError, json.JSONDecodeError) as error:
+            raise JoinError(f"no pude leer la transcripción «{os.path.basename(path)}»: {error}") from error
+        for word in words:
+            moved = {WORD_TEXT_KEY: word[WORD_TEXT_KEY],
+                     WORD_START_KEY: round(float(word[WORD_START_KEY]) + offset, TIME_DECIMALS),
+                     WORD_END_KEY: round(float(word[WORD_END_KEY]) + offset, TIME_DECIMALS)}
+            if WORD_CONFIDENCE_KEY in word:
+                moved[WORD_CONFIDENCE_KEY] = word[WORD_CONFIDENCE_KEY]
+            merged.append(moved)
+        offset += piece.duration
+    if missing:
+        return None, [f"sin transcripción de {', '.join(missing)}: el reel sale sin <reel>.words.json (pasala con "
+                      "--transcripcion, o DOOM la vuelve a transcribir)"]
+    return merged, []
+
+
+# ---------------------------------------------------------------- todo junto
+def _write_json(path, data, compact=False):
+    temporary = path + TEMPORARY_SUFFIX
+    with open(temporary, "w", encoding="utf-8") as output_file:
+        if compact:
+            json.dump(data, output_file, ensure_ascii=False, separators=(",", ":"))
+        else:
+            json.dump(data, output_file, ensure_ascii=False, indent=1)
+    return temporary
+
+
+def output_paths(reel_path):
+    return {"video": reel_path, "cuts": companion_path(reel_path, CUTS_MANIFEST_SUFFIX),
+            "layout": companion_path(reel_path, LAYOUT_SUFFIX), "words": companion_path(reel_path, WORDS_SUFFIX)}
+
+
+def _restore(published, backups):
+    """Saca lo nuevo que llegó a publicarse y devuelve a su lugar lo de antes. Si algo de antes no se puede devolver,
+    JoinError dice dónde quedó su copia (nunca se borra)."""
+    for path in published:
+        if os.path.exists(path):
+            os.remove(path)
+    stuck = []
+    for path, backup in backups.items():
+        try:
+            os.replace(backup, path)
+        except OSError:
+            stuck.append(f"«{os.path.basename(backup)}» → «{os.path.basename(path)}»")
+    if stuck:
+        raise JoinError("no pude devolver el reel de antes a su lugar; sus archivos quedaron como copia: "
+                        + ", ".join(stuck) + ". Renombralos a mano")
+
+
+def publish(staged, targets):
+    """Pone en su lugar lo que se armó en temporales (staged: clave → temporal; targets: clave → destino).
+
+    Con --force, lo de antes (el video, la lista de cortes, el layout y la transcripción) primero se aparta como copia
+    (JOIN_BACKUP_SUFFIX), el video último: si no se puede apartar (por ejemplo, está abierto en un reproductor de
+    Windows) o algo falla después, también un Ctrl+C, todo vuelve a quedar como estaba, nunca un reel viejo con la
+    lista o el layout de otro. Lo nuevo se publica con la lista de cortes última (si está, el reel está entero), y las
+    copias se borran recién cuando todo quedó en su lugar."""
+    backups, published = {}, []
+    try:
+        for key in ("cuts", "layout", "words", "video"):
+            path = targets[key]
+            if os.path.exists(path):
+                backup = path + JOIN_BACKUP_SUFFIX
+                if os.path.exists(backup):
+                    os.remove(backup)   # una copia vieja de un intento anterior que ya terminó
+                os.replace(path, backup)
+                backups[path] = backup
+        for key in ("layout", "words", "video", "cuts"):
+            if key in staged:
+                os.replace(staged[key], targets[key])
+                published.append(targets[key])
+    except BaseException:
+        _restore(published, backups)
+        raise
+    for backup in backups.values():
+        os.remove(backup)
+
+
+def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=None):
+    """Une las piezas en reel_path y deja al lado su lista de cortes, su layout y su transcripción.
+
+    on_step(nombre) se llama al empezar cada paso (para mostrar el avance). Nada queda a medias: todo se escribe en
+    temporales y se pone en su lugar al final, con la lista de cortes última (si está, el reel está entero)."""
+    step = on_step or (lambda name: None)
+    if len(piece_paths) < 2:
+        raise JoinError("hacen falta al menos dos piezas (por ejemplo, el gancho y el cuerpo)")
+    if words_paths is not None and len(words_paths) != len(piece_paths):
+        raise JoinError(f"pasaste {len(words_paths)} transcripciones para {len(piece_paths)} piezas: una por pieza, en "
+                        "el mismo orden")
+    targets = output_paths(reel_path)
+    reel_key = os.path.normcase(os.path.abspath(reel_path))
+    if any(os.path.normcase(os.path.abspath(path)) == reel_key for path in piece_paths):
+        raise JoinError("el reel no puede ser una de las piezas: elegí otro nombre con --salida")
+    if not force and any(os.path.exists(path) for path in targets.values()):
+        raise JoinError(f"ya hay un «{os.path.basename(reel_path)}» (o su lista, layout o transcripción): las versiones "
+                        "no se pisan; usá otro nombre (reel_h1_v2.mp4) o --force si es para reemplazarlo")
+    step("Revisando las piezas")
+    pieces = [probe_piece(path) for path in piece_paths]
+    check_compatible(pieces)
+    cuts, warnings = merge_cuts(piece_paths, reel_path)
+    layout, layout_warnings = merge_layouts(pieces)
+    words, words_warnings = merge_words(pieces, words_paths or [None] * len(pieces))
+    warnings += layout_warnings + words_warnings
+    os.makedirs(os.path.dirname(os.path.abspath(reel_path)), exist_ok=True)
+    step("Uniendo el video y el sonido")
+    staged_video = reel_path + TEMPORARY_SUFFIX
+    staged = {}
+    try:
+        loudness = join_media(pieces, staged_video)
+        if loudness.mode == MODE_ONE_PASS:
+            warnings.append(f"volumen: {loudness.describe()}")
+        step("Guardando la lista de cortes, el layout y la transcripción")
+        staged["cuts"] = _write_json(targets["cuts"], cuts)
+        if layout is not None:
+            staged["layout"] = _write_json(targets["layout"], layout, compact=True)
+        if words is not None:
+            staged["words"] = _write_json(targets["words"], words)
+        staged["video"] = staged_video
+        publish(staged, targets)
+        staged.clear()
+    finally:
+        for leftover in [staged_video, *staged.values()]:
+            if os.path.exists(leftover):
+                os.remove(leftover)
+    segments = len(cuts.get(MANIFEST_SEGMENTS_KEY, []))
+    return JoinResult(targets["video"], targets["cuts"], targets["layout"] if layout is not None else None,
+                      targets["words"] if words is not None else None, sum(piece.duration for piece in pieces), segments,
+                      warnings, loudness.describe())

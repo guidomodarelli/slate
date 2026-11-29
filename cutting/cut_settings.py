@@ -1,0 +1,117 @@
+"""Parámetros del corte del crudo. Cambiarlos acá, no en el código."""
+import cutting_paths  # noqa: F401
+from thresholds import MIN_LEAD_BEFORE_WORD_SECONDS, MIN_TAIL_AFTER_WORD_SECONDS  # noqa: E402
+
+TOOL_NAME = "Corte del crudo"
+TOOL_VERSION = "1.0.0"
+# Modo agente: CUT_AGENT=1 lo fuerza y =0 lo apaga; si no, se detecta como en la transcripción
+AGENT_OVERRIDE_VARIABLE = "CUT_AGENT"
+
+# Nombres de lo que escribe (CLAUDE.md, «Antes de editar un video»): <crudo>_cut.mp4, .cuts.json, .words.json, .txt
+CUT_SUFFIX = "_cut"
+VIDEO_EXTENSION = ".mp4"
+TEMPORARY_SUFFIX = ".tmp"
+TIME_DECIMALS = 2            # los tiempos de las palabras, como la transcripción
+SEGMENT_DECIMALS = 4         # los tramos de la lista de cortes, como las listas anteriores (6.9333)
+
+# Dónde va cada corte (segundos). El verificador exige aire antes y después de cada palabra (thresholds.py).
+# El inicio de la primera palabra ya trae 0,05 s de aire antes de la voz medida (transcription/settings.py): con
+# 0,05 s más, el tramo arranca ~0,1 s antes de que se escuche la voz («arrancar en el primer cuadro en el que se
+# escucha la voz», skill editar-reels) y sin restos de la frase anterior.
+IN_LEAD_SECONDS = 0.05
+MIN_IN_LEAD_SECONDS = MIN_LEAD_BEFORE_WORD_SECONDS
+# Después de la última palabra: el aire que el verificador da por seguro sin mirar la voz (Q2 del registro: con la
+# transcripción precisa se puede recalibrar). Si lo que sigue en el crudo llega antes, se corta en el silencio.
+OUT_TAIL_SECONDS = MIN_TAIL_AFTER_WORD_SECONDS
+MIN_OUT_TAIL_SECONDS = 0.03
+# Distancia mínima a cualquier otro sonido (la palabra anterior, una muletilla, la siguiente)
+NEIGHBOR_GUARD_SECONDS = 0.02
+# Fundido de audio en cada borde de tramo, siempre en silencio (skill editar-reels: ~12 ms)
+FADE_SECONDS = 0.012
+
+# Tramos por texto: «¿Te pasó [2]» elige la segunda vez que aparece
+OCCURRENCE_PATTERN = r"\[(\d+)\]\s*$"
+CONTEXT_WORDS = 6
+
+# Muletillas que el modelo no escribe: voz (sin contar respiraciones) entre dos palabras, de al menos este largo
+MIN_FILLER_SECONDS = 0.12
+FILLER_EDGE_MARGIN_SECONDS = 0.02
+
+# Video del corte: H.264 de buena calidad (es un paso intermedio: el reel se vuelve a comprimir)
+VIDEO_CODEC = "libx264"
+VIDEO_CRF = 16
+VIDEO_PRESET = "medium"
+OUTPUT_PIXEL_FORMAT = "yuv420p"
+AUDIO_CODEC = "aac"
+AUDIO_BITRATE = "192k"
+DEFAULT_FRAMES_PER_SECOND = 30
+# Duración de la salida contra la de los tramos: un cuadro más el relleno del AAC
+DURATION_TOLERANCE_SECONDS = 0.06
+
+# HDR de los iPhone (HLG) o PQ: leídos tal cual a rgb24 quedan lavados (IMG_4554: 37 % menos saturación, la cara
+# 43 % menos). Se pasan a SDR bt709 con el tonemap «hable» y blanco de referencia de 203 nits (ITU-R BT.2408).
+HDR_TRANSFERS = ("arib-std-b67", "smpte2084")
+HDR_REFERENCE_WHITE_NITS = 203
+TONEMAP_FILTER = (f"zscale=t=linear:npl={HDR_REFERENCE_WHITE_NITS},format=gbrpf32le,zscale=p=bt709,"
+                  "tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=" + OUTPUT_PIXEL_FORMAT)
+SDR_COLOR_TAGS = {"colorspace": "bt709", "color_primaries": "bt709", "color_trc": "bt709", "color_range": "tv"}
+
+# Pausas del corte (S3 y S1): lo que no se toca y cómo se bajan respiraciones y fondo (cutting/quiet_pauses.py)
+WORD_GUARD_SECONDS = 0.06      # margen alrededor de cada palabra, de la voz y de una «s» pegada a la voz
+BREATH_MIN_SECONDS = 0.08      # una respiración dura de 0,15 a 0,6 s; menos que esto no vale la pena tocarlo
+PAUSE_FADE_SECONDS = 0.02      # fundido de cada cambio de nivel (con 40 ms las respiraciones cortas quedaban 8–13 dB arriba)
+STFT_SECONDS = 0.02            # cuadro de la STFT con la que se bajan las respiraciones (1024 muestras a 48 kHz)
+BREATH_SPECTRUM_SMOOTHING_HZ = 200   # la ganancia por frecuencia se suaviza: sin «ruido musical»
+BREATH_TIME_SMOOTHING_FRAMES = 3     # y en el tiempo (3 cuadros de 5 ms de salto)
+BREATH_ROOM_HEADROOM_DB = 3.0        # margen sobre el promedio del fondo, para no cavar un agujero en el ruido
+MIN_ROOM_FRAMES = 10           # cuadros de pausa sin respiración para conocer el ruido de la habitación
+
+# Fondo de las pausas y A/B de la voz (S1). Guido escuchó el A/B/C/D el 26/11/2026 y eligió la D («usa la D»): el
+# fondo de las pausas 8 dB más bajo y arnndn al 50 %. Es lo de siempre en cutting/cut.py.
+DEFAULT_BACKGROUND_DB = 8.0
+DEFAULT_DENOISER = "arnndn_50"
+NO_DENOISER = "ninguno"            # --quitar-ruido ninguno: sin reductor
+AB_TRIAL_BACKGROUND_DB = 8.0   # cuánto baja el fondo en las variantes «pausas» del A/B (cutting/voice_ab.py)
+AB_DEFAULT_SECONDS = 15.0
+# El filtro de graves que se descartó (S1: Guido escuchó el A/B el 26/11/2026, «igual o peor»). Queda solo como
+# referencia de un cambio de timbre que se oye, en voice_ab.py (variante graves_100).
+VOICE_HIGHPASS_FILTER = "highpass=f=100:poles=2"
+
+# Reductores de ruido de FFmpeg (S1, cutting/denoisers.py)
+AFFTDN_NOISE_REDUCTION_DB = 20      # con EXEN6302, 30 o 40 no bajan más que 20 (ni bajando el piso residual)
+MIN_NOISE_SAMPLE_SECONDS = 0.4      # pausa mínima para que afftdn aprenda el ruido
+ANLMDN_STRENGTH = 0.001
+AFWTDN_SIGMA = 0.01
+# Los reductores entregan el audio corrido (medido con EXEN6302: afftdn 25 ms, arnndn 10 ms, anlmdn 8 ms): se mide
+# contra el original y se corrige, si no los fundidos de las pausas caerían corridos y el audio se adelantaría al video
+MAX_DENOISER_DELAY_SECONDS = 0.05
+DELAY_PROBE_SECONDS = 1.0
+MIN_DELAY_PROBE_SECONDS = 0.05      # con menos audio que esto no se mide el desfase (se toma 0)
+# RNNoise (arnndn): el modelo no tiene licencia declarada, así que no va al repo. Vive en el home, lo instala
+# cutting/install_models.py (una vez por compu) y se comprueba su sha256 antes de usarlo. Fuente fija: el commit
+# 0fda24c de github.com/richardpl/arnndn-models (std.rnnn, blob 2c940d1, 302 903 bytes).
+ARNNDN_MODEL_VARIABLE = "SLATE_ARNNDN_MODEL"
+ARNNDN_MODEL_FOLDER = "~/.slate/models/arnndn"
+ARNNDN_MODEL_FILENAME = "std.rnnn"
+ARNNDN_MODEL_SHA256 = "6b8943dc4a9b6b24425873992a44f29c0577503276456af46a8854774faeb294"
+ARNNDN_MODEL_URL = ("https://raw.githubusercontent.com/richardpl/arnndn-models/"
+                    "0fda24c46d78f0207d820bb970fbe85c1971b39c/std.rnnn")
+ARNNDN_MODEL_BYTES = 302903
+MODEL_DOWNLOAD_TIMEOUT_SECONDS = 60
+
+# Unir piezas ya renderizadas (cutting/join_pieces.py): un gancho y el cuerpo de un video con varios ganchos grabados
+# (CLAUDE.md, «Videos con varios ganchos»). El cuerpo se renderiza una vez y se une a cada gancho.
+JOIN_TOOL_NAME = "Unir piezas"
+JOIN_TOOL_VERSION = "1.0.0"
+JOIN_VIDEO_CRF = 18                # se vuelve a comprimir una sola vez: casi sin pérdida (el motor usa 20)
+JOIN_AUDIO_SAMPLE_RATE = 48000
+JOIN_FRAME_TOLERANCE = 2           # cuadros de diferencia aceptados entre el layout de una pieza y su video
+JOIN_ID_PREFIX = "p"               # ids del layout sin número (raros): «p2-<id>» en la pieza 2
+JOIN_BACKUP_SUFFIX = ".anterior"   # con --force, el reel de antes se aparta así hasta que el nuevo quedó entero
+
+# Códigos de salida
+EXIT_OK = 0
+EXIT_FAILED = 1
+EXIT_USAGE = 2
+EXIT_CANCELLED = 130
+EXIT_TERMINATED = 143

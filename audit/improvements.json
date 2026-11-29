@@ -1,0 +1,1812 @@
+{
+  "schema_version": 1,
+  "description": "Registro de mejoras del flujo de edición de slate. Fuente única: audit/IMPROVEMENTS.md se genera desde acá con «python audit/improvements.py». Cada mejora hecha lleva fecha, commit (null si todavía no se commiteó) y cómo se comprobó; cada pendiente, la evidencia que la muestra.",
+  "items": [
+    {
+      "id": "B1",
+      "title": "Nace slate: motor del estilo kinético, verificador de reels, hook antes de subir a DOOM y reglas de edición",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "Primera sesión de slate",
+      "date": "2026-11-25",
+      "commit": "ba018ef",
+      "evidence": "Motor kinético copiando la referencia de zache.fs; verificador de formato, volumen, cortes y final; hook que bloquea subidas con errores.",
+      "verified_by": "Suites del motor 16/16 y del verificador 13/13."
+    },
+    {
+      "id": "B2",
+      "title": "Assets reutilizables (robotito en pixel art, manitos, objetos, perfil real de Instagram) con catálogo y exportador",
+      "area": "styles",
+      "impact": "medium",
+      "status": "done",
+      "source": "Feedback de Guido en EXEN6302",
+      "date": "2026-11-26",
+      "commit": "905f663",
+      "evidence": "Cada asset nuevo se guarda como PNG en assets/ y como código en el motor.",
+      "verified_by": "assets/tests/test_export_assets.py 2/2."
+    },
+    {
+      "id": "B3",
+      "title": "Estilos guardados por carpeta y una ficha por persona",
+      "area": "styles",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido: los videos pueden ser para cualquier persona",
+      "date": "2026-11-26",
+      "commit": "450d3fe",
+      "evidence": "Cada estilo con su ficha (hoy styles/<estilo>/STYLE.md) y cada persona con la suya (hoy profiles/<nombre>.md).",
+      "verified_by": "Revisión de CLAUDE.md y de las fichas."
+    },
+    {
+      "id": "H1",
+      "title": "El hook encuentra el video en todas las formas de escribir la subida y falla cerrado",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Auditoría, hallazgo 1",
+      "date": "2026-11-26",
+      "commit": "894cb91",
+      "evidence": "Antes, 17 de 22 formas de escribir la subida pasaban sin verificar (ruta «3 Editados/…», --opcion=valor, ${HOME}, $env:USERPROFILE, variables, python -m doom, Set-Location -Path, Push-Location).",
+      "verified_by": "audit/repro/hook_cases.py: 0 de 22 formas se escapan; 0 de 18 mutaciones sobre los arreglos sobreviven."
+    },
+    {
+      "id": "H2",
+      "title": "Sin <reel>.cortes.json la verificación da error, y se valida la forma de la lista",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Auditoría, hallazgo 2",
+      "date": "2026-11-26",
+      "commit": "894cb91",
+      "evidence": "La v2 real, con «profesión» cortada, pasaba el hook porque reel.py no deja la lista de cortes.",
+      "verified_by": "audit/repro/calibration.py: la v2 real se bloquea; la v3 y la v5 pasan."
+    },
+    {
+      "id": "H3",
+      "title": "El hook verifica solo reels (carruseles, historias y videos horizontales pasan)",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Auditoría, hallazgo 3",
+      "date": "2026-11-26",
+      "commit": "894cb91",
+      "evidence": "Bloqueaba carruseles 1080×1350, videos 1920×1080 y el revision.mp4 sin audio de placas.py.",
+      "verified_by": "audit/repro/hook_cases.py, casos 24 a 26: 0 bloqueos falsos."
+    },
+    {
+      "id": "H4",
+      "title": "escala.py hacer --video se verifica; sin --video se bloquea con el camino verificable",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Auditoría, hallazgo 4",
+      "date": "2026-11-26",
+      "commit": "894cb91",
+      "evidence": "escala.py y estudio.py suben a DOOM por dentro. Lo que sube el ayudante de escala por su cuenta y el Estudio sigue sin pasar por el hook (CLAUDE.md lo dice).",
+      "verified_by": "audit/repro/hook_cases.py, caso 12."
+    },
+    {
+      "id": "H5",
+      "title": "Mover o clonar la carpeta ya no traba los comandos (lanzador portable del hook)",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Auditoría, hallazgo 5",
+      "date": "2026-11-26",
+      "commit": "894cb91",
+      "evidence": "settings.json tenía rutas absolutas: con la carpeta movida, Python salía con 2 y Claude Code bloqueaba todos los comandos.",
+      "verified_by": "audit/repro/hook_cases.py, sección 4: con la carpeta movida avisa y no traba."
+    },
+    {
+      "id": "H6",
+      "title": "Las reglas propias de CLAUDE.md pasan debajo de «Mi estilo» para sobrevivir a la actualización del kit",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Auditoría, hallazgo 6",
+      "date": "2026-11-26",
+      "commit": "450d3fe",
+      "evidence": "La actualización del kit reescribe todo lo que está antes de «## Mi estilo».",
+      "verified_by": "audit/repro/claude_md.py."
+    },
+    {
+      "id": "H7",
+      "title": "Una excepción inesperada del hook bloquea la subida en vez de dejarla pasar",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Auditoría, hallazgo 7",
+      "date": "2026-11-26",
+      "commit": "894cb91",
+      "evidence": "Un TypeError (segmentos escritos como objetos) terminaba con código 1 y la subida pasaba.",
+      "verified_by": "audit/repro/hook_cases.py, sección 3: código 2."
+    },
+    {
+      "id": "H8",
+      "title": "Suites y render no se caen con la salida por un pipe (UTF-8 en Windows)",
+      "area": "tests",
+      "impact": "medium",
+      "status": "done",
+      "source": "Auditoría, hallazgo 8",
+      "date": "2026-11-26",
+      "commit": "59aa08a",
+      "evidence": "En Windows la salida por un pipe es cp1252: el ✔ rompía las suites y el render salía con 1 después de escribir el reel.",
+      "verified_by": "Prueba que renderiza un crudo sintético por un pipe; suite del motor 37/37."
+    },
+    {
+      "id": "T1",
+      "title": "Transcripción precisa: el fin de cada palabra es donde la voz se apaga",
+      "area": "transcription",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "415d818",
+      "evidence": "transcribir.py del kit pone como fin el inicio de la palabra siguiente o, antes de una pausa, 0,30 s fijos: 18 de las 96 palabras de EXEN6302. «profesión.» figuraba de 35,08 a 35,38 s y la voz sigue hasta 35,59 s.",
+      "verified_by": "transcription/tests/test_transcription.py con el crudo real: «profesión» termina entre 35,50 y 35,70 s (da 35,59). Medición independiente (audit/benchmarks/transcription_vs_kit.py): cortando 50 ms después del fin que dice cada transcripción, el verificador marca la palabra cortada en 11 de 18 pausas con la del kit y en 0 de 9 con la precisa (la del kit ve más pausas porque acorta las palabras).",
+      "files": [
+        "transcription/word_timing.py",
+        "transcription/transcriber.py",
+        "audit/benchmarks/transcription_vs_kit.py"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "Se usan la duración y la confianza que da el modelo (el kit las descartaba)",
+      "area": "transcription",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "415d818",
+      "evidence": "sherpa-onnx 1.13.8 devuelve result.durations y result.ys_log_probs; el kit solo usaba timestamps.",
+      "verified_by": "Pruebas de word_timing.py: el fin sale del último pedazo con letras y la puntuación no baja la confianza.",
+      "files": [
+        "transcription/speech_model.py",
+        "transcription/word_timing.py"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "El audio se parte para el modelo solo en silencios de verdad, nunca adentro de una palabra",
+      "area": "transcription",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "415d818",
+      "evidence": "El kit cortaba un tramo en 35,54 s, adentro de «profesión» (decodificando de corrido, «ón» empieza en 35,60 s): causa de fondo del corte de la v2 en 35,49 s.",
+      "verified_by": "Prueba con el crudo real: ningún borde de tramo cae adentro de una palabra.",
+      "files": [
+        "transcription/audio_chunks.py"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Cada palabra trae su confianza y las dudosas se listan para el borrador",
+      "area": "transcription",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "415d818",
+      "evidence": "Las palabras dudosas (menos de 0,85) coinciden con los errores reales: «enseñar usar» (falta la «a»), «pueda» por «puedas», «ver»/«dar» según el tramo.",
+      "verified_by": "Prueba con el crudo real: «enseñar» y «usar» salen dudosas.",
+      "files": [
+        "transcription/transcribe.py"
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "Glosario en el repo y uno por persona, con un comando para sumar reglas",
+      "area": "transcription",
+      "impact": "medium",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "415d818",
+      "evidence": "El glosario del kit vive en ~/editar-con-ia/herramientas y instalar.py copia esa carpeta entera encima en cada actualización: lo que sumaba la persona se perdía.",
+      "verified_by": "Pruebas del glosario: gana la regla de la persona, las líneas mal escritas se avisan sin cortar y la regla sumada se vuelve a leer.",
+      "files": [
+        "transcription/glossary.py",
+        "transcription/glossary.txt",
+        "transcription/add_glossary_rule.py"
+      ]
+    },
+    {
+      "id": "T7",
+      "title": "Una inhalación no cuenta como principio de palabra",
+      "area": "transcription",
+      "impact": "medium",
+      "status": "done",
+      "source": "Prueba del transcriptor con el verificador (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "415d818",
+      "evidence": "Entre 14,14 y 14,38 s de EXEN6302 hay una inhalación (agudos +12 a +17 dB, voz +0 a +5). Con el umbral de corte (+12) era el principio de «Vamos» y el verificador marcaba como malo el corte bueno de la v3 en 14,20 s. Las «s» de verdad dan +30 a +38 dB: para ubicar palabras se usa +22.",
+      "verified_by": "Prueba con el crudo real: con los tiempos nuevos el verificador aprueba los 8 cortes de la v3 y sigue marcando el de la v2.",
+      "files": [
+        "transcription/settings.py",
+        "verification/voice_analysis.py"
+      ]
+    },
+    {
+      "id": "E5",
+      "title": "La suite de Assets no se cae con la salida por un pipe",
+      "area": "tests",
+      "impact": "low",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "415d818",
+      "evidence": "UnicodeEncodeError en el ✔ con la salida por un pipe, igual que el hallazgo 8.",
+      "verified_by": "python assets/tests/test_export_assets.py > archivo: 2/2, código 0."
+    },
+    {
+      "id": "R1",
+      "title": "Nombres de archivos y carpetas del repo en inglés y en minúsculas",
+      "area": "repo",
+      "impact": "low",
+      "status": "done",
+      "source": "Pedido de Guido (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "415d818",
+      "evidence": "Verificacion → verification, Estilos → styles (kinetic, ekia), Personas → profiles, Assets → assets, auditoria → audit, más cada archivo (equivalencias abajo). Quedan igual las carpetas del kit (1 Referencias, 2 Crudos, 3 Editados), porque las crea y las nombra el kit, y CLAUDE.md, que es el nombre que busca Claude Code. Las reproducciones de la auditoría siguen usando los nombres del commit auditado (ba018ef) o, con AUDITORIA_COMMIT=despues, los de 59aa08a. Al commitear: git en esta compu no distingue mayúsculas (core.ignorecase=true), así que Assets → assets necesita «git rm -r --cached Assets» antes de agregar assets/; si no, el repo sigue diciendo Assets/ y en Mac o Linux el código no encuentra la carpeta.",
+      "verified_by": "Las cuatro suites pasan (verificador, motor, transcripción y assets); el hook con la ruta nueva bloquea una subida rota con código 2; audit/repro/hook_cases.py da 20 subidas sin verificar en ba018ef (lo del informe) y 0 con despues."
+    },
+    {
+      "id": "N2",
+      "title": "Nombres de los PNG de assets/ en inglés",
+      "area": "styles",
+      "impact": "low",
+      "status": "done",
+      "source": "Pedido de Guido (26/11/2026)",
+      "evidence": "robotito/ → robot/ (pixel, pixel/1x, pixel/other_versions, drawn), manitos/ → hands/, juego/ → game/, objetos/ → objects/, y cada archivo (robot_suit_wave.png, follow_button.png…); perfil.json → profile.json y foto_perfil.png → profile_photo.png. Las claves del motor siguen en castellano: el exportador las traduce con tablas, y una clave nueva sin nombre en inglés corta la exportación con un mensaje claro.",
+      "date": "2026-11-26",
+      "commit": "415d818",
+      "verified_by": "Los 45 PNG que exporta el código con los nombres nuevos son idénticos byte a byte a los anteriores (se renombraron, no se regeneraron). assets/tests 5/5: nombres sin palabras en castellano, en minúsculas, y el perfil encuentra su foto.",
+      "files": [
+        "assets/export_assets.py",
+        "assets/README.md",
+        "assets/guido/instagram/profile.json"
+      ]
+    },
+    {
+      "id": "R2",
+      "title": "Registro de mejoras en JSON con el Markdown generado y validado",
+      "area": "repo",
+      "impact": "low",
+      "status": "done",
+      "source": "Pedido de Guido (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "415d818",
+      "evidence": "El registro vivía solo en Markdown y se podía desincronizar.",
+      "verified_by": "audit/tests/test_improvements.py: valida el JSON y que IMPROVEMENTS.md esté al día.",
+      "files": [
+        "audit/improvements.json",
+        "audit/improvements.py"
+      ]
+    },
+    {
+      "id": "T6",
+      "title": "reel.py y doom.py subir vuelven a transcribir con el transcriptor del kit",
+      "area": "transcription",
+      "impact": "medium",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "evidence": "Si no se les pasa la transcripción (o es más larga que el video), transcriben con transcribir.py del kit: los subtítulos pueden no coincidir con el borrador aprobado. Hoy se evita transcribiendo el corte con transcription/transcribe.py y pasándolo en «words» y en --transcripcion. cutting/cut.py escribe <crudo>_cut.words.json con los tiempos de la transcripción del crudo recalculados al corte (cut_words.remap_words), con la misma forma y «conf».",
+      "depends_on": [
+        "C1"
+      ],
+      "date": "2026-11-26",
+      "commit": "51e4e51",
+      "verified_by": "En EXEN6302 el corte trae las 96 palabras del crudo y la última termina en 36,20 s de un corte de 36,53 s; en IMG_4554, 204 palabras. Una prueba con un tramo repetido (un cold open) repite sus palabras con los tiempos de cada aparición, y la del corte sintético coincide con el texto pedido.",
+      "files": [
+        "cutting/cut_words.py"
+      ]
+    },
+    {
+      "id": "C1",
+      "title": "Herramienta para cortar el crudo: cortes en silencio, fundidos, lista de cortes y transcripción del corte",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "evidence": "Hoy Claude arma ffmpeg y cortes.json a mano cada vez, y el verificador encuentra los errores después. Ahora cutting/cut.py recibe los tramos por texto (primera y última palabra, buscadas en la transcripción precisa del crudo; si un texto aparece varias veces lista cada una con su tiempo y se elige con «texto [2]») o por tiempos, ubica cada borde en silencio (inicio ~0,1 s antes de que se escuche la palabra y sin restos de lo anterior; fin 0,30 s después o antes de la respiración o la palabra que sigue), en un cuadro del video, con fundidos de 12 ms, y pasa los tramos por el mismo chequeo de cortes del verificador antes de cortar. --plan muestra el borrador sin escribir nada.",
+      "depends_on": [
+        "T1"
+      ],
+      "date": "2026-11-26",
+      "commit": "51e4e51",
+      "verified_by": "cutting/tests/test_cutting.py: un crudo sintético (tonos en la banda de la voz como palabras) cortado de punta a punta con el chequeo de cortes del verificador en ok y el final sin palabra cortada; tramos ambiguos, inexistentes y pegados; una muletilla antes de la palabra; una respiración y un chasquido después; y los crudos reales. Los 8 tramos de la v7 de EXEN6302 pedidos por texto: verify_reel.py sobre el corte da cortes ✔ y final ✔, 1096 cuadros a 30 fps y 36,533 s de audio (video y audio iguales), pausas entre tramos de 0,22 a 0,40 s (la v7, hecha a mano: de 0,09 a 0,63 s), 29 s de punta a punta. IMG_4554 (2:35, con retomas al final) en 3 tramos con «En el próximo video [2]»: 95,6 s, cortes ✔ y final ✔. Sin escuchar: el ritmo de las pausas. Revisión de Codex del PR #5, cada caso con su prueba: una salida no puede pisar el crudo ni su transcripción (ni con --force); el corte se arma en temporales y se publica recién controlado, sacando primero la lista vieja; los tramos por texto encuentran las palabras que el glosario juntó («la IA»); solo se juntan tramos por texto que se pisan en el margen (los pedidos por tiempo se respetan); y cada borde cae en silencio, nunca adentro de una respiración ni de la cola de una «s».",
+      "files": [
+        "cutting/cut.py",
+        "cutting/cut_points.py",
+        "cutting/segment_requests.py",
+        "cutting/cut_render.py",
+        "cutting/cut_manifest.py",
+        "cutting/media_probe.py",
+        "cutting/cut_settings.py",
+        "cutting/tests/test_cutting.py"
+      ]
+    },
+    {
+      "id": "C2",
+      "title": "Detectar muletillas que el modelo no escribe",
+      "area": "cutting",
+      "impact": "medium",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "evidence": "Parakeet suele omitir los «eh»: los huecos entre palabras donde igual suena voz son candidatos. cutting/fillers.py busca voz (la máscara de habla, sin respiraciones ni chasquidos) de al menos 0,12 s entre el fin de una palabra y el inicio de la siguiente. cut.py --plan las lista adentro de cada tramo y find_fillers.py en todo el crudo.",
+      "date": "2026-11-26",
+      "commit": "51e4e51",
+      "verified_by": "Prueba con voz sin transcribir entre dos palabras (sintética y en el comando). Con la voz sostenida (S3): EXEN6302 sigue con una en 15,22–15,35 s entre «ver» y «herramientas,»; IMG_4554 pasa de 24 lugares a 10, todos en la zona de las retomas murmuradas (90 a 127 s): los 3 que caían adentro del corte eran respiraciones. Sin escuchar si son muletillas de verdad.",
+      "files": [
+        "cutting/fillers.py",
+        "cutting/find_fillers.py"
+      ]
+    },
+    {
+      "id": "S1",
+      "title": "Cadena de voz antes de normalizar el volumen",
+      "area": "sound",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "evidence": "1) Filtro de graves a 100 Hz: medido después de loudnorm, la voz se despegaba del ruido de las pausas de 6,8 a 12,1 dB en EXEN6302 y de 26,0 a 29,3 dB en IMG_4554, pero Guido escuchó el A/B el 26/11/2026 y dijo «igual o peor»: descartado (respaldo en la rama backup/cutting-with-voice-chain). Medido por octava, ese filtro le baja a la voz la de 63–125 Hz (-4,7 dB en EXEN6302, -2,7 en IMG_4554): eso es lo que se oye. 2) Lo nuevo (pedido de Guido: «silenciar el fondo, que quede la voz limpia»): bajar el fondo de las pausas con la misma pasada que las respiraciones (cutting/quiet_pauses.py, --bajar-fondo) y los reductores de FFmpeg del kit (cutting/denoisers.py, --quitar-ruido), alineados con el original porque entregan el audio corrido (afftdn 25 ms, arnndn 10 ms, anlmdn 8 ms). cutting/voice_ab.py los mide a -14 LUFS (ponderado A): ruido en las pausas, voz, el salto del fondo pegado a la voz y el timbre de la voz por octava. Bajar las pausas 8 dB deja un salto de 4 a 6 dB y no toca el timbre. Con 0–41 s de EXEN6302 (ruido de retumbo) y 18–63 s de IMG_4554 (habitación silenciosa), contra tal cual: afftdn aprendiendo el ruido de la pausa más larga baja 3,5 dB más que las pausas solas en EXEN6302 con el timbre a 0,8 dB, pero en IMG_4554 le baja 3,6 dB a la octava 63–125 Hz; anlmdn no cambia el timbre en ninguno (0,0) y baja 4,4 dB más en IMG_4554, casi nada en EXEN6302; afwtdn apaga los agudos (-2,0 dB en 2–8 kHz); arnndn (RNNoise, modelo std.rnnn) es el que más baja (-11 a -21 dB también debajo de la voz) pero le saca a la voz la octava 63–125 Hz como el filtro rechazado: -5,6 dB al 100 %, -3,9 al 70 % y -2,7 al 50 % en EXEN6302 (-2,2, -1,8 y -1,4 en IMG_4554). Con un reductor fuerte, el resto de una respiración que queda en el margen de una palabra se nota más (IMG_4554 con anlmdn: +15,9 dB sobre el fondo limpio). 3) Guido escuchó el A/B/C/D (EXEN6302 12–27 s e IMG_4554 28–52 s: tal cual, pausas -8 dB, pausas con afftdn o anlmdn, pausas con arnndn al 50 %) y eligió la D: «usa la D». Desde el 26/11/2026 es lo de siempre en cutting/cut.py (--bajar-fondo 0 y --quitar-ruido ninguno lo apagan). El modelo de arnndn se instala una vez por compu con cutting/install_models.py (baja de github.com/richardpl/arnndn-models en el commit 0fda24c, o copia con --desde, y comprueba el sha256 6b8943dc…); si no está, el corte sale igual sin ese reductor, con un aviso que dice cómo instalarlo, y la lista de cortes lo anota.",
+      "verified_by": "cutting/tests/test_pause_sound.py: el fondo de las pausas baja 9 a 11 dB con --bajar-fondo 10 sin tocar las palabras; el A/B baja las respiraciones y las pausas sin cambiar el timbre (≤ 0,2 dB); afftdn y anlmdn corren en ffmpeg y salen alineados con el original; un desfase de 384 muestras se mide y se corrige; arnndn sin su modelo o con otro sha256 no corre. Los números de arriba salen de voice_ab.py sobre los crudos reales. Sin escuchar. Con la D: cutting/tests/test_pause_sound.py prueba que es lo que hace el corte por defecto (en una pausa sintética el corte queda 8 dB o más abajo que tal cual y la lista anota bajar_fondo_db 8 y arnndn_50), que sin el modelo el corte sale igual con el aviso, y que el instalador rechaza un archivo con otro sha256 sin dejar nada. Los cortes de la v7 de EXEN6302 y de IMG_4554 rehechos con la D pasan verify_reel.py. Revisión de Codex del PR #6, cada caso con su prueba: el A/B arma primero la referencia aunque se pida en otro lugar; el desfase de un reductor se mide también con audios de 0,1 a 1,1 s; y la muestra del ruido (y el fondo que se mide) deja afuera las respiraciones aunque no se bajen.",
+      "files": [
+        "cutting/denoisers.py",
+        "cutting/voice_ab.py",
+        "cutting/voice_measure.py",
+        "cutting/cleanup.py",
+        "cutting/tests/test_pause_sound.py",
+        "cutting/install_models.py"
+      ],
+      "date": "2026-11-26",
+      "commit": "f7393ee"
+    },
+    {
+      "id": "S2",
+      "title": "El verificador avisa si el ruido de la habitación está muy cerca de la voz",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Auditoría, hallazgo 11",
+      "evidence": "Con un soplido 15 dB debajo de la voz el corte de «profesión» ya no se detecta (auditoría, hallazgo 11). Medido como la mediana del volumen con voz menos el piso de la habitación: EXEN6302 da 12 dB (el ruido se oye en las pausas) e IMG_4554, 26 dB. Ahora, cuando la voz del crudo queda a menos de 20 dB, el verificador da un aviso «Ruido» (no bloquea la subida) que dice que el chequeo de cortes tiene menos margen y que conviene escuchar los cortes y limpiar la voz.",
+      "date": "2026-11-26",
+      "commit": "9445504",
+      "verified_by": "verification/tests 29/29 (prueba nueva: habitación silenciosa > 25 dB da OK, con zumbido entre 5 y 15 dB da aviso; verify_reel suma el resultado «Ruido» del crudo de la lista de cortes). Con los crudos reales: EXEN6302 aviso (12 dB), IMG_4554 OK (26 dB). La mutación MIN_ROOM_MARGIN_DB 20 → 5 la detecta la suite.",
+      "files": [
+        "verification/checks.py",
+        "verification/voice_analysis.py",
+        "verification/thresholds.py",
+        "verification/tests/test_verification.py"
+      ]
+    },
+    {
+      "id": "Q1",
+      "title": "El verificador toma una inhalación como voz en los cortes",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Prueba del transcriptor con el verificador (26/11/2026)",
+      "evidence": "_voice_is_on contaba como voz +12 dB de agudos: una inhalación da +12 a +17 en EXEN6302 (14,14–14,42 s) y hasta +30 en IMG_4554, donde la habitación está 22 dB más silenciosa. El nivel no las separa de una «s»; el silencio sí. Medido en las dos grabaciones (agudos sin voz y su distancia a la voz sostenida): la «s» final arranca hasta 0,07 s después de la vocal («técnicos.») y las respiraciones después de hablar desde 0,17 s; antes de hablar, la «s» o la consonante inicial llega a la voz con hasta 0,04 s de silencio y las respiraciones dejan desde 0,06 s. En el borde de un tramo (fuera de la palabra), unos agudos separados de la voz por más de 0,12 s (después) o 0,05 s (antes) son una respiración y no cuentan; una respiración pegada a la voz se sigue contando (no se distingue de una «s» larga). De paso apareció un agujero: la «s» de un corte pedía volumen total sobre la habitación, y en EXEN6302 cortar la «s» final de «técnicos.» (+24 dB en su banda, 3 dB sobre el volumen total) pasaba sin aviso. Ahora en un corte la «s» solo tiene que superar el ruido de su banda y no haberse apagado respecto de la palabra, y se mide en los 20 ms pegados al corte (una «s» que se apagó antes no se corta: cortar 50 ms después del fin de «técnicos.» daba +12 dB de promedio en 40 ms y se marcaba). El final del video, con música y efectos, sigue igual.",
+      "date": "2026-11-26",
+      "commit": "9445504",
+      "verified_by": "verification/tests 39/39 (pruebas nuevas cerca de los límites: respiración 0,18 s después de la palabra pasa y «s» 0,08 s después se marca; respiración con 0,10 s de silencio antes de la voz pasa y «s» inicial a 0,03 s se marca; «s» final en una habitación con zumbido se marca; un corte 30 ms después de una «s» que ya se apagó pasa). audit/benchmarks/verifier_margins.py con EXEN6302 e IMG_4554 (cortes simulados en cada pausa de la transcripción precisa): EXEN6302 salidas malas marcadas 5/7 → 6/7 y los 14 cortes buenos sin marcar; IMG_4554 entradas buenas 20/22 → 18/22 (las dos marcas nuevas son inhalaciones pegadas a la voz que la transcripción pone como principio de la palabra, «Podés» 24,04 s y «En» 148,48 s: X3) y el resto igual. Los cortes reales de EXEN6302 (con la transcripción del kit y con la precisa): v3, v5 y v7 sin problemas, v2 marcada en «profesión». transcription/tests 28/28 con el crudo real.",
+      "files": [
+        "verification/checks.py",
+        "verification/voice_analysis.py",
+        "verification/thresholds.py",
+        "verification/tests/test_verification.py",
+        "audit/benchmarks/verifier_margins.py"
+      ]
+    },
+    {
+      "id": "Q2",
+      "title": "El aire mínimo de 0,30 s después de una palabra compensaba el fin inventado",
+      "area": "verification",
+      "impact": "low",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "evidence": "MIN_TAIL_AFTER_WORD_SECONDS = 0,30 y la regla «dejar 0,4 s después de -sión» de la skill editar-reels existían porque el fin de palabra del kit era falso. Con la transcripción precisa, en EXEN6302 e IMG_4554 (29 palabras antes de una pausa de 0,4 s o más), cortando 0,04 s después del fin que marca el verificador no marca 28 de 29 (la que queda, «sistema...», tiene después una palabra que no se transcribió); cortando justo en el fin, marca 10. La regla de la skill pasa a «con la transcripción precisa alcanza con 0,10 s y correr el verificador» (los 0,4 s quedan para los proyectos con la del kit). MIN_TAIL_AFTER_WORD_SECONDS sigue en 0,30: no compensa nada (es hasta dónde el verificador mira si la voz sigue sonando) y entre 0,04 y 0,30 s todavía encuentra palabras sin transcribir y respiraciones pegadas.",
+      "date": "2026-11-26",
+      "commit": "c38a8f4",
+      "verified_by": "audit/benchmarks/verifier_margins.py (sección «aire después del fin de la palabra»): EXEN6302 0/7 marcadas desde 0,04 s; IMG_4554 1/22 («sistema...») desde 0,04 s.",
+      "files": [
+        "verification/thresholds.py",
+        "skill-rules/editar-reels.md",
+        "audit/benchmarks/verifier_margins.py"
+      ]
+    },
+    {
+      "id": "V1",
+      "title": "Hoja de cuadros con un cuadro por cambio de texto y las zonas de Instagram marcadas",
+      "area": "visual_review",
+      "impact": "medium",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "evidence": "Eran 24 cuadros de 180×320 tomados cada 1,55 s: entre dos cuadros cambiaban varios textos y no se llegaba a ver un hueco o dos líneas encimadas. Ahora verification/contact_sheet.py toma el cuadro del medio de cada estado de la pantalla: con <reel>.layout.json, cada vez que aparece o desaparece un texto o un gráfico; sin layout, cada vez que empieza una palabra de <reel>.words.json; sin ninguno, cuadros parejos. Pinta en rojo las zonas que tapa Instagram, en verde el área segura, en amarillo las cajas de los textos del layout y el segundo de cada cuadro. Páginas de 6 × 4 (<reel>_frames.jpg, _frames_2.jpg…), hasta 96 cuadros. En la v7 la hoja deja ver que el gancho «POTENCIAR» queda sobre la barra de arriba de Instagram.",
+      "date": "2026-11-26",
+      "commit": "c38a8f4",
+      "verified_by": "verification/tests 38/38: prueba con un reel sintético de 50 cuadros y tres textos (la hoja muestra los cuadros 9, 27 y 42; con la transcripción, 2, 12, 27 y 42; la zona de arriba sale en rojo y el medio sin teñir). Con una copia de la v7 real: 96 cuadros en 4 páginas, mirada a ojo. La mutación que deja un solo cuadro la detecta la suite.",
+      "files": [
+        "verification/contact_sheet.py",
+        "verification/checks.py",
+        "verification/thresholds.py",
+        "verification/tests/test_verification.py"
+      ]
+    },
+    {
+      "id": "V2",
+      "title": "Controlar las zonas de Instagram",
+      "area": "visual_review",
+      "impact": "medium",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "evidence": "En la v7, la barra de XP queda entre 90 y 210 px del borde de arriba y el «Seguir» con la manito al borde de la zona de abajo (zonas aproximadas, marcadas a ojo). Pedido de Guido: tener en cuenta lo que Instagram tapa en el iPhone en pantalla completa (comentarios, me gusta, comentar, guardar, la descripción del reel) y sumar aire a los costados, arriba y abajo. verification/instagram_zones.py tiene las zonas en 1080×1920, con sus fuentes en el docstring: arriba 270 px (14 %, Meta Ads Guide de Reels: https://www.facebook.com/business/ads-guide/update/image/instagram-reels y https://www.facebook.com/business/help/980593475366490), abajo 420 px (pantalla de Reels comunes según Ignite Social Media y Lilach Bullock; el 35 % de Meta es para anuncios), la columna de íconos 227 px a la derecha desde los 1040 px (Krumzi; otras fuentes dan 120–130 px y se usa la más grande) y 65 px de aire en los cuatro bordes (el 6 % de Meta). safe_area() = (65, 270)–(853, 1500). El motor kinético usa el mismo módulo para ubicar textos y gráficos. El verificador avisa (sin bloquear) cuando un texto o un gráfico del layout cae en una zona o queda pegado al borde durante al menos 0,3 s. Regla en skill-rules/editar-reels.md.",
+      "date": "2026-11-26",
+      "commit": "c38a8f4",
+      "verified_by": "verification/tests 38/38: área segura sin zonas, la derecha libre arriba de la columna de íconos, el aire de los bordes y el escalado a otros tamaños; un layout con la barra de XP de la v7 (90–210 px), un texto en la columna de íconos, otro en la descripción y otro pegado al borde da los cuatro avisos y uno adentro, ninguno. Mutaciones sin aire en los bordes y sin columna de íconos: las detecta la suite.",
+      "files": [
+        "verification/instagram_zones.py",
+        "verification/layout_checks.py",
+        "skill-rules/editar-reels.md"
+      ]
+    },
+    {
+      "id": "V3",
+      "title": "El motor guarda dónde dibuja cada texto y el verificador lo controla",
+      "area": "visual_review",
+      "impact": "medium",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "evidence": "El motor sabe la caja de cada texto en cada cuadro y no la guardaba. Contrato <reel>.layout.json («slate.reel_layout/1»: tamaño, fps, cuadros y, por elemento —text, graphic o face—, su caja de tinta por cuadro; claves opcionales behind_person y scene) que escribe el motor kinético y lee verification/layout_checks.py. Un problema cuenta si dura al menos 0,3 s (más que la transición más larga del motor, 0,24 s): texto que se sale del cuadro (error), dos textos que comparten al menos el 50 % de la caja más chica (error; dos líneas bien apiladas del motor con «j» arriba y una mayúscula con tilde abajo ya comparten hasta el 36 % sin tocarse, medido con Arial Bold, Arial Black y Times), zonas de Instagram y bordes (aviso), texto que tapa al menos el 25 % de la cara salvo que vaya detrás de la persona (aviso). Sin layout, una línea informativa dice qué no se controló; un layout roto es un error.",
+      "depends_on": [
+        "V2"
+      ],
+      "date": "2026-11-26",
+      "commit": "c38a8f4",
+      "verified_by": "verification/tests 38/38 con layouts sintéticos: texto 40 px fuera del borde (error) contra uno que entra volando en 0,16 s (ok); líneas encimadas al 67 % (error) contra apiladas al 33 % (ok); texto sobre el 40 % de la cara (aviso) contra el mismo detrás de la persona (ok) y sin cara (info); layout con un «kind» inválido (error que lo nombra). Mutaciones de cada chequeo y de los umbrales (50 % → 30 %, 0,3 s → 0): las detecta la suite. Con la v7 real (sin layout): sale la línea informativa.",
+      "files": [
+        "verification/layout_checks.py",
+        "verification/results.py",
+        "verification/checks.py",
+        "verification/thresholds.py",
+        "verification/terminal_report.py",
+        "verification/verify_reel.py"
+      ]
+    },
+    {
+      "id": "M1",
+      "title": "Plan del reel por texto y no por número de palabra; tiempos desde la lista de cortes",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Auditoría, hallazgo 14",
+      "evidence": "146 referencias por número de palabra: un «eh» nuevo corre 140. Los 7 cortes están copiados a mano como números.",
+      "date": "2026-11-26",
+      "commit": "dc75946",
+      "verified_by": "El reel v7 escrito en el formato nuevo (styles/kinetic/examples/account_intro_plan.py) contra el plan viejo por número, objeto por objeto (escenas, textos, encuadres, destellos y sonidos): las 146 referencias a palabras dan lo mismo; solo cambian 27 valores que salen de los cortes, como mucho 3,4 ms (el plan viejo los tenía copiados con 2 decimales, el nuevo los suma de la lista de cortes). Con los cortes redondeados a 2 decimales, 26 de 27 cuadros de prueba salen idénticos al plan viejo y el otro difiere en 1 nivel en 0,001 % (9,6 − 0,30 en vez de 9,30). Con los cortes exactos, la pantalla «analizando» se corre 3,4 ms (su texto que sube se mueve un píxel). styles/kinetic/tests: palabras por texto sin tildes ni puntuación, errores con lo más parecido y dónde se repite, un «eh» nuevo no mueve las palabras elegidas (por número sí) y los cortes salen de la lista (.cuts.json o .cortes.json).",
+      "files": [
+        "styles/kinetic/transcript.py",
+        "styles/kinetic/examples/account_intro_plan.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
+    },
+    {
+      "id": "M2",
+      "title": "Cuadros sueltos rápidos para iterar el diseño",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Auditoría, hallazgo 12",
+      "evidence": "27 s para 5 cuadros; ≈4,5 s con lectura por -ss y cachés de seguimiento y pergaminos (medido).",
+      "date": "2026-11-26",
+      "commit": "90c61a7",
+      "verified_by": "Con el plan v7 real (copia en una carpeta temporal), «reel_plan.py cuadros 1.0 8.4 14.5 22.5 29.5»: 29,6 s antes → 4,2 s con la caché llena (16,5 s la primera vez, que calcula y guarda el seguimiento y los pergaminos). Los 27 cuadros de prueba (0,3 a 37,0 s, todas las escenas) contra los del motor anterior: diferencia media ≤ 0,23/255, máxima 3, 0 % de píxeles con más de 8; es el tramado de la viñeta de ffmpeg, que se sortea cuadro a cuadro desde el primero que lee (los cuadros de análisis, sin viñeta, salen idénticos). styles/kinetic/tests: un cuadro buscado directo es idéntico al leído en orden, la caché calcula una vez y recalcula si cambia el archivo, y los cuadros sueltos coinciden con los del render (máximo 1 nivel).",
+      "files": [
+        "styles/kinetic/disk_cache.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/video_io.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
+    },
+    {
+      "id": "M3",
+      "title": "Render completo más rápido",
+      "area": "kinetic_engine",
+      "impact": "low",
+      "status": "done",
+      "source": "Auditoría, hallazgo 13",
+      "evidence": "≈32–35 s menos de 185 s con los arreglos medidos uno por uno (auditoría, sobre el plan v5). Aplicados al motor con el plan v7, el dibujo de cada cuadro baja apenas de 164 a 161 ms (mejor de 3 rondas, 1 de cada 10 cuadros): en la v7 lo que más cuesta es la transformación afín del cuadro entero (10,6 de 26,5 s del perfil).",
+      "date": "2026-11-26",
+      "commit": "dc75946",
+      "verified_by": "El reel v7 completo con la compu cargada por otras sesiones: 209,6–254,6 s en un solo proceso y 95,7–110,3 s repartido en 6 procesos (render en paralelo); los cinco arreglos de la auditoría solos bajaban el dibujo de cada cuadro de 164 a 161 ms. Los 932 cuadros salen iguales en paralelo y en un solo proceso (la palabra achicada y la miniatura del perfil ya no dependen del orden); styles/kinetic: video y layout iguales con 1 y con 3 procesos.",
+      "files": [
+        "styles/kinetic/render.py",
+        "styles/kinetic/text_layers.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/ui_elements.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
+    },
+    {
+      "id": "M4",
+      "title": "Supuestos de esta grabación: cara fija, video no vertical estirado, máscara por saturación",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Auditoría, hallazgo 11",
+      "evidence": "FACE_SOURCE_POINT = (650, 650); con otra grabación la cara cae a 300–406 px del lugar pedido. Un círculo de una grabación horizontal llega 3,16 veces más alto que ancho.",
+      "date": "2026-11-26",
+      "commit": "dc75946",
+      "verified_by": "styles/kinetic/tests: con la cara de otra grabación en (430, 820), face_framing la deja a menos de 2 px del lugar pedido (antes caía a 300–406 px); un círculo de una grabación horizontal 1920×1080 llega redondo (antes, 3,16 veces más alto que ancho) porque el video se agranda y se recorta al centro; con una pared beige, el render avisa que el texto «detrás de la cabeza» puede no verse. Con el crudo vertical de EXEN6302 los cuadros del filtro nuevo son idénticos byte a byte a los de antes (40 cuadros a 1080×1920 y a 270×480). Medido en 5 cuadros de EXEN6302: la pared gris da como mucho 8 % de los costados como persona; la misma pared pintada de beige, 100 % (el aviso salta desde 25 %).",
+      "files": [
+        "styles/kinetic/framing.py",
+        "styles/kinetic/video_io.py",
+        "styles/kinetic/segmentation.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
+    },
+    {
+      "id": "M5",
+      "title": "El lector de cuadros congela el video sin avisar",
+      "area": "kinetic_engine",
+      "impact": "low",
+      "status": "done",
+      "source": "Auditoría, hallazgo 15",
+      "evidence": "Con un mp4 cortado a la mitad devuelve los últimos cuadros repetidos sin error.",
+      "date": "2026-11-26",
+      "commit": "90c61a7",
+      "verified_by": "styles/kinetic/tests/test_kinetic_style.py: con un video de 1 s (25 cuadros), los 2 cuadros de redondeo del final se completan repitiendo el último y el siguiente falla con VideoReadError; con el mp4 (índice al principio) cortado a la mitad, leer los 50 cuadros falla en vez de devolver los últimos 26 congelados. close() también falla si ffmpeg terminó con error después de llegar al final. Con los videos reales no cambia nada: EXEN6302_corte_v3.mp4 da sus 932 cuadros sin repetir, EXEN6302_corte.mp4 repite 1 y el crudo 0.",
+      "files": [
+        "styles/kinetic/video_io.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
+    },
+    {
+      "id": "M6",
+      "title": "Portabilidad: fuentes de Windows",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Auditoría, hallazgo 10",
+      "evidence": "Las fuentes salen de C:/Windows/Fonts (en Mac o Linux no anda). La otra mitad ya está: desde el 26/11/2026 el motor escribe las rutas de la lista de cortes con «/» (antes, reel_v7.cortes.json decía «..\\\\..\\\\2 Crudos\\\\EXEN6302.MP4»).",
+      "date": "2026-11-26",
+      "commit": "dc75946",
+      "verified_by": "styles/kinetic/tests: en esta compu (Windows) encuentra C:/Windows/Fonts/arialbd.ttf como siempre; con carpetas de prueba que imitan Mac («Arial Bold.ttf») y Linux (fuentes de Microsoft en subcarpetas) encuentra la misma fuente y PIL la abre; sin Arial Black falla diciendo cuál falta, qué archivos buscó, dónde y KINETIC_FONTS_DIR. Los 27 cuadros de prueba del plan v7 salen idénticos a los de antes. No se renderizó en una Mac ni en Linux de verdad: Segoe UI y los emojis a color de la bio se reemplazan por Arial y Apple Color Emoji, sin mirar.",
+      "files": [
+        "styles/kinetic/fonts.py",
+        "styles/kinetic/constants.py",
+        "styles/kinetic/typography.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
+    },
+    {
+      "id": "M7",
+      "title": "Reels a 25 cuadros por segundo desde un crudo de 30",
+      "area": "kinetic_engine",
+      "impact": "low",
+      "status": "pending",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "evidence": "Se descarta 1 de cada 6 cuadros. Medido el 26/11/2026 con el mismo motor sobre 3 s del crudo de EXEN6302 (30 cps), cuánto se mueve la cara de un cuadro al siguiente: a 25 cps los pasos son desparejos (el más grande es 1,87 veces la mediana; desvío/media 0,36) y a 30, parejos (1,43; 0,30): uno de cada cinco pasos salta el doble. En cuadros sueltos no se nota; en movimiento, es un tironeo leve en lo que se mueve del crudo (las animaciones del motor se calculan por cuadro y salen suaves a cualquier ritmo). No se probó con IMG_4554 (60 cps, HDR).",
+      "next_step": "Decisión de Guido: 25 cps es el criterio del kit para reels. Si quiere probar 30 con crudos de 30, hacer configurable el ritmo del reel en el plan (hoy FRAMES_PER_SECOND es fijo en todo el motor) y que compare las dos versiones en el celular."
+    },
+    {
+      "id": "M8",
+      "title": "Literales sin nombre y módulos con varias responsabilidades",
+      "area": "kinetic_engine",
+      "impact": "low",
+      "status": "done",
+      "source": "Auditoría, hallazgo 16",
+      "evidence": "384 números sin nombre dentro de funciones; contratos escritos dos veces («.cortes.json», claves del manifiesto, −14 LUFS, 1080×1920). En lo que se tocó el 26/11/2026 las constantes nuevas van con nombre (zona segura, caché, layout, fuentes, render en paralelo) y el layout tiene su contrato en un solo lugar (layout_record.py); siguen duplicados los sufijos de la lista de cortes (render.py y transcript.py en el motor, thresholds.py en el verificador), −14 LUFS y 1080×1920. Medido el 27/11/2026 sobre el árbol (con el AST, sin contar docstrings): 35 líneas con un literal de contrato repartidas entre el corte, el motor, la transcripción y el verificador. La búsqueda de la lista de cortes al lado de un video estaba tres veces (checks.py, render.py y transcript.py), y la reescritura de sus rutas al copiarla, dos: la del motor (render._copy_cuts_manifest) fallaba con un ValueError si el reel quedaba en otra unidad de Windows, y la del corte (cut_manifest.rebase_manifest) no.",
+      "date": "2026-11-27",
+      "commit": "1fec8c9",
+      "verified_by": "verification/reel_contracts.py junta el formato del reel (1080×1920), el volumen (−14 LUFS y el filtro loudnorm, armado desde ese valor), la lista de cortes (sufijos, claves y la reescritura de sus rutas), la forma del .words.json y el sufijo, el esquema, los tipos y los grosores del layout; no importa nada del repo. Lo usan el corte, la transcripción, el verificador y el motor (que lo suma con styles/kinetic/kinetic_paths.py en vez de cargar thresholds.py e instagram_zones.py por ruta). Las líneas con un literal de contrato bajan de 35 a 17 (medido antes de pasar también las claves de transcription/word_timing.py) y cada contrato queda en un solo archivo. Los valores, los mensajes y los archivos que se escriben son los mismos. Pruebas nuevas de comportamiento: la lista que escribe cut.py la lee el motor y la copia junto al reel, y el verificador la acepta; el layout del motor lo lee el verificador con sus tipos y grosores; el filtro de volumen del motor deja un tono en −14,0 LUFS, que el chequeo «Volumen» acepta; y una ruta en otra unidad de Windows queda entera. audit/repro/verifier_mutations.py apunta a los fragmentos nuevos (el tamaño del reel, el texto que tapa la cara y la lista con el nombre viejo, que pasó a reel_contracts.py): 39 de 39 mutaciones detectadas y ninguna que no aplique, igual que en main (lo marcó Codex en el PR 14). Siguen afuera, a propósito: la ruta del kit (thresholds.py, styles/kinetic/video_io.py y kit-check/kit_state.py), que no es un contrato entre módulos; las claves de cada elemento del layout, que el motor también usa como estructura interna (lo versiona el esquema); y los textos de ayuda que dicen «-14 LUFS» o «1080×1920».",
+      "files": [
+        "verification/reel_contracts.py",
+        "styles/kinetic/kinetic_paths.py",
+        "verification/thresholds.py",
+        "verification/checks.py",
+        "verification/layout_checks.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/transcript.py",
+        "styles/kinetic/constants.py",
+        "cutting/cut_manifest.py",
+        "transcription/word_timing.py"
+      ]
+    },
+    {
+      "id": "E1",
+      "title": "Pasar las reglas medibles de los estilos a chequeos o pruebas",
+      "area": "styles",
+      "impact": "medium",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "evidence": "El estilo kinético juntó 14 reglas en dos días. Las medibles pasaron a chequeos del layout (avisos): una escena gráfica no se repite en el mismo video ni se ve menos de 1 s («No repetir una escena gráfica»; el «level up» «dura más de un segundo y se entiende»; dos relojes en el segundo de una frase no se leen), palabras de una misma línea sin huecos mayores que su alto («Nunca separar palabras con huecos grandes»), el «level up» y todo lo demás fuera de las zonas de Instagram, textos sin encimarse ni tapar la cara (CLAUDE.md). Las de las manitos de cuatro dedos, los píxeles enteros del pixel art y el espacio normal ya tienen prueba en el motor. No se pueden medir solas: copiar la referencia «al máximo», no usar la cara de la persona en gráficos, que el robotito no señale a la cámara, el perfil real en el celular, los títulos negros con resaltador amarillo sobre fondo claro (se podría con los colores del cuadro, pero hace falta saber cuál es el título) y qué escena va con cada frase («esta cuenta», «más productivo», «menos tiempo»): quedan para la hoja de cuadros y la revisión en DOOM. Para las escenas, el motor tiene que nombrarlas con la clave «scene» del layout.",
+      "date": "2026-11-26",
+      "commit": "c38a8f4",
+      "verified_by": "verification/tests 38/38: un mapa que vuelve a los 5 s y un cronómetro de 0,6 s dan aviso y un «level up» de 1,4 s no; sin escenas nombradas, línea informativa; dos palabras de una línea con 220 px de hueco (alto 80) dan aviso y con 30 px no. Mutaciones de los dos chequeos de escenas: las detecta la suite.",
+      "files": [
+        "verification/layout_checks.py",
+        "verification/thresholds.py"
+      ]
+    },
+    {
+      "id": "E2",
+      "title": "ekia deja de pedir copiar la lista de cortes a mano",
+      "area": "styles",
+      "impact": "low",
+      "status": "done",
+      "source": "Revisión del flujo completo (26/11/2026)",
+      "evidence": "reel.py del kit no escribe <reel>.cuts.json. reel.py no recorta (dibuja int(duración × 25) cuadros sobre el video entero), así que la lista del reel es la del corte con las rutas reescritas: cutting/attach_cuts.py la deja al lado del reel y no escribe nada si el reel dura distinto que el corte.",
+      "depends_on": [
+        "C1"
+      ],
+      "date": "2026-11-26",
+      "commit": "51e4e51",
+      "verified_by": "Prueba: una copia del corte sintético como reel en otra carpeta recibe su reel_v1.cuts.json y el chequeo de cortes del verificador da ok desde ahí; un reel de 1 s contra un corte de 3 s sale con 1 y no escribe. La ficha de ekia y el CLAUDE.md piden este paso.",
+      "files": [
+        "cutting/attach_cuts.py",
+        "styles/ekia/STYLE.md"
+      ]
+    },
+    {
+      "id": "E3",
+      "title": "Un plan de ejemplo del motor dentro del repo",
+      "area": "styles",
+      "impact": "low",
+      "status": "done",
+      "source": "Auditoría, hallazgo 14",
+      "evidence": "El único ejemplo vive en 3 Editados/, que git ignora: un clon de slate no tiene cómo usar el motor.",
+      "date": "2026-11-26",
+      "commit": "dc75946",
+      "verified_by": "styles/kinetic/examples/ tiene el plan del reel de EXEN6302 en el formato nuevo, con su transcripción (account_intro.words.json) y sus tramos (account_intro.cuts.json). Una prueba lo arma sin el video y dibuja un cuadro de cada escena con cuadros grises; con el video, sus cuadros son los de la v7 (ver M1).",
+      "files": [
+        "styles/kinetic/examples/account_intro_plan.py",
+        "styles/kinetic/examples/account_intro.words.json",
+        "styles/kinetic/examples/account_intro.cuts.json"
+      ]
+    },
+    {
+      "id": "E4",
+      "title": "Pruebas de los umbrales del verificador cerca del límite",
+      "area": "tests",
+      "impact": "medium",
+      "status": "done",
+      "source": "Auditoría, hallazgo 9",
+      "evidence": "Sobrevivían mutaciones como SIBILANT_EXCESS_DB 12 → 40 o VOICE_EXCESS_DB 9 → 5: la «s» sintética de las pruebas también subía la banda de la voz (+17 dB), así que nunca dependía del umbral de las «s», y ninguna prueba tenía un golpe con +5 a +9 dB en la banda de la voz. audit/repro/mutations.py corre sobre el commit auditado (Verificacion/…), así que no servía para medir el código de hoy.",
+      "date": "2026-11-26",
+      "commit": "9445504",
+      "verified_by": "audit/repro/verifier_mutations.py (nuevo: mutaciones con los nombres de hoy, sobre el árbol de trabajo o --commit <ref>). En b02d194: 15 de 20 detectadas; sobrevivían SIBILANT 12 → 40, SIBILANT 12 → 8, VOICE 9 → 5, «cualquier tamaño de video» y «cualquier volumen da OK». Con este cambio: 28 de 28 detectadas (incluye las 6 nuevas de las respiraciones). Pruebas nuevas con una «s» solo en su banda (3–7,5 kHz), una cola de +10,6 dB que no es voz contra una «s» de +16,4 que sí, un golpe con +7 dB en la banda de la voz y el formato y el volumen.",
+      "files": [
+        "verification/tests/test_verification.py",
+        "audit/repro/verifier_mutations.py"
+      ]
+    },
+    {
+      "id": "N1",
+      "title": "Nombres de los archivos de datos de cada proyecto en inglés, leyendo también los de antes",
+      "area": "repo",
+      "impact": "low",
+      "status": "done",
+      "source": "Pedido de Guido (26/11/2026)",
+      "evidence": "La lista de cortes pasa a <reel>.cuts.json, el archivo del proyecto a project.txt, la hoja de revisión a review/<reel>_frames.jpg, los cuadros sueltos del motor a frames_v<N>/ y el video cortado a <crudo>_cut.mp4. El verificador, el hook (vía el verificador), el motor y el transcriptor buscan primero el nombre nuevo y después el viejo (.cortes.json, proyecto.txt), así EXEN6302 sigue andando sin tocar sus archivos. Las claves de adentro (fuente, segmentos, para, estilo) quedan igual: son contenido y cambiarlas rompería las listas existentes.",
+      "date": "2026-11-26",
+      "commit": "415d818",
+      "verified_by": "Pruebas nuevas: el verificador y el hook leen una lista .cortes.json y, si están las dos, gana .cuts.json (verification 18/18); el motor copia la lista vieja como <reel>.cuts.json (styles/kinetic 38/38); el transcriptor lee project.txt o proyecto.txt (transcription 28/28). La v7 de EXEN6302, con su lista vieja, se sigue verificando.",
+      "files": [
+        "verification/thresholds.py",
+        "verification/checks.py",
+        "styles/kinetic/render.py",
+        "transcription/transcribe.py"
+      ]
+    },
+    {
+      "id": "R3",
+      "title": "Las reglas propias de las skills del kit viven en el repo",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "1ebb246",
+      "evidence": "Las 5 reglas de «Mis reglas» de editar-reels estaban solo en ~/.claude/skills (fuera de git): se perdían con una compu nueva. Ahora su fuente única es skill-rules/editar-reels.md y en la skill queda una línea que apunta al repo (el instalador conserva «Mis reglas» al actualizar). Las otras 12 skills del kit no tenían reglas propias (solo la ruta de Python que adapta el instalador). El glosario del kit no tenía agregados y no hay skills propias sumadas a DOOM. La skill completa no se copia al repo: viene con el kit, que la actualiza y una copia quedaría congelada y duplicada.",
+      "verified_by": "skill-rules/tests/test_link_skill_rules.py 6/6 (incluye el caso de feedback-doom, que nombra «## Mis reglas» en una oración, y un --check sobre las skills instaladas de verdad). El contenido del kit de editar-reels quedó idéntico al del instalador.",
+      "files": [
+        "skill-rules/link_skill_rules.py",
+        "skill-rules/editar-reels.md"
+      ]
+    },
+    {
+      "id": "K1",
+      "title": "El instalador del kit duplica parte de feedback-doom al actualizar",
+      "area": "repo",
+      "impact": "medium",
+      "status": "discarded",
+      "source": "Revisión de las reglas de las skills (26/11/2026)",
+      "evidence": "instalar.py «reglas_guardadas» busca «## Mis reglas» con find() en cualquier parte del texto. feedback-doom lo nombra en una oración (línea 60) y no tiene la sección: simulando esa función sobre la skill instalada, la próxima actualización le pegaría 25 líneas de su propio texto al final. Es código del kit (se reemplaza en cada versión), así que no se arregla acá; link_skill_rules.py no cae en ese error porque exige el título en su propia línea. Reproducido con el instalador real (instalar.py, reglas_guardadas y adaptar_a_windows) en kit-check/tests: la skill queda más larga que su copia del instalador. La red quedó en main: python kit-check/check_kit.py detecta el texto repetido y --reparar lo saca. Descartado el 28/11/2026: Guido decidió no actualizar el kit desde la fuente oficial (lo mantiene él, con Claude), así que se borró kit-check/ con sus pruebas y el aviso del pre-commit.",
+      "files": [
+        "kit-check/skill_copies.py",
+        "kit-check/tests/test_check_kit.py"
+      ]
+    },
+    {
+      "id": "K2",
+      "title": "Anotar la versión del kit con la que se probó slate y avisar si cambia",
+      "area": "repo",
+      "impact": "medium",
+      "status": "discarded",
+      "source": "Pregunta de Guido sobre guardar el instalador en el repo (26/11/2026)",
+      "evidence": "El instalador, los «Abrir DOOM en …», EMPEZÁ ACÁ.txt y QUÉ SE INSTALA.txt son del kit: el actualizador los reemplaza en cada versión (instalar.py, «ARCHIVOS_DE_LA_CARPETA» y la carpeta instalador/), así que versionarlos llenaría git de cambios ajenos. Lo que sí importa es qué versión del kit usa slate: el hook copia la gramática de doom.py subir, la transcripción usa ff.py y el modelo, el registro de reglas depende de cómo el instalador conserva «Mis reglas». Hoy el kit está en 2.7.4 (actualizar.py revisar). Descartado el 28/11/2026: Guido decidió no actualizar el kit desde la fuente oficial (lo mantiene él, con Claude), así que se borró kit-check/ con sus pruebas y el aviso del pre-commit.",
+      "date": "2026-11-26",
+      "commit": "de8459f",
+      "verified_by": "kit-check/tests/test_check_kit.py 11/11: un kit falso con otra versión, otro doom.py y otro sherpa-onnx sale con 1 y dice qué revisar de cada uno; --anotar lo deja como probado y conserva qué revisar; sin kit no frena. Contra el kit real: 2.7.4, los 9 archivos y paquetes iguales y las 13 skills iguales a su copia del instalador. Sin --carpeta compara contra la carpeta que el kit anotó en ~/editar-con-ia/.instalado («kit=…»), así que también anda desde un worktree o un clon, que no tienen instalador/.",
+      "files": [
+        "kit-check/check_kit.py",
+        "kit-check/kit_state.py",
+        "kit-check/tested_kit.json",
+        "kit-check/tests/test_check_kit.py"
+      ]
+    },
+    {
+      "id": "X1",
+      "title": "Calibrar los umbrales con más grabaciones que EXEN6302",
+      "area": "verification",
+      "impact": "high",
+      "status": "in_progress",
+      "source": "Revisión de lo pendiente (26/11/2026)",
+      "evidence": "Todos los umbrales se calibraron con un solo crudo (una voz, un micrófono, una habitación): la «s» de +22 dB y la confianza de 0,85 de la transcripción, y la voz de +9 dB y las «s» de +12 dB del verificador. Los videos son también para la familia, amigos y clientes de Guido, con otras voces y otros lugares. La auditoría ya mostró que el margen más chico es de 1,9 dB (el corte bueno después de «trabajar.»). Primera grabación distinta (26/11/2026): IMG_4554 (iPhone 17 Pro Max, 2:35, HEVC 10 bits HLG, 60 fps, estéreo; la voz está 26 dB sobre la habitación contra 12 de EXEN6302; parece la misma persona). Transcripción (audit/benchmarks/transcription_vs_kit.py, cortando 50 ms después del fin que da cada una): la del kit se come el final en 45 de 66 cortes y la precisa en 2 de 30 («algo.», con una cola de agudos que sigue 70 ms, y «sistema...», seguida de una palabra que no se transcribió); bordes de tramo adentro de una palabra: 0 de 20. Dudosas: 37 de 250, con los errores evidentes adentro («teología» por «tecnología» 0,58; «la ella» por «la IA» 0,71 y 0,65), pero «conversi» (0,99) y «pero» sobre un susurro sin voz (1,00) no salen. El +22 dB para ubicar palabras no alcanza en una habitación silenciosa: las respiraciones llegan a +30 (X3), y la primera palabra de una frase a veces queda en el silencio (Q3). Verificador (audit/benchmarks/verifier_margins.py --barrer, cortes simulados en las pausas de las dos grabaciones): moviendo la voz a +7/+11 y la «s» a +10/+14/+16, los resultados casi no cambian (EXEN6302: 0–1 de 35 salidas buenas marcadas y 15–17 de 20 malas; IMG_4554: 5–7 de 110 y 38 de 64): +9 y +12 están en una meseta y no se movieron. Lo que sí cambió con IMG_4554: las respiraciones y la «s» en una habitación ruidosa (Q1). El margen más chico sigue siendo de EXEN6302: la «r» final de «trabajar.» (+10,9 dB, 1,1 debajo del umbral; cortarla pasa). En IMG_4554 se marcan 38 de 64 cortes que se comen 40–120 ms del final: los demás caen en colas que están 10 dB o más debajo de la palabra, que el verificador deja cortar a propósito (WORD_DECAY_DB); falta escuchar si en una habitación silenciosa ese corte se nota. Con IMG_4554 (iPhone 17 Pro Max, HDR, 60 fps, habitación 22 dB más silenciosa) los umbrales de +9 y +12 dB del verificador quedaron en una meseta y no cambiaron.",
+      "next_step": "Falta otra persona, otro micrófono (de solapa o de computadora) y un lugar con eco o ruido. Con cada crudo nuevo: transcribirlo con transcription/transcribe.py y correr audit/benchmarks/verifier_margins.py --barrer y audit/benchmarks/transcription_vs_kit.py. Escuchar en IMG_4554 dos o tres cortes en colas 10 dB debajo de la palabra para decidir WORD_DECAY_DB.",
+      "files": [
+        "audit/benchmarks/verifier_margins.py"
+      ]
+    },
+    {
+      "id": "X2",
+      "title": "Que git no deje commitear con el registro viejo o con reglas fuera del repo",
+      "area": "tests",
+      "impact": "low",
+      "status": "done",
+      "source": "Revisión de lo pendiente (26/11/2026)",
+      "evidence": "Las pruebas solo corren cuando alguien se acuerda. En esta sesión R3 quedó sin su commit en el registro hasta la tanda siguiente, y una regla escrita en la skill solo se detecta si se corre la suite de skill-rules.",
+      "date": "2026-11-26",
+      "commit": "de8459f",
+      "verified_by": "githooks/tests/test_pre_commit.py 6/6, con commits de verdad en una copia del repo: con todo al día el commit pasa; con IMPROVEMENTS.md viejo o un impacto inválido en el index, git no commitea y dice cómo arreglarlo. Revisa lo que está en el index (copia de git checkout-index, también con git commit -a), no el disco: la prueba del Markdown viejo en el index con el disco arreglado falla con el hook anterior y pasa con este (lo marcó Codex en el PR 1). Activado en esta compu con git config core.hooksPath githooks (ruta relativa: cada worktree corre su copia).",
+      "files": [
+        "githooks/pre-commit",
+        "githooks/tests/test_pre_commit.py",
+        ".gitattributes"
+      ]
+    },
+    {
+      "id": "R4",
+      "title": "El registro fallaba en un clon nuevo porque nombra audit/outputs/, que git ignora",
+      "area": "repo",
+      "impact": "low",
+      "status": "done",
+      "source": "Prueba del hook de pre-commit (26/11/2026)",
+      "evidence": "renamed_paths nombra «audit/outputs/», que no se versiona (la arma audit/repro/run_all.py): en una copia del repo sin esa carpeta, improvements.py --check salía con 1 y el hook frenaba todos los commits.",
+      "date": "2026-11-26",
+      "commit": "de8459f",
+      "verified_by": "audit/tests/test_improvements.py 7/7 (prueba nueva con un clon sin audit/outputs/) y el primer commit de githooks/tests/test_pre_commit.py, que antes del arreglo fallaba con ese error.",
+      "files": [
+        "audit/improvements.py",
+        "audit/tests/test_improvements.py"
+      ]
+    },
+    {
+      "id": "X3",
+      "title": "En una habitación silenciosa, la transcripción toma una inhalación como principio de palabra",
+      "area": "transcription",
+      "impact": "medium",
+      "status": "done",
+      "source": "Calibración con IMG_4554 (26/11/2026)",
+      "evidence": "SPEECH_SIBILANT_EXCESS_DB = 22 se midió contra la habitación de EXEN6302, donde las respiraciones llegan a +17 dB. En IMG_4554 (iPhone 17 Pro Max, habitación 22 dB más silenciosa) las respiraciones llegan a +30 dB sobre la habitación: «Podés» empieza en 24,06 s, al principio de una inhalación de 0,35 s, y la voz recién en 24,40; «pero» (30,55–30,87) cae entero sobre una respiración o un susurro sin voz. Para cortar no es grave (el corte deja la respiración), pero el subtítulo aparece antes y el verificador marca de más un corte justo antes de «Podés». Medido el 27/11/2026: lo que separa una inhalación de una «s» no es el nivel sino dónde está la energía. Sobre el tramo entero, una inhalación tiene entre 1 y 2,5 kHz tanto o más que en 2,5–7 kHz (de −1,8 a +9 dB respecto de los agudos, en las 9 que se midieron de las dos grabaciones) y una «s», de 8 a 28 dB menos (19 medidas). Por ventana, como lo mide el analizador, las inhalaciones dan −3 dB o menos de diferencia a favor de los agudos y las «s», +5,6 dB o más.",
+      "date": "2026-11-27",
+      "commit": "dab9975",
+      "verified_by": "verification/voice_analysis.py mide la banda de 1–2,5 kHz y speech_windows saca de la máscara de habla los tramos de solo agudos cuyos agudos no le sacan nada a esa banda (SPEECH_FRICATIVE_MIN_TILT_DB = 0 en transcription/settings.py). Con IMG_4554, «Podés» pasa de 24,06 a 24,35 s (la voz arranca a las 24,40), «Imagínate» de 21,49 a 21,62 y «En» (8,81 y 15,05 s) quedan después de la inhalación. Un corte en la mitad de la inhalación de las 24,2 s ya no se marca como que se come «Podés», y uno en su voz (24,45) sí. Pruebas nuevas en transcription/tests (inhalación tan fuerte como una «s», y el corte en la inhalación con el crudo real).",
+      "files": [
+        "verification/voice_analysis.py",
+        "verification/thresholds.py",
+        "transcription/settings.py",
+        "transcription/transcriber.py",
+        "transcription/tests/test_transcription.py"
+      ]
+    },
+    {
+      "id": "Q3",
+      "title": "La primera palabra de una frase queda en el silencio antes de la voz",
+      "area": "transcription",
+      "impact": "low",
+      "status": "done",
+      "source": "Calibración con IMG_4554 (26/11/2026)",
+      "evidence": "Después de una pausa, el modelo a veces pone la primera palabra antes de tiempo y el ajuste del principio no la corre porque la voz empieza recién después de su fin: «No» en EXEN6302 (25,80 s; la voz a las 26,06) y 7 palabras en IMG_4554 («No» 78,95 s con la voz a las 79,29, «Y» 55,24, «Un» 64,54, «En» 138,98 y 148,50, «Podés», «pero»). El subtítulo sale antes y un corte puesto «adentro» de esa palabra no se come nada (el verificador no lo marca, y está bien). Medido el 27/11/2026, con la inhalación ya fuera de la máscara de habla (X3): después de una pausa, las palabras empezaban hasta 0,48 s antes de su voz («¿Te» de EXEN6302 a 0,40 s con la voz a las 0,88; «En el» de IMG_4554, las dos enteras antes de la voz). Con este arreglo y el de X3 cambian 49 de las 351 palabras de las dos grabaciones: las primeras después de una pausa o de una inhalación y la siguiente, con la que se reparten el tramo.",
+      "date": "2026-11-27",
+      "commit": "dab9975",
+      "verified_by": "transcription/word_timing.py: si el modelo puso una palabra (o hasta MAX_EARLY_WORDS seguidas) entera antes de la voz y la voz arranca a menos de MAX_EARLY_SHIFT_SECONDS, se corren hasta la voz y se reparten el tramo con la palabra siguiente según sus letras (cada una con 80 ms como mínimo). Una palabra con voz en su segunda mitad se deja como está. Después de una pausa, ninguna palabra de las dos grabaciones empieza más de 0,05 s (el aire de ONSET_LEAD_SECONDS) antes de su voz: antes eran hasta 0,48 s. El reparto es aproximado: «No importa» queda con el corte entre las dos a las 26,19 s (la vocal de «importa» arranca a las ≈26,20), y «soy Guido» a las 8,19 s, cuando «soy» suena hasta ≈8,25 (antes «Guido» empezaba sobre la «s» de «soy»). Con dos casos que encontró Codex en el PR 13, el reparto se acota a la voz medida: la última palabra corrida antes de una pausa termina donde se apaga su voz, y el tramo que se reparte con el ancla termina donde se apaga la voz del ancla, no en su fin del modelo. audit/benchmarks/verifier_margins.py (cortes simulados en cada pausa de más de 0,4 s): EXEN6302 buenos 7/7 y 7/7 → 10/10 y 10/10, malos 6/7 y 3/3 → 9/10 y 3/3, y la palabra que no se podía probar («No», 25,80 s) ya se prueba («soy», 7,94 s, queda sin entrada mala que probar porque arranca con una «s» y el banco de prueba busca solo la vocal); IMG_4554 salidas buenas 22/23 → 26/27, entradas buenas 19/23 → 23/27, salidas malas 13/23 → 14/26, entradas malas 10/13 → 10/13, y las 8 palabras que no se podían probar ya se prueban. Pruebas nuevas en transcription/tests (palabra en el silencio, dos seguidas, palabra corta con su voz, voz demasiado lejos, y con los dos crudos reales).",
+      "files": [
+        "transcription/word_timing.py",
+        "transcription/settings.py",
+        "transcription/transcriber.py",
+        "transcription/tests/test_transcription.py"
+      ]
+    },
+    {
+      "id": "V4",
+      "title": "Medir las zonas de Instagram con una captura del iPhone de Guido",
+      "area": "visual_review",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido sobre las zonas de Instagram (26/11/2026)",
+      "evidence": "Instagram no publica medidas para los reels comunes: las zonas de verification/instagram_zones.py salen del Ads Guide de Meta y de medidas de terceros que no coinciden entre sí (la columna de íconos va de 120 a 227 px; arriba, de 220 a 297 px). Tampoco se encontró una fuente que diga si en una pantalla de 19,5:9 (el iPhone 17 Pro Max) Instagram agranda el reel y recorta los costados o le pone barras (HopperHQ dice que puede pasar cualquiera de las dos); si recorta a pantalla completa, se perderían unos 97 px por costado, más que los 65 px de aire. Medido con dos capturas de pantalla de Guido (iPhone 17 Pro Max, pestaña Reels): el reel llena el alto de la pantalla y se recortan ~98 px del video por costado. En coordenadas del video de 1080×1920: hora, batería e isla hasta ~96 px; «+ Reels Amigos» de 155 a 195; íconos desde x=861, el corazón desde y=955; usuario desde 1556, y con la fila «… sigue esta cuenta» el bloque sube ~47 px (foto de perfil desde ~1476). Los hashtags no agrandan nada: la descripción va en una línea cortada con «…».",
+      "date": "2026-11-26",
+      "commit": "0128323",
+      "verified_by": "verification/instagram_zones.py y sus pruebas con los números medidos: safe_area() = (130, 215, 845, 1460); arriba tapa siempre de 0 a 108. Guido propuso bajar el margen de arriba a la mitad (135 px), pero la medición mostró que tapaba «Reels Amigos», y aprobó lo medido. La v10 de EXEN6302 pasa el verificador con el layout.",
+      "files": [
+        "verification/instagram_zones.py",
+        "verification/layout_checks.py",
+        "styles/kinetic/safe_layout.py"
+      ]
+    },
+    {
+      "id": "C3",
+      "title": "Los crudos HDR de iPhone se leían lavados",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Corte de IMG_4554 (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "51e4e51",
+      "evidence": "IMG_4554.MOV (iPhone 17 Pro Max) es HEVC de 10 bits en HLG (bt2020, arib-std-b67) a 60 fps. El motor y reel.py lo leen con ffmpeg a rgb24 sin tonemap: el mismo cuadro sale con 37 % menos saturación (0,144 contra 0,228) y la cara con 43 % menos (0,206 contra 0,361). cutting/cut.py lo pasa a SDR bt709 con zscale + tonemap hable (blanco de referencia de 203 nits). Los cuadros por segundo se mantienen (hasta 60): de 60 a los 25 de los reels el error máximo es de 6,7 ms y desde 30, de 13,3 ms, con el mismo peso (21,4 contra 20,9 MB cada 10 s) y el mismo tiempo de codificación.",
+      "verified_by": "El corte de IMG_4554 sale bt709 a 60 fps y su hoja de cuadros se ve con colores naturales (comparada con el cuadro leído tal cual). Prueba: un tramo de 2 s del crudo real queda con color_transfer bt709, 60/1 y una sola pista de audio AAC.",
+      "files": [
+        "cutting/cut_render.py",
+        "cutting/media_probe.py"
+      ]
+    },
+    {
+      "id": "C4",
+      "title": "reel.py del kit falla con un crudo de iPhone por la pista de audio espacial",
+      "area": "cutting",
+      "impact": "medium",
+      "status": "done",
+      "source": "Corte de IMG_4554 (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "51e4e51",
+      "evidence": "Los iPhone suman una pista de audio espacial (APAC, 4 canales) que ffprobe muestra sin códec. reel.py usa «-map 0:a?», que toma todas las pistas de audio: con IMG_4554 ffmpeg corta con «Decoding requested, but no decoder found for: none». cutting/cut.py usa solo la primera pista con códec conocido (la AAC). El CLAUDE.md pide cortar siempre un crudo de iPhone antes de usarlo.",
+      "verified_by": "Reproducido con ffmpeg del kit sobre IMG_4554 (código 127 con -map 0:a?). El corte sale con una sola pista de audio AAC (prueba con el crudo real). Queda en el kit: reel.py sigue fallando si se le pasa el crudo de iPhone directo.",
+      "files": [
+        "cutting/media_probe.py"
+      ]
+    },
+    {
+      "id": "S3",
+      "title": "Bajar las respiraciones de las pausas al nivel del fondo",
+      "area": "sound",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido (26/11/2026): «silenciar las respiraciones, cuando tomo aire para decir la siguiente frase»",
+      "date": "2026-11-26",
+      "commit": "f7393ee",
+      "evidence": "Las inhalaciones suenan casi solo en los agudos: en IMG_4554 están de +11 a +24 dB sobre la habitación arriba de 1 kHz y de +0 a +5 dB abajo de 500 Hz, y su volumen total apenas 1 a 7 dB sobre el fondo. Bajarlas parejo (con una ganancia para todo el sonido) casi no las tocaba o dejaba un agujero en el zumbido de la habitación (EXEN6302). cutting/quiet_pauses.py las encuentra con el criterio de Q1 (voice_analysis.is_breath y sus constantes: agudos sin voz, separados de la voz por un silencio a cada lado donde hay voz cerca) y protege cada palabra con 60 ms de margen, la voz sostenida y los agudos pegados a la voz (una «s»); si la transcripción pone el principio de una palabra sobre una inhalación separada de la voz (X3), manda dónde arranca la voz. cutting/pause_audio.py baja cada respiración frecuencia por frecuencia y cuadro por cuadro (STFT de 21 ms) hasta el espectro del fondo de las pausas más 3 dB, con fundidos de 20 ms: sin silencio digital ni agujeros. Con 40 ms de fundido las respiraciones cortas quedaban 8 a 13 dB sobre el fondo; con una sola ganancia por respiración, el arranque de alguna quedaba 13 dB arriba; sin el margen de 3 dB quedaban 5 a 8 dB por debajo del fondo. Viene encendido en cutting/cut.py (--dejar-respiraciones lo apaga) y --plan las lista con sus tiempos. De paso, las muletillas (C2) se buscan solo con la voz sostenida: en una habitación silenciosa los agudos de una respiración llegan a +23 dB y la máscara de habla las tomaba como muletillas (IMG_4554: 24 lugares, de los que 3 dentro del corte eran respiraciones; ahora 10, todos con voz).",
+      "verified_by": "cutting/tests/test_pause_sound.py: una respiración sintética entre dos palabras sintéticas baja 15 dB o más y queda a menos de 4 dB del fondo, con fundido; las palabras y una «s» pegada a la voz salen idénticas muestra por muestra; una respiración pegada a la voz no se toca; con el principio de la palabra sobre la inhalación (X3) la inhalación baja y la voz no se toca; el corte la lista y la baja y el chequeo de cortes sigue en ok. Con los crudos reales (agudos de la respiración contra los de las pausas, a -14 LUFS): EXEN6302 12–27 s +10,3 → -0,2 dB e IMG_4554 28–52 s +12,8 → +3,8 dB, con el timbre de la voz igual (0,0 dB en cada octava) y el volumen de lo protegido cambiado 0,04 dB como mucho. Los cortes de la v7 de EXEN6302 y de IMG_4554 siguen pasando verify_reel.py. Sin escuchar: el A/B está armado para Guido.",
+      "files": [
+        "cutting/quiet_pauses.py",
+        "cutting/pause_audio.py",
+        "cutting/cleanup.py",
+        "cutting/fillers.py",
+        "cutting/tests/test_pause_sound.py"
+      ],
+      "depends_on": [
+        "Q1"
+      ],
+      "next_step": "Guido escucha el A/B (EXEN6302 12–27 s e IMG_4554 28–52 s, A tal cual y B con las respiraciones bajadas, a -14 LUFS; se rearma con cutting/voice_ab.py --variantes tal_cual,respiraciones)."
+    },
+    {
+      "id": "M9",
+      "title": "El motor escribe <reel>.layout.json: dónde quedó cada texto, cada gráfico y la cara en cada cuadro",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "V3, lado del motor (26/11/2026)",
+      "date": "2026-11-26",
+      "commit": "dc75946",
+      "evidence": "El motor sabía la caja de cada texto en cada cuadro y no la guardaba: el verificador no tenía cómo controlar zonas de Instagram, textos encimados ni la cara (V3).",
+      "verified_by": "styles/kinetic/tests: un render de prueba deja reel.layout.json con el contrato slate.reel_layout/1 (size, fps, frame_count y una caja por cuadro donde se ve cada elemento); la caja del texto coincide con lo que de verdad cambia en el cuadro al dibujarlo (±16 px), el cronómetro solo figura en sus cuadros y la cara en todos los de la escena a cámara. Con el plan v7, el layout (1 de cada 5 cuadros) muestra que 33 de sus 38 textos y gráficos tocan una zona de Instagram o el aire del borde: 21 la de abajo, 13 el borde, 9 la barra de arriba y 8 la columna de íconos.",
+      "files": [
+        "styles/kinetic/layout_record.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/motion.py",
+        "styles/kinetic/overlays.py",
+        "styles/kinetic/text_layers.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
+    },
+    {
+      "id": "M10",
+      "title": "El motor ubica textos y gráficos adentro del área segura de Instagram",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido (26/11/2026): los márgenes de Instagram en pantalla completa",
+      "date": "2026-11-26",
+      "commit": "0128323",
+      "evidence": "Con el plan v7 de EXEN6302, 33 de sus 38 textos y gráficos tocaban una zona de Instagram (21 la descripción de abajo, 13 el aire del borde, 9 la barra de arriba, 8 la columna de íconos), y el verificador nuevo da 75 avisos de zona.",
+      "verified_by": "El mismo reel con el plan de ejemplo en la zona segura (posiciones con safe_layout: SAFE_*, pin y keep_inside), renderizado entero (75–170 s en 6 procesos, según la carga): verification/layout_checks.py da Bordes, Encimados, Instagram y Cara en verde (antes, 75 avisos de Instagram). styles/kinetic: pin pega la tinta a los bordes pedidos (±1 px), keep_inside corre lo mínimo y avisa lo que no entra, el cronómetro en pixel art queda adentro y el robotito que corre solo se corre a lo alto; todos los textos y gráficos del plan de ejemplo quedan adentro. Lo que se movió está en la hoja de cuadros de antes y después.",
+      "next_step": "Que Guido mire la hoja: con la barra de arriba de 270 px, «POTENCIAR» y «NO IMPORTA», que van detrás de la cabeza, quedan más tapados que en la v7. Opciones: ponerlos adelante, achicarlos, o medir la barra real en su iPhone (V4) por si es más baja.",
+      "files": [
+        "styles/kinetic/safe_layout.py",
+        "styles/kinetic/overlays.py",
+        "styles/kinetic/examples/account_intro_plan.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
+    },
+    {
+      "id": "M11",
+      "title": "Lo que va detrás de la cabeza se tiene que leer: el motor lo sube comiendo margen o lo pasa adelante",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido con la v8 (26/11/2026): «El no importa no se ve nunca… si vos ves que la palabra nunca se va a ver, bueno, podés comer un poco de margen»",
+      "evidence": "Con la zona segura (M10), «NO IMPORTA» va detrás de la cabeza desde y = 270: medido con la máscara de la persona en la v8, «importa» se ve como mucho el 71 % de su tinta y la mitad del tiempo el 45 %; nunca llega al 75 % (captura de Guido). «POTENCIAR» se ve una mediana del 81 % y llega al 75 % durante 4,9 s. Mirando los cuadros: con 81–82 % se tapa una letra y se lee; con 69–71 %, dos letras o media palabra, y cuesta.",
+      "files": [
+        "styles/kinetic/legibility.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/layout_record.py",
+        "verification/layout_checks.py",
+        "verification/thresholds.py",
+        "verification/instagram_zones.py",
+        "verification/tests/test_verification.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "date": "2026-11-26",
+      "commit": "0128323",
+      "verified_by": "En la v7 con zona segura, el motor sube «NO IMPORTA» 80 px (dentro de la barra de arriba, marcado margin_tradeoff) y «importa» pasa de no leerse nunca (0 de 51 cuadros medidos) a leerse el 53 % del tiempo en el reel (99 cuadros; en el primer ángulo todavía la tapa a ratos); «POTENCIAR» ya se leía y queda igual. Curva medida para «importa»: subiéndolo 50 px se lee el 24 % del tiempo, 110 px el 55 %, 140 px el 94 %. El reel entero pasa por verify_reel.py con Legible, Instagram, Bordes, Encimados, Cara y Huecos en verde. styles/kinetic 63/63 y verification 44/44, con un caso como la captura de Guido («importa» entre 30 y 71 %: aviso «Legible»)."
+    },
+    {
+      "id": "N3",
+      "title": "Assets solo en pixel art: disfraces de fechas del robotito pixel y fuera lo dibujado que no se usaba",
+      "area": "styles",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido (26/11/2026): «conservar solo los de pixel art» y pasar antes a pixel art los disfraces de San Valentín, Pascua y Navidad del robotito",
+      "evidence": "Inventario de assets/ (75 PNG con los disfraces nuevos). Borrados, 9 PNG que no eran pixel art y no usaba el motor (solo el exportador): assets/robot/drawn/ (robot_classic, robot_classic_wave, robot_christmas, robot_valentines, robot_easter y robot_teacher; antes Assets/robotito/dibujado/), assets/hands/hand.png (antes Assets/manitos/manito.png), assets/hands/hand_pointing_at_you.png (antes Assets/manitos/manito_te_senala.png) y assets/objects/stopwatch.png (antes Assets/objetos/cronometro.png); esos cuatro pares salieron de renamed_paths. Con ellos se borró el código que solo los dibujaba: el robotito dibujado de styles/kinetic/robot.py (render_robot, ROBOT_STYLES, disfraces, right_hand_position y squash; queda RobotPose, que usan el robotito pixel y sus animaciones) y la manito y el cronómetro dibujados de styles/kinetic/ui_elements.py (_GlovePainter, make_hand_pointer, make_hand_pointing_at_viewer, make_stopwatch y draw_stopwatch_hand). Antes, los disfraces de fechas pasaron al robotito pixel (navidad: gorro de Papá Noel y bufanda; san_valentin: ojos de corazón y corazoncitos; pascuas: orejas de conejo y huevo), siempre sobre el traje; «clasico» (remera roja con la G) no tiene equivalente porque el traje lo reemplazó. Conservados: todo el pixel art (robotito en 5 vestuarios y 5 poses, en 10x y 1x; las 3 versiones de other_versions/; manito pixel; level up, +XP, estrellita, barra de XP y cronómetro pixel) y, sin ser pixel art, lo que imita una interfaz real y usa el motor: botón «Seguir»/«Siguiendo» (FollowTap), los 4 documentos y la flechita del mouse (FolderScene, en EXEN6302 v7), más la foto de perfil real de assets/guido/instagram/. Quedan 66 PNG.",
+      "date": "2026-11-26",
+      "commit": "0128323",
+      "verified_by": "assets/tests/test_export_assets.py 7/7: el exportador escribe exactamente los PNG versionados, byte a byte (los 45 de antes de los disfraces no cambiaron; después de borrar, 66 = 75 − 9), y cada disfraz de fecha se reconoce en las 5 poses. styles/kinetic 37/37 (sin la prueba del robotito dibujado; la de los cuatro dedos sigue con la manito pixel). Búsqueda en styles/kinetic, assets/, audit/ y el plan de EXEN6302: nadie más importaba render_robot, ROBOT_STYLES, make_hand_pointer, make_hand_pointing_at_viewer, make_stopwatch ni draw_stopwatch_hand. Hoja con los 5 vestuarios en las 5 poses mirada en 6x y 1x.",
+      "files": [
+        "styles/kinetic/pixel_robot.py",
+        "styles/kinetic/robot.py",
+        "styles/kinetic/ui_elements.py",
+        "assets/export_assets.py",
+        "assets/tests/test_export_assets.py",
+        "assets/README.md"
+      ]
+    },
+    {
+      "id": "V5",
+      "title": "Zona de precaución arriba: texto que se distingue de la interfaz puede usarla",
+      "area": "visual_review",
+      "impact": "medium",
+      "status": "done",
+      "source": "Idea de Guido (26/11/2026)",
+      "evidence": "Desde el segundo reel, «Reels Amigos» desaparece: la mitad de abajo de la barra de arriba (y = 108 a 215) queda tapada solo en el primero. Guido: «encaja cualquier palabra o cualquier frase […] siempre y cuando se distinga del fondo […] El problema es cuando es chiquitito y se puede llegar a confundir con los botones». La interfaz es texto blanco de ~40 px.",
+      "date": "2026-11-26",
+      "commit": "0128323",
+      "verified_by": "El layout guarda por palabra si es de color (accent) y su grosor (weight). El verificador da «info» si lo que cae en la zona se distingue (blanco pesado o bold de al menos 80 px de tinta, o de color de al menos 60 px) y aviso si no; la hoja de cuadros la pinta en amarillo. En la v10, el «NO» de «NO IMPORTA» (rojo, pesado) queda en la zona y «importa» se lee en el 100 % de los cuadros (53 % en la v9).",
+      "files": [
+        "verification/instagram_zones.py",
+        "verification/layout_checks.py",
+        "styles/kinetic/legibility.py"
+      ]
+    },
+    {
+      "id": "X4",
+      "title": "El verificador toma como voz una inhalación pegada a la voz",
+      "area": "verification",
+      "impact": "low",
+      "status": "done",
+      "source": "Calibración de Q3 y X3 (27/11/2026)",
+      "evidence": "Q1 dejó como voz una inhalación pegada a la palabra porque no se distinguía de una «s» larga. Con la banda de 1–2,5 kHz de X3 ya se distingue, pero el verificador todavía no la usa: en IMG_4554, una entrada simulada 0,02 s antes de «En» (15,16 y 148,70 s) cae adentro de una inhalación pegada a la voz y se marca, y una salida justo después de «algo.» (8,76 s) también. cutting/cut.py no pone cortes ahí (busca el silencio de antes de la inhalación), así que no frena ningún corte real. Medido el 27/11/2026: las inhalaciones pegadas a la voz duran de 0,15 a 0,24 s en IMG_4554; una «f», una «j» o una «h» aspirada también tienen la energía abajo (la «h» de «Harness», −16 dB; la «f» de «fuente,», −8 dB), pero duran hasta 0,05 s. De paso apareció un efecto de X3: la «f» de «fuente,» (67,10 s) salía de la máscara de habla y la palabra empezaba 0,03 s tarde.",
+      "files": [
+        "verification/voice_analysis.py",
+        "verification/thresholds.py",
+        "verification/checks.py",
+        "verification/tests/test_verification.py",
+        "transcription/settings.py",
+        "transcription/transcriber.py",
+        "audit/repro/verifier_mutations.py"
+      ],
+      "date": "2026-11-27",
+      "commit": "bcd6c27",
+      "verified_by": "verification/voice_analysis.py: is_breath_by_timbre da por inhalación un tramo de solo agudos que toca el borde del corte si suena como una (BREATH_MAX_TILT_DB, el mismo criterio de X3, ahora en verification/thresholds.py) y dura al menos BREATH_MIN_TIMBRE_SECONDS (0,12 s), aunque esté pegado a la voz. Lo usa solo el chequeo de cortes (checks._voice_is_on): cutting/quiet_pauses.py sigue con is_breath y deja como está la inhalación pegada a la voz, como eligió Guido. En la máscara de habla de la transcripción, un tramo cuenta como inhalación desde SPEECH_BREATH_MIN_SECONDS (0,08 s): «fuente,» vuelve a empezar en su «f» y no cambia ninguna otra palabra de las dos grabaciones. audit/benchmarks/verifier_margins.py en IMG_4554: entradas buenas 23/27 → 25/27 (dejan de marcarse las de «En» a las 15,16 y 148,70 s); salidas buenas 26/27, salidas malas 14/26 y entradas malas 10/14 sin cambios, y los cortes malos que se escapan son los mismos. EXEN6302, igual (10/10, 10/10, 9/10 y 3/3). Pruebas nuevas en verification/tests: una inhalación pegada antes y después de la palabra pasa; una «s» y una «j» corta con el mismo lugar se marcan. Además, la parte del tramo que toca el corte tiene que sonar como una inhalación: si la inhalación pasa sin silencio a una «s», las dos quedan en un mismo tramo y el promedio dice «inhalación» (caso de Codex en el PR 15, con prueba propia). audit/repro/verifier_mutations.py suma cuatro mutaciones (sin el timbre, sin el límite de timbre, sin la duración mínima y sin mirar el borde del corte): detecta las 43."
+    },
+    {
+      "id": "V6",
+      "title": "El chequeo de la cara no ve el mentón cuando se graba cerca de la cámara",
+      "area": "verification",
+      "impact": "medium",
+      "status": "pending",
+      "source": "Edición de IMG_4554 (27/11/2026)",
+      "evidence": "La caja de la cara va de 0,9 a 1,6 veces la distancia entre los ojos por arriba y por debajo de ellos (FACE_ABOVE_EYES_EYE_SPANS y FACE_BELOW_EYES_EYE_SPANS en styles/kinetic/scenes.py), calibrada con EXEN6302. En IMG_4554 (grabado cerca, con el celular un poco más abajo que la cara) el mentón está 2,05 distancias debajo de los ojos (ojos en y 635 y mentón en y 990 del crudo a los 1,0 s, con 173 px entre los ojos) y la boca, a 1,36. En la v1 de IMG_4554 el verificador dijo «ningún texto tapa la cara», pero en la hoja de cuadros «mucho más interesante», «contexto, fuente, instrucciones», «reemplace» y «te enseño cómo armar» tapaban el mentón. Con 2,05 en vez de 1,6, una revisión previa del plan marcaba esos mismos textos (hasta 46 % de la cara).",
+      "files": [
+        "styles/kinetic/scenes.py",
+        "verification/checks.py"
+      ],
+      "next_step": "Medir el mentón en cada reel en vez de una proporción fija (por ejemplo, con la máscara de la persona que ya usa legibility.py: el borde de abajo de la cara es donde la máscara se ensancha en los hombros) o, como mínimo, subir FACE_BELOW_EYES_EYE_SPANS a ~2,0 y revisar que EXEN6302 no empiece a dar avisos falsos."
+    },
+    {
+      "id": "M12",
+      "title": "Con la cara moviéndose mucho, los encuadres del motor agrandan el zoom hasta 1,6",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "pending",
+      "source": "Edición de IMG_4554 (27/11/2026)",
+      "evidence": "face_framing usa un solo punto de la cara para todo el reel. En IMG_4554 los ojos van de x 330 a 700 y de y 450 a 680 en el crudo: con el plan de la v1 escrito como el de EXEN6302, FramingTimeline subió el zoom de 21 de los 34 ángulos (por ejemplo, de 1,15 a 1,64 a los 63,4 s y de 1,15 a 1,61 a los 49,1 s), con la cara enorme y el texto de abajo encima de la boca. Se resolvió en el plan del proyecto (3 Editados/IMG_4554/reel_plan.py, fuera del repo): cada ángulo usa la mediana de los ojos de su tramo (guardada en IMG_4554_cut.eyes.json con tracking.py) y reachable_face corre la cara lo justo para que el zoom pedido cubra el cuadro; con eso ningún ángulo de la v2 sube el zoom de más.",
+      "files": [
+        "styles/kinetic/framing.py",
+        "styles/kinetic/tracking.py",
+        "styles/kinetic/examples/account_intro_plan.py"
+      ],
+      "next_step": "Pasar al motor el seguimiento guardado por reel, la mediana por ángulo y reachable_face (por ejemplo, un FramingTimeline que reciba los ojos y pida solo zoom y posición), con prueba, y usarlo en el plan de ejemplo."
+    },
+    {
+      "id": "M13",
+      "title": "El seguimiento de los ojos se pierde si la persona entra caminando al cuadro",
+      "area": "kinetic_engine",
+      "impact": "low",
+      "status": "pending",
+      "source": "Edición de IMG_4554 (27/11/2026)",
+      "evidence": "tracking.track_eye_band arranca de un solo punto y sigue por parecido cuadro a cuadro. En el primer corte de IMG_4554, una toma en la que Guido volvía caminando a la cámara (117,8 s del crudo) hizo que el seguimiento quedara clavado en (144, 272) desde los 77 s hasta el final, también en la toma siguiente, donde estaba quieto. Con eso, el layout anota la cara en un lugar equivocado y el chequeo de la cara del verificador no sirve en ese tramo. Esa toma no quedó en el reel (se usó otra), y con el corte final el seguimiento anda de punta a punta.",
+      "files": [
+        "styles/kinetic/tracking.py",
+        "styles/kinetic/render.py"
+      ],
+      "next_step": "Volver a ubicar los ojos después de cada corte (o cuando la coincidencia cae) en vez de confiar en el radio de búsqueda, y avisar al renderizar si el seguimiento queda quieto en un borde."
+    },
+    {
+      "id": "M14",
+      "title": "Los textos del motor kinético llegaban 0,16 s tarde respecto de la voz",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Feedback de Guido sobre IMG_4554 v2 (27/11/2026): «están desalineados los textos con el audio»",
+      "evidence": "Cada palabra empezaba a entrar en el momento en que empieza a sonar (su start de la transcripción) y quedaba en su lugar 0,16 s después (WORD_ENTRANCE_SECONDS, 4 cuadros a 25 cps), con desplazamiento y desenfoque mientras tanto: se veía llegar tarde. Medido en la v2 de IMG_4554: el audio del reel coincide con la transcripción (mediana de ±0,03 s por tramo de 10 s, retranscribiendo el reel), la imagen con el corte y el corte con el crudo (±1 cuadro, por correlación del movimiento) y DOOM no recodifica; pero en el cuadro en que empieza a sonar cada palabra, 198 de las 205 todavía no se veían.",
+      "files": [
+        "styles/kinetic/constants.py",
+        "styles/kinetic/text_layers.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/legibility.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "date": "2026-11-27",
+      "commit": "9015c29",
+      "verified_by": "Cada bloque de texto se dibuja adelantado WordBlock.lead_seconds (TEXT_LEAD_SECONDS = WORD_ENTRANCE_SECONDS): entrada, reposo y salida juntas, así no cambia la distancia entre bloques. El karaoke (una palabra por vez) va sin adelanto, porque adelantado una palabra corta se iba antes de sonar (pasó en la v3 con «que» y «y» del celular), y los gráficos tampoco. La legibilidad mide cada momento del texto contra el cuadro en que se ve. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: una palabra ya está quieta en su lugar en el cuadro en que empieza a sonar y los gráficos no se adelantan (falla con el adelanto en 0), el karaoke muestra cada palabra mientras suena (falla con el karaoke adelantado) y la legibilidad se mide en los cuadros adelantados; 91/91 pruebas del motor. En la v4 de IMG_4554, 188 de 205 palabras están quietas en su lugar al empezar a sonar (en la v2, 2) y las 17 del karaoke aparecen un cuadro después (0,04 s); el verificador da todo bien."
+    },
+    {
+      "id": "M15",
+      "title": "Objetos en pixel art de lo que se dice, en vez de repetir las escenas del video de presentación",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Feedback de Guido sobre IMG_4554 v4 (27/11/2026): «Crea assets según lo que está diciendo la persona en el video»",
+      "evidence": "El estilo kinético repetía en cada video las escenas del de presentación (EXEN6302): en IMG_4554 había ventana con recuadros en los ojos («era para el primer video, donde yo me presentaba»), celular y mapa aunque lo que se decía no los pedía, y los recuadros quedaron sobre la frente. El motor no tenía cómo ilustrar con objetos propios lo que se dice (un contrato, una balanza…).",
+      "files": [
+        "styles/kinetic/pixel_props.py",
+        "styles/kinetic/prop_overlays.py",
+        "styles/kinetic/system_scene.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/STYLE.md",
+        "assets/export_assets.py",
+        "assets/tests/test_export_assets.py",
+        "assets/README.md",
+        "assets/props/",
+        "profiles/guido.md"
+      ],
+      "date": "2026-11-27",
+      "commit": "ff0f2ee",
+      "verified_by": "pixel_props.py dibuja 15 objetos en pixel art con el contorno y la sombra del robotito; prop_overlays.py los anima (PixelProp, PixelPropSequence, SpinningGears y PromptBubble) y system_scene.py pone al robotito con sus partes conectadas por cables. Seis pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py (cada celda es un cuadrado entero con contorno oscuro, el objeto crece de a píxeles y solo se ve en su tiempo, el chat cambia en cada palabra, los engranajes giran, el globo escribe cada palabra al decirla, la escena conecta cada parte al nombrarla); 97/97 pruebas del motor. assets/export_assets.py exporta los objetos a assets/props/ (prueba de assets al día). La regla quedó en «Reglas del estilo» de styles/kinetic/STYLE.md y en la ficha de Guido. La v5 de IMG_4554 usa 17 objetos y la escena «sistema», sin ventana, celular ni mapa; el verificador da todo bien."
+    },
+    {
+      "id": "V7",
+      "title": "El chequeo de huecos tomaba dos textos distintos a la misma altura como una línea",
+      "area": "verification",
+      "impact": "low",
+      "status": "done",
+      "source": "Verificación de IMG_4554 v5 (27/11/2026)",
+      "evidence": "check_word_gaps comparaba cualquier par de palabras a la misma altura. En la escena «sistema» de IMG_4554 v5, las etiquetas «contexto» y «fuente», cada una debajo de su objeto y en bloques distintos del motor, daban «hueco de 357 px» entre 64,04 y 67,04 s.",
+      "files": [
+        "verification/layout_checks.py",
+        "verification/reel_contracts.py",
+        "verification/tests/test_verification.py"
+      ],
+      "date": "2026-11-27",
+      "commit": "ff0f2ee",
+      "verified_by": "reel_contracts.text_block_of lee el bloque de cada palabra del layout (text-<bloque>-<palabra>) y check_word_gaps mide huecos solo entre palabras del mismo bloque; si un id no dice su bloque, se mide como antes. Prueba nueva: dos etiquetas de bloques distintos no avisan y la misma separación dentro de un bloque sí (falla sin el arreglo); 52/52 pruebas del verificador. La v5 de IMG_4554 pasa sin avisos."
+    },
+    {
+      "id": "M16",
+      "title": "El seguimiento de ojos se corría de los ojos a la nariz (y fuera de la cara) en las grabaciones largas",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Feedback de Guido sobre TUSM1096 (27/11/2026): el círculo de los ojos quedaba desalineado",
+      "evidence": "styles/kinetic/tracking.py buscaba la franja de los ojos solo a 10 px (40 del crudo) del cuadro anterior y mezclaba la plantilla con lo encontrado en cada cuadro (TEMPLATE_UPDATE_RATE 0,08): cada error chico quedaba en la plantilla. En TUSM1096 (67,9 s, 13 tramos), contra el centro de los ojos medido a mano en el medio de cada tramo, el error crecía tramo a tramo: 4, 8, 19, 24, 29, 38, 49, 57, 57, 61, 68, 104 y 230 px; a los 65 s el punto estaba en (468, 924), afuera de la cara, con los ojos en (682, 876). Con la plantilla fija también se perdía (a los 15 s, 100 px): un movimiento rápido o un corte de más de 22 px y no volvía. Lo mismo pasó en IMG_4554: su eyes.json, hecho con ese seguimiento, se va a la frente y las cejas (la mediana queda a 83 px del nuevo) y en la v2 los recuadros de los ojos cayeron sobre la frente. Con el punto corrido mienten sin avisar la máscara de lo que va detrás de la cabeza (segmentation.py, legibility.py), la caja de la cara del layout que usa el verificador y lo que se dibuja sobre los ojos.",
+      "files": [
+        "styles/kinetic/tracking.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/layout_record.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "verification/reel_contracts.py",
+        "verification/layout_checks.py",
+        "verification/contact_sheet.py",
+        "verification/checks.py",
+        "verification/tests/test_verification.py"
+      ],
+      "date": "2026-11-27",
+      "commit": "7549f1a",
+      "verified_by": "La plantilla es la franja de los ojos del arranque y no cambia; en cada cuadro se busca en todo el cuadro (correlación normalizada por FFT a media resolución) y entre los candidatos de todos los cuadros se elige el camino más parecido que no salta sin un corte (Viterbi), siguiendo también de cerca los mejores caminos del cuadro anterior; el seguimiento lee los cortes del propio video (<video>.cuts.json). En TUSM1096, contra los 13 puntos medidos a mano: 17, 19, 9, 16, 8, 9, 8, 11, 13, 11, 11, 17 y 23 px (máximo 23 en vez de 230, mediana 11 en vez de 49); contra el seguimiento tramo por tramo anclado en esos puntos, mediana 13 px y máximo 49 (antes 56 y 244), y tarda unos 7 s, como antes (8 s). IMG_4554 revisado a ojo en 40 cuadros: el punto queda entre los ojos (también con la cabeza inclinada y los ojos cerrados). Si el parecido baja de 0,3 por medio segundo, el render avisa el tramo; ReelPlan.eye_track_path usa un <video>.eyes.json medido tal cual. El layout guarda el punto de los ojos de la cara y la hoja de cuadros del verificador lo marca en magenta con la caja de la cara (render de TUSM1096 de punta a punta y verify_reel.py: el punto cae entre los ojos en todos los cuadros de la hoja). Pruebas nuevas con cuadros sintéticos de 30 s (parpadeos, luz que cambia, dos cortes avisados o sin avisar, la cara tapada 1,6 s) y con un video H.264 real: el seguimiento anterior falla las tres primeras (se pierde en el primer corte: hasta 53 px de 270). 104/104 pruebas del motor y 54/54 del verificador."
+    },
+    {
+      "id": "R5",
+      "title": "Regla: cuando algo sale mal, arreglar la causa en el motor o en la regla, con su PR",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido (27/11/2026), a partir del círculo de los ojos desalineado en TUSM1096",
+      "evidence": "Un error que se veía en un video (el círculo de los ojos corrido) se corregía en ese video, pero la causa estaba en el motor (tracking.py) y ya había pasado antes (IMG_4554 v2, recuadros sobre la frente) sin que se arreglara: quedó escrito como una regla del estilo en vez de arreglarse el motor.",
+      "files": [
+        "CLAUDE.md"
+      ],
+      "date": "2026-11-27",
+      "commit": "7549f1a",
+      "verified_by": "Sección nueva «Cuando algo sale mal: arreglar la causa, no solo el video» en CLAUDE.md (debajo de «Mi estilo», así no la pisa el kit): verificar cada paso sin esperar a que lo marquen; buscar si la causa es del motor, de una regla o de la sesión; si es del motor o de una regla, arreglarla con su prueba y su entrada en el registro, en una rama propia, con PR y el loop de autofix de Codex (pedido permanente, también en un subagente); avisar qué se encontró y el link del PR. «Verificar siempre» suma mirar el punto de los ojos en la hoja de cuadros. El primer caso es M16."
+    },
+    {
+      "id": "V8",
+      "title": "El verificador no veía los gráficos que dibujan las escenas (el robotito y los objetos de la escena «sistema», las tarjetas, el celular, la carpeta)",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Error que se vio en la hoja de cuadros de TUSM1096 v1 (27/11/2026): la diana de la escena «sistema» quedaba debajo de la columna de íconos de Instagram y el verificador decía «✔ Instagram: textos y gráficos adentro de la zona segura de Instagram»",
+      "evidence": "El layout (<reel>.layout.json) traía solo lo que el render pega mientras dibuja un texto o un gráfico del plan, y la cara: lo que las escenas dibujan sobre su fondo no se anotaba, así que el chequeo de Instagram no lo veía. En TUSM1096 v1 la SystemScene tenía los objetos en x 260 y 820, y 640 y 1050, con pixel_size=8: la diana (unos 264 px de ancho) iba de x ~688 a ~952 a la altura de y ~1050, adentro de la columna de íconos (x ≥ 845 desde y 900); la carpeta de arriba (x 820, y 640) llega con su imagen a x 960, pero su tinta termina en 944 y no toca el aire del borde (x 950). verify_reel.py dio «✔ Instagram»; se vio a ojo en review/reel_v1_frames_4.jpg (54,4 a 58,1 s) y se corrigió a mano en la v2 (x 290 y 740, pixel_size=6). Pasaba lo mismo con las tarjetas del mapa y de «analizando», el celular y la carpeta: en el plan de ejemplo, la tarjeta de «analizando» y la carpeta tocaban la columna de íconos y la tarjeta «consejos» quedaba pegada al borde izquierdo, sin aviso.",
+      "files": [
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/system_scene.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/safe_layout.py",
+        "styles/kinetic/layout_record.py",
+        "styles/kinetic/graphics.py",
+        "styles/kinetic/ui_elements.py",
+        "styles/kinetic/kinetic_paths.py",
+        "styles/kinetic/examples/account_intro_plan.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "verification/reel_contracts.py",
+        "verification/layout_checks.py",
+        "verification/tests/test_verification.py",
+        "CLAUDE.md"
+      ],
+      "date": "2026-11-27",
+      "commit": "8722ef7",
+      "verified_by": "Cada escena dice qué dibuja encima de su fondo (Scene.layout_parts): el robotito y cada objeto de la escena «sistema», las tarjetas del mapa y de «analizando», el celular, la carpeta con los documentos que ya cayeron y su nombre, y el cursor; sale de las mismas funciones con que la escena lo dibuja, y el render lo anota en el layout como gráficos (render._compose, como la cara). Queda afuera el fondo (el video, la ventana de presentación, el pergamino, el texto que corre) y lo que entra o se va con la cámara (la salida del celular, el zoom a la carpeta, un documento que cae, el cursor que llega, una tarjeta del mapa cortada por el borde). El layout pasa a slate.reel_layout/2; con uno /1 el chequeo de Instagram dice que los gráficos de las escenas no se controlaron. Antes de dibujar, safe_layout.warn_about_scenes corre el mismo chequeo del verificador sobre las escenas y avisa, sin mover nada. El plan de ejemplo centra la carpeta y la tarjeta de «analizando» en el área segura y para la cámara del mapa 20 px más a la izquierda. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: con los objetos de la v1 de TUSM1096 (la diana y la carpeta reales) el layout dibujado por el motor da aviso por la diana en el verificador y el mismo aviso antes de dibujar, y la v2 no (falla sin el arreglo: el layout no trae los objetos); las cajas coinciden con lo que se pinta (la tarjeta, a 3 px de la tinta pegada; el celular y la carpeta, a 16 px de los píxeles); lo que entra o se va con la cámara no se anota; y el plan de ejemplo no deja gráficos de escenas en una zona. En verification/tests/test_verification.py, un gráfico de escena bajo los íconos da aviso y un layout /1 dice que no trae las escenas. 107/107 pruebas del motor y 55/55 del verificador."
+    },
+    {
+      "id": "V9",
+      "title": "Las letras que el motor dibuja como gráfico (el «LEVEL UP!» pixel) no podían ir en la zona de precaución",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido sobre el PR #21 (27/11/2026): «También tenés en cuenta lo que te había dicho de que ciertas letras que son gruesas y grandes, no importa si van un poco por encima del borde superior»",
+      "evidence": "La regla de la zona de precaución (y 108 a 215: entra lo que se distingue de Instagram, blanco grueso desde 80 px de tinta o de color desde 60) se aplicaba solo a los textos del plan. Las letras que dibuja un gráfico iban adentro de su caja: el «LEVEL UP!» de LevelUpBurst, amarillo y grande, en esa zona daba siempre aviso, y keep_inside lo bajaba. En TUSM1096, keep_inside bajó el «level up» 74 px; medido con su plan, lo que subía a la zona eran las estrellas del estallido (hasta y 132), no las letras (desde y 326).",
+      "files": [
+        "verification/reel_contracts.py",
+        "verification/layout_checks.py",
+        "verification/tests/test_verification.py",
+        "styles/kinetic/layout_record.py",
+        "styles/kinetic/overlays.py",
+        "styles/kinetic/safe_layout.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "CLAUDE.md"
+      ],
+      "depends_on": [
+        "V8"
+      ],
+      "date": "2026-11-27",
+      "commit": "da60aee",
+      "verified_by": "Las letras de un gráfico van aparte en el layout: layout_record.lettering() las anota como otro gráfico con «letters», «accent» y «weight» (el «LEVEL UP!»: amarillo y heavy; «XP» y «+XP» son chicas y siguen dentro del gráfico), y una ScenePart puede decir lo mismo con look. check_instagram_zones las juzga como un texto en la zona de precaución (stands_out) y warn_about_scenes lo hereda; keep_inside las mide aparte con el registrador del render (safe_layout.graphic_parts) y las deja quedarse en esa zona si se distinguen, nunca arriba de y 108, mientras lo demás del gráfico sigue afuera. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: un «LEVEL UP!» amarillo grande con las letras en y 150 da información en el layout que dibuja el motor, uno chico o una figura pixel ahí da aviso y arriba de y 108 también (falla con el LevelUpBurst o el verificador de antes); keep_inside deja ahí las letras grandes de un letrero pixel, baja las chicas a 215 y sube a 108 las que están más arriba; el título de una escena con look se juzga como texto antes de dibujar y en el layout. En verification/tests/test_verification.py, lo mismo sobre un layout escrito a mano y un «letters» inválido da error. 110/110 pruebas del motor y 56/56 del verificador. Con el plan de TUSM1096, el «level up» sigue bajando 74 px: lo empujan sus estrellas, que son parte del gráfico."
+    },
+    {
+      "id": "M17",
+      "title": "El seguimiento de ojos se iba a la pared cuando la persona grabó de lejos (la cara chica en el cuadro)",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Error visto en el proyecto #4 (27/11/2026): el punto de los ojos marcaba los cuadros colgados y el techo",
+      "evidence": "styles/kinetic/tracking.py busca siempre la misma franja de los ojos (TEMPLATE_HALF_WIDTH 36 × TEMPLATE_HALF_HEIGHT 13 en el cuadro de seguimiento: 288×104 px del crudo), pensada para una cara de cerca. En #4 Guido grabó más lejos: de un ojo al otro hay ~100 px del crudo (medido a ojo con grilla en el cuadro de arranque; en TUSM1096, ~126; en IMG_4554, ~175; en EXEN6302, ~187). La franja abarcaba la pared y los cuadros colgados al lado de la cabeza, y eso es lo que más pesaba en ella: en #4_body_cut.mp4 (63 s, 10 cortes de la misma toma), con track_eye_band_with_similarity desde (550, 837) a 1 s, el punto marcaba (699, 718) a los 2 s con los ojos en (555, 849) y (160, 480) —el techo— de 45 a 63 s; contra los ojos medidos (#4_body_cut.eyes.json) la mediana del error era 198 px y 885 de 1577 cuadros quedaban a más de 30 px. doubtful_stretches no avisaba nada: el parecido no bajaba de 0,45. Además, en un corte moverse no costaba nada (se marcan dos cuadros por corte), así que el camino podía irse al fondo por un cuadro y volver gratis en el siguiente: con una franja más angosta pero los saltos gratis, a los 48,5 s el punto saltaba 322 px por un cuadro.",
+      "files": [
+        "styles/kinetic/tracking.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/STYLE.md"
+      ],
+      "depends_on": [
+        "M16"
+      ],
+      "date": "2026-11-27",
+      "commit": "364e961",
+      "verified_by": "El motor sigue con cuatro anchos de franja (BAND_SCALES: 1, 0,8, 0,65 y 0,5 de la de siempre) y usa el camino en el que los ojos más se parecen a los del arranque medidos con las cuatro franjas (_band_agreement): un camino en los ojos se parece con todas; uno que se fue a la pared, solo con la ancha. Ante un casi empate (BAND_AGREEMENT_TOLERANCE 0,015) gana la más ancha, así una cara de cerca se sigue como antes. En un corte moverse cuesta diez veces menos que entre cuadros seguidos, pero no cero (CUT_MOTION_COST_PER_PX 0,003). El render dice cuando usa una franja más angosta. Con el video real (solo leído): en #4_body_cut.mp4 queda la franja 0,8 y, contra #4_body_cut.eyes.json, mediana 3,7 px, p95 13,2 y máximo 21,6 (a los 2,24 s; en la tira de control el punto nuevo cae entre los ojos y el medido, un poco más arriba), ningún cuadro a más de 30 px; x 516–604 e y 818–897 (los medidos, 507–603 y 825–900). Los tres ganchos de #4: máximo 14, 6 y 12 px. Las caras de cerca quedan iguales: TUSM1096 e IMG_4554 se siguen con la franja de siempre y el camino es idéntico al de M16 (0,0 px de diferencia en IMG_4554; en TUSM1096 la misma mediana de 12,7 px contra el seguimiento anclado tramo por tramo). Tarda más: unos 20 s para 63 s de video y 30 s para 84 s (antes, unos 7), y queda en la caché en disco. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: una cara de lejos con rasgos suaves delante de dos cuadros colgados iguales (el motor de main se pierde: hasta 171 px y 341 de 400 cuadros afuera; ahora, 0,8 px como máximo y franja más angosta, con el aviso del render), un corte de la misma toma con una mano delante de los ojos y un retrato colgado lejos (con los saltos gratis el punto se va al retrato) y la cara de cerca de las pruebas de M16 sigue con la franja de siempre. 112/112 pruebas del motor."
+    },
+    {
+      "id": "M18",
+      "title": "La caja de la cara y los recuadros de los ojos suponen una cara de cerca",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Revisión de M17 (27/11/2026)",
+      "evidence": "scenes._face_box_around (la caja de la cara del layout, que usa el chequeo «tapa la cara» del verificador) y los recuadros de los ojos de la ventana de presentación (draw_eye_boxes) toman la distancia entre los ojos de una constante, EYE_SPAN_SOURCE_PX = 170 px del crudo. En #4 hay ~100 (medido a ojo con grilla en el cuadro de arranque): la caja de la cara sale ~1,7 veces más ancha y alta que la cara, así que el verificador puede avisar «tapa la cara» con textos que no la tocan, y los recuadros de los ojos quedarían grandes. No se midió todavía en un render de #4.",
+      "files": [
+        "styles/kinetic/face_size.py",
+        "styles/kinetic/scenes.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/STYLE.md"
+      ],
+      "depends_on": [
+        "M17"
+      ],
+      "date": "2026-11-28",
+      "commit": "78c1779",
+      "verified_by": "La caja de la cara y los recuadros de los ojos usan la distancia entre los ojos del contexto de cada cuadro (FrameContext.eye_span), que el render mide antes de dibujar (face_size.py): en 15 cuadros repartidos en el video, alrededor del punto de los ojos que ya tiene (el seguimiento o el <video>.eyes.json), busca el par de manchas oscuras iguales a los dos lados (laplaciano de gaussiana a la escala de cada distancia candidata): en las grabaciones de Guido es el comienzo de las cejas. La mediana, por 1,15 (en #4, 86 px entre las cejas y ~99 entre los ojos), es la distancia entre los ojos. Hasta 120 px la caja usa la medida; desde 135, la de siempre (EYE_SPAN_SOURCE_PX, 170); en el medio se mezcla sin saltos. Si en menos de 5 cuadros hay un par o las medidas no coinciden, queda la de siempre. El plan puede decirla (ReelPlan.eye_span_px). M17 no alcanzaba: con los ojos medidos (#4 y TUSM1096 usan eye_track_path) no hay seguimiento ni ancho de franja, y la franja de 0,8 de #4 daba 136 px, todavía 1,36 veces la cara. Con el video real (solo leído): los tres ganchos de #4 miden 99, 101 y 101 (los 15 cuadros de cada uno entre 99 y 113) y el cuerpo 115; TUSM1096 145, IMG_4554 216 y EXEN6302 214, así que esas tres quedan con la caja de siempre, igual que antes. Tarda unos 4 s por video y queda en la caché en disco. En la hoja de cuadros del gancho 3 renderizado con el motor nuevo, la caja magenta va de las cejas al mentón y de mejilla a mejilla (antes era 1,7 veces más grande: con los layouts de main, el verificador nuevo decía que el robotito que saluda en el cuerpo tapaba el 10 % de la cara, y con la caja real no la toca). Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: una cara de prueba de lejos (100 px entre ojos) tiene una caja de su ancho (±12 %) y la de antes era 1,5 veces o más; una de cerca (180) y una pared lisa dejan la de siempre; la mezcla entre las dos sube sin saltos; y un render de un crudo con esa cara y los ojos medidos mide ~100, lo dice y cada cuadro usa esa medida. Fallan con el motor de antes."
+    },
+    {
+      "id": "C5",
+      "title": "Unir piezas ya renderizadas en un reel (un gancho y el cuerpo), con su lista de cortes, su layout y su transcripción",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026): «las primeras tres frases son ganchos […] generá tres videos cortitos por cada gancho y después un video para todo el resto […] simplemente los concatenás»",
+      "evidence": "No había cómo armar un reel con piezas renderizadas aparte: unirlas a mano con ffmpeg deja el reel sin <reel>.cuts.json (el hook de subida lo bloquea), sin layout (el verificador no revisa textos ni zonas de Instagram) y sin transcripción (DOOM vuelve a transcribir). Renderizar cada reel entero repite el cuerpo, que es lo más largo (en #4, 63 s de 69).",
+      "files": [
+        "cutting/join_pieces.py",
+        "cutting/piece_join.py",
+        "cutting/cut_settings.py",
+        "cutting/tests/test_join_pieces.py",
+        "CLAUDE.md"
+      ],
+      "date": "2026-11-27",
+      "commit": "f8b7e8b",
+      "verified_by": "cutting/join_pieces.py une video y sonido con el filtro concat (el sonido de cada pieza recortado o completado al largo exacto de su video, contado en paquetes, y el reel entero con LOUDNORM_FILTER), y deja al lado la lista de cortes (los tramos de todas las piezas en orden; de crudos distintos, «sin_cortes_verificables» con aviso), el layout (elementos corridos a su cuadro, ids renumerados sin pisarse y que text_block_of sigue leyendo, una sola cara con sus ojos) y la transcripción corrida. No pisa un reel (--force), escribe todo en temporales y publica la lista última; con --force aparta el reel de antes como copia (.anterior) y, si la publicación falla (el video abierto en un reproductor de Windows, un Ctrl+C), lo devuelve entero (review de Codex en el PR #26). cutting/tests/test_join_pieces.py 8/8 con piezas sintéticas reales (ffmpeg); la de la vuelta atrás falla con la publicación anterior. Con #4: los tres reels (gancho 1, 2 y 3 + el mismo cuerpo, 68,6 a 69,6 s) pasan verify_reel.py sin errores ni avisos: -14,2 LUFS, 12 tramos sin palabras cortadas, layout con textos, zonas, cara y legibilidad en verde; unir cada uno tarda unos 24 s contra ~2 min de renderizar el reel entero."
+    },
+    {
+      "id": "R6",
+      "title": "Regla: preguntar si el video trae varios ganchos y, si los trae, un reel por gancho con el cuerpo renderizado una vez",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026): «estas preguntas de si el video tiene ganchos […] la hagas en el proyecto, lo dejes como una regla»",
+      "evidence": "El flujo de edición asumía un gancho por video: con varios ganchos grabados al principio había que adivinarlo y armar a mano un reel por gancho.",
+      "files": [
+        "CLAUDE.md"
+      ],
+      "date": "2026-11-27",
+      "commit": "f8b7e8b",
+      "depends_on": [
+        "C5"
+      ],
+      "verified_by": "«Antes de editar un video» suma la pregunta con botones «¿El video trae varios ganchos grabados?», y la sección nueva «Videos con varios ganchos» dice cómo: cortar cada gancho y el cuerpo con cut.py (<crudo>_hook1_cut…, <crudo>_body_cut), 3 textos de arriba por gancho en el borrador, renderizar cada pieza una vez en pieces/, el destello partido en la unión, unir con cutting/join_pieces.py, nombres reel_h1_v1.mp4…, verificar y subir cada uno, y qué se rerenderiza en cada corrección. El ejemplo es 3 Editados/#4 (plan_common.py, plan_hooks.py, plan_body.py)."
+    },
+    {
+      "id": "B4",
+      "title": "Objetos pixel nuevos: informe con gráfico, informe con tildes, enlace de cadena y edificio oficial",
+      "area": "styles",
+      "impact": "low",
+      "status": "done",
+      "source": "Regla de Guido (27/11/2026): crear assets en pixel art para lo que se dice, en cada video (#4: informes, el enlace de donde salió, fuentes oficiales)",
+      "evidence": "En #4 se habla de informes, de acompañar cada afirmación con su enlace y de buscar en fuentes oficiales: no había un objeto pixel para ninguno de los tres.",
+      "files": [
+        "styles/kinetic/pixel_props.py",
+        "assets/props/report.png",
+        "assets/props/report_checked.png",
+        "assets/props/link.png",
+        "assets/props/building.png",
+        "assets/README.md"
+      ],
+      "date": "2026-11-27",
+      "commit": "f8b7e8b",
+      "verified_by": "«report», «report_checked» (el informe con un tilde verde en cada renglón, para «verificá las referencias», pedido con el feedback de la v1: en lugar de la pantalla «analizando»), «link» y «building» en pixel_props.PROPS (con el contorno y la sombra de los demás), exportados por assets/export_assets.py a assets/props/ y en el catálogo. Se ven en los tres reels de #4 (hoja de cuadros del verificador)."
+    },
+    {
+      "id": "M19",
+      "title": "Con la cara chica, la máscara de la persona se comía el techo y la pared: a «SEGUNDO» y «TERCERO», detrás de la persona, les faltaba una letra",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Feedback de Guido sobre el video #4 (27/11/2026): «para segundo y tercero se corta la palabra»",
+      "evidence": "styles/kinetic/segmentation.py (person_mask) rellenaba cada columna de la zona de la cabeza (los ojos ± 250 px del crudo, desde 520 arriba de los ojos hasta los hombros) desde lo PRIMERO que parecía persona contando desde arriba, suponiendo que era el borde del pelo. En #4 Guido grabó lejos (~110 px del crudo de un ojo al otro) y en esa zona entraban el techo gris y la junta techo–pared, que _foreground toma como persona (oscuros o un poco de cada): la máscara era el rectángulo entero de la zona desde el techo (en 8,6 s de #4_body_cut.mp4, desde y ≈ 540 del crudo, con el pelo empezando en y ≈ 630), con la pared de los costados de la cabeza, y algunas columnas subían hasta la lámpara. A «SEGUNDO» le faltaba la «N» y a «TERCERO» la «R», 250 px arriba de la cabeza. legibility.py y el chequeo «Legible» del verificador miden con esta misma máscara y dieron «se lee»: con el plan del cuerpo de #4, «SEGUNDO» se veía el 86–88 % (más del 75 % que pide «Legible») y «TERCERO» el 89 % en la mediana, con cuadros de hasta el 26 %. El render solo avisaba que «el 26 % de los costados parece persona». La sesión de #4 los pasó adelante en la v2 del plan.",
+      "files": [
+        "styles/kinetic/segmentation.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "date": "2026-11-27",
+      "commit": "36cf194",
+      "verified_by": "La cabeza es ahora lo que parece persona y está conectado con la cara sin pasar por fondo (segmentation._connected_to, desde un recuadro de piel entre los ojos y la nariz; sin recorrer píxel por píxel: suma tramos enteros de filas y de columnas hasta que no crece más). Se rellena en cada columna desde su borde de arriba, como antes (los ojos y los dientes siguen siendo persona), y en cada fila solo hasta lo más ancho de la cabeza en las filas cercanas (± ROW_SPAN_REACH_SOURCE_PX, 40 px del crudo): la pared de abajo de un cuadro colgado pegado al pelo ya no cuenta. Si alrededor de los ojos no hay nada que parezca persona, la zona de la cabeza no se rellena. Con el video real (solo leído): con el plan del cuerpo de #4 y «SEGUNDO» y «TERCERO» otra vez detrás (como en la v1), «SEGUNDO» se ve el 100 % en los 14 cuadros medidos (antes, 86–88 %) y «TERCERO» del 88 al 100 %, mediana 100 % (antes, desde el 26 %); en el cuadro de 8,4 s, con la máscara de main falta la «N» y con la nueva se lee entero. En 1, 8,6 y 15 s la máscara deja de tomar entre el 6,5 y el 6,9 % del cuadro (el techo, la pared de los costados de la cabeza y la de abajo de los cuadros colgados) y no suma nada. Caras de cerca, en un cuadro por segundo de TUSM1096 (68 cuadros), IMG_4554 (85), EXEN6302 (38) y del cuerpo de #4 (64): la máscara nueva nunca marca persona donde la de main no, la cara (de 0,4 distancias entre ojos arriba de los ojos a 1 abajo, ± 0,6 a los costados) queda cubierta igual, el 100 % en todos, y el recuadro de los ojos siempre encuentra piel; saca en promedio el 4,4 % del cuadro en TUSM1096, el 1,6 % en IMG_4554, el 1,0 % en EXEN6302 y el 6,7 % en #4, y en los 10 cuadros que se miraron a ojo lo que saca es pared y techo. Alcanzan de 2 a 4 pasadas. Tarda unos 8 ms más por cuadro (de ~52 a ~60 ms, casi todo sigue siendo _foreground). Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: una cara chica con la junta del techo oscura dentro de la zona de la cabeza y un cuadro colgado pegado al pelo (la pared de arriba, la junta, la pared de al lado de la cara y la de abajo del cuadro no son persona; el pelo, los ojos, los dientes, el cuello y la remera sí) y el punto de los ojos en la pared (la cabeza no se rellena): las dos fallan con la máscara de main. 114/114 pruebas del motor y 56/56 del verificador."
+    },
+    {
+      "id": "M20",
+      "title": "Con la cara chica, los hombros de afuera de la zona de la cabeza no cuentan como persona",
+      "area": "kinetic_engine",
+      "impact": "low",
+      "status": "pending",
+      "source": "Revisión de M19 (27/11/2026)",
+      "evidence": "segmentation.person_mask toma como persona, arriba de la fila de los hombros (los ojos + SHOULDERS_BELOW_EYES_SOURCE_PX = 380 px del crudo), solo lo que está en la zona de la cabeza (los ojos ± 250 px). Las dos medidas son de una cara de cerca. En #4 (~110 px del crudo de un ojo al otro), en 8,6 s de #4_body_cut.mp4 el hombro derecho empieza en y 1100 (x 810), 1114 (x 840) y 1146 (x 880) del crudo, y la máscara recién en y 1238: un texto detrás de la persona a esa altura se dibujaría encima del hombro. No se vio todavía en un render (los textos de detrás de #4 van arriba).",
+      "next_step": "Que la zona de la cabeza y la fila de los hombros salgan del tamaño de la cara (la misma estimación que pide M18), o que arriba de los hombros cuente también, afuera de la zona, lo conectado con la cara (segmentation._connected_to); medirlo con los hombros de #4 y con las caras de cerca."
+    },
+    {
+      "id": "M22",
+      "title": "Los objetos pixel que van al costado de la cara la tapaban: el motor los corre al costado del área segura y los mueve con la cara, y el verificador avisa cualquier cuadro en que un gráfico la tapa",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026): «hay ciertos pixel art que me tapan la cara. Lo pones al costado de mi cara y podría estar más al costado y se vería bien igual, para que no me tape la cara, tanto del lado izquierdo como del lado derecho»; con la hoja de cuadros: «tenés bastante espacio a los costados»; y «Podés moverlo cuando se mueve mi cara. Eso podría decirle al verificador y al motor que lo corrijan»",
+      "evidence": "Los planes ponen los objetos pixel en posiciones fijas «al costado» (en #4, PROP_LEFT = (260, 620) y PROP_RIGHT = (820, 640)) y la cara se mueve con cada ángulo: en el gancho 3 de #4 el informe pixel de (820, 640) y la lupa que lo recorre tapaban el costado derecho de la cara cuando la cámara la pasaba a la derecha (x de los ojos ~640, zoom ~1,4). El motor solo los acomodaba a las zonas de Instagram (safe_layout.keep_inside) y el verificador decía «ningún texto tapa la cara»: no miraba los gráficos. Con el verificador nuevo sobre el layout del reel_h3_v5 de #4 (solo leído; caja de la cara de antes de M18), el informe tapa el 14 % del óvalo de la cara de 3,76 a 5,84 s y la lupa, el 8 %. Un primer intento (correr cada objeto una sola vez para todo su tramo) no alcanzaba en ese gancho: el informe aparece con la cara a la izquierda y sigue cuando pasa a la derecha, así que quieto no entra en ningún costado; lo dejaba al costado izquierdo tapando el 10 % de la caja de la cara de 2,28 a 3,72 s (con la cara a la izquierda), y con un texto en el lugar libre el motor fallaba (IndexError en face_avoidance._span).",
+      "files": [
+        "styles/kinetic/face_avoidance.py",
+        "styles/kinetic/overlays.py",
+        "styles/kinetic/prop_overlays.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/kinetic_paths.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/STYLE.md",
+        "verification/layout_checks.py",
+        "verification/thresholds.py",
+        "verification/tests/test_verification.py"
+      ],
+      "depends_on": [
+        "M18"
+      ],
+      "date": "2026-11-28",
+      "commit": "78c1779",
+      "verified_by": "Antes de dibujar, el render (face_avoidance.keep_off_face) mide cada gráfico con avoids_face (objetos pixel, la secuencia, los engranajes, el cronómetro y el robotito que saluda; avoid_face=False deja uno quieto) en los cuadros en que se ve, con el mismo registrador del layout, y los que se pisan van juntos (la lupa con su informe). Si el grupo toca la caja de la cara (de su tamaño real, M18) con un margen de 0,2 distancias entre ojos y está al costado, tiene tres lugares a la misma altura: el del plan y el borde del área segura de cada costado (x 130; a la derecha, 950 arriba de los íconos y 845 desde ahí), como pidió Guido. En cada cuadro medido, cada lugar cuesta: tapar el óvalo de la cara (verification/layout_checks.face_cover_share, lo mismo que mide el verificador) es lo peor; después tocar la caja, pisar un texto u otro gráfico y tocar el margen; no estar donde lo puso el plan o estar del otro lado de la cara cuesta casi nada. Cambiar de lugar cuesta poco en un corte (los del plan y los del video), más deslizándose en una toma y mucho cruzando la cara en una toma. Se elige el recorrido más barato (programación dinámica): si un lugar sirve todo el tramo, se corre una vez y queda quieto (como antes); si no, lleva un overlays.FaceShift que se suma al dibujarlo (el plan no cambia y viaja a los procesos del render): salta en el primer cuadro del ángulo nuevo, se desliza 0,5 s con aceleración y frenado en una toma (mientras el lugar de antes sigue libre) o se achica y vuelve a crecer del otro lado si tiene que cruzar la cara. Cada borde se mide con los cuadros en que el grupo está ahí y la grilla de píxeles nunca lo deja afuera del área segura. Después mide el recorrido: avisa si igual tapa el óvalo al menos el 2 % (GRAPHIC_FACE_COVER_RATIO, el umbral del verificador) o pisa un texto, dice si solo roza una esquina de la caja y, si quedó libre, cómo lo movió. Si la toca desde arriba o abajo no lo corre: avisa si la tapa y, si solo roza una esquina, lo dice sin avisar. El verificador avisa en «Cara» un gráfico sobre al menos el 2 % del óvalo de la cara en cualquier cuadro, aunque sea uno solo, y solo en cuadros con la cara. Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: el informe al costado de la cara se corre al borde una vez y queda quieto; uno lejos, uno con avoid_face=False y uno sin la persona no se mueven; la lupa va con su informe; el caso del gancho 3 (la cara cambia de lado en un corte): queda en su lugar en el primer ángulo, salta al borde izquierdo en el primer cuadro del segundo, no toca la cara en ningún cuadro y el recorrido sobrevive a pickle; la cara se acerca en una toma y el borde está ocupado por un texto que se va: se desliza al borde sin tocar la cara ni el texto, siempre hacia afuera y de a pasos de 25 px o menos; la cara cruza el objeto en una toma: se achica, no se ve en el salto y vuelve a crecer del otro lado; uno más ancho que el lugar libre se avisa; uno arriba de la cabeza se avisa y uno que solo roza la esquina de la caja se dice sin avisar; con un texto en el borde va al otro costado. Con el motor de antes (HEAD 3dce374, en una copia): en el caso del corte tapa la cara en 25 cuadros, al cruzar en 14 y con el texto que se va falla con IndexError; con el nuevo, 0 en los tres. En verification/tests/test_verification.py: el informe que tapa el costado de la cara avisa, un gráfico que tapa la cara un solo cuadro avisa, uno en la esquina de la caja o en una escena sin la persona no, y la parte del óvalo que tapa una caja se mide bien. Con #4 (copias temporales de plan_hooks.py y plan_body.py apuntadas al motor nuevo, solo leyendo los videos y los ojos medidos): en los ganchos 1 y 2 nada toca la cara y nada se mueve; en el gancho 3 el informe queda donde lo puso el plan con la cara a la izquierda (2,4 a 3,7 s) y en el corte de «lo difícil» (3,76 s) salta con la lupa al costado izquierdo: en los cuadros de 4,6 y 5,5 s ninguno toca la cara. En el cuerpo, el robotito que saluda salta al costado izquierdo en el corte de 1,00 s, el libro cambia de costado en el corte de 34,64 s y los demás se corren una vez; la lupa de «revise», arriba de la cabeza, solo roza una esquina de la caja y se dice sin avisar. En la review del PR #29, Codex marcó que el rebote al volver a crecer después de un salto al otro lado de la cara no se medía: un objeto de 7 px se dibuja de 8 un momento y quedaba 10 px afuera del área segura en un cuadro. Ahora el recorrido se mide como se dibuja (con cada cuadro del rebote) y, si en algún lugar se sale, ese lugar se corre lo que falta; la prueba del cruce lo controla con un objeto de 7 px."
+    },
+    {
+      "id": "M21",
+      "title": "Escena pixel a pantalla completa: objetos pixel y el robotito que aparecen, siguen un recorrido y se van",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026): «por cada frase trate de crear animaciones que expliquen lo que yo estoy contando. Incluso también podría ocupar toda la pantalla […] Podrías hacer lo mismo con alguna animación con pixel art»",
+      "evidence": "Las únicas escenas a pantalla completa eran fijas para un caso (la carpeta, el celular, el mapa, «analizando», la escena «sistema»): para explicar otra frase con una animación pixel sin la cara había que escribir una escena nueva cada vez.",
+      "files": [
+        "styles/kinetic/pixel_stage.py",
+        "styles/kinetic/system_scene.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "date": "2026-11-27",
+      "commit": "ec47af9",
+      "verified_by": "styles/kinetic/pixel_stage.py: PixelStageScene con StageActor (un objeto de pixel_props.PROPS o el robotito, con su recorrido ((segundo, (x, y)), …), cuándo aparece y cuándo se va); crece con rebote, se mueve con aceleración suave y se achica al irse, siempre en píxeles enteros de su dibujo, sobre el fondo de grilla de las escenas pixel (pixel_grid_background, que ahora comparte la escena «sistema»). Cada actor va al layout (layout_parts) y se avisa antes de dibujar si Instagram lo tapa. 5 pruebas nuevas (recorrido en píxeles enteros, la caja del layout contra la tinta pintada, el aviso de Instagram, errores claros y el mismo fondo de la escena «sistema»): 117/117 del motor. Usada en #4 (body_v3) para «dale acceso a tus informes anteriores, documentos de referencia y bibliografía»."
+    },
+    {
+      "id": "R7",
+      "title": "Regla: una animación pixel que explique cada frase, también a pantalla completa",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026)",
+      "evidence": "Los objetos pixel se agregaban en algunas palabras; Guido pidió que cada frase tenga una animación que la explique, y que pueda ocupar toda la pantalla sin su cara, en pixel art.",
+      "files": [
+        "profiles/guido.md",
+        "styles/kinetic/STYLE.md"
+      ],
+      "date": "2026-11-27",
+      "commit": "ec47af9",
+      "depends_on": [
+        "M21"
+      ],
+      "verified_by": "Regla en «Reglas aprendidas» de profiles/guido.md (frase por frase, un objeto o mecanismo que se reconoce y cuyo movimiento cuenta lo que se dice, al costado de la cara o a pantalla completa por un tramo corto, sin repetir recursos seguidos) y en «Reglas del estilo» del kinético, con la escena pixel (M21) como forma de ocupar toda la pantalla. Se evaluaron dos recursos externos: anatomy (ilustraciones isométricas vectoriales, no pixel art, de una a cuatro horas por figura: no sirve; se adoptó su idea de que el objeto es la explicación) e Ink Studio (escenas 3D con aspecto pixel art: arranca sin instalar nada y sale prolijo con el contorno agregado, pero cada objeto se modela de nuevo en JS y tarda ~1 s por cuadro; Guido vio la prueba al lado de sus assets y prefirió sus assets 2D, así que no se integra: queda anotado en profiles/guido.md)."
+    },
+    {
+      "id": "B5",
+      "title": "Tilde verde y X roja en pixel art para contraponer lo que está bien y lo que está mal",
+      "area": "styles",
+      "impact": "low",
+      "status": "done",
+      "source": "Feedback de Guido sobre el gancho 3 de #4 (27/11/2026): «ahí podrías usar emojis […] estilo pixel art, que sean tipo un tilde y una X […] que la tilde esté en verde y que la X esté en rojo. Es más visual»",
+      "evidence": "La portada del gancho 3 («escribirlo: fácil / COMPROBARLO: difícil») contraponía fácil y difícil solo con palabras.",
+      "files": [
+        "styles/kinetic/pixel_props.py",
+        "assets/props/check.png",
+        "assets/props/cross.png",
+        "assets/README.md"
+      ],
+      "date": "2026-11-27",
+      "commit": "ec47af9",
+      "verified_by": "«check» y «cross» en pixel_props.PROPS (con el contorno y la sombra de los demás), exportados a assets/props/ y en el catálogo. En el gancho 3 de #4 reemplazan a «fácil» y «difícil» en la portada y aparecen cuando se dicen."
+    },
+    {
+      "id": "R8",
+      "title": "Regla: pixel art acompañando al texto siempre que se pueda; en la portada puede reemplazar palabras, en el guion nunca",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido con #4 (27/11/2026): «para el texto del guión agregás pixel art, nunca lo reemplazás. Pero […] para la portada […] ahí sí»",
+      "evidence": "No estaba dicho dónde el pixel art puede ocupar el lugar de una palabra y dónde solo va al lado.",
+      "files": [
+        "profiles/guido.md"
+      ],
+      "date": "2026-11-27",
+      "commit": "ec47af9",
+      "depends_on": [
+        "B5"
+      ],
+      "verified_by": "Regla en «Reglas aprendidas» de profiles/guido.md: al texto del guion (lo que se dice) se le suma pixel art y nunca se le saca una palabra; en la portada del gancho (que no es literal) una palabra simple puede pasar a ser su pixel art, como «fácil» y «difícil» en el gancho 3 de #4."
+    },
+    {
+      "id": "M23",
+      "title": "Resortes en vez de curvas fijas: lo pixel aparece y se mueve con un resorte amortiguado, de a píxeles enteros",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Artículo de Raphael Aubry («i made 10+ motion videos with opus 5.5 in 3 days», skill abierta howseen-ai/claude-motion-design) que compartió Guido; ideas aprobadas el 28/11/2026. Se descartó usar esa herramienta (arma el video como página web) y su desenfoque por subcuadros (borronea el pixel art y multiplica por 8 el render). Detalle de Guido: si un valor cambia de objetivo varias veces, la suma de un resorte por cada cambio (pura función del tiempo) y un sobreimpulso leve como máximo",
+      "evidence": "Las entradas crecían con ease_out_back (un 8 % de sobreimpulso fijo, que con píxeles de 6 nunca se veía: 6 × 1,08 = 6,48 redondea a 6) y lo que se desliza iba con curvas fijas: PixelProp(move_to) a velocidad pareja (recién llegaba al irse) y los actores de la escena pixel con ease_in_out_cubic, sin peso.",
+      "files": [
+        "styles/kinetic/motion.py",
+        "styles/kinetic/overlays.py",
+        "styles/kinetic/prop_overlays.py",
+        "styles/kinetic/pixel_stage.py",
+        "styles/kinetic/system_scene.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "depends_on": [
+        "M22"
+      ],
+      "date": "2026-11-28",
+      "commit": "866d532",
+      "verified_by": "motion.spring: resorte amortiguado en forma cerrada (1 - e^(-z·w·t)·(cos(wd·t) + (z·w/wd)·sin(wd·t))), definido por cuánto tarda en asentarse; spring_pop (amortiguación 0,6: se pasa un 9,5 %) para las entradas de los gráficos (Overlay._presence, el «LEVEL UP!», la escena «sistema», la escena pixel y el volver a crecer del otro lado de la cara) y spring_path (0,75: se pasa un 2,8 %) para los recorridos: la suma de un resorte por cada tramo, que arranca en su punto de partida con la diferencia hasta el siguiente y se asienta a los 3/4 del tramo (en el segundo del punto ya está a menos del 0,7 %); un tramo de menos de medio cuadro es un salto. Lo usan PixelProp(move_to), el recorrido de los StageActor y overlays.FaceShift (el objeto que se corre con la cara, M22: se desliza con un resorte por cada cambio de lugar y salta en un corte). Tamaño y posición siguen en la grilla del píxel del dibujo. Pruebas nuevas: el resorte cruza el objetivo, se pasa poco (≤10 % y ≤4 %) y vuelve; el recorrido es exactamente la suma de resortes y no salta al cambiar de objetivo, y FaceShift también; un objeto de píxel 6 llega a 7 un par de cuadros y vuelve a 6, en su grilla; la lupa que se desliza se pasa apenas y vuelve antes de irse. Con el motor de main fallan las cuatro (no existe spring; con ease_out_back el objeto nunca pasa de 6; con la velocidad pareja nunca llega). Dos pruebas de M22 cambian: el deslizamiento admite pasarse un píxel del dibujo y volver una vez, y la lupa que recorre el informe va con él a cualquier costado (con el resorte llega antes a su punto y el borde derecho le deja 10 px menos, así que el informe y la lupa van juntos al izquierdo, donde no tocan el margen de la cara). Los planes no cambian."
+    },
+    {
+      "id": "M24",
+      "title": "Efectos de sonido en su pico medido: peak_sound pone el máximo de la envolvente justo en el segundo pedido",
+      "area": "sound",
+      "impact": "medium",
+      "status": "done",
+      "source": "Artículo de Raphael Aubry («i made 10+ motion videos with opus 5.5 in 3 days», skill abierta howseen-ai/claude-motion-design) que compartió Guido; ideas aprobadas el 28/11/2026. Se descartó usar esa herramienta (arma el video como página web) y su desenfoque por subcuadros (borronea el pixel art y multiplica por 8 el render)",
+      "evidence": "build_soundtrack ponía cada efecto desde su primera muestra y los planes compensaban a mano (SoundEvent(leak.peak_time - 0.13, \"whoosh\"), time - 0.08 para el soft_whoosh). Medido: el pico de un whoosh está a 0,27–0,28 s de su principio, el del soft_whoosh a 0,19–0,20 y el del «ding» a 0,23, así que con la compensación el whoosh pegaba 0,14 s después del destello. Además, un efecto con el segundo negativo rompía la mezcla (el recorte de numpy contaba desde el final).",
+      "files": [
+        "styles/kinetic/sound.py",
+        "styles/kinetic/examples/account_intro_plan.py",
+        "styles/kinetic/STYLE.md",
+        "CLAUDE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "date": "2026-11-28",
+      "commit": "866d532",
+      "verified_by": "SoundEvent tiene align (ALIGN_START, lo de siempre, o ALIGN_PEAK) y peak_sound(segundo, tipo) arma uno con el pico ahí: el motor mide la envolvente (volumen eficaz en una ventana de 10 ms) del efecto que va a sonar, con su semilla, y lo corre. Lo que caería antes del principio del reel se recorta. Un SoundEvent de antes arranca en la misma muestra que siempre (los planes de 3 Editados no cambian de sonido). El plan de ejemplo usa peak_sound sin compensaciones y la ficha del estilo lo pide para los planes nuevos (regla del 2026-11-28); CLAUDE.md, para el whoosh del final de cada gancho. Prueba nueva: en la mezcla, el pico de un whoosh pedido a 1,0 s cae a menos de 5 ms, uno pedido a 0,1 s también (sin fallar) y un «ding» de siempre arranca en su muestra; falla con el motor de main."
+    },
+    {
+      "id": "M25",
+      "title": "Volumen en dos pasadas: se mide y se aplica una sola ganancia fija, -14 LUFS sin bombeo",
+      "area": "sound",
+      "impact": "high",
+      "status": "done",
+      "source": "Artículo de Raphael Aubry («i made 10+ motion videos with opus 5.5 in 3 days», skill abierta howseen-ai/claude-motion-design) que compartió Guido; ideas aprobadas el 28/11/2026. Se descartó usar esa herramienta (arma el video como página web) y su desenfoque por subcuadros (borronea el pixel art y multiplica por 8 el render)",
+      "evidence": "El reel se normalizaba con loudnorm de una pasada (modo dinámico): sube y baja la ganancia mientras suena y no sabe cuánto suena el audio entero. Medido el 28/11/2026: el cuerpo de #4 quedaba en -15,4 LUFS; una voz de prueba con picos altos, en -18,2; y un escalón de 10,3 dB entre una parte baja y una alta quedaba en 4,4 dB (bombeo). La voz de Guido tiene picos 22,6 dB sobre su volumen (#4: -36,8 LUFS con picos de -14,2 dBTP), así que la segunda pasada lineal sola no alcanza: loudnorm vuelve en silencio al modo dinámico si el pico más la ganancia pasa -1,5 dBTP. De paso apareció que loudnorm mide de menos en su modo dinámico, más cuanto más corto el audio (el gancho 1 de #4, 6,4 s: -40,15 en vez de -39,78 según ebur128, el medidor del verificador).",
+      "files": [
+        "verification/loudness_normalization.py",
+        "verification/reel_contracts.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/constants.py",
+        "cutting/piece_join.py",
+        "cutting/join_pieces.py",
+        "cutting/voice_ab.py",
+        "cutting/cut_settings.py",
+        "verification/tests/test_verification.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "cutting/tests/test_join_pieces.py"
+      ],
+      "date": "2026-11-28",
+      "commit": "866d532",
+      "verified_by": "El contrato está en reel_contracts.py (LOUDNORM_MEASURE_FILTER y loudnorm_linear_filter) y lo corre verification/loudness_normalization.py, que usan el motor (render.py), la unión de piezas (piece_join.py, midiendo solo el sonido unido) y el A/B de la voz. Primera pasada: loudnorm con print_format=json, a 192 kHz y en su modo lineal sin ganancia (así mide como ebur128). Si los picos entran, la segunda es loudnorm lineal con lo medido; si no, antes va la ganancia y un limitador (alimiter a 192 kHz, techo 1 dB debajo de -1,5 dBTP, latency=true para no correr el audio) y se vuelve a medir, corrigiendo la ganancia y el techo hasta que la segunda pasada sea lineal. Con el video real de #4 (solo leído): el cuerpo pasa de -36,7 a -14,0 LUFS medido en el AAC final, con una ganancia fija y el limitador bajando 12,7 dB los picos (tres mediciones, 1,7 s); el gancho 1, de -39,8 a -14,0. Pruebas nuevas: una voz de prueba con picos queda a ±0,5 de -14 (la pasada única, en -18); un escalón de 10 dB sigue siendo de 10 (±0,2); el limitador no corre ningún golpe más de 1 ms ni cambia el largo; el silencio vuelve a la pasada única y lo dice; el motor deja un reel en -14 ±0,5; dos piezas unidas quedan en -14 y el cuerpo sigue 10 dB arriba del gancho (con la unión de main: -23,0 LUFS). El verificador mide igual que antes, con su tolerancia."
+    },
+    {
+      "id": "M26",
+      "title": "Continuidad entre animaciones: un objeto pixel se transforma en el siguiente celda por celda",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Artículo de Raphael Aubry («i made 10+ motion videos with opus 5.5 in 3 days», skill abierta howseen-ai/claude-motion-design) que compartió Guido; ideas aprobadas el 28/11/2026. Se descartó usar esa herramienta (arma el video como página web) y su desenfoque por subcuadros (borronea el pixel art y multiplica por 8 el render). Guido aprobó sumar la idea de «una sola forma que nunca se corta» en su pixel art: «Sí, sumala y también agrega la idea nueva»",
+      "evidence": "PixelPropSequence cambiaba de dibujo de golpe (con un saltito) y en la escena pixel un actor era siempre el mismo dibujo: para pasar de la carpeta al robotito, uno se iba y aparecía el otro.",
+      "files": [
+        "styles/kinetic/pixel_morph.py",
+        "styles/kinetic/prop_overlays.py",
+        "styles/kinetic/pixel_stage.py",
+        "styles/kinetic/STYLE.md",
+        "profiles/guido.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ],
+      "date": "2026-11-28",
+      "commit": "866d532",
+      "depends_on": [
+        "M23"
+      ],
+      "verified_by": "styles/kinetic/pixel_morph.py: los dos dibujos (de pixel_props.PROPS o el robotito) en una misma grilla de celdas y cada celda pasa de uno al otro en su turno, un barrido en diagonal con el borde tramado (Bayer 4×4); nunca se suaviza ni se mezclan colores, y el primer y el último cuadro son exactamente cada dibujo solo, en su lugar. PixelPropSequence(…, morph_seconds=MORPH_SECONDS) transforma en cada cambio (sin morph_seconds cambia de golpe como antes) y StageActor(…, changes=((segundo, dibujo), …)) cambia de dibujo en su recorrido, con el tamaño del píxel de un dibujo al otro con un resorte. El layout anota la caja de cada cuadro de la transformación (la tinta pegada), así el aviso de Instagram y el verificador la controlan. Reglas: en profiles/guido.md (la de cada frase con una animación) y en las del estilo. Pruebas nuevas: el informe que se llena de tildes (antes y después igual que de golpe, en el medio celdas de los dos, solo sus colores y celdas enteras de 6), la carpeta que se vuelve el robotito (igual que cada uno solo al principio y al final, en su grilla, la caja del layout es su tinta y la etiqueta nombra los dos) y un actor que se transforma debajo de los íconos se avisa antes de dibujar. Fallan con el motor de main. Sin assets nuevos: usa los dibujos que ya había."
+    },
+    {
+      "id": "V10",
+      "title": "Revisión como director: hoja a tamaño celu, tiras de movimiento y puntaje del 1 al 10 antes de mostrar",
+      "area": "visual_review",
+      "impact": "high",
+      "status": "done",
+      "source": "Artículo de Raphael Aubry («i made 10+ motion videos with opus 5.5 in 3 days», skill abierta howseen-ai/claude-motion-design) que compartió Guido; ideas aprobadas el 28/11/2026. Se descartó usar esa herramienta (arma el video como página web) y su desenfoque por subcuadros (borronea el pixel art y multiplica por 8 el render)",
+      "evidence": "La hoja de cuadros (180 px de ancho, con zonas y cajas encima) sirve para ver si algo se sale o se encima, pero no qué se lee de verdad en el teléfono ni cómo se mueve: un rebote que se pasa, un objeto que salta en un corte, una letra que una máscara se come mientras entra. En #4 el verificador dejó pasar una letra de un título tapada por una máscara mala y objetos pixel tapando la cara.",
+      "files": [
+        "verification/review_sheets.py",
+        "verification/checks.py",
+        "verification/verify_reel.py",
+        "verification/pre_upload_hook.py",
+        "verification/thresholds.py",
+        "CLAUDE.md",
+        "verification/tests/test_verification.py"
+      ],
+      "date": "2026-11-28",
+      "commit": "866d532",
+      "verified_by": "verify_reel.py arma además, en review/, la hoja a tamaño celu (<reel>_phone.jpg: los mismos cuadros de la hoja de cuadros a 360 px de ancho, 4 × 2 por página, sin marcas) y las tiras de movimiento (<reel>_motion.jpg: 10 cuadros seguidos desde 3 antes de cada momento, con el del momento en amarillo). Los momentos salen del layout (entra un bloque de texto o un gráfico, un gráfico se mueve 24 px por cuadro o más, arranca una escena) y de la lista de cortes; si hay más de 24 quedan los que más pesan, y una tira de lo que entra o se mueve sin corte ni escena va recortada alrededor de eso. El resultado «Director» dice dónde están y qué mirar; el hook de subida no las arma. CLAUDE.md («Verificar siempre») pide la revisión como director con puntaje del 1 al 10 en siete criterios (gancho en 2 s, legibilidad a tamaño celu, movimiento, algo nuevo cada 2–4 s, composición, que lo mostrado sea cierto, sincronía del sonido), mirando a propósito letras comidas por la máscara y objetos sobre la cara; los 3 problemas más grandes con su segundo, arreglarlos, rerenderizar solo lo afectado y repetir hasta 8 o más. Con #4 (solo leído, hojas en una carpeta temporal): reel_h1_v3 da 6 páginas a tamaño celu y 24 tiras en 4,2 s; mirándolas se ve el robotito pegado a la cabeza a los 7–8 s y, en reel_h3_v7, la «X» y el informe que saltan de costado en el corte de 3,76 s (581 px en un cuadro) y el título rojo «COMPROBARLO:» detrás del pelo en cada cuadro. Pruebas nuevas: con un layout de prueba, las tiras del texto que entra, del objeto que cruza (la única recortada, con el borde amarillo) y del corte, y la hoja del celu a 360 px; el verificador las lista en «Director» y el hook no las arma. Fallan con el verificador de main."
+    },
+    {
+      "id": "V11",
+      "title": "Pregunta final: cada guion y cada reel cierran con una pregunta abierta para que comenten",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido (28/11/2026): un call to action final en los guiones, con preguntas abiertas sobre el tema para que la gente comente, comparta y dé me gusta, en DOOM, en las reglas y en el verificador",
+      "evidence": "Los guiones de DOOM no tenían cierre propio: «Informes con IA que podés verificar» y «Antes de cambiar de IA» terminaban con una frase, y los reels anteriores (IMG_4554, #4) cierran sin preguntarle nada a quien mira («En el próximo video te enseño…», «…comprobar y usar en tu trabajo»).",
+      "files": [
+        "verification/closing_question.py",
+        "verification/script_hook.py",
+        "verification/pre_upload_hook.py",
+        "verification/checks.py",
+        "verification/tests/test_verification.py",
+        ".claude/settings.json",
+        "skill-rules/preproduccion.md",
+        "skill-rules/editar-reels.md",
+        "CLAUDE.md"
+      ],
+      "date": "2026-11-28",
+      "commit": null,
+      "verified_by": "DOOM (cambio nativo en ~/editar-con-ia: _worker.js guarda «cierre», preproduccion.html y lite.html lo muestran como «Pregunta final», lo cuentan en la duración y lo leen en «Leer mientras grabo»; preproduccion.py lo acepta y avisa si falta) probado en la página: el guion 20261128-141708 muestra la pregunta al final, la duración pasa a 1:06 con ella, editarla en la página la guarda y el celu la muestra. verification/script_hook.py frena «preproduccion.py guardar» sin pregunta final o sin «?» (también con variables, cd, PowerShell y «-m preproduccion»; falla cerrado si no encuentra o no puede leer el JSON) y usa el lector de comandos del hook de subidas (pre_upload_hook.scan_commands). El verificador suma el chequeo «Pregunta final» (aviso) sobre las dos últimas oraciones del reel: las transcripciones del repo traen los signos («¿Creés…»), y los reels de #3 y #4 dan aviso porque no cierran con pregunta. 8 pruebas nuevas en verification/tests (73/73 pasan). Después se sumaron opciones para elegir, como con los ganchos: hasta 2 preguntas más en «cierres_extra» (_worker.js las guarda, preproduccion.py las acepta y las muestra en «ver»); en la página aparecen debajo de la pregunta final con «Elegir», que la intercambia con la actual. Probado en el guion 20261128-141708: al elegir la opción 2 pasa a «cierre», la anterior queda como opción, «Copiar guion» y «Leer mientras grabo» usan la elegida, y al volver a elegir queda como estaba."
+    }
+  ],
+  "renamed_paths": [
+    [
+      "Verificacion/",
+      "verification/"
+    ],
+    [
+      "Verificacion/audio_voz.py",
+      "verification/voice_analysis.py"
+    ],
+    [
+      "Verificacion/chequeos.py",
+      "verification/checks.py"
+    ],
+    [
+      "Verificacion/hook_antes_de_subir.py",
+      "verification/pre_upload_hook.py"
+    ],
+    [
+      "Verificacion/informe.py",
+      "verification/terminal_report.py"
+    ],
+    [
+      "Verificacion/umbrales.py",
+      "verification/thresholds.py"
+    ],
+    [
+      "Verificacion/verificar_reel.py",
+      "verification/verify_reel.py"
+    ],
+    [
+      "Verificacion/tests/test_verificacion.py",
+      "verification/tests/test_verification.py"
+    ],
+    [
+      "Estilos/",
+      "styles/"
+    ],
+    [
+      "Estilos/estilo_kinetico/",
+      "styles/kinetic/"
+    ],
+    [
+      "Estilos/estilo_clasico/",
+      "styles/ekia/"
+    ],
+    [
+      "Estilos/<estilo>/ESTILO.md",
+      "styles/<estilo>/STYLE.md"
+    ],
+    [
+      "Estilos/estilo_kinetico/tests/test_estilo_kinetico.py",
+      "styles/kinetic/tests/test_kinetic_style.py"
+    ],
+    [
+      "Personas/",
+      "profiles/"
+    ],
+    [
+      "Assets/",
+      "assets/"
+    ],
+    [
+      "Assets/exportar_assets.py",
+      "assets/export_assets.py"
+    ],
+    [
+      "Assets/LEEME.md",
+      "assets/README.md"
+    ],
+    [
+      "Assets/tests/test_exportar_assets.py",
+      "assets/tests/test_export_assets.py"
+    ],
+    [
+      "auditoria/",
+      "audit/"
+    ],
+    [
+      "auditoria/INFORME.md",
+      "audit/REPORT.md"
+    ],
+    [
+      "auditoria/salidas/",
+      "audit/outputs/"
+    ],
+    [
+      "auditoria/repro/comun.py",
+      "audit/repro/common.py"
+    ],
+    [
+      "auditoria/repro/correr_todo.py",
+      "audit/repro/run_all.py"
+    ],
+    [
+      "auditoria/repro/calibracion.py",
+      "audit/repro/calibration.py"
+    ],
+    [
+      "auditoria/repro/errores_silenciosos.py",
+      "audit/repro/silent_errors.py"
+    ],
+    [
+      "auditoria/repro/hook_casos.py",
+      "audit/repro/hook_cases.py"
+    ],
+    [
+      "auditoria/repro/literales.py",
+      "audit/repro/literals.py"
+    ],
+    [
+      "auditoria/repro/mutaciones.py",
+      "audit/repro/mutations.py"
+    ],
+    [
+      "auditoria/repro/perfil_render.py",
+      "audit/repro/render_profile.py"
+    ],
+    [
+      "auditoria/repro/portabilidad.py",
+      "audit/repro/portability.py"
+    ],
+    [
+      "auditoria/repro/prototipos_rendimiento.py",
+      "audit/repro/performance_prototypes.py"
+    ],
+    [
+      "auditoria/repro/supuestos.py",
+      "audit/repro/assumptions.py"
+    ],
+    [
+      "auditoria/repro/datos/",
+      "audit/repro/data/"
+    ],
+    [
+      "Estilos/<estilo>/config_reel.json",
+      "styles/<estilo>/reel_config.json"
+    ],
+    [
+      "Assets/robotito/",
+      "assets/robot/"
+    ],
+    [
+      "Assets/robotito/pixel/otras_versiones/",
+      "assets/robot/pixel/other_versions/"
+    ],
+    [
+      "robotito_<vestuario>_<pose>.png (traje, profesor · parado, saluda, corre_1, corre_2, apunta)",
+      "robot_<outfit>_<pose>.png (suit, teacher · idle, wave, run_1, run_2, point)"
+    ],
+    [
+      "Assets/manitos/manito_pixel.png",
+      "assets/hands/hand_pixel.png"
+    ],
+    [
+      "Assets/juego/level_up.png",
+      "assets/game/level_up.png"
+    ],
+    [
+      "Assets/juego/mas_xp.png",
+      "assets/game/plus_xp.png"
+    ],
+    [
+      "Assets/juego/estrellita.png",
+      "assets/game/star.png"
+    ],
+    [
+      "Assets/juego/cronometro_pixel.png",
+      "assets/game/stopwatch_pixel.png"
+    ],
+    [
+      "Assets/juego/barra_xp.png",
+      "assets/game/xp_bar.png"
+    ],
+    [
+      "Assets/objetos/boton_seguir.png",
+      "assets/objects/follow_button.png"
+    ],
+    [
+      "Assets/objetos/boton_siguiendo.png",
+      "assets/objects/following_button.png"
+    ],
+    [
+      "Assets/objetos/cursor.png",
+      "assets/objects/cursor.png"
+    ],
+    [
+      "Assets/objetos/documento_<tipo>.png",
+      "assets/objects/document_<kind>.png"
+    ],
+    [
+      "Assets/guido/instagram/perfil.json",
+      "assets/guido/instagram/profile.json"
+    ],
+    [
+      "Assets/guido/instagram/foto_perfil.png",
+      "assets/guido/instagram/profile_photo.png"
+    ],
+    [
+      "<reel>.cortes.json (se sigue leyendo)",
+      "<reel>.cuts.json"
+    ],
+    [
+      "3 Editados/<proyecto>/proyecto.txt (se sigue leyendo)",
+      "3 Editados/<proyecto>/project.txt"
+    ],
+    [
+      "<carpeta del reel>/revision/<reel>_cuadros.jpg",
+      "<carpeta del reel>/review/<reel>_frames.jpg"
+    ],
+    [
+      "3 Editados/<proyecto>/cuadros_v<N>/",
+      "3 Editados/<proyecto>/frames_v<N>/"
+    ],
+    [
+      "3 Editados/<proyecto>/<crudo>_corte.mp4",
+      "3 Editados/<proyecto>/<crudo>_cut.mp4"
+    ]
+  ]
+}
