@@ -1,10 +1,10 @@
-"""Hook de Claude Code (PreToolUse): antes de que «preproduccion.py guardar <guion.json>» mande un guion a Felia,
+"""Hook de Claude Code (PreToolUse): antes de que «preproduction.py save <guion.json>» mande un guion a Felia,
 revisa que cierre con la pregunta final (closing_question.py).
 
 Encuentra el guardado en el comando que Claude va a correr con Bash o PowerShell, siguiendo la carpeta y las
 variables con el mismo lector de comandos que el hook de subidas (pre_upload_hook.scan_commands). Bloquea con el
 código 2 si falta la pregunta final o no es una pregunta, y también si no encuentra o no puede leer el JSON (falla
-cerrado). Los avisos (largo, pregunta de sí o no) no frenan: los dice preproduccion.py al guardar. Los comandos que no
+cerrado). Los avisos (largo, pregunta de sí o no) no frenan: los dice preproduction.py al guardar. Los comandos que no
 guardan un guion pasan enseguida.
 """
 import argparse
@@ -19,11 +19,11 @@ from closing_question import closing_of_script, review_closing  # noqa: E402
 from pre_upload_hook import basename_of, expand_variables, scan_commands, to_native_path  # noqa: E402
 from results import ERROR  # noqa: E402
 
-SCRIPT_TOOL = "preproduccion.py"
-SCRIPT_MODULE = "preproduccion"
-SAVE_ACTION = "guardar"
+SCRIPT_TOOL = "preproduction.py"
+SCRIPT_MODULE = "preproduction"
+SAVE_ACTION = "save"
 SAVE_OPTIONS = ("--id",)
-SAVE_FLAGS = ("--abrir",)
+SAVE_FLAGS = ("--open",)
 EXIT_ALLOW = 0
 EXIT_BLOCK = 2
 BLOCK_HEADER = "Guion sin guardar: lo frenó la revisión de la pregunta final (verification/script_hook.py)."
@@ -41,7 +41,7 @@ class ScriptSave:
 
 
 class _ArgumentError(Exception):
-    """Los argumentos no siguen la gramática de «preproduccion.py guardar»."""
+    """Los argumentos no siguen la gramática de «preproduction.py save»."""
 
 
 class _SaveParser(argparse.ArgumentParser):
@@ -50,7 +50,7 @@ class _SaveParser(argparse.ArgumentParser):
 
 
 def _save_parser():
-    """La gramática de «preproduccion.py guardar guion.json [--id <id>] [--abrir]»."""
+    """La gramática de «preproduction.py save guion.json [--id <id>] [--open]»."""
     parser = _SaveParser(prog=f"{SCRIPT_TOOL} {SAVE_ACTION}", add_help=False)
     parser.add_argument("ruta")
     for option in SAVE_OPTIONS:
@@ -79,7 +79,7 @@ def _save_from_arguments(arguments, folder, variables):
 
 
 def _saves_in(words, folder, variables):
-    """Los guardados de guion de un comando simple (por ruta del script o con «-m preproduccion»)."""
+    """Los guardados de guion de un comando simple (por ruta del script o con «-m preproduction»)."""
     saves = []
     for index, word in enumerate(words):
         following = words[index + 1] if index + 1 < len(words) else None
