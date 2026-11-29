@@ -1609,6 +1609,23 @@
       "date": "2026-11-29",
       "commit": null,
       "verified_by": "verification/tests/test_verification.py (73/73) con los comandos nuevos: las subidas con «felia.py upload» (ruta, variable, -m felia, PowerShell, --title=…, --transcript=…) y «scale.py make --video» se encuentran y se verifican, «scale.py make» sin --video se bloquea y «preproduction.py save» se revisa. Las pruebas corrieron contra el kit del worktree de la tanda 3 (con ~/ekia/tools); transcription/repo_paths.py importa ff.py desde ~/ekia/tools."
+    },
+    {
+      "id": "M27",
+      "title": "El edificio oficial pixel tiene las columnas centradas y parejas",
+      "area": "kinetic_engine",
+      "impact": "low",
+      "status": "done",
+      "source": "Feedback de Guido en «#4 · gancho 3 · v9» (00:27:15): «este y este Pixel Art está desalineada las columnas»",
+      "evidence": "En pixel_props._building, las cuatro columnas arrancaban en la celda 3 y terminaban en la 24 de un edificio de 31: a la izquierda quedaban 3 celdas y a la derecha 6, con un hueco ancho y vacío bajo el friso. Los huecos entre columnas los formaba el contorno, no el dibujo.",
+      "files": [
+        "styles/kinetic/pixel_props.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "assets/props/building.png"
+      ],
+      "date": "2026-11-29",
+      "commit": null,
+      "verified_by": "test_the_official_building_has_its_columns_centered_and_evenly_spaced (falla con el dibujo viejo y pasa con el nuevo); styles/kinetic/tests/test_kinetic_style.py 139/139; assets/props/building.png reexportado; cuerpo de #4 renderizado de nuevo con el edificio corregido."
     }
   ],
   "renamed_paths": [

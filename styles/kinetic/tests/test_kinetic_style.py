@@ -2034,6 +2034,31 @@ def test_pixel_props_are_whole_pixels_with_a_dark_outline_and_unknown_names_fail
         raise AssertionError("un objeto que no existe tiene que fallar")
 
 
+def test_the_official_building_has_its_columns_centered_and_evenly_spaced():
+    """Feedback de #4 · gancho 3 · v9 («las columnas están desalineadas»): en el edificio oficial, las columnas tienen
+    el mismo ancho, el mismo hueco entre todas y quedan centradas bajo el frontón (sin un hueco ancho a un costado)."""
+    from pixel_assets import PIXEL_INK
+    from pixel_props import BUILDING_COLUMNS, make_prop
+    image = make_prop("building", 1).convert("RGBA")
+    opaque_box = image.getchannel("A").point(lambda alpha: 255 if alpha == 255 else 0).getbbox()
+    middle_row = (opaque_box[1] + opaque_box[3]) // 2
+    is_column = [pixel[3] == 255 and pixel[:3] != PIXEL_INK[:3]
+                 for pixel in (image.getpixel((x, middle_row)) for x in range(opaque_box[0], opaque_box[2]))]
+    columns = []
+    for x, column_cell in enumerate(is_column):
+        if column_cell and (not columns or columns[-1][1] != x - 1):
+            columns.append([x, x])
+        elif column_cell:
+            columns[-1][1] = x
+    widths = {right - left for left, right in columns}
+    gaps = {columns[index + 1][0] - columns[index][1] for index in range(len(columns) - 1)}
+    assert len(columns) == BUILDING_COLUMNS, columns
+    assert len(widths) == 1, f"columnas de distinto ancho: {columns}"
+    assert len(gaps) == 1, f"huecos desparejos entre columnas: {columns}"
+    space_left, space_right = columns[0][0], len(is_column) - 1 - columns[-1][1]
+    assert space_left == space_right, f"columnas corridas: {space_left} celdas a la izquierda y {space_right} a la derecha"
+
+
 def test_a_pixel_prop_grows_by_whole_pixels_and_only_draws_inside_its_time():
     from prop_overlays import PixelProp
     prop = PixelProp(1.0, 2.0, "contract", (540, 700), pixel_size=6)

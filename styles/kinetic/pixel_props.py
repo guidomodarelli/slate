@@ -32,6 +32,7 @@ RED_DARK = (150, 20, 34, 255)
 CHAT_BLUE = (225, 236, 255, 255)
 LEATHER_LIGHT = (196, 132, 72, 255)
 FOLDER_BACK = (222, 160, 30, 255)
+BUILDING_COLUMNS = 4
 
 
 @dataclass(frozen=True)
@@ -245,9 +246,15 @@ def _building(draw):
     draw.polygon([(15, 0), (30, 7), (0, 7)], fill=PAPER_SHADE)          # el frontón
     draw.rectangle((13, 3, 17, 5), fill=PIXEL_YELLOW)                   # el escudo del frontón
     draw.rectangle((1, 8, 29, 10), fill=PAPER)                          # el friso
-    for left in (3, 9, 15, 21):                                         # las columnas
-        draw.rectangle((left, 11, left + 3, 22), fill=PAPER)
-        draw.rectangle((left + 3, 11, left + 3, 22), fill=PAPER_SHADE)
+    # Las columnas, centradas bajo el frontón (celda 15) y todas con el mismo hueco entre sí: el pórtico oscuro va
+    # detrás. Antes los huecos salían del contorno y a la derecha quedaba uno ancho (feedback de #4 · gancho 3 · v9).
+    first_left, column_width, gap = 3, 4, 3
+    portico_right = first_left + BUILDING_COLUMNS * column_width + (BUILDING_COLUMNS - 1) * gap - 1
+    draw.rectangle((first_left, 11, portico_right, 22), fill=PIXEL_INK)
+    for index in range(BUILDING_COLUMNS):
+        left = first_left + index * (column_width + gap)
+        draw.rectangle((left, 11, left + column_width - 1, 22), fill=PAPER)
+        draw.rectangle((left + column_width - 1, 11, left + column_width - 1, 22), fill=PAPER_SHADE)
     draw.rectangle((0, 23, 30, 24), fill=PAPER_SHADE)                   # las escalinatas
     draw.rectangle((0, 25, 30, 26), fill=STEEL)
 
