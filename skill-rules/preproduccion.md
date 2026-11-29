@@ -17,4 +17,4 @@ En «Mis reglas» de la skill instalada queda solo una línea que apunta acá. S
   - **Distinta en cada guion:** con otras palabras cada vez, nunca la misma fórmula. Ejemplos de forma (no para copiar): «¿Y vos, cuál de estas cinco partes te falta? Contame en los comentarios», «¿Qué otro error cometiste con la IA? Te leo abajo», «¿De qué te gustaría que hable en el próximo video?».
   - **No promete nada que la persona no ofreció** (mandar una guía, un link): eso va solo si lo pidió en su idea.
   - **Entra en el largo pedido:** se cuenta con el resto del guion. Si el guion se pasa, se acorta el cuerpo, no la pregunta.
-  - **Se revisa sola:** `verification/script_hook.py` frena `preproduccion.py guardar` si falta la pregunta final o no tiene «?», y `preproduccion.py` avisa si es muy corta, muy larga o de sí o no. Que tenga que ver con el tema lo cuidás vos.
+  - **Se revisa sola:** `verification/script_hook.py` frena `preproduction.py save` si falta la pregunta final o no tiene «?», y `preproduction.py` avisa si es muy corta, muy larga o de sí o no. Que tenga que ver con el tema lo cuidás vos.
