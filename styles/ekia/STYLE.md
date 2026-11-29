@@ -12,7 +12,7 @@
 
 ## Cómo se aplica
 - Con `reel.py` del kit y sus valores de siempre: seguí la skill `editar-reels` tal cual.
-- El crudo se corta antes con `cutting/cut.py` (ver «Cortar el crudo» en el CLAUDE.md): en el config de `reel.py`, `input` es `<crudo>_cut.mp4` y `words` es `<crudo>_cut.words.json`, así `reel.py` no vuelve a transcribir.
+- El crudo se corta antes con `cutting/cut.py` (ver «Cortar el crudo» en el AGENTS.md): en el config de `reel.py`, `input` es `<crudo>_cut.mp4` y `words` es `<crudo>_cut.words.json`, así `reel.py` no vuelve a transcribir.
 - `reel.py` no deja la lista de cortes al lado del reel: después de renderizar, `cutting/attach_cuts.py "<reel.mp4>" --corte "<crudo>_cut.mp4"` la deja como `<reel>.cuts.json`, con las rutas reescritas (si el reel no dura lo mismo que el corte, avisa y no escribe nada). Sin esa lista, el verificador da error y el hook bloquea la subida.
 - Para una variante (por ejemplo, con caja blanca porque el fondo es claro), guardala como un estilo nuevo con su `reel_config.json`, en vez de cambiar este.
 

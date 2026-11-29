@@ -1,6 +1,6 @@
 """Lo que acompaña al video cortado y a cada reel: la lista de cortes, la transcripción y el texto.
 
-La lista de cortes (`<video>.cuts.json`) tiene la forma que lee el verificador (CLAUDE.md, «Verificar siempre»):
+La lista de cortes (`<video>.cuts.json`) tiene la forma que lee el verificador (AGENTS.md, «Verificar siempre»):
 `fuente` y `transcripcion_fuente` relativas a la lista y con «/», y `segmentos` en segundos del crudo (los nombres y
 las claves son los de verification/reel_contracts.py). Suma qué se pidió y con qué opciones, para que otra sesión
 sepa cómo se armó (el verificador ignora esas claves).

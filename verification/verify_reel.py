@@ -5,7 +5,7 @@ de cortes <reel>.cuts.json, o <reel>.cortes.json en proyectos anteriores) y el r
 última palabra suene completa y, si el motor dejó <reel>.layout.json, que ningún texto se salga del cuadro, se encime
 con otro, caiga en una zona de Instagram o tape la cara. Arma una hoja de cuadros en <carpeta del reel>/review/ con un
 cuadro por cada cambio de texto, las zonas de Instagram en rojo y la de precaución de arriba en amarillo, para revisar
-a ojo los espacios entre palabras; y, para la revisión como director (CLAUDE.md), una hoja a tamaño celu
+a ojo los espacios entre palabras; y, para la revisión como director (AGENTS.md), una hoja a tamaño celu
 (<reel>_phone.jpg) y tiras de cuadros seguidos en cada momento de movimiento rápido (<reel>_motion.jpg).
 Sin lista de cortes da error, salvo que la lista diga «sin_cortes_verificables» con el motivo.
 

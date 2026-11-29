@@ -379,13 +379,13 @@ def _contact_sheet(reel_path, info, layout_path, words):
 
 def check_director_sheets(reel_path, info, layout_path, cuts_path, sheet_frames):
     """La hoja a tamaño celu (los cuadros de la hoja de cuadros, a 360 px) y las tiras de movimiento, para la revisión
-    como director (CLAUDE.md): un resultado con dónde quedaron y qué mirar."""
+    como director (AGENTS.md): un resultado con dónde quedaron y qué mirar."""
     layout = _readable_layout(layout_path)
     fps, frame_count, size = _sheet_timing(info, layout)
     sheets = make_review_sheets(reel_path, fps, frame_count, size, sheet_frames, layout, cuts_path)
     motion = (f"{sheets.strips} tiras de movimiento (cada entrada, movimiento rápido, escena y corte, cuadro por cuadro): "
               f"{', '.join(sheets.motion_pages)}") if sheets.strips else "sin tiras de movimiento (no hay layout ni cortes)"
-    return CheckResult("Director", INFO, f"para revisar como director (CLAUDE.md, «Revisión como director»): hoja a "
+    return CheckResult("Director", INFO, f"para revisar como director (AGENTS.md, «Revisión como director»): hoja a "
                                          f"tamaño celu, {', '.join(sheets.phone_pages)}; {motion}. Mirá también letras "
                                          f"de títulos comidas por la máscara y objetos que tapan la cara")
 

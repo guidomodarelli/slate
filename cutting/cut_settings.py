@@ -7,7 +7,7 @@ TOOL_VERSION = "1.0.0"
 # Modo agente: CUT_AGENT=1 lo fuerza y =0 lo apaga; si no, se detecta como en la transcripción
 AGENT_OVERRIDE_VARIABLE = "CUT_AGENT"
 
-# Nombres de lo que escribe (CLAUDE.md, «Antes de editar un video»): <crudo>_cut.mp4, .cuts.json, .words.json, .txt
+# Nombres de lo que escribe (AGENTS.md, «Antes de editar un video»): <crudo>_cut.mp4, .cuts.json, .words.json, .txt
 CUT_SUFFIX = "_cut"
 VIDEO_EXTENSION = ".mp4"
 TEMPORARY_SUFFIX = ".tmp"
@@ -100,7 +100,7 @@ ARNNDN_MODEL_BYTES = 302903
 MODEL_DOWNLOAD_TIMEOUT_SECONDS = 60
 
 # Unir piezas ya renderizadas (cutting/join_pieces.py): un gancho y el cuerpo de un video con varios ganchos grabados
-# (CLAUDE.md, «Videos con varios ganchos»). El cuerpo se renderiza una vez y se une a cada gancho.
+# (AGENTS.md, «Videos con varios ganchos»). El cuerpo se renderiza una vez y se une a cada gancho.
 JOIN_TOOL_NAME = "Unir piezas"
 JOIN_TOOL_VERSION = "1.0.0"
 JOIN_VIDEO_CRF = 18                # se vuelve a comprimir una sola vez: casi sin pérdida (el motor usa 20)

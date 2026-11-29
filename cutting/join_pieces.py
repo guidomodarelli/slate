@@ -1,6 +1,6 @@
 """Une piezas ya renderizadas en un reel (un gancho y el cuerpo), con su lista de cortes, su layout y su transcripción.
 
-Es para los videos con varios ganchos grabados (CLAUDE.md, «Videos con varios ganchos»): cada gancho y el cuerpo se
+Es para los videos con varios ganchos grabados (AGENTS.md, «Videos con varios ganchos»): cada gancho y el cuerpo se
 cortan y se renderizan por separado, una sola vez, y este comando arma un reel por gancho. El reel unido se verifica
 (verification/verify_reel.py) y se sube a Felia como cualquier otro. Las piezas no se tocan.
 """

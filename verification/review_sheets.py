@@ -2,7 +2,7 @@
 
 La hoja de cuadros (contact_sheet.py) muestra cada cambio de texto a 180 px de ancho, con las zonas de Instagram y las
 cajas encima: sirve para ver si algo se sale o se encima, pero no para juzgar qué se lee en el teléfono ni cómo se
-mueve. Estas dos hojas, en <carpeta del reel>/review/, son para eso (CLAUDE.md, «Revisión como director»):
+mueve. Estas dos hojas, en <carpeta del reel>/review/, son para eso (AGENTS.md, «Revisión como director»):
 
   · Hoja a tamaño celu (<reel>_phone.jpg, _phone_2.jpg…): los mismos cuadros que la hoja de cuadros, a 360 px de ancho
     (el ancho de un celular en puntos) y sin marcas encima: lo que se lee de verdad en el teléfono.

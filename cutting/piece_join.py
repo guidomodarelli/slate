@@ -1,6 +1,6 @@
 """Une piezas ya renderizadas en un reel: un gancho y el cuerpo de un video con varios ganchos grabados.
 
-El cuerpo se renderiza una sola vez y se une a cada gancho (CLAUDE.md, «Videos con varios ganchos»). Además del
+El cuerpo se renderiza una sola vez y se une a cada gancho (AGENTS.md, «Videos con varios ganchos»). Además del
 video, se juntan lo que acompaña a cada pieza, para que el reel unido se verifique y se suba como cualquier otro:
 
   · La lista de cortes (<pieza>.cuts.json, contrato en verification/reel_contracts.py): los tramos de todas las piezas
