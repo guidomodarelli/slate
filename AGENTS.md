@@ -143,7 +143,11 @@ Pedido de Guido (28/11/2026): que cada video cierre con una pregunta abierta sob
 
 ## Orquestación con subagentes
 
-La orquestación con subagentes (con la excepción de los cambios chicos, que hace el chat principal directo) está en las reglas globales de Guido. Lo propio de esta carpeta: lo que se ve (un video, una página de Felia) lo revisa el chat principal antes de entregarlo, aunque lo haya hecho un subagente.
+- El chat principal orquesta: antes de editar o reasignar trabajo, identificá el resultado verificable de cada cambio y llevá en la conversación un mapa cambio → subagente → estado. Al recibir un pedido nuevo o retomar una sesión, consultá primero los agentes activos.
+- Cada cambio independiente va a un subagente nuevo, con el objetivo, los archivos que puede editar, las dependencias y las pruebas que tiene que correr; ese subagente lleva también sus tests, su documentación y sus correcciones. Lo que amplía, corrige o desbloquea un cambio ya asignado va al mismo subagente.
+- Paralelizá lo que avanza por separado. Si dos cambios comparten archivos o un contrato que todavía cambia, ordená las entregas o dejá un único responsable de esas ediciones.
+- El chat principal revisa los diffs, integra, verifica el conjunto y comunica el estado final. Lo que se ve (un video, una página de Felia) lo revisa él antes de entregarlo, aunque lo haya hecho un subagente.
+- Los cambios chicos y puntuales (una línea, un texto, un color) los hace el chat principal directo, con las mismas pruebas y verificaciones que correría un subagente. Si tocan comportamiento, datos o un contrato, ya no son chicos y se delegan.
 
 ## Este repo (slate)
 - **Felia se modifica en forma nativa** (Guido, 28/11/2026: el kit lo mantiene él, con Claude). Todo cambio de Felia (`~/ekia/felia/web`: el servidor `public/_worker.js` y las páginas) o de las herramientas del kit (`~/ekia/tools`) se hace directo en sus archivos, como si fuera parte de Felia: sin parches aparte ni capas que lo rodeen. Las fuentes se compilan a `felia/dist`: `felia.py build` aplica un cambio con Felia prendida. Esos archivos no están en este repo sino en otro, privado: `~/ekia` es el repo `ekia` (GitHub, privado: nunca público). Después de cambiar Felia o el kit, commiteá y subilo ahí enseguida, un commit por cambio chico (ver «Commits» abajo); su `.gitignore` deja afuera datos, videos, logs y claves. Probá cada cambio en la página (Guiones, `http://127.0.0.1:8795/preproduction`, y el celu, `/lite`) y contá qué archivos tocaste.
