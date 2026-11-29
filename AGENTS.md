@@ -43,14 +43,12 @@ Las skills están escritas para Mac. **En Windows,** el Python del kit es `~/eki
 | `ugly-ads` | Publicidades estilo historia de Instagram |
 | `anuncios-ecommerce` | Anuncios UGC para tiendas online |
 | `feedback-felia` | El método: subir a Felia, leer el feedback, corregir y guardar reglas |
-| `toolkit-youtube` | Capítulos, títulos, tags y miniaturas de un video largo |
 | `carruseles-e-historias` | De un video, un tema o la idea de otro creador a un carrusel o una secuencia de historias, que se revisan placa por placa en el Estudio de Felia |
 | `contenido-a-escala` | Muchos videos de un mismo crudo, ordenados en un tablero. Con el armador, tus versiones (una por gancho) se convierten en variantes nuevas con un botón. También arma los proyectos nuevos de la página (crudo cortado o editado con un estilo) y el modo «Claude atento» |
-| `enlaces` | Links cortos que abren directo la app desde Instagram (opcional: necesita una cuenta gratis de Cloudflare) |
 | `preproduccion` | El guion antes de grabar (página Guiones de Felia): de tu idea a líneas cortas a tu ritmo de habla, con 3 ganchos para grabar 3 versiones (las 3 van a Trial Reels y la que más engancha pasa al perfil), para leerlo mientras grabás. También copia el estilo de un video |
 | `ayuda` | Explica el kit dentro de Claude: qué pedir, carpetas, Felia (también en el celu), sesión nueva, permisos, actualizar, qué hacer si algo se traba |
 
-Las herramientas (transcribir, renderizar, Felia y Felia en el celu, YouTube, carruseles e historias, escala, enlaces, guiones y el actualizador) están explicadas en `~/ekia/herramientas/LEEME.md`.
+Las herramientas (transcribir, renderizar, Felia y Felia en el celu, carruseles e historias, escala, guiones y el actualizador) están explicadas en `~/ekia/herramientas/LEEME.md`.
 
 ## Bienvenida: cuando te saludan o no saben qué pedir
 Si el kit está instalado y la persona escribe «hola», te saluda o no sabe qué pedir:
@@ -58,14 +56,14 @@ Si el kit está instalado y la persona escribe «hola», te saluda o no sabe qu�
 2. **Contá qué podés hacer,** en 5 líneas cortas:
    - armar el guion de un reel a tu ritmo, para grabarlo leyendo;
    - editar reels, anuncios y podcasts;
-   - preparar un video para YouTube, y armar carruseles e historias a partir de un video;
+   - armar carruseles e historias a partir de un video;
    - sacar muchos videos de un mismo crudo o de tus versiones (el armador: los videos nuevos se hacen solos con un botón);
    - subir cada versión a Felia, donde la revisa y te deja comentarios (también desde el celu), y aprender de cada uno.
 3. **Si «Mi estilo» (abajo) está vacío,** hacé primero «La primera vez que editamos juntos».
 4. **Preguntá con botones «¿Qué hacemos hoy?»:**
    - «Armar un guion para grabar»;
    - «Editar un video» (reel, anuncio o podcast);
-   - «YouTube, carrusel o historias»;
+   - «Carrusel o historias»;
    - «Ver cómo funciona» (Felia y el método de feedback).
 5. **Cerrá con una línea:** «Cuando tengas una duda, escribime ayuda.»
 
