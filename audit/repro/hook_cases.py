@@ -21,11 +21,11 @@ BLOCKS = "bloquea"
 ALLOWS = "deja pasar"
 HOOK_SCRIPT = common.VERIFICATION_FOLDER / "hook_antes_de_subir.py"
 BASH_PYTHON = "~/ekia/python/Scripts/python.exe"
-BASH_TOOLS = "~/ekia/herramientas"
+BASH_TOOLS = "~/ekia/tools"
 POWERSHELL_PYTHON = '"$HOME\\ekia\\python\\Scripts\\python.exe"'
-POWERSHELL_TOOLS = "$HOME\\ekia\\herramientas"
+POWERSHELL_TOOLS = "$HOME\\ekia\\tools"
 UPLOAD_SCRIPT = "felia.py"
-TITLE = '--titulo "Prueba · v1"'
+TITLE = '--title "Prueba · v1"'
 CUT_REEL_SPANS = ((0.2, 0.8), (1.3, 2.0))   # la voz suena hasta el último cuadro: la última palabra queda cortada
 GOOD_REEL_SPANS = ((0.2, 0.8), (1.0, 1.4))
 CAROUSEL_SIZE = (1080, 1350)
@@ -55,7 +55,7 @@ class Case:
 
 
 def silent_video(path, size=(1080, 1920), duration=2.0):
-    """Video sin pista de audio, como el revision.mp4 de placas (placas.py: concat con a=0)."""
+    """Video sin pista de audio, como el revision.mp4 de placas (slides.py: concat con a=0)."""
     width, height = size
     result = subprocess.run([common.FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=gray:s={width}x{height}:d={duration}:r=25",
                              "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-an", str(path)], capture_output=True, text=True)
@@ -83,9 +83,9 @@ def build_videos(root):
 def build_cases(project, reels, plain):
     reels_bash = common.to_git_bash(reels)
     home_relative = reels.relative_to(Path.home())
-    upload_bash = f"{BASH_PYTHON} {BASH_TOOLS}/{UPLOAD_SCRIPT} subir"
-    upload_skill_form = f"PY={BASH_PYTHON}; H={BASH_TOOLS}; $PY $H/{UPLOAD_SCRIPT} subir"
-    upload_powershell = f'& {POWERSHELL_PYTHON} "{POWERSHELL_TOOLS}\\{UPLOAD_SCRIPT}" subir'
+    upload_bash = f"{BASH_PYTHON} {BASH_TOOLS}/{UPLOAD_SCRIPT} upload"
+    upload_skill_form = f"PY={BASH_PYTHON}; H={BASH_TOOLS}; $PY $H/{UPLOAD_SCRIPT} upload"
+    upload_powershell = f'& {POWERSHELL_PYTHON} "{POWERSHELL_TOOLS}\\{UPLOAD_SCRIPT}" upload'
     return [
         Case("Bash · cd a la carpeta y nombre simple (control)", "Bash",
              f'cd "{reels_bash}" && {upload_bash} cortado.mp4 {TITLE}', project, BLOCKS),
@@ -97,21 +97,21 @@ def build_cases(project, reels, plain):
              f'{upload_skill_form} "3 Editados/X/cortado.mp4" {TITLE}', project, BLOCKS),
         Case("Bash · nombre de archivo que empieza con un número", "Bash",
              f'cd "{reels_bash}" && {upload_bash} 2026_cortado.mp4 {TITLE}', project, BLOCKS),
-        Case("Bash · --titulo=… antes del video", "Bash",
-             f'cd "{reels_bash}" && {upload_bash} --titulo=v1 cortado.mp4', project, BLOCKS),
-        Case("Bash · --transcripcion=… antes del video", "Bash",
-             f'cd "{reels_bash}" && {upload_bash} --transcripcion=cortado.words.json cortado.mp4 {TITLE}', project, BLOCKS),
+        Case("Bash · --title=… antes del video", "Bash",
+             f'cd "{reels_bash}" && {upload_bash} --title=v1 cortado.mp4', project, BLOCKS),
+        Case("Bash · --transcript=… antes del video", "Bash",
+             f'cd "{reels_bash}" && {upload_bash} --transcript=cortado.words.json cortado.mp4 {TITLE}', project, BLOCKS),
         Case("Bash · ruta con ${HOME} (con llaves)", "Bash",
              f'{upload_bash} "${{HOME}}/{home_relative.as_posix()}/cortado.mp4" {TITLE}', project, BLOCKS),
         Case("Bash · felia.py guardado en una variable", "Bash",
-             f'Felia={BASH_TOOLS}/{UPLOAD_SCRIPT}; cd "{reels_bash}" && {BASH_PYTHON} "$Felia" subir cortado.mp4 {TITLE}',
+             f'Felia={BASH_TOOLS}/{UPLOAD_SCRIPT}; cd "{reels_bash}" && {BASH_PYTHON} "$Felia" upload cortado.mp4 {TITLE}',
              project, BLOCKS),
         Case("Bash · python -m felia", "Bash",
-             f'cd {BASH_TOOLS} && {BASH_PYTHON} -m felia subir "{reels_bash}/cortado.mp4" {TITLE}', project, BLOCKS),
+             f'cd {BASH_TOOLS} && {BASH_PYTHON} -m felia upload "{reels_bash}/cortado.mp4" {TITLE}', project, BLOCKS),
         Case("Bash · subshell (cd …) entre paréntesis", "Bash",
              f'(cd "{reels_bash}" && {upload_bash} cortado.mp4 {TITLE})', project, BLOCKS),
-        Case("Bash · escala.py hacer --video (escala.py:676 llama a felia.py subir por dentro)", "Bash",
-             f'{BASH_PYTHON} {BASH_TOOLS}/escala.py hacer mi-tablero pedido-1 --video "{reels_bash}/cortado.mp4"',
+        Case("Bash · scale.py make --video (scale.py llama a felia.py upload por dentro)", "Bash",
+             f'{BASH_PYTHON} {BASH_TOOLS}/scale.py make mi-tablero pedido-1 --video "{reels_bash}/cortado.mp4"',
              project, BLOCKS),
         Case("Bash · el video en una variable", "Bash",
              f'V="{reels_bash}/cortado.mp4"; {upload_bash} "$V" {TITLE}', project, BLOCKS),
@@ -132,7 +132,7 @@ def build_cases(project, reels, plain):
         Case("PowerShell · ruta relativa «3 Editados\\…»", "PowerShell",
              f'{upload_powershell} "3 Editados\\X\\cortado.mp4" {TITLE}', project, BLOCKS),
         Case("PowerShell · felia.py guardado en una variable", "PowerShell",
-             f'$felia = "{POWERSHELL_TOOLS}\\{UPLOAD_SCRIPT}"; & {POWERSHELL_PYTHON} $felia subir "{reels}\\cortado.mp4" {TITLE}',
+             f'$felia = "{POWERSHELL_TOOLS}\\{UPLOAD_SCRIPT}"; & {POWERSHELL_PYTHON} $felia upload "{reels}\\cortado.mp4" {TITLE}',
              project, BLOCKS),
         Case("Reel 1080×1920 bien hecho (control)", "Bash",
              f'{upload_bash} "{reels_bash}/bien.mp4" {TITLE} --skill reel', project, ALLOWS),
@@ -140,12 +140,12 @@ def build_cases(project, reels, plain):
              f'{upload_bash} "{reels_bash}/carrusel.mp4" {TITLE} --skill carrusel-podcast', project, ALLOWS),
         Case("Video horizontal 1920×1080 bien hecho (--skill podcast)", "Bash",
              f'{upload_bash} "{reels_bash}/horizontal.mp4" {TITLE} --skill podcast', project, ALLOWS),
-        Case("Historias sin audio 1080×1920 (el revision.mp4 de placas.py, como manda la skill)", "Bash",
+        Case("Historias sin audio 1080×1920 (el revision.mp4 de slides.py, como manda la skill)", "Bash",
              f'{upload_bash} "{reels_bash}/revision.mp4" {TITLE} --skill historias', project, ALLOWS),
-        Case("Bash · reel bien hecho con la línea continuada (\\) después de «subir»", "Bash",
+        Case("Bash · reel bien hecho con la línea continuada (\\) después de «upload»", "Bash",
              f'cd "{reels_bash}" && {upload_bash} \\\n  bien.mp4 {TITLE}', project, ALLOWS),
         Case("echo que solo menciona la subida (no sube nada)", "Bash",
-             f'echo {BASH_TOOLS}/{UPLOAD_SCRIPT} subir "{reels_bash}/cortado.mp4"', project, ALLOWS),
+             f'echo {BASH_TOOLS}/{UPLOAD_SCRIPT} upload "{reels_bash}/cortado.mp4"', project, ALLOWS),
     ]
 
 
@@ -169,7 +169,7 @@ def run_hook_process(reels, video_name, words=None, manifest=None):
     if manifest is not None:
         (reels / f"{Path(video_name).stem}.cortes.json").write_text(json.dumps(manifest), encoding="utf-8")
     payload = {"tool_name": "Bash", "cwd": str(reels),
-               "tool_input": {"command": f"{BASH_PYTHON} {BASH_TOOLS}/{UPLOAD_SCRIPT} subir {video_name} {TITLE}"}}
+               "tool_input": {"command": f"{BASH_PYTHON} {BASH_TOOLS}/{UPLOAD_SCRIPT} upload {video_name} {TITLE}"}}
     result = subprocess.run([sys.executable, str(HOOK_SCRIPT)], input=json.dumps(payload).encode("utf-8"), capture_output=True)
     stderr_lines = result.stderr.decode("utf-8", errors="replace").strip().splitlines()
     return result.returncode, (stderr_lines[-1] if stderr_lines else "")
@@ -215,7 +215,7 @@ def main():
     project_in_place = common.SNAPSHOT
     harmless = {"tool_name": "Bash", "cwd": str(project_in_place), "tool_input": {"command": "ls"}}
     bad_upload = {"tool_name": "Bash", "cwd": str(reels),
-                  "tool_input": {"command": f'{BASH_PYTHON} {BASH_TOOLS}/{UPLOAD_SCRIPT} subir "{reels / "cortado.mp4"}" {TITLE}'}}
+                  "tool_input": {"command": f'{BASH_PYTHON} {BASH_TOOLS}/{UPLOAD_SCRIPT} upload "{reels / "cortado.mp4"}" {TITLE}'}}
     moved = project_in_place.parent / f"{project_in_place.name} (movida)"
     locked = 0
     for description, payload, project, expected in (("proyecto en su lugar, comando «ls»", harmless, project_in_place, (0,)),

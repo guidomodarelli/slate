@@ -2,7 +2,7 @@
 
 - `verification/`: el análisis de voz (`voice_analysis.py`), los umbrales y la salida en la terminal (`terminal_report.py`), para
   que el transcriptor y el verificador midan la voz con el mismo criterio.
-- Las herramientas del kit (`~/ekia/herramientas`): `ff.py`, que sabe dónde está el modelo y ffmpeg.
+- Las herramientas del kit (`~/ekia/tools`): `ff.py`, que sabe dónde está el modelo y ffmpeg.
 """
 import os
 import sys
@@ -17,6 +17,6 @@ for _folder in (TRANSCRIPTION_FOLDER, VERIFICATION_FOLDER):
 
 from thresholds import KIT_FOLDER  # noqa: E402
 
-KIT_TOOLS_FOLDER = os.path.join(KIT_FOLDER, "herramientas")
+KIT_TOOLS_FOLDER = os.path.join(KIT_FOLDER, "tools")
 if KIT_TOOLS_FOLDER not in sys.path:
     sys.path.append(KIT_TOOLS_FOLDER)   # al final: un módulo del repo nunca queda tapado por uno del kit

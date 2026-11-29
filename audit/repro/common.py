@@ -54,7 +54,7 @@ FROZEN_PLAN = Path(__file__).resolve().parent / "data" / "reel_plan_v5.py"
 RAW_VIDEO = REPO / "2 Crudos" / "EXEN6302.MP4"
 RAW_WORDS = PROJECT_FOLDER / "EXEN6302.words.json"
 KIT_FOLDER = Path.home() / "ekia"
-KIT_TOOLS_FOLDER = KIT_FOLDER / "herramientas"
+KIT_TOOLS_FOLDER = KIT_FOLDER / "tools"
 SYNTHETIC_TONE_HZ = 220
 SYNTHETIC_FPS = 25
 

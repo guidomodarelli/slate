@@ -30,7 +30,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 DEFAULT_RAW = os.path.join(REPO_FOLDER, "2 Crudos", "EXEN6302.MP4")
-KIT_TRANSCRIBER = os.path.join(repo_paths.KIT_TOOLS_FOLDER, "transcribir.py")
+KIT_TRANSCRIBER = os.path.join(repo_paths.KIT_TOOLS_FOLDER, "transcribe.py")
 MIN_PAUSE_SECONDS = 0.30
 CUT_AIR_SECONDS = 0.05
 
@@ -61,7 +61,7 @@ def main(arguments):
         sys.exit(f"No encuentro el crudo «{raw}»")
     analysis = analyze(load_mono(raw))
     precise = transcribe_file(raw, load_recognizer(), [])
-    versions = {"kit (transcribir.py)": kit_words(raw),
+    versions = {"kit (transcribe.py)": kit_words(raw),
                 "precisa (transcription/)": [Word(word.text, word.start, word.end) for word in precise.words]}
     print(f"Crudo: {os.path.relpath(raw, REPO_FOLDER)}\n")
     print(f"Corte simulado: {CUT_AIR_SECONDS * 1000:.0f} ms después del fin de cada palabra seguida de una pausa de "
@@ -74,7 +74,7 @@ def main(arguments):
     inside = [(chunk.end, word.text) for chunk in precise.chunks[:-1] for word in precise.words
               if word.start < chunk.end < word.end]
     print(f"\nTramos de la precisa: {len(precise.chunks)}; bordes adentro de una palabra: {len(inside)}")
-    kit_text = [word.text.strip(".,;:¿?¡!").lower() for word in versions["kit (transcribir.py)"]]
+    kit_text = [word.text.strip(".,;:¿?¡!").lower() for word in versions["kit (transcribe.py)"]]
     precise_text = [word.text.strip(".,;:¿?¡!").lower() for word in precise.words]
     changed = sorted(set(precise_text) ^ set(kit_text))
     print(f"Palabras que aparecen en una sola de las dos: {', '.join(changed) or 'ninguna'}")

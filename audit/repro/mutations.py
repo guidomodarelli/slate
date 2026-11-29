@@ -155,7 +155,7 @@ FIX_MUTATIONS = [
     Mutation("fallar cerrado", HOOK, "    if not os.path.isfile(path):", "    if False:",
              "no avisa cuando el video no existe"),
     Mutation("fallar cerrado", HOOK, "        return Upload(origin, problem=SCALE_WITHOUT_VIDEO_ADVICE)", "        return Upload(origin)",
-             "deja pasar «escala.py hacer» sin --video"),
+             "deja pasar «scale.py make» sin --video"),
     Mutation("fallar cerrado", HOOK, "        if not mentions_upload(raw):\n            return EXIT_ALLOW\n        exit_code = EXIT_BLOCK\n",
              "        return EXIT_ALLOW\n", "un error del hook deja pasar la subida"),
     Mutation("fallar cerrado", HOOK, '        return f"No pude verificar «{upload.video}»: {type(error).__name__}: {error}"',

@@ -3,7 +3,7 @@
 - `transcription/`: las palabras del crudo, las máscaras de voz y lo común de los comandos (`cli_common.py`).
 - `verification/` (lo suma `transcription/repo_paths.py`): el análisis de voz, los umbrales, el chequeo de cortes y la
   salida en la terminal, para que el corte y el verificador midan la voz con el mismo criterio.
-- Las herramientas del kit (`~/ekia/herramientas`), al final: `ff.py`, que sabe dónde está ffmpeg.
+- Las herramientas del kit (`~/ekia/tools`), al final: `ff.py`, que sabe dónde está ffmpeg.
 """
 import os
 import sys

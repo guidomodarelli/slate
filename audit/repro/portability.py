@@ -42,8 +42,8 @@ def fonts_section():
     for name in FONT_CONSTANTS:
         path = getattr(constants, name)
         print(f"  {name:<17} {path}  {'(existe acá)' if os.path.exists(path) else '(no existe)'}")
-    kit_fonts = sorted(path.name for path in (common.KIT_FOLDER / "fuentes").glob("*.*tf"))
-    print(f"  fuentes que trae el kit en ~/ekia/fuentes: {', '.join(kit_fonts) or 'ninguna'}")
+    kit_fonts = sorted(path.name for path in (common.KIT_FOLDER / "fonts").glob("*.*tf"))
+    print(f"  fuentes que trae el kit en ~/ekia/fonts: {', '.join(kit_fonts) or 'ninguna'}")
     environment = {**os.environ, "WINDIR": MISSING_WINDOWS_FOLDER, "PYTHONIOENCODING": "utf-8"}
     result = subprocess.run([sys.executable, "-c", RENDER_SPRITE_PROBE, str(common.ENGINE_FOLDER)], capture_output=True, text=True,
                             encoding="utf-8", errors="replace", env=environment)

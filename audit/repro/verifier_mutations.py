@@ -143,7 +143,7 @@ MUTATIONS = [
     Mutation("hook", HOOK, "if value is None and name.lower() == HOME_VARIABLE:", "if False:", "deja de entender $HOME"),
     Mutation("hook", HOOK, "    if not os.path.isfile(path):", "    if False:", "no avisa cuando el video no existe"),
     Mutation("hook", HOOK, "        return Upload(origin, problem=SCALE_WITHOUT_VIDEO_ADVICE)", "        return Upload(origin)",
-             "deja pasar «escala.py hacer» sin --video"),
+             "deja pasar «scale.py make» sin --video"),
     Mutation("hook", HOOK, '        return f"No pude verificar «{upload.video}»: {type(error).__name__}: {error}"',
              "        return None", "si la verificación falla, deja subir"),
     Mutation("hook", HOOK, "if upload.skill != REEL_SKILL and not looks_like_reel(probe_video(upload.video)):", "if False:",

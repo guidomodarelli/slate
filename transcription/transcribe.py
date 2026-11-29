@@ -1,13 +1,13 @@
 """Transcribe videos o audios con el tiempo real de cada palabra (Parakeet del kit, en tu compu y sin internet).
 
-Diferencias con transcribir.py del kit (que sigue estando, pero no conviene usar para editar):
+Diferencias con transcribe.py del kit (que sigue estando, pero no conviene usar para editar):
 - El fin de cada palabra es donde la voz se apaga, medido en el audio. El kit ponía el inicio de la palabra
   siguiente o, antes de una pausa, 0,30 s fijos (así se cortó «profesión» en la v2 de EXEN6302).
 - El audio se parte para el modelo solo en silencios de verdad, nunca adentro de una palabra.
 - Cada palabra trae su confianza («conf») y las dudosas se listan para marcarlas en el borrador.
 - El glosario vive en el repo (y uno por persona en profiles/), así una actualización del kit no lo borra.
 
-El .words.json tiene la misma forma que el del kit (más «conf»): sirve para reel.py, felia.py subir --transcripcion,
+El .words.json tiene la misma forma que el del kit (más «conf»): sirve para reel.py, felia.py upload --transcript,
 el motor kinético y el verificador.
 """
 import io
@@ -57,7 +57,7 @@ qué escribe:
 glosario (si dos reglas chocan, gana la primera):
   profiles/<persona>.glossary.txt   la persona: --persona, o el «para:» de project.txt en la carpeta de salida
   transcription/glossary.txt        el del repo, para cualquier video
-  ~/ekia/herramientas/glosario.txt   el del kit (se pisa al actualizar el kit)
+  ~/ekia/tools/glossary.txt   el del kit (se pisa al actualizar el kit)
   Para sumar una regla: python transcription/add_glossary_rule.py "mal | variante" "bien" [--persona NOMBRE]
 
 códigos de salida:

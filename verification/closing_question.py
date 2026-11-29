@@ -4,7 +4,7 @@ hablando, para dar pie a la comunidad»).
 
 En Felia la pregunta final es el campo «cierre» del guion: la página Guiones la muestra al final, la cuenta en la
 duración y la lee en «Leer mientras grabo». La revisan el hook de los guiones (script_hook.py), antes de que
-«preproduccion.py guardar» los mande a Felia, y el verificador de reels (checks.verify_reel), sobre lo último que se
+«preproduction.py save» los mande a Felia, y el verificador de reels (checks.verify_reel), sobre lo último que se
 dice en el video. Que la pregunta tenga que ver con el tema no se puede medir: eso lo cuida la regla
 (skill-rules/preproduccion.md).
 """
@@ -12,9 +12,9 @@ import re
 
 from results import ERROR, OK, WARNING, CheckResult
 
-CLOSING_KEY = "cierre"                 # el campo del guion en Felia (herramientas/preproduccion.py, felia/public/_worker.js)
+CLOSING_KEY = "cierre"                 # el campo del guion en Felia (tools/preproduction.py, felia/web/public/_worker.js)
 CHECK_NAME = "Pregunta final"
-MIN_WORDS, MAX_WORDS = 6, 25           # los mismos que avisa preproduccion.py (CIERRE_MIN, CIERRE_MAX)
+MIN_WORDS, MAX_WORDS = 6, 25           # los mismos que avisa preproduction.py (CIERRE_MIN, CIERRE_MAX)
 SPOKEN_ENDING_SENTENCES = 2            # en el reel, la pregunta tiene que estar en las dos últimas oraciones
 # Lo que hace abierta a una pregunta: una palabra interrogativa (con tilde: «que» sin tilde no pregunta) o una
 # invitación a contar en los comentarios. «¿Te pasó?» sola se contesta con sí o no.

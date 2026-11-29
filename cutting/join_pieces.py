@@ -29,7 +29,7 @@ EPILOG = f"""ejemplos:
 qué deja al lado del reel:
   <reel>.cuts.json     los tramos del crudo de todas las piezas, en orden (lo pide el verificador y el hook de subida)
   <reel>.layout.json   dónde quedó cada texto y gráfico, si todas las piezas lo traen (lo usa el verificador)
-  <reel>.words.json    las palabras corridas a su lugar, si están (para felia.py subir --transcripcion)
+  <reel>.words.json    las palabras corridas a su lugar, si están (para felia.py upload --transcript)
 
 códigos de salida:
   0    reel unido

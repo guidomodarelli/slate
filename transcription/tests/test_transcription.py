@@ -303,7 +303,7 @@ def test_the_real_glossaries_live_in_the_repo_next_to_the_profiles():
     assert os.path.exists(os.path.join(os.path.dirname(person_glossary), "guido.md")), \
         f"el glosario de la persona tiene que ir al lado de su ficha: {person_glossary}"
     assert os.path.exists(REPO_GLOSSARY) and os.path.dirname(REPO_GLOSSARY) == repo_paths.TRANSCRIPTION_FOLDER
-    assert os.path.basename(KIT_GLOSSARY) == "glosario.txt", "el glosario del kit conserva el nombre que le pone el kit"
+    assert os.path.basename(KIT_GLOSSARY) == "glossary.txt", "el glosario del kit conserva el nombre que le pone el kit"
 
 
 def test_a_malformed_glossary_line_is_reported_and_the_rest_still_applies():
