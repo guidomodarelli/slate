@@ -1,9 +1,9 @@
-"""Hook de Claude Code (PreToolUse): antes de cada subida a Felia verifica el video con el verificador de reels.
+"""Hook de Claude Code (PreToolUse): antes de cada subida a Reloop verifica el video con el verificador de reels.
 
 Encuentra las subidas en el comando que Claude va a correr con Bash o PowerShell:
-  · «felia.py upload <video> …», con el script por ruta, en una variable del mismo comando o con «python -m felia»;
+  · «reloop.py upload <video> …», con el script por ruta, en una variable del mismo comando o con «python -m reloop»;
   · «scale.py make <tablero> <pedido> --video <video>» (scale.py sube ese video por dentro).
-Lee los argumentos con la misma gramática que felia.py (argparse: opciones en cualquier orden, «--opcion=valor» y
+Lee los argumentos con la misma gramática que reloop.py (argparse: opciones en cualquier orden, «--opcion=valor» y
 abreviaturas) y resuelve la ruta como la shell: cd, pushd, Set-Location, Push-Location, subshells, ~, $HOME, ${HOME},
 $env:NOMBRE y las variables asignadas en el mismo comando.
 
@@ -23,14 +23,14 @@ from dataclasses import dataclass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-UPLOAD_SCRIPT = "felia.py"
-UPLOAD_MODULE = "felia"
+UPLOAD_SCRIPT = "reloop.py"
+UPLOAD_MODULE = "reloop"
 UPLOAD_ACTION = "upload"
 SCALE_SCRIPT = "scale.py"
 SCALE_UPLOAD_ACTION = "make"
 REEL_SKILL = "reel"
 MODULE_FLAG = "-m"
-UPLOAD_OPTIONS = ("--title", "--folder", "--status", "--fps", "--skill", "--transcript", "--code")  # felia.py build_parser, «upload»
+UPLOAD_OPTIONS = ("--title", "--folder", "--status", "--fps", "--skill", "--transcript", "--code")  # reloop.py build_parser, «upload»
 SCALE_POSITIONALS = ("board", "job")
 SCALE_OPTIONS = ("--video", "--chat", "--name")
 SCALE_REPEATED_OPTIONS = ("--piece",)
@@ -64,7 +64,7 @@ PATH_SEPARATORS = re.compile(r"[\\/]")
 HOME_VARIABLE = "home"
 EXIT_ALLOW = 0
 EXIT_BLOCK = 2
-BLOCK_HEADER = "Subida a Felia bloqueada por la verificación automática (verification/pre_upload_hook.py)."
+BLOCK_HEADER = "Subida a Reloop bloqueada por la verificación automática (verification/pre_upload_hook.py)."
 FIX_ADVICE = "Corregí el problema en una versión nueva del video, verificala con verification/verify_reel.py y volvé a subirla."
 PATH_ADVICE = "Escribí la ruta del video entera y entre comillas (por ejemplo \"$HOME/Documents/…/reel_v2.mp4\")."
 SCALE_WITHOUT_VIDEO_ADVICE = (
@@ -84,7 +84,7 @@ class Upload:
 
 
 class CommandArgumentError(Exception):
-    """Los argumentos de la subida no siguen la gramática de felia.py (o de scale.py)."""
+    """Los argumentos de la subida no siguen la gramática de reloop.py (o de scale.py)."""
 
 
 class _CommandParser(argparse.ArgumentParser):
@@ -95,7 +95,7 @@ class _CommandParser(argparse.ArgumentParser):
 
 
 def _upload_parser():
-    """La misma gramática que «felia.py upload» (felia.py, build_parser)."""
+    """La misma gramática que «reloop.py upload» (reloop.py, build_parser)."""
     parser = _CommandParser(prog=f"{UPLOAD_SCRIPT} {UPLOAD_ACTION}", add_help=False)
     parser.add_argument("video")
     for option in UPLOAD_OPTIONS:

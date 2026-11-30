@@ -188,7 +188,7 @@ def main():
     hook_results = {}
     for label, folder in (("sin .cortes.json", without_manifest), ("con .cortes.json", temp / "v2")):
         command = (f'cd "{common.to_git_bash(folder)}" && ~/ekia/python/Scripts/python.exe '
-                   f'~/ekia/tools/felia.py upload reel_v2.mp4 --title "v2" --transcript reel_v2.words.json')
+                   f'~/ekia/tools/reloop.py upload reel_v2.mp4 --title "v2" --transcript reel_v2.words.json')
         started = time.monotonic()
         exit_code, message = run({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(folder)})
         hook_results[label] = exit_code

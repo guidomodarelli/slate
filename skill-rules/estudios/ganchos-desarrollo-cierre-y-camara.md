@@ -95,7 +95,7 @@ Hecho el 30/11/2026 a pedido de Guido («investigá en profundidad… sacá caso
 | **Enseñar un paso a paso** | cara 4–8 s para la promesa, después **pantalla** con el resultado primero; pantalla partida para no perder la cara | resultado primero o «se llama X y son 4 pasos» | pasos numerados con nombre; subir de nivel; texto corto por paso | «guardalo» |
 | **Contar un caso** (suyo o de alguien que conoce) | varias tomas con la prueba a la vista: el documento, el chat, el antes y el después | caso con número y tiempo, o contraste | «pero / por eso»; prueba antes del plan | el que corresponda a la intención de fondo |
 
-## Vocabulario de cámara (los valores de `tomas` en Felia)
+## Vocabulario de cámara (los valores de `tomas` en Reloop)
 
 | Valor | Qué es | Cuándo |
 |---|---|---|

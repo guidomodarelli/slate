@@ -1,4 +1,4 @@
-"""Hook de Claude Code (PreToolUse): antes de que «preproduction.py save <guion.json>» mande un guion a Felia,
+"""Hook de Claude Code (PreToolUse): antes de que «preproduction.py save <guion.json>» mande un guion a Reloop,
 revisa que cierre con la pregunta final (closing_question.py).
 
 Encuentra el guardado en el comando que Claude va a correr con Bash o PowerShell, siguiendo la carpeta y las

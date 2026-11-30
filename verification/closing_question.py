@@ -2,9 +2,9 @@
 que quien mira comente (pedido de Guido, 28/11/2026: «preguntas abiertas que tengan relación con lo que se está
 hablando, para dar pie a la comunidad»).
 
-En Felia la pregunta final es el campo «cierre» del guion: la página Guiones la muestra al final, la cuenta en la
+En Reloop la pregunta final es el campo «cierre» del guion: la página Guiones la muestra al final, la cuenta en la
 duración y la lee en «Leer mientras grabo». La revisan el hook de los guiones (script_hook.py), antes de que
-«preproduction.py save» los mande a Felia, y el verificador de reels (checks.verify_reel), sobre lo último que se
+«preproduction.py save» los mande a Reloop, y el verificador de reels (checks.verify_reel), sobre lo último que se
 dice en el video. Que la pregunta tenga que ver con el tema no se puede medir: eso lo cuida la regla
 (skill-rules/preproduccion.md).
 """
@@ -12,7 +12,7 @@ import re
 
 from results import ERROR, OK, WARNING, CheckResult
 
-CLOSING_KEY = "cierre"                 # el campo del guion en Felia (tools/preproduction.py, felia/web/public/_worker.js)
+CLOSING_KEY = "cierre"                 # el campo del guion en Reloop (tools/preproduction.py, reloop/web/public/_worker.js)
 CHECK_NAME = "Pregunta final"
 MIN_WORDS, MAX_WORDS = 6, 25           # los mismos que avisa preproduction.py (CIERRE_MIN, CIERRE_MAX)
 SPOKEN_ENDING_SENTENCES = 2            # en el reel, la pregunta tiene que estar en las dos últimas oraciones
@@ -65,7 +65,7 @@ def review_closing(text):
 
 
 def closing_of_script(script):
-    """La pregunta final de un guion (el JSON que se guarda en Felia, simple o completo)."""
+    """La pregunta final de un guion (el JSON que se guarda en Reloop, simple o completo)."""
     if not isinstance(script, dict):
         raise ValueError("closing_question.closing_of_script: el guion tiene que ser un objeto JSON")
     value = script.get(CLOSING_KEY)

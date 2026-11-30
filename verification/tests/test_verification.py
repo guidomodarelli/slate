@@ -474,24 +474,24 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
         bash_reels = _git_bash_path(reels)
         under_home = os.path.relpath(reels, os.path.expanduser("~"))
         bash_under_home = under_home.replace(os.sep, "/")
-        upload = f"{KIT_PYTHON} {KIT_TOOLS}/felia.py upload"
+        upload = f"{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload"
         cases = [
             ("Bash", f'cd "{bash_reels}" && {upload} reel.mp4 --title v1', target),
-            ("Bash", f'PY={KIT_PYTHON}; H={KIT_TOOLS}; $PY $H/felia.py upload "3 Editados/X/reel.mp4" --title v1', target),
+            ("Bash", f'PY={KIT_PYTHON}; H={KIT_TOOLS}; $PY $H/reloop.py upload "3 Editados/X/reel.mp4" --title v1', target),
             ("Bash", f'cd "{bash_reels}" && {upload} 2026_reel.mp4 --title v1', os.path.join(reels, "2026_reel.mp4")),
             ("Bash", f'cd "{bash_reels}" && {upload} --title=v1 reel.mp4', target),
             ("Bash", f'cd "{bash_reels}" && {upload} --transcript=reel.words.json reel.mp4 --title v1', target),
             ("Bash", f'{upload} "$HOME/{bash_under_home}/reel.mp4" --title v1', target),
             ("Bash", f'{upload} "${{HOME}}/{bash_under_home}/reel.mp4" --title v1', target),
-            ("Bash", f'Felia={KIT_TOOLS}/felia.py; cd "{bash_reels}" && {KIT_PYTHON} "$Felia" upload reel.mp4 --title v1', target),
-            ("Bash", f'cd {KIT_TOOLS} && {KIT_PYTHON} -m felia upload "{bash_reels}/reel.mp4" --title v1', target),
+            ("Bash", f'Reloop={KIT_TOOLS}/reloop.py; cd "{bash_reels}" && {KIT_PYTHON} "$Reloop" upload reel.mp4 --title v1', target),
+            ("Bash", f'cd {KIT_TOOLS} && {KIT_PYTHON} -m reloop upload "{bash_reels}/reel.mp4" --title v1', target),
             ("Bash", f'(cd "{bash_reels}" && {upload} reel.mp4 --title v1)', target),
             ("Bash", f'V="{bash_reels}/reel.mp4"; {upload} "$V" --title v1', target),
             ("Bash", f'cd "{bash_reels}" && {upload} \\\n  reel.mp4 --title v1 2>&1 | tail -1', target),
             ("Bash", f'{KIT_PYTHON} {KIT_TOOLS}/scale.py make tablero pedido-1 --video "{bash_reels}/reel.mp4"', target),
         ]
         if os.name == "nt":
-            powershell_upload = f'& {POWERSHELL_PYTHON} "{POWERSHELL_TOOLS}\\felia.py" upload'
+            powershell_upload = f'& {POWERSHELL_PYTHON} "{POWERSHELL_TOOLS}\\reloop.py" upload'
             cases += [
                 ("PowerShell", f'{powershell_upload} "{target}" --title "v1"', target),
                 ("PowerShell", f'cd {plain}; {powershell_upload} reel.mp4 --title "v1"', os.path.join(plain, "reel.mp4")),
@@ -499,7 +499,7 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
                 ("PowerShell", f'Push-Location "{reels}"; {powershell_upload} reel.mp4', target),
                 ("PowerShell", f'{powershell_upload} "$env:USERPROFILE\\{under_home}\\reel.mp4"', target),
                 ("PowerShell", f'{powershell_upload} "3 Editados\\X\\reel.mp4"', target),
-                ("PowerShell", f'$felia = "{POWERSHELL_TOOLS}\\felia.py"; & {POWERSHELL_PYTHON} $felia upload "{target}"', target),
+                ("PowerShell", f'$reloop = "{POWERSHELL_TOOLS}\\reloop.py"; & {POWERSHELL_PYTHON} $reloop upload "{target}"', target),
             ]
         for shell, command, expected in cases:
             uploads = find_uploads(command, project, powershell=shell == "PowerShell")
@@ -511,14 +511,14 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
 def test_blocks_uploads_whose_video_it_cannot_find():
     with tempfile.TemporaryDirectory() as folder:
         open(os.path.join(folder, "reel.mp4"), "wb").close()
-        upload = f"{KIT_PYTHON} {KIT_TOOLS}/felia.py upload"
+        upload = f"{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload"
         commands = [
             f'for f in *.mp4; do {upload} "$f" --title v1; done',             # el video sale de un bucle
             f'{upload} no_existe.mp4 --title v1',                                 # el archivo no está
             f'{upload} --title v1',                                               # falta el video
             f'{upload} "reel.mp4 --title v1',                                     # comillas sin cerrar
             f'cd "$CARPETA_SIN_DEFINIR" && {upload} reel.mp4',                    # no se sabe en qué carpeta está
-            '"$FELIA_SIN_DEFINIR" upload reel.mp4 --title v1',                      # no se sabe qué script sube
+            '"$RELOOP_SIN_DEFINIR" upload reel.mp4 --title v1',                      # no se sabe qué script sube
             f'{KIT_PYTHON} {KIT_TOOLS}/scale.py make tablero pedido-1',         # scale.py arma y sube sin verificar
         ]
         for command in commands:
@@ -531,8 +531,8 @@ def test_blocks_uploads_whose_video_it_cannot_find():
 def test_lets_through_commands_that_do_not_upload():
     with tempfile.TemporaryDirectory() as folder:
         open(os.path.join(folder, "reel.mp4"), "wb").close()
-        commands = ["ls -la", f"echo {KIT_TOOLS}/felia.py upload reel.mp4", 'grep -n "felia.py upload" CLAUDE.md',
-                    'git commit -m "upload el felia nuevo"', f"{KIT_PYTHON} {KIT_TOOLS}/felia.py list",
+        commands = ["ls -la", f"echo {KIT_TOOLS}/reloop.py upload reel.mp4", 'grep -n "reloop.py upload" CLAUDE.md',
+                    'git commit -m "upload el reloop nuevo"', f"{KIT_PYTHON} {KIT_TOOLS}/reloop.py list",
                     f"{KIT_PYTHON} {KIT_TOOLS}/scale.py join tablero pedido-1 --output base.mp4"]
         for command in commands:
             assert _hook(command, folder) == (EXIT_ALLOW, ""), command
@@ -550,7 +550,7 @@ def test_blocks_a_cut_reel_and_lets_good_reels_and_other_formats_through():
                  ("carrusel.mp4", "--skill carrusel-podcast", EXIT_ALLOW), ("horizontal.mp4", "--skill podcast", EXIT_ALLOW),
                  ("historias.mp4", "--skill historias", EXIT_ALLOW), ("carrusel.mp4", "--skill reel", EXIT_BLOCK)]
         for name, options, expected in cases:
-            command = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "{os.path.join(folder, name)}" --title v1 {options}'
+            command = f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{os.path.join(folder, name)}" --title v1 {options}'
             exit_code, message = _hook(command, folder)
             assert exit_code == expected, f"{name} {options}: esperaba {expected} y dio {exit_code}\n{message}"
         results, sheet = verify_reel(good)
@@ -565,7 +565,7 @@ def test_a_reel_without_its_cuts_list_is_blocked_unless_the_list_says_why():
         reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
         _write_json(os.path.join(folder, "reel" + WORDS_SUFFIX),
                     [{"word": text, "start": start, "end": end} for text, start, end in GOOD_REEL_WORDS])
-        command = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "{reel}" --title v1'
+        command = f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{reel}" --title v1'
         cuts_list = os.path.splitext(reel)[0] + CUTS_MANIFEST_SUFFIX
         exit_code, message = _hook(command, folder)
         assert exit_code == EXIT_BLOCK and "lista de cortes" in message, message
@@ -584,7 +584,7 @@ def test_blocks_a_reel_that_cannot_be_verified():
         reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
         _write_json(os.path.splitext(reel)[0] + CUTS_MANIFEST_SUFFIX, {MANIFEST_UNVERIFIABLE_KEY: "prueba"})
         _write_json(os.path.join(folder, "reel" + WORDS_SUFFIX), [{"word": "hola", "start": None, "end": None}])
-        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "{reel}" --title v1', folder)
+        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{reel}" --title v1', folder)
         assert exit_code == EXIT_BLOCK and "No pude verificar" in message, message
 
 
@@ -613,7 +613,7 @@ def test_an_older_project_with_its_cuts_list_under_the_old_name_is_still_verifie
         _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.58]], suffix=LEGACY_CUTS_MANIFEST_SUFFIX)
         cuts = {result.name: result for result in verify_reel(reel)[0]}["Cortes"]
         assert cuts.status == ERROR and "trabajo" in cuts.detail, "la lista con el nombre viejo se tiene que leer"
-        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "{reel}" --title v1', folder)
+        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{reel}" --title v1', folder)
         assert exit_code == EXIT_BLOCK and "trabajo" in message, message
         _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.95]])   # la nueva, buena, al lado de la vieja
         assert {result.name: result.status for result in verify_reel(reel)[0]}["Cortes"] == OK
@@ -624,9 +624,9 @@ def test_hook_process_blocks_with_exit_code_2_and_explains_on_stderr():
         cut = _synthetic_video(folder, "cortado.mp4", CUT_REEL_SPANS)
         good = _synthetic_video(folder, "bien.mp4", GOOD_REEL_SPANS)
         _write_cuts_list(good, good, GOOD_REEL_WORDS, [[0.0, 2.0]])
-        upload = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "{cut}" --title v1'
+        upload = f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{cut}" --title v1'
         from_home = os.path.relpath(good, os.path.expanduser("~")).replace(os.sep, "/")
-        good_upload_from_home = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "$HOME/{from_home}" --title v1'
+        good_upload_from_home = f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "$HOME/{from_home}" --title v1'
         without_home = {name: value for name, value in os.environ.items() if name.upper() != "HOME"}
         cases = [({"tool_name": "Bash", "cwd": folder, "tool_input": {"command": upload}}, CLAUDE_CODE_BLOCKING_EXIT, None),
                  ({"tool_name": "Bash", "cwd": folder, "tool_input": {"command": "ls"}}, 0, None),

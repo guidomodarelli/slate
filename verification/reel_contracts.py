@@ -18,7 +18,7 @@ Qué es contrato y quién lo usa:
     con «/». Hasta el 26/11/2026 se llamaba <video>.cortes.json: se sigue leyendo y, si están las dos, vale la nueva
     (find_cuts_manifest).
   · Transcripción (<video>.words.json): [{"word", "start", "end"}, …] en segundos, la misma forma que la del kit (la
-    leen reel.py y felia.py), más «conf» en la transcripción precisa. La escriben transcription/ (word_timing.py) y
+    leen reel.py y reloop.py), más «conf» en la transcripción precisa. La escriben transcription/ (word_timing.py) y
     cutting/ (cut_words.py, la del corte); la leen el motor (transcript.Transcript), el corte y el verificador
     (checks.load_words).
   · Layout del reel (<reel>.layout.json, esquema «slate.reel_layout/2»): lo escribe el motor (layout_record.py) y lo
