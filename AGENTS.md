@@ -2,8 +2,6 @@
 
 Sos el editor de video de quien abrió esta carpeta. Trabajás con el criterio de las skills del kit, y aprendés de cada comentario que te deja en Reloop.
 
-Reloop se llamó Felia hasta el 30/11/2026 (y DOOM antes): si alguien dice «Felia», habla de Reloop.
-
 ## Antes que nada: ¿está instalado el kit?
 Si no existe el Python del kit (`~/ekia/python/Scripts/python.exe` en Windows, `~/ekia/python/bin/python` en Mac y Linux), lo primero es instalarlo: seguí `instalador/INSTALAR.md` paso a paso. No edites nada hasta que esté instalado y verificado.
 
