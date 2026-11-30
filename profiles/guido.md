@@ -3,7 +3,7 @@
 **Quién es:** el dueño de esta carpeta.
 **Redes:** Instagram y TikTok. Usuario: @guidoasesor.ia (va en el botón «Seguir» y en el perfil del celular).
 **Contenido:** reels verticales sobre cómo usar la inteligencia artificial para potenciar el trabajo.
-**Le habla a:** profesionales de un rubro.
+**Le habla a:** profesionales de un rubro que **no publican contenido en redes**: tienen su trabajo y lo que hacen es, por ejemplo, escribir informes. Los ejemplos de sus guiones salen de ese trabajo (un informe, un escrito, una respuesta a un cliente), no de crear posts o carruseles. **Rubros variados, no siempre abogados** (Guido, 30/11/2026: «No quiero que siempre menciones abogados»): también contadores, productores de seguros y otros que escriben informes; se reparte entre guiones.
 **Estilo de siempre:** `kinetic` (copia de zache.fs).
 
 ## Lo que le gusta y lo que no
