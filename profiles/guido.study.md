@@ -18,6 +18,7 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
 
     Siguió con la misma IA, con «un sistema, un paso a paso», y «el resultado mejoró muchísimo» (mismo guion).
   - En su trabajo, la IA hacía las cosas sin contexto, iteraba mucho y él tenía que estar encima. Armó una carpeta con sus documentos, le contó por micrófono lo que tenía en la cabeza, le explicó cómo se conectan los documentos y le dejó archivos para leer siempre. Pasó de horas a minutos, casi sin iteraciones (guiones «Lo que la IA no ve, no existe» y «No es escribir más», 28/11).
+- **No armó ninguna skill** (Guido, 30/11: «No armé ninguna skill»). Lo que armó es la carpeta con sus documentos y la guía que la IA lee siempre. Sus videos los edita la IA con skills que anotan cada corrección suya, pero él no las armó. Nunca se le atribuye algo que no contó: si un guion necesita una acción suya que no está en este estudio, se le pregunta antes.
 - **El caso de un amigo:** estudia abogacía y hace informes de actas de infracción. Guido lo ayudó a contrastar lo que decía la IA con las leyes (artículo, inciso, subinciso y link a la fuente oficial) y a darle el contexto y las plantillas del curso que había hecho. Ahora los informes salen con «poca o nula intervención» (guion «La prueba del empleado nuevo»).
 
 ## Su público
