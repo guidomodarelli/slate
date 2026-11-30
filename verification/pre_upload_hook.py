@@ -292,9 +292,11 @@ def basename_of(token):
     return _basename(token)
 
 
-def scan_commands(command, working_folder, powershell, find_in_words):
+def scan_commands(command, working_folder, powershell, find_in_words, skipped_commands=NON_EXECUTING_COMMANDS):
     """Recorre cada comando simple siguiendo la carpeta (cd, pushd, subshells) y las variables asignadas, y junta lo
-    que devuelve find_in_words(palabras, carpeta, variables). Lo usan este hook y el de los guiones (script_hook.py).
+    que devuelve find_in_words(palabras, carpeta, variables). Lo usan este hook, el de los guiones (script_hook.py) y
+    el guardián de Reloop (hooks/reloop_live_edit_guard.py), que pasa skipped_commands vacío: un «echo > archivo» o un
+    «git checkout» también escriben.
 
     ValueError si no se pueden leer las palabras del comando (comillas sin cerrar)."""
     tokens = _tokens(command, powershell)
@@ -314,7 +316,7 @@ def scan_commands(command, working_folder, powershell, find_in_words):
                 folder = _change_directory(command_words[1:], folder, variables, powershell)
             elif first in POP_DIRECTORY_COMMANDS:
                 folder = pushed_folders.pop() if pushed_folders else None
-            elif first not in NON_EXECUTING_COMMANDS:
+            elif first not in skipped_commands:
                 found += find_in_words(command_words, folder, variables)
         if token == SUBSHELL_OPEN:
             subshell_folders.append(folder)
