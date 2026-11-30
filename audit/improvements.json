@@ -1609,6 +1609,34 @@
       "date": "2026-11-29",
       "commit": null,
       "verified_by": "verification/tests/test_verification.py (73/73) con los comandos nuevos: las subidas con «reloop.py upload» (ruta, variable, -m reloop, PowerShell, --title=…, --transcript=…) y «scale.py make --video» se encuentran y se verifican, «scale.py make» sin --video se bloquea y «preproduction.py save» se revisa. Las pruebas corrieron contra el kit del worktree de la tanda 3 (con ~/ekia/tools); transcription/repo_paths.py importa ff.py desde ~/ekia/tools."
+    },
+    {
+      "id": "B6",
+      "title": "Objetos pixel de cocina: heladera, cocina, cuchillos, mesada con anotador, receta, gorro de chef, plato, ingredientes y la cocina entera",
+      "area": "styles",
+      "impact": "low",
+      "status": "done",
+      "source": "Reel «La cocina» de Guido (30/11/2026): la IA es un chef y hay que armarle la cocina; regla de Guido (27/11/2026) de crear assets en pixel art para lo que se dice",
+      "evidence": "No había ningún objeto pixel de cocina: para «la heladera», «la estufa», «los cuchillos», «la mesada» (donde la IA anota lo que ya hizo), «la receta» o «que pruebe el plato antes de servirlo» no había qué mostrar.",
+      "files": [
+        "styles/kinetic/pixel_props.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/STYLE.md",
+        "assets/tests/test_export_assets.py",
+        "assets/props/fridge.png",
+        "assets/props/stove.png",
+        "assets/props/knives.png",
+        "assets/props/counter.png",
+        "assets/props/recipe.png",
+        "assets/props/chef_hat.png",
+        "assets/props/plate.png",
+        "assets/props/ingredients.png",
+        "assets/props/kitchen.png",
+        "assets/README.md"
+      ],
+      "date": "2026-11-30",
+      "commit": null,
+      "verified_by": "Nueve claves nuevas en pixel_props.PROPS, con el contorno, la sombra y la paleta de los demás: «fridge» (22×32), «stove» (28×30), «knives» (28×30), «counter» (32×26), «recipe» (24×30), «chef_hat» (26×26), «plate» (32×24), «ingredients» (31×24) y «kitchen» (48×32). Cada pieza se dibuja dentro de una caja, así la cocina entera reusa los mismos dibujos más chicos (con sus contornos sobre la pared de azulejos). Exportadas a assets/props/ con assets/export_assets.py (ningún PNG anterior cambió) y anotadas en el catálogo; miradas una por una a 10 px por celda y todas juntas a 4 px (tamaño celu): se reconocen. Prueba nueva en styles/kinetic/tests/test_kinetic_style.py: cada objeto de cocina se dibuja a píxel 7 y llena exactamente sus celdas (encontró el mango de la cuchara del plato cortado una celda a la derecha), y la cocina entera es la más ancha y muestra la estufa prendida y el anotador con tildes. Suites: styles/kinetic/tests/test_kinetic_style.py 139/139 y assets/tests/test_export_assets.py 7/7 (con props/kitchen.png entre los archivos esperados)."
     }
   ],
   "renamed_paths": [

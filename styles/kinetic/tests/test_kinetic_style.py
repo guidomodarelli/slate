@@ -2034,6 +2034,31 @@ def test_pixel_props_are_whole_pixels_with_a_dark_outline_and_unknown_names_fail
         raise AssertionError("un objeto que no existe tiene que fallar")
 
 
+KITCHEN_PROPS = ("fridge", "stove", "knives", "counter", "recipe", "chef_hat", "plate", "ingredients", "kitchen")
+KITCHEN_PIXEL_SIZE = 7
+
+
+def test_the_kitchen_props_draw_filling_exactly_their_cells():
+    """«La cocina» (2026-11-30): each kitchen prop draws at the reel's pixel size and fills exactly the cells it
+    declares: nothing past its right or bottom edge gets cut, and no empty border is left. The whole kitchen is the wide
+    one and shows the lit stove and the notepad with its ticks (where the AI writes down what it already did)."""
+    from pixel_props import FLAME_ORANGE, GREEN_DARK, MARGIN_CELLS, PROPS, make_prop
+    for name in KITCHEN_PROPS:
+        assert name in PROPS, f"falta «{name}» en PROPS"
+        width, height = PROPS[name].cells
+        image = make_prop(name, KITCHEN_PIXEL_SIZE)
+        assert image.size == ((width + 2 * MARGIN_CELLS + 1) * KITCHEN_PIXEL_SIZE,
+                              (height + 2 * MARGIN_CELLS + 1) * KITCHEN_PIXEL_SIZE), (name, image.size)
+        roomy_layer = Image.new("RGBA", (width + 8, height + 8), (0, 0, 0, 0))
+        PROPS[name].draw(ImageDraw.Draw(roomy_layer))
+        assert _ink_box(roomy_layer) == (0, 0, width, height), f"«{name}» no llena sus celdas: {_ink_box(roomy_layer)}"
+    kitchen_width, kitchen_height = PROPS["kitchen"].cells
+    assert kitchen_width > kitchen_height
+    assert kitchen_width > max(PROPS[name].cells[0] for name in KITCHEN_PROPS if name != "kitchen")
+    kitchen_colors = {color for _, color in make_prop("kitchen", 1).getcolors(kitchen_width * kitchen_height * 4)}
+    assert {FLAME_ORANGE, GREEN_DARK} <= kitchen_colors, "a la cocina le falta la estufa prendida o el anotador"
+
+
 def test_a_pixel_prop_grows_by_whole_pixels_and_only_draws_inside_its_time():
     from prop_overlays import PixelProp
     prop = PixelProp(1.0, 2.0, "contract", (540, 700), pixel_size=6)

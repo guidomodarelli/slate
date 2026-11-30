@@ -32,6 +32,17 @@ RED_DARK = (150, 20, 34, 255)
 CHAT_BLUE = (225, 236, 255, 255)
 LEATHER_LIGHT = (196, 132, 72, 255)
 FOLDER_BACK = (222, 160, 30, 255)
+# Kitchen palette («La cocina», 2026-11-30)
+TRANSPARENT = (0, 0, 0, 0)
+FLAME_ORANGE = (255, 128, 24, 255)
+OVEN_WINDOW = (52, 58, 76, 255)
+CARROT_ORANGE = (240, 128, 32, 255)
+CARROT_DARK = (196, 92, 20, 255)
+EGG_SHELL = (246, 234, 210, 255)
+EGG_SHADE = (222, 204, 172, 255)
+TOMATO_SHINE = (255, 160, 160, 255)
+WALL_TILE = (176, 214, 206, 255)
+WALL_TILE_LINE = (150, 192, 184, 255)
 
 
 @dataclass(frozen=True)
@@ -260,6 +271,338 @@ def _target(draw):
     draw.rectangle((26, 2, 28, 3), fill=PIXEL_YELLOW)
 
 
+# Kitchen props for «La cocina» (Guido, 2026-11-30: the AI is a chef and you set up its kitchen). Each piece is drawn
+# inside a box (left, top, right, bottom, in cells, both ends included), so the same drawing works on its own and,
+# smaller, inside the whole kitchen (_kitchen).
+KITCHEN_CELLS = (48, 32)
+KITCHEN_WALL_TILE_CELLS = 4
+KITCHEN_FLOOR_BOARD_CELLS = 8
+COMPACT_STOVE_ROWS = 20         # a stove shorter than this (the one in the whole kitchen) gets a thinner panel and feet
+NOTEPAD_TICKS_MIN_WIDTH = 10    # narrower notepads only get the lines, without the green ticks
+ROOMY_NOTEPAD_MIN_WIDTH = 13    # from this width the notepad leaves more margin around its ticks and lines
+SERRATED_MIN_BLADE_WIDTH = 3    # teeth on a thinner blade look like a ladder
+SMALL_RECIPE_MAX_WIDTH = 13     # a recipe card this narrow (the one on the kitchen wall) has no pot and no bullets
+# Small shapes painted cell by cell: one string per row, «.» is left empty
+FLAME_TALL = ("..O..",
+              "..OO.",
+              ".OOO.",
+              ".OYOO",
+              "OOYYO",
+              "OYYYO")
+FLAME_SHORT = ("..O..",
+               ".OO..",
+               ".OYO.",
+               "OYYYO")
+FLAME_COLORS = {"O": FLAME_ORANGE, "Y": PIXEL_YELLOW}
+POT_ICON = ("....##....",
+            ".########.",
+            "..........",
+            "##########",
+            ".########.",
+            ".########.",
+            "..######..")
+
+
+def _paint_rows(draw, rows, left, top, colors):
+    """Paints a small shape given as rows of characters (colors: character → color; «.» stays empty)."""
+    for row_index, row in enumerate(rows):
+        for column_index, character in enumerate(row):
+            if character in colors:
+                draw.point((left + column_index, top + row_index), fill=colors[character])
+
+
+def _cut_out(draw, box):
+    """Clears a one-cell ring around box: outline_cells turns it into the dark line between a piece and what is
+    behind it."""
+    left, top, right, bottom = box
+    draw.rectangle((left - 1, top - 1, right + 1, bottom + 1), fill=TRANSPARENT)
+
+
+def _round_corners(draw, box):
+    """Clears the four corner cells of box, so a big rectangle does not look like a sharp block."""
+    left, top, right, bottom = box
+    for corner in ((left, top), (right, top), (left, bottom), (right, bottom)):
+        draw.point(corner, fill=TRANSPARENT)
+
+
+def _fridge_at(draw, box):
+    """A tall two-door fridge: freezer on top, a handle on each door, a sticky note and two feet."""
+    left, top, right, bottom = box
+    body_bottom = bottom - 2
+    freezer_bottom = top + (body_bottom - top) // 3
+    draw.rectangle((left, top, right, body_bottom), fill=PIXEL_WHITE)
+    draw.rectangle((right - max(1, (right - left) // 7), top, right, body_bottom), fill=PAPER_SHADE)   # side in shadow
+    _round_corners(draw, (left, top, right, body_bottom))
+    draw.rectangle((left, freezer_bottom, right, freezer_bottom), fill=TRANSPARENT)   # the gap between the doors
+    handle_left = left + 2
+    draw.rectangle((handle_left, top + 2, handle_left + 1, freezer_bottom - 2), fill=STEEL_DARK)
+    fridge_handle_bottom = freezer_bottom + 2 + (body_bottom - freezer_bottom) // 3
+    draw.rectangle((handle_left, freezer_bottom + 2, handle_left + 1, fridge_handle_bottom), fill=STEEL_DARK)
+    note_size = max(3, (right - left) // 4)
+    note_left = right - note_size - max(2, (right - left) // 5)
+    note_top = freezer_bottom + 3
+    draw.rectangle((note_left, note_top, note_left + note_size - 1, note_top + note_size - 1), fill=PIXEL_YELLOW)
+    draw.rectangle((note_left + note_size // 2 - 1, note_top, note_left + note_size // 2, note_top), fill=PIXEL_RED)
+    for foot_left in (left + 1, right - 3):
+        draw.rectangle((foot_left, body_bottom + 1, foot_left + 2, bottom), fill=STEEL_DARK)
+
+
+def _fridge(draw):
+    _fridge_at(draw, (0, 0, 21, 31))
+
+
+def _stove_at(draw, box, tall_flames=True):
+    """A stove: two lit burners on the cooktop, a panel with knobs and the oven door with its window."""
+    left, top, right, bottom = box
+    width = right - left
+    flame = FLAME_TALL if tall_flames else FLAME_SHORT
+    cooktop_top = top + len(flame)
+    burners = (left + width // 4, right - width // 4)
+    for center in burners:
+        _paint_rows(draw, flame, center - len(flame[0]) // 2, top, FLAME_COLORS)
+    draw.rectangle((left, cooktop_top, right, cooktop_top + 1), fill=PIXEL_GREY)          # the cooktop
+    for center in burners:
+        draw.rectangle((center - 3, cooktop_top, center + 3, cooktop_top), fill=PIXEL_INK)   # the burner grates
+    compact = bottom - top < COMPACT_STOVE_ROWS
+    panel_top = cooktop_top + 2
+    panel_rows = 2 if compact else 3
+    draw.rectangle((left, panel_top, right, panel_top + panel_rows - 1), fill=PAPER_SHADE)  # the knob panel
+    knob_count = 4 if width >= 20 else 2
+    knob_y = panel_top + panel_rows - 2
+    for index in range(knob_count):
+        knob_x = left + 2 + index * (width - 5) // (knob_count - 1)
+        draw.rectangle((knob_x, knob_y, knob_x + 1, knob_y), fill=PIXEL_INK)
+    oven_top = panel_top + panel_rows + (0 if compact else 1)                               # a gap: a dark line
+    oven_bottom = bottom - (1 if compact else 2)
+    draw.rectangle((left, oven_top, right, oven_bottom), fill=STEEL)
+    draw.rectangle((right - max(1, width // 9), oven_top, right, oven_bottom), fill=STEEL_DARK)
+    handle_y = oven_top if compact else oven_top + 1
+    draw.rectangle((left + 2, handle_y, right - 3, handle_y), fill=PIXEL_WHITE)            # the door handle
+    window = (left + 3, handle_y + 2, right - 4, oven_bottom - (1 if compact else 2))
+    draw.rectangle(window, fill=OVEN_WINDOW)
+    if window[3] - window[1] >= 3:
+        draw.line([(window[0] + 1, window[3] - 1), (window[0] + 1 + window[3] - window[1] - 2, window[1] + 1)],
+                  fill=GLASS_LIGHT)                                                         # the glass shine
+    for foot_left in (left + 1, right - 3):
+        draw.rectangle((foot_left, oven_bottom + 1, foot_left + 2, bottom), fill=PIXEL_GREY)
+
+
+def _stove(draw):
+    _stove_at(draw, (0, 0, 27, 29))
+
+
+def _hanging_knife(draw, left, top, handle_color, handle_size, blade_size, serrated=False):
+    """A knife hanging tip down: handle on top, a steel bolster, then the blade (spine on the left, edge on the right
+    curving to the tip)."""
+    handle_width, handle_height = handle_size
+    blade_width, blade_length = blade_size
+    _cut_out(draw, (left, top, left + max(handle_width, blade_width) - 1, top + handle_height + blade_length))
+    draw.rectangle((left, top, left + handle_width - 1, top + handle_height - 1), fill=handle_color)
+    if handle_height >= 6:
+        for rivet_y in (top + 1, top + handle_height - 2):
+            draw.point((left + handle_width // 2, rivet_y), fill=STEEL)
+    bolster_y = top + handle_height
+    draw.rectangle((left, bolster_y, left + max(handle_width, blade_width) - 1, bolster_y), fill=STEEL_DARK)
+    blade_top = bolster_y + 1
+    edge_x = left + blade_width - 1
+    tip_y = blade_top + blade_length - 1
+    curve = min(blade_width - 1, 3)
+    draw.polygon([(left, blade_top), (edge_x, blade_top), (edge_x, tip_y - curve), (left, tip_y)], fill=STEEL)
+    draw.line([(edge_x, blade_top), (edge_x, tip_y - curve)], fill=GLASS_LIGHT)            # the sharp edge
+    if serrated and blade_width >= SERRATED_MIN_BLADE_WIDTH:
+        for tooth_y in range(blade_top + 1, tip_y - curve, 2):
+            draw.point((edge_x, tooth_y), fill=TRANSPARENT)                                 # the teeth
+
+
+def _knives_at(draw, box):
+    """A magnetic bar with three knives: a chef's knife, a serrated bread knife and a small paring knife."""
+    left, top, right, bottom = box
+    height = bottom - top + 1
+    handle_height = max(3, height * 3 // 10)
+    bar_top = top + handle_height
+    draw.rectangle((left, bar_top, right, bar_top + max(1, height // 12)), fill=PIXEL_GREY)
+    width = right - left + 1
+    blade_width = max(2, width // 6)
+    handle_width = max(2, blade_width - 1)
+    slot = width // 3
+    knives = ((PIXEL_WOOD, blade_width + 1, height - handle_height - 1, False),
+              (PIXEL_RED, blade_width, height - handle_height - 1, True),
+              (PIXEL_WOOD_DARK, blade_width, (height - handle_height) * 3 // 5, False))
+    for index, (handle_color, knife_blade_width, blade_length, serrated) in enumerate(knives):
+        knife_left = left + index * slot + (slot - knife_blade_width) // 2
+        _hanging_knife(draw, knife_left, top, handle_color, (handle_width, handle_height),
+                       (knife_blade_width, blade_length), serrated)
+
+
+def _knives(draw):
+    _knives_at(draw, (0, 0, 27, 29))
+
+
+def _notepad_at(draw, box):
+    """A spiral notepad whose lines are ticked off: where the AI writes down what it already did."""
+    left, top, right, bottom = box
+    draw.rectangle((left, top + 1, right, bottom), fill=PAPER)
+    for ring_x in range(left + 1, right, 2):
+        draw.rectangle((ring_x, top, ring_x, top + 1), fill=STEEL_DARK)                    # the spiral
+    width = right - left + 1
+    with_ticks = width >= NOTEPAD_TICKS_MIN_WIDTH
+    roomy = width >= ROOMY_NOTEPAD_MIN_WIDTH
+    first_line = top + (4 if roomy else 3)
+    tick_left = left + (2 if roomy else 1)
+    for index, y in enumerate(range(first_line, bottom, 3)):
+        if with_ticks:
+            draw.line([(tick_left, y), (tick_left + 1, y + 1), (tick_left + 3, y - 1)], fill=GREEN_DARK)
+        line_left = tick_left + 5 if with_ticks else left + 2
+        draw.rectangle((line_left, y, max(line_left, right - 2 - (index % 2) * 2), y), fill=LINE_GREY)
+
+
+def _pencil_at(draw, left, top, right):
+    """A yellow pencil lying down, two cells thick: eraser on the left, the lead on the right."""
+    draw.rectangle((left, top, left, top + 1), fill=TOMATO_SHINE)                          # the eraser
+    draw.rectangle((left + 1, top, right - 2, top + 1), fill=PIXEL_YELLOW)
+    draw.rectangle((right - 1, top, right - 1, top + 1), fill=LEATHER_LIGHT)
+    draw.point((right, top + 1), fill=PIXEL_INK)                                           # the lead
+
+
+def _counter_at(draw, box):
+    """A kitchen counter: the wooden worktop (from the top of box) and two cabinet doors under it."""
+    left, top, right, bottom = box
+    draw.rectangle((left, top, right, top + 1), fill=LEATHER_LIGHT)                        # the wooden top
+    draw.rectangle((left, top + 2, right, top + 2), fill=PIXEL_WOOD)
+    cabinet = (left + 1, top + 3, right - 1, bottom)
+    draw.rectangle(cabinet, fill=PIXEL_WHITE)
+    middle = (cabinet[0] + cabinet[2]) // 2
+    draw.rectangle((middle, cabinet[1], middle, bottom), fill=TRANSPARENT)                 # between the doors
+    knob_y = cabinet[1] + 2
+    for knob_x in (middle - 3, middle + 2):
+        draw.rectangle((knob_x, knob_y, knob_x + 1, knob_y), fill=STEEL_DARK)
+
+
+def _counter(draw):
+    """The counter with the notepad and a pencil on it («la mesada», where the AI writes down what it did)."""
+    _notepad_at(draw, (7, 0, 20, 13))
+    _pencil_at(draw, 22, 12, 30)
+    _counter_at(draw, (0, 14, 31, 25))
+
+
+def _recipe_at(draw, box, pinned=False):
+    """A recipe card: a red header (with a pot when there is room), the title and the ingredient lines."""
+    left, top, right, bottom = box
+    small = right - left + 1 <= SMALL_RECIPE_MAX_WIDTH
+    draw.rectangle(box, fill=PAPER)
+    header_bottom = top + (2 if small else 8)
+    draw.rectangle((left, top, right, header_bottom), fill=PIXEL_RED)
+    if not small:
+        _paint_rows(draw, POT_ICON, (left + right + 1) // 2 - len(POT_ICON[0]) // 2, top + 1, {"#": PIXEL_WHITE})
+    title_y = header_bottom + 2
+    draw.rectangle((left + 1 if small else left + 2, title_y, right - (2 if small else 5),
+                    title_y + (0 if small else 1)), fill=PIXEL_INK)
+    bullets = (PIXEL_RED, CARROT_ORANGE, GREEN)
+    step = 2 if small else 4
+    for index, bullet in enumerate(bullets):
+        y = title_y + (3 if small else 5) + step * index
+        if y > bottom - 1:
+            break
+        if not small:
+            draw.rectangle((left + 2, y - 1, left + 3, y), fill=bullet)
+        draw.rectangle((left + (1 if small else 6), y, right - (1 if small else 2) - (index % 2) * 2, y),
+                       fill=LINE_GREY)
+    if pinned:
+        center_x = (left + right) // 2
+        draw.rectangle((center_x, top - 1, center_x + 1, top), fill=PIXEL_YELLOW)           # the pin
+    else:
+        draw.polygon([(right - 4, bottom), (right, bottom - 4), (right, bottom)], fill=PAPER_SHADE)   # a curled corner
+
+
+def _recipe(draw):
+    _recipe_at(draw, (0, 0, 23, 29))
+
+
+def _chef_hat(draw):
+    """A white chef's hat: three puffs on top and a pleated band."""
+    for puff in ((0, 5, 11, 16), (7, 0, 18, 12), (14, 5, 25, 16)):
+        draw.ellipse(puff, fill=PIXEL_WHITE)
+    draw.rectangle((3, 9, 22, 17), fill=PIXEL_WHITE)
+    for crease_x in (8, 17):
+        draw.line([(crease_x, 9), (crease_x, 16)], fill=PAPER_SHADE)                        # where the puffs meet
+    draw.arc((14, 5, 25, 16), 300, 60, fill=PAPER_SHADE)                                    # shade on the right puff
+    draw.rectangle((4, 19, 21, 25), fill=PIXEL_WHITE)                                       # the band
+    draw.rectangle((4, 19, 21, 19), fill=PAPER_SHADE)
+    for pleat_x in (8, 12, 16):
+        draw.line([(pleat_x, 20), (pleat_x, 25)], fill=PAPER_SHADE)
+    draw.rectangle((19, 20, 21, 25), fill=PAPER_SHADE)
+
+
+def _plate(draw):
+    """A plate of pasta with tomato sauce and a spoon tasting it (quality control: taste before serving)."""
+    draw.ellipse((0, 12, 31, 23), fill=PIXEL_WHITE)                                         # the rim
+    draw.ellipse((4, 14, 27, 21), fill=PAPER_SHADE)                                         # the well
+    draw.ellipse((7, 9, 24, 19), fill=PIXEL_YELLOW_LIGHT)                                   # the pasta
+    for strand in (((9, 15), (13, 12)), ((14, 17), (19, 12)), ((18, 17), (22, 14))):
+        draw.line(strand, fill=PIXEL_YELLOW)
+    draw.ellipse((11, 9, 19, 14), fill=PIXEL_RED)                                           # the sauce
+    draw.rectangle((13, 10, 14, 10), fill=TOMATO_SHINE)
+    draw.rectangle((17, 8, 19, 9), fill=GREEN)                                              # a basil leaf
+    _cut_out(draw, (20, 0, 31, 8))
+    draw.line([(30, 1), (25, 6)], fill=STEEL, width=2)                                      # the spoon handle
+    draw.ellipse((20, 3, 26, 8), fill=STEEL)                                                # its bowl, with a taste
+    draw.rectangle((22, 5, 24, 6), fill=PIXEL_RED)
+
+
+def _ingredients(draw):
+    """Loose ingredients: a carrot lying at the back, a tomato and an egg in front."""
+    draw.polygon([(6, 2), (27, 5), (6, 8)], fill=CARROT_ORANGE)                             # the carrot
+    for ridge_x in (11, 16, 21):
+        draw.line([(ridge_x, 4), (ridge_x, 5)], fill=CARROT_DARK)
+    for leaf in (((5, 5), (0, 1)), ((5, 5), (1, 6)), ((5, 5), (2, 9))):
+        draw.line(leaf, fill=GREEN, width=2)                                                # its leaves
+    tomato = (1, 10, 15, 23)
+    _cut_out(draw, tomato)
+    draw.ellipse(tomato, fill=PIXEL_RED)
+    draw.chord(tomato, 20, 110, fill=RED_DARK)                                              # shade
+    draw.rectangle((4, 13, 5, 14), fill=TOMATO_SHINE)
+    draw.polygon([(5, 10), (8, 9), (11, 10), (8, 12)], fill=GREEN)                          # the stem leaves
+    draw.rectangle((8, 7, 8, 9), fill=GREEN_DARK)
+    egg = (19, 9, 30, 23)
+    _cut_out(draw, egg)
+    draw.ellipse(egg, fill=EGG_SHELL)
+    draw.chord(egg, 300, 90, fill=EGG_SHADE)
+    draw.ellipse((21, 13, 22, 15), fill=PIXEL_WHITE)
+
+
+def _paint_cells(draw, layer):
+    """Paints every non-transparent cell of layer onto draw, in place (ImageDraw has no paste)."""
+    pixels = np.asarray(layer)
+    for y, x in zip(*np.nonzero(pixels[:, :, 3])):
+        draw.point((int(x), int(y)), fill=tuple(int(channel) for channel in pixels[y, x]))
+
+
+def _kitchen(draw):
+    """The whole kitchen at once: tiled wall, fridge, counter with the notepad, the recipe pinned on the wall, the
+    stove and the knives hanging above it. The pieces get their own dark outline over the wall."""
+    width, height = KITCHEN_CELLS
+    floor_top = height - 3
+    draw.rectangle((0, 0, width - 1, floor_top - 1), fill=WALL_TILE)
+    for tile_x in range(KITCHEN_WALL_TILE_CELLS - 1, width - 1, KITCHEN_WALL_TILE_CELLS):
+        draw.line([(tile_x, 0), (tile_x, floor_top - 1)], fill=WALL_TILE_LINE)
+    for tile_y in range(KITCHEN_WALL_TILE_CELLS - 1, floor_top - 1, KITCHEN_WALL_TILE_CELLS):
+        draw.line([(0, tile_y), (width - 1, tile_y)], fill=WALL_TILE_LINE)
+    draw.rectangle((0, floor_top, width - 1, height - 1), fill=PIXEL_WOOD)                   # the floor
+    for board_x in range(KITCHEN_FLOOR_BOARD_CELLS // 2 + 1, width, KITCHEN_FLOOR_BOARD_CELLS):
+        draw.line([(board_x, floor_top + 1), (board_x, height - 1)], fill=PIXEL_WOOD_DARK)
+    pieces = Image.new("RGBA", KITCHEN_CELLS, TRANSPARENT)
+    pieces_draw = ImageDraw.Draw(pieces)
+    standing_bottom = floor_top - 1
+    worktop_top = 18
+    _fridge_at(pieces_draw, (1, 3, 11, standing_bottom))
+    _notepad_at(pieces_draw, (15, 10, 26, worktop_top - 1))
+    _counter_at(pieces_draw, (14, worktop_top, 32, standing_bottom))
+    _recipe_at(pieces_draw, (28, 3, 33, 12), pinned=True)
+    _stove_at(pieces_draw, (35, worktop_top - len(FLAME_SHORT), 46, standing_bottom), tall_flames=False)
+    _knives_at(pieces_draw, (35, 1, 46, 11))
+    _paint_cells(draw, outline_cells(pieces))
+
+
 PROPS = {
     "contract": PropDrawing((22, 30), _contract),
     "contract_blank": PropDrawing((22, 30), lambda draw: _contract(draw, lines=4, signed=False)),
@@ -285,6 +628,15 @@ PROPS = {
     "cross": PropDrawing((16, 17), _cross),
     "link": PropDrawing((29, 18), _link),
     "building": PropDrawing((31, 27), _building),
+    "fridge": PropDrawing((22, 32), _fridge),
+    "stove": PropDrawing((28, 30), _stove),
+    "knives": PropDrawing((28, 30), _knives),
+    "counter": PropDrawing((32, 26), _counter),
+    "recipe": PropDrawing((24, 30), _recipe),
+    "chef_hat": PropDrawing((26, 26), _chef_hat),
+    "plate": PropDrawing((32, 24), _plate),
+    "ingredients": PropDrawing((31, 24), _ingredients),
+    "kitchen": PropDrawing(KITCHEN_CELLS, _kitchen),
 }
 
 

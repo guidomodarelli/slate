@@ -63,6 +63,13 @@ está en `styles/kinetic/pixel_props.py` (`PROPS`, `make_prop`, y `make_gear` pa
 - `props/check.png` (tilde verde) y `props/cross.png` (X roja): para contraponer lo que está bien o es fácil y lo que
   está mal o es difícil. En la portada pueden reemplazar esas palabras; en el guion van al lado. Hechos para #4
   (27/11/2026).
+- La cocina, para el reel «La cocina» (30/11/2026: la IA es un chef y hay que armarle la cocina):
+  `props/fridge.png` (heladera de dos puertas), `props/stove.png` (cocina con dos hornallas prendidas y el horno),
+  `props/knives.png` (tres cuchillos colgados de una barra imantada), `props/counter.png` (mesada de madera con un
+  anotador con tildes y un lápiz: «donde anota lo que ya hizo»), `props/recipe.png` (tarjeta de receta con una olla),
+  `props/chef_hat.png` (gorro de chef), `props/plate.png` (plato de fideos con una cuchara probando: «que pruebe el
+  plato antes de servirlo»), `props/ingredients.png` (zanahoria, tomate y huevo) y `props/kitchen.png` (la cocina
+  entera en un dibujo más ancho: heladera, mesada con el anotador, receta en la pared, cocina prendida y cuchillos).
 
 En el estilo kinético se animan con `styles/kinetic/prop_overlays.py`: `PixelProp` (aparece creciendo de a
 píxeles enteros, flota y se va; con `move_to` se desliza, como la lupa sobre el contrato), `PixelPropSequence`
