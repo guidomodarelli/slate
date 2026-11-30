@@ -20,7 +20,8 @@ Qué es contrato y quién lo usa:
   · Transcripción (<video>.words.json): [{"word", "start", "end"}, …] en segundos, la misma forma que la del kit (la
     leen reel.py y reloop.py), más «conf» en la transcripción precisa. La escriben transcription/ (word_timing.py) y
     cutting/ (cut_words.py, la del corte); la leen el motor (transcript.Transcript), el corte y el verificador
-    (checks.load_words).
+    (checks.load_words). El motor deja la de su video de entrada al lado de cada reel, como <reel>.words.json
+    (render.py: el reel tiene la misma línea de tiempo).
   · Layout del reel (<reel>.layout.json, esquema «slate.reel_layout/2»): lo escribe el motor (layout_record.py) y lo
     leen el verificador y la hoja de cuadros (layout_checks.py, contact_sheet.py). Acá están el sufijo, el esquema, los
     tipos de elemento («kind»: text, graphic, face) y los grosores de letra («weight»: heavy, bold, regular); la forma

@@ -1637,6 +1637,25 @@
       "date": "2026-11-30",
       "commit": "2e05fda",
       "verified_by": "Nueve claves nuevas en pixel_props.PROPS, con el contorno, la sombra y la paleta de los demás: «fridge» (22×32), «stove» (28×30), «knives» (28×30), «counter» (32×26), «recipe» (24×30), «chef_hat» (26×26), «plate» (32×24), «ingredients» (31×24) y «kitchen» (48×32). Cada pieza se dibuja dentro de una caja, así la cocina entera reusa los mismos dibujos más chicos (con sus contornos sobre la pared de azulejos). Exportadas a assets/props/ con assets/export_assets.py (ningún PNG anterior cambió) y anotadas en el catálogo; miradas una por una a 10 px por celda y todas juntas a 4 px (tamaño celu): se reconocen. Prueba nueva en styles/kinetic/tests/test_kinetic_style.py: cada objeto de cocina se dibuja a píxel 7 y llena exactamente sus celdas (encontró el mango de la cuchara del plato cortado una celda a la derecha), y la cocina entera es la más ancha y muestra la estufa prendida y el anotador con tildes. Suites: styles/kinetic/tests/test_kinetic_style.py 139/139 y assets/tests/test_export_assets.py 7/7 (con props/kitchen.png entre los archivos esperados)."
+    },
+    {
+      "id": "M27",
+      "title": "El motor deja al lado del reel la transcripción de su video de entrada (<reel>.words.json)",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Reel «La cocina» de Guido (30/11/2026): en reel_v1 el verificador avisó «Final: … medido solo por volumen: no hay transcripción del reel» y «Pregunta final: no hay transcripción del reel»",
+      "evidence": "El render dejaba al lado del reel solo la lista de cortes de su video de entrada (<video>.cuts.json → <reel>.cuts.json), no su transcripción. El verificador busca <reel>.words.json y, sin ella, baja dos chequeos a aviso: el final se mide solo por volumen y no puede buscar la pregunta final. Tampoco había <reel>.words.json para «reloop.py upload --transcript». En #4 no se notó porque cutting/join_pieces.py escribe la transcripción del reel unido; en un reel de una sola pieza, como «La cocina», sí: al lado de La cocina_cut.mp4 estaba La cocina_cut.words.json, con los mismos tiempos que el reel.",
+      "files": [
+        "styles/kinetic/render.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/STYLE.md",
+        "verification/reel_contracts.py",
+        "AGENTS.md"
+      ],
+      "date": "2026-11-30",
+      "commit": "ff6ea5f",
+      "verified_by": "Al terminar, render.render deja al lado del reel la lista de cortes y la transcripción de su video de entrada (_copy_input_companions): <video>.words.json → <reel>.words.json tal cual (con «conf»), con los nombres y las claves de verification/reel_contracts.py y leída antes con el mismo lector del motor (transcript.Transcript). El reel tiene la misma línea de tiempo que su video de entrada, así que los tiempos no cambian. Si al lado del reel ya había una distinta, la reemplaza y lo dice (la lista de cortes, que antes se pisaba en silencio, ahora también lo dice); si el video de entrada no tiene transcripción, el reel sale sin ella, como antes, con un aviso que además nombra la que haya quedado de antes (no se borra); una transcripción que no es una lista de palabras no se copia. render_stills no deja archivos al lado (son cuadros sueltos para mirar). Pruebas nuevas en styles/kinetic/tests/test_kinetic_style.py: un render real de 1 s deja reel_v1.words.json igual a la del video de entrada, el verificador la encuentra por defecto (checks.default_companion) y «Pregunta final» da OK (con el render de antes falla: no hay transcripción del reel); sin transcripción de entrada, el reel tiene su lista de cortes y no su transcripción, y la que había de antes queda y se nombra; una distinta se reemplaza con aviso, la misma otra vez no imprime nada, y tres transcripciones rotas no se copian. Con «La cocina» (solo leído, sobre una copia de reel_v2.mp4 en una carpeta temporal): con la transcripción que deja el motor, el verificador da «Final» OK («la última palabra suena completa», sin «medido solo por volumen»), «Pregunta final» OK («¿Qué es lo primero que le darías a tu IA para que cocine mejor? Contame en los comentarios.») y «Cortes» OK (19 tramos). Suites: styles/kinetic/tests/test_kinetic_style.py 142/142, verification 73/73, transcription 31/31, cutting 37/37, pause_sound 19/19, join_pieces 10/10, assets 7/7, skill-rules 7/7 y githooks 6/6. hooks/tests/test_reloop_live_edit_guard.py falla igual en main sin este cambio (desde 6c503eb el guardián le pasa skipped_commands a scan_commands, que verification/pre_upload_hook.py de main todavía no acepta)."
     }
   ],
   "renamed_paths": [
