@@ -23,14 +23,15 @@ from face_size import EyeSpan, estimate_eye_span, sample_frames
 from layout_record import KIND_FACE, KIND_GRAPHIC, LayoutRecorder, element_identity
 from legibility import keep_readable
 from loudness_normalization import normalization_for_input
-from reel_contracts import CUTS_MANIFEST_SUFFIX, companion_path, find_cuts_manifest, rebase_cuts_manifest
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX,
+                            companion_path, find_cuts_manifest, rebase_cuts_manifest)
 from safe_layout import warn_about_scenes
 from scenes import FrameContext
 from segmentation import wall_foreground_share
 from sound import build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
 from tracking import doubtful_stretches, load_eye_track, track_eye_band_with_similarity
-from transcript import CutList, TranscriptError
+from transcript import CutList, Transcript, TranscriptError
 from video_io import (FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, FrameWriter, VideoReadError, probe_duration,
                       read_frame_at)
 
@@ -53,6 +54,8 @@ WALL_WARNING_SHARE = 0.25
 # Columnas del seguimiento guardado en la caché: x e y del crudo y el parecido con la franja de los ojos
 EYE_TRACK_COLUMNS = 3
 MAX_LISTED_DOUBTFUL_STRETCHES = 4
+# How much of the reason a transcript is not copied next to the reel goes into the warning
+TRANSCRIPT_ERROR_PREVIEW = 120
 
 
 @dataclass
@@ -319,8 +322,74 @@ def _copy_cuts_manifest(video_path, output_path):
     # Con la misma reescritura que el corte: si el reel queda en otra unidad de Windows, va la ruta entera
     manifest = rebase_cuts_manifest(manifest, os.path.dirname(os.path.abspath(source)),
                                     os.path.dirname(os.path.abspath(target)))
-    with open(target, "w", encoding="utf-8") as manifest_file:
-        json.dump(manifest, manifest_file, ensure_ascii=False, indent=1)
+    _write_reel_companion(target, manifest, source)
+
+
+def _copy_transcript(video_path, output_path):
+    """Leaves the transcript of the input video (<video>.words.json) next to the reel as <reel>.words.json.
+
+    The reel keeps the timeline of its input video (it starts at the same moment and has the same frames), so every
+    word keeps its times. The verifier reads it by default to check that the last word sounds complete and that the
+    reel ends with the closing question, and it is the one to pass to «reloop.py upload --transcript». Without a
+    transcript next to the input video nothing is written, as before; a transcript that does not have the shape of the
+    contract (reel_contracts.py: [{"word", "start", "end"}, …]) is not copied either. Both cases are reported."""
+    source = companion_path(video_path, WORDS_SUFFIX)
+    target = companion_path(output_path, WORDS_SUFFIX)
+    if not os.path.exists(source):
+        stale = (f"; ojo: al lado del reel quedó «{os.path.basename(target)}» de antes, que puede no ser la de este reel"
+                 if os.path.exists(target) else "")
+        print(f"  · aviso: no hay «{os.path.basename(source)}»: el reel sale sin su transcripción y el verificador "
+              f"mide el final solo por volumen{stale}", flush=True)
+        return
+    words = _read_transcript(source)
+    if words is not None:
+        _write_reel_companion(target, words, source)
+
+
+def _read_transcript(path):
+    """The words of a <video>.words.json as they are written (with «conf» and any other key), or None, with a
+    warning, if it cannot be read or is not the list of words the engine reads (transcript.Transcript)."""
+    try:
+        with open(path, encoding="utf-8") as words_file:
+            words = json.load(words_file)
+        if not isinstance(words, list):
+            raise TypeError(f"es un {type(words).__name__}, no una lista")
+        Transcript(words, os.path.basename(path))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"  · aviso: no copio «{os.path.basename(path)}» al lado del reel: no es una lista de palabras con "
+              f"«{WORD_TEXT_KEY}», «{WORD_START_KEY}» y «{WORD_END_KEY}» ({type(error).__name__}: "
+              f"{str(error)[:TRANSCRIPT_ERROR_PREVIEW]})", flush=True)
+        return None
+    return words
+
+
+def _write_reel_companion(target, data, source):
+    """Writes data as JSON next to the reel (target). A different file already there is replaced, because the reel
+    was just rendered from this input video and the old file no longer describes it, and the output says so."""
+    replaced = _differs_from_file(target, data)
+    with open(target, "w", encoding="utf-8") as companion_file:
+        json.dump(data, companion_file, ensure_ascii=False, indent=1)
+    if replaced:
+        print(f"  · aviso: ya había un «{os.path.basename(target)}» distinto al lado del reel; lo reemplacé por el de "
+              f"«{os.path.basename(source)}», que es el de este reel", flush=True)
+
+
+def _differs_from_file(path, data):
+    """True if path exists and does not hold data (a file that cannot be read as JSON counts as different)."""
+    if not os.path.exists(path):
+        return False
+    try:
+        with open(path, encoding="utf-8") as existing_file:
+            return json.load(existing_file) != data
+    except (OSError, ValueError):
+        return True
+
+
+def _copy_input_companions(video_path, output_path):
+    """Leaves next to the reel the files of its input video that describe the reel too: its cuts list and its
+    transcript."""
+    _copy_cuts_manifest(video_path, output_path)
+    _copy_transcript(video_path, output_path)
 
 
 def render_workers():
@@ -474,7 +543,7 @@ def render(plan):
             writer.close()
         layout_path = recorder.write(plan.output_path, frame_count)
     os.remove(audio_path)
-    _copy_cuts_manifest(plan.video_path, plan.output_path)
+    _copy_input_companions(plan.video_path, plan.output_path)
     print(f"  · dónde quedó cada texto y cada gráfico: {os.path.basename(layout_path)}", flush=True)
     print(f"✔ {plan.output_path} ({clock.time() - started:.0f} s)", flush=True)
 

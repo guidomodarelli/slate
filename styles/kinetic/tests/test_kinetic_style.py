@@ -48,7 +48,7 @@ import kinetic_paths  # noqa: E402,F401  (verification/: los contratos con el ve
 import legibility  # noqa: E402
 import safe_layout  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, EYES_SUFFIX, LAYOUT_SCHEMA, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: E402
-                            companion_path)
+                            WORDS_SUFFIX, companion_path)
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
 for _stream in (sys.stdout, sys.stderr):
@@ -1928,6 +1928,105 @@ def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even
         render._copy_cuts_manifest(cut_video, output)
         with open(os.path.join(project, "reel_v1" + CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
             assert json.load(copied)["segmentos"] == [[0.0, 2.0]], "si están las dos listas, gana la del nombre nuevo"
+
+
+# The transcript of a cut that ends with an open question (the shape cut.py writes, with the confidence of each word)
+CLOSING_QUESTION_WORDS = [{"word": "Contame,", "start": 0.04, "end": 0.3, "conf": 0.97},
+                          {"word": "¿qué", "start": 0.34, "end": 0.48, "conf": 0.93},
+                          {"word": "harías", "start": 0.5, "end": 0.68, "conf": 0.88},
+                          {"word": "vos?", "start": 0.7, "end": 0.9, "conf": 0.95}]
+EARLIER_WORDS = [{"word": "otro", "start": 0.1, "end": 0.4}, {"word": "video.", "start": 0.45, "end": 0.8}]
+SAMPLE_CUTS_MANIFEST = {"fuente": "crudo.mp4", "transcripcion_fuente": "crudo.words.json", "segmentos": [[0.0, 1.0]]}
+
+
+def _write_json(path, data):
+    with open(path, "w", encoding="utf-8") as json_file:
+        json.dump(data, json_file, ensure_ascii=False)
+
+
+def _read_json(path):
+    with open(path, encoding="utf-8") as json_file:
+        return json.load(json_file)
+
+
+def test_the_rendered_reel_gets_the_transcript_of_its_input_video_and_the_verifier_reads_it():
+    """M27: the reel keeps the timeline of its input video, so the render leaves the input's transcript next to the
+    reel as <reel>.words.json, word for word and with its confidences. Before, only the cuts list was copied: without
+    <reel>.words.json the verifier measured the ending only by volume and could not look for the closing question
+    («La cocina», 30/11/2026)."""
+    import render
+    from checks import OK, default_companion, load_words
+    from closing_question import check_closing_question
+    from scenes import TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
+        video = os.path.join(folder, "La cocina_cut.mp4")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        _write_json(companion_path(video, WORDS_SUFFIX), CLOSING_QUESTION_WORDS)
+        timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+        plan = render.ReelPlan(video_path=video, output_path=os.path.join(folder, "reel_v1.mp4"),
+                               scenes=[TalkingScene(0.0, SHORT_VIDEO_SECONDS, timeline)], text_blocks=[],
+                               framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                               defocus_intro=False)
+        render.render(plan)
+        transcript_path = default_companion(plan.output_path, WORDS_SUFFIX)   # the one verify_reel reads by default
+        copied = _read_json(transcript_path) if transcript_path else None
+        closing = check_closing_question(load_words(transcript_path)) if transcript_path else None
+    assert transcript_path and os.path.basename(transcript_path) == "reel_v1.words.json", transcript_path
+    assert copied == CLOSING_QUESTION_WORDS, copied
+    assert closing.status == OK, closing.detail
+
+
+def test_a_reel_from_an_input_video_without_transcript_keeps_its_cuts_list_and_gets_no_transcript():
+    """M27: if the input video has no <video>.words.json, the reel gets none (as before) and the render says so. A
+    <reel>.words.json left from before is not deleted, but the warning names it: it may belong to another input."""
+    import render
+    with tempfile.TemporaryDirectory() as folder:
+        cut_video = os.path.join(folder, "x_cut.mp4")
+        output = os.path.join(folder, "reel_v1.mp4")
+        reel_transcript = companion_path(output, WORDS_SUFFIX)
+        _write_json(companion_path(cut_video, CUTS_MANIFEST_SUFFIX), SAMPLE_CUTS_MANIFEST)
+        with contextlib.redirect_stdout(io.StringIO()) as first_output:
+            render._copy_input_companions(cut_video, output)
+        cuts_copied = os.path.exists(companion_path(output, CUTS_MANIFEST_SUFFIX))
+        transcript_created = os.path.exists(reel_transcript)
+        _write_json(reel_transcript, EARLIER_WORDS)
+        with contextlib.redirect_stdout(io.StringIO()) as second_output:
+            render._copy_input_companions(cut_video, output)
+        left_alone = _read_json(reel_transcript)
+    assert cuts_copied and not transcript_created
+    assert "x_cut.words.json" in first_output.getvalue(), first_output.getvalue()
+    assert left_alone == EARLIER_WORDS and "reel_v1.words.json" in second_output.getvalue(), second_output.getvalue()
+
+
+def test_a_different_transcript_next_to_the_reel_is_replaced_with_a_warning_and_a_broken_one_is_not_copied():
+    """M27: rendering again over a reel replaces its <reel>.words.json with the transcript of its input video and says
+    so (the same input again says nothing). An input transcript that is not a list of words with «word», «start» and
+    «end» is not copied, with a warning that names it."""
+    import render
+    with tempfile.TemporaryDirectory() as folder:
+        cut_video = os.path.join(folder, "x_cut.mp4")
+        input_transcript = companion_path(cut_video, WORDS_SUFFIX)
+        output = os.path.join(folder, "reel_v1.mp4")
+        reel_transcript = companion_path(output, WORDS_SUFFIX)
+        _write_json(input_transcript, CLOSING_QUESTION_WORDS)
+        _write_json(reel_transcript, EARLIER_WORDS)
+        printed = []
+        for _ in range(2):
+            with contextlib.redirect_stdout(io.StringIO()) as output_text:
+                render._copy_transcript(cut_video, output)
+            printed.append(output_text.getvalue())
+        replaced = _read_json(reel_transcript)
+        broken_outputs = []
+        for broken in ({"words": CLOSING_QUESTION_WORDS}, [{"word": "hola", "start": 0.1}],
+                       [{"word": "hola", "start": "pronto", "end": 0.4}]):
+            _write_json(input_transcript, broken)
+            other_reel = os.path.join(folder, f"reel_broken_{len(broken_outputs)}.mp4")
+            with contextlib.redirect_stdout(io.StringIO()) as output_text:
+                render._copy_transcript(cut_video, other_reel)
+            broken_outputs.append((os.path.exists(companion_path(other_reel, WORDS_SUFFIX)), output_text.getvalue()))
+    assert replaced == CLOSING_QUESTION_WORDS, replaced
+    assert "reel_v1.words.json" in printed[0] and printed[1] == "", printed
+    assert all(not created and "x_cut.words.json" in text for created, text in broken_outputs), broken_outputs
 
 
 def test_render_ends_cleanly_when_its_output_goes_through_a_pipe():
