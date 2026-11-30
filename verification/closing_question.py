@@ -13,6 +13,7 @@ import re
 from results import ERROR, OK, WARNING, CheckResult
 
 CLOSING_KEY = "cierre"                 # el campo del guion en Reloop (tools/preproduction.py, reloop/web/public/_worker.js)
+CLOSING_TEXT_KEY = "texto"             # el texto del cierre cuando viene como objeto con sus tomas
 CHECK_NAME = "Pregunta final"
 MIN_WORDS, MAX_WORDS = 6, 25           # los mismos que avisa preproduction.py (CIERRE_MIN, CIERRE_MAX)
 SPOKEN_ENDING_SENTENCES = 2            # en el reel, la pregunta tiene que estar en las dos últimas oraciones
@@ -65,13 +66,24 @@ def review_closing(text):
 
 
 def closing_of_script(script):
-    """La pregunta final de un guion (el JSON que se guarda en Reloop, simple o completo)."""
+    """La pregunta final de un guion (el JSON que se guarda en Reloop, simple o completo).
+
+    «cierre» viene como texto o, desde el 30/11/2026, como objeto con su texto y sus tomas
+    (`{"texto": "¿…?", "tomas": [...]}`), igual que lo acepta tools/preproduction.py (text_and_shots). Devuelve el
+    texto ("" si no hay cierre) y da ValueError si el campo o su texto no son un texto.
+    """
     if not isinstance(script, dict):
         raise ValueError("closing_question.closing_of_script: el guion tiene que ser un objeto JSON")
     value = script.get(CLOSING_KEY)
+    if isinstance(value, dict):
+        text = value.get(CLOSING_TEXT_KEY)
+        if text is not None and not isinstance(text, str):
+            raise ValueError(f"closing_question.closing_of_script: «{CLOSING_KEY}.{CLOSING_TEXT_KEY}» tiene que ser "
+                             f"un texto (vino {type(text).__name__})")
+        return text or ""
     if value is not None and not isinstance(value, str):
-        raise ValueError(f"closing_question.closing_of_script: «{CLOSING_KEY}» tiene que ser un texto "
-                         f"(vino {type(value).__name__})")
+        raise ValueError(f"closing_question.closing_of_script: «{CLOSING_KEY}» tiene que ser un texto o un objeto "
+                         f"con «{CLOSING_TEXT_KEY}» (vino {type(value).__name__})")
     return value or ""
 
 

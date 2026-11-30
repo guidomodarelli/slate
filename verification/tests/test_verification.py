@@ -1217,6 +1217,32 @@ def test_the_closing_question_of_a_script_must_be_text():
         raise AssertionError("una pregunta final que no es texto tendría que dar error")
 
 
+def test_the_closing_question_of_a_script_can_come_with_its_shots():
+    with_shots = {"texto": "¿Cuál te falta? Contame.", "tomas": [{"plano": "medio"}]}
+    assert closing_of_script(_script(with_shots)) == "¿Cuál te falta? Contame."
+    assert closing_of_script(_script({"tomas": [{"plano": "medio"}]})) == ""
+    try:
+        closing_of_script(_script({"texto": ["¿Qué?"], "tomas": []}))
+    except ValueError as error:
+        assert "cierre.texto" in str(error) and "list" in str(error), error
+    else:
+        raise AssertionError("un cierre con un texto que no es texto tendría que dar error")
+
+
+def test_the_script_hook_accepts_a_closing_question_with_its_shots():
+    save = f'{KIT_PYTHON} {KIT_TOOLS}/preproduction.py save ".kit/guion.json"'
+    shots = [{"plano": "medio"}]
+    with tempfile.TemporaryDirectory() as folder:
+        code, message = _run_script_hook(folder, save, _script({"texto": "¿Cuál te falta? Contame.", "tomas": shots}))
+        assert code == 0 and message == "", message
+        code, message = _run_script_hook(folder, save, _script({"texto": "Contame en los comentarios.", "tomas": shots}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "no es una pregunta" in message, message
+        code, message = _run_script_hook(folder, save, _script({"tomas": shots}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "falta la pregunta final" in message, message
+        code, message = _run_script_hook(folder, save, _script({"texto": 42, "tomas": shots}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "cierre.texto" in message and "int" in message, message
+
+
 def test_the_verifier_warns_when_a_reel_does_not_end_with_a_question():
     asking = [Word("No", 0.0, 0.2), Word("cambié", 0.2, 0.5), Word("de", 0.5, 0.6), Word("IA.", 0.6, 0.8),
               Word("¿Qué", 1.0, 1.2), Word("te", 1.2, 1.3), Word("pasó", 1.3, 1.5), Word("a", 1.5, 1.6), Word("vos?", 1.6, 1.9)]
