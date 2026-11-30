@@ -38,7 +38,7 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
   - perder horas;
   - creer que la solución es pagar una IA más cara.
 - **Qué saben de IA:** conocen o usan ChatGPT. Los videos les hablan de ChatGPT y de «crear un proyecto» ahí (#2, #3 y #4) y les aclaran que no hace falta saber de tecnología (#1 y #3).
-- **Usan una sola IA** (Guido, 30/11): la mayoría usa solo ChatGPT o solo Claude, sin muchos conocimientos. No se compara entre IA ni se dice «la podés usar en varias»: se explica el concepto en general (una skill no es de una IA sola) sin nombrar herramientas que no hacen falta.
+- **Usan una sola IA** (Guido, 30/11): la mayoría usa solo ChatGPT o solo Claude, y quien no sabe nada de IA, por lo general, solo ChatGPT. Si un ejemplo necesita nombrar una IA, es ChatGPT. No se compara entre IA ni se dice «la podés usar en varias»: se explica el concepto en general (una skill no es de una IA sola) sin nombrar herramientas que no hacen falta.
 - **Palabras que usan:** informe, escrito, contrato, expediente, cliente, ley, artículo, inciso, fuente oficial, plantilla, carpeta, mail, WhatsApp, Word, Drive, póliza, siniestro, cotización.
 - **Palabras que no van** (Guido, 28/11: «términos simples, nada de harness engineering, ni relacionado al software»):
   - harness o arnés, prompt, modelo, iterar, agente, repositorio, software;
