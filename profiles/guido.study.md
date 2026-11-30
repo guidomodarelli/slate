@@ -61,6 +61,7 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
 - **Ojo con «Si sos [profesión]…»:** está gastado en el nicho (`skill-rules/estudios/ganchos-desarrollo-cierre-y-camara.md`). La profesión entra como ejemplo, no como filtro.
 
 ## Temas que se repiten y cómo los enfoca
+- **Lo que más le gusta: ideas que sirven para cualquier profesión y cualquier tarea** (Guido, 30/11, sobre el guion «Una skill: resolverlo una vez»: «Este tipo de contenidos son los que a mí me gustan. Porque se aplica literalmente a cualquier profesión y a cualquier cosa que hagas»). El concepto es universal y el ejemplo, concreto pero de punto intermedio.
 - **Preparar a la IA en vez de cambiar de IA:** #2, #3 y #4, y los guiones del 28/11. Sale de *Learn Harness Engineering* (walkinglabs), traducido a profesionales y sin nombrarlo.
 - **Lo que la IA no ve, no existe:** darle la información, ordenada en una carpeta con una hoja guía.
 - **Reglas por escrito:** las que hoy tiene en la cabeza.
