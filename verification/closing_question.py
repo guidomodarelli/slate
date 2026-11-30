@@ -13,7 +13,7 @@ import re
 from results import ERROR, OK, WARNING, CheckResult
 
 CLOSING_KEY = "cierre"                 # el campo del guion en Reloop (tools/preproduction.py, reloop/web/public/_worker.js)
-CLOSING_TEXT_KEY = "texto"             # el texto del cierre cuando viene como objeto con sus tomas
+CLOSING_TEXT_KEY = "texto"             # the closing text when the closing comes as an object with its shots
 CHECK_NAME = "Pregunta final"
 MIN_WORDS, MAX_WORDS = 6, 25           # los mismos que avisa preproduction.py (CIERRE_MIN, CIERRE_MAX)
 SPOKEN_ENDING_SENTENCES = 2            # en el reel, la pregunta tiene que estar en las dos últimas oraciones
@@ -68,9 +68,9 @@ def review_closing(text):
 def closing_of_script(script):
     """La pregunta final de un guion (el JSON que se guarda en Reloop, simple o completo).
 
-    «cierre» viene como texto o, desde el 30/11/2026, como objeto con su texto y sus tomas
-    (`{"texto": "¿…?", "tomas": [...]}`), igual que lo acepta tools/preproduction.py (text_and_shots). Devuelve el
-    texto ("" si no hay cierre) y da ValueError si el campo o su texto no son un texto.
+    The closing comes as a string or, since 2026-11-30, as an object with its text and shots
+    (`{"texto": "¿…?", "tomas": [...]}`), the same way tools/preproduction.py accepts it (text_and_shots). Returns the
+    text ("" when there is no closing) and raises ValueError when the field or its text is not a string.
     """
     if not isinstance(script, dict):
         raise ValueError("closing_question.closing_of_script: el guion tiene que ser un objeto JSON")
