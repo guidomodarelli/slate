@@ -5,7 +5,7 @@ Pedido de Guido (30/11/2026): «estudiame», un perfil que se lea siempre. **Se 
 Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y La cocina), de las ideas que contó en sus guiones de Guiones, de la página Ideas, de sus comentarios y de sus reglas. Cada dato cita su fuente; lo que es deducción dice «a confirmar». Cuando Guido aclare algo, se corrige acá con la fecha.
 
 ## Quién es y qué ofrece
-- **Su cuenta:** @guidoasesor.ia, «Guido | IA para profesionales» (Instagram y TikTok). La bio: «Potenciá tu trabajo con inteligencia artificial / Sé más productivo y mejorá tus resultados / Escribime y trabajemos juntos». Es una cuenta nueva (`assets/guido/instagram/profile.json`, 26/11).
+- **Su cuenta:** @guidoasesor.ia, «Guido | IA para profesionales» (Instagram y TikTok). La bio: «Potenciá tu trabajo con inteligencia artificial / Sé más productivo y mejorá tus resultados / Escribime y trabajemos juntos». Es una cuenta chica: el 30/11 tenía 6 publicaciones, 34 seguidores y 6 seguidos (`assets/guido/instagram/profile.json`). **Los números cambian: antes de decir cuántos seguidores o publicaciones tiene, mirá su perfil en Instagram** (el 30/11 se dijo «7 seguidores» leyendo el archivo viejo del 26/11 y tenía más de 30).
 - **Qué promete:** usar la IA para hacer más en menos tiempo, «no importa a qué te dediques ni si tenés conocimientos técnicos» (#1).
 - **Qué vende:** «Escribime y trabajemos juntos» (bio). No dijo qué es: asesorías, armarle el sistema a cada uno, un curso (a confirmar).
 - **A qué se dedica:** no lo dijo en ningún lado (a confirmar). No se nombra en los guiones hasta que lo diga.
