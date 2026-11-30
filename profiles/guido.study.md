@@ -53,6 +53,7 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
   - una carpeta por caso con su guía;
   - la cotización, la póliza o el informe de un siniestro de un productor de seguros.
 - **No:** posts, carruseles, «publicar», crecer en redes, ni negocios que venden por redes (Guido, 30/11). El 30/11 el guion «Pedido vago vs. pedido claro» se pasó de «un post para mi negocio» a «un informe de este siniestro» por eso.
+- **Mejor generales que de un solo rubro** (Guido, 30/11, con «Pedido vago vs. pedido claro»: «¿No podés hablar un poco más generalista?»). El ejemplo tiene que servirle a cualquier profesional que escribe informes: «un informe para mi cliente, para que entienda en qué está su caso», no «una carta documento por un despido» ni «el informe de un siniestro». Si hace falta un rubro, que sea un detalle, no la jerga del rubro.
 - **Cuidado con «tu estudio»:** da por hecho un estudio jurídico o contable; para un productor de seguros u otros rubros, «tu trabajo» u «oficina».
 - **Ojo con «Si sos [profesión]…»:** está gastado en el nicho (`skill-rules/estudios/ganchos-desarrollo-cierre-y-camara.md`). La profesión entra como ejemplo, no como filtro.
 
