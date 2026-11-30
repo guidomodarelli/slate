@@ -17,6 +17,7 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, M
                             find_cuts_manifest)
 from results import ERROR, INFO, OK, WARNING, CheckResult  # noqa: F401  (los usan el hook y las pruebas)
 from review_sheets import make_review_sheets
+from sound_checks import check_sound
 from thresholds import (CUT_PROBE_SECONDS, CUT_SIBILANT_PROBE_SECONDS, ENDING_PROBE_SECONDS, FFMPEG, FFPROBE,
                         LOUDNESS_TOLERANCE_LU, MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS,
                         MIN_LEAD_BEFORE_WORD_SECONDS, MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, SIBILANT_EXCESS_DB,
@@ -407,6 +408,8 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     results += [check_format(info), check_file_size(info)]
     notify("Volumen")
     results.append(check_loudness(measure_loudness(reel_path)))
+    notify("Destellos y efectos de sonido")
+    results += check_sound(reel_path, info["duration"])
     notify("Final del audio")
     results.append(check_ending(reel_path, info["duration"], transcription_path))
     words = load_words(transcription_path) if transcription_path and os.path.exists(transcription_path) else None

@@ -306,10 +306,100 @@ def test_synthesized_sounds_are_stereo_and_bounded():
         assert np.isfinite(sound).all() and np.abs(sound).max() <= 1.5
 
 
-def test_sound_event_uses_default_gain_and_rejects_unknown_kinds():
-    assert SoundEvent(1.0, "whoosh").gain_db < 0
+def test_sound_event_takes_its_family_level_by_default_and_rejects_unknown_values():
+    """Guido (30/11/2026): los «boom» (golpe, whoosh) van de vez en cuando y pueden ser fuertes; los de interfaz (pop,
+    tick, click, soft_whoosh, chime) van sutiles. Cada efecto pide su intensidad (level) y, si no la pide, toma la de su
+    familia; un efecto de interfaz no puede ir fuerte."""
+    from reel_contracts import SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG, SOUND_LEVEL_SUBTLE
+    from sound import sound_family
+    assert sound_family("impact") == SOUND_FAMILY_ACCENT and sound_family("whoosh") == SOUND_FAMILY_ACCENT
+    for kind in ("pop", "tick", "click", "soft_whoosh", "chime"):
+        assert sound_family(kind) == SOUND_FAMILY_INTERFACE, kind
+        assert SoundEvent(1.0, kind).level == SOUND_LEVEL_SUBTLE, kind
+    assert SoundEvent(1.0, "impact").level == SOUND_LEVEL_MEDIUM
+    assert SoundEvent(1.0, "impact", SOUND_LEVEL_STRONG).level == SOUND_LEVEL_STRONG
+    assert _raises(ValueError, SoundEvent, 1.0, "pop", SOUND_LEVEL_STRONG)
+    assert _raises(ValueError, SoundEvent, 1.0, "impact", "fortísimo")
     assert _raises(ValueError, SoundEvent, 1.0, "explosion")
     assert _raises(ValueError, SoundEvent, 1.0, "whoosh", None, "middle")
+
+
+def _voice_file(folder, voice_dbfs, seconds=4.0, voiced_from=3.0):
+    """Una «voz» de prueba: silencio y, desde voiced_from, ruido rosado al nivel pedido (dBFS de su RMS)."""
+    from sound import SAMPLE_RATE
+    import wave
+    rng = np.random.default_rng(7)
+    samples = np.zeros((int(seconds * SAMPLE_RATE), 2), np.float32)
+    voiced = rng.standard_normal(int((seconds - voiced_from) * SAMPLE_RATE)).astype(np.float32)
+    voiced *= 10 ** (voice_dbfs / 20) / np.sqrt(np.mean(np.square(voiced)))
+    samples[int(voiced_from * SAMPLE_RATE):int(voiced_from * SAMPLE_RATE) + len(voiced)] = voiced[:, None]
+    path = os.path.join(folder, f"voz_{abs(voice_dbfs):.0f}.wav")
+    with wave.open(path, "wb") as wav_file:
+        wav_file.setnchannels(2)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(SAMPLE_RATE)
+        wav_file.writeframes((samples * 32767).astype(np.int16).tobytes())
+    return path
+
+
+def test_effects_sit_where_their_level_says_relative_to_the_voice_not_to_full_scale():
+    """La v2 de «La cocina» (30/11/2026): los golpes y los pop sonaban 9 dB por encima de la voz, porque su volumen era
+    fijo respecto del máximo del archivo y esa voz es baja (−39 dBFS en sus partes fuertes); al llevar el reel a −14
+    LUFS subían con ella. Ahora cada efecto se mide contra la voz: con una voz baja o alta queda igual de lejos."""
+    from reel_contracts import SOUND_LEVEL_STRONG
+    from sound import SAMPLE_RATE, SOUND_LEVEL_DB, build_soundtrack, levels_db, peak_sound
+    with tempfile.TemporaryDirectory() as folder:
+        for voice_dbfs in (-40.0, -20.0):
+            voice = _voice_file(folder, voice_dbfs)
+            mix = os.path.join(folder, "mezcla.wav")
+            events = [peak_sound(0.5, "pop"), peak_sound(1.5, "impact", SOUND_LEVEL_STRONG)]
+            report = build_soundtrack(voice, events, mix)
+            assert abs(report.voice_reference_dbfs - voice_dbfs) < 1.0, report.voice_reference_dbfs
+            samples = _read_stereo_wav(mix)
+            pop_level = levels_db(samples[:int(1.0 * SAMPLE_RATE)]).max() - report.voice_reference_dbfs
+            impact_level = levels_db(samples[int(1.2 * SAMPLE_RATE):int(2.9 * SAMPLE_RATE)]).max() - report.voice_reference_dbfs
+            assert abs(pop_level - SOUND_LEVEL_DB["interface"]["subtle"]) < 1.0, (voice_dbfs, pop_level)
+            assert abs(impact_level - SOUND_LEVEL_DB["accent"]["strong"]) < 1.0, (voice_dbfs, impact_level)
+            assert [effect.kind for effect in report.effects] == ["pop", "impact"]
+            assert abs(report.effects[0].above_voice_db - pop_level) < 0.5, report.effects[0]
+            assert abs(report.effects[1].time - 1.5) < 1e-6 and report.effects[1].level == SOUND_LEVEL_STRONG
+
+
+def test_a_soundtrack_without_voice_fails_explicitly():
+    """Sin voz no hay contra qué medir a los efectos: el render lo dice en vez de inventar un volumen."""
+    from sound import SAMPLE_RATE, build_soundtrack, peak_sound
+    with tempfile.TemporaryDirectory() as folder:
+        voice = os.path.join(folder, "silencio.wav")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"anullsrc=r={SAMPLE_RATE}:cl=stereo",
+                        "-t", "2", voice], check=True)
+        try:
+            build_soundtrack(voice, [peak_sound(0.5, "pop")], os.path.join(folder, "mezcla.wav"))
+        except ValueError as error:
+            assert "voz" in str(error) and "silencio.wav" in str(error), error
+        else:
+            raise AssertionError("una mezcla sin voz tenía que fallar")
+
+
+def test_the_render_leaves_the_sound_record_next_to_the_reel():
+    """El render deja <reel>.sound.json con los destellos y cada efecto medido contra la voz: con eso el verificador
+    controla que no vuelvan los destellos, que los de interfaz no sobresalgan y que los «boom» no se amontonen."""
+    from reel_contracts import (SOUND_EFFECTS_KEY, SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX,
+                                SOUND_VOICE_REFERENCE_KEY)
+    from render import write_sound_record
+    from sound import build_soundtrack, peak_sound
+    with tempfile.TemporaryDirectory() as folder:
+        voice = _voice_file(folder, -30.0)
+        report = build_soundtrack(voice, [peak_sound(0.5, "click")], os.path.join(folder, "mezcla.wav"))
+        reel = os.path.join(folder, "reel_v1.mp4")
+        path = write_sound_record(reel, [LightLeak(1.2)], report)
+        assert path == companion_path(reel, SOUND_SUFFIX)
+        with open(path, encoding="utf-8") as record_file:
+            record = json.load(record_file)
+    assert record["schema"] == SOUND_SCHEMA and abs(record[SOUND_VOICE_REFERENCE_KEY] + 30.0) < 1.0
+    assert record[SOUND_LIGHT_LEAKS_KEY] == [1.2]
+    [effect] = record[SOUND_EFFECTS_KEY]
+    assert effect["kind"] == "click" and effect["family"] == "interface" and effect["level"] == "subtle"
+    assert effect["time"] == 0.5 and effect["above_voice_db"] < -15
 
 
 def _read_stereo_wav(path):
@@ -327,9 +417,7 @@ def test_a_peak_sound_lands_its_measured_peak_on_the_requested_time():
     from sound import SAMPLE_RATE, build_soundtrack, effect_peak_seconds, envelope_peak_seconds, peak_sound
     assert 0.2 < effect_peak_seconds("whoosh") < 0.35 and effect_peak_seconds("click") < 0.01
     with tempfile.TemporaryDirectory() as folder:
-        voice = os.path.join(folder, "voz.wav")
-        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"anullsrc=r={SAMPLE_RATE}:cl=stereo",
-                        "-t", "3", voice], check=True)
+        voice = _voice_file(folder, -20.0)   # la voz arranca a los 3 s: los efectos caen antes, en silencio
         mix = os.path.join(folder, "mezcla.wav")
         build_soundtrack(voice, [peak_sound(0.1, "whoosh"), peak_sound(1.0, "whoosh"), SoundEvent(2.0, "chime")], mix)
         samples = _read_stereo_wav(mix)
@@ -767,8 +855,6 @@ def test_new_sounds_are_stereo_and_bounded():
     for sound in (chime(), pop(), tick()):
         assert sound.ndim == 2 and sound.shape[1] == 2
         assert np.isfinite(sound).all() and np.abs(sound).max() <= 1.0 + FLOAT_TOLERANCE
-    for kind in ("chime", "pop", "tick"):
-        assert SoundEvent(1.0, kind).gain_db < 0
 
 
 # Lo que corre el proceso aparte: el reel entero si la salida es un .mp4, o un cuadro suelto si es una carpeta
@@ -1092,6 +1178,26 @@ def test_the_example_plan_resolves_against_its_versioned_transcript_and_draws_ev
         frame = render._compose(example.PLAN, FrameContext(middle, display, analysis, example.EYE_TRACKING_START[1]))
         assert frame.shape == (CANVAS_SIZE[1], CANVAS_SIZE[0], 3), type(scene).__name__
 
+
+
+def test_the_example_plan_teaches_the_sound_of_today():
+    """El molde de los planes nuevos (Guido, 30/11/2026): sin destellos, pocos «boom» y espaciados, y los efectos de
+    interfaz elegidos, no uno por cada aparición. Pasa el mismo chequeo que el verificador le hace a un reel."""
+    import importlib.util
+    from reel_contracts import SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE
+    from sound_checks import check_booms
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        spec = importlib.util.spec_from_file_location("account_intro_plan_sound", EXAMPLE_PLAN)
+        example = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(example)
+    assert example.PLAN.light_leaks == [], "el ejemplo no lleva destellos"
+    events = example.PLAN.sound_events
+    record = {"effects": [{"time": event.time, "family": event.family} for event in events]}
+    booms = check_booms(record, example.CUTS.duration)
+    assert booms.status == "ok", booms.detail
+    interface = [event for event in events if event.family == SOUND_FAMILY_INTERFACE]
+    assert len(interface) <= example.CUTS.duration / 4, f"{len(interface)} efectos de interfaz: van elegidos, no en cada aparición"
+    assert any(event.family == SOUND_FAMILY_ACCENT for event in events), "el ejemplo muestra dónde va un «boom»"
 
 LAYOUT_TOLERANCE_PX = 16
 

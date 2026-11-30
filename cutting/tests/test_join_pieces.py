@@ -133,6 +133,47 @@ def test_joins_video_cuts_layout_and_words():
         assert not [name for name in os.listdir(folder) if name.endswith(".tmp")]
 
 
+
+def _sound_record(piece_path, effects, light_leaks=()):
+    from reel_contracts import SOUND_SCHEMA, SOUND_SUFFIX, companion_path
+    _write(companion_path(piece_path, SOUND_SUFFIX),
+           {"schema": SOUND_SCHEMA, "voice_reference_dbfs": -30.0, "light_leaks": list(light_leaks),
+            "effects": [{"time": time, "kind": kind, "family": family, "level": level, "above_voice_db": above}
+                        for time, kind, family, level, above in effects]})
+
+
+def test_joins_the_sound_records_so_the_verifier_sees_the_whole_reel():
+    """El registro de sonido del motor (<pieza>.sound.json) se une como el layout: los efectos y destellos del cuerpo
+    van corridos a donde empieza en el reel. Así el verificador ve dos «boom» pegados en la unión (el del final del
+    gancho y el del principio del cuerpo), que en cada pieza por separado no se ven."""
+    from reel_contracts import SOUND_SUFFIX, companion_path
+    from sound_checks import check_sound
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        _sound_record(paths["hook"], [(0.3, "pop", "interface", "subtle", -18.0), (1.1, "impact", "accent", "strong", 0.0)])
+        _sound_record(paths["body"], [(0.2, "whoosh", "accent", "medium", -6.0)], light_leaks=[0.0])
+        reel = os.path.join(folder, "reel_h1_v1.mp4")
+        result = join_pieces([paths["hook"], paths["body"]], reel)
+        assert not [warning for warning in result.warnings if "sonido" in warning], result.warnings
+        with open(companion_path(reel, SOUND_SUFFIX), encoding="utf-8") as record_file:
+            record = json.load(record_file)
+        hook_seconds = HOOK_FRAMES / FPS
+        assert [effect["time"] for effect in record["effects"]] == [0.3, 1.1, round(0.2 + hook_seconds, 3)]
+        assert record["light_leaks"] == [round(hook_seconds, 3)]
+        statuses = {check.name: check.status for check in check_sound(reel, 3.0)}
+        assert statuses["Booms"] == "error" and statuses["Destellos"] == "error", statuses
+
+
+def test_a_sound_record_in_only_some_pieces_is_left_out_with_a_warning():
+    from reel_contracts import SOUND_SUFFIX, companion_path
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        _sound_record(paths["body"], [])
+        reel = os.path.join(folder, "reel.mp4")
+        result = join_pieces([paths["hook"], paths["body"]], reel)
+        assert not os.path.exists(companion_path(reel, SOUND_SUFFIX))
+        assert any("sonido" in warning for warning in result.warnings), result.warnings
+
 QUIET_HOOK_DB, LOUD_BODY_DB = -32, -22     # el cuerpo suena 10 dB más fuerte que el gancho
 # Una voz de prueba: un tono parejo con un golpe corto (como una «p») cada 0,3 s, muy por encima de su volumen. Con
 # picos así, la pasada única de antes quedaba lejos de -14
@@ -214,7 +255,7 @@ def test_does_not_overwrite_a_version_without_force():
 def _bundle(reel):
     """Los bytes del reel y de lo que lo acompaña (None si no está)."""
     contents = {}
-    for suffix in (".mp4", ".cuts.json", ".layout.json", ".words.json"):
+    for suffix in (".mp4", ".cuts.json", ".layout.json", ".words.json", ".sound.json"):
         path = os.path.splitext(reel)[0] + suffix
         contents[suffix] = open(path, "rb").read() if os.path.exists(path) else None
     return contents

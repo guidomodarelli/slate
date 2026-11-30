@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from checks import ERROR, verify_reel  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
 
-VERIFICATION_STEPS = 7
+VERIFICATION_STEPS = 8
 EXIT_OK = 0
 EXIT_PROBLEMS = 1
 

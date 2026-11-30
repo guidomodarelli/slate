@@ -1264,6 +1264,101 @@ def test_the_closing_question_check_runs_inside_the_verifier():
         assert statuses["Pregunta final"] == WARNING          # «hola chau» no es una pregunta: avisa, no frena la subida
 
 
+
+def _sound_record(folder, effects, light_leaks=(), name="reel.mp4"):
+    """Escribe al lado de un reel (que no hace falta que exista) el registro de sonido del motor kinético."""
+    from reel_contracts import (SOUND_EFFECTS_KEY, SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX,
+                                SOUND_VOICE_REFERENCE_KEY, companion_path)
+    reel = os.path.join(folder, name)
+    _write_json(companion_path(reel, SOUND_SUFFIX),
+                {"schema": SOUND_SCHEMA, SOUND_VOICE_REFERENCE_KEY: -39.0, SOUND_LIGHT_LEAKS_KEY: list(light_leaks),
+                 SOUND_EFFECTS_KEY: [{"time": time, "kind": kind, "family": family, "level": level,
+                                      "above_voice_db": above} for time, kind, family, level, above in effects]})
+    return reel
+
+
+def _sound_checks(reel, duration):
+    from sound_checks import check_sound
+    return {result.name: result for result in check_sound(reel, duration)}
+
+
+def test_a_reel_without_sound_record_passes_as_one_made_before_the_rule():
+    """Los reels renderizados antes del 30/11/2026 no tienen <reel>.sound.json: se dejan pasar, avisando que no se
+    controlaron (no son de un plan nuevo)."""
+    with tempfile.TemporaryDirectory() as folder:
+        results = _sound_checks(os.path.join(folder, "reel_v1.mp4"), 30.0)
+        assert [result.status for result in results.values()] == [INFO], results
+        assert "antes del 30/11/2026" in next(iter(results.values())).detail
+
+
+def test_light_leaks_are_an_error_in_a_new_reel():
+    """Guido (30/11/2026): «Quiero sacar el efecto visual de transición»: un reel nuevo con destellos no se sube."""
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _sound_record(folder, [], light_leaks=[3.2, 9.0])
+        result = _sound_checks(reel, 30.0)["Destellos"]
+        assert result.status == ERROR, result
+        for part in ("ERROR:", "POR QUÉ:", "CÓMO:", "light_leaks", "3.2"):
+            assert part in result.detail, (part, result.detail)
+        assert _sound_checks(_sound_record(folder, [], name="limpio.mp4"), 30.0)["Destellos"].status == OK
+
+
+def test_interface_effects_have_to_stay_under_the_voice():
+    """Los de interfaz (pop, tick, click…) van sutiles: los pop de la v2 de «La cocina» sonaban 9 dB por encima de la
+    voz. Un «boom» puede ir fuerte (Guido: «no importa si es fuerte»), así que a ese no se le pide nivel."""
+    with tempfile.TemporaryDirectory() as folder:
+        loud = _sound_record(folder, [(2.0, "pop", "interface", "subtle", 8.9), (9.0, "impact", "accent", "strong", 0.0)])
+        result = _sound_checks(loud, 30.0)["Efectos de interfaz"]
+        assert result.status == ERROR and "pop" in result.detail and "2.0" in result.detail, result
+        assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
+        quiet = _sound_record(folder, [(2.0, "pop", "interface", "subtle", -18.0),
+                                       (4.0, "tick", "interface", "medium", -12.0)], name="sutil.mp4")
+        assert _sound_checks(quiet, 30.0)["Efectos de interfaz"].status == OK
+
+
+def test_booms_are_few_and_spaced():
+    """Guido: «si aparece uno fuerte una vez cada tanto, o en una palabra realmente importante, está bien. Pero si
+    aparece todo el tiempo, es molesto». Los «boom» (golpe, whoosh) no van más cerca que BOOM_MIN_GAP_SECONDS ni más
+    de uno cada BOOM_SECONDS_PER_ALLOWED segundos de reel."""
+    from thresholds import BOOM_MIN_GAP_SECONDS, BOOM_SECONDS_PER_ALLOWED
+    with tempfile.TemporaryDirectory() as folder:
+        close = _sound_record(folder, [(5.0, "impact", "accent", "strong", 0.0),
+                                       (5.0 + BOOM_MIN_GAP_SECONDS - 1, "whoosh", "accent", "medium", -6.0)])
+        result = _sound_checks(close, 60.0)["Booms"]
+        assert result.status == ERROR and "separados" in result.detail, result
+        assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
+        allowed = round(48.0 / BOOM_SECONDS_PER_ALLOWED)
+        many = _sound_record(folder, [(1.0 + index * BOOM_MIN_GAP_SECONDS, "impact", "accent", "medium", -6.0)
+                                      for index in range(allowed + 1)], name="muchos.mp4")
+        result = _sound_checks(many, 48.0)["Booms"]
+        assert result.status == ERROR and f"{allowed + 1} «boom»" in result.detail, result
+        spaced = _sound_record(folder, [(1.0 + index * BOOM_MIN_GAP_SECONDS, "impact", "accent", "strong", 0.0)
+                                        for index in range(allowed)], name="espaciados.mp4")
+        assert _sound_checks(spaced, 48.0)["Booms"].status == OK
+
+
+def test_the_sound_checks_run_inside_the_verifier():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(reel, reel, GOOD_REEL_WORDS, [[0.0, 2.0]])
+        _sound_record(folder, [], light_leaks=[0.5])
+        statuses = {result.name: result.status for result in verify_reel(reel, director_sheets=False)[0]}
+        assert statuses["Destellos"] == ERROR
+
+
+def test_the_step_counter_matches_the_steps_the_verifier_runs():
+    """Al sumar un chequeo con su paso (los destellos y efectos de sonido, 30/11/2026) la salida mostraba «[8/7]»:
+    el total que muestra el comando tiene que ser el de los pasos que corre verify_reel."""
+    from verify_reel import VERIFICATION_STEPS
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(reel, reel, GOOD_REEL_WORDS, [[0.0, 2.0]])
+        steps = []
+        verify_reel(reel, on_step=steps.append)
+        assert len(steps) == VERIFICATION_STEPS, (
+            f"ERROR: verify_reel corre {len(steps)} pasos y VERIFICATION_STEPS dice {VERIFICATION_STEPS}. POR QUÉ: la "
+            f"salida muestra un avance imposible ([8/7]). CÓMO: actualizá VERIFICATION_STEPS en "
+            f"verification/verify_reel.py. Pasos: {steps}")
+
 def test_the_script_hook_finds_saves_through_variables_and_folders():
     with tempfile.TemporaryDirectory() as folder:
         os.makedirs(os.path.join(folder, ".kit"))

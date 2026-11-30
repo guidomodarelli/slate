@@ -1672,6 +1672,35 @@
       "date": "2026-11-30",
       "commit": "d6b9969",
       "verified_by": "closing_of_script toma el «texto» de un cierre que viene como objeto (sin «texto», el cierre queda vacío y el hook dice que falta la pregunta final); un «texto» que no es texto da un ValueError que nombra «cierre.texto» y el tipo que vino, y el hook frena con ese motivo. Pruebas nuevas en verification/tests/test_verification.py, con el hook corriendo de verdad como subproceso: el guion de la reproducción ({\"texto\": \"¿Cuál te falta? Contame.\", \"tomas\": [{\"plano\": \"medio\"}]}) pasa; un objeto sin «?» frena con «no es una pregunta»; uno sin texto frena con «falta la pregunta final»; uno con texto 42 frena con «cierre.texto» e «int». Suite verification 75/75. hooks/tests/test_reloop_live_edit_guard.py falla igual en main sin este cambio (le pasa skipped_commands a scan_commands, que verification/pre_upload_hook.py de main todavía no acepta)."
+    },
+    {
+      "id": "M28",
+      "title": "Estilo kinético sin destellos y con pocos efectos de sonido medidos contra la voz; el verificador lo controla",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido, mirando «La cocina · gancho 3 · v2» en Reloop (30/11/2026): «Quiero sacar el efecto visual de transición»; de los sonidos, «Están demasiado altos y están más altos que el volumen de mi voz […] tiene tantos efectos que hasta es molesto», «No te pido que saques los efectos. Podés hacerlo más sutil» y «Hay dos tipos de efectos: uno que es como un boom y otro que es como el de que aparece un ícono. El boom está bueno que aparezca de vez en cuando […]. Pero si aparece todo el tiempo, es molesto».",
+      "evidence": "styles/kinetic/sound.py ponía cada efecto a un volumen fijo en dBFS (DEFAULT_GAIN_DB: whoosh −22, impact −27, pop −22…), sin mirar la voz. La voz de «La cocina» es baja (−39 dBFS en sus partes fuertes, el percentil 90 de ventanas de 50 ms; la mezcla daba −35,8 LUFS) y el render la sube a −14 LUFS junto con los efectos: medido sobre la mezcla de la v2, los golpes quedaban +9 dB sobre la voz, los pop +8,9, el chime +9,5, los whoosh +4,7 y los soft_whoosh −2; sobre el audio real de reel_v2.mp4 (restando la voz del video cortado con la misma ganancia), +8,8, +7,2, +7,2, +3,2 y +3,4 dB. Además el plan tenía 71 efectos en 51,5 s (27 «boom»: 20 golpes y 7 whoosh, uno cada 1,9 s) y 8 destellos, uno en cada corte. AGENTS.md («Videos con varios ganchos»), el ejemplo account_intro_plan.py y la ficha enseñaban a poner un destello con su whoosh en cada corte.",
+      "files": [
+        "styles/kinetic/sound.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/examples/account_intro_plan.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/STYLE.md",
+        "verification/sound_checks.py",
+        "verification/checks.py",
+        "verification/verify_reel.py",
+        "verification/reel_contracts.py",
+        "verification/thresholds.py",
+        "verification/tests/test_verification.py",
+        "cutting/piece_join.py",
+        "cutting/join_pieces.py",
+        "cutting/tests/test_join_pieces.py",
+        "AGENTS.md"
+      ],
+      "date": "2026-11-30",
+      "commit": null,
+      "verified_by": "El motor mide cada efecto contra las partes fuertes de la voz (sound.voice_reference_dbfs) y lo pone a SOUND_LEVEL_DB según su familia y la intensidad que pide el plan (peak_sound(t, tipo, level)): «boom» (impact, whoosh) sutil −12, medio −6 (por defecto), fuerte 0; interfaz (pop, click, tick, soft_whoosh, chime) sutil −18 (por defecto) o medio −12, nunca fuerte. Sin voz, falla explícito. El render deja <reel>.sound.json (contrato «slate.reel_sound/1» en reel_contracts.py) con los destellos y cada efecto medido en la mezcla; join_pieces.py lo une como el layout. verification/sound_checks.py da error si hay destellos, si un efecto de interfaz queda a menos de 10 dB por debajo de la voz (INTERFACE_MAX_ABOVE_VOICE_DB) o si los «boom» van a menos de 6 s o son más de uno cada 12 s de reel; un reel sin registro (anterior al 30/11/2026) pasa con una línea «info». Rojo con la v2 de «La cocina» (su registro rearmado con los volúmenes de antes, sobre una copia): «Destellos» error (8), «Efectos de interfaz» error (35, soft_whoosh a −1,4 dB…) y «Booms» error (27, entran 4). Rojo de las pruebas antes de implementar: las del motor fallaban (sin voz no fallaba; no existían sound_family, SOUND_LEVEL_DB ni write_sound_record), las del verificador daban KeyError «Destellos»/«Efectos de interfaz»/«Booms», las de la unión no dejaban reel_h1_v1.sound.json y la del ejemplo, «el ejemplo no lleva destellos». Al sumar el paso, la salida del verificador mostraba «[8/7]»: una prueba nueva compara los pasos de verify_reel con VERIFICATION_STEPS (falló con 8 contra 7). «La cocina» v3 (reel_plan.py VERSION 3: sin destellos, 4 «boom» en COCINAR, «me cambió todo», «control de calidad» y «le armé una cocina», y 6 de interfaz): el verificador da todo OK (Destellos, Efectos de interfaz, Booms 4 de 4, Cortes 19 tramos, −14,0 LUFS); sobre el audio real de reel_v3.mp4 los de interfaz quedan entre −14,6 y −18,5 dB de la voz y los golpes −3 dB en la mediana; los cuadros en los 8 cortes donde estaban los destellos son cortes directos. Subida a Reloop: c112f13aec («La cocina · gancho 3 · v3», carpeta «La cocina», skill reel)."
     }
   ],
   "renamed_paths": [

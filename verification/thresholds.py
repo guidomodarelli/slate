@@ -22,6 +22,18 @@ MAX_FILE_MEGABYTES = 200
 # Volumen: cuánto se puede alejar el reel del objetivo (TARGET_LOUDNESS_LUFS, de reel_contracts.py)
 LOUDNESS_TOLERANCE_LU = 2.5
 
+# Efectos de sonido del motor kinético (<reel>.sound.json, sound_checks.py; Guido, 30/11/2026, con «La cocina» v2).
+# Un efecto de interfaz (pop, tick, click, soft_whoosh, chime) no puede sonar a menos de esto por debajo de las partes
+# fuertes de la voz. El motor los pone a −18 dB (sutil) o −12 dB (medio): queda margen. En la v2 los pop iban a +8,9 dB
+# y los soft_whoosh a −2: se oían por encima de la voz.
+INTERFACE_MAX_ABOVE_VOICE_DB = -10.0
+# Los «boom» (golpe grave, whoosh) pueden ir fuertes, pero de vez en cuando: nunca dos a menos de BOOM_MIN_GAP_SECONDS
+# (dos frases, más o menos: el segundo ya no sorprende) y no más de uno cada BOOM_SECONDS_PER_ALLOWED segundos de reel
+# en promedio (en uno de 50 s, 4: el gancho, un giro, la palabra fuerte y el cierre). En la v2 había 27 (20 golpes y 7
+# whoosh) en 51,5 s, uno cada 1,9 s, y Guido: «si aparece todo el tiempo, es molesto».
+BOOM_MIN_GAP_SECONDS = 6.0
+BOOM_SECONDS_PER_ALLOWED = 12.0
+
 # Análisis de la voz
 ANALYSIS_SAMPLE_RATE = 16000
 ENERGY_WINDOW_SECONDS = 0.01

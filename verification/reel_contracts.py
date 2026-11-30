@@ -128,6 +128,31 @@ EYES_FPS_KEY = "fps"
 EYES_CENTERS_KEY = "centros"
 EYES_DESCRIPTION_KEY = "descripcion"
 
+# ── Sonido del reel (<reel>.sound.json, desde el 30/11/2026) ──
+# El motor kinético lo deja al lado de cada reel: los destellos del plan (segundos de su pico) y cada efecto de sonido
+# medido contra la voz, como quedó en la mezcla:
+#   {"schema": "slate.reel_sound/1", "voice_reference_dbfs": -39.0, "light_leaks": [3.2, …],
+#    "effects": [{"time": 2.0, "kind": "pop", "family": "interface", "level": "subtle", "above_voice_db": -18.0}, …]}
+# voice_reference_dbfs son las partes fuertes de la voz (el percentil 90 de su volumen en ventanas de 50 ms) y
+# above_voice_db, la ventana de 50 ms más fuerte del efecto menos esa referencia (negativo: por debajo de la voz). Un
+# reel sin este archivo se renderizó antes de la regla (o no es del motor kinético) y no se controla.
+SOUND_SUFFIX = ".sound.json"
+SOUND_SCHEMA = "slate.reel_sound/1"
+SOUND_VOICE_REFERENCE_KEY = "voice_reference_dbfs"
+SOUND_LIGHT_LEAKS_KEY = "light_leaks"
+SOUND_EFFECTS_KEY = "effects"
+SOUND_EFFECT_TIME_KEY, SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_FAMILY_KEY = "time", "kind", "family"
+SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_ABOVE_VOICE_KEY = "level", "above_voice_db"
+# Dos familias (Guido, 30/11/2026): los «boom» («accent»: el golpe grave y el whoosh), que pueden ir fuertes pero de vez
+# en cuando, y los de interfaz o aparición («interface»), que van sutiles, por debajo de la voz
+SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE = "accent", "interface"
+SOUND_FAMILY_OF_KIND = {"whoosh": SOUND_FAMILY_ACCENT, "impact": SOUND_FAMILY_ACCENT,
+                        "soft_whoosh": SOUND_FAMILY_INTERFACE, "click": SOUND_FAMILY_INTERFACE,
+                        "chime": SOUND_FAMILY_INTERFACE, "pop": SOUND_FAMILY_INTERFACE, "tick": SOUND_FAMILY_INTERFACE}
+# La intensidad que pide el plan para cada efecto (según lo que se dice en ese momento)
+SOUND_LEVEL_SUBTLE, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG = "subtle", "medium", "strong"
+SOUND_LEVELS = (SOUND_LEVEL_SUBTLE, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG)
+
 # Cada palabra de un bloque de texto del motor es text-<bloque>-<palabra> (text-0001-03: la tercera del bloque 1),
 # con un sufijo si es la capa de atrás. Ids de otra forma no dicen de qué bloque son.
 TEXT_WORD_ID_PATTERN = re.compile(r"^(text-\d+)-\d+")

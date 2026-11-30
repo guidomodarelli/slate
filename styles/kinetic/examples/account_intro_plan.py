@@ -7,6 +7,9 @@ salen de la lista de cortes. Sirve de molde para el plan de un reel nuevo:
   3. Escribí las frases tal como se dicen en tu video (SCRIPT.phrase) y elegí las palabras dentro de cada frase.
 Si una frase no aparece, aparece dos veces o una palabra no está en su frase, el plan falla enseguida y dice qué hay.
 
+Desde el 30/11/2026 (Guido, con «La cocina» v2) el ejemplo ya no es igual a la v7 publicada en el sonido y los cortes:
+sin destellos (corte directo) y con pocos efectos, elegidos por lo que se dice (ver «Sonido», abajo).
+
 La transcripción y la lista de cortes de este ejemplo están versionadas al lado (account_intro.words.json y
 account_intro.cuts.json): el plan se puede armar y probar sin el video. Para renderizarlo hace falta el video cortado
 de EXEN6302 (KINETIC_EXAMPLE_VIDEO, o «3 Editados/EXEN6302/EXEN6302_corte_v3.mp4» dentro del repo).
@@ -42,7 +45,7 @@ EXAMPLES = os.path.join(ENGINE, "examples")
 sys.path.insert(0, ENGINE)
 
 from constants import INK, RED, WHITE, YELLOW  # noqa: E402
-from effects import LightLeak, Pixelate  # noqa: E402
+from effects import Pixelate  # noqa: E402
 from framing import FramingTimeline, face_framing  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
 from render import ReelPlan, render, render_stills  # noqa: E402
@@ -50,6 +53,7 @@ from safe_layout import (SAFE_BOTTOM, SAFE_CENTER_X, SAFE_LEFT, SAFE_RIGHT, SAFE
                          UPPER_RIGHT, keep_inside, pin)
 from scenes import (AnalysisScene, DocumentDrop, FolderScene, IntroWindowScene, MapCard, MapScene,  # noqa: E402
                     PhoneScene, TalkingScene)
+from reel_contracts import SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG  # noqa: E402
 from sound import peak_sound  # noqa: E402
 from text_layers import (Recede, TitleLine, WordBlock, WordSpec, build_karaoke, build_stack,  # noqa: E402
                          build_title)
@@ -382,44 +386,35 @@ TEXT_BLOCKS = [
 # Lo que todavía toque una zona de Instagram se corre lo mínimo (y se avisa al armar el plan).
 keep_inside(TEXT_BLOCKS)
 
-LIGHT_LEAKS = [LightLeak(0.10, 0), LightLeak(CUT_HELLO, 1), LightLeak(CUT_CONTENT, 0), LightLeak(ANYONE["ni"].start, 1),
-               LightLeak(CUT_IDEA, 2), LightLeak(CUT_CLOSING, 0), LightLeak(FOLLOW_ANGLE, 1)]
+# Sin destellos en los cortes (Guido, 30/11/2026: «Quiero sacar el efecto visual de transición»): corte directo. El
+# pixelado y el zoom con desenfoque entre ángulos siguen.
 PIXELATES = [Pixelate(CUT_IDEA)]
 
-ANGLE_CHANGES = (QUESTION["todo"].start, QUESTION["si"].start, QUESTION["la"].start, MAP_END, CUT_DO_MORE,
-                 CONTENT["y", 2].start, CLOSING["llevar"].start)
-CARD_AND_SCENE_ENTRANCES = (HELLO["y"].start - 0.06, HELLO["para"].start - 0.20, TOOLS.start - 0.18, TIPS.start - 0.18,
-                            EXAMPLES.start - 0.18, CUT_NEW_WAYS - 0.06, FOLDER_ZOOM_START)
-KEY_WORD_IMPACTS = (HOOK_IMPACT, HELLO["potenciar"].start, CONTENT["menos"].start, ANYONE["no"].start,
-                    ANYONE["técnicos"].start, IDEA["aplicar"].start, IDEA["profesión"].start)
-# Cada efecto con su pico medido donde tiene que pegar (peak_sound, M24): el destello, el corte, la palabra, sin
-# restarle a mano lo que tarda en sonar fuerte (antes, leak.peak_time - 0.13 para el whoosh)
-SOUND_EVENTS = (
-    [peak_sound(leak.peak_time, "whoosh") for leak in LIGHT_LEAKS[1:]]
-    + [peak_sound(time, "soft_whoosh") for time in ANGLE_CHANGES]
-    + [peak_sound(time, "soft_whoosh") for time in CARD_AND_SCENE_ENTRANCES]
-    + [peak_sound(time, "impact") for time in KEY_WORD_IMPACTS]
-    + [peak_sound(NEW_WAYS["trabajar"].start + 0.02, "click")]
-    # robotito, buscador, toques en el celular, documentos que caen, «level up» y botón «Seguir»
-    + [peak_sound(HELLO["hola"].start + 0.02, "pop"), peak_sound(CLOSING["seguime"].start, "pop"),
-       peak_sound(CLOSING["nivel"].start, "chime")]
-    + [peak_sound(PROFILE_FLOW.times.typing_start + 0.034 * index, "tick") for index in range(11)]
-    + [peak_sound(time, "click") for time in (PROFILE_FLOW.times.result_tap, PROFILE_FLOW.times.reel_tap,
-                                              CLOSING["seguime"].start + 0.48)]
-    + [peak_sound(time, "soft_whoosh") for time in (PROFILE_FLOW.times.profile_in, PROFILE_FLOW.times.reel_tap + 0.04)]
-    + [peak_sound(drop.start, "soft_whoosh") for drop in DOCUMENT_DROPS]
-    + [peak_sound(drop.start + 0.34, "pop") for drop in DOCUMENT_DROPS]
-    # el robotito profe toca «tu trabajo», corre en «más productivo», el cronómetro y los saltos de experiencia
-    + [peak_sound(TEACH_START, "pop")] + [peak_sound(time, "click") for time in YOUR_WORK_STARTS]
-    + [peak_sound(RUN_START, "soft_whoosh")]
-    + [peak_sound(RUN_START + 0.13 * step, "tick") for step in range(int((RUN_END - RUN_START) / 0.13))]
-    + [peak_sound(STOPWATCH_START, "pop")]
-    + [peak_sound(STOPWATCH_START + 0.12 + 0.075 * step, "tick") for step in range(11)]
-    + [peak_sound(time, "tick") for time in XP_STEP_TIMES]
-)
+# ---------------------------------------------------------------- sonido
+# Pocos efectos, elegidos por lo que se dice (Guido, 30/11/2026): «No siempre todo bajo, no siempre todo alto, no
+# siempre todo sutil, pero no siempre todo intenso. Depende del video, del contexto, de lo que estás diciendo».
+# Cada efecto con su pico donde tiene que pegar (peak_sound, M24) y su volumen medido contra la voz (sound.py).
+#  · Los «boom» (impact, whoosh) solo en la palabra que de verdad lo pide, a 6 s o más uno de otro y no más de uno cada
+#    12 s de reel (en 37 s, 3); fuerte o medio según el peso de la palabra.
+BOOMS = [
+    peak_sound(HOOK_IMPACT, "impact", SOUND_LEVEL_STRONG),           # el gancho: entra la palabra fuerte del título
+    peak_sound(HELLO["potenciar"].start, "impact", SOUND_LEVEL_MEDIUM),   # de qué va la cuenta: «potenciar tu trabajo»
+    peak_sound(ANYONE["no"].start, "impact", SOUND_LEVEL_MEDIUM),         # el giro: «no importa a qué te dediques»
+]
+#  · Los de interfaz o aparición (pop, click, tick, soft_whoosh, chime) van sutiles, por debajo de la voz, y no en cada
+#    aparición: el robotito que saluda, el toque en el celular, el cronómetro, la carpeta, el «level up» y el «Seguir».
+INTERFACE_SOUNDS = [
+    peak_sound(HELLO["hola"].start + 0.02, "pop"),
+    peak_sound(PROFILE_FLOW.times.result_tap, "click"),
+    peak_sound(STOPWATCH_START, "pop"),
+    peak_sound(FOLDER_ZOOM_START, "soft_whoosh"),
+    peak_sound(CLOSING["nivel"].start, "chime"),
+    peak_sound(CLOSING["seguime"].start + 0.48, "click"),
+]
+SOUND_EVENTS = BOOMS + INTERFACE_SOUNDS
 
 PLAN = ReelPlan(video_path=VIDEO_PATH, output_path=OUTPUT_PATH, scenes=SCENES, text_blocks=TEXT_BLOCKS,
-                framing_timeline=TIMELINE, eye_tracking_start=EYE_TRACKING_START, light_leaks=LIGHT_LEAKS,
+                framing_timeline=TIMELINE, eye_tracking_start=EYE_TRACKING_START,
                 pixelates=PIXELATES, sound_events=SOUND_EVENTS)
 
 if __name__ == "__main__":

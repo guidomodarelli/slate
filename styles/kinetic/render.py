@@ -23,8 +23,11 @@ from face_size import EyeSpan, estimate_eye_span, sample_frames
 from layout_record import KIND_FACE, KIND_GRAPHIC, LayoutRecorder, element_identity
 from legibility import keep_readable
 from loudness_normalization import normalization_for_input
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX,
-                            companion_path, find_cuts_manifest, rebase_cuts_manifest)
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, SOUND_EFFECT_FAMILY_KEY,
+                            SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
+                            SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY, WORD_END_KEY,
+                            WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX, companion_path, find_cuts_manifest,
+                            rebase_cuts_manifest)
 from safe_layout import warn_about_scenes
 from scenes import FrameContext
 from segmentation import wall_foreground_share
@@ -392,6 +395,25 @@ def _copy_input_companions(video_path, output_path):
     _copy_transcript(video_path, output_path)
 
 
+def write_sound_record(output_path, light_leaks, soundtrack):
+    """Deja al lado del reel su <reel>.sound.json (contrato en verification/reel_contracts.py): los destellos del plan y
+    cada efecto de sonido medido contra la voz en la mezcla. Con él, el verificador controla que no vuelvan los
+    destellos, que los efectos de interfaz no sobresalgan de la voz y que los «boom» no se amontonen (sound_checks.py).
+    Devuelve su ruta."""
+    record = {"schema": SOUND_SCHEMA,
+              SOUND_VOICE_REFERENCE_KEY: round(float(soundtrack.voice_reference_dbfs), 1),
+              SOUND_LIGHT_LEAKS_KEY: [round(float(leak.peak_time), 3) for leak in light_leaks],
+              SOUND_EFFECTS_KEY: [{SOUND_EFFECT_TIME_KEY: round(float(effect.time), 3),
+                                   SOUND_EFFECT_KIND_KEY: effect.kind, SOUND_EFFECT_FAMILY_KEY: effect.family,
+                                   SOUND_EFFECT_LEVEL_KEY: effect.level,
+                                   SOUND_EFFECT_ABOVE_VOICE_KEY: effect.above_voice_db}
+                                  for effect in soundtrack.effects]}
+    path = companion_path(output_path, SOUND_SUFFIX)
+    with open(path, "w", encoding="utf-8") as record_file:
+        json.dump(record, record_file, ensure_ascii=False, indent=1)
+    return path
+
+
 def render_workers():
     """Cuántos procesos dibujan los cuadros: KINETIC_WORKERS, o hasta 6 dejando dos núcleos libres."""
     configured = os.environ.get(RENDER_WORKERS_VARIABLE, "").strip()
@@ -524,7 +546,7 @@ def render(plan):
     _prime_scenes(plan, frame_count, eye_track)
     print("[2/3] Mezclando tu voz con los efectos de sonido…", flush=True)
     audio_path = os.path.splitext(plan.output_path)[0] + ".mezcla.wav"
-    build_soundtrack(plan.video_path, plan.sound_events, audio_path)
+    soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path)
     loudness = normalization_for_input(["-i", audio_path], f"la mezcla de «{os.path.basename(plan.output_path)}»", FFMPEG)
     print(f"  · volumen: {loudness.describe()}", flush=True)
     workers = render_workers()
@@ -544,6 +566,8 @@ def render(plan):
         layout_path = recorder.write(plan.output_path, frame_count)
     os.remove(audio_path)
     _copy_input_companions(plan.video_path, plan.output_path)
+    sound_path = write_sound_record(plan.output_path, plan.light_leaks, soundtrack)
+    print(f"  · destellos y efectos de sonido medidos contra la voz: {os.path.basename(sound_path)}", flush=True)
     print(f"  · dónde quedó cada texto y cada gráfico: {os.path.basename(layout_path)}", flush=True)
     print(f"✔ {plan.output_path} ({clock.time() - started:.0f} s)", flush=True)
 
