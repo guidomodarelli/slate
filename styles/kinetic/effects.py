@@ -1,5 +1,5 @@
-"""Efectos de cuadro completo: destellos de luz con pinceladas (solo para rerenderizar los planes de antes), zoom con
-desenfoque (el de la escena de la carpeta) y desenfoque de foco."""
+"""Full-frame effects: brushstroke light leaks (only to re-render older plans), zoom blur (the folder scene's) and
+focus blur."""
 import math
 from functools import lru_cache
 

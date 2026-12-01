@@ -236,8 +236,8 @@ def test_light_leak_peaks_at_its_time_and_disappears_away_from_it():
 
 
 def test_a_cut_between_angles_keeps_the_frame_sharp():
-    """Guido, 30/11/2026: los cortes entre ángulos van directos. El cuadro de antes del corte, el del corte y el de
-    después son el encuadre tal cual, sin el zoom con desenfoque que tenía antes."""
+    """Guido, 30/11/2026: cuts between angles are straight. The frame before the cut, the cut frame and the one
+    after are the plain framing, without the zoom blur they used to have."""
     from scenes import TalkingScene
     timeline = FramingTimeline([(0.0, Framing(1.1, 640, 690)), (2.0, Framing(1.4, 700, 790))])
     scene = TalkingScene(0.0, 4.0, timeline)
@@ -255,7 +255,7 @@ def test_a_cut_between_angles_keeps_the_frame_sharp():
 
 
 def test_the_plan_does_not_accept_a_pixelate_transition():
-    """Guido, 30/11/2026: sin pixelado en los cortes. El plan no tiene dónde pedirlo."""
+    """Guido, 30/11/2026: no pixelate on cuts. The plan has no way to ask for it."""
     from render import ReelPlan
     timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
     try:

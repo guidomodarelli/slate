@@ -385,8 +385,8 @@ TEXT_BLOCKS = [
 # Lo que todavía toque una zona de Instagram se corre lo mínimo (y se avisa al armar el plan).
 keep_inside(TEXT_BLOCKS)
 
-# Cortes directos (Guido, 30/11/2026: «Quiero sacar el efecto visual de transición»): sin destellos, sin pixelado y
-# sin zoom con desenfoque entre ángulos.
+# Straight cuts (Guido, 30/11/2026: "I want to remove the visual transition effect"): no light leaks, no pixelate and
+# no zoom blur between angles.
 
 # ---------------------------------------------------------------- sonido
 # Pocos efectos, elegidos por lo que se dice (Guido, 30/11/2026): «No siempre todo bajo, no siempre todo alto, no
