@@ -81,7 +81,6 @@ class ReelPlan:
     framing_timeline: object
     eye_tracking_start: tuple
     light_leaks: list = field(default_factory=list)
-    pixelates: list = field(default_factory=list)
     sound_events: list = field(default_factory=list)
     defocus_intro: bool = True
     eye_track_path: str = None
@@ -166,8 +165,6 @@ def _compose(plan, context, recorder=None):
     frame = np.asarray(canvas.convert("RGB"))
     for leak in plan.light_leaks:
         frame = leak.apply(frame, time)
-    for pixelate in plan.pixelates:
-        frame = pixelate.apply(frame, time)
     if plan.defocus_intro:
         frame = defocus(frame, time)
     return frame

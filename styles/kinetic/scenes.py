@@ -21,7 +21,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 from constants import (ANALYSIS_BACKGROUND_BOTTOM, ANALYSIS_BACKGROUND_TOP, ANALYSIS_SCAN, ANALYSIS_TEXT_BRIGHT,
                        ANALYSIS_TEXT_DIM, CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, EYE_SPAN_SOURCE_PX, FONT_MONO,
-                       FRAMES_PER_SECOND, PATH_RED, YELLOW, ZOOM_BLUR_FRAMES, ZOOM_BLUR_STRENGTH)
+                       FRAMES_PER_SECOND, PATH_RED, YELLOW)
 from disk_cache import cache_key, cached_image, source_fingerprint
 from effects import directional_blur_frame, scale_about, zoom_blur
 from layout_record import KIND_TEXT, active_recorder, collect_pastes, ink_box, paints_ink, placed_ink_box
@@ -205,7 +205,8 @@ def _face_box_around(eye_x, eye_y, source_to_canvas, eye_span=EYE_SPAN_SOURCE_PX
 
 
 class TalkingScene(Scene):
-    """Vos hablando, con cortes entre «ángulos» (zoom, posición y giro) y un zoom con desenfoque en cada corte."""
+    """Vos hablando, con cortes directos entre «ángulos» (zoom, posición y giro): sin zoom con desenfoque ni otro efecto en
+    el corte (Guido, 30/11/2026)."""
     supports_subject_mask = True
 
     def __init__(self, start, end, timeline):
@@ -213,17 +214,8 @@ class TalkingScene(Scene):
         self.timeline = timeline
 
     def render(self, context):
-        framing, zoom, since_change, until_change = self.timeline.at(context.time)
-        image = apply_framing(context.display, framing, zoom)
-        window = ZOOM_BLUR_FRAMES * FRAME_SECONDS
-        strength = 0.0
-        if since_change < window and context.time > 0:
-            strength = ZOOM_BLUR_STRENGTH * (1 - since_change / window)
-        if until_change < window:
-            strength = max(strength, ZOOM_BLUR_STRENGTH * (1 - until_change / window))
-        if strength > 0:
-            image = zoom_blur(image, strength, (framing.face_x, framing.face_y))
-        return image
+        framing, zoom, _, _ = self.timeline.at(context.time)
+        return apply_framing(context.display, framing, zoom)
 
     def subject_mask(self, context):
         framing, zoom, _, _ = self.timeline.at(context.time)

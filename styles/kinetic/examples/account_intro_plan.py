@@ -45,7 +45,6 @@ EXAMPLES = os.path.join(ENGINE, "examples")
 sys.path.insert(0, ENGINE)
 
 from constants import INK, RED, WHITE, YELLOW  # noqa: E402
-from effects import Pixelate  # noqa: E402
 from framing import FramingTimeline, face_framing  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
 from render import ReelPlan, render, render_stills  # noqa: E402
@@ -386,9 +385,8 @@ TEXT_BLOCKS = [
 # Lo que todavía toque una zona de Instagram se corre lo mínimo (y se avisa al armar el plan).
 keep_inside(TEXT_BLOCKS)
 
-# Sin destellos en los cortes (Guido, 30/11/2026: «Quiero sacar el efecto visual de transición»): corte directo. El
-# pixelado y el zoom con desenfoque entre ángulos siguen.
-PIXELATES = [Pixelate(CUT_IDEA)]
+# Cortes directos (Guido, 30/11/2026: «Quiero sacar el efecto visual de transición»): sin destellos, sin pixelado y
+# sin zoom con desenfoque entre ángulos.
 
 # ---------------------------------------------------------------- sonido
 # Pocos efectos, elegidos por lo que se dice (Guido, 30/11/2026): «No siempre todo bajo, no siempre todo alto, no
@@ -415,7 +413,7 @@ SOUND_EVENTS = BOOMS + INTERFACE_SOUNDS
 
 PLAN = ReelPlan(video_path=VIDEO_PATH, output_path=OUTPUT_PATH, scenes=SCENES, text_blocks=TEXT_BLOCKS,
                 framing_timeline=TIMELINE, eye_tracking_start=EYE_TRACKING_START,
-                pixelates=PIXELATES, sound_events=SOUND_EVENTS)
+                sound_events=SOUND_EVENTS)
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "cuadros":
