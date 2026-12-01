@@ -22,7 +22,7 @@ sys.path.insert(0, ENGINE_FOLDER)
 
 from constants import (BLOCK_EXIT_SECONDS, CANVAS_SIZE, FACE_SOURCE_POINT, FOLLOW_BLUE, FONT_UI,  # noqa: E402
                        FRAMES_PER_SECOND, INK, SOCIAL_DARK_BACKGROUND, WHITE, WORD_SPACE_EM, YELLOW)
-from effects import LightLeak, Pixelate, zoom_blur  # noqa: E402
+from effects import LightLeak, zoom_blur  # noqa: E402
 from framing import (Framing, FramingTimeline, apply_framing, apply_framing_to_size, coverage_zoom,  # noqa: E402
                      crop_center, face_framing, map_point)
 from graphics import make_card  # noqa: E402
@@ -235,11 +235,38 @@ def test_light_leak_peaks_at_its_time_and_disappears_away_from_it():
     assert leak.apply(frame, 7.0) is frame
 
 
-def test_pixelate_only_acts_near_its_peak():
-    gradient = np.tile(np.arange(CANVAS_SIZE[0], dtype=np.uint8)[None, :, None], (CANVAS_SIZE[1], 1, 3))
-    pixelate = Pixelate(2.0)
-    assert pixelate.apply(gradient, 3.0) is gradient
-    assert len(np.unique(pixelate.apply(gradient, 2.0)[0, :, 0])) < len(np.unique(gradient[0, :, 0]))
+def test_a_cut_between_angles_keeps_the_frame_sharp():
+    """Guido, 30/11/2026: cuts between angles are straight. The frame before the cut, the cut frame and the one
+    after are the plain framing, without the zoom blur they used to have."""
+    from scenes import TalkingScene
+    timeline = FramingTimeline([(0.0, Framing(1.1, 640, 690)), (2.0, Framing(1.4, 700, 790))])
+    scene = TalkingScene(0.0, 4.0, timeline)
+    display = _noise_image(CANVAS_SIZE)
+    frame_seconds = 1 / FRAMES_PER_SECOND
+    for time in (2.0 - frame_seconds, 2.0, 2.0 + frame_seconds):
+        framing, zoom, _, _ = timeline.at(time)
+        expected = np.asarray(apply_framing(display, framing, zoom))
+        rendered = np.asarray(scene.render(FrameContext(time, display, None, FACE_SOURCE_POINT)))
+        assert np.array_equal(rendered, expected), (
+            f"ERROR: el cuadro de {time:.2f} s, junto al corte de ángulo de 2.00 s, sale distinto del encuadre (difieren "
+            f"{int((rendered != expected).any(axis=2).sum())} píxeles). POR QUÉ: Guido sacó el zoom con desenfoque de "
+            f"los cortes (styles/kinetic/STYLE.md, regla del 30/11/2026). CÓMO: TalkingScene.render "
+            f"(styles/kinetic/scenes.py) tiene que devolver apply_framing(...) sin zoom_blur ni otro efecto en el corte.")
+
+
+def test_the_plan_does_not_accept_a_pixelate_transition():
+    """Guido, 30/11/2026: no pixelate on cuts. The plan has no way to ask for it."""
+    from render import ReelPlan
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    try:
+        ReelPlan(video_path="", output_path="", scenes=[], text_blocks=[], framing_timeline=timeline,
+                 eye_tracking_start=(0.0, FACE_SOURCE_POINT), pixelates=[2.0])
+    except TypeError:
+        return
+    raise AssertionError("ERROR: ReelPlan acepta pixelates=[…]. POR QUÉ: Guido sacó el pixelado de los cortes "
+                         "(styles/kinetic/STYLE.md, regla del 30/11/2026) y no tiene que quedar una opción para "
+                         "prenderlo. CÓMO: sacá el campo pixelates de ReelPlan (styles/kinetic/render.py) y su paso en "
+                         "_compose, y la clase Pixelate de effects.py.")
 
 
 def test_person_mask_separates_a_saturated_person_from_a_grey_wall():
