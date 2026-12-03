@@ -1747,7 +1747,7 @@
         "AGENTS.md"
       ],
       "date": "2026-12-03",
-      "commit": null,
+      "commit": "b2060be",
       "verified_by": "Pruebas nuevas: cutting/tests/test_join_clips.py 7/7 (clips de crudos distintos a 60 y 59,94 cuadros por segundo, la pieza con la imagen de una toma HDR y la voz de un clip, la forma de una fuente con un solo crudo, el CLI con --json, --force y --no-input) y en verification y styles/kinetic la lista de varias fuentes (cada corte de cada pieza, la unión como corte, las listas anteriores con «piezas» descriptivas leídas como antes). Todas las pruebas del repo pasan (verification 84/84, kinetic 149/149, cutting 37/37, pause_sound 19/19, join_pieces 12/12, transcription 31/31, assets, skill-rules, githooks, hooks y audit). Caso real «skill»: join_clips.py unió los 23 clips (con 5050 y la voz de 5052) en 4851 cuadros a 60, los mismos que skill_cut.mp4, con cada pieza a menos de 9 ms de donde la ponía assemble.py; con su lista al lado de reel_v2.mp4, el verificador revisó «23 tramos de 23 piezas (22 uniones)» sin ninguna palabra cortada, y con un corte de prueba en mitad de «mío.» de IMG_5035 dio error con la pieza y el segundo 6,74 del video."
     }
   ],
