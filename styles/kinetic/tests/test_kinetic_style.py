@@ -1185,8 +1185,8 @@ def test_cut_times_come_from_the_cuts_list_and_need_a_cut_right_there():
 
 
 def test_a_video_joined_from_clips_of_several_raws_has_its_inner_cuts_and_every_join_between_clips():
-    """La lista de varias fuentes (cutting/join_clips.py): los cortes son los de adentro de cada clip y las uniones,
-    contadas con lo que dura cada pieza en el video (no con la suma de sus tramos)."""
+    """The multi-source list (cutting/join_clips.py): the cuts are those inside each clip and the joins, counted with
+    how long each piece lasts in the video (not with the sum of its segments)."""
     with tempfile.TemporaryDirectory() as folder:
         video = os.path.join(folder, "skill_cut.mp4")
         with open(os.path.join(folder, "skill_cut.cuts.json"), "w", encoding="utf-8") as manifest_file:

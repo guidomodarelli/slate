@@ -213,11 +213,11 @@ def _label(reference):
 
 
 class CutList:
-    """Los tramos del crudo que forman el video, y los momentos del video donde cae cada corte.
+    """The raw-file segments that make up the video, and the moments of the video where each cut falls.
 
-    Con un video unido de clips de varios crudos (la forma de varias fuentes de la lista, cutting/join_clips.py) los
-    cortes son los de adentro de cada pieza más las uniones entre piezas, y segments son los tramos de todas las
-    piezas, en orden (cada uno en segundos de su propio crudo)."""
+    With a video joined from clips of several raw files (the multi-source form of the list, cutting/join_clips.py) the
+    cuts are those inside each piece plus the joins between pieces, and segments are the segments of every piece, in
+    order (each one in seconds of its own raw file)."""
 
     def __init__(self, segments, source="lista de cortes", pieces=None):
         self.segments = [(float(start), float(end)) for start, end in segments]
@@ -226,12 +226,12 @@ class CutList:
             pieces = [{MANIFEST_SEGMENTS_KEY: self.segments,
                        MANIFEST_PIECE_DURATION_KEY: sum(end - start for start, end in self.segments)}]
         self.duration = sum(float(piece[MANIFEST_PIECE_DURATION_KEY]) for piece in pieces)
-        # el final del último tramo es el final del video, no un corte (reel_contracts.cut_times_in_video)
+        # the end of the last segment is the end of the video, not a cut (reel_contracts.cut_times_in_video)
         self.boundaries = [round(time, BOUNDARY_DECIMALS) for time in cut_times_in_video({MANIFEST_PIECES_KEY: pieces})]
 
     @classmethod
     def from_manifest(cls, manifest, source="lista de cortes"):
-        """La lista de cortes leída de un JSON, en cualquiera de sus formas con tramos (una fuente o varias)."""
+        """The cuts list read from a JSON, in any of its forms with segments (single source or multi-source)."""
         if is_multi_source_manifest(manifest):
             pieces = manifest_pieces(manifest)
             segments = [segment for piece in pieces for segment in piece[MANIFEST_SEGMENTS_KEY]]

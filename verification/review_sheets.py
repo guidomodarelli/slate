@@ -218,7 +218,7 @@ def _segment_seconds(segment):
 
 
 def _pieces_are_readable(manifest):
-    """¿Cada pieza de la forma de varias fuentes trae tramos que son pares de números y su duración?"""
+    """Whether every piece of the multi-source form has segments that are pairs of numbers, and its duration."""
     for piece in manifest[MANIFEST_PIECES_KEY]:
         if not isinstance(piece, dict) or not isinstance(piece.get(MANIFEST_SEGMENTS_KEY), list):
             return False
@@ -232,10 +232,10 @@ def _pieces_are_readable(manifest):
 
 
 def cut_moments(cuts_path, fps):
-    """Un momento por cada corte del crudo: dónde termina cada tramo en el reel (los tramos van uno detrás de otro) y,
-    en la forma de varias fuentes, también cada unión entre piezas (reel_contracts.cut_times_in_video).
-    Con una lista de cortes rota (un tramo que no es un par de números) no hay tiras de cortes: el chequeo «Cortes» ya
-    dice qué tiene mal, y las hojas son opcionales, así que no frenan el informe."""
+    """One moment per cut of the raw file: where each segment ends in the reel (segments go one after another) and,
+    in the multi-source form, also each join between pieces (reel_contracts.cut_times_in_video).
+    With a broken cuts list (a segment that is not a pair of numbers) there are no cut strips: the «Cortes» check
+    already says what is wrong, and the sheets are optional, so they do not stop the report."""
     if not cuts_path or not os.path.exists(cuts_path):
         return []
     try:

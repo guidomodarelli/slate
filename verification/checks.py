@@ -272,7 +272,8 @@ def load_cuts_manifest(path):
 
 
 def _check_source_entry(entry, where):
-    """Que una lista de una fuente, o una pieza de la de varias, tenga su crudo, su transcripción y sus tramos."""
+    """Checks that a single-source list, or a piece of a multi-source one, has its raw file, transcript and
+    segments."""
     if not isinstance(entry, dict):
         raise ValueError(f"{where} tiene que ser un objeto con «{MANIFEST_SOURCE_KEY}», «{MANIFEST_TRANSCRIPTION_KEY}» y "
                          f"«{MANIFEST_SEGMENTS_KEY}»")
@@ -286,10 +287,10 @@ def _check_source_entry(entry, where):
 
 
 def _cuts_of_pieces(manifest, folder):
-    """El chequeo «Cortes» de la forma de varias fuentes: cada tramo de cada pieza se revisa contra su crudo y su
-    transcripción, como con una sola fuente (el principio y el final de cada pieza también: ahí está la unión con la
-    pieza de al lado). Cada problema dice la pieza, su crudo y en qué segundo del video cae.
-    Devuelve (resultado, [(crudo, análisis de su voz), …])."""
+    """The «Cortes» check for the multi-source form: every segment of every piece is checked against its raw file and
+    its transcript, as with a single source (the start and end of each piece too: that is the join with the next
+    piece). Each problem names the piece, its raw file and the second of the video where it falls.
+    Returns (result, [(raw file, analysis of its voice), …])."""
     problems, analyses, offset, segment_count = [], [], 0.0, 0
     # Decoding and analysing a whole raw is expensive: pieces cut from the same raw share one analysis.
     analysis_by_source = {}
@@ -321,7 +322,7 @@ def _cuts_of_pieces(manifest, folder):
 
 
 def _cuts_and_analyses(manifest_path):
-    """(resultado de «Cortes», [(crudo, análisis de su voz), …]; vacía si no se llegó a leer ningún crudo)."""
+    """(result of «Cortes», [(raw file, analysis of its voice), …]; empty if no raw file was read)."""
     if os.path.exists(manifest_path):
         try:
             manifest = load_cuts_manifest(manifest_path)
@@ -334,8 +335,8 @@ def _cuts_and_analyses(manifest_path):
 
 
 def _cuts_with_source(manifest_path):
-    """(resultado de «Cortes», análisis de la voz del crudo o None si no se llegó a leer el crudo). Con una sola
-    fuente; la de varias la revisa _cuts_of_pieces."""
+    """(result of «Cortes», analysis of the raw file's voice or None if the raw file was not read). Single source
+    only; the multi-source form is checked by _cuts_of_pieces."""
     if not os.path.exists(manifest_path):
         return CheckResult("Cortes", ERROR, f"no está la lista de cortes «{os.path.basename(manifest_path)}» al lado del reel: "
                                             f"sin ella no puedo revisar que ningún corte se coma una palabra.\n{CUTS_MANIFEST_HELP}"), None
@@ -379,8 +380,8 @@ def check_room_tone(analysis, source_name=None):
 
 
 def check_cuts_and_room(manifest_path):
-    """El chequeo de cortes y, si se pudo leer el crudo, el del ruido de la habitación. Con clips de varios crudos, el
-    ruido es el del crudo con menos margen entre la voz y la habitación (el que más se va a escuchar)."""
+    """The cuts check and, if the raw file could be read, the room tone one. With clips of several raw files, the
+    room tone is the one of the raw file with the smallest margin between voice and room (the most audible one)."""
     cuts, analyses = _cuts_and_analyses(manifest_path)
     if not analyses:
         return [cuts]

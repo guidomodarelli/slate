@@ -1,22 +1,25 @@
-"""Une clips ya cortados con cutting/cut.py en un solo video: un reel grabado en muchos clips sueltos.
+"""Joins clips already cut with cutting/cut.py into a single video: a reel recorded as many separate clips.
 
-Cada clip es una pieza del video, en el orden dado. Además del video se escriben su transcripción, su texto y su lista
-de cortes, para que el video unido se edite (el motor kinético, reel.py) y se verifique como cualquier corte:
+Each clip is one piece of the video, in the given order. Besides the video, its transcript, its text and its cuts list
+are written, so the joined video is edited (the kinetic engine, reel.py) and verified like any cut:
 
-  · El video: cada pieza pasa a los mismos cuadros por segundo (los del primer clip, o los que se pidan: un clip a
-    59,94 y otros a 60 se unen sin problema) y su sonido se completa o se recorta justo a lo que dura su imagen, así la
-    voz nunca se corre respecto de la cara, por más clips que haya. Los cuadros de cada pieza se cuentan sobre el
-    tiempo acumulado (el error de redondeo no se suma).
-  · Una pieza puede mostrar la imagen de otro video con la voz de su clip (ClipPiece.picture_path: una toma sin voz,
-    por ejemplo escribiendo, con la voz de otra toma). Si esa imagen es HDR de iPhone (HLG o PQ), pasa a SDR bt709 con
-    el mismo tonemap que el corte (cut_settings.TONEMAP_FILTER).
-  · La transcripción (<salida>.words.json): las palabras de cada clip corridas a donde empieza su pieza.
-  · La lista de cortes (<salida>.cuts.json, contrato en verification/reel_contracts.py): la forma de varias fuentes,
-    {"piezas": [{"fuente", "transcripcion_fuente", "segmentos", "duracion"}, …]}, una por clip (la fuente es la de la
-    voz), así el verificador revisa cada corte de cada clip contra su crudo y cada unión entre clips. Si todos salen
-    del mismo crudo, la de una fuente, como un corte común.
+  · The video: every piece is converted to the same frame rate (the first clip's, or the requested one: a 59.94 clip
+    and 60 fps clips join fine) and its sound is padded or trimmed to exactly the length of its picture, so the voice
+    never drifts from the face, however many clips there are. Each piece's frames are counted on the accumulated time
+    (the rounding error does not add up).
+  · A piece can show the picture of another video with the voice of its clip (ClipPiece.picture_path: a take without
+    voice, for example typing, with the voice of another take). If that picture is iPhone HDR (HLG or PQ), it is
+    converted to SDR bt709 with the same tonemap as the cut (cut_settings.TONEMAP_FILTER).
+  · The transcript (<output>.words.json): each clip's words shifted to where its piece starts.
+  · The cuts list (<output>.cuts.json, contract in verification/reel_contracts.py): the multi-source form,
+    {"piezas": [{"fuente", "transcripcion_fuente", "segmentos", "duracion"}, …]}, one per clip (the source is the
+    voice's), so the verifier checks every cut of every clip against its raw footage and every join between clips. If
+    they all come from the same raw footage, the single-source form, like a plain cut. When the frame conversion makes
+    a piece shorter than its clip, the end of its last segments is trimmed by the same amount, so the list describes
+    the cut that was actually made.
 
-Nada queda a medias: todo se arma en temporales al lado y se pone en su lugar al final, con la lista de cortes última.
+Nothing is left half-done: everything is built in temporary files next to the outputs and moved into place at the end,
+with the cuts list last.
 """
 import json
 import os
@@ -29,7 +32,8 @@ from checks import load_cuts_manifest  # noqa: E402
 from cut_manifest import discard, output_paths, publish, same_file, staging_paths  # noqa: E402
 from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, CLIPS_AUDIO_SAMPLE_RATE, CLIPS_TOOL_VERSION,  # noqa: E402
                           DURATION_TOLERANCE_SECONDS, HDR_TRANSFERS, OUTPUT_PIXEL_FORMAT, PICTURE_END_MARGIN_SECONDS,
-                          PIECE_DURATION_DECIMALS, SDR_COLOR_TAGS, TIME_DECIMALS, TONEMAP_FILTER, VIDEO_CODEC,
+                          PIECE_DURATION_DECIMALS, SDR_COLOR_TAGS, SEGMENT_DECIMALS, TIME_DECIMALS, TONEMAP_FILTER,
+                          VIDEO_CODEC,
                           VIDEO_CRF, VIDEO_EXTENSION, VIDEO_PRESET)
 from media_probe import MediaError, stream_durations  # noqa: E402
 from piece_join import absolute_manifest_pieces  # noqa: E402
@@ -42,17 +46,19 @@ from thresholds import FFMPEG, FFPROBE  # noqa: E402
 TOOL_LABEL = f"cutting/join_clips.py {CLIPS_TOOL_VERSION}"
 DESCRIPTION_KEY = "descripcion"
 TOOL_KEY = "herramienta"
-JOINED_CLIPS_KEY = "clips_unidos"     # qué clip (y qué imagen) va en cada pieza, solo para leer
+JOINED_CLIPS_KEY = "clips_unidos"     # which clip (and which picture) goes in each piece, informational only
 ERROR_PREVIEW_CHARACTERS = 600
 SDR_COLOR_OPTIONS = {"colorspace": "-colorspace", "color_primaries": "-color_primaries", "color_trc": "-color_trc",
                      "color_range": "-color_range"}
 MONO_LAYOUT, STEREO_LAYOUT = "mono", "stereo"
-# Cuadros repetidos al final de cada pieza antes de recortarla: si al pasar de 59,94 a 60 falta uno, nada se corre
+# Frames repeated at the end of each piece before trimming it: if one is missing when going from 59.94 to 60, nothing
+# drifts
 PAD_FRAMES = 2
 
 
 class ClipJoinError(ValueError):
-    """Los clips no se pueden unir así: el mensaje dice qué pasa y qué hacer. usage: el pedido está mal (exit 2)."""
+    """The clips cannot be joined this way: the message says what is wrong and what to do. usage: the request itself
+    is wrong (exit 2)."""
 
     def __init__(self, message, usage=False):
         super().__init__(message)
@@ -61,8 +67,8 @@ class ClipJoinError(ValueError):
 
 @dataclass(frozen=True)
 class VideoInfo:
-    """Lo que se midió de un video: tamaño, cuadros por segundo, cuadros (contando paquetes, que es exacto), si es HDR
-    y los canales de su primera pista de audio (0 si no tiene)."""
+    """What was measured from a video: size, frame rate, frames (counting packets, which is exact), whether it is HDR
+    and the channels of its first audio track (0 if it has none)."""
     path: str
     width: int
     height: int
@@ -82,8 +88,9 @@ class VideoInfo:
 
 @dataclass(frozen=True)
 class ClipPiece:
-    """Una pieza del video: el clip cortado (su voz, su transcripción y su lista de cortes) y, si se pidió, otro video
-    del que sale la imagen desde picture_start segundos (None: desde el final, PICTURE_END_MARGIN_SECONDS antes)."""
+    """One piece of the video: the cut clip (its voice, its transcript and its cuts list) and, if requested, another
+    video the picture comes from, starting at picture_start seconds (None: from the end, PICTURE_END_MARGIN_SECONDS
+    before it)."""
     clip_path: str
     picture_path: str = None
     picture_start: float = 0.0
@@ -91,7 +98,7 @@ class ClipPiece:
 
 @dataclass
 class ClipJoinResult:
-    """Lo que se escribió (rutas), cómo quedó cada pieza y lo que hay que contarle a la persona (avisos)."""
+    """What was written (paths), how each piece turned out and what the person has to be told (warnings)."""
     outputs: dict
     duration: float
     fps: Fraction
@@ -110,7 +117,7 @@ def _run(command, step):
 
 
 def parse_frame_rate(text):
-    """«60», «59.94» o «60000/1001» → Fraction. ValueError si no es un número positivo."""
+    """«60», «59.94» or «60000/1001» → Fraction. ValueError if it is not a positive number."""
     rate = Fraction(str(text).replace(",", ".")).limit_denominator(1001)
     if rate <= 0:
         raise ValueError(f"los cuadros por segundo tienen que ser más que 0 (vino «{text}»)")
@@ -118,7 +125,7 @@ def parse_frame_rate(text):
 
 
 def probe_video(path):
-    """VideoInfo de path (ffprobe). ClipJoinError si no existe o no tiene video."""
+    """VideoInfo of path (ffprobe). ClipJoinError if it does not exist or has no video."""
     if not os.path.isfile(path):
         raise ClipJoinError(f"no encuentro «{path}»", usage=True)
     output = _run([FFPROBE, "-v", "error", "-count_packets", "-show_entries",
@@ -135,7 +142,7 @@ def probe_video(path):
 
 
 def frame_boundaries(durations, fps):
-    """Dónde empieza y termina cada pieza, en cuadros del video, contados sobre el tiempo acumulado: [0, b1, b2, …]."""
+    """Where each piece starts and ends, in video frames, counted on the accumulated time: [0, b1, b2, …]."""
     boundaries, elapsed = [0], 0.0
     for duration in durations:
         elapsed += duration
@@ -144,7 +151,7 @@ def frame_boundaries(durations, fps):
 
 
 def output_target(output):
-    """(carpeta, nombre sin extensión) de --salida: «3 Editados/skill/skill_cut.mp4» o sin «.mp4»."""
+    """(folder, name without extension) of --salida: «3 Editados/skill/skill_cut.mp4» or without «.mp4»."""
     base, extension = os.path.splitext(os.path.abspath(output))
     if extension and extension.lower() != VIDEO_EXTENSION:
         raise ClipJoinError(f"--salida tiene que ser un {VIDEO_EXTENSION} (vino «{os.path.basename(output)}»)", usage=True)
@@ -177,8 +184,8 @@ def _load_manifest(clip_path):
 
 
 def shifted_words(words, offset, duration):
-    """Las palabras de una pieza corridas offset segundos, sin pasarse de lo que dura (una palabra que empieza
-    después del final de la pieza no entra; una que termina después, se recorta)."""
+    """The words of a piece shifted by offset seconds, without going past its duration (a word that starts after the
+    end of the piece is left out; one that ends after it is trimmed)."""
     moved = []
     for word in words:
         if word[WORD_START_KEY] >= duration:
@@ -193,7 +200,7 @@ def shifted_words(words, offset, duration):
 
 
 def _picture_start(piece, picture, duration):
-    """Desde qué segundo del video de la imagen se toma la pieza. ClipJoinError si no alcanza para cubrir la voz."""
+    """The second of the picture video the piece is taken from. ClipJoinError if it is too short to cover the voice."""
     name = os.path.basename(piece.picture_path)
     start = picture.duration - duration - PICTURE_END_MARGIN_SECONDS if piece.picture_start is None else piece.picture_start
     if start < 0 or start + duration > picture.duration + 1e-6:
@@ -204,7 +211,7 @@ def _picture_start(piece, picture, duration):
 
 
 def _plan(pieces, fps):
-    """Mide los clips y arma, para cada pieza, lo que hace falta para unirla."""
+    """Measures the clips and prepares, for each piece, what is needed to join it."""
     planned = []
     for number, piece in enumerate(pieces, start=1):
         clip = probe_video(piece.clip_path)
@@ -232,7 +239,7 @@ def _plan(pieces, fps):
 
 
 def _filter_graph(planned, fps, size, layout):
-    """Una cadena de video y una de audio por pieza, cada una justo de sus cuadros, y la unión (concat)."""
+    """One video chain and one audio chain per piece, each exactly as long as its frames, and the join (concat)."""
     chains, labels, input_index = [], [], 0
     sample_boundaries = [int(round(item["offset"] * CLIPS_AUDIO_SAMPLE_RATE)) for item in planned]
     total = planned[-1]["offset"] + planned[-1]["duration"]
@@ -275,16 +282,43 @@ def _write_media(planned, fps, path):
           "-ar", str(CLIPS_AUDIO_SAMPLE_RATE), "-movflags", "+faststart", "-f", "mp4", path], "unir el video y el sonido")
 
 
+def trim_pieces_end(pieces, seconds, clip_name):
+    """The manifest pieces of one clip with their last seconds removed from the end of their segments: the frame
+    conversion made the piece shorter than its clip and its sound was trimmed to match, so the list has to describe the
+    cut that was actually made (the verifier checks that new end). Segments left without length are dropped.
+    ClipJoinError if the trim would leave the last piece without segments."""
+    remaining = round(seconds, SEGMENT_DECIMALS)
+    if remaining <= 0:
+        return pieces
+    last = pieces[-1]
+    segments = [list(segment) for segment in last[MANIFEST_SEGMENTS_KEY]]
+    while segments and remaining > 0:
+        start, end = segments[-1]
+        length = end - start
+        if length > remaining:
+            segments[-1] = [start, round(end - remaining, SEGMENT_DECIMALS)]
+            remaining = 0
+        else:
+            segments.pop()
+            remaining = round(remaining - length, SEGMENT_DECIMALS)
+    if not segments:
+        raise ClipJoinError(f"«{clip_name}» queda sin voz al pasarlo a estos cuadros por segundo: elegí otro --fps")
+    return pieces[:-1] + [{**last, MANIFEST_SEGMENTS_KEY: segments}]
+
+
 def merge_manifests(planned, output_folder, video_name):
-    """(lista de cortes del video unido, avisos). Una pieza por clip, con la fuente de la voz y lo que ocupa en el video;
-    si todos los clips salen del mismo crudo, la forma de una fuente."""
+    """(cuts list of the joined video, warnings). One piece per clip, with the voice's source and what it takes up in
+    the video; if every clip comes from the same raw footage, the single-source form."""
     pieces, unverifiable = [], []
     for item in planned:
         manifest, manifest_path = item["manifest"]
         if MANIFEST_UNVERIFIABLE_KEY in manifest:
             unverifiable.append(f"«{os.path.basename(item['clip'].path)}»: {manifest[MANIFEST_UNVERIFIABLE_KEY]}")
             continue
-        pieces += absolute_manifest_pieces(manifest, os.path.dirname(os.path.abspath(manifest_path)), item["duration"])
+        clip_pieces = absolute_manifest_pieces(manifest, os.path.dirname(os.path.abspath(manifest_path)), item["duration"])
+        # The sound of the piece is trimmed to its frames: whatever the clip loses at the end is lost from its segments
+        pieces += trim_pieces_end(clip_pieces, item["clip"].duration - item["duration"],
+                                  os.path.basename(item["clip"].path))
     described = [{"clip": relative_path(item["clip"].path, output_folder),
                   **({"imagen": relative_path(item["picture"].path, output_folder),
                       "imagen_desde": round(item["picture_start"], 3)} if item["picture"] is not None else {})}
@@ -295,7 +329,7 @@ def merge_manifests(planned, output_folder, video_name):
     sources = {os.path.normcase(piece[MANIFEST_SOURCE_KEY]) for piece in pieces}
     transcriptions = {os.path.normcase(piece[MANIFEST_TRANSCRIPTION_KEY]) for piece in pieces}
     if len(sources) == 1 and len(transcriptions) == 1 and len(pieces) == len(planned):
-        # Todos del mismo crudo: los tramos uno detrás de otro, como un corte común (la forma de siempre)
+        # All from the same raw footage: the segments one after another, like a plain cut (the usual form)
         return ({DESCRIPTION_KEY: f"Tramos del crudo que forman {video_name}, en orden (segundos del crudo): los de "
                                   "cada clip unido, uno detrás de otro.",
                  MANIFEST_SOURCE_KEY: relative_path(pieces[0][MANIFEST_SOURCE_KEY], output_folder),
@@ -319,10 +353,11 @@ def _write_json(path, data):
 
 
 def join_clips(pieces, output, fps=None, force=False, on_step=None):
-    """Une las piezas (ClipPiece, en orden) en output y deja al lado su transcripción, su texto y su lista de cortes.
+    """Joins the pieces (ClipPiece, in order) into output and writes its transcript, its text and its cuts list next
+    to it.
 
-    fps: los cuadros por segundo del video (Fraction; por defecto, los del primer clip). on_step(nombre) se llama al
-    empezar cada paso. Devuelve ClipJoinResult."""
+    fps: the video frame rate (Fraction; by default, the first clip's). on_step(name) is called when each step starts.
+    Returns ClipJoinResult."""
     step = on_step or (lambda name: None)
     if not pieces:
         raise ClipJoinError("hace falta al menos un clip", usage=True)

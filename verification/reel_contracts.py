@@ -10,17 +10,17 @@ Qué es contrato y quién lo usa:
     bombeo). Lo corre verification/loudness_normalization.py, que usan el motor (render.py) y la unión de piezas
     (cutting/piece_join.py). LOUDNORM_FILTER, la pasada única de antes, queda de respaldo y para el A/B de la voz
     (cutting/voice_ab.py). El verificador avisa si el reel se aleja del objetivo (checks.py: «Volumen»).
-  · Lista de cortes (<video>.cuts.json): la escriben cutting/cut.py y cutting/attach_cuts.py (cut_manifest.py); el
-    motor la lee para ubicar los cortes del plan (transcript.CutList) y la copia al lado de cada reel con las rutas
-    reescritas (render.py); el verificador la lee para revisar que ningún corte se coma una palabra (checks.py). Forma:
-    {"fuente": "<crudo, relativo a la lista>", "transcripcion_fuente": "<crudo>.words.json",
-     "segmentos": [[inicio, fin], …]} en segundos del crudo, o {"sin_cortes_verificables": "<por qué>"}. Desde el
-    3/12/2026, un video unido de clips de crudos distintos (cutting/join_clips.py, o piezas de crudos distintos en
-    cutting/piece_join.py) lleva la forma de varias fuentes: {"piezas": [{"fuente", "transcripcion_fuente",
-    "segmentos", "duracion"}, …]}, en orden, donde cada pieza ocupa «duracion» segundos del video, uno detrás de otro,
-    y sus «segmentos» son tramos de su propio crudo (manifest_pieces y cut_times_in_video la leen igual que la de una
-    fuente). Las rutas van con «/». Hasta el 26/11/2026 se llamaba <video>.cortes.json: se sigue leyendo y, si están
-    las dos, vale la nueva (find_cuts_manifest).
+  · Cuts list (<video>.cuts.json): written by cutting/cut.py and cutting/attach_cuts.py (cut_manifest.py); the engine
+    reads it to place the plan's cuts (transcript.CutList) and copies it next to each reel with rewritten paths
+    (render.py); the verifier reads it to check that no cut eats a word (checks.py). Shape:
+    {"fuente": "<raw file, relative to the list>", "transcripcion_fuente": "<raw file>.words.json",
+     "segmentos": [[start, end], …]} in seconds of the raw file, or {"sin_cortes_verificables": "<why>"}. Since
+    3/12/2026, a video joined from clips of different raw files (cutting/join_clips.py, or pieces of different raw
+    files in cutting/piece_join.py) uses the multi-source form: {"piezas": [{"fuente", "transcripcion_fuente",
+    "segmentos", "duracion"}, …]}, in order, where each piece takes up «duracion» seconds of the video, one after
+    another, and its «segmentos» are segments of its own raw file (manifest_pieces and cut_times_in_video read it like
+    the single-source one). Paths use «/». Until 26/11/2026 it was named <video>.cortes.json: it is still read and,
+    if both exist, the new one wins (find_cuts_manifest).
   · Transcripción (<video>.words.json): [{"word", "start", "end"}, …] en segundos, la misma forma que la del kit (la
     leen reel.py y reloop.py), más «conf» en la transcripción precisa. La escriben transcription/ (word_timing.py) y
     cutting/ (cut_words.py, la del corte); la leen el motor (transcript.Transcript), el corte y el verificador
@@ -102,12 +102,12 @@ MANIFEST_SEGMENTS_KEY = "segmentos"
 MANIFEST_UNVERIFIABLE_KEY = "sin_cortes_verificables"
 # Las claves con rutas relativas a la lista: quien copia la lista a otra carpeta las reescribe
 MANIFEST_PATH_KEYS = (MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY)
-# Forma de varias fuentes (3/12/2026): {"piezas": [{"fuente", "transcripcion_fuente", "segmentos", "duracion"}, …]}.
-# Cada pieza es un clip con su crudo, su transcripción y sus tramos (segundos de su crudo), y «duracion» son los
-# segundos que ocupa en el video (puede diferir unos milésimos de la suma de sus tramos: se ajusta a sus cuadros). La
-# unión entre dos piezas también es un corte. Vale solo si la lista no trae «fuente» ni «sin_cortes_verificables»:
-# listas anteriores usaban «piezas» para describir lo que se unió (nombres o {"video", "lista"}), y esas se siguen
-# leyendo como antes.
+# Multi-source form (3/12/2026): {"piezas": [{"fuente", "transcripcion_fuente", "segmentos", "duracion"}, …]}.
+# Each piece is a clip with its raw file, its transcript and its segments (seconds of its raw file), and «duracion» is
+# the seconds it takes up in the video (it can differ by a few milliseconds from the sum of its segments: it is fitted
+# to its frames). The join between two pieces is also a cut. It applies only if the list has neither «fuente» nor
+# «sin_cortes_verificables»: older lists used «piezas» to describe what was joined (names or {"video", "lista"}), and
+# those are still read as before.
 MANIFEST_PIECES_KEY = "piezas"
 MANIFEST_PIECE_DURATION_KEY = "duracion"
 
@@ -200,9 +200,9 @@ def _rebase_paths(entry, from_folder, to_folder):
 
 
 def rebase_cuts_manifest(manifest, from_folder, to_folder):
-    """La misma lista de cortes, con sus rutas (MANIFEST_PATH_KEYS, también las de cada pieza en la forma de varias
-    fuentes) relativas a to_folder en vez de from_folder: la usan el corte al dejarla junto a un reel
-    (cutting/attach_cuts.py) y el motor al copiarla junto al suyo."""
+    """The same cuts list, with its paths (MANIFEST_PATH_KEYS, also those of each piece in the multi-source form)
+    relative to to_folder instead of from_folder: used by the cut when leaving it next to a reel
+    (cutting/attach_cuts.py) and by the engine when copying it next to its own."""
     rebased = _rebase_paths(manifest, from_folder, to_folder)
     if is_multi_source_manifest(manifest):
         rebased[MANIFEST_PIECES_KEY] = [_rebase_paths(piece, from_folder, to_folder) if isinstance(piece, dict) else piece
@@ -211,8 +211,8 @@ def rebase_cuts_manifest(manifest, from_folder, to_folder):
 
 
 def is_multi_source_manifest(manifest):
-    """¿La lista tiene la forma de varias fuentes ({"piezas": [{…}, …]})? No si trae «fuente» o
-    «sin_cortes_verificables» (ahí «piezas», si está, solo describe lo que se unió)."""
+    """Whether the list has the multi-source form ({"piezas": [{…}, …]}). Not if it has «fuente» or
+    «sin_cortes_verificables» (there «piezas», if present, only describes what was joined)."""
     return (isinstance(manifest, dict) and MANIFEST_SOURCE_KEY not in manifest
             and MANIFEST_UNVERIFIABLE_KEY not in manifest and isinstance(manifest.get(MANIFEST_PIECES_KEY), list))
 
@@ -222,9 +222,9 @@ def _segments_length(segments):
 
 
 def manifest_pieces(manifest):
-    """Las piezas de una lista de cortes ya validada, en orden: [{"fuente", "transcripcion_fuente", "segmentos",
-    "duracion"}, …]. Una lista de una fuente es una sola pieza que dura lo que suman sus tramos; una sin cortes
-    verificables no tiene piezas ([])."""
+    """The pieces of an already validated cuts list, in order: [{"fuente", "transcripcion_fuente", "segmentos",
+    "duracion"}, …]. A single-source list is one piece that lasts the sum of its segments; one without verifiable cuts
+    has no pieces ([])."""
     if not isinstance(manifest, dict) or MANIFEST_UNVERIFIABLE_KEY in manifest:
         return []
     if is_multi_source_manifest(manifest):
@@ -236,9 +236,9 @@ def manifest_pieces(manifest):
 
 
 def cut_times_in_video(manifest):
-    """Los segundos del video donde cae cada corte, en orden: los de adentro de cada pieza (donde termina cada tramo
-    menos el último) y las uniones entre piezas. El final del video no es un corte. Con la forma de una fuente da lo
-    mismo que sumar los tramos uno detrás de otro, como siempre."""
+    """The seconds of the video where each cut falls, in order: those inside each piece (where each segment but the
+    last one ends) and the joins between pieces. The end of the video is not a cut. With the single-source form it
+    gives the same as adding up the segments one after another, as always."""
     times, offset = [], 0.0
     for piece in manifest_pieces(manifest):
         elapsed = offset

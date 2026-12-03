@@ -1,12 +1,12 @@
-"""Pruebas de la unión de clips cortados (cutting/join_clips.py y cutting/clip_join.py).
+"""Tests for joining cut clips (cutting/join_clips.py and cutting/clip_join.py).
 
-Correr con el Python del kit (no necesita pytest):  python cutting/tests/test_join_clips.py
+Run with the kit's Python (no pytest needed):  python cutting/tests/test_join_clips.py
 
-Arman crudos y clips sintéticos reales con ffmpeg en una carpeta temporal (un tono en la banda de la voz como
-«palabra», en silencio alrededor), con la lista de cortes y la transcripción que deja cut.py al lado de cada clip, los
-unen con la herramienta de verdad y miran lo que quedó: el video (cuadros, cuadros por segundo, sonido), la imagen de
-la pieza cruzada, la transcripción corrida y la lista de cortes, que se revisa con el chequeo «Cortes» del verificador.
-Nada se escribe en «2 Crudos» ni en «3 Editados».
+They build real synthetic raw footage and clips with ffmpeg in a temporary folder (a tone in the voice band as a
+«word», with silence around it), with the cuts list and the transcript that cut.py leaves next to each clip, join them
+with the real tool and inspect the result: the video (frames, frame rate, sound), the picture of the swapped piece,
+the shifted transcript and the cuts list, which is checked with the verifier's «Cortes» check.
+Nothing is written to «2 Crudos» or «3 Editados».
 """
 import json
 import os
@@ -36,7 +36,7 @@ PROGRAM = os.path.join(CUTTING_FOLDER, "join_clips.py")
 SIZE = (216, 384)
 SAMPLE_RATE = 48000
 VOICE_HZ = 220
-# Cada crudo: una «palabra» (tono) entre 0,5 y 1,0 s; el clip cortado es el tramo [0,3, 1,3] del crudo (1 s)
+# Each raw file: a «word» (tone) between 0.5 and 1.0 s; the cut clip is the [0.3, 1.3] segment of the raw file (1 s)
 RAW_SECONDS = 2.0
 WORD_SPAN = (0.5, 1.0)
 SEGMENT = [0.3, 1.3]
@@ -47,9 +47,9 @@ def _run(command):
     subprocess.run(command, check=True, capture_output=True)
 
 
-def _make_raw(path):
-    """Un «crudo»: imagen gris y la palabra sonando solo en WORD_SPAN (silencio digital alrededor)."""
-    start, end = WORD_SPAN
+def _make_raw(path, word_span=WORD_SPAN):
+    """A «raw file»: a gray picture and the word sounding only in word_span (digital silence around it)."""
+    start, end = word_span
     _run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=gray:s={SIZE[0]}x{SIZE[1]}:d={RAW_SECONDS}:r=30",
           "-f", "lavfi", "-i", f"sine=frequency={VOICE_HZ}:sample_rate={SAMPLE_RATE}:duration={RAW_SECONDS}",
           "-af", f"volume='if(between(t,{start},{end}),0.5,0)':eval=frame", "-map", "0:v", "-map", "1:a",
@@ -57,7 +57,7 @@ def _make_raw(path):
 
 
 def _make_clip(path, rate, source="testsrc2", tone=VOICE_HZ, seconds=CLIP_SECONDS):
-    """Un clip «cortado»: imagen de prueba a rate cuadros por segundo y un tono que dura lo mismo."""
+    """A «cut» clip: a test picture at rate frames per second and a tone of the same length."""
     _run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"{source}=size={SIZE[0]}x{SIZE[1]}:rate={rate}",
           "-f", "lavfi", "-i", f"sine=frequency={tone}:sample_rate={SAMPLE_RATE}", "-t", f"{seconds:.4f}",
           "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path])
@@ -69,7 +69,8 @@ def _write(path, data):
 
 
 def _make_project(folder, rates=("60", "60000/1001"), same_raw=False):
-    """Clips en «3 Editados/X», cada uno de su crudo en «2 Crudos/X» (o todos del mismo), con lo que deja cut.py."""
+    """Clips in «3 Editados/X», each from its raw file in «2 Crudos/X» (or all from the same one), with what cut.py
+    leaves next to them."""
     raws = os.path.join(folder, "2 Crudos", "X")
     project = os.path.join(folder, "3 Editados", "X")
     os.makedirs(raws)
@@ -94,7 +95,7 @@ def _make_project(folder, rates=("60", "60000/1001"), same_raw=False):
 
 
 def _frame_rgb(video, seconds):
-    """El color promedio (R, G, B) del cuadro de ese segundo."""
+    """The average color (R, G, B) of the frame at that second."""
     output = subprocess.run([FFMPEG, "-v", "error", "-ss", f"{seconds:.3f}", "-i", video, "-frames:v", "1",
                              "-vf", "scale=8:8", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                             capture_output=True, check=True).stdout
@@ -102,7 +103,7 @@ def _frame_rgb(video, seconds):
 
 
 def _dominant_hz(video, start, end):
-    """La frecuencia más fuerte del sonido entre esos dos segundos."""
+    """The strongest frequency of the sound between those two seconds."""
     output = subprocess.run([FFMPEG, "-v", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", video,
                              "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "-"], capture_output=True, check=True).stdout
     samples = np.frombuffer(output, np.float32)
@@ -112,7 +113,7 @@ def _dominant_hz(video, start, end):
 
 def test_frame_boundaries_count_on_the_accumulated_time():
     assert frame_boundaries([1.0, 1.0], 60) == [0, 60, 120]
-    clip_5994 = float(130 / Fraction(60000, 1001))   # IMG_5035_cut.mp4: 130 cuadros a 59,94
+    clip_5994 = float(130 / Fraction(60000, 1001))   # IMG_5035_cut.mp4: 130 frames at 59.94
     assert frame_boundaries([clip_5994, 2.0], 60) == [0, 130, 250], frame_boundaries([clip_5994, 2.0], 60)
 
 
@@ -130,7 +131,7 @@ def test_joins_clips_of_different_raws_and_frame_rates_with_a_verifiable_cuts_li
         expected_frames = frame_boundaries(clip_seconds, 60)[-1]
         assert joined.frames == expected_frames, f"el de 59,94 también pasa a 60: {joined.frames} ≠ {expected_frames}"
         assert abs(result.duration - expected_frames / 60) < 1e-9 and result.verifiable
-        # el sonido de cada pieza es el de su clip, en su lugar: no se corrió en la unión
+        # each piece's sound is its clip's, in place: it did not drift in the join
         assert abs(_dominant_hz(output, 0.1, 0.9) - VOICE_HZ) < 5 and abs(_dominant_hz(output, 1.1, 1.9) - 2 * VOICE_HZ) < 5
         with open(result.outputs["words"], encoding="utf-8") as words_file:
             words = json.load(words_file)
@@ -156,7 +157,7 @@ def test_the_verifier_names_the_piece_and_the_second_of_a_cut_that_eats_a_word()
         project, clips = _make_project(folder)
         result = join_clips([ClipPiece(path) for path in clips], os.path.join(project, "x_cut.mp4"))
         manifest = load_cuts_manifest(result.outputs["cuts"])
-        manifest[MANIFEST_PIECES_KEY][1][MANIFEST_SEGMENTS_KEY] = [[0.3, 0.8]]   # el segundo clip corta en la palabra
+        manifest[MANIFEST_PIECES_KEY][1][MANIFEST_SEGMENTS_KEY] = [[0.3, 0.8]]   # the second clip cuts inside the word
         broken = os.path.join(project, "broken.cuts.json")
         _write(broken, manifest)
         cuts = check_cuts(broken)
@@ -171,7 +172,7 @@ def test_a_piece_can_show_the_picture_of_an_hdr_take_with_the_voice_of_a_clip():
     with tempfile.TemporaryDirectory() as folder:
         project, clips = _make_project(folder, rates=("60", "60"))
         take = os.path.join(folder, "2 Crudos", "X", "TAKE.MOV")
-        # Una toma «HDR de iPhone» de 3 s: roja, sin voz útil (un tono de 1 kHz), marcada como HLG
+        # A 3 s «iPhone HDR» take: red, without useful voice (a 1 kHz tone), tagged as HLG
         _run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=red:s={SIZE[0]}x{SIZE[1]}:d=3:r=60",
               "-f", "lavfi", "-i", "sine=frequency=1000:duration=3",
               "-vf", "setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc",
@@ -202,6 +203,35 @@ def test_clips_of_the_same_raw_keep_the_single_source_form():
         manifest = load_cuts_manifest(result.outputs["cuts"])
         assert not is_multi_source_manifest(manifest) and manifest[MANIFEST_SEGMENTS_KEY] == [SEGMENT, SEGMENT], manifest
         assert check_cuts(result.outputs["cuts"]).status == OK
+
+
+def test_a_piece_shortened_by_the_frame_conversion_lists_the_cut_that_was_really_made():
+    with tempfile.TemporaryDirectory() as folder:
+        raws = os.path.join(folder, "2 Crudos", "X")
+        project = os.path.join(folder, "3 Editados", "X")
+        os.makedirs(raws)
+        os.makedirs(project)
+        clip_seconds = 86 / 60   # 86 frames at 60
+        segment_end = round(SEGMENT[0] + clip_seconds, 4)
+        # The word sounds until 1.725 s of the raw file: before the end of the clip's segment (1.7333)
+        _make_raw(os.path.join(raws, "RAW_1.MOV"), word_span=(0.5, 1.725))
+        _write(os.path.join(project, "RAW_1.words.json"), [{"word": "palabra", "start": 0.5, "end": 1.725, "conf": 0.95}])
+        clip = os.path.join(project, "CLIP_1_cut.mp4")
+        _make_clip(clip, "60", seconds=clip_seconds + 0.005)   # a hair longer, so ffmpeg keeps the 86th frame
+        _write(os.path.join(project, "CLIP_1_cut.cuts.json"),
+               {"fuente": "../../2 Crudos/X/RAW_1.MOV", "transcripcion_fuente": "RAW_1.words.json",
+                "segmentos": [[SEGMENT[0], segment_end]]})
+        _write(os.path.join(project, "CLIP_1_cut.words.json"), [{"word": "palabra", "start": 0.2, "end": 1.425}])
+        # At 24 frames per second the 1.4333 s clip becomes a 34-frame piece (1.4167 s): its sound is trimmed one
+        # 60th of a second earlier, inside the word, and the list has to say so
+        result = join_clips([ClipPiece(clip)], os.path.join(project, "x_cut.mp4"), fps=Fraction(24))
+        assert abs(result.duration - 34 / 24) < 1e-9, result.duration
+        manifest = load_cuts_manifest(result.outputs["cuts"])
+        (start, end), = manifest[MANIFEST_SEGMENTS_KEY]
+        assert start == SEGMENT[0] and abs(end - (segment_end - (clip_seconds - 34 / 24))) < 2e-4, manifest
+        assert abs((end - start) - result.duration) < 2e-4, "the segments last exactly what the piece lasts"
+        cuts = check_cuts(result.outputs["cuts"])
+        assert cuts.status == ERROR and "palabra" in cuts.detail, cuts
 
 
 def test_a_clip_without_its_cuts_list_or_transcript_is_refused():
@@ -245,7 +275,7 @@ def test_cli_writes_json_never_overwrites_without_force_and_checks_its_options()
 
 
 class Skipped(Exception):
-    """La prueba no aplica en esta compu (el motivo va en el mensaje)."""
+    """The test does not apply on this computer (the reason goes in the message)."""
 
 
 def run_all():

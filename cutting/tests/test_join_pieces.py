@@ -298,7 +298,7 @@ def test_pieces_from_different_raws_keep_their_cuts_verifiable_one_piece_per_raw
         assert hook[MANIFEST_SEGMENTS_KEY] == RAW_SEGMENTS["hook"] and body[MANIFEST_SEGMENTS_KEY] == RAW_SEGMENTS["body"]
         assert abs(hook[MANIFEST_PIECE_DURATION_KEY] - HOOK_FRAMES / FPS) < 1e-6, "la pieza dura lo que su video"
         assert abs(body[MANIFEST_PIECE_DURATION_KEY] - BODY_FRAMES / FPS) < 1e-6
-        # los cortes del reel: la unión entre las piezas y el de adentro del cuerpo
+        # the reel's cuts: the join between the pieces and the one inside the body
         assert [round(time, 3) for time in cut_times_in_video(manifest)] == [1.2, 2.1], cut_times_in_video(manifest)
         assert result.segments == 3 and not any("crudos" in warning for warning in result.warnings), result.warnings
 

@@ -1,8 +1,8 @@
-"""Une clips ya cortados con cutting/cut.py en un solo video, en el orden que pasás, con su lista de cortes.
+"""Joins clips already cut with cutting/cut.py into a single video, in the given order, with its cuts list.
 
-Es para los reels grabados en muchos clips sueltos (un clip por frase, tomas distintas): cada clip se corta con
-cut.py y este comando los une. El video unido se edita (motor kinético o reel.py) como cualquier corte, y el
-verificador revisa cada corte de cada clip contra su crudo, y cada unión. Los clips no se tocan.
+It is for reels recorded as many separate clips (one clip per sentence, different takes): each clip is cut with cut.py
+and this command joins them. The joined video is edited (kinetic engine or reel.py) like any cut, and the verifier
+checks every cut of every clip against its raw file, and every join. The clips are not touched.
 """
 import json
 import os
@@ -21,6 +21,7 @@ from terminal_report import SYMBOLS as SUMMARY_SYMBOLS  # noqa: E402
 use_utf8_output()
 
 PROGRAM = "join_clips.py"
+DESCRIPTION = "Une clips ya cortados con cutting/cut.py en un solo video, en el orden que pasás, con su lista de cortes."
 TOTAL_STEPS = 3
 EPILOG = f"""ejemplos:
   python cutting/{PROGRAM} "3 Editados/skill/IMG_5028_cut.mp4" "3 Editados/skill/IMG_5022_cut.mp4" \\
@@ -60,7 +61,7 @@ códigos de salida:
 
 
 def build_parser():
-    parser = SpanishParser(prog=PROGRAM, description=(__doc__ or "").split("\n", 1)[0], epilog=EPILOG)
+    parser = SpanishParser(prog=PROGRAM, description=DESCRIPTION, epilog=EPILOG)
     parser.add_argument("clips", metavar="CLIP", nargs="*", help="los clips cortados con cut.py, en orden")
     parser.add_argument("--salida", metavar="VIDEO", help="el video que se arma (por ejemplo skill_cut.mp4)")
     parser.add_argument("--imagen", nargs="+", action="append", default=[], metavar=("POSICION VIDEO", "DESDE"),
@@ -76,7 +77,7 @@ def build_parser():
 
 
 def parse_picture_option(values, clip_count):
-    """(posición desde 0, video, desde) de un --imagen. desde es None para «final». UsageError si está mal escrito."""
+    """(0-based position, video, start) of one --imagen. start is None for «final». UsageError if it is malformed."""
     if len(values) not in (2, 3):
         raise UsageError("--imagen va con POSICION VIDEO y, si querés, DESDE (por ejemplo --imagen 8 IMG_5050.MOV final)")
     position_text, video = values[0], values[1]
@@ -102,7 +103,7 @@ def parse_picture_option(values, clip_count):
 
 
 def build_pieces(options):
-    """Las piezas del video (ClipPiece), con las imágenes de --imagen. UsageError si una pieza tiene dos imágenes."""
+    """The pieces of the video (ClipPiece), with the pictures of --imagen. UsageError if a piece has two pictures."""
     pictures = {}
     for values in options.imagen:
         index, video, start = parse_picture_option(values, len(options.clips))
@@ -123,9 +124,9 @@ def _ask(question):
 
 
 def ask_for_missing(options, reporter):
-    """Con una persona en la terminal: pregunta los clips y la salida que falten (Ctrl+C cancela)."""
+    """With a person at the terminal: asks for the missing clips and output (Ctrl+C cancels)."""
     while not options.clips:
-        while True:   # un clip por línea, hasta dejarla vacía
+        while True:   # one clip per line, until an empty one
             path = _ask(f"Clip {len(options.clips) + 1} (arrastralo acá; Enter para terminar): ")
             if not path:
                 break
@@ -197,7 +198,7 @@ def main(arguments=None):
     message = (f"Video unido: {len(result.pieces)} clips{detail}, {decimal(result.duration, 1)} s a {result.fps} cuadros "
                f"por segundo; {checked}")
     style = "aviso" if result.warnings else "ok"
-    if agent:   # bajo un agente, una línea: el recuadro es decoración que se paga en tokens
+    if agent:   # under an agent, one line: the box is decoration paid for in tokens
         reporter.line(f"{SUMMARY_SYMBOLS[style]} {message}")
     else:
         reporter.box(message, style)

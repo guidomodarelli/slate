@@ -3,10 +3,10 @@
 El cuerpo se renderiza una sola vez y se une a cada gancho (AGENTS.md, «Videos con varios ganchos»). Además del
 video, se juntan lo que acompaña a cada pieza, para que el reel unido se verifique y se suba como cualquier otro:
 
-  · La lista de cortes (<pieza>.cuts.json, contrato en verification/reel_contracts.py): los tramos de todas las piezas
-    en orden, si salen del mismo crudo. Si salen de crudos distintos, la forma de varias fuentes ({"piezas": […]},
-    cada pieza con su crudo, su transcripción, sus tramos y lo que dura en el reel), así el verificador revisa igual
-    cada corte. Si alguna no se puede verificar, el reel lleva {"sin_cortes_verificables": "<por qué>"} y se avisa.
+  · The cuts list (<piece>.cuts.json, contract in verification/reel_contracts.py): the segments of every piece in
+    order, if they come from the same raw file. From different raw files, the multi-source form ({"piezas": […]}, each piece
+    with its raw file, its transcript, its segments and how long it lasts in the reel), so the verifier still checks
+    every cut. If any of them cannot be verified, the reel gets {"sin_cortes_verificables": "<why>"} and a warning.
   · El layout (<pieza>.layout.json, «slate.reel_layout/2»): los elementos de cada pieza, con sus cuadros corridos a
     donde empieza la pieza en el reel y sus ids renumerados para que no se pisen («text-0003-02» de la pieza 2 pasa a
     ser «text-20003-02»: el bloque de texto se sigue leyendo igual). La cara de todas las piezas es un solo elemento.
@@ -51,7 +51,8 @@ FACE_ELEMENT_ID = "face"
 NUMBERED_ID_PATTERN = re.compile(r"^(.*?-)(\d+)(.*)$")
 FRAME_KEYS = ("boxes", "visible", LAYOUT_EYES_KEY)     # listas cuyo primer valor es el número de cuadro
 DESCRIPTION_KEY = "descripcion"
-# Qué piezas se unieron (su video y su lista), solo para leer: no es la clave «piezas» del contrato (MANIFEST_PIECES_KEY)
+# Which pieces were joined (their video and their list), informational only: not the contract's «piezas» key
+# (MANIFEST_PIECES_KEY)
 JOINED_PIECES_KEY = "piezas_unidas"
 TOOL_KEY = "herramienta"
 TOOL_LABEL = f"cutting/join_pieces.py {JOIN_TOOL_VERSION}"
@@ -186,8 +187,9 @@ def _rounded_segments(segments):
 
 
 def absolute_manifest_pieces(manifest, manifest_folder, duration):
-    """Las piezas de la lista de una pieza (una, o varias si ya venía de clips de varios crudos), con sus rutas
-    absolutas. La pieza ocupa duration segundos del reel (los de su video): con varias, la última absorbe la diferencia."""
+    """The pieces of one piece's cuts list (one, or several if it already came from clips of several raw files), with
+    absolute paths. The piece takes up duration seconds of the reel (its video's): with several, the last one absorbs
+    the difference."""
     pieces = []
     for piece in manifest_pieces(manifest):
         pieces.append({MANIFEST_SOURCE_KEY: os.path.normpath(os.path.join(manifest_folder, piece[MANIFEST_SOURCE_KEY])),
@@ -202,10 +204,11 @@ def absolute_manifest_pieces(manifest, manifest_folder, duration):
 
 
 def merge_cuts(piece_paths, reel_path, durations=None):
-    """(lista de cortes del reel, avisos). Los tramos de todas las piezas en orden, con las rutas relativas al reel.
+    """(cuts list of the reel, warnings). The segments of every piece in order, with paths relative to the reel.
 
-    Si todas salen del mismo crudo, la forma de una fuente (como siempre); si no, la de varias fuentes, con lo que
-    dura cada pieza en el reel (durations, en segundos, una por pieza; sin ellas, lo que suman sus tramos)."""
+    If they all come from the same raw file, the single-source form (as always); otherwise the multi-source form, with
+    how long each piece lasts in the reel (durations, in seconds, one per piece; without them, the sum of its
+    segments)."""
     reel_folder = os.path.dirname(os.path.abspath(reel_path))
     durations = durations or [None] * len(piece_paths)
     pieces, unverifiable, described, multi_source = [], [], [], False

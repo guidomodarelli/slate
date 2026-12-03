@@ -631,7 +631,7 @@ def test_the_cuts_list_of_several_sources_is_read_one_piece_per_raw_and_older_li
                            "duracion": 1.0}]}
     assert is_multi_source_manifest(several)
     assert [round(time, 6) for time in cut_times_in_video(several)] == [1.0, 2.05], "el de adentro y la unión"
-    # «piezas» describía lo que se unió en listas anteriores (join_pieces, assemble.py): esas no son de varias fuentes
+    # «piezas» described what was joined in older lists (join_pieces, assemble.py): those are not multi-source
     old_join = dict(single, piezas=[{"video": "pieces/hook_v1.mp4", "lista": "pieces/hook_v1.cuts.json"}])
     old_assemble = {MANIFEST_UNVERIFIABLE_KEY: "unido de 23 clips", "piezas": ["IMG_5028_cut", "IMG_5022_cut"]}
     assert not is_multi_source_manifest(old_join) and not is_multi_source_manifest(old_assemble)
@@ -657,18 +657,18 @@ def test_verify_reel_checks_every_cut_of_every_piece_of_a_reel_joined_from_sever
                 {"fuente": "IMG_2.mp4", "transcripcion_fuente": "IMG_2.words.json", "segmentos": [[0.3, 1.2]],
                  "duracion": 0.9}]})
 
-        write(1.58)   # la primera pieza se come el final de «trabajo»
+        write(1.58)   # the first piece eats the end of «trabajo»
         by_name = {result.name: result for result in verify_reel(reel, director_sheets=False)[0]}
         cuts = by_name["Cortes"]
         assert cuts.status == ERROR and "pieza 1 («IMG_1.mp4»)" in cuts.detail and "segundo 1.08 del video" in cuts.detail, cuts
         exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{reel}" --title v1', folder)
         assert exit_code == EXIT_BLOCK and "trabajo" in message, message
-        write(1.95)   # con aire después de la voz
+        write(1.95)   # with air after the voice
         by_name = {result.name: result for result in verify_reel(reel, director_sheets=False)[0]}
         assert by_name["Cortes"].status == OK and "2 tramos de 2 piezas (1 uniones)" in by_name["Cortes"].detail, by_name["Cortes"]
         assert by_name["Ruido"].status == OK and "más ruidoso" in by_name["Ruido"].detail, by_name["Ruido"]
         _write_json(cuts_list, {"piezas": [{"fuente": "IMG_1.mp4", "transcripcion_fuente": "IMG_1.words.json",
-                                            "segmentos": [[0.5, 1.95]]}]})   # sin «duracion»
+                                            "segmentos": [[0.5, 1.95]]}]})   # without «duracion»
         broken = {result.name: result for result in verify_reel(reel, director_sheets=False)[0]}["Cortes"]
         assert broken.status == ERROR and "duracion" in broken.detail, broken
 
