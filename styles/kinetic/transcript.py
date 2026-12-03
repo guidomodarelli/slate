@@ -22,8 +22,9 @@ import unicodedata
 from dataclasses import dataclass
 
 import kinetic_paths  # noqa: F401  (suma verification/, donde están los contratos de la transcripción y los cortes)
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_SEGMENTS_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY,
-                            companion_path, find_cuts_manifest)
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY,
+                            MANIFEST_SEGMENTS_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, companion_path,
+                            cut_times_in_video, find_cuts_manifest, is_multi_source_manifest, manifest_pieces)
 
 # Lo que se saca al comparar palabras: así «trabajo.», «Trabajo» y «trabajo» son la misma.
 COMPARISON_PUNCTUATION = "¿?¡!.,;:…«»\"'()[]—-"
@@ -212,17 +213,30 @@ def _label(reference):
 
 
 class CutList:
-    """Los tramos del crudo que forman el video, y los momentos del video donde cae cada corte."""
+    """Los tramos del crudo que forman el video, y los momentos del video donde cae cada corte.
 
-    def __init__(self, segments, source="lista de cortes"):
+    Con un video unido de clips de varios crudos (la forma de varias fuentes de la lista, cutting/join_clips.py) los
+    cortes son los de adentro de cada pieza más las uniones entre piezas, y segments son los tramos de todas las
+    piezas, en orden (cada uno en segundos de su propio crudo)."""
+
+    def __init__(self, segments, source="lista de cortes", pieces=None):
         self.segments = [(float(start), float(end)) for start, end in segments]
         self.source = source
-        elapsed, boundaries = 0.0, []
-        for start, end in self.segments:
-            elapsed += end - start
-            boundaries.append(round(elapsed, BOUNDARY_DECIMALS))
-        self.duration = elapsed
-        self.boundaries = boundaries[:-1]   # el final del último tramo es el final del video, no un corte
+        if pieces is None:
+            pieces = [{MANIFEST_SEGMENTS_KEY: self.segments,
+                       MANIFEST_PIECE_DURATION_KEY: sum(end - start for start, end in self.segments)}]
+        self.duration = sum(float(piece[MANIFEST_PIECE_DURATION_KEY]) for piece in pieces)
+        # el final del último tramo es el final del video, no un corte (reel_contracts.cut_times_in_video)
+        self.boundaries = [round(time, BOUNDARY_DECIMALS) for time in cut_times_in_video({MANIFEST_PIECES_KEY: pieces})]
+
+    @classmethod
+    def from_manifest(cls, manifest, source="lista de cortes"):
+        """La lista de cortes leída de un JSON, en cualquiera de sus formas con tramos (una fuente o varias)."""
+        if is_multi_source_manifest(manifest):
+            pieces = manifest_pieces(manifest)
+            segments = [segment for piece in pieces for segment in piece[MANIFEST_SEGMENTS_KEY]]
+            return cls(segments, source, pieces)
+        return cls(manifest[MANIFEST_SEGMENTS_KEY], source)
 
     @classmethod
     def load(cls, path):
@@ -231,10 +245,10 @@ class CutList:
                 manifest = json.load(manifest_file)
         except (OSError, json.JSONDecodeError) as error:
             raise TranscriptError(f"transcript.CutList.load: no pude leer la lista de cortes «{path}»: {error}") from error
-        if MANIFEST_SEGMENTS_KEY not in manifest:
+        if MANIFEST_SEGMENTS_KEY not in manifest and not is_multi_source_manifest(manifest):
             raise TranscriptError(f"transcript.CutList.load: «{path}» no tiene «{MANIFEST_SEGMENTS_KEY}» (es una lista "
                                   "sin cortes verificables: el plan no puede tomar los cortes de ahí)")
-        return cls(manifest[MANIFEST_SEGMENTS_KEY], os.path.basename(path))
+        return cls.from_manifest(manifest, os.path.basename(path))
 
     @classmethod
     def load_for(cls, video_path):

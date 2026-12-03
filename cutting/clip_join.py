@@ -1,0 +1,371 @@
+"""Une clips ya cortados con cutting/cut.py en un solo video: un reel grabado en muchos clips sueltos.
+
+Cada clip es una pieza del video, en el orden dado. Además del video se escriben su transcripción, su texto y su lista
+de cortes, para que el video unido se edite (el motor kinético, reel.py) y se verifique como cualquier corte:
+
+  · El video: cada pieza pasa a los mismos cuadros por segundo (los del primer clip, o los que se pidan: un clip a
+    59,94 y otros a 60 se unen sin problema) y su sonido se completa o se recorta justo a lo que dura su imagen, así la
+    voz nunca se corre respecto de la cara, por más clips que haya. Los cuadros de cada pieza se cuentan sobre el
+    tiempo acumulado (el error de redondeo no se suma).
+  · Una pieza puede mostrar la imagen de otro video con la voz de su clip (ClipPiece.picture_path: una toma sin voz,
+    por ejemplo escribiendo, con la voz de otra toma). Si esa imagen es HDR de iPhone (HLG o PQ), pasa a SDR bt709 con
+    el mismo tonemap que el corte (cut_settings.TONEMAP_FILTER).
+  · La transcripción (<salida>.words.json): las palabras de cada clip corridas a donde empieza su pieza.
+  · La lista de cortes (<salida>.cuts.json, contrato en verification/reel_contracts.py): la forma de varias fuentes,
+    {"piezas": [{"fuente", "transcripcion_fuente", "segmentos", "duracion"}, …]}, una por clip (la fuente es la de la
+    voz), así el verificador revisa cada corte de cada clip contra su crudo y cada unión entre clips. Si todos salen
+    del mismo crudo, la de una fuente, como un corte común.
+
+Nada queda a medias: todo se arma en temporales al lado y se pone en su lugar al final, con la lista de cortes última.
+"""
+import json
+import os
+import subprocess
+from dataclasses import dataclass, field
+from fractions import Fraction
+
+import cutting_paths  # noqa: F401
+from checks import load_cuts_manifest  # noqa: E402
+from cut_manifest import discard, output_paths, publish, same_file, staging_paths  # noqa: E402
+from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, CLIPS_AUDIO_SAMPLE_RATE, CLIPS_TOOL_VERSION,  # noqa: E402
+                          DURATION_TOLERANCE_SECONDS, HDR_TRANSFERS, OUTPUT_PIXEL_FORMAT, PICTURE_END_MARGIN_SECONDS,
+                          PIECE_DURATION_DECIMALS, SDR_COLOR_TAGS, TIME_DECIMALS, TONEMAP_FILTER, VIDEO_CODEC,
+                          VIDEO_CRF, VIDEO_EXTENSION, VIDEO_PRESET)
+from media_probe import MediaError, stream_durations  # noqa: E402
+from piece_join import absolute_manifest_pieces  # noqa: E402
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY,  # noqa: E402
+                            MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
+                            MANIFEST_UNVERIFIABLE_KEY, WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY,
+                            WORD_TEXT_KEY, WORDS_SUFFIX, companion_path, find_cuts_manifest, relative_path)
+from thresholds import FFMPEG, FFPROBE  # noqa: E402
+
+TOOL_LABEL = f"cutting/join_clips.py {CLIPS_TOOL_VERSION}"
+DESCRIPTION_KEY = "descripcion"
+TOOL_KEY = "herramienta"
+JOINED_CLIPS_KEY = "clips_unidos"     # qué clip (y qué imagen) va en cada pieza, solo para leer
+ERROR_PREVIEW_CHARACTERS = 600
+SDR_COLOR_OPTIONS = {"colorspace": "-colorspace", "color_primaries": "-color_primaries", "color_trc": "-color_trc",
+                     "color_range": "-color_range"}
+MONO_LAYOUT, STEREO_LAYOUT = "mono", "stereo"
+# Cuadros repetidos al final de cada pieza antes de recortarla: si al pasar de 59,94 a 60 falta uno, nada se corre
+PAD_FRAMES = 2
+
+
+class ClipJoinError(ValueError):
+    """Los clips no se pueden unir así: el mensaje dice qué pasa y qué hacer. usage: el pedido está mal (exit 2)."""
+
+    def __init__(self, message, usage=False):
+        super().__init__(message)
+        self.usage = usage
+
+
+@dataclass(frozen=True)
+class VideoInfo:
+    """Lo que se midió de un video: tamaño, cuadros por segundo, cuadros (contando paquetes, que es exacto), si es HDR
+    y los canales de su primera pista de audio (0 si no tiene)."""
+    path: str
+    width: int
+    height: int
+    fps: Fraction
+    frames: int
+    color_transfer: str
+    audio_channels: int
+
+    @property
+    def duration(self):
+        return float(self.frames / self.fps)
+
+    @property
+    def is_hdr(self):
+        return self.color_transfer in HDR_TRANSFERS
+
+
+@dataclass(frozen=True)
+class ClipPiece:
+    """Una pieza del video: el clip cortado (su voz, su transcripción y su lista de cortes) y, si se pidió, otro video
+    del que sale la imagen desde picture_start segundos (None: desde el final, PICTURE_END_MARGIN_SECONDS antes)."""
+    clip_path: str
+    picture_path: str = None
+    picture_start: float = 0.0
+
+
+@dataclass
+class ClipJoinResult:
+    """Lo que se escribió (rutas), cómo quedó cada pieza y lo que hay que contarle a la persona (avisos)."""
+    outputs: dict
+    duration: float
+    fps: Fraction
+    pieces: list
+    words: int
+    verifiable: bool
+    warnings: list = field(default_factory=list)
+
+
+def _run(command, step):
+    result = subprocess.run(command, capture_output=True)
+    if result.returncode != 0:
+        detail = result.stderr.decode("utf-8", errors="replace").strip()[-ERROR_PREVIEW_CHARACTERS:]
+        raise ClipJoinError(f"clip_join: {os.path.basename(command[0])} falló al {step}: {detail}")
+    return result.stdout
+
+
+def parse_frame_rate(text):
+    """«60», «59.94» o «60000/1001» → Fraction. ValueError si no es un número positivo."""
+    rate = Fraction(str(text).replace(",", ".")).limit_denominator(1001)
+    if rate <= 0:
+        raise ValueError(f"los cuadros por segundo tienen que ser más que 0 (vino «{text}»)")
+    return rate
+
+
+def probe_video(path):
+    """VideoInfo de path (ffprobe). ClipJoinError si no existe o no tiene video."""
+    if not os.path.isfile(path):
+        raise ClipJoinError(f"no encuentro «{path}»", usage=True)
+    output = _run([FFPROBE, "-v", "error", "-count_packets", "-show_entries",
+                   "stream=codec_type,codec_name,width,height,r_frame_rate,nb_read_packets,color_transfer,channels",
+                   "-of", "json", path], f"leer «{os.path.basename(path)}»")
+    streams = json.loads(output).get("streams", [])
+    video = next((stream for stream in streams if stream.get("codec_type") == "video" and stream.get("codec_name")), None)
+    if video is None:
+        raise ClipJoinError(f"«{os.path.basename(path)}» no tiene una pista de video que ffmpeg sepa leer")
+    audio = next((stream for stream in streams if stream.get("codec_type") == "audio" and stream.get("codec_name")), None)
+    return VideoInfo(path, int(video["width"]), int(video["height"]), Fraction(video["r_frame_rate"]),
+                     int(video.get("nb_read_packets") or 0), video.get("color_transfer") or "",
+                     int(audio.get("channels") or 1) if audio else 0)
+
+
+def frame_boundaries(durations, fps):
+    """Dónde empieza y termina cada pieza, en cuadros del video, contados sobre el tiempo acumulado: [0, b1, b2, …]."""
+    boundaries, elapsed = [0], 0.0
+    for duration in durations:
+        elapsed += duration
+        boundaries.append(int(round(elapsed * fps)))
+    return boundaries
+
+
+def output_target(output):
+    """(carpeta, nombre sin extensión) de --salida: «3 Editados/skill/skill_cut.mp4» o sin «.mp4»."""
+    base, extension = os.path.splitext(os.path.abspath(output))
+    if extension and extension.lower() != VIDEO_EXTENSION:
+        raise ClipJoinError(f"--salida tiene que ser un {VIDEO_EXTENSION} (vino «{os.path.basename(output)}»)", usage=True)
+    return os.path.dirname(base), os.path.basename(base)
+
+
+def _load_words(path, clip_name):
+    if not os.path.isfile(path):
+        raise ClipJoinError(f"«{clip_name}» no tiene su transcripción al lado («{os.path.basename(path)}»): cortalo con "
+                            "cutting/cut.py, que la deja junto al clip")
+    try:
+        with open(path, encoding="utf-8") as words_file:
+            words = json.load(words_file)
+        return [{**word, WORD_START_KEY: float(word[WORD_START_KEY]), WORD_END_KEY: float(word[WORD_END_KEY])}
+                for word in words]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+        raise ClipJoinError(f"no pude leer la transcripción «{os.path.basename(path)}» de «{clip_name}»: {error}") from error
+
+
+def _load_manifest(clip_path):
+    name = os.path.basename(clip_path)
+    manifest_path = find_cuts_manifest(clip_path)
+    if manifest_path is None:
+        raise ClipJoinError(f"«{name}» no tiene su lista de cortes («{os.path.basename(companion_path(clip_path, CUTS_MANIFEST_SUFFIX))}»"
+                            "): cortalo con cutting/cut.py, que la deja junto al clip")
+    try:
+        return load_cuts_manifest(manifest_path), manifest_path
+    except ValueError as error:
+        raise ClipJoinError(f"la lista de cortes de «{name}» no se puede usar: {error}") from error
+
+
+def shifted_words(words, offset, duration):
+    """Las palabras de una pieza corridas offset segundos, sin pasarse de lo que dura (una palabra que empieza
+    después del final de la pieza no entra; una que termina después, se recorta)."""
+    moved = []
+    for word in words:
+        if word[WORD_START_KEY] >= duration:
+            continue
+        item = {WORD_TEXT_KEY: word[WORD_TEXT_KEY],
+                WORD_START_KEY: round(word[WORD_START_KEY] + offset, TIME_DECIMALS),
+                WORD_END_KEY: round(min(word[WORD_END_KEY], duration) + offset, TIME_DECIMALS)}
+        if WORD_CONFIDENCE_KEY in word:
+            item[WORD_CONFIDENCE_KEY] = word[WORD_CONFIDENCE_KEY]
+        moved.append(item)
+    return moved
+
+
+def _picture_start(piece, picture, duration):
+    """Desde qué segundo del video de la imagen se toma la pieza. ClipJoinError si no alcanza para cubrir la voz."""
+    name = os.path.basename(piece.picture_path)
+    start = picture.duration - duration - PICTURE_END_MARGIN_SECONDS if piece.picture_start is None else piece.picture_start
+    if start < 0 or start + duration > picture.duration + 1e-6:
+        raise ClipJoinError(f"«{name}» dura {picture.duration:.2f} s y no alcanza para cubrir los {duration:.2f} s de la "
+                            f"voz de «{os.path.basename(piece.clip_path)}» desde el segundo {max(start, 0):.2f}: elegí "
+                            "otro inicio (o «final»)", usage=True)
+    return start
+
+
+def _plan(pieces, fps):
+    """Mide los clips y arma, para cada pieza, lo que hace falta para unirla."""
+    planned = []
+    for number, piece in enumerate(pieces, start=1):
+        clip = probe_video(piece.clip_path)
+        name = os.path.basename(piece.clip_path)
+        if not clip.audio_channels:
+            raise ClipJoinError(f"«{name}» no tiene sonido: los clips salen de cutting/cut.py con tu voz")
+        if not clip.frames:
+            raise ClipJoinError(f"«{name}» no tiene cuadros de video")
+        picture = probe_video(piece.picture_path) if piece.picture_path else None
+        planned.append({"number": number, "piece": piece, "clip": clip, "picture": picture,
+                        "words": _load_words(companion_path(piece.clip_path, WORDS_SUFFIX), name),
+                        "manifest": _load_manifest(piece.clip_path)})
+    fps = fps or planned[0]["clip"].fps
+    boundaries = frame_boundaries([item["clip"].duration for item in planned], float(fps))
+    for item, first, last in zip(planned, boundaries, boundaries[1:]):
+        item["frames"] = last - first
+        item["offset"] = float(first / fps)
+        item["duration"] = float((last - first) / fps)
+        if item["frames"] <= 0:
+            raise ClipJoinError(f"«{os.path.basename(item['piece'].clip_path)}» dura menos de un cuadro a {fps} cuadros "
+                                "por segundo")
+        if item["picture"] is not None:
+            item["picture_start"] = _picture_start(item["piece"], item["picture"], item["duration"])
+    return planned, fps
+
+
+def _filter_graph(planned, fps, size, layout):
+    """Una cadena de video y una de audio por pieza, cada una justo de sus cuadros, y la unión (concat)."""
+    chains, labels, input_index = [], [], 0
+    sample_boundaries = [int(round(item["offset"] * CLIPS_AUDIO_SAMPLE_RATE)) for item in planned]
+    total = planned[-1]["offset"] + planned[-1]["duration"]
+    sample_boundaries.append(int(round(total * CLIPS_AUDIO_SAMPLE_RATE)))
+    for position, item in enumerate(planned):
+        source = item["picture"] or item["clip"]
+        video_input = input_index
+        audio_input = input_index + (1 if item["picture"] is not None else 0)
+        input_index = audio_input + 1
+        tonemap = TONEMAP_FILTER + "," if source.is_hdr else ""
+        chains.append(f"[{video_input}:v:0]{tonemap}fps={fps},scale={size[0]}:{size[1]},setsar=1,"
+                      f"format={OUTPUT_PIXEL_FORMAT},tpad=stop_mode=clone:stop={PAD_FRAMES},"
+                      f"trim=end_frame={item['frames']},setpts=PTS-STARTPTS[v{position}]")
+        samples = sample_boundaries[position + 1] - sample_boundaries[position]
+        chains.append(f"[{audio_input}:a:0]aresample={CLIPS_AUDIO_SAMPLE_RATE},aformat=sample_fmts=fltp:"
+                      f"channel_layouts={layout},apad,atrim=end_sample={samples},asetpts=PTS-STARTPTS[a{position}]")
+        labels.append(f"[v{position}][a{position}]")
+    chains.append("".join(labels) + f"concat=n={len(planned)}:v=1:a=1[video][audio]")
+    return ";".join(chains)
+
+
+def _inputs(planned):
+    inputs = []
+    for item in planned:
+        if item["picture"] is not None:
+            inputs += ["-ss", f"{item['picture_start']:.6f}", "-i", item["picture"].path]
+        inputs += ["-i", item["clip"].path]
+    return inputs
+
+
+def _write_media(planned, fps, path):
+    size = (planned[0]["clip"].width, planned[0]["clip"].height)
+    layout = STEREO_LAYOUT if any(item["clip"].audio_channels > 1 for item in planned) else MONO_LAYOUT
+    color = []
+    for key, value in SDR_COLOR_TAGS.items():
+        color += [SDR_COLOR_OPTIONS[key], value]
+    _run([FFMPEG, "-v", "error", "-y", *_inputs(planned), "-filter_complex", _filter_graph(planned, fps, size, layout),
+          "-map", "[video]", "-map", "[audio]", "-c:v", VIDEO_CODEC, "-crf", str(VIDEO_CRF), "-preset", VIDEO_PRESET,
+          "-pix_fmt", OUTPUT_PIXEL_FORMAT, *color, "-c:a", AUDIO_CODEC, "-b:a", AUDIO_BITRATE,
+          "-ar", str(CLIPS_AUDIO_SAMPLE_RATE), "-movflags", "+faststart", "-f", "mp4", path], "unir el video y el sonido")
+
+
+def merge_manifests(planned, output_folder, video_name):
+    """(lista de cortes del video unido, avisos). Una pieza por clip, con la fuente de la voz y lo que ocupa en el video;
+    si todos los clips salen del mismo crudo, la forma de una fuente."""
+    pieces, unverifiable = [], []
+    for item in planned:
+        manifest, manifest_path = item["manifest"]
+        if MANIFEST_UNVERIFIABLE_KEY in manifest:
+            unverifiable.append(f"«{os.path.basename(item['clip'].path)}»: {manifest[MANIFEST_UNVERIFIABLE_KEY]}")
+            continue
+        pieces += absolute_manifest_pieces(manifest, os.path.dirname(os.path.abspath(manifest_path)), item["duration"])
+    described = [{"clip": relative_path(item["clip"].path, output_folder),
+                  **({"imagen": relative_path(item["picture"].path, output_folder),
+                      "imagen_desde": round(item["picture_start"], 3)} if item["picture"] is not None else {})}
+                 for item in planned]
+    if unverifiable:
+        reason = "unido de clips que no se pueden revisar (" + "; ".join(unverifiable) + ")"
+        return {MANIFEST_UNVERIFIABLE_KEY: reason, JOINED_CLIPS_KEY: described, TOOL_KEY: TOOL_LABEL}, [reason]
+    sources = {os.path.normcase(piece[MANIFEST_SOURCE_KEY]) for piece in pieces}
+    transcriptions = {os.path.normcase(piece[MANIFEST_TRANSCRIPTION_KEY]) for piece in pieces}
+    if len(sources) == 1 and len(transcriptions) == 1 and len(pieces) == len(planned):
+        # Todos del mismo crudo: los tramos uno detrás de otro, como un corte común (la forma de siempre)
+        return ({DESCRIPTION_KEY: f"Tramos del crudo que forman {video_name}, en orden (segundos del crudo): los de "
+                                  "cada clip unido, uno detrás de otro.",
+                 MANIFEST_SOURCE_KEY: relative_path(pieces[0][MANIFEST_SOURCE_KEY], output_folder),
+                 MANIFEST_TRANSCRIPTION_KEY: relative_path(pieces[0][MANIFEST_TRANSCRIPTION_KEY], output_folder),
+                 MANIFEST_SEGMENTS_KEY: [segment for piece in pieces for segment in piece[MANIFEST_SEGMENTS_KEY]],
+                 JOINED_CLIPS_KEY: described, TOOL_KEY: TOOL_LABEL}, [])
+    return ({DESCRIPTION_KEY: f"Piezas que forman {video_name}, en orden: cada una con los tramos de su crudo (el de la "
+                              "voz) y los segundos que ocupa en el video.",
+             MANIFEST_PIECES_KEY: [{MANIFEST_SOURCE_KEY: relative_path(piece[MANIFEST_SOURCE_KEY], output_folder),
+                                    MANIFEST_TRANSCRIPTION_KEY: relative_path(piece[MANIFEST_TRANSCRIPTION_KEY], output_folder),
+                                    MANIFEST_SEGMENTS_KEY: piece[MANIFEST_SEGMENTS_KEY],
+                                    MANIFEST_PIECE_DURATION_KEY: round(piece[MANIFEST_PIECE_DURATION_KEY], PIECE_DURATION_DECIMALS)}
+                                   for piece in pieces],
+             JOINED_CLIPS_KEY: described, TOOL_KEY: TOOL_LABEL}, [])
+
+
+def _write_json(path, data):
+    with open(path, "w", encoding="utf-8") as output_file:
+        json.dump(data, output_file, ensure_ascii=False, indent=1)
+        output_file.write("\n")
+
+
+def join_clips(pieces, output, fps=None, force=False, on_step=None):
+    """Une las piezas (ClipPiece, en orden) en output y deja al lado su transcripción, su texto y su lista de cortes.
+
+    fps: los cuadros por segundo del video (Fraction; por defecto, los del primer clip). on_step(nombre) se llama al
+    empezar cada paso. Devuelve ClipJoinResult."""
+    step = on_step or (lambda name: None)
+    if not pieces:
+        raise ClipJoinError("hace falta al menos un clip", usage=True)
+    folder, base = output_target(output)
+    outputs = output_paths(folder, base)
+    for piece in pieces:
+        for path in (piece.clip_path, piece.picture_path):
+            if path and same_file(path, outputs["video"]):
+                raise ClipJoinError("la salida no puede ser uno de los clips: elegí otro nombre con --salida", usage=True)
+    if not force and any(os.path.exists(path) for path in outputs.values()):
+        raise ClipJoinError(f"ya hay un «{os.path.basename(outputs['video'])}» (o su lista, transcripción o texto): no se "
+                            "pisa; usá otro nombre o --force si es para reemplazarlo", usage=True)
+    step("Revisando los clips")
+    planned, fps = _plan(pieces, fps)
+    cuts, warnings = merge_manifests(planned, folder, os.path.basename(outputs["video"]))
+    words = [word for item in planned for word in shifted_words(item["words"], item["offset"], item["duration"])]
+    total = planned[-1]["offset"] + planned[-1]["duration"]
+    os.makedirs(folder, exist_ok=True)
+    staged = staging_paths(outputs)
+    try:
+        step(f"Uniendo {len(planned)} clips (video y sonido)")
+        _write_media(planned, fps, staged["video"])
+        try:
+            video_seconds, audio_seconds = stream_durations(staged["video"])
+        except MediaError as error:
+            raise ClipJoinError(f"no pude medir lo que se escribió: {error}") from error
+        if abs(video_seconds - total) > DURATION_TOLERANCE_SECONDS or abs(audio_seconds - total) > DURATION_TOLERANCE_SECONDS:
+            raise ClipJoinError(f"el video unido dura {video_seconds:.3f} s de imagen y {audio_seconds:.3f} s de sonido, y "
+                                f"tenía que durar {total:.3f} s: no se escribió nada")
+        step("Guardando la transcripción y la lista de cortes")
+        _write_json(staged["words"], words)
+        with open(staged["txt"], "w", encoding="utf-8") as text_file:
+            text_file.write(" ".join(str(word[WORD_TEXT_KEY]) for word in words) + "\n")
+        _write_json(staged["cuts"], cuts)
+        publish(staged, outputs)
+    except BaseException:
+        discard(staged)
+        raise
+    described = [{"clip": item["clip"].path, "imagen": item["picture"].path if item["picture"] is not None else None,
+                  "imagen_desde": round(item["picture_start"], 3) if item["picture"] is not None else None,
+                  "inicio": round(item["offset"], PIECE_DURATION_DECIMALS),
+                  "duracion": round(item["duration"], PIECE_DURATION_DECIMALS), "cuadros": item["frames"],
+                  "cuadros_por_segundo_del_clip": str(item["clip"].fps),
+                  "hdr_a_sdr": (item["picture"] or item["clip"]).is_hdr}
+                 for item in planned]
+    return ClipJoinResult(outputs, total, fps, described, len(words), MANIFEST_UNVERIFIABLE_KEY not in cuts, warnings)

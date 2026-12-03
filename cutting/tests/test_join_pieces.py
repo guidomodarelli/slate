@@ -21,8 +21,9 @@ from checks import load_cuts_manifest, probe_video  # noqa: E402
 from cli_common import use_utf8_output  # noqa: E402
 from layout_checks import load_layout  # noqa: E402
 from piece_join import JoinError, join_pieces, probe_piece, renumber_id  # noqa: E402
-from reel_contracts import (MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,  # noqa: E402
-                            MANIFEST_UNVERIFIABLE_KEY, text_block_of)
+from reel_contracts import (MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,  # noqa: E402
+                            MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY,
+                            cut_times_in_video, is_multi_source_manifest, text_block_of)
 from thresholds import FFMPEG  # noqa: E402
 
 use_utf8_output()
@@ -285,13 +286,21 @@ def test_force_keeps_the_previous_reel_whole_if_publishing_fails():
         assert _bundle(reel)[".cuts.json"] != before[".cuts.json"]
 
 
-def test_pieces_from_different_raws_are_marked_unverifiable():
+def test_pieces_from_different_raws_keep_their_cuts_verifiable_one_piece_per_raw():
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder, body_source="other_raw.mp4")
         result = join_pieces([paths["hook"], paths["body"]], os.path.join(folder, "reel.mp4"))
         manifest = load_cuts_manifest(result.cuts)
-        assert MANIFEST_UNVERIFIABLE_KEY in manifest and "crudos distintos" in manifest[MANIFEST_UNVERIFIABLE_KEY]
-        assert result.warnings and "crudos distintos" in result.warnings[0]
+        assert MANIFEST_UNVERIFIABLE_KEY not in manifest and is_multi_source_manifest(manifest), manifest
+        hook, body = manifest[MANIFEST_PIECES_KEY]
+        assert (hook[MANIFEST_SOURCE_KEY], body[MANIFEST_SOURCE_KEY]) == ("raw.mp4", "other_raw.mp4")
+        assert body[MANIFEST_TRANSCRIPTION_KEY] == "other_raw.words.json"
+        assert hook[MANIFEST_SEGMENTS_KEY] == RAW_SEGMENTS["hook"] and body[MANIFEST_SEGMENTS_KEY] == RAW_SEGMENTS["body"]
+        assert abs(hook[MANIFEST_PIECE_DURATION_KEY] - HOOK_FRAMES / FPS) < 1e-6, "la pieza dura lo que su video"
+        assert abs(body[MANIFEST_PIECE_DURATION_KEY] - BODY_FRAMES / FPS) < 1e-6
+        # los cortes del reel: la unión entre las piezas y el de adentro del cuerpo
+        assert [round(time, 3) for time in cut_times_in_video(manifest)] == [1.2, 2.1], cut_times_in_video(manifest)
+        assert result.segments == 3 and not any("crudos" in warning for warning in result.warnings), result.warnings
 
 
 def test_without_layout_the_reel_has_none_and_warns():
