@@ -1809,7 +1809,7 @@
         "AGENTS.md"
       ],
       "date": "2026-12-03",
-      "commit": null,
+      "commit": "78eec28",
       "verified_by": "Por defecto (CutAir al ras) cada tramo arranca TIGHT_LEAD_BEFORE_VOICE_SECONDS 0,05 s antes de que arranque la voz de su primera palabra (medida con la máscara de voz de la transcripción precisa, nunca después del inicio de la palabra ni a menos de 0,04 s de la voz) y termina TIGHT_TAIL_AFTER_WORD_SECONDS 0,10 s después de la última; el último tramo deja los 0,15 s del final del video (MIN_END_TAIL_SECONDS) salvo con --continues (clips que siguen en join_clips.py). OUT_TAIL ya no está atado a MIN_TAIL_AFTER_WORD_SECONDS: el verificador sigue mirando la voz hasta 0,30 s, y si al ubicar un borde todavía la oye (checks.cut_point_problem, el mismo chequeo), el borde se corre de a un cuadro hacia el silencio hasta MAX_EDGE_SHIFT_SECONDS 0,30 s en vez de comerse algo. --loose devuelve el aire de antes (0,10 s antes de la voz y 0,30 s después), --lead y --tail lo dan a medida; queda en «opciones.aire» de la lista de cortes y --plan muestra el aire de cada tramo. Caso real («2 Crudos/skill», cortado al ras con --continues y comparado con --loose): IMG_5035 1,92 s contra 2,17 (0,25 s menos), IMG_5056 1,73 contra 1,95 (0,22), IMG_5074 con dos tramos 4,68 contra 5,05 (0,37; la pausa interna pasa de 0,28 a 0,16 s); IMG_5049 se pide con --tiempos (respiración pegada a «Era») y no cambia. check_cuts da ok en los cuatro, sin avisos. Pruebas nuevas en cutting/tests/test_cutting.py: al ras por defecto, --continues, --loose, borde corrido cuando el verificador todavía oye la voz (al final y al principio), opciones del comando anotadas y validadas; todas las pruebas del repo, verdes."
     }
   ],
