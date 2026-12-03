@@ -291,11 +291,16 @@ def _cuts_of_pieces(manifest, folder):
     pieza de al lado). Cada problema dice la pieza, su crudo y en qué segundo del video cae.
     Devuelve (resultado, [(crudo, análisis de su voz), …])."""
     problems, analyses, offset, segment_count = [], [], 0.0, 0
+    # Decoding and analysing a whole raw is expensive: pieces cut from the same raw share one analysis.
+    analysis_by_source = {}
     for number, piece in enumerate(manifest[MANIFEST_PIECES_KEY], start=1):
         source = os.path.normpath(os.path.join(folder, piece[MANIFEST_SOURCE_KEY]))
         words = load_words(os.path.normpath(os.path.join(folder, piece[MANIFEST_TRANSCRIPTION_KEY])))
-        analysis = analyze(load_mono(source))
-        analyses.append((os.path.basename(source), analysis))
+        source_key = os.path.normcase(source)
+        analysis = analysis_by_source.get(source_key)
+        if analysis is None:
+            analysis = analysis_by_source[source_key] = analyze(load_mono(source))
+            analyses.append((os.path.basename(source), analysis))
         elapsed = offset
         for start, end in piece[MANIFEST_SEGMENTS_KEY]:
             segment_count += 1

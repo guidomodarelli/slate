@@ -673,6 +673,40 @@ def test_verify_reel_checks_every_cut_of_every_piece_of_a_reel_joined_from_sever
         assert broken.status == ERROR and "duracion" in broken.detail, broken
 
 
+def test_a_raw_with_several_pieces_is_decoded_and_analysed_only_once():
+    import checks
+    with tempfile.TemporaryDirectory() as folder:
+        first_raw = _synthetic_video(folder, "IMG_1.mp4", [(1.0, 1.62)], duration=4.0)
+        second_raw = _synthetic_video(folder, "IMG_2.mp4", [(0.5, 0.9)], duration=2.0)
+        for raw, word in ((first_raw, ("trabajo", 1.0, 1.5)), (second_raw, ("hola", 0.5, 0.8))):
+            _write_json(os.path.splitext(raw)[0] + WORDS_SUFFIX, [{"word": word[0], "start": word[1], "end": word[2]}])
+        cuts_list = os.path.join(folder, "reel" + CUTS_MANIFEST_SUFFIX)
+        first_piece = {"fuente": "IMG_1.mp4", "transcripcion_fuente": "IMG_1.words.json", "segmentos": [[0.5, 1.95]],
+                       "duracion": 1.45}
+        second_piece = {"fuente": "IMG_2.mp4", "transcripcion_fuente": "IMG_2.words.json", "segmentos": [[0.3, 1.2]],
+                        "duracion": 0.9}
+        # Five pieces of IMG_1 (one spelled with a different path) and one of IMG_2: two raws, two decodes.
+        same_raw_other_spelling = dict(first_piece, fuente=os.path.join(".", "IMG_1.mp4"))
+        _write_json(cuts_list, {"piezas": [first_piece, first_piece, second_piece, first_piece, same_raw_other_spelling,
+                                           first_piece]})
+        decoded_sources = []
+        real_load_mono = checks.load_mono
+
+        def counting_load_mono(source, *args, **kwargs):
+            decoded_sources.append(os.path.basename(source))
+            return real_load_mono(source, *args, **kwargs)
+
+        checks.load_mono = counting_load_mono
+        try:
+            results = checks.check_cuts_and_room(cuts_list)
+        finally:
+            checks.load_mono = real_load_mono
+        assert sorted(decoded_sources) == ["IMG_1.mp4", "IMG_2.mp4"], decoded_sources
+        cuts, room = results
+        assert cuts.status == OK and "6 tramos de 6 piezas" in cuts.detail, cuts
+        assert room.name == "Ruido" and "más ruidoso" in room.detail, room
+
+
 def test_the_motion_strips_also_stop_at_every_join_between_pieces():
     from review_sheets import cut_moments
     with tempfile.TemporaryDirectory() as folder:
