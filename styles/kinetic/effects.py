@@ -1,5 +1,5 @@
-"""Full-frame effects: brushstroke light leaks (only to re-render older plans), zoom blur (the folder scene's) and
-focus blur."""
+"""Full-frame effects: brushstroke light leaks (only to re-render older plans), zoom blur (on cuts between angles and
+in the folder scene), pixelate (on a cut, from the plan) and focus blur."""
 import math
 from functools import lru_cache
 
@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from constants import (CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, DEFOCUS_MAX_RADIUS_PX, DEFOCUS_SECONDS,
                        LEAK_HIGHLIGHT, LEAK_ORANGE, LEAK_STROKE, LEAK_YELLOW, LIGHT_LEAK_FALL_SECONDS,
-                       LIGHT_LEAK_RISE_SECONDS, ZOOM_BLUR_SAMPLES)
+                       LIGHT_LEAK_RISE_SECONDS, PIXELATE_HALF_SECONDS, PIXELATE_MAX_BLOCK_PX, ZOOM_BLUR_SAMPLES)
 from motion import clamp01, ease_in_cubic, ease_out_cubic
 
 TEXTURE_SIZE = (540, 960)
@@ -104,6 +104,24 @@ class LightLeak:
         stroke_color = np.array(LEAK_STROKE, np.float32) / 255
         result = lit * (1 - alpha) + stroke_color * alpha
         return (np.clip(result, 0, 1) * 255).astype(np.uint8)
+
+
+class Pixelate:
+    """A pixelate transition that grows and comes back, centered on peak_time (a cut): the blocks grow from 4 px to
+    PIXELATE_MAX_BLOCK_PX at the peak and shrink back within PIXELATE_HALF_SECONDS on each side (Guido, 03/12/2026:
+    the transitions come back)."""
+
+    def __init__(self, peak_time):
+        self.peak_time = peak_time
+
+    def apply(self, frame, time):
+        closeness = 1 - abs(time - self.peak_time) / PIXELATE_HALF_SECONDS
+        if closeness <= 0:
+            return frame
+        block = int(4 + (PIXELATE_MAX_BLOCK_PX - 4) * ease_in_cubic(closeness))
+        small_size = (max(1, CANVAS_WIDTH // block), max(1, CANVAS_HEIGHT // block))
+        image = Image.fromarray(frame).resize(small_size, Image.Resampling.BOX).resize(CANVAS_SIZE, Image.Resampling.NEAREST)
+        return np.asarray(image)
 
 
 def defocus(frame, time):

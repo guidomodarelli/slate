@@ -1,15 +1,16 @@
 """Chequeos del sonido y las transiciones de un reel del motor kinético, con lo que el motor guardó en <reel>.sound.json.
 
-Guido (30/11/2026), mirando «La cocina» v2: «Quiero sacar el efecto visual de transición» y, de los efectos de sonido,
-«Hay dos tipos de efectos: uno que es como un boom y otro que es como el de que aparece un ícono. El boom está bueno
-que aparezca de vez en cuando […]. Pero si aparece todo el tiempo, es molesto». El motor mide cada efecto contra la voz
-al mezclarlo (la mezcla real, antes de llevar el reel a −14 LUFS, que sube o baja todo igual) y lo deja en el registro
-(contrato en reel_contracts.py). Acá se controla:
-  · Destellos (error): un reel nuevo no lleva destellos (LightLeak) en los cortes.
-  · Efectos de interfaz (error): pop, tick, click, soft_whoosh y chime no suenan a menos de
-    INTERFACE_MAX_ABOVE_VOICE_DB por debajo de la voz.
-  · Booms (error): los golpes y whoosh no van más cerca que BOOM_MIN_GAP_SECONDS ni son más de uno cada
-    BOOM_SECONDS_PER_ALLOWED segundos de reel. Su volumen no se controla: un «boom» puede ir fuerte.
+The engine measures every effect and the background music against the voice when it mixes them (the real mix, before
+taking the reel to -14 LUFS, which moves everything by the same gain) and leaves it in the record (contract in
+reel_contracts.py). Guido, 03/12/2026: "siento como que le falta algo. Incluso pensaba poner alguna música de fondo",
+and he chose "Muchos, sin tapar la voz": many effects again, none of them louder than the voice. Checked here:
+  · Destellos (error): a new reel has no light leaks (LightLeak) on its cuts (Guido, 30/11/2026; still out).
+  · Efectos de interfaz (error): pop, tick, click, soft_whoosh and chime stay at least -INTERFACE_MAX_ABOVE_VOICE_DB
+    under the voice.
+  · Booms (error): an impact or whoosh is never louder than the voice (EFFECT_MAX_ABOVE_VOICE_DB) and two of them never
+    step on each other (closer than BOOM_MIN_GAP_SECONDS). There is no cap on how many since 03/12/2026.
+  · Música (error): the background music stays MUSIC_MAX_ABOVE_VOICE_DB under the voice while it sounds and
+    MUSIC_MAX_PAUSE_ABOVE_VOICE_DB in the pauses. A reel without music says so (info).
 Un reel sin registro se renderizó antes del 30/11/2026 (o no es del motor kinético): pasa, con una línea que lo dice.
 """
 import json
@@ -17,26 +18,32 @@ import os
 
 from reel_contracts import (SOUND_EFFECT_ABOVE_VOICE_KEY, SOUND_EFFECT_FAMILY_KEY, SOUND_EFFECT_KIND_KEY,
                             SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE,
-                            SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, companion_path)
+                            SOUND_LIGHT_LEAKS_KEY, SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
+                            SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY, SOUND_SCHEMA, SOUND_SUFFIX,
+                            companion_path)
 from results import ERROR, INFO, OK, CheckResult
-from thresholds import BOOM_MIN_GAP_SECONDS, BOOM_SECONDS_PER_ALLOWED, INTERFACE_MAX_ABOVE_VOICE_DB
+from thresholds import (BOOM_MIN_GAP_SECONDS, EFFECT_MAX_ABOVE_VOICE_DB, INTERFACE_MAX_ABOVE_VOICE_DB,
+                        MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB)
 
 SOUND_CHECK_NAME = "Sonido"
 LIGHT_LEAKS_CHECK_NAME = "Destellos"
 INTERFACE_CHECK_NAME = "Efectos de interfaz"
 BOOMS_CHECK_NAME = "Booms"
+MUSIC_CHECK_NAME = "Música"
 MAX_LISTED_PROBLEMS = 5
 PLAN_FIX = "volvé a renderizar en una versión nueva (subí VERSION en el plan) y verificala"
-
-
-def booms_allowed(duration_seconds):
-    """Cuántos «boom» entran en un reel de esa duración (al menos uno)."""
-    return max(1, round(duration_seconds / BOOM_SECONDS_PER_ALLOWED))
+ENGINE_LEVELS = "styles/kinetic/sound.py, SOUND_LEVEL_DB"
 
 
 def _listed(items):
     shown = ", ".join(items[:MAX_LISTED_PROBLEMS])
     return shown + (f" y {len(items) - MAX_LISTED_PROBLEMS} más" if len(items) > MAX_LISTED_PROBLEMS else "")
+
+
+def _described(effects):
+    """«pop en 2.0 s (+8.9 dB)», for each effect, listed."""
+    return _listed([f"{effect[SOUND_EFFECT_KIND_KEY]} en {float(effect[SOUND_EFFECT_TIME_KEY]):.1f} s "
+                    f"({float(effect[SOUND_EFFECT_ABOVE_VOICE_KEY]):+.1f} dB)" for effect in effects])
 
 
 def load_sound_record(reel_path):
@@ -61,9 +68,10 @@ def check_light_leaks(record):
     times = _listed([f"{time:.1f} s" for time in leaks])
     return CheckResult(LIGHT_LEAKS_CHECK_NAME, ERROR,
                        f"ERROR: el reel tiene {len(leaks)} destellos (LightLeak) en {times}. POR QUÉ: Guido los sacó del "
-                       f"estilo kinético el 30/11/2026 («Quiero sacar el efecto visual de transición»). CÓMO: en el "
-                       f"reel_plan.py dejá light_leaks=[] (o sacá el argumento) y los sonidos que iban con cada destello; "
-                       f"{PLAN_FIX}.")
+                       f"estilo kinético el 30/11/2026 («Quiero sacar el efecto visual de transición») y el 03/12/2026, "
+                       f"al volver las transiciones, eligió solo el zoom con desenfoque y el pixelado. CÓMO: en el "
+                       f"reel_plan.py dejá light_leaks=[] (o sacá el argumento); para marcar el corte, usá "
+                       f"pixelates=[Pixelate(segundo)]; {PLAN_FIX}.")
 
 
 def check_interface_effects(record):
@@ -73,44 +81,71 @@ def check_interface_effects(record):
     if not loud:
         return CheckResult(INTERFACE_CHECK_NAME, OK, f"todos a {-INTERFACE_MAX_ABOVE_VOICE_DB:g} dB o más por debajo de "
                                                      f"la voz")
-    described = _listed([f"{effect[SOUND_EFFECT_KIND_KEY]} en {float(effect[SOUND_EFFECT_TIME_KEY]):.1f} s "
-                         f"({float(effect[SOUND_EFFECT_ABOVE_VOICE_KEY]):+.1f} dB)" for effect in loud])
     return CheckResult(INTERFACE_CHECK_NAME, ERROR,
                        f"ERROR: {len(loud)} efectos de interfaz suenan a menos de {-INTERFACE_MAX_ABOVE_VOICE_DB:g} dB "
-                       f"por debajo de la voz: {described}. POR QUÉ: los de aparición van sutiles; Guido, con «La "
-                       f"cocina» v2: «están más altos que el volumen de mi voz». CÓMO: el motor los pone bien con "
-                       f"level=\"subtle\" o \"medium\" (styles/kinetic/sound.py, SOUND_LEVEL_DB); si sale esto, el "
-                       f"motor los está mezclando mal: arreglalo ahí y {PLAN_FIX}.")
+                       f"por debajo de la voz: {_described(loud)}. POR QUÉ: Guido quiere muchos efectos pero «sin tapar "
+                       f"la voz» (03/12/2026); con «La cocina» v2 los pop estaban «más altos que el volumen de mi voz». "
+                       f"CÓMO: el motor los pone bien con level=\"subtle\" (−12 dB) o \"medium\" (−6 dB) "
+                       f"({ENGINE_LEVELS}); si sale esto, el motor los está mezclando mal: arreglalo ahí y {PLAN_FIX}.")
 
 
-def check_booms(record, duration_seconds):
-    times = sorted(float(effect[SOUND_EFFECT_TIME_KEY]) for effect in record.get(SOUND_EFFECTS_KEY, [])
-                   if effect.get(SOUND_EFFECT_FAMILY_KEY) == SOUND_FAMILY_ACCENT)
-    allowed = booms_allowed(duration_seconds)
-    close = [f"{first:.1f} y {second:.1f} s" for first, second in zip(times, times[1:])
-             if second - first < BOOM_MIN_GAP_SECONDS]
+def check_booms(record):
+    booms = sorted((effect for effect in record.get(SOUND_EFFECTS_KEY, [])
+                    if effect.get(SOUND_EFFECT_FAMILY_KEY) == SOUND_FAMILY_ACCENT),
+                   key=lambda effect: float(effect[SOUND_EFFECT_TIME_KEY]))
+    above = [effect for effect in booms if float(effect[SOUND_EFFECT_ABOVE_VOICE_KEY]) > EFFECT_MAX_ABOVE_VOICE_DB]
+    times = [float(effect[SOUND_EFFECT_TIME_KEY]) for effect in booms]
+    stepping = [f"{first:.2f} y {second:.2f} s" for first, second in zip(times, times[1:])
+                if second - first < BOOM_MIN_GAP_SECONDS]
     problems = []
-    if len(times) > allowed:
-        problems.append(f"hay {len(times)} «boom» (golpes y whoosh) y en {duration_seconds:.0f} s entran {allowed}")
-    if close:
-        problems.append(f"van separados por menos de {BOOM_MIN_GAP_SECONDS:g} s en {_listed(close)}")
+    if above:
+        problems.append(f"{len(above)} suenan más fuerte que la voz: {_described(above)}")
+    if stepping:
+        problems.append(f"se pisan (a menos de {BOOM_MIN_GAP_SECONDS:g} s) en {_listed(stepping)}")
     if not problems:
-        return CheckResult(BOOMS_CHECK_NAME, OK, f"{len(times)} de {allowed} posibles, separados al menos "
-                                                 f"{BOOM_MIN_GAP_SECONDS:g} s")
+        return CheckResult(BOOMS_CHECK_NAME, OK, f"{len(booms)}, ninguno más fuerte que la voz ni pisado con otro")
     return CheckResult(BOOMS_CHECK_NAME, ERROR,
-                       f"ERROR: {'; '.join(problems)}. POR QUÉ: Guido (30/11/2026): «si aparece uno fuerte una vez cada "
-                       f"tanto, o en una palabra realmente importante, está bien. Pero si aparece todo el tiempo, es "
-                       f"molesto». CÓMO: en el reel_plan.py dejá el golpe o el whoosh solo en las palabras que de "
-                       f"verdad lo piden (un «boom» cada {BOOM_SECONDS_PER_ALLOWED:g} s como mucho, a "
-                       f"{BOOM_MIN_GAP_SECONDS:g} s o más del anterior); lo demás, sin efecto o con uno de interfaz "
-                       f"sutil; {PLAN_FIX}.")
+                       f"ERROR: de los «boom» (golpes y whoosh), {'; '.join(problems)}. POR QUÉ: Guido (03/12/2026) "
+                       f"eligió «Muchos, sin tapar la voz»: puede haber uno en cada corte y en cada palabra fuerte, pero "
+                       f"ninguno por encima de la voz, y dos pegados se ensucian. CÓMO: en el reel_plan.py, un «boom» "
+                       f"va como mucho \"strong\" (0 dB, tan fuerte como la voz; {ENGINE_LEVELS}) y a "
+                       f"{BOOM_MIN_GAP_SECONDS:g} s o más del anterior (si dos caen juntos, dejá el que pide la "
+                       f"palabra); {PLAN_FIX}.")
+
+
+def check_music(record):
+    tracks = record.get(SOUND_MUSIC_KEY) or []
+    if not tracks:
+        return CheckResult(MUSIC_CHECK_NAME, INFO, "sin música de fondo")
+    problems, described = [], []
+    for track in tracks:
+        name = track[SOUND_MUSIC_FILE_KEY]
+        start = float(track.get(SOUND_MUSIC_START_KEY, 0.0))
+        while_talking = float(track[SOUND_MUSIC_ABOVE_VOICE_KEY])
+        in_pauses = track.get(SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY)
+        pauses_text = f", {float(in_pauses):+.1f} en las pausas" if in_pauses is not None else ""
+        described.append(f"«{name}» desde {start:.1f} s a {while_talking:+.1f} dB de la voz{pauses_text}")
+        if while_talking > MUSIC_MAX_ABOVE_VOICE_DB:
+            problems.append(f"«{name}» (desde {start:.1f} s) suena a {while_talking:+.1f} dB de la voz mientras hablás "
+                            f"(el límite es {MUSIC_MAX_ABOVE_VOICE_DB:g})")
+        if in_pauses is not None and float(in_pauses) > MUSIC_MAX_PAUSE_ABOVE_VOICE_DB:
+            problems.append(f"«{name}» (desde {start:.1f} s) sube a {float(in_pauses):+.1f} dB de la voz en las pausas "
+                            f"(el límite es {MUSIC_MAX_PAUSE_ABOVE_VOICE_DB:g})")
+    if not problems:
+        return CheckResult(MUSIC_CHECK_NAME, OK, f"música de fondo bajita: {_listed(described)}")
+    return CheckResult(MUSIC_CHECK_NAME, ERROR,
+                       f"ERROR: la música de fondo está muy alta: {_listed(problems)}. POR QUÉ: va debajo de la voz, "
+                       f"muy bajita, para que lo que decís se entienda siempre (Guido, 03/12/2026). CÓMO: en el "
+                       f"reel_plan.py bajá music_level_db (por defecto −20; {MUSIC_MAX_ABOVE_VOICE_DB:g} como mucho) o "
+                       f"sacalo para usar el de siempre; {PLAN_FIX}.")
 
 
 def check_sound(reel_path, duration_seconds):
-    """Los chequeos de destellos y efectos de sonido del reel (lista de CheckResult)."""
+    """Los chequeos de destellos, efectos de sonido y música del reel (lista de CheckResult). duration_seconds queda
+    por compatibilidad: desde el 03/12/2026 los «boom» no tienen tope por duración."""
     record, path = load_sound_record(reel_path)
     if record is None:
         return [CheckResult(SOUND_CHECK_NAME, INFO,
                             f"sin {os.path.basename(path)}: el reel se renderizó antes del 30/11/2026 o no es del "
-                            f"motor kinético, así que no se controlaron destellos ni efectos de sonido")]
-    return [check_light_leaks(record), check_interface_effects(record), check_booms(record, duration_seconds)]
+                            f"motor kinético, así que no se controlaron destellos, efectos de sonido ni música")]
+    return [check_light_leaks(record), check_interface_effects(record), check_booms(record), check_music(record)]

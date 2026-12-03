@@ -1265,15 +1265,20 @@ def test_the_closing_question_check_runs_inside_the_verifier():
 
 
 
-def _sound_record(folder, effects, light_leaks=(), name="reel.mp4"):
-    """Escribe al lado de un reel (que no hace falta que exista) el registro de sonido del motor kinético."""
-    from reel_contracts import (SOUND_EFFECTS_KEY, SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX,
+def _sound_record(folder, effects, light_leaks=(), name="reel.mp4", music=None):
+    """Escribe al lado de un reel (que no hace falta que exista) el registro de sonido del motor kinético. music, if
+    given, is a list of (file, start, end, level_db, above_voice_db, pause_above_voice_db)."""
+    from reel_contracts import (SOUND_EFFECTS_KEY, SOUND_LIGHT_LEAKS_KEY, SOUND_MUSIC_KEY, SOUND_SCHEMA, SOUND_SUFFIX,
                                 SOUND_VOICE_REFERENCE_KEY, companion_path)
     reel = os.path.join(folder, name)
-    _write_json(companion_path(reel, SOUND_SUFFIX),
-                {"schema": SOUND_SCHEMA, SOUND_VOICE_REFERENCE_KEY: -39.0, SOUND_LIGHT_LEAKS_KEY: list(light_leaks),
-                 SOUND_EFFECTS_KEY: [{"time": time, "kind": kind, "family": family, "level": level,
-                                      "above_voice_db": above} for time, kind, family, level, above in effects]})
+    record = {"schema": SOUND_SCHEMA, SOUND_VOICE_REFERENCE_KEY: -39.0, SOUND_LIGHT_LEAKS_KEY: list(light_leaks),
+              SOUND_EFFECTS_KEY: [{"time": time, "kind": kind, "family": family, "level": level,
+                                   "above_voice_db": above} for time, kind, family, level, above in effects]}
+    if music is not None:
+        record[SOUND_MUSIC_KEY] = [{"file": file, "start": start, "end": end, "level_db": level,
+                                    "above_voice_db": above, "pause_above_voice_db": pauses}
+                                   for file, start, end, level, above, pauses in music]
+    _write_json(companion_path(reel, SOUND_SUFFIX), record)
     return reel
 
 
@@ -1303,46 +1308,78 @@ def test_light_leaks_are_an_error_in_a_new_reel():
 
 
 def test_interface_effects_have_to_stay_under_the_voice():
-    """Los de interfaz (pop, tick, click…) van sutiles: los pop de la v2 de «La cocina» sonaban 9 dB por encima de la
-    voz. Un «boom» puede ir fuerte (Guido: «no importa si es fuerte»), así que a ese no se le pide nivel."""
+    """Los de interfaz (pop, tick, click…) van por debajo de la voz: los pop de la v2 de «La cocina» sonaban 9 dB por
+    encima. Since 03/12/2026 they go up to -12 (subtle) and -6 dB (medium): both pass; one at -4 dB does not."""
+    from thresholds import INTERFACE_MAX_ABOVE_VOICE_DB
     with tempfile.TemporaryDirectory() as folder:
-        loud = _sound_record(folder, [(2.0, "pop", "interface", "subtle", 8.9), (9.0, "impact", "accent", "strong", 0.0)])
+        loud = _sound_record(folder, [(2.0, "pop", "interface", "subtle", 8.9), (9.0, "impact", "accent", "strong", 0.0),
+                                      (12.0, "tick", "interface", "medium", INTERFACE_MAX_ABOVE_VOICE_DB + 1)])
         result = _sound_checks(loud, 30.0)["Efectos de interfaz"]
         assert result.status == ERROR and "pop" in result.detail and "2.0" in result.detail, result
+        assert "2 efectos" in result.detail and "tick en 12.0" in result.detail, result.detail
         assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
-        quiet = _sound_record(folder, [(2.0, "pop", "interface", "subtle", -18.0),
-                                       (4.0, "tick", "interface", "medium", -12.0)], name="sutil.mp4")
+        quiet = _sound_record(folder, [(2.0, "pop", "interface", "subtle", -12.0),
+                                       (4.0, "tick", "interface", "medium", -6.0)], name="sutil.mp4")
         assert _sound_checks(quiet, 30.0)["Efectos de interfaz"].status == OK
 
 
-def test_booms_are_few_and_spaced():
-    """Guido: «si aparece uno fuerte una vez cada tanto, o en una palabra realmente importante, está bien. Pero si
-    aparece todo el tiempo, es molesto». Los «boom» (golpe, whoosh) no van más cerca que BOOM_MIN_GAP_SECONDS ni más
-    de uno cada BOOM_SECONDS_PER_ALLOWED segundos de reel."""
-    from thresholds import BOOM_MIN_GAP_SECONDS, BOOM_SECONDS_PER_ALLOWED
+def test_booms_are_many_if_they_want_but_never_above_the_voice_nor_stepping_on_each_other():
+    """Guido, 03/12/2026, «Muchos, sin tapar la voz»: a "boom" (impact, whoosh) can go on every cut and every strong
+    word, with no cap on how many, but never louder than the voice (a strong one is 0 dB) and two of them never closer
+    than BOOM_MIN_GAP_SECONDS (they step on each other)."""
+    from thresholds import BOOM_MIN_GAP_SECONDS, EFFECT_MAX_ABOVE_VOICE_DB
     with tempfile.TemporaryDirectory() as folder:
-        close = _sound_record(folder, [(5.0, "impact", "accent", "strong", 0.0),
-                                       (5.0 + BOOM_MIN_GAP_SECONDS - 1, "whoosh", "accent", "medium", -6.0)])
-        result = _sound_checks(close, 60.0)["Booms"]
-        assert result.status == ERROR and "separados" in result.detail, result
-        assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
-        allowed = round(48.0 / BOOM_SECONDS_PER_ALLOWED)
-        many = _sound_record(folder, [(1.0 + index * BOOM_MIN_GAP_SECONDS, "impact", "accent", "medium", -6.0)
-                                      for index in range(allowed + 1)], name="muchos.mp4")
+        many = _sound_record(folder, [(0.5 + index * 1.5, "impact" if index % 2 else "whoosh", "accent", "medium", -6.0)
+                                      for index in range(30)] + [(46.0, "impact", "accent", "strong", 0.0)],
+                             name="muchos.mp4")
         result = _sound_checks(many, 48.0)["Booms"]
-        assert result.status == ERROR and f"{allowed + 1} «boom»" in result.detail, result
-        spaced = _sound_record(folder, [(1.0 + index * BOOM_MIN_GAP_SECONDS, "impact", "accent", "strong", 0.0)
-                                        for index in range(allowed)], name="espaciados.mp4")
-        assert _sound_checks(spaced, 48.0)["Booms"].status == OK
+        assert result.status == OK and result.detail.startswith("31"), result
+        loud = _sound_record(folder, [(5.0, "impact", "accent", "strong", EFFECT_MAX_ABOVE_VOICE_DB + 2.5)],
+                             name="fuerte.mp4")
+        result = _sound_checks(loud, 30.0)["Booms"]
+        assert result.status == ERROR and "más fuerte que la voz" in result.detail and "impact en 5.0" in result.detail
+        assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
+        stepping = _sound_record(folder, [(5.0, "impact", "accent", "strong", 0.0),
+                                          (5.0 + BOOM_MIN_GAP_SECONDS / 2, "whoosh", "accent", "medium", -6.0)],
+                                 name="pisados.mp4")
+        result = _sound_checks(stepping, 30.0)["Booms"]
+        assert result.status == ERROR and "se pisan" in result.detail and "5.00 y 5.25 s" in result.detail, result
+
+
+def test_background_music_has_to_stay_well_under_the_voice():
+    """Guido, 03/12/2026: background music, very low, so the voice is always understood. While you talk it stays
+    MUSIC_MAX_ABOVE_VOICE_DB under the voice and in the pauses MUSIC_MAX_PAUSE_ABOVE_VOICE_DB; a reel without music
+    says so; the music is counted in the result the verifier shows."""
+    from thresholds import MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB
+    with tempfile.TemporaryDirectory() as folder:
+        low = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, -20.0, -15.0)], name="bajita.mp4")
+        result = _sound_checks(low, 30.0)["Música"]
+        assert result.status == OK and "«tema.mp3»" in result.detail and "-20.0 dB" in result.detail, result
+        loud = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, MUSIC_MAX_ABOVE_VOICE_DB + 3, -15.0)],
+                             name="alta.mp4")
+        result = _sound_checks(loud, 30.0)["Música"]
+        assert result.status == ERROR and "mientras hablás" in result.detail, result
+        assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
+        assert "music_level_db" in result.detail
+        pauses = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, -20.0,
+                                                   MUSIC_MAX_PAUSE_ABOVE_VOICE_DB + 2)], name="pausas.mp4")
+        result = _sound_checks(pauses, 30.0)["Música"]
+        assert result.status == ERROR and "en las pausas" in result.detail, result
+        without_pauses = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, -20.0, None)],
+                                       name="sin_pausas.mp4")
+        assert _sound_checks(without_pauses, 30.0)["Música"].status == OK
+        silent = _sound_record(folder, [], name="sin_musica.mp4")
+        result = _sound_checks(silent, 30.0)["Música"]
+        assert result.status == INFO and "sin música" in result.detail, result
 
 
 def test_the_sound_checks_run_inside_the_verifier():
     with tempfile.TemporaryDirectory() as folder:
         reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
         _write_cuts_list(reel, reel, GOOD_REEL_WORDS, [[0.0, 2.0]])
-        _sound_record(folder, [], light_leaks=[0.5])
+        _sound_record(folder, [], light_leaks=[0.5], music=[("tema.mp3", 0.0, 2.0, -20.0, -12.0, None)])
         statuses = {result.name: result.status for result in verify_reel(reel, director_sheets=False)[0]}
-        assert statuses["Destellos"] == ERROR
+        assert statuses["Destellos"] == ERROR and statuses["Música"] == ERROR, statuses
 
 
 def test_the_step_counter_matches_the_steps_the_verifier_runs():
