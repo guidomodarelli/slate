@@ -41,6 +41,10 @@ MIN_WORD_SECONDS = 0.08              # el modelo trabaja en cuadros de 80 ms
 # palabras seguidas: más lejos, la voz ya no es de ellas.
 MAX_EARLY_SHIFT_SECONDS = 0.80
 MAX_EARLY_WORDS = 3
+# Si las palabras corridas no entran en la voz con MIN_WORD_SECONDS cada una, se achican hasta esto antes de dejar los
+# tiempos del modelo: «¿Qué le» de IMG_5086 se dice en 0,14 s de voz y quedaba en la respiración de antes (1,04–1,52 s).
+# Una sílaba corta real («le», «a», «de») dura 0,05–0,08 s.
+MIN_SHARED_WORD_SECONDS = 0.05
 
 # Confianza: por debajo de esto la palabra se lista como dudosa para revisarla en el borrador.
 # Calibrado con EXEN6302: los errores reales dieron 0,41–0,83 («y» de relleno, «usar», «Nueva formas»).

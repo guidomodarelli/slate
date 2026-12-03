@@ -782,6 +782,63 @@ def test_an_hdr_iphone_raw_comes_out_in_sdr_with_only_the_aac_track():
     assert streams[0]["color_transfer"] == "bt709" and streams[0]["r_frame_rate"] == "60/1"
 
 
+# ── Bordes sobre la voz real (reel «skill», 03/12/2026) ─────────────────────────────
+def _synthetic_voice(duration, events, seed=3):
+    """Audio a 16 kHz con habitación muy baja y tramos («voice»: vocal de 150 Hz con armónicos; «mouth»: ruido de boca
+    de banda ancha; «s»: una «s» entre 3,5 y 7 kHz), events = [(inicio, fin, tipo, nivel)]."""
+    from thresholds import ANALYSIS_SAMPLE_RATE
+    generator = np.random.default_rng(seed)
+    samples = generator.normal(0, 0.001, int(duration * ANALYSIS_SAMPLE_RATE))
+    seconds = np.arange(len(samples)) / ANALYSIS_SAMPLE_RATE
+
+    def band(count, low, high):
+        spectrum = np.fft.rfft(generator.normal(0, 1, count))
+        frequencies = np.fft.rfftfreq(count, 1 / ANALYSIS_SAMPLE_RATE)
+        spectrum[(frequencies < low) | (frequencies > high)] = 0
+        noise = np.fft.irfft(spectrum, count)
+        return noise / np.sqrt(np.mean(noise ** 2))
+
+    for start, end, kind, level in events:
+        span = (seconds >= start) & (seconds < end)
+        if kind == "voice":
+            samples[span] += level * sum(np.sin(2 * np.pi * 150 * harmonic * seconds[span]) / harmonic
+                                         for harmonic in (1, 2, 3, 4))
+        elif kind == "mouth":
+            samples[span] += level * band(int(span.sum()), 150, 6000)
+        elif kind == "s":
+            samples[span] += level * band(int(span.sum()), 3500, 7000)
+    return samples.astype(np.float32)
+
+
+def _real_voice_masks(analysis):
+    from cut_points import placement_masks
+    from transcriber import voice_masks_from_analysis
+    return ignore_clicks(placement_masks(voice_masks_from_analysis(analysis)))
+
+
+def test_a_mouth_noise_far_below_the_voice_does_not_move_the_start_earlier():
+    # IMG_5022: un ruido de boca 30 dB debajo de la voz (1,57–1,87 s) contaba como voz y el tramo arrancaba 0,45 s antes
+    # de la voz real. Ahora el borde va al ras de la voz y puede caer en el silencio entre el ruido y la voz.
+    analysis = analyze(_synthetic_voice(3.0, [(0.50, 0.90, "mouth", 0.1 * 10 ** (-30 / 20)), (1.0, 1.5, "voice", 0.1)]))
+    masks = _real_voice_masks(analysis)
+    words = _words([("Con", 0.93, 1.25), ("algo", 1.25, 1.5)])
+    placed = place_segments(words, resolve_all(words, [TextRequest("Con", "algo")]), masks, FPS, 3.0,
+                            CutAir(ending_air=False))
+    assert 0.90 <= placed[0].start <= 0.97, placed
+    check_with_verifier(analysis, words, placed)
+
+
+def test_a_soft_s_at_both_borders_stays_inside_the_tramo():
+    # Una «s» suave al principio y al final está pegada a la vocal: es parte de la palabra y el corte no se la come
+    analysis = analyze(_synthetic_voice(3.0, [(0.92, 1.0, "s", 0.01), (1.0, 1.5, "voice", 0.1), (1.5, 1.64, "s", 0.01)]))
+    masks = _real_voice_masks(analysis)
+    words = _words([("Seis", 0.88, 1.64)])
+    placed = place_segments(words, resolve_all(words, [TextRequest("Seis", "Seis")]), masks, FPS, 3.0,
+                            CutAir(ending_air=False))
+    assert placed[0].start <= 0.90 and placed[0].end >= 1.64, placed
+    check_with_verifier(analysis, words, placed)
+
+
 def run_all():
     tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
     failures = skipped = 0

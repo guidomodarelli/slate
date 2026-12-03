@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from closing_question import check_closing_question
 from contact_sheet import make_contact_sheet
+from join_silences import CutSide, check_join_silences
 from layout_checks import check_layout, layout_path_for, load_layout
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY,
                             MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,
@@ -296,8 +297,8 @@ def _cuts_of_pieces(manifest, folder):
     """The «Cortes» check for the multi-source form: every segment of every piece is checked against its raw file and
     its transcript, as with a single source (the start and end of each piece too: that is the join with the next
     piece). Each problem names the piece, its raw file and the second of the video where it falls.
-    Returns (result, [(raw file, analysis of its voice), …])."""
-    problems, analyses, offset, segment_count = [], [], 0.0, 0
+    Returns (result, [(raw file, analysis of its voice), …], [CutSide, …] in the reel's order)."""
+    problems, analyses, offset, segment_count, sides = [], [], 0.0, 0, []
     # Decoding and analysing a whole raw is expensive: pieces cut from the same raw share one analysis.
     analysis_by_source = {}
     for number, piece in enumerate(manifest[MANIFEST_PIECES_KEY], start=1):
@@ -316,19 +317,22 @@ def _cuts_of_pieces(manifest, folder):
             if in_problem:
                 problems.append(f"{where}, en el segundo {elapsed:.2f} del video: {in_problem}")
             elapsed += end - start
+            sides.append(CutSide(f"la pieza {number} («{os.path.basename(source)}»)", source_key, analysis, start, end,
+                                 elapsed))
             out_problem = _out_point_problem(analysis, words, end)
             if out_problem:
                 problems.append(f"{where}, en el segundo {elapsed:.2f} del video: {out_problem}")
         offset += float(piece[MANIFEST_PIECE_DURATION_KEY])
     pieces = len(manifest[MANIFEST_PIECES_KEY])
     if problems:
-        return CheckResult("Cortes", ERROR, "\n".join(problems)), analyses
+        return CheckResult("Cortes", ERROR, "\n".join(problems)), analyses, sides
     return CheckResult("Cortes", OK, f"{segment_count} tramos de {pieces} piezas ({pieces - 1} uniones): ninguna "
-                                     "palabra cortada al principio ni al final"), analyses
+                                     "palabra cortada al principio ni al final"), analyses, sides
 
 
 def _cuts_and_analyses(manifest_path):
-    """(result of «Cortes», [(raw file, analysis of its voice), …]; empty if no raw file was read)."""
+    """(result of «Cortes», [(raw file, analysis of its voice), …], [CutSide, …]); both lists empty if no raw file
+    was read."""
     if os.path.exists(manifest_path):
         try:
             manifest = load_cuts_manifest(manifest_path)
@@ -336,31 +340,36 @@ def _cuts_and_analyses(manifest_path):
             manifest = None
         if is_multi_source_manifest(manifest):
             return _cuts_of_pieces(manifest, os.path.dirname(os.path.abspath(manifest_path)))
-    result, analysis = _cuts_with_source(manifest_path)
-    return result, [] if analysis is None else [(None, analysis)]
+    result, analysis, sides = _cuts_with_source(manifest_path)
+    return result, [] if analysis is None else [(None, analysis)], sides
 
 
 def _cuts_with_source(manifest_path):
-    """(result of «Cortes», analysis of the raw file's voice or None if the raw file was not read). Single source
-    only; the multi-source form is checked by _cuts_of_pieces."""
+    """(result of «Cortes», analysis of the raw file's voice or None if the raw file was not read, [CutSide, …]).
+    Single source only; the multi-source form is checked by _cuts_of_pieces."""
     if not os.path.exists(manifest_path):
         return CheckResult("Cortes", ERROR, f"no está la lista de cortes «{os.path.basename(manifest_path)}» al lado del reel: "
-                                            f"sin ella no puedo revisar que ningún corte se coma una palabra.\n{CUTS_MANIFEST_HELP}"), None
+                                            f"sin ella no puedo revisar que ningún corte se coma una palabra.\n{CUTS_MANIFEST_HELP}"), None, []
     try:
         manifest = load_cuts_manifest(manifest_path)
     except ValueError as error:
-        return CheckResult("Cortes", ERROR, f"{error}.\n{CUTS_MANIFEST_HELP}"), None
+        return CheckResult("Cortes", ERROR, f"{error}.\n{CUTS_MANIFEST_HELP}"), None, []
     if MANIFEST_UNVERIFIABLE_KEY in manifest:
-        return CheckResult("Cortes", WARNING, f"cortes sin revisar: {manifest[MANIFEST_UNVERIFIABLE_KEY]}"), None
+        return CheckResult("Cortes", WARNING, f"cortes sin revisar: {manifest[MANIFEST_UNVERIFIABLE_KEY]}"), None, []
     folder = os.path.dirname(os.path.abspath(manifest_path))
     source = os.path.normpath(os.path.join(folder, manifest[MANIFEST_SOURCE_KEY]))
     words = load_words(os.path.normpath(os.path.join(folder, manifest[MANIFEST_TRANSCRIPTION_KEY])))
     segments = manifest[MANIFEST_SEGMENTS_KEY]
     analysis = analyze(load_mono(source))
     problems = find_cut_problems(analysis, words, segments)
+    sides, elapsed = [], 0.0
+    for start, end in segments:
+        elapsed += end - start
+        sides.append(CutSide(f"«{os.path.basename(source)}»", os.path.normcase(source), analysis, start, end, elapsed))
     if problems:
-        return CheckResult("Cortes", ERROR, "\n".join(problems)), analysis
-    return CheckResult("Cortes", OK, f"{len(segments)} tramos: ninguna palabra cortada al principio ni al final"), analysis
+        return CheckResult("Cortes", ERROR, "\n".join(problems)), analysis, sides
+    return (CheckResult("Cortes", OK, f"{len(segments)} tramos: ninguna palabra cortada al principio ni al final"),
+            analysis, sides)
 
 
 def check_cuts(manifest_path):
@@ -386,19 +395,21 @@ def check_room_tone(analysis, source_name=None):
 
 
 def check_cuts_and_room(manifest_path):
-    """The cuts check and, if the raw file could be read, the room tone one. With clips of several raw files, the
-    room tone is the one of the raw file with the smallest margin between voice and room (the most audible one)."""
-    cuts, analyses = _cuts_and_analyses(manifest_path)
+    """The cuts check and, if the raw file could be read, the long pauses at the cuts («Pausas», join_silences.py) and
+    the room tone one. With clips of several raw files, the room tone is the one of the raw file with the smallest
+    margin between voice and room (the most audible one)."""
+    cuts, analyses, sides = _cuts_and_analyses(manifest_path)
     if not analyses:
         return [cuts]
+    results = [cuts, check_join_silences(sides)]
     if len(analyses) == 1:
-        return [cuts, check_room_tone(analyses[0][1], analyses[0][0])]
+        return results + [check_room_tone(analyses[0][1], analyses[0][0])]
     measured = [(room_margin_db(analysis), name, analysis) for name, analysis in analyses]
     measured = [entry for entry in measured if entry[0] is not None]
     if not measured:
-        return [cuts, check_room_tone(analyses[0][1], analyses[0][0])]
+        return results + [check_room_tone(analyses[0][1], analyses[0][0])]
     _, name, analysis = min(measured, key=lambda entry: entry[0])
-    return [cuts, check_room_tone(analysis, name)]
+    return results + [check_room_tone(analysis, name)]
 
 
 def find_ending_problems(analysis, duration, words):

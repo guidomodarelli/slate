@@ -149,7 +149,7 @@ def test_joins_clips_of_different_raws_and_frame_rates_with_a_verifiable_cuts_li
         assert cut_times_in_video(manifest) == [1.0], "la unión entre los clips es un corte"
         cuts = check_cuts(result.outputs["cuts"])
         assert cuts.status == OK and "2 piezas" in cuts.detail, cuts
-        room = check_cuts_and_room(result.outputs["cuts"])[1]
+        room = check_cuts_and_room(result.outputs["cuts"])[-1]
         assert "más ruidoso" in room.detail, room
 
 

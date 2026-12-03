@@ -437,6 +437,77 @@ def _real_analysis(raw):
     return _cache[key]
 
 
+def _synthetic_voice(duration, events, seed=3):
+    """Audio a 16 kHz: habitación muy baja y tramos («voice», una vocal de 150 Hz con armónicos; «mouth», un ruido de
+    boca de banda ancha; «s», una «s» entre 3,5 y 7 kHz), events = [(inicio, fin, tipo, nivel)]."""
+    import numpy as np
+    from thresholds import ANALYSIS_SAMPLE_RATE
+    generator = np.random.default_rng(seed)
+    samples = generator.normal(0, 0.001, int(duration * ANALYSIS_SAMPLE_RATE))
+    seconds = np.arange(len(samples)) / ANALYSIS_SAMPLE_RATE
+
+    def band(count, low, high):
+        spectrum = np.fft.rfft(generator.normal(0, 1, count))
+        frequencies = np.fft.rfftfreq(count, 1 / ANALYSIS_SAMPLE_RATE)
+        spectrum[(frequencies < low) | (frequencies > high)] = 0
+        noise = np.fft.irfft(spectrum, count)
+        return noise / np.sqrt(np.mean(noise ** 2))
+
+    for start, end, kind, level in events:
+        span = (seconds >= start) & (seconds < end)
+        if kind == "voice":
+            samples[span] += level * sum(np.sin(2 * np.pi * 150 * harmonic * seconds[span]) / harmonic
+                                         for harmonic in (1, 2, 3, 4))
+        elif kind == "mouth":
+            samples[span] += level * band(int(span.sum()), 150, 6000)
+        elif kind == "s":
+            samples[span] += level * band(int(span.sum()), 3500, 7000)
+    return samples.astype(np.float32)
+
+
+MOUTH_NOISE_LEVEL = 0.1 * 10 ** (-30 / 20)   # 30 dB debajo de la voz, como el ruido de boca de IMG_5022
+
+
+def test_a_word_the_model_put_on_a_mouth_noise_moves_to_its_voice():
+    # IMG_5022 (03/12/2026): «Con» empezaba en 1,60 s, sobre un ruido de boca 30 dB debajo de la voz, y la voz
+    # arrancaba en 1,975: el corte dejaba 0,45 s de silencio adentro
+    from transcriber import VOICE_TIMING, voice_masks_from_analysis
+    from voice_analysis import analyze, speech_windows
+    from settings import SPEECH_BREATH_MIN_SECONDS, SPEECH_SIBILANT_EXCESS_DB, ONSET_LEAD_SECONDS
+    analysis = analyze(_synthetic_voice(3.0, [(0.50, 0.80, "mouth", MOUTH_NOISE_LEVEL), (1.0, 1.5, "voice", 0.1)]))
+    assert any(speech_windows(analysis, SPEECH_SIBILANT_EXCESS_DB, SPEECH_BREATH_MIN_SECONDS)[55:75]), \
+        "sin el ancla en la voz fuerte, el ruido de boca contaba como habla"
+    speech = voice_masks_from_analysis(analysis).speech
+    assert not any(speech[50:80]) and all(speech[100:150]), "el ruido de boca no es habla; la voz sí"
+    refined = refine_with_voice([_word("Con", 0.55, 0.80), _word("algo", 1.05, 1.50)], speech, VOICE_TIMING)
+    # El análisis ve la vocal unos 20 ms antes (su cuadro de 32 ms): «Con» arranca ~0,05 s antes de eso, lejos del ruido
+    assert 1.0 - ONSET_LEAD_SECONDS - 0.03 <= refined[0].start <= 1.0, refined
+    assert refined[0].end <= refined[1].start <= 1.5, refined
+
+
+def test_a_soft_s_glued_to_the_voice_is_still_part_of_the_word():
+    # Una «s» del principio o del final está pegada a la vocal y tiene mucha menos energía en la banda de la voz:
+    # tiene que seguir siendo habla aunque no llegue a la voz fuerte
+    from transcriber import voice_masks_from_analysis
+    from voice_analysis import analyze
+    analysis = analyze(_synthetic_voice(3.0, [(0.93, 1.0, "s", 0.01), (1.0, 1.5, "voice", 0.1),
+                                              (1.5, 1.62, "s", 0.01)]))
+    speech = voice_masks_from_analysis(analysis).speech
+    assert all(speech[94:99]) and all(speech[151:161]), "las dos «s» pegadas a la vocal son de la palabra"
+
+
+def test_two_short_words_said_fast_after_a_pause_fit_in_their_voice():
+    # «¿Qué le» de IMG_5086: 0,14 s de voz para las dos; con 0,08 s mínimos por palabra no entraban y quedaban en la
+    # respiración de antes (1,04–1,52 s)
+    timing = replace(TIMING, max_early_shift=0.8, max_early_words=3, min_shared_word=0.05)
+    voiced = _voiced(3.0, [(1.58, 1.68), (1.75, 2.10)])
+    words = [_word("¿Qué", 1.08, 1.52), _word("le", 1.53, 1.67), _word("explicas", 1.68, 2.10)]
+    refined = refine_with_voice(words, voiced, timing)
+    assert refined[0].start >= 1.50 and refined[0].end <= refined[1].start <= 1.68, refined
+    without = refine_with_voice(words, voiced, replace(timing, min_shared_word=0.0))
+    assert without[0].start < 1.2, "sin achicar el mínimo quedaban los tiempos del modelo"
+
+
 def _words_after_a_pause(words, min_pause_seconds):
     previous_end = 0.0
     for word in words:

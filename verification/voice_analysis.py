@@ -15,7 +15,7 @@ from thresholds import (ANALYSIS_SAMPLE_RATE, BREATH_BAND_HZ, BREATH_MAX_TILT_DB
                       BREATH_PAUSE_AFTER_VOICE_SECONDS, BREATH_PAUSE_BEFORE_VOICE_SECONDS, BREATH_SEARCH_SECONDS,
                       ENERGY_SMOOTHING_WINDOWS, ENERGY_WINDOW_SECONDS, FFMPEG, MIN_SUSTAINED_VOICE_SECONDS,
                       NOISE_FLOOR_PERCENTILE, SIBILANT_BAND_HZ, SIBILANT_EXCESS_DB, SPECTRUM_FRAME_SAMPLES,
-                      VOICE_BAND_HZ, VOICE_EXCESS_DB)
+                      STRONG_VOICE_PERCENTILE, STRONG_VOICE_RANGE_DB, VOICE_BAND_HZ, VOICE_EXCESS_DB)
 
 SILENT_DB = -120.0
 POWER_EPSILON = 1e-12
@@ -138,6 +138,42 @@ def speech_windows(analysis, sibilant_excess_db, min_breath_seconds):
 
 def _window_index(seconds):
     return int(round(seconds / ENERGY_WINDOW_SECONDS))
+
+
+def strong_voice_windows(analysis):
+    """¿Suena la voz fuerte en cada ventana? La banda de la voz a menos de STRONG_VOICE_RANGE_DB del percentil
+    STRONG_VOICE_PERCENTILE de las ventanas con voz del crudo, sostenida al menos MIN_SUSTAINED_VOICE_SECONDS. Un ruido
+    de boca, un chasquido o una respiración no llegan (thresholds.py, «Voz de verdad»)."""
+    vowel = analysis.voice_band - analysis.room_voice_db >= VOICE_EXCESS_DB
+    if not vowel.any():
+        return np.zeros(len(analysis.voice_band), bool)
+    level = float(np.percentile(analysis.voice_band[vowel], STRONG_VOICE_PERCENTILE))
+    strong = vowel & (analysis.voice_band >= level - STRONG_VOICE_RANGE_DB)
+    return _sustained(strong, max(1, _window_index(MIN_SUSTAINED_VOICE_SECONDS)))
+
+
+def anchored_speech(analysis, speech):
+    """speech (una máscara de habla por ventana) sin lo que no es una palabra: queda cada sonido que tiene voz fuerte
+    (strong_voice_windows) y los que están pegados a uno de esos, antes con menos de BREATH_PAUSE_BEFORE_VOICE_SECONDS
+    de silencio (una consonante suave del principio) o después con hasta BREATH_PAUSE_AFTER_VOICE_SECONDS (la «s» del
+    final), encadenados. Un ruido de boca, un chasquido, una respiración o un ruido de afuera, separados de la voz y
+    sin voz fuerte, se van: así el principio y el fin de cada palabra son los de su voz."""
+    speech = np.asarray(speech, bool)
+    strong = strong_voice_windows(analysis)
+    runs = _runs(speech)
+    kept = [bool(strong[first:after_last].any()) for first, after_last in runs]
+    max_gap_before = _window_index(BREATH_PAUSE_BEFORE_VOICE_SECONDS)
+    max_gap_after = _window_index(BREATH_PAUSE_AFTER_VOICE_SECONDS)
+    for index in range(len(runs) - 2, -1, -1):        # pegados antes de la voz, de atrás para adelante
+        if not kept[index] and kept[index + 1] and runs[index + 1][0] - runs[index][1] < max_gap_before:
+            kept[index] = True
+    for index in range(1, len(runs)):                 # pegados después de la voz
+        if not kept[index] and kept[index - 1] and runs[index][0] - runs[index - 1][1] <= max_gap_after:
+            kept[index] = True
+    anchored = np.zeros(len(speech), bool)
+    for (first, after_last), keep in zip(runs, kept):
+        anchored[first:after_last] = keep
+    return anchored
 
 
 def _sustained(mask, minimum_windows):

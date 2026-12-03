@@ -89,6 +89,27 @@ BREATH_SEARCH_SECONDS = 0.50
 BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.12
 BREATH_PAUSE_BEFORE_VOICE_SECONDS = 0.05
 
+# Voz de verdad (reel «skill», 03/12/2026): un ruido de boca, un chasquido o una respiración suben sobre la habitación
+# tanto como una consonante suave, pero quedan muy por debajo de la voz. En IMG_5022 el ruido de boca de 1,57–1,87 s
+# (que la transcripción tomó como «Con» y dejó 0,45 s de silencio adentro del corte) llega como mucho a 23 dB debajo
+# del nivel fuerte de la voz y la voz real arranca a 18 dB debajo, y sube enseguida; en IMG_5053, IMG_5070 e IMG_5086
+# los ruidos de antes de hablar quedan de 21 a 36 dB debajo. «Voz fuerte» es la banda de la voz a menos de
+# STRONG_VOICE_RANGE_DB del percentil STRONG_VOICE_PERCENTILE de las ventanas con voz del mismo crudo, sostenida al
+# menos MIN_SUSTAINED_VOICE_SECONDS. Un sonido cuenta como habla solo si tiene voz fuerte o está pegado a ella: una
+# consonante suave del principio (una «s», una «f», una «p») llega a la voz con menos de BREATH_PAUSE_BEFORE_VOICE_SECONDS
+# de silencio y la «s» del final, con hasta BREATH_PAUSE_AFTER_VOICE_SECONDS (los mismos márgenes que separan una «s»
+# de una respiración, Q1).
+STRONG_VOICE_PERCENTILE = 90
+STRONG_VOICE_RANGE_DB = 20.0
+
+# Pausas largas en las uniones (reel «skill», 03/12/2026: «el gancho tiene que ser lo más de corrido posible»). Con los
+# cortes al ras, una unión deja ~0,15–0,20 s entre la voz de un lado y la del otro (0,10 s después de la última palabra,
+# 0,05 s antes de la voz y el redondeo a cuadros); una pausa natural dentro de una frase dura 0,10–0,25 s. Más de
+# 0,35 s ya se oye como un hueco (en «skill» había uniones de 0,4 a 0,9 s): se avisa, con el segundo y la pieza. La
+# voz de cada lado se busca hasta JOIN_SILENCE_SEARCH_SECONDS del corte.
+MAX_JOIN_SILENCE_SECONDS = 0.35
+JOIN_SILENCE_SEARCH_SECONDS = 2.0
+
 # Cortes: cuánto aire tiene que quedar alrededor de las palabras. Hasta MIN_TAIL_AFTER_WORD_SECONDS después del fin
 # de la última palabra se mira si la voz sigue sonando; más allá, el corte se acepta sin mirar. Con la transcripción
 # precisa la voz se apaga a más tardar 0,06 s después del fin (28 de 29 pausas de EXEN6302 e IMG_4554, Q2); se deja
