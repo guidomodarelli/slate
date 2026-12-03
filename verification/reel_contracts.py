@@ -152,6 +152,19 @@ SOUND_FAMILY_OF_KIND = {"whoosh": SOUND_FAMILY_ACCENT, "impact": SOUND_FAMILY_AC
 # La intensidad que pide el plan para cada efecto (según lo que se dice en ese momento)
 SOUND_LEVEL_SUBTLE, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG = "subtle", "medium", "strong"
 SOUND_LEVELS = (SOUND_LEVEL_SUBTLE, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG)
+# Background music (since 03/12/2026, optional): "music" is a list of tracks, one per stretch of the reel that has its
+# own music (one for a rendered reel; one per piece in a reel joined by join_pieces.py), each measured in the mix like
+# the effects:
+#   "music": [{"file": "tema.mp3", "start": 0.0, "end": 37.2, "level_db": -20.0, "above_voice_db": -20.0,
+#              "pause_above_voice_db": -15.0}]
+# file is the track's file name (no folders: the record travels between machines), start and end are reel seconds,
+# level_db is what the plan asked for, above_voice_db is the music's loud parts (90th percentile of its 50 ms windows)
+# while the voice sounds minus the loud parts of the voice, and pause_above_voice_db the same in the pauses (null if the
+# reel has none). A record without the key has no music.
+SOUND_MUSIC_KEY = "music"
+SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_START_KEY, SOUND_MUSIC_END_KEY = "file", "start", "end"
+SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_ABOVE_VOICE_KEY = "level_db", "above_voice_db"
+SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY = "pause_above_voice_db"
 
 # Cada palabra de un bloque de texto del motor es text-<bloque>-<palabra> (text-0001-03: la tercera del bloque 1),
 # con un sufijo si es la capa de atrás. Ids de otra forma no dicen de qué bloque son.

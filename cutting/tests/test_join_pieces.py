@@ -134,12 +134,15 @@ def test_joins_video_cuts_layout_and_words():
 
 
 
-def _sound_record(piece_path, effects, light_leaks=()):
+def _sound_record(piece_path, effects, light_leaks=(), music=()):
+    """music: (file, start, end, above_voice_db) for each background track of the piece."""
     from reel_contracts import SOUND_SCHEMA, SOUND_SUFFIX, companion_path
     _write(companion_path(piece_path, SOUND_SUFFIX),
            {"schema": SOUND_SCHEMA, "voice_reference_dbfs": -30.0, "light_leaks": list(light_leaks),
             "effects": [{"time": time, "kind": kind, "family": family, "level": level, "above_voice_db": above}
-                        for time, kind, family, level, above in effects]})
+                        for time, kind, family, level, above in effects],
+            "music": [{"file": file, "start": start, "end": end, "level_db": -20.0, "above_voice_db": above,
+                       "pause_above_voice_db": None} for file, start, end, above in music]})
 
 
 def test_joins_the_sound_records_so_the_verifier_sees_the_whole_reel():
@@ -150,8 +153,10 @@ def test_joins_the_sound_records_so_the_verifier_sees_the_whole_reel():
     from sound_checks import check_sound
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder)
-        _sound_record(paths["hook"], [(0.3, "pop", "interface", "subtle", -18.0), (1.1, "impact", "accent", "strong", 0.0)])
-        _sound_record(paths["body"], [(0.2, "whoosh", "accent", "medium", -6.0)], light_leaks=[0.0])
+        _sound_record(paths["hook"], [(0.3, "pop", "interface", "subtle", -18.0), (1.1, "impact", "accent", "strong", 0.0)],
+                      music=[("tema.mp3", 0.0, 1.2, -20.0)])
+        _sound_record(paths["body"], [(0.2, "whoosh", "accent", "medium", -6.0)], light_leaks=[0.0],
+                      music=[("tema.mp3", 0.0, 1.8, -12.0)])
         reel = os.path.join(folder, "reel_h1_v1.mp4")
         result = join_pieces([paths["hook"], paths["body"]], reel)
         assert not [warning for warning in result.warnings if "sonido" in warning], result.warnings
@@ -160,8 +165,11 @@ def test_joins_the_sound_records_so_the_verifier_sees_the_whole_reel():
         hook_seconds = HOOK_FRAMES / FPS
         assert [effect["time"] for effect in record["effects"]] == [0.3, 1.1, round(0.2 + hook_seconds, 3)]
         assert record["light_leaks"] == [round(hook_seconds, 3)]
+        assert [(track["start"], track["end"], track["above_voice_db"]) for track in record["music"]] == [
+            (0.0, 1.2, -20.0), (round(hook_seconds, 3), round(1.8 + hook_seconds, 3), -12.0)], record["music"]
         statuses = {check.name: check.status for check in check_sound(reel, 3.0)}
         assert statuses["Booms"] == "error" and statuses["Destellos"] == "error", statuses
+        assert statuses["Música"] == "error", "la música del cuerpo, muy alta, se ve en el reel unido"
 
 
 def test_a_sound_record_in_only_some_pieces_is_left_out_with_a_warning():

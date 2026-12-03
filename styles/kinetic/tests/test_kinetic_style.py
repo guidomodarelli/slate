@@ -235,38 +235,68 @@ def test_light_leak_peaks_at_its_time_and_disappears_away_from_it():
     assert leak.apply(frame, 7.0) is frame
 
 
-def test_a_cut_between_angles_keeps_the_frame_sharp():
-    """Guido, 30/11/2026: cuts between angles are straight. The frame before the cut, the cut frame and the one
-    after are the plain framing, without the zoom blur they used to have."""
+def test_a_cut_between_angles_gets_a_zoom_blur_and_frames_away_from_it_stay_sharp():
+    """Guido, 03/12/2026: the transitions come back. The frames next to a cut between angles get the zoom blur (the
+    strongest one on the cut frame), and a frame away from any cut is the plain framing."""
     from scenes import TalkingScene
     timeline = FramingTimeline([(0.0, Framing(1.1, 640, 690)), (2.0, Framing(1.4, 700, 790))])
     scene = TalkingScene(0.0, 4.0, timeline)
     display = _noise_image(CANVAS_SIZE)
     frame_seconds = 1 / FRAMES_PER_SECOND
-    for time in (2.0 - frame_seconds, 2.0, 2.0 + frame_seconds):
+
+    def rendered_and_plain(time):
         framing, zoom, _, _ = timeline.at(time)
-        expected = np.asarray(apply_framing(display, framing, zoom))
-        rendered = np.asarray(scene.render(FrameContext(time, display, None, FACE_SOURCE_POINT)))
-        assert np.array_equal(rendered, expected), (
-            f"ERROR: el cuadro de {time:.2f} s, junto al corte de ángulo de 2.00 s, sale distinto del encuadre (difieren "
-            f"{int((rendered != expected).any(axis=2).sum())} píxeles). POR QUÉ: Guido sacó el zoom con desenfoque de "
-            f"los cortes (styles/kinetic/STYLE.md, regla del 30/11/2026). CÓMO: TalkingScene.render "
-            f"(styles/kinetic/scenes.py) tiene que devolver apply_framing(...) sin zoom_blur ni otro efecto en el corte.")
+        plain = np.asarray(apply_framing(display, framing, zoom)).astype(np.int16)
+        rendered = np.asarray(scene.render(FrameContext(time, display, None, FACE_SOURCE_POINT))).astype(np.int16)
+        return rendered, plain
+
+    differences = {}
+    for time in (2.0 - frame_seconds, 2.0, 2.0 + frame_seconds):
+        rendered, plain = rendered_and_plain(time)
+        differences[time] = float(np.abs(rendered - plain).mean())
+        assert differences[time] > 1.0, (
+            f"ERROR: el cuadro de {time:.2f} s, junto al corte de ángulo de 2.00 s, sale igual al encuadre (diferencia "
+            f"media {differences[time]:.2f}). POR QUÉ: Guido volvió a pedir el zoom con desenfoque en los cortes "
+            f"(styles/kinetic/STYLE.md, regla del 03/12/2026). CÓMO: TalkingScene.render (styles/kinetic/scenes.py) "
+            f"aplica zoom_blur en los ZOOM_BLUR_FRAMES cuadros de cada lado del corte.")
+    assert differences[2.0] > differences[2.0 + frame_seconds], ("el cuadro del corte es el más desenfocado",
+                                                                 differences)
+    rendered, plain = rendered_and_plain(1.0)
+    assert np.array_equal(rendered, plain), "lejos de un corte, el encuadre queda nítido"
 
 
-def test_the_plan_does_not_accept_a_pixelate_transition():
-    """Guido, 30/11/2026: no pixelate on cuts. The plan has no way to ask for it."""
-    from render import ReelPlan
+def test_a_pixelate_on_a_cut_turns_the_composed_frame_into_blocks_only_around_its_peak():
+    """Guido, 03/12/2026: the pixelate comes back as a transition the plan asks for on a cut
+    (ReelPlan(pixelates=[Pixelate(segundo)])). On the peak the whole frame is made of PIXELATE_MAX_BLOCK_PX blocks;
+    PIXELATE_HALF_SECONDS away from it the frame is the same as without the pixelate."""
+    from constants import PIXELATE_HALF_SECONDS, PIXELATE_MAX_BLOCK_PX
+    from effects import Pixelate
+    from render import ReelPlan, _compose
+    from scenes import TalkingScene
     timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
-    try:
-        ReelPlan(video_path="", output_path="", scenes=[], text_blocks=[], framing_timeline=timeline,
-                 eye_tracking_start=(0.0, FACE_SOURCE_POINT), pixelates=[2.0])
-    except TypeError:
-        return
-    raise AssertionError("ERROR: ReelPlan acepta pixelates=[…]. POR QUÉ: Guido sacó el pixelado de los cortes "
-                         "(styles/kinetic/STYLE.md, regla del 30/11/2026) y no tiene que quedar una opción para "
-                         "prenderlo. CÓMO: sacá el campo pixelates de ReelPlan (styles/kinetic/render.py) y su paso en "
-                         "_compose, y la clase Pixelate de effects.py.")
+
+    def plan(pixelates):
+        return ReelPlan(video_path="", output_path="", scenes=[TalkingScene(0.0, 4.0, timeline)], text_blocks=[],
+                        framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT), pixelates=pixelates,
+                        defocus_intro=False)
+
+    display = _noise_image(CANVAS_SIZE)
+    with_pixelate, without = plan([Pixelate(2.0)]), plan([])
+
+    def frame(reel_plan, time):
+        return _compose(reel_plan, FrameContext(time, display, None, FACE_SOURCE_POINT))
+
+    peak = frame(with_pixelate, 2.0)
+    row = peak[CANVAS_SIZE[1] // 2, :, 0]
+    changes = int((np.diff(row.astype(np.int16)) != 0).sum())
+    assert changes <= CANVAS_SIZE[0] // PIXELATE_MAX_BLOCK_PX + 1, (
+        f"ERROR: en el pico del pixelado la fila del medio cambia de color {changes} veces; con bloques de "
+        f"{PIXELATE_MAX_BLOCK_PX} px tendrían que ser {CANVAS_SIZE[0] // PIXELATE_MAX_BLOCK_PX} como mucho. POR QUÉ: "
+        f"Guido volvió a pedir el pixelado en los cortes (regla del 03/12/2026). CÓMO: _compose "
+        f"(styles/kinetic/render.py) aplica cada Pixelate de plan.pixelates al cuadro.")
+    assert not np.array_equal(peak, frame(without, 2.0))
+    away = 2.0 + PIXELATE_HALF_SECONDS + 0.01
+    assert np.array_equal(frame(with_pixelate, away), frame(without, away)), "lejos del pico, el cuadro no cambia"
 
 
 def test_person_mask_separates_a_saturated_person_from_a_grey_wall():
@@ -426,7 +456,117 @@ def test_the_render_leaves_the_sound_record_next_to_the_reel():
     assert record[SOUND_LIGHT_LEAKS_KEY] == [1.2]
     [effect] = record[SOUND_EFFECTS_KEY]
     assert effect["kind"] == "click" and effect["family"] == "interface" and effect["level"] == "subtle"
-    assert effect["time"] == 0.5 and effect["above_voice_db"] < -15
+    assert effect["time"] == 0.5 and -13 < effect["above_voice_db"] < -11, effect
+    assert record["music"] == [], "sin música en el plan, el registro lo dice con una lista vacía"
+
+
+VOICED_SPANS = ((1.5, 3.5), (5.5, 7.5))   # a 2 s pause in the middle and a silent tail for the music's fade out
+MUSIC_TEST_REEL_SECONDS = 10.0
+MUSIC_TEST_TRACK_SECONDS = 4.0             # shorter than the reel: it has to repeat with its crossfade
+
+
+def _voice_with_pause(folder, voice_dbfs=-24.0):
+    """A test "voice": noise at voice_dbfs (RMS) in VOICED_SPANS and silence elsewhere."""
+    from sound import SAMPLE_RATE
+    import wave
+    rng = np.random.default_rng(11)
+    samples = np.zeros((int(MUSIC_TEST_REEL_SECONDS * SAMPLE_RATE), 2), np.float32)
+    for start, end in VOICED_SPANS:
+        voiced = rng.standard_normal(int((end - start) * SAMPLE_RATE)).astype(np.float32)
+        voiced *= 10 ** (voice_dbfs / 20) / np.sqrt(np.mean(np.square(voiced)))
+        samples[int(start * SAMPLE_RATE):int(start * SAMPLE_RATE) + len(voiced)] = voiced[:, None]
+    path = os.path.join(folder, "voz_con_pausa.wav")
+    with wave.open(path, "wb") as wav_file:
+        wav_file.setnchannels(2)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(SAMPLE_RATE)
+        wav_file.writeframes((samples * 32767).astype(np.int16).tobytes())
+    return path
+
+
+def _music_track(folder, seconds=MUSIC_TEST_TRACK_SECONDS):
+    """A test track: pink noise, as steady as a music bed, made with the kit's ffmpeg."""
+    path = os.path.join(folder, "tema.wav")
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i",
+                    f"anoisesrc=color=pink:amplitude=0.3:duration={seconds}:sample_rate=48000", "-ac", "2", path],
+                   check=True, capture_output=True)
+    return path
+
+
+def test_background_music_sits_at_its_level_under_the_voice_and_ducks_while_the_voice_sounds():
+    """Guido, 03/12/2026: background music under the voice, very low, going down by itself while you talk and up a
+    little in the pauses. While the voice sounds the music's loud parts are MUSIC_DEFAULT_LEVEL_DB from the loud parts
+    of the voice; in the pause they rise MUSIC_PAUSE_LIFT_DB; the track (shorter than the reel) repeats without a hole
+    and fades in and out."""
+    from sound import (MUSIC_DEFAULT_LEVEL_DB, MUSIC_PAUSE_LIFT_DB, SAMPLE_RATE, BackgroundMusic, build_soundtrack,
+                       levels_db)
+    with tempfile.TemporaryDirectory() as folder:
+        voice_path = _voice_with_pause(folder)
+        mix_path = os.path.join(folder, "mezcla.wav")
+        report = build_soundtrack(voice_path, [], mix_path, BackgroundMusic(_music_track(folder)))
+        music = _read_stereo_wav(mix_path) - _read_stereo_wav(voice_path)
+    assert report.music.file == "tema.wav" and report.music.level_db == MUSIC_DEFAULT_LEVEL_DB
+    assert abs(report.music.above_voice_db - MUSIC_DEFAULT_LEVEL_DB) < 0.5, report.music
+    # The pauses include the fades and the ramps in and out of each pause: their loud parts sit between the two levels
+    assert MUSIC_DEFAULT_LEVEL_DB + 1 < report.music.pause_above_voice_db <= MUSIC_DEFAULT_LEVEL_DB + MUSIC_PAUSE_LIFT_DB + 0.5, report.music
+
+    def loud_parts(start, end):
+        return float(np.percentile(levels_db(music[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)]), 90))
+
+    while_talking = loud_parts(2.0, 3.3) - report.voice_reference_dbfs
+    in_the_pause = loud_parts(4.2, 5.2) - report.voice_reference_dbfs
+    assert abs(while_talking - MUSIC_DEFAULT_LEVEL_DB) < 1.0, (
+        f"ERROR: mientras suena la voz, la música queda a {while_talking:+.1f} dB de la voz y se pidió "
+        f"{MUSIC_DEFAULT_LEVEL_DB:+.1f}. POR QUÉ: la música va muy bajita debajo de la voz (Guido, 03/12/2026). CÓMO: "
+        f"revisá music_bed en styles/kinetic/sound.py.")
+    assert 3.0 < in_the_pause - while_talking < MUSIC_PAUSE_LIFT_DB + 1.0, ("en la pausa la música sube un poco",
+                                                                            while_talking, in_the_pause)
+    voiced = levels_db(music[int(5.7 * SAMPLE_RATE):int(7.3 * SAMPLE_RATE)])
+    assert voiced.min() > np.median(voiced) - 6, "la música se repite sin un hueco (cruce suave al volver a empezar)"
+    assert levels_db(music[:int(0.05 * SAMPLE_RATE)]).max() < loud_parts(0.9, 1.4) - 12, "entra con un fundido"
+    assert np.abs(music[-int(0.01 * SAMPLE_RATE):]).max() < 1e-3, "sale con un fundido"
+
+
+def test_background_music_can_not_be_asked_louder_than_the_verifier_allows_and_silent_music_fails():
+    from sound import BackgroundMusic, build_soundtrack
+    from thresholds import MUSIC_MAX_ABOVE_VOICE_DB
+    assert _raises(ValueError, BackgroundMusic, "tema.mp3", MUSIC_MAX_ABOVE_VOICE_DB + 1)
+    with tempfile.TemporaryDirectory() as folder:
+        silent = os.path.join(folder, "mudo.wav")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "2",
+                        silent], check=True)
+        try:
+            build_soundtrack(_voice_with_pause(folder), [], os.path.join(folder, "mezcla.wav"), BackgroundMusic(silent))
+        except ValueError as error:
+            assert "mudo.wav" in str(error) and "música" in str(error), error
+        else:
+            raise AssertionError("una música sin sonido tenía que fallar")
+
+
+def test_a_reel_rendered_with_music_and_a_pixelate_records_its_music_next_to_the_reel():
+    """The plan passes the music with ReelPlan(music_path=…, music_level_db=…): the render mixes it before the -14 LUFS
+    normalization and leaves it in <reel>.sound.json, measured against the voice."""
+    import render
+    from effects import Pixelate
+    from reel_contracts import SOUND_MUSIC_KEY, SOUND_SUFFIX
+    from scenes import TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        video = os.path.join(folder, "crudo.mp4")
+        _synthetic_raw_video(video, 2.0)
+        timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+        reel = os.path.join(folder, "reel.mp4")
+        plan = render.ReelPlan(video_path=video, output_path=reel, scenes=[TalkingScene(0.0, 2.0, timeline)],
+                               text_blocks=[], framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                               defocus_intro=False, pixelates=[Pixelate(1.0)], music_path=_music_track(folder),
+                               music_level_db=-22.0)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            render.render(plan)
+        with open(companion_path(reel, SOUND_SUFFIX), encoding="utf-8") as record_file:
+            record = json.load(record_file)
+    [track] = record[SOUND_MUSIC_KEY]
+    assert track["file"] == "tema.wav" and track["level_db"] == -22.0 and track["start"] == 0.0
+    assert abs(track["end"] - 2.0) < 0.05 and abs(track["above_voice_db"] + 22.0) < 0.5, track
+    assert "música «tema.wav»" in output.getvalue(), output.getvalue()
 
 
 def _read_stereo_wav(path):
@@ -1207,23 +1347,29 @@ def test_the_example_plan_resolves_against_its_versioned_transcript_and_draws_ev
 
 
 
-def test_the_example_plan_teaches_the_sound_of_today():
-    """El molde de los planes nuevos (Guido, 30/11/2026): sin destellos, pocos «boom» y espaciados, y los efectos de
-    interfaz elegidos, no uno por cada aparición. Pasa el mismo chequeo que el verificador le hace a un reel."""
+def test_the_example_plan_teaches_the_sound_and_transitions_of_today():
+    """The mold of new plans (Guido, 03/12/2026: «Muchos, sin tapar la voz»): no light leaks, an effect on every cut
+    and on the appearances, a pixelate on a cut and no "boom" stepping on another. It passes the same check the
+    verifier runs on a reel."""
     import importlib.util
     from reel_contracts import SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE
+    from sound import SOUND_LEVEL_DB
     from sound_checks import check_booms
     with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
         spec = importlib.util.spec_from_file_location("account_intro_plan_sound", EXAMPLE_PLAN)
         example = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(example)
     assert example.PLAN.light_leaks == [], "el ejemplo no lleva destellos"
+    assert [pixelate.peak_time for pixelate in example.PLAN.pixelates] == [example.CUT_IDEA], "pixelado en un corte"
     events = example.PLAN.sound_events
-    record = {"effects": [{"time": event.time, "family": event.family} for event in events]}
-    booms = check_booms(record, example.CUTS.duration)
+    record = {"effects": [{"time": event.time, "kind": event.kind, "family": event.family,
+                           "above_voice_db": SOUND_LEVEL_DB[event.family][event.level]} for event in events]}
+    booms = check_booms(record)
     assert booms.status == "ok", booms.detail
+    for cut in (example.CUT_HELLO, example.CUT_CONTENT, example.CUT_IDEA, example.CUT_CLOSING):
+        assert any(abs(event.time - cut) < 0.05 for event in events), f"el corte de {cut:.2f} s lleva su efecto"
     interface = [event for event in events if event.family == SOUND_FAMILY_INTERFACE]
-    assert len(interface) <= example.CUTS.duration / 4, f"{len(interface)} efectos de interfaz: van elegidos, no en cada aparición"
+    assert len(interface) >= example.CUTS.duration, f"{len(interface)} efectos de interfaz: uno en cada aparición"
     assert any(event.family == SOUND_FAMILY_ACCENT for event in events), "el ejemplo muestra dónde va un «boom»"
 
 LAYOUT_TOLERANCE_PX = 16

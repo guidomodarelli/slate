@@ -28,10 +28,12 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, 
                             SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY, WORD_END_KEY,
                             WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX, companion_path, find_cuts_manifest,
                             rebase_cuts_manifest)
+from reel_contracts import (SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_END_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
+                            SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY)
 from safe_layout import warn_about_scenes
 from scenes import FrameContext
 from segmentation import wall_foreground_share
-from sound import build_soundtrack
+from sound import MUSIC_DEFAULT_LEVEL_DB, BackgroundMusic, build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
 from tracking import doubtful_stretches, load_eye_track, track_eye_band_with_similarity
 from transcript import CutList, Transcript, TranscriptError
@@ -73,7 +75,13 @@ class ReelPlan:
     eye_span_px, opcional, es la distancia entre los centros de los ojos en píxeles del crudo: con ella se arma la caja
     de la cara (el chequeo «tapa la cara» y los gráficos que se corren para no taparla) y los recuadros de los ojos. Sin
     ella, el render la mide (face_size.py): si la cara sale chica (se grabó más lejos) usa la medida; si no, la de una
-    cara de cerca, como siempre. eye_span_in_use es la que quedó (la completa el render antes de dibujar)."""
+    cara de cerca, como siempre. eye_span_in_use es la que quedó (la completa el render antes de dibujar).
+
+    pixelates is a list of effects.Pixelate, one per cut that gets the pixelate transition (Guido, 03/12/2026: the
+    transitions come back; the cuts between angles of a TalkingScene always get their zoom blur). music_path, optional,
+    is a background track (any audio file ffmpeg reads) that plays under the voice for the whole reel, ducked while the
+    voice sounds; music_level_db is where its loud parts sit relative to the loud parts of the voice (sound.py,
+    MUSIC_DEFAULT_LEVEL_DB: -20 dB)."""
     video_path: str
     output_path: str
     scenes: list
@@ -81,10 +89,13 @@ class ReelPlan:
     framing_timeline: object
     eye_tracking_start: tuple
     light_leaks: list = field(default_factory=list)
+    pixelates: list = field(default_factory=list)
     sound_events: list = field(default_factory=list)
     defocus_intro: bool = True
     eye_track_path: str = None
     eye_span_px: float = None
+    music_path: str = None
+    music_level_db: float = MUSIC_DEFAULT_LEVEL_DB
     eye_span_in_use: float = field(default=None, init=False, repr=False)
 
 
@@ -165,6 +176,8 @@ def _compose(plan, context, recorder=None):
     frame = np.asarray(canvas.convert("RGB"))
     for leak in plan.light_leaks:
         frame = leak.apply(frame, time)
+    for pixelate in plan.pixelates:
+        frame = pixelate.apply(frame, time)
     if plan.defocus_intro:
         frame = defocus(frame, time)
     return frame
@@ -392,6 +405,16 @@ def _copy_input_companions(video_path, output_path):
     _copy_transcript(video_path, output_path)
 
 
+def _music_record(soundtrack):
+    """The "music" entry of the sound record (one track for the whole reel), or an empty list without music."""
+    music = soundtrack.music
+    if music is None:
+        return []
+    return [{SOUND_MUSIC_FILE_KEY: music.file, SOUND_MUSIC_START_KEY: 0.0, SOUND_MUSIC_END_KEY: music.duration,
+             SOUND_MUSIC_LEVEL_KEY: music.level_db, SOUND_MUSIC_ABOVE_VOICE_KEY: music.above_voice_db,
+             SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY: music.pause_above_voice_db}]
+
+
 def write_sound_record(output_path, light_leaks, soundtrack):
     """Deja al lado del reel su <reel>.sound.json (contrato en verification/reel_contracts.py): los destellos del plan y
     cada efecto de sonido medido contra la voz en la mezcla. Con él, el verificador controla que no vuelvan los
@@ -404,7 +427,8 @@ def write_sound_record(output_path, light_leaks, soundtrack):
                                    SOUND_EFFECT_KIND_KEY: effect.kind, SOUND_EFFECT_FAMILY_KEY: effect.family,
                                    SOUND_EFFECT_LEVEL_KEY: effect.level,
                                    SOUND_EFFECT_ABOVE_VOICE_KEY: effect.above_voice_db}
-                                  for effect in soundtrack.effects]}
+                                  for effect in soundtrack.effects],
+              SOUND_MUSIC_KEY: _music_record(soundtrack)}
     path = companion_path(output_path, SOUND_SUFFIX)
     with open(path, "w", encoding="utf-8") as record_file:
         json.dump(record, record_file, ensure_ascii=False, indent=1)
@@ -541,9 +565,16 @@ def render(plan):
     started = clock.time()
     frame_count, eye_track = _prepare(plan)
     _prime_scenes(plan, frame_count, eye_track)
-    print("[2/3] Mezclando tu voz con los efectos de sonido…", flush=True)
+    music = BackgroundMusic(plan.music_path, plan.music_level_db) if plan.music_path else None
+    with_music = " y la música de fondo" if music else ""
+    print(f"[2/3] Mezclando tu voz con los efectos de sonido{with_music}…", flush=True)
     audio_path = os.path.splitext(plan.output_path)[0] + ".mezcla.wav"
-    soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path)
+    soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path, music)
+    if soundtrack.music is not None:
+        pauses = soundtrack.music.pause_above_voice_db
+        in_pauses = f", {pauses:+.1f} dB en las pausas" if pauses is not None else ""
+        print(f"  · música «{soundtrack.music.file}»: {soundtrack.music.above_voice_db:+.1f} dB de la voz mientras "
+              f"hablás{in_pauses}", flush=True)
     loudness = normalization_for_input(["-i", audio_path], f"la mezcla de «{os.path.basename(plan.output_path)}»", FFMPEG)
     print(f"  · volumen: {loudness.describe()}", flush=True)
     workers = render_workers()
@@ -564,7 +595,7 @@ def render(plan):
     os.remove(audio_path)
     _copy_input_companions(plan.video_path, plan.output_path)
     sound_path = write_sound_record(plan.output_path, plan.light_leaks, soundtrack)
-    print(f"  · destellos y efectos de sonido medidos contra la voz: {os.path.basename(sound_path)}", flush=True)
+    print(f"  · destellos, efectos de sonido y música medidos contra la voz: {os.path.basename(sound_path)}", flush=True)
     print(f"  · dónde quedó cada texto y cada gráfico: {os.path.basename(layout_path)}", flush=True)
     print(f"✔ {plan.output_path} ({clock.time() - started:.0f} s)", flush=True)
 
