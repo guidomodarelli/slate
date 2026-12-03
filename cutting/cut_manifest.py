@@ -12,7 +12,8 @@ import cutting_paths  # noqa: F401
 from checks import cuts_manifest_for, load_cuts_manifest  # noqa: E402
 from cut_settings import CUT_SUFFIX, SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TOOL_VERSION, VIDEO_EXTENSION  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,  # noqa: E402
-                            MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY, WORDS_SUFFIX, companion_path,
+                            MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY, PAUSES_SUFFIX, WORDS_SUFFIX,
+                            companion_path,
                             rebase_cuts_manifest, relative_path)
 
 DESCRIPTION_KEY = "descripcion"
@@ -22,7 +23,8 @@ OPTIONS_KEY = "opciones"
 TEXT_EXTENSION = ".txt"
 TOOL_LABEL = f"cutting/cut.py {TOOL_VERSION}"
 STAGING_PREFIX = ".armando-"
-PUBLISH_ORDER = ("video", "words", "txt")   # la lista de cortes va aparte, última
+PUBLISH_ORDER = ("video", "words", "txt", "pauses")
+OPTIONAL_OUTPUTS = ("pauses",)   # join_clips.py no tiene pausas propias: si no se armó, no se publica   # la lista de cortes va aparte, última
 
 
 class ManifestError(ValueError):
@@ -31,10 +33,11 @@ class ManifestError(ValueError):
 
 
 def output_paths(folder, base):
-    """Las cuatro salidas del corte: <base>.mp4, <base>.cuts.json, <base>.words.json y <base>.txt."""
+    """Las salidas del corte: <base>.mp4, <base>.cuts.json, <base>.words.json, <base>.txt y <base>.pauses.json (las
+    pausas entre palabras de cada tramo, con su clase y en cuánto quedaron)."""
     stem = os.path.join(folder, base)
     return {"video": stem + VIDEO_EXTENSION, "cuts": stem + CUTS_MANIFEST_SUFFIX, "words": stem + WORDS_SUFFIX,
-            "txt": stem + TEXT_EXTENSION}
+            "txt": stem + TEXT_EXTENSION, "pauses": stem + PAUSES_SUFFIX}
 
 
 def same_file(first, second):
@@ -55,6 +58,8 @@ def publish(staged, outputs):
     if os.path.exists(outputs["cuts"]):
         os.remove(outputs["cuts"])
     for key in PUBLISH_ORDER:
+        if key in OPTIONAL_OUTPUTS and not os.path.exists(staged[key]):
+            continue
         os.replace(staged[key], outputs[key])
     os.replace(staged["cuts"], outputs["cuts"])
 

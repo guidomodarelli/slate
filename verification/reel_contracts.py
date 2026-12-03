@@ -115,6 +115,112 @@ MANIFEST_PIECE_DURATION_KEY = "duracion"
 WORDS_SUFFIX = ".words.json"
 WORD_TEXT_KEY, WORD_START_KEY, WORD_END_KEY = "word", "start", "end"
 WORD_CONFIDENCE_KEY = "conf"   # solo en la transcripción precisa (transcription/transcribe.py)
+# Desde el 03/12/2026 «start» y «end» son donde empieza y termina la voz de la palabra (con 0,05 s de aire antes del
+# arranque), sin contar respiraciones, ruidos de boca, chasquidos ni ruido de afuera: el silencio entre dos palabras es
+# el «start» de una menos el «end» de la anterior. La forma no cambia.
+
+# ── Pausas de un corte (<corte>.pauses.json) y marcas de la persona (<crudo>.pause_marks.json) ──
+# Las escribe y las lee cutting/cut.py (inner_pauses.py); Reloop las muestra para que la persona marque cada pausa.
+# <corte>.pauses.json, al lado del corte (03/12/2026):
+#   {"schema": "slate.cut_pauses/1", "source": "<crudo, relativo a la lista>", "transcript": "<crudo>.words.json",
+#    "motion_source": "<el video en el que se midió el movimiento: siempre el crudo de la voz>",
+#    "pauses": [{"id": "<estable>", "segment": <número de tramo pedido, desde 1>,
+#                "before": {"index": <i en la transcripción del crudo>, "word": "<texto>"},
+#                "after": {"index": <i + 1>, "word": "<texto>"},
+#                "start": <fin de la voz de «before», s del crudo>, "end": <arranque de la voz de «after»>,
+#                "duration": <end - start>, "kind": "<PAUSE_KINDS>", "reasons": ["<por qué, en castellano>"],
+#                "signals": {"punctuation": "<signo o null>", "motion_ratio": <x o null>,
+#                            "energy_jump_db": <dB o null>, "pitch_jump_semitones": <st o null>,
+#                            "closing_fall_semitones": <st o null>, "emphasis_word": <bool>,
+#                            "voice_inside": <bool>},
+#                "confidence": "high" | "low", "confidence_reasons": ["<por qué es baja>"],
+#                "decided_by": "<PAUSE_DECIDERS>", "result_duration": <en cuánto queda, s>, "shortened": <bool>,
+#                "mark": <la marca que se aplicó, tal cual está en pause_marks, o null>}, …]}
+# El «id» no cambia al volver a cortar: sale del crudo y de las dos palabras (índice y texto) en la transcripción del
+# crudo (pause_id). Si se vuelve a transcribir y cambian las palabras, cambia, y la marca vieja queda huérfana (cut.py
+# avisa y la ignora).
+# Tres capas (Guido, 03/12/2026: «sin inteligencia artificial, y al final revisás con inteligencia artificial esos
+# cortes, para que el usuario tenga que decidir menos todavía»): la medición (cut.py, sin IA) clasifica cada pausa con
+# una confianza («confidence»: high o low, con «confidence_reasons»: baja si una señal queda cerca de su umbral o las
+# señales se contradicen); Claude la revisa en la sesión (cutting/review_pauses.py) y deja su marca; la persona ve solo
+# lo que Claude marcó «needs_review» y decide en Reloop.
+# <crudo>.pause_marks.json, en la carpeta del proyecto (lo escriben Reloop y cutting/review_pauses.py; cut.py lo lee):
+#   {"schema": "slate.pause_marks/1", "source": "<crudo, relativo>",
+#    "marks": [{"id": "<de la pausa>", "decision": "keep" | "shorten" | "ok", "author": "claude" | "<persona: guido…>",
+#               "at": "<ISO 8601>", "needs_review": <bool>, "note": "<opcional>"}, …]}
+# keep: respetar la pausa tal cual; shorten: achicarla a una micropausa; ok: la clasificación está bien (se corta como
+# dice la clase). Hay a lo sumo una marca de Claude y una de la persona por pausa (escribir otra reemplaza la del mismo
+# autor). Precedencia: la marca de la persona > la de Claude > --keep-pause > la clasificación medida; --keep-pauses
+# (no achicar ninguna) gana sobre todo. Una marca de Claude nunca pisa una de la persona. needs_review: Claude tampoco
+# está seguro y le toca a la persona (la decisión de esa marca se aplica igual hasta que la persona marque). La
+# medición no escribe marcas.
+PAUSES_SUFFIX = ".pauses.json"
+PAUSES_SCHEMA = "slate.cut_pauses/1"
+PAUSE_MARKS_SUFFIX = ".pause_marks.json"
+PAUSE_MARKS_SCHEMA = "slate.pause_marks/1"
+PAUSES_SCHEMA_KEY = "schema"
+PAUSES_SOURCE_KEY = "source"
+PAUSES_TRANSCRIPT_KEY = "transcript"
+PAUSES_MOTION_SOURCE_KEY = "motion_source"
+PAUSES_LIST_KEY = "pauses"
+PAUSE_ID_KEY = "id"
+PAUSE_SEGMENT_KEY = "segment"
+PAUSE_BEFORE_KEY, PAUSE_AFTER_KEY = "before", "after"
+PAUSE_WORD_INDEX_KEY, PAUSE_WORD_TEXT_KEY = "index", "word"
+PAUSE_START_KEY, PAUSE_END_KEY, PAUSE_DURATION_KEY = "start", "end", "duration"
+PAUSE_KIND_KEY = "kind"
+PAUSE_REASONS_KEY = "reasons"
+PAUSE_SIGNALS_KEY = "signals"
+PAUSE_DECIDED_BY_KEY = "decided_by"
+PAUSE_RESULT_DURATION_KEY = "result_duration"
+PAUSE_SHORTENED_KEY = "shortened"
+PAUSE_MARK_KEY = "mark"
+# Clases de pausa: micro (corta y natural, no se toca), unintentional (una duda en el medio de la frase: se achica),
+# sentence (entre oraciones o después de una coma: se acota), emphasis (antes de una palabra remarcada: se acota más
+# largo), action (la persona hace algo, como cebar el mate: se respeta) y with_voice (adentro hay voz sin transcribir,
+# una muletilla: no se toca, el borrador la lista aparte)
+PAUSE_KIND_MICRO = "micro"
+PAUSE_KIND_UNINTENTIONAL = "unintentional"
+PAUSE_KIND_SENTENCE = "sentence"
+PAUSE_KIND_EMPHASIS = "emphasis"
+PAUSE_KIND_ACTION = "action"
+PAUSE_KIND_WITH_VOICE = "with_voice"
+PAUSE_KINDS = (PAUSE_KIND_MICRO, PAUSE_KIND_UNINTENTIONAL, PAUSE_KIND_SENTENCE, PAUSE_KIND_EMPHASIS, PAUSE_KIND_ACTION,
+               PAUSE_KIND_WITH_VOICE)
+# Quién decidió en cuánto queda: la clasificación, la marca de la persona o la de Claude, --keep-pause o --keep-pauses
+PAUSE_DECIDED_BY_CLASSIFIER = "classifier"
+PAUSE_DECIDED_BY_PERSON_MARK = "person_mark"
+PAUSE_DECIDED_BY_CLAUDE_MARK = "claude_mark"
+PAUSE_DECIDED_BY_KEEP_PAUSE = "keep_pause"
+PAUSE_DECIDED_BY_KEEP_PAUSES = "keep_pauses"
+PAUSE_DECIDERS = (PAUSE_DECIDED_BY_CLASSIFIER, PAUSE_DECIDED_BY_PERSON_MARK, PAUSE_DECIDED_BY_CLAUDE_MARK,
+                  PAUSE_DECIDED_BY_KEEP_PAUSE, PAUSE_DECIDED_BY_KEEP_PAUSES)
+PAUSE_CONFIDENCE_KEY = "confidence"
+PAUSE_CONFIDENCE_REASONS_KEY = "confidence_reasons"
+PAUSE_CONFIDENCE_HIGH = "high"
+PAUSE_CONFIDENCE_LOW = "low"
+PAUSE_MARKS_KEY = "marks"
+PAUSE_MARK_DECISION_KEY = "decision"
+PAUSE_MARK_AUTHOR_KEY = "author"
+PAUSE_MARK_AT_KEY = "at"
+PAUSE_MARK_NEEDS_REVIEW_KEY = "needs_review"
+PAUSE_MARK_NOTE_KEY = "note"
+PAUSE_MARK_AUTHOR_CLAUDE = "claude"
+PAUSE_MARK_KEEP = "keep"
+PAUSE_MARK_SHORTEN = "shorten"
+PAUSE_MARK_OK = "ok"
+PAUSE_MARK_DECISIONS = (PAUSE_MARK_KEEP, PAUSE_MARK_SHORTEN, PAUSE_MARK_OK)
+PAUSE_ID_HASH_CHARACTERS = 10
+
+
+def pause_id(raw_name, before_index, before_text, after_text):
+    """The stable id of the pause between word before_index and the next one of the raw file raw_name (its file
+    name, without folders): the first PAUSE_ID_HASH_CHARACTERS hex characters of the SHA-1 of
+    «<raw_name>|<before_index>|<before_text>|<after_text>» (texts as they are in the transcript), prefixed with «p».
+    Re-cutting the same raw with the same transcript gives the same id."""
+    import hashlib
+    key = f"{raw_name}|{before_index}|{before_text}|{after_text}"
+    return "p" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:PAUSE_ID_HASH_CHARACTERS]
 
 # ── Layout del reel (<reel>.layout.json) ──
 LAYOUT_SUFFIX = ".layout.json"
