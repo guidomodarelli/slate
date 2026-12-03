@@ -108,6 +108,21 @@ JOIN_AUDIO_SAMPLE_RATE = 48000
 JOIN_FRAME_TOLERANCE = 2           # cuadros de diferencia aceptados entre el layout de una pieza y su video
 JOIN_ID_PREFIX = "p"               # ids del layout sin número (raros): «p2-<id>» en la pieza 2
 JOIN_BACKUP_SUFFIX = ".anterior"   # con --force, el reel de antes se aparta así hasta que el nuevo quedó entero
+# How long each piece lasts in the video, in the multi-source cuts list: the exact frames (1/60 s = 0.016667)
+PIECE_DURATION_DECIMALS = 6
+# A piece whose length in the video differs from what its segments add up to by more than this (the frame conversion
+# made it longer) keeps the multi-source form, which carries its real length: well under one frame at 60 fps
+SAME_LENGTH_TOLERANCE_SECONDS = 0.001
+
+# Joining already cut clips (cutting/join_clips.py): a reel recorded as many separate clips (one clip per sentence,
+# different takes). Every clip at the same frame rate and its sound exactly as long as its picture.
+CLIPS_TOOL_NAME = "Unir clips"
+CLIPS_TOOL_VERSION = "1.0.0"
+CLIPS_AUDIO_SAMPLE_RATE = 48000
+# A piece with the picture of another video (--picture POSICION VIDEO final): the take that ends this margin before the
+# end of that video (the last frame of an iPhone is sometimes the one of the button that stops the recording)
+PICTURE_END_MARGIN_SECONDS = 0.05
+PICTURE_FROM_END = "final"
 
 # Códigos de salida
 EXIT_OK = 0

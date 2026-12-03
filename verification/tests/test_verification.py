@@ -619,6 +619,106 @@ def test_an_older_project_with_its_cuts_list_under_the_old_name_is_still_verifie
         assert {result.name: result.status for result in verify_reel(reel)[0]}["Cortes"] == OK
 
 
+def test_the_cuts_list_of_several_sources_is_read_one_piece_per_raw_and_older_lists_keep_their_meaning():
+    from reel_contracts import (cut_times_in_video, is_multi_source_manifest, manifest_pieces,
+                                rebase_cuts_manifest)
+    single = {"fuente": "crudo.mp4", "transcripcion_fuente": "crudo.words.json", "segmentos": [[0, 2], [3, 4.5], [6, 7]]}
+    assert cut_times_in_video(single) == [2, 3.5], "con una fuente, los tramos uno detrás de otro, como siempre"
+    assert manifest_pieces(single)[0]["duracion"] == 4.5
+    several = {"piezas": [{"fuente": "a.MOV", "transcripcion_fuente": "a.words.json", "segmentos": [[1, 2], [3, 4]],
+                           "duracion": 2.05},
+                          {"fuente": "b.MOV", "transcripcion_fuente": "b.words.json", "segmentos": [[0.5, 1.5]],
+                           "duracion": 1.0}]}
+    assert is_multi_source_manifest(several)
+    assert [round(time, 6) for time in cut_times_in_video(several)] == [1.0, 2.05], "el de adentro y la unión"
+    # «piezas» described what was joined in older lists (join_pieces, assemble.py): those are not multi-source
+    old_join = dict(single, piezas=[{"video": "pieces/hook_v1.mp4", "lista": "pieces/hook_v1.cuts.json"}])
+    old_assemble = {MANIFEST_UNVERIFIABLE_KEY: "unido de 23 clips", "piezas": ["IMG_5028_cut", "IMG_5022_cut"]}
+    assert not is_multi_source_manifest(old_join) and not is_multi_source_manifest(old_assemble)
+    assert cut_times_in_video(old_join) == [2, 3.5] and manifest_pieces(old_assemble) == []
+    rebased = rebase_cuts_manifest(several, os.path.join("p", "3 Editados", "X"), os.path.join("p", "3 Editados", "X", "v"))
+    assert [piece["fuente"] for piece in rebased["piezas"]] == ["../a.MOV", "../b.MOV"], rebased
+    assert several["piezas"][0]["fuente"] == "a.MOV", "no toca la lista original"
+
+
+def test_verify_reel_checks_every_cut_of_every_piece_of_a_reel_joined_from_several_raws():
+    with tempfile.TemporaryDirectory() as folder:
+        first_raw = _synthetic_video(folder, "IMG_1.mp4", [(1.0, 1.62)], duration=4.0)
+        second_raw = _synthetic_video(folder, "IMG_2.mp4", [(0.5, 0.9)], duration=2.0)
+        for raw, word in ((first_raw, ("trabajo", 1.0, 1.5)), (second_raw, ("hola", 0.5, 0.8))):
+            _write_json(os.path.splitext(raw)[0] + WORDS_SUFFIX, [{"word": word[0], "start": word[1], "end": word[2]}])
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        cuts_list = os.path.splitext(reel)[0] + CUTS_MANIFEST_SUFFIX
+
+        def write(first_end):
+            _write_json(cuts_list, {"piezas": [
+                {"fuente": "IMG_1.mp4", "transcripcion_fuente": "IMG_1.words.json", "segmentos": [[0.5, first_end]],
+                 "duracion": round(first_end - 0.5, 3)},
+                {"fuente": "IMG_2.mp4", "transcripcion_fuente": "IMG_2.words.json", "segmentos": [[0.3, 1.2]],
+                 "duracion": 0.9}]})
+
+        write(1.58)   # the first piece eats the end of «trabajo»
+        by_name = {result.name: result for result in verify_reel(reel, director_sheets=False)[0]}
+        cuts = by_name["Cortes"]
+        assert cuts.status == ERROR and "pieza 1 («IMG_1.mp4»)" in cuts.detail and "segundo 1.08 del video" in cuts.detail, cuts
+        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{reel}" --title v1', folder)
+        assert exit_code == EXIT_BLOCK and "trabajo" in message, message
+        write(1.95)   # with air after the voice
+        by_name = {result.name: result for result in verify_reel(reel, director_sheets=False)[0]}
+        assert by_name["Cortes"].status == OK and "2 tramos de 2 piezas (1 uniones)" in by_name["Cortes"].detail, by_name["Cortes"]
+        assert by_name["Ruido"].status == OK and "más ruidoso" in by_name["Ruido"].detail, by_name["Ruido"]
+        _write_json(cuts_list, {"piezas": [{"fuente": "IMG_1.mp4", "transcripcion_fuente": "IMG_1.words.json",
+                                            "segmentos": [[0.5, 1.95]]}]})   # without «duracion»
+        broken = {result.name: result for result in verify_reel(reel, director_sheets=False)[0]}["Cortes"]
+        assert broken.status == ERROR and "duracion" in broken.detail, broken
+
+
+def test_a_raw_with_several_pieces_is_decoded_and_analysed_only_once():
+    import checks
+    with tempfile.TemporaryDirectory() as folder:
+        first_raw = _synthetic_video(folder, "IMG_1.mp4", [(1.0, 1.62)], duration=4.0)
+        second_raw = _synthetic_video(folder, "IMG_2.mp4", [(0.5, 0.9)], duration=2.0)
+        for raw, word in ((first_raw, ("trabajo", 1.0, 1.5)), (second_raw, ("hola", 0.5, 0.8))):
+            _write_json(os.path.splitext(raw)[0] + WORDS_SUFFIX, [{"word": word[0], "start": word[1], "end": word[2]}])
+        cuts_list = os.path.join(folder, "reel" + CUTS_MANIFEST_SUFFIX)
+        first_piece = {"fuente": "IMG_1.mp4", "transcripcion_fuente": "IMG_1.words.json", "segmentos": [[0.5, 1.95]],
+                       "duracion": 1.45}
+        second_piece = {"fuente": "IMG_2.mp4", "transcripcion_fuente": "IMG_2.words.json", "segmentos": [[0.3, 1.2]],
+                        "duracion": 0.9}
+        # Five pieces of IMG_1 (one spelled with a different path) and one of IMG_2: two raws, two decodes.
+        same_raw_other_spelling = dict(first_piece, fuente=os.path.join(".", "IMG_1.mp4"))
+        _write_json(cuts_list, {"piezas": [first_piece, first_piece, second_piece, first_piece, same_raw_other_spelling,
+                                           first_piece]})
+        decoded_sources = []
+        real_load_mono = checks.load_mono
+
+        def counting_load_mono(source, *args, **kwargs):
+            decoded_sources.append(os.path.basename(source))
+            return real_load_mono(source, *args, **kwargs)
+
+        checks.load_mono = counting_load_mono
+        try:
+            results = checks.check_cuts_and_room(cuts_list)
+        finally:
+            checks.load_mono = real_load_mono
+        assert sorted(decoded_sources) == ["IMG_1.mp4", "IMG_2.mp4"], decoded_sources
+        cuts, room = results
+        assert cuts.status == OK and "6 tramos de 6 piezas" in cuts.detail, cuts
+        assert room.name == "Ruido" and "más ruidoso" in room.detail, room
+
+
+def test_the_motion_strips_also_stop_at_every_join_between_pieces():
+    from review_sheets import cut_moments
+    with tempfile.TemporaryDirectory() as folder:
+        cuts = os.path.join(folder, "reel" + CUTS_MANIFEST_SUFFIX)
+        _write_json(cuts, {"piezas": [
+            {"fuente": "a.MOV", "transcripcion_fuente": "a.words.json", "segmentos": [[1, 2], [3, 4]], "duracion": 2.0},
+            {"fuente": "b.MOV", "transcripcion_fuente": "b.words.json", "segmentos": [[0, 1]], "duracion": 1.0}]})
+        assert [moment.frame for moment in cut_moments(cuts, 25)] == [25, 50]
+        _write_json(cuts, {"piezas": [{"fuente": "a.MOV", "segmentos": [None], "duracion": 2.0}]})
+        assert cut_moments(cuts, 25) == [], "una lista rota no tiene tiras de cortes (el chequeo «Cortes» lo dice)"
+
+
 def test_hook_process_blocks_with_exit_code_2_and_explains_on_stderr():
     with _home_temporary_folder() as folder:
         cut = _synthetic_video(folder, "cortado.mp4", CUT_REEL_SPANS)

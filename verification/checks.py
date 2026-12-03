@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from closing_question import check_closing_question
 from contact_sheet import make_contact_sheet
 from layout_checks import check_layout, layout_path_for, load_layout
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY,
+                            MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,
                             MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY, REEL_SIZE, TARGET_LOUDNESS_LUFS,
                             WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX, companion_path,
-                            find_cuts_manifest)
+                            find_cuts_manifest, is_multi_source_manifest)
 from results import ERROR, INFO, OK, WARNING, CheckResult  # noqa: F401  (los usan el hook y las pruebas)
 from review_sheets import make_review_sheets
 from sound_checks import check_sound
@@ -34,9 +35,11 @@ CUTS_MANIFEST_HELP = (
     f"Cómo arreglarlo: copiá la lista de cortes del video cortado (<corte>{CUTS_MANIFEST_SUFFIX}) al lado del reel, con el "
     f"nombre del reel (<reel>{CUTS_MANIFEST_SUFFIX}). Forma: {{\"{MANIFEST_SOURCE_KEY}\": \"<crudo, relativo a la lista>\", "
     f"\"{MANIFEST_TRANSCRIPTION_KEY}\": \"<crudo>{WORDS_SUFFIX}\", \"{MANIFEST_SEGMENTS_KEY}\": [[inicio, fin], …]}}, en "
-    f"segundos del crudo. Si el reel no tiene cortes, un solo tramo [0, duración del crudo]. Si se armó con piezas de "
-    f"varios videos y no se puede, {{\"{MANIFEST_UNVERIFIABLE_KEY}\": \"<por qué>\"}}. En proyectos anteriores la lista "
-    f"se llamaba <reel>{LEGACY_CUTS_MANIFEST_SUFFIX} y se sigue aceptando.")
+    f"segundos del crudo. Si el reel no tiene cortes, un solo tramo [0, duración del crudo]. Si se armó con clips de "
+    f"varios crudos, la deja cutting/join_clips.py con la forma de varias fuentes: {{\"{MANIFEST_PIECES_KEY}\": "
+    f"[{{\"{MANIFEST_SOURCE_KEY}\", \"{MANIFEST_TRANSCRIPTION_KEY}\", \"{MANIFEST_SEGMENTS_KEY}\", "
+    f"\"{MANIFEST_PIECE_DURATION_KEY}\"}}, …]}}, en orden. Si no se puede, {{\"{MANIFEST_UNVERIFIABLE_KEY}\": \"<por qué>\"}}. "
+    f"En proyectos anteriores la lista se llamaba <reel>{LEGACY_CUTS_MANIFEST_SUFFIX} y se sigue aceptando.")
 
 
 @dataclass(frozen=True)
@@ -253,18 +256,87 @@ def load_cuts_manifest(path):
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError(f"en «{name}», «{MANIFEST_UNVERIFIABLE_KEY}» tiene que decir por qué no se pueden revisar los cortes")
         return manifest
-    for key in (MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY):
-        if not isinstance(manifest.get(key), str) or not manifest[key].strip():
-            raise ValueError(f"a la lista de cortes «{name}» le falta «{key}» (una ruta relativa a la lista)")
-    segments = manifest.get(MANIFEST_SEGMENTS_KEY)
-    if not isinstance(segments, list) or not segments or not all(_is_segment(segment) for segment in segments):
-        raise ValueError(f"en «{name}», «{MANIFEST_SEGMENTS_KEY}» tiene que ser una lista de pares [inicio, fin] en segundos "
-                         f"del crudo, con inicio < fin (por ejemplo [[0.42, 6.6], [6.93, 13.67]])")
+    if is_multi_source_manifest(manifest):
+        pieces = manifest[MANIFEST_PIECES_KEY]
+        if not pieces:
+            raise ValueError(f"en «{name}», «{MANIFEST_PIECES_KEY}» no puede estar vacía")
+        for number, piece in enumerate(pieces, start=1):
+            _check_source_entry(piece, f"la pieza {number} de «{name}»")
+            duration = piece.get(MANIFEST_PIECE_DURATION_KEY)
+            if not isinstance(duration, (int, float)) or isinstance(duration, bool) or duration <= 0:
+                raise ValueError(f"en la pieza {number} de «{name}», «{MANIFEST_PIECE_DURATION_KEY}» tiene que ser los "
+                                 "segundos que ocupa en el video (un número mayor que 0)")
+        return manifest
+    _check_source_entry(manifest, f"la lista de cortes «{name}»")
     return manifest
 
 
+def _check_source_entry(entry, where):
+    """Checks that a single-source list, or a piece of a multi-source one, has its raw file, transcript and
+    segments."""
+    if not isinstance(entry, dict):
+        raise ValueError(f"{where} tiene que ser un objeto con «{MANIFEST_SOURCE_KEY}», «{MANIFEST_TRANSCRIPTION_KEY}» y "
+                         f"«{MANIFEST_SEGMENTS_KEY}»")
+    for key in (MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY):
+        if not isinstance(entry.get(key), str) or not entry[key].strip():
+            raise ValueError(f"a {where} le falta «{key}» (una ruta relativa a la lista)")
+    segments = entry.get(MANIFEST_SEGMENTS_KEY)
+    if not isinstance(segments, list) or not segments or not all(_is_segment(segment) for segment in segments):
+        raise ValueError(f"en {where}, «{MANIFEST_SEGMENTS_KEY}» tiene que ser una lista de pares [inicio, fin] en "
+                         f"segundos del crudo, con inicio < fin (por ejemplo [[0.42, 6.6], [6.93, 13.67]])")
+
+
+def _cuts_of_pieces(manifest, folder):
+    """The «Cortes» check for the multi-source form: every segment of every piece is checked against its raw file and
+    its transcript, as with a single source (the start and end of each piece too: that is the join with the next
+    piece). Each problem names the piece, its raw file and the second of the video where it falls.
+    Returns (result, [(raw file, analysis of its voice), …])."""
+    problems, analyses, offset, segment_count = [], [], 0.0, 0
+    # Decoding and analysing a whole raw is expensive: pieces cut from the same raw share one analysis.
+    analysis_by_source = {}
+    for number, piece in enumerate(manifest[MANIFEST_PIECES_KEY], start=1):
+        source = os.path.normpath(os.path.join(folder, piece[MANIFEST_SOURCE_KEY]))
+        words = load_words(os.path.normpath(os.path.join(folder, piece[MANIFEST_TRANSCRIPTION_KEY])))
+        source_key = os.path.normcase(source)
+        analysis = analysis_by_source.get(source_key)
+        if analysis is None:
+            analysis = analysis_by_source[source_key] = analyze(load_mono(source))
+            analyses.append((os.path.basename(source), analysis))
+        elapsed = offset
+        for start, end in piece[MANIFEST_SEGMENTS_KEY]:
+            segment_count += 1
+            where = f"pieza {number} («{os.path.basename(source)}»)"
+            in_problem = _in_point_problem(analysis, words, start)
+            if in_problem:
+                problems.append(f"{where}, en el segundo {elapsed:.2f} del video: {in_problem}")
+            elapsed += end - start
+            out_problem = _out_point_problem(analysis, words, end)
+            if out_problem:
+                problems.append(f"{where}, en el segundo {elapsed:.2f} del video: {out_problem}")
+        offset += float(piece[MANIFEST_PIECE_DURATION_KEY])
+    pieces = len(manifest[MANIFEST_PIECES_KEY])
+    if problems:
+        return CheckResult("Cortes", ERROR, "\n".join(problems)), analyses
+    return CheckResult("Cortes", OK, f"{segment_count} tramos de {pieces} piezas ({pieces - 1} uniones): ninguna "
+                                     "palabra cortada al principio ni al final"), analyses
+
+
+def _cuts_and_analyses(manifest_path):
+    """(result of «Cortes», [(raw file, analysis of its voice), …]; empty if no raw file was read)."""
+    if os.path.exists(manifest_path):
+        try:
+            manifest = load_cuts_manifest(manifest_path)
+        except ValueError:
+            manifest = None
+        if is_multi_source_manifest(manifest):
+            return _cuts_of_pieces(manifest, os.path.dirname(os.path.abspath(manifest_path)))
+    result, analysis = _cuts_with_source(manifest_path)
+    return result, [] if analysis is None else [(None, analysis)]
+
+
 def _cuts_with_source(manifest_path):
-    """(resultado de «Cortes», análisis de la voz del crudo o None si no se llegó a leer el crudo)."""
+    """(result of «Cortes», analysis of the raw file's voice or None if the raw file was not read). Single source
+    only; the multi-source form is checked by _cuts_of_pieces."""
     if not os.path.exists(manifest_path):
         return CheckResult("Cortes", ERROR, f"no está la lista de cortes «{os.path.basename(manifest_path)}» al lado del reel: "
                                             f"sin ella no puedo revisar que ningún corte se coma una palabra.\n{CUTS_MANIFEST_HELP}"), None
@@ -287,17 +359,18 @@ def _cuts_with_source(manifest_path):
 
 def check_cuts(manifest_path):
     """Que ningún corte se coma una palabra. Sin lista de cortes es un error: sin ella no se puede revisar nada."""
-    return _cuts_with_source(manifest_path)[0]
+    return _cuts_and_analyses(manifest_path)[0]
 
 
-def check_room_tone(analysis):
+def check_room_tone(analysis, source_name=None):
     """Cuánto está la voz del crudo sobre el ruido de la habitación (S2). Con menos de MIN_ROOM_MARGIN_DB el ruido se
     escucha en las pausas y el chequeo de cortes tiene menos margen: con un soplido 15 dB debajo de la voz, el corte
     de «profesión» de la v2 ya no se detecta (auditoría, hallazgo 11). EXEN6302 está a 12 dB; IMG_4554, a 26."""
     margin = room_margin_db(analysis)
     if margin is None:
         return CheckResult("Ruido", WARNING, "no encontré voz en el crudo para medir el ruido de la habitación")
-    detail = f"la voz del crudo está {margin:.0f} dB sobre el ruido de la habitación"
+    source_label = f"del crudo más ruidoso («{source_name}»)" if source_name else "del crudo"
+    detail = f"la voz {source_label} está {margin:.0f} dB sobre el ruido de la habitación"
     if margin >= MIN_ROOM_MARGIN_DB:
         return CheckResult("Ruido", OK, detail)
     return CheckResult("Ruido", WARNING, f"{detail} (conviene {MIN_ROOM_MARGIN_DB:.0f} dB o más): en las pausas se escucha el "
@@ -307,9 +380,19 @@ def check_room_tone(analysis):
 
 
 def check_cuts_and_room(manifest_path):
-    """El chequeo de cortes y, si se pudo leer el crudo, el del ruido de la habitación."""
-    cuts, analysis = _cuts_with_source(manifest_path)
-    return [cuts] if analysis is None else [cuts, check_room_tone(analysis)]
+    """The cuts check and, if the raw file could be read, the room tone one. With clips of several raw files, the
+    room tone is the one of the raw file with the smallest margin between voice and room (the most audible one)."""
+    cuts, analyses = _cuts_and_analyses(manifest_path)
+    if not analyses:
+        return [cuts]
+    if len(analyses) == 1:
+        return [cuts, check_room_tone(analyses[0][1], analyses[0][0])]
+    measured = [(room_margin_db(analysis), name, analysis) for name, analysis in analyses]
+    measured = [entry for entry in measured if entry[0] is not None]
+    if not measured:
+        return [cuts, check_room_tone(analyses[0][1], analyses[0][0])]
+    _, name, analysis = min(measured, key=lambda entry: entry[0])
+    return [cuts, check_room_tone(analysis, name)]
 
 
 def find_ending_problems(analysis, duration, words):

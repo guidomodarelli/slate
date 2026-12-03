@@ -1368,6 +1368,47 @@ def test_cut_times_come_from_the_cuts_list_and_need_a_cut_right_there():
     assert _raises(TranscriptError, CutList.load_for, os.path.join(tempfile.gettempdir(), "no_existe_x.mp4"))
 
 
+def test_a_video_joined_from_clips_of_several_raws_has_its_inner_cuts_and_every_join_between_clips():
+    """The multi-source list (cutting/join_clips.py): the cuts are those inside each clip and the joins, counted with
+    how long each piece lasts in the video (not with the sum of its segments)."""
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "skill_cut.mp4")
+        with open(os.path.join(folder, "skill_cut.cuts.json"), "w", encoding="utf-8") as manifest_file:
+            json.dump({"piezas": [
+                {"fuente": "a.MOV", "transcripcion_fuente": "a.words.json", "segmentos": [[1.0, 3.0], [4.0, 5.5]],
+                 "duracion": 3.55},
+                {"fuente": "b.MOV", "transcripcion_fuente": "b.words.json", "segmentos": [[0.2, 2.2]], "duracion": 2.0},
+                {"fuente": "c.MOV", "transcripcion_fuente": "c.words.json", "segmentos": [[0.0, 1.0]], "duracion": 1.0}]},
+                manifest_file)
+        cuts = CutList.load_for(video)
+    assert cuts.boundaries == [2.0, 3.55, 5.55], cuts.boundaries
+    assert abs(cuts.duration - 6.55) < 1e-9 and len(cuts.segments) == 4
+    script = Transcript([{"word": "uno", "start": 0.1, "end": 0.5}, {"word": "dos", "start": 3.6, "end": 3.9}])
+    assert cuts.before(script.phrase("dos")) == 3.55, "el corte antes de «dos» es la unión entre los clips"
+
+
+def test_the_reel_of_a_video_joined_from_clips_keeps_the_raw_of_every_piece():
+    import render
+    with tempfile.TemporaryDirectory() as folder:
+        project = os.path.join(folder, "3 Editados", "skill")
+        os.makedirs(project)
+        cut_video = os.path.join(project, "skill_cut.mp4")
+        output = os.path.join(project, "v", "reel_v1.mp4")
+        os.makedirs(os.path.dirname(output))
+        pieces = [{"fuente": f"../../2 Crudos/skill/IMG_{number}.MOV", "transcripcion_fuente": f"IMG_{number}.words.json",
+                   "segmentos": [[0.5, 1.5]], "duracion": 1.0} for number in (5028, 5022)]
+        with open(os.path.join(project, "skill_cut" + CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as current:
+            json.dump({"piezas": pieces}, current)
+        render._copy_cuts_manifest(cut_video, output)
+        with open(os.path.join(project, "v", "reel_v1" + CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
+            manifest = json.load(copied)
+    assert [piece["fuente"] for piece in manifest["piezas"]] == ["../../../2 Crudos/skill/IMG_5028.MOV",
+                                                                 "../../../2 Crudos/skill/IMG_5022.MOV"], manifest
+    assert [piece["transcripcion_fuente"] for piece in manifest["piezas"]] == ["../IMG_5028.words.json",
+                                                                               "../IMG_5022.words.json"]
+    assert [piece["duracion"] for piece in manifest["piezas"]] == [1.0, 1.0]
+
+
 def test_the_example_plan_resolves_against_its_versioned_transcript_and_draws_every_scene():
     """El plan de ejemplo del repo se arma sin el video: sus frases están en la transcripción versionada y cada
     escena dibuja un cuadro."""

@@ -25,8 +25,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from layout_checks import visibility_runs
-from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, MANIFEST_SEGMENTS_KEY, MANIFEST_UNVERIFIABLE_KEY,
-                            text_block_of)
+from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY,
+                            MANIFEST_SEGMENTS_KEY, MANIFEST_UNVERIFIABLE_KEY, cut_times_in_video,
+                            is_multi_source_manifest, text_block_of)
 from thresholds import (FAST_MOTION_PX_PER_FRAME, FFMPEG, MOTION_CROP_MARGIN_RATIO, MOTION_CROP_MIN_WIDTH_PX,
                         MOTION_MAX_STRIPS, MOTION_SHEET_SUFFIX, MOTION_STRIP_FRAMES, MOTION_STRIP_LEAD_FRAMES,
                         MOTION_STRIP_TILE, MOTION_STRIPS_PER_PAGE, PHONE_SHEET_COLUMNS, PHONE_SHEET_MAX_TILES,
@@ -216,10 +217,25 @@ def _segment_seconds(segment):
         return None
 
 
+def _pieces_are_readable(manifest):
+    """Whether every piece of the multi-source form has segments that are pairs of numbers, and its duration."""
+    for piece in manifest[MANIFEST_PIECES_KEY]:
+        if not isinstance(piece, dict) or not isinstance(piece.get(MANIFEST_SEGMENTS_KEY), list):
+            return False
+        if any(_segment_seconds(segment) is None for segment in piece[MANIFEST_SEGMENTS_KEY]):
+            return False
+        try:
+            float(piece.get(MANIFEST_PIECE_DURATION_KEY))
+        except (TypeError, ValueError):
+            return False
+    return True
+
+
 def cut_moments(cuts_path, fps):
-    """Un momento por cada corte del crudo: dónde termina cada tramo en el reel (los tramos van uno detrás de otro).
-    Con una lista de cortes rota (un tramo que no es un par de números) no hay tiras de cortes: el chequeo «Cortes» ya
-    dice qué tiene mal, y las hojas son opcionales, así que no frenan el informe."""
+    """One moment per cut of the raw file: where each segment ends in the reel (segments go one after another) and,
+    in the multi-source form, also each join between pieces (reel_contracts.cut_times_in_video).
+    With a broken cuts list (a segment that is not a pair of numbers) there are no cut strips: the «Cortes» check
+    already says what is wrong, and the sheets are optional, so they do not stop the report."""
     if not cuts_path or not os.path.exists(cuts_path):
         return []
     try:
@@ -229,6 +245,10 @@ def cut_moments(cuts_path, fps):
         return []   # el chequeo de cortes ya avisa qué tiene mal
     if not isinstance(manifest, dict) or MANIFEST_UNVERIFIABLE_KEY in manifest:
         return []
+    if is_multi_source_manifest(manifest):
+        if not _pieces_are_readable(manifest):
+            return []
+        return [Moment(round(time * fps), "corte", WEIGHT_CUT) for time in cut_times_in_video(manifest)]
     segments = manifest.get(MANIFEST_SEGMENTS_KEY)
     if not isinstance(segments, list):
         return []
