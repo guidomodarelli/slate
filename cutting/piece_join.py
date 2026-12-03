@@ -15,7 +15,7 @@ video, se juntan lo que acompaña a cada pieza, para que el reel unido se verifi
     de cada pieza corridos a donde empieza en el reel, así el verificador ve también dos «boom» pegados en la unión.
     Cada efecto ya viene medido contra la voz de su pieza, así que la referencia de la voz del reel queda en null. Si
     ninguna pieza lo tiene (piezas anteriores a la regla), el reel sale sin él; si lo tienen solo algunas, también, y
-    se avisa.
+    se avisa. La música de fondo de cada pieza (desde el 03/12/2026) va igual: un tramo por pieza, corrido a su lugar.
   · La transcripción (<pieza>.words.json, o la que se pase): las palabras de cada pieza corridas a su lugar. Es la que
     usa Reloop (reloop.py upload --transcript) para no volver a transcribir.
 
@@ -45,6 +45,7 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_EYES_KEY, LAYOUT_SCHEMA
                             SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY,
                             WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX,
                             companion_path, find_cuts_manifest, relative_path)
+from reel_contracts import SOUND_MUSIC_END_KEY, SOUND_MUSIC_KEY, SOUND_MUSIC_START_KEY  # noqa: E402
 from thresholds import FFMPEG, FFPROBE  # noqa: E402
 
 FACE_ELEMENT_ID = "face"
@@ -332,7 +333,7 @@ def merge_sound_records(pieces):
         return None, [f"sin registro de sonido en {', '.join(missing)} (renderizadas antes del 30/11/2026): el reel sale "
                       "sin <reel>.sound.json y el verificador no controla sus destellos ni sus efectos; renderizá esas "
                       "piezas de nuevo"]
-    effects, leaks, offset = [], [], 0.0
+    effects, leaks, music, offset = [], [], [], 0.0
     for piece, path in zip(pieces, paths):
         try:
             with open(path, encoding="utf-8") as record_file:
@@ -345,9 +346,12 @@ def merge_sound_records(pieces):
         for effect in record.get(SOUND_EFFECTS_KEY, []):
             effects.append({**effect, SOUND_EFFECT_TIME_KEY: round(float(effect[SOUND_EFFECT_TIME_KEY]) + offset,
                                                                     TIME_DECIMALS)})
+        for track in record.get(SOUND_MUSIC_KEY) or []:
+            music.append({**track, SOUND_MUSIC_START_KEY: round(float(track[SOUND_MUSIC_START_KEY]) + offset, TIME_DECIMALS),
+                          SOUND_MUSIC_END_KEY: round(float(track[SOUND_MUSIC_END_KEY]) + offset, TIME_DECIMALS)})
         offset += piece.duration
     return ({"schema": SOUND_SCHEMA, SOUND_VOICE_REFERENCE_KEY: None, SOUND_LIGHT_LEAKS_KEY: leaks,
-             SOUND_EFFECTS_KEY: effects}, [])
+             SOUND_EFFECTS_KEY: effects, SOUND_MUSIC_KEY: music}, [])
 
 
 # ---------------------------------------------------------------- transcripción

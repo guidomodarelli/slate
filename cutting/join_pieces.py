@@ -29,7 +29,7 @@ EPILOG = f"""ejemplos:
 qué deja al lado del reel:
   <reel>.cuts.json     los tramos del crudo de todas las piezas, en orden (lo pide el verificador y el hook de subida)
   <reel>.layout.json   dónde quedó cada texto y gráfico, si todas las piezas lo traen (lo usa el verificador)
-  <reel>.sound.json    los destellos y efectos de sonido de cada pieza, si todas lo traen (lo usa el verificador)
+  <reel>.sound.json    los destellos, efectos de sonido y música de cada pieza, si todas lo traen (lo usa el verificador)
   <reel>.words.json    las palabras corridas a su lugar, si están (para reloop.py upload --transcript)
 
 códigos de salida:

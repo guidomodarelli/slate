@@ -22,17 +22,26 @@ MAX_FILE_MEGABYTES = 200
 # Volumen: cuánto se puede alejar el reel del objetivo (TARGET_LOUDNESS_LUFS, de reel_contracts.py)
 LOUDNESS_TOLERANCE_LU = 2.5
 
-# Efectos de sonido del motor kinético (<reel>.sound.json, sound_checks.py; Guido, 30/11/2026, con «La cocina» v2).
-# Un efecto de interfaz (pop, tick, click, soft_whoosh, chime) no puede sonar a menos de esto por debajo de las partes
-# fuertes de la voz. El motor los pone a −18 dB (sutil) o −12 dB (medio): queda margen. En la v2 los pop iban a +8,9 dB
-# y los soft_whoosh a −2: se oían por encima de la voz.
-INTERFACE_MAX_ABOVE_VOICE_DB = -10.0
-# Los «boom» (golpe grave, whoosh) pueden ir fuertes, pero de vez en cuando: nunca dos a menos de BOOM_MIN_GAP_SECONDS
-# (dos frases, más o menos: el segundo ya no sorprende) y no más de uno cada BOOM_SECONDS_PER_ALLOWED segundos de reel
-# en promedio (en uno de 50 s, 4: el gancho, un giro, la palabra fuerte y el cierre). En la v2 había 27 (20 golpes y 7
-# whoosh) en 51,5 s, uno cada 1,9 s, y Guido: «si aparece todo el tiempo, es molesto».
-BOOM_MIN_GAP_SECONDS = 6.0
-BOOM_SECONDS_PER_ALLOWED = 12.0
+# Sound of the kinetic engine (<reel>.sound.json, sound_checks.py). Guido, 03/12/2026: "I feel it's missing something"
+# and he chose "Many, without covering the voice": back to an effect on every appearance and every cut, each one measured
+# against the voice, plus optional background music. Every level is the loudest 50 ms window of the sound minus the loud
+# parts of the voice (the 90th percentile of its 50 ms windows), as the engine measures it in the mix.
+# No effect is louder than the voice: the engine places a strong one at 0 dB, so 0.5 dB only absorbs the rounding of
+# the measurement (and an effect cut at the start or end of the reel, which can only come out quieter).
+EFFECT_MAX_ABOVE_VOICE_DB = 0.5
+# Interface effects (pop, tick, click, soft_whoosh, chime) stay under the voice: the engine places them at -12 dB
+# (subtle) or -6 dB (medium), and they never reach -5 dB. With "La cocina" v2 (30/11/2026) pops at +8.9 dB covered it.
+INTERFACE_MAX_ABOVE_VOICE_DB = -5.0
+# The "booms" (impact, whoosh) have no cap on how many or how often since 03/12/2026: only two that step on each other
+# are an error. An impact rings for ~0.5 s (its body decays in 0.22 s), so a second one inside that window muddies the
+# first instead of landing on its own word or cut.
+BOOM_MIN_GAP_SECONDS = 0.5
+# Background music sits well under the voice: while you talk, at least MUSIC_MAX_ABOVE_VOICE_DB under its loud parts
+# (the engine places it at -20 dB by default; broadcast practice keeps music 15 to 25 dB under dialogue so consonants
+# stay clear), and in the pauses, where the engine lifts it a little (+5 dB), never closer than
+# MUSIC_MAX_PAUSE_ABOVE_VOICE_DB.
+MUSIC_MAX_ABOVE_VOICE_DB = -15.0
+MUSIC_MAX_PAUSE_ABOVE_VOICE_DB = -10.0
 
 # Análisis de la voz
 ANALYSIS_SAMPLE_RATE = 16000
