@@ -543,6 +543,50 @@ def test_background_music_can_not_be_asked_louder_than_the_verifier_allows_and_s
             raise AssertionError("una música sin sonido tenía que fallar")
 
 
+def _music_only_in_the_pause(folder, start=3.9, end=5.1):
+    """A test track as long as the reel: silent while the voice sounds (VOICED_SPANS) and noise only in the pause."""
+    from sound import SAMPLE_RATE
+    import wave
+    rng = np.random.default_rng(23)
+    samples = np.zeros((int(MUSIC_TEST_REEL_SECONDS * SAMPLE_RATE), 2), np.float32)
+    playing = rng.standard_normal((int((end - start) * SAMPLE_RATE), 2)).astype(np.float32) * 0.1
+    samples[int(start * SAMPLE_RATE):int(start * SAMPLE_RATE) + len(playing)] = playing
+    path = os.path.join(folder, "tema_que_entra_tarde.wav")
+    with wave.open(path, "wb") as wav_file:
+        wav_file.setnchannels(2)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(SAMPLE_RATE)
+        wav_file.writeframes((samples * 32767).astype(np.int16).tobytes())
+    return path
+
+
+def test_music_silent_while_the_voice_sounds_is_not_raised_over_the_voice():
+    """Codex, PR #39: a track that is silent all the time the voice sounds and starts playing in a later pause measured
+    -120 dB "while talking", so the gain raised it about 76 dB and the peak limiter then pushed the whole mix (the voice
+    too) down. The voice has to stay at its level and the music under it."""
+    from sound import SAMPLE_RATE, BackgroundMusic, build_soundtrack, levels_db
+    from thresholds import MUSIC_MAX_PAUSE_ABOVE_VOICE_DB
+    with tempfile.TemporaryDirectory() as folder:
+        voice_path = _voice_with_pause(folder)
+        mix_path = os.path.join(folder, "mezcla.wav")
+        report = build_soundtrack(voice_path, [], mix_path, BackgroundMusic(_music_only_in_the_pause(folder)))
+        mix = _read_stereo_wav(mix_path)
+        music = mix - _read_stereo_wav(voice_path)
+
+    def loud_parts(samples, start, end):
+        return float(np.percentile(levels_db(samples[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)]), 90))
+
+    voice_in_the_mix = loud_parts(mix, 2.0, 3.3) - report.voice_reference_dbfs
+    assert abs(voice_in_the_mix) < 1.0, (
+        f"ERROR: la voz quedó a {voice_in_the_mix:+.1f} dB de su nivel en la mezcla. POR QUÉ: una música muda mientras "
+        f"hablás se subía decenas de dB y el limitador bajaba todo, también la voz. CÓMO: revisá music_bed en "
+        f"styles/kinetic/sound.py.")
+    music_in_the_pause = loud_parts(music, 4.1, 4.9) - report.voice_reference_dbfs
+    assert -40 < music_in_the_pause <= MUSIC_MAX_PAUSE_ABOVE_VOICE_DB + 0.5, ("la música suena debajo de la voz",
+                                                                              music_in_the_pause, report.music)
+    assert report.music.pause_above_voice_db <= MUSIC_MAX_PAUSE_ABOVE_VOICE_DB + 0.5, report.music
+
+
 def test_a_reel_rendered_with_music_and_a_pixelate_records_its_music_next_to_the_reel():
     """The plan passes the music with ReelPlan(music_path=…, music_level_db=…): the render mixes it before the -14 LUFS
     normalization and leaves it in <reel>.sound.json, measured against the voice."""

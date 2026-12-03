@@ -37,7 +37,7 @@ import numpy as np
 import kinetic_paths  # noqa: F401  (verification/: el contrato del registro de sonido)
 from reel_contracts import (SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE, SOUND_FAMILY_OF_KIND, SOUND_LEVEL_MEDIUM,
                             SOUND_LEVEL_STRONG, SOUND_LEVEL_SUBTLE)
-from thresholds import MUSIC_MAX_ABOVE_VOICE_DB
+from thresholds import MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB
 from video_io import FFMPEG
 
 SAMPLE_RATE = 48000
@@ -424,14 +424,29 @@ def _loud_parts_db(levels, where):
 
 def music_bed(music, voice, reference, level_db, where):
     """The music ready to add to the voice: fitted to its length, ducked under it, with its fades and with its loud parts
-    at level_db from the loud parts of the voice while the voice sounds. Returns (samples, dB above the voice while it
-    sounds, dB above the voice in the pauses or None)."""
+    at level_db from the loud parts of the voice while the voice sounds. If the music is silent all the time the voice
+    sounds (an intro that starts playing in a later pause), its own loud parts inside the reel are the reference
+    instead, so it is not raised tens of dB. Either way the gain never leaves the music's loud parts in the pauses above
+    MUSIC_MAX_PAUSE_ABOVE_VOICE_DB from the voice. Returns (samples, dB above the voice while it sounds, dB above the
+    voice in the pauses or None)."""
     if len(music) == 0 or levels_db(music).max() < MIN_VOICE_REFERENCE_DBFS:
         raise ValueError(f"sound.music_bed: la música «{where}» no tiene sonido (o ffmpeg no encontró su audio)")
     active = voice_activity(voice, reference)
     bed = fit_music(music, len(voice)) * ducking_gain(active, len(voice)) * _fades(len(voice))
-    while_talking = _loud_parts_db(levels_db(bed), active)
-    bed *= np.float32(10 ** ((reference + level_db - while_talking) / 20))
+    levels = levels_db(bed)
+    audible = levels >= MIN_VOICE_REFERENCE_DBFS
+    if not audible.any():
+        raise ValueError(f"sound.music_bed: la música «{where}» no suena dentro del reel (lo que tiene de sonido queda "
+                         f"después de los {len(voice) / SAMPLE_RATE:.1f} s que dura el video); usá un tema que suene "
+                         f"desde el principio")
+    while_talking = _loud_parts_db(levels, active)
+    if while_talking is None or while_talking < MIN_VOICE_REFERENCE_DBFS:
+        while_talking = _loud_parts_db(levels, audible)
+    gain_db = reference + level_db - while_talking
+    in_pauses = _loud_parts_db(levels, ~active)
+    if in_pauses is not None:
+        gain_db = min(gain_db, reference + MUSIC_MAX_PAUSE_ABOVE_VOICE_DB - in_pauses)
+    bed *= np.float32(10 ** (gain_db / 20))
     levels = levels_db(bed)
     above = _loud_parts_db(levels, active) - reference
     in_pauses = _loud_parts_db(levels, ~active)
