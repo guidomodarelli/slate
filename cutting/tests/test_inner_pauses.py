@@ -1,10 +1,9 @@
-"""Pruebas de las pausas entre palabras (cutting/inner_pauses.py, pause_signals.py, review_pauses.py y cut.py).
+"""Tests of the pauses between words (cutting/inner_pauses.py, pause_signals.py, review_pauses.py and cut.py).
 
-Correr con el Python del kit (no necesita pytest):  python cutting/tests/test_inner_pauses.py
+Run with the kit's Python (no pytest needed):  python cutting/tests/test_inner_pauses.py
 
-Usan audio y video sintéticos armados en una carpeta temporal: vocales de 150 Hz como «palabras» y, en el video, un
-cuadrado que se mueve durante una pausa (una «acción», como cebar el mate). Nada se escribe en «2 Crudos» ni en
-«3 Editados».
+They use synthetic audio and video built in a temporary folder: 150 Hz vowels as «words» and, in the video, a square
+that moves during a pause (an «action», like preparing the mate). Nothing is written to «2 Crudos» or «3 Editados».
 """
 import json
 import os
@@ -43,12 +42,12 @@ CUT_PROGRAM = os.path.join(CUTTING_FOLDER, "cut.py")
 REVIEW_PROGRAM = os.path.join(CUTTING_FOLDER, "review_pauses.py")
 FPS = 30
 AUDIO_RATE = 48000
-# «Hola | que tal. | Bien gracias.»: una duda de 0,40 s entre «Hola» y «que», y 1,0 s entre «tal.» y «Bien» con un
-# cuadrado que se mueve en el video (una acción, como cebar el mate)
+# «Hola | que tal. | Bien gracias.»: a 0.40 s hesitation between «Hola» and «que», and 1.0 s between «tal.» and «Bien»
+# with a square moving in the video (an action, like preparing the mate)
 VOICES = [("Hola", 0.50, 0.90), ("que", 1.30, 1.60), ("tal.", 1.60, 1.90), ("Bien", 2.90, 3.30), ("gracias.", 3.30, 3.70)]
 DURATION = 4.5
 ACTION_SPAN = (2.0, 2.8)
-LEAD = 0.05   # la transcripción precisa empieza cada palabra 0,05 s antes de su voz
+LEAD = 0.05   # the precise transcription starts each word 0.05 s before its voice
 
 
 def _run(program, *arguments):
@@ -59,7 +58,7 @@ def _run(program, *arguments):
 
 
 def _voice_audio(rate, voices=VOICES, duration=DURATION, louder=None):
-    """Vocales de 150 Hz con armónicos en cada tramo de voices; louder = (texto, dB) sube esa palabra."""
+    """150 Hz vowels with harmonics in each span of voices; louder = (text, dB) raises that word."""
     seconds = np.arange(int(duration * rate)) / rate
     audio = np.random.default_rng(5).normal(0, 0.001, len(seconds))
     for text, start, end in voices:
@@ -79,7 +78,7 @@ def _masks(analysis):
 
 
 def _synthetic_raw(folder, name="PAUSA.mp4"):
-    """Un crudo: video gris quieto con un cuadrado que se mueve en ACTION_SPAN, y la voz de VOICES."""
+    """A raw file: a still gray video with a square moving during ACTION_SPAN, and the voice of VOICES."""
     raw = os.path.join(folder, name)
     audio_path = os.path.join(folder, "voz.raw")
     _voice_audio(AUDIO_RATE).tofile(audio_path)
@@ -100,7 +99,7 @@ def _pause(before, after, start, end):
     return Pause(pause_id("X.MOV", 0, before, after), 1, 0, before, after, start, end)
 
 
-# ── Clases (medición, sin IA) ──────────────────────────────────────────────────
+# ── Kinds (measured, without AI) ──────────────────────────────────────────────────
 def test_each_kind_of_pause_comes_from_its_signals():
     flat = Prosody(energy_jump_db=-8.0, pitch_jump_semitones=-1.0)
     assert classify(_pause("pasos", "y", 1.0, 1.23), flat, 1.1, False, False).kind == PAUSE_KIND_UNINTENTIONAL
@@ -113,7 +112,7 @@ def test_each_kind_of_pause_comes_from_its_signals():
     assert keyword.kind == PAUSE_KIND_EMPHASIS and keyword.signals["emphasis_word"], keyword
     assert classify(_pause("a", "la", 1.0, 1.08), flat, 1.0, False, False).kind == PAUSE_KIND_MICRO
     assert classify(_pause("enseño", "IA.", 1.0, 1.4), flat, 1.0, True, False).kind == PAUSE_KIND_WITH_VOICE
-    # Un movimiento fuerte en una pausa corta (mover la cabeza) no es una acción
+    # Strong motion in a short pause (moving the head) is not an action
     assert classify(_pause("horas", "a", 1.0, 1.22), flat, 3.1, False, False).kind == PAUSE_KIND_UNINTENTIONAL
 
 
@@ -140,7 +139,7 @@ def test_each_kind_has_its_target_and_short_gains_are_not_worth_a_cut():
     assert small.target is None, "achicar 0,05 s no se nota y suma un corte"
 
 
-# ── Quién decide: --keep-pauses > persona > Claude > --keep-pause > medición ─────────
+# ── Who decides: --keep-pauses > person > Claude > --keep-pause > measurement ─────────
 def test_the_person_beats_claude_who_beats_keep_pause_who_beats_the_measurement():
     doubt = classify(_pause("pasos", "y", 1.0, 1.4), Prosody(-8.0, 0.0), 1.0, False, False)
     person = {"id": doubt.id, "decision": "keep", "author": "guido", "at": "2026-12-03T10:00:00-03:00"}
@@ -182,7 +181,31 @@ def test_claude_never_overwrites_a_mark_of_the_person_and_orphans_are_found():
     assert [mark["id"] for mark in orphan_marks(marks + [dict(marks[0], id=found.id)], [found])] == ["pabc", "pabc"]
 
 
-# ── Achicar: el tramo se parte con los bordes de cualquier corte ──────────────────
+def test_the_first_mark_creates_a_marks_folder_that_does_not_exist_yet():
+    # review_pauses.py --salida <new folder>: the first mark used to fail with FileNotFoundError
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "proyecto nuevo", "skill", "X.pause_marks.json")
+        mark = write_mark(path, "../X.MOV", "pabc", "keep", "claude", "2026-12-03T09:00:00-03:00")
+        marks = load_marks(path)
+    assert mark["id"] == "pabc" and [saved["id"] for saved in marks] == ["pabc"], marks
+
+
+def test_an_orphan_mark_is_reported_even_when_the_segments_have_no_pauses():
+    # «que tal.» has no pause between its words: the plan used to return before writing the pause warnings
+    with tempfile.TemporaryDirectory() as folder:
+        raw = _synthetic_raw(folder)
+        project = os.path.join(folder, "proyecto")
+        write_mark(os.path.join(project, "PAUSA.pause_marks.json"), "../PAUSA.mp4", "p0000000000", "keep", "guido",
+                   "2026-12-03T10:00:00-03:00")
+        result = _run(CUT_PROGRAM, raw, "--transcripcion", os.path.join(folder, "PAUSA.words.json"), "--salida",
+                      project, "--tramo", "que", "tal.", "--plan")
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "Pausas entre palabras" not in output, output
+    assert "p0000000000" in output and "no encuentra su pausa" in output, output
+
+
+# ── Shortening: the segment is split with the edges of any cut ──────────────────
 def test_a_doubt_inside_a_tramo_is_shortened_without_eating_any_word():
     samples = _voice_audio(ANALYSIS_SAMPLE_RATE)
     analysis = analyze(samples)
@@ -219,7 +242,7 @@ def test_a_louder_word_after_the_pause_is_measured_as_emphasis():
     assert stressed.kind == PAUSE_KIND_EMPHASIS and stressed.signals["energy_jump_db"] > 5, stressed
 
 
-# ── Movimiento: siempre en el crudo de la voz ────────────────────────────────────
+# ── Motion: always on the voice's raw file ────────────────────────────────────
 def test_motion_is_measured_on_the_raw_and_a_moving_pause_is_an_action():
     with tempfile.TemporaryDirectory() as folder:
         raw = _synthetic_raw(folder)

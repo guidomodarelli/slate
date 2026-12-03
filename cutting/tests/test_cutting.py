@@ -782,10 +782,10 @@ def test_an_hdr_iphone_raw_comes_out_in_sdr_with_only_the_aac_track():
     assert streams[0]["color_transfer"] == "bt709" and streams[0]["r_frame_rate"] == "60/1"
 
 
-# ── Bordes sobre la voz real (reel «skill», 03/12/2026) ─────────────────────────────
+# ── Edges on the real voice (reel «skill», 03/12/2026) ─────────────────────────────
 def _synthetic_voice(duration, events, seed=3):
-    """Audio a 16 kHz con habitación muy baja y tramos («voice»: vocal de 150 Hz con armónicos; «mouth»: ruido de boca
-    de banda ancha; «s»: una «s» entre 3,5 y 7 kHz), events = [(inicio, fin, tipo, nivel)]."""
+    """16 kHz audio with a very quiet room and spans («voice»: a 150 Hz vowel with harmonics; «mouth»: a broadband
+    mouth noise; «s»: an «s» between 3.5 and 7 kHz), events = [(start, end, kind, level)]."""
     from thresholds import ANALYSIS_SAMPLE_RATE
     generator = np.random.default_rng(seed)
     samples = generator.normal(0, 0.001, int(duration * ANALYSIS_SAMPLE_RATE))
@@ -817,8 +817,8 @@ def _real_voice_masks(analysis):
 
 
 def test_a_mouth_noise_far_below_the_voice_does_not_move_the_start_earlier():
-    # IMG_5022: un ruido de boca 30 dB debajo de la voz (1,57–1,87 s) contaba como voz y el tramo arrancaba 0,45 s antes
-    # de la voz real. Ahora el borde va al ras de la voz y puede caer en el silencio entre el ruido y la voz.
+    # IMG_5022: a mouth noise 30 dB below the voice (1.57–1.87 s) counted as voice and the segment started 0.45 s before
+    # the real voice. Now the edge goes tight to the voice and may land in the silence between the noise and the voice.
     analysis = analyze(_synthetic_voice(3.0, [(0.50, 0.90, "mouth", 0.1 * 10 ** (-30 / 20)), (1.0, 1.5, "voice", 0.1)]))
     masks = _real_voice_masks(analysis)
     words = _words([("Con", 0.93, 1.25), ("algo", 1.25, 1.5)])
@@ -829,7 +829,7 @@ def test_a_mouth_noise_far_below_the_voice_does_not_move_the_start_earlier():
 
 
 def test_a_soft_s_at_both_borders_stays_inside_the_tramo():
-    # Una «s» suave al principio y al final está pegada a la vocal: es parte de la palabra y el corte no se la come
+    # A soft «s» at the start and at the end is glued to the vowel: it is part of the word and the cut does not eat it
     analysis = analyze(_synthetic_voice(3.0, [(0.92, 1.0, "s", 0.01), (1.0, 1.5, "voice", 0.1), (1.5, 1.64, "s", 0.01)]))
     masks = _real_voice_masks(analysis)
     words = _words([("Seis", 0.88, 1.64)])

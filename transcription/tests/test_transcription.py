@@ -438,8 +438,8 @@ def _real_analysis(raw):
 
 
 def _synthetic_voice(duration, events, seed=3):
-    """Audio a 16 kHz: habitación muy baja y tramos («voice», una vocal de 150 Hz con armónicos; «mouth», un ruido de
-    boca de banda ancha; «s», una «s» entre 3,5 y 7 kHz), events = [(inicio, fin, tipo, nivel)]."""
+    """16 kHz audio: a very quiet room and spans («voice», a 150 Hz vowel with harmonics; «mouth», a broadband mouth
+    noise; «s», an «s» between 3.5 and 7 kHz), events = [(start, end, kind, level)]."""
     import numpy as np
     from thresholds import ANALYSIS_SAMPLE_RATE
     generator = np.random.default_rng(seed)
@@ -465,12 +465,12 @@ def _synthetic_voice(duration, events, seed=3):
     return samples.astype(np.float32)
 
 
-MOUTH_NOISE_LEVEL = 0.1 * 10 ** (-30 / 20)   # 30 dB debajo de la voz, como el ruido de boca de IMG_5022
+MOUTH_NOISE_LEVEL = 0.1 * 10 ** (-30 / 20)   # 30 dB below the voice, like the mouth noise of IMG_5022
 
 
 def test_a_word_the_model_put_on_a_mouth_noise_moves_to_its_voice():
-    # IMG_5022 (03/12/2026): «Con» empezaba en 1,60 s, sobre un ruido de boca 30 dB debajo de la voz, y la voz
-    # arrancaba en 1,975: el corte dejaba 0,45 s de silencio adentro
+    # IMG_5022 (03/12/2026): «Con» started at 1.60 s, on a mouth noise 30 dB below the voice, and the voice started at
+    # 1.975: the cut left 0.45 s of silence inside
     from transcriber import VOICE_TIMING, voice_masks_from_analysis
     from voice_analysis import analyze, speech_windows
     from settings import SPEECH_BREATH_MIN_SECONDS, SPEECH_SIBILANT_EXCESS_DB, ONSET_LEAD_SECONDS
@@ -480,14 +480,15 @@ def test_a_word_the_model_put_on_a_mouth_noise_moves_to_its_voice():
     speech = voice_masks_from_analysis(analysis).speech
     assert not any(speech[50:80]) and all(speech[100:150]), "el ruido de boca no es habla; la voz sí"
     refined = refine_with_voice([_word("Con", 0.55, 0.80), _word("algo", 1.05, 1.50)], speech, VOICE_TIMING)
-    # El análisis ve la vocal unos 20 ms antes (su cuadro de 32 ms): «Con» arranca ~0,05 s antes de eso, lejos del ruido
+    # The analysis sees the vowel about 20 ms early (its 32 ms frame): «Con» starts ~0.05 s before that, far from
+    # the noise
     assert 1.0 - ONSET_LEAD_SECONDS - 0.03 <= refined[0].start <= 1.0, refined
     assert refined[0].end <= refined[1].start <= 1.5, refined
 
 
 def test_a_soft_s_glued_to_the_voice_is_still_part_of_the_word():
-    # Una «s» del principio o del final está pegada a la vocal y tiene mucha menos energía en la banda de la voz:
-    # tiene que seguir siendo habla aunque no llegue a la voz fuerte
+    # An «s» at the start or the end is glued to the vowel and has much less energy in the voice band: it must still be
+    # speech even though it does not reach the strong voice
     from transcriber import voice_masks_from_analysis
     from voice_analysis import analyze
     analysis = analyze(_synthetic_voice(3.0, [(0.93, 1.0, "s", 0.01), (1.0, 1.5, "voice", 0.1),
@@ -497,8 +498,8 @@ def test_a_soft_s_glued_to_the_voice_is_still_part_of_the_word():
 
 
 def test_two_short_words_said_fast_after_a_pause_fit_in_their_voice():
-    # «¿Qué le» de IMG_5086: 0,14 s de voz para las dos; con 0,08 s mínimos por palabra no entraban y quedaban en la
-    # respiración de antes (1,04–1,52 s)
+    # «¿Qué le» in IMG_5086: 0.14 s of voice for both; with a 0.08 s minimum per word they did not fit and stayed on the
+    # breath before (1.04–1.52 s)
     timing = replace(TIMING, max_early_shift=0.8, max_early_words=3, min_shared_word=0.05)
     voiced = _voiced(3.0, [(1.58, 1.68), (1.75, 2.10)])
     words = [_word("¿Qué", 1.08, 1.52), _word("le", 1.53, 1.67), _word("explicas", 1.68, 2.10)]

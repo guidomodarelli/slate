@@ -1,11 +1,11 @@
-"""Lista las pausas entre palabras de un crudo para que Claude las revise, y guarda su marca (o la de la persona).
+"""Lists the pauses between words of a raw file for Claude to review, and saves its mark (or the person's).
 
-La segunda de las tres capas (Guido, 03/12/2026: «sin inteligencia artificial, y al final revisás con inteligencia
-artificial esos cortes, para que el usuario tenga que decidir menos todavía»): cut.py mide y clasifica cada pausa
-sin IA; con esto Claude ve cada una con su frase entera, sus señales, su clase, su confianza y la marca que tenga, y
-deja la suya en <crudo>.pause_marks.json (la carpeta del proyecto). Los ids son los mismos que los de cut.py y Reloop:
-salen del crudo y de las dos palabras de la transcripción del crudo, así que una marca vale para cualquier corte de
-ese crudo. Se mide todo el crudo (no solo los tramos), y el movimiento siempre en el crudo.
+The second of the three layers (Guido, 03/12/2026: «sin inteligencia artificial, y al final revisás con inteligencia
+artificial esos cortes, para que el usuario tenga que decidir menos todavía»): cut.py measures and classifies each
+pause without AI; with this, Claude sees each one with its whole phrase, its signals, kind, confidence and any mark it
+has, and leaves its own in <raw>.pause_marks.json (the project folder). The ids are the same as cut.py's and Reloop's:
+they come from the raw file and the two words of the raw file's transcription, so a mark applies to any cut of that
+raw file. The whole raw file is measured (not only the segments), and the motion always on the raw file.
 """
 import json
 import os
@@ -30,6 +30,8 @@ from voice_analysis import analyze, load_mono  # noqa: E402
 use_utf8_output()
 
 PROGRAM = "review_pauses.py"
+DESCRIPTION = ("Lista las pausas entre palabras de un crudo para que Claude las revise, y guarda su marca "
+               "(o la de la persona).")
 CONTEXT_WORDS = 8
 EXIT_MARK_REFUSED = 1
 EPILOG = f"""ejemplos:
@@ -54,7 +56,7 @@ códigos de salida:
 
 
 def build_parser():
-    parser = SpanishParser(prog=PROGRAM, description=(__doc__ or "").split("\n", 1)[0], epilog=EPILOG)
+    parser = SpanishParser(prog=PROGRAM, description=DESCRIPTION, epilog=EPILOG)
     parser.add_argument("crudo", metavar="CRUDO", help="el video del que sale la voz (el movimiento se mide en él)")
     parser.add_argument("--transcripcion", metavar="WORDS", required=True,
                         help="su transcripción precisa (transcription/transcribe.py)")
@@ -78,7 +80,7 @@ def marks_path_for(options):
 
 
 def raw_pauses(raw_path, words, marks, emphasis_words=()):
-    """(pausas de todo el crudo clasificadas y decididas, de dónde se midió el movimiento o None)."""
+    """(the whole raw file's pauses, classified and decided; where the motion was measured, or None)."""
     samples = load_mono(raw_path)
     analysis = analyze(samples)
     masks = ignore_clicks(placement_masks(voice_masks_from_analysis(analysis)))
@@ -92,7 +94,7 @@ def raw_pauses(raw_path, words, marks, emphasis_words=()):
 
 
 def context(words, pause):
-    """La frase alrededor de la pausa, con la pausa marcada «‖»."""
+    """The phrase around the pause, with the pause marked «‖»."""
     first = max(0, pause.before_index - CONTEXT_WORDS + 1)
     last = min(len(words), pause.after_index + CONTEXT_WORDS)
     before = " ".join(word.text for word in words[first:pause.after_index])

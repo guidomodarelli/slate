@@ -1,10 +1,10 @@
-"""Silencio en cada unión y cada corte interno del reel: de la voz de un lado a la del otro (chequeo «Pausas»).
+"""Silence at each join and each internal cut of the reel: from the voice on one side to the other's («Pausas» check).
 
 Reel «skill», 03/12/2026 (Guido: «el gancho tiene que ser lo más de corrido posible […] pasa, no sé si medio segundo o
-un segundo, y es mucho tiempo»): con los cortes al ras cada unión deja ~0,15–0,20 s, pero 12 de 22 dejaban 0,4–0,9 s
-porque el corte arrancaba en un ruido de boca que la transcripción tomaba como palabra. Se mide en el crudo de cada
-lado, con la voz de las palabras (anchored_speech: sin ruidos de boca, chasquidos ni respiraciones sueltas; una «s»
-cuenta como voz), y se avisa (no es un error: una pausa larga puede ser a propósito) desde MAX_JOIN_SILENCE_SECONDS.
+un segundo, y es mucho tiempo»): with tight cuts each join leaves ~0.15–0.20 s, but 12 of 22 left 0.4–0.9 s because
+the cut started on a mouth noise the transcription took for a word. It is measured on each side's raw file, with the
+words' voice (anchored_speech: without mouth noises, clicks or loose breaths; an «s» counts as voice), and it warns
+(it is not an error: a long pause may be intentional) from MAX_JOIN_SILENCE_SECONDS.
 """
 from dataclasses import dataclass
 
@@ -20,8 +20,8 @@ CHECK_NAME = "Pausas"
 
 @dataclass(frozen=True)
 class CutSide:
-    """Un tramo en el orden del reel: de qué crudo (label para el mensaje, analysis de su voz), dónde empieza y termina
-    en el crudo y en qué segundo del reel termina."""
+    """A segment in the reel's order: which raw file (label for the message, analysis of its voice), where it starts
+    and ends in the raw file and at which second of the reel it ends."""
     label: str
     source_key: str
     analysis: object
@@ -38,7 +38,7 @@ def _speech(analysis, cache):
 
 
 def silence_after_voice(speech, end, search=JOIN_SILENCE_SEARCH_SECONDS):
-    """Segundos entre el fin de la última voz antes de end y end (search si no hay voz en ese tramo)."""
+    """Seconds between the end of the last voice before end and end (search if there is no voice in that span)."""
     last = int(np.floor(end / ENERGY_WINDOW_SECONDS))
     first = max(0, last - int(round(search / ENERGY_WINDOW_SECONDS)))
     voiced = np.flatnonzero(np.asarray(speech[first:min(last, len(speech))], bool))
@@ -46,7 +46,7 @@ def silence_after_voice(speech, end, search=JOIN_SILENCE_SEARCH_SECONDS):
 
 
 def silence_before_voice(speech, start, search=JOIN_SILENCE_SEARCH_SECONDS):
-    """Segundos entre start y el arranque de la primera voz después (search si no hay voz en ese tramo)."""
+    """Seconds between start and the onset of the first voice after it (search if there is no voice in that span)."""
     first = max(0, int(np.floor(start / ENERGY_WINDOW_SECONDS)))
     last = min(len(speech), first + int(round(search / ENERGY_WINDOW_SECONDS)))
     voiced = np.flatnonzero(np.asarray(speech[first:last], bool))
@@ -54,8 +54,9 @@ def silence_before_voice(speech, start, search=JOIN_SILENCE_SEARCH_SECONDS):
 
 
 def long_joins(sides):
-    """[(segundo del reel, silencio, antes, después, etiqueta del lado de antes, del de después)] de cada unión o corte
-    interno con más de MAX_JOIN_SILENCE_SECONDS. Dos tramos seguidos del mismo crudo que se tocan no son un corte."""
+    """[(reel second, silence, before, after, label of the side before, of the side after)] of each join or internal
+    cut with more than MAX_JOIN_SILENCE_SECONDS. Two consecutive segments of the same raw file that touch are not a
+    cut."""
     cache, found = {}, []
     for current, following in zip(sides, sides[1:]):
         if current.source_key == following.source_key and abs(current.end - following.start) < SAME_POINT_SECONDS:
@@ -68,7 +69,7 @@ def long_joins(sides):
 
 
 def check_join_silences(sides):
-    """El chequeo «Pausas»: un aviso por cada unión o corte con más de MAX_JOIN_SILENCE_SECONDS de silencio."""
+    """The «Pausas» check: a warning for each join or cut with more than MAX_JOIN_SILENCE_SECONDS of silence."""
     joins = max(0, len(sides) - 1)
     found = long_joins(sides)
     if not found:

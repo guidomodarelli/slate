@@ -115,45 +115,44 @@ MANIFEST_PIECE_DURATION_KEY = "duracion"
 WORDS_SUFFIX = ".words.json"
 WORD_TEXT_KEY, WORD_START_KEY, WORD_END_KEY = "word", "start", "end"
 WORD_CONFIDENCE_KEY = "conf"   # solo en la transcripción precisa (transcription/transcribe.py)
-# Desde el 03/12/2026 «start» y «end» son donde empieza y termina la voz de la palabra (con 0,05 s de aire antes del
-# arranque), sin contar respiraciones, ruidos de boca, chasquidos ni ruido de afuera: el silencio entre dos palabras es
-# el «start» de una menos el «end» de la anterior. La forma no cambia.
+# Since 03/12/2026 «start» and «end» are where the word's voice starts and ends (with 0.05 s of air before the onset),
+# not counting breaths, mouth noises, clicks or outside noise: the silence between two words is the «start» of one
+# minus the «end» of the previous one. The shape does not change.
 
-# ── Pausas de un corte (<corte>.pauses.json) y marcas de la persona (<crudo>.pause_marks.json) ──
-# Las escribe y las lee cutting/cut.py (inner_pauses.py); Reloop las muestra para que la persona marque cada pausa.
-# <corte>.pauses.json, al lado del corte (03/12/2026):
-#   {"schema": "slate.cut_pauses/1", "source": "<crudo, relativo a la lista>", "transcript": "<crudo>.words.json",
-#    "motion_source": "<el video en el que se midió el movimiento: siempre el crudo de la voz>",
-#    "pauses": [{"id": "<estable>", "segment": <número de tramo pedido, desde 1>,
-#                "before": {"index": <i en la transcripción del crudo>, "word": "<texto>"},
-#                "after": {"index": <i + 1>, "word": "<texto>"},
-#                "start": <fin de la voz de «before», s del crudo>, "end": <arranque de la voz de «after»>,
-#                "duration": <end - start>, "kind": "<PAUSE_KINDS>", "reasons": ["<por qué, en castellano>"],
-#                "signals": {"punctuation": "<signo o null>", "motion_ratio": <x o null>,
-#                            "energy_jump_db": <dB o null>, "pitch_jump_semitones": <st o null>,
-#                            "closing_fall_semitones": <st o null>, "emphasis_word": <bool>,
+# ── Pauses of a cut (<cut>.pauses.json) and the person's marks (<raw>.pause_marks.json) ──
+# cutting/cut.py writes and reads them (inner_pauses.py); Reloop shows them so the person can mark each pause.
+# <cut>.pauses.json, next to the cut (03/12/2026):
+#   {"schema": "slate.cut_pauses/1", "source": "<raw, relative to the list>", "transcript": "<raw>.words.json",
+#    "motion_source": "<the video the motion was measured on: always the voice's raw file>",
+#    "pauses": [{"id": "<stable>", "segment": <number of the requested segment, from 1>,
+#                "before": {"index": <i in the raw file's transcript>, "word": "<text>"},
+#                "after": {"index": <i + 1>, "word": "<text>"},
+#                "start": <end of the voice of «before», s of the raw>, "end": <onset of the voice of «after»>,
+#                "duration": <end - start>, "kind": "<PAUSE_KINDS>", "reasons": ["<why, in Spanish>"],
+#                "signals": {"punctuation": "<mark or null>", "motion_ratio": <x or null>,
+#                            "energy_jump_db": <dB or null>, "pitch_jump_semitones": <st or null>,
+#                            "closing_fall_semitones": <st or null>, "emphasis_word": <bool>,
 #                            "voice_inside": <bool>},
-#                "confidence": "high" | "low", "confidence_reasons": ["<por qué es baja>"],
-#                "decided_by": "<PAUSE_DECIDERS>", "result_duration": <en cuánto queda, s>, "shortened": <bool>,
-#                "mark": <la marca que se aplicó, tal cual está en pause_marks, o null>}, …]}
-# El «id» no cambia al volver a cortar: sale del crudo y de las dos palabras (índice y texto) en la transcripción del
-# crudo (pause_id). Si se vuelve a transcribir y cambian las palabras, cambia, y la marca vieja queda huérfana (cut.py
-# avisa y la ignora).
-# Tres capas (Guido, 03/12/2026: «sin inteligencia artificial, y al final revisás con inteligencia artificial esos
-# cortes, para que el usuario tenga que decidir menos todavía»): la medición (cut.py, sin IA) clasifica cada pausa con
-# una confianza («confidence»: high o low, con «confidence_reasons»: baja si una señal queda cerca de su umbral o las
-# señales se contradicen); Claude la revisa en la sesión (cutting/review_pauses.py) y deja su marca; la persona ve solo
-# lo que Claude marcó «needs_review» y decide en Reloop.
-# <crudo>.pause_marks.json, en la carpeta del proyecto (lo escriben Reloop y cutting/review_pauses.py; cut.py lo lee):
-#   {"schema": "slate.pause_marks/1", "source": "<crudo, relativo>",
-#    "marks": [{"id": "<de la pausa>", "decision": "keep" | "shorten" | "ok", "author": "claude" | "<persona: guido…>",
-#               "at": "<ISO 8601>", "needs_review": <bool>, "note": "<opcional>"}, …]}
-# keep: respetar la pausa tal cual; shorten: achicarla a una micropausa; ok: la clasificación está bien (se corta como
-# dice la clase). Hay a lo sumo una marca de Claude y una de la persona por pausa (escribir otra reemplaza la del mismo
-# autor). Precedencia: la marca de la persona > la de Claude > --keep-pause > la clasificación medida; --keep-pauses
-# (no achicar ninguna) gana sobre todo. Una marca de Claude nunca pisa una de la persona. needs_review: Claude tampoco
-# está seguro y le toca a la persona (la decisión de esa marca se aplica igual hasta que la persona marque). La
-# medición no escribe marcas.
+#                "confidence": "high" | "low", "confidence_reasons": ["<why it is low>"],
+#                "decided_by": "<PAUSE_DECIDERS>", "result_duration": <resulting length, s>, "shortened": <bool>,
+#                "mark": <the applied mark, as it is in pause_marks, or null>}, …]}
+# The «id» does not change when cutting again: it comes from the raw file and the two words (index and text) in the
+# raw file's transcript (pause_id). If it is transcribed again and the words change, it changes, and the old mark is
+# orphaned (cut.py warns and ignores it).
+# Three layers (Guido, 03/12/2026: «sin inteligencia artificial, y al final revisás con inteligencia artificial esos
+# cortes, para que el usuario tenga que decidir menos todavía»): the measurement (cut.py, without AI) classifies each
+# pause with a confidence («confidence»: high or low, with «confidence_reasons»: low if a signal is close to its
+# threshold or the signals contradict each other); Claude reviews it in the session (cutting/review_pauses.py) and
+# leaves its mark; the person only sees what Claude marked «needs_review» and decides in Reloop.
+# <raw>.pause_marks.json, in the project folder (written by Reloop and cutting/review_pauses.py; read by cut.py):
+#   {"schema": "slate.pause_marks/1", "source": "<raw, relative>",
+#    "marks": [{"id": "<of the pause>", "decision": "keep" | "shorten" | "ok", "author": "claude" | "<person: guido…>",
+#               "at": "<ISO 8601>", "needs_review": <bool>, "note": "<optional>"}, …]}
+# keep: keep the pause as is; shorten: shorten it to a micro pause; ok: the classification is right (cut as the kind
+# says). There is at most one Claude mark and one person mark per pause (writing another replaces the same author's).
+# Precedence: the person's mark > Claude's > --keep-pause > the measured classification; --keep-pauses (shorten none)
+# beats everything. A Claude mark never overrides one from the person. needs_review: Claude is not sure either and it
+# is up to the person (that mark's decision still applies until the person marks it). The measurement writes no marks.
 PAUSES_SUFFIX = ".pauses.json"
 PAUSES_SCHEMA = "slate.cut_pauses/1"
 PAUSE_MARKS_SUFFIX = ".pause_marks.json"
@@ -175,10 +174,10 @@ PAUSE_DECIDED_BY_KEY = "decided_by"
 PAUSE_RESULT_DURATION_KEY = "result_duration"
 PAUSE_SHORTENED_KEY = "shortened"
 PAUSE_MARK_KEY = "mark"
-# Clases de pausa: micro (corta y natural, no se toca), unintentional (una duda en el medio de la frase: se achica),
-# sentence (entre oraciones o después de una coma: se acota), emphasis (antes de una palabra remarcada: se acota más
-# largo), action (la persona hace algo, como cebar el mate: se respeta) y with_voice (adentro hay voz sin transcribir,
-# una muletilla: no se toca, el borrador la lista aparte)
+# Pause kinds: micro (short and natural, left alone), unintentional (a hesitation in the middle of the phrase:
+# shortened), sentence (between sentences or after a comma: capped), emphasis (before a stressed word: capped longer),
+# action (the person does something, like preparing the mate: kept) and with_voice (untranscribed voice inside, a
+# filler: left alone, the draft lists it separately)
 PAUSE_KIND_MICRO = "micro"
 PAUSE_KIND_UNINTENTIONAL = "unintentional"
 PAUSE_KIND_SENTENCE = "sentence"
@@ -187,7 +186,7 @@ PAUSE_KIND_ACTION = "action"
 PAUSE_KIND_WITH_VOICE = "with_voice"
 PAUSE_KINDS = (PAUSE_KIND_MICRO, PAUSE_KIND_UNINTENTIONAL, PAUSE_KIND_SENTENCE, PAUSE_KIND_EMPHASIS, PAUSE_KIND_ACTION,
                PAUSE_KIND_WITH_VOICE)
-# Quién decidió en cuánto queda: la clasificación, la marca de la persona o la de Claude, --keep-pause o --keep-pauses
+# Who decided the resulting length: the classification, the person's or Claude's mark, --keep-pause or --keep-pauses
 PAUSE_DECIDED_BY_CLASSIFIER = "classifier"
 PAUSE_DECIDED_BY_PERSON_MARK = "person_mark"
 PAUSE_DECIDED_BY_CLAUDE_MARK = "claude_mark"

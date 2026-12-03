@@ -52,10 +52,10 @@ class Transcription:
 
 @dataclass
 class VoiceMasks:
-    """Por ventana de 10 ms: dónde no hay silencio (para partir en tramos) y dónde se habla (para ubicar palabras).
+    """Per 10 ms window: where there is no silence (to split into chunks) and where there is speech (to place words).
 
-    sound: dónde suena algo, ventana por ventana, sin rellenar los huecos salvo adentro de las palabras (para cortar:
-    entre un ruido de boca y la voz que sigue puede haber 0,05 s de silencio, y ahí se puede cortar)."""
+    sound: where something sounds, window by window, without filling gaps except inside words (for cutting: between a
+    mouth noise and the voice that follows there may be 0.05 s of silence, and a cut can go there)."""
     not_silent: list
     speech: list
     energy: object
@@ -75,8 +75,8 @@ def voice_masks_from_analysis(analysis):
     """Las máscaras de voice_masks a partir de un análisis ya hecho (el corte lo usa también para el chequeo de
     cortes del verificador, así el audio se analiza una sola vez)."""
     gap_windows = int(round(VOICE_GAP_TOLERANCE_SECONDS / ENERGY_WINDOW_SECONDS))
-    # Solo la voz de las palabras: un ruido de boca o una respiración lejos de la voz fuerte no es el principio ni el
-    # fin de una palabra (en IMG_5022, «Con» empezaba en un ruido de boca 0,37 s antes de la voz)
+    # Only the words' voice: a mouth noise or a breath far from the strong voice is neither the start nor the end of a
+    # word (in IMG_5022, «Con» started on a mouth noise 0.37 s before the voice)
     speech = close_short_gaps(anchored_speech(analysis, speech_windows(analysis, SPEECH_SIBILANT_EXCESS_DB,
                                                                        SPEECH_BREATH_MIN_SECONDS)), gap_windows)
     raw_sound = voice_windows(analysis)

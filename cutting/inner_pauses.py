@@ -1,23 +1,24 @@
-"""Las pausas entre palabras adentro de cada tramo: cuáles son a propósito, cuáles se achican y dónde se corta.
+"""The pauses between words inside each segment: which ones are intentional, which ones are shortened and where to cut.
 
 Guido, 03/12/2026: «hay que distinguir bien las pausas no intencionales de las pausas intencionales. Por ejemplo,
 cuando me estoy cebando el mate, esa pausa es intencional. Pero la pausa […] de los pasos y las reglas no es
-intencional». Cada pausa se mide de la voz real de una palabra a la de la otra y se clasifica sin IA, con señales
-(cut_settings.py tiene los umbrales y de dónde salen):
+intencional». Each pause is measured from the real voice of one word to that of the next and classified without AI,
+from signals (cut_settings.py holds the thresholds and where they come from):
 
-- **acción** (se respeta): la persona hace algo; el crudo se mueve mucho más que mientras habla (pause_signals.py,
-  siempre en el crudo de la voz, nunca en un video editado);
-- **énfasis** (se acota a EMPHASIS_MAX_SECONDS): la palabra que sigue arranca más fuerte y sin bajar el tono, o es
-  una palabra clave (--emphasis);
-- **entre oraciones** (se acota a SENTENCE_MAX_SECONDS): hay un signo de puntuación;
-- **duda** (unintentional, se achica a UNINTENTIONAL_TARGET_SECONDS): en el medio de una frase, sin nada de lo anterior;
-- **micro** (no se toca) y **con voz adentro** (una muletilla sin transcribir: no se toca).
+- **action** (kept): the person does something; the raw file moves much more than while speaking (pause_signals.py,
+  always on the voice's raw file, never on an edited video);
+- **emphasis** (capped at EMPHASIS_MAX_SECONDS): the next word starts louder without the pitch dropping, or it is a
+  keyword (--emphasis);
+- **sentence** (capped at SENTENCE_MAX_SECONDS): there is a punctuation mark;
+- **unintentional** (a hesitation, shortened to UNINTENTIONAL_TARGET_SECONDS): in the middle of a phrase, with none of
+  the above;
+- **micro** (left alone) and **with voice** (an untranscribed filler inside: left alone).
 
-Cada clasificación lleva una confianza (baja si una señal queda cerca de su umbral o las señales se contradicen) para
-que Claude revise esas (review_pauses.py) y la persona vea solo lo dudoso. Las marcas de <crudo>.pause_marks.json
-ganan (la de la persona sobre la de Claude), después --keep-pause y después la clasificación; --keep-pauses no achica
-ninguna. Al achicar, el tramo se parte en dos con place_end y place_start (los mismos bordes que cualquier corte: en
-silencio, sin comerse una palabra y con el chequeo del verificador).
+Each classification carries a confidence (low if a signal is close to its threshold or the signals contradict each
+other) so that Claude reviews those (review_pauses.py) and the person only sees the doubtful ones. The marks of
+<raw>.pause_marks.json win (the person's over Claude's), then --keep-pause and then the classification; --keep-pauses
+shortens none. When shortening, the segment is split in two with place_end and place_start (the same edges as any
+cut: in silence, without eating a word and with the verifier's check).
 """
 import json
 import math
@@ -59,11 +60,11 @@ ROUND_DECIMALS = 3
 
 
 class MarksError(ValueError):
-    """El archivo de marcas no se puede leer o una marca no se puede escribir: el mensaje dice qué hacer."""
+    """The marks file cannot be read or a mark cannot be written: the message says what to do."""
 
 
 def normalized(text):
-    """Para comparar palabras: minúsculas, sin tildes ni signos."""
+    """For comparing words: lowercase, without accents or punctuation."""
     plain = unicodedata.normalize("NFD", text.lower())
     return "".join(character for character in plain
                    if character.isalnum() and unicodedata.category(character) != "Mn")
@@ -71,7 +72,7 @@ def normalized(text):
 
 @dataclass
 class Pause:
-    """Una pausa entre words[before_index] y la palabra siguiente, en segundos del crudo (de la voz a la voz)."""
+    """A pause between words[before_index] and the next word, in seconds of the raw file (from voice to voice)."""
     id: str
     segment: int
     before_index: int
@@ -85,7 +86,7 @@ class Pause:
     confidence: str = PAUSE_CONFIDENCE_HIGH
     confidence_reasons: list = field(default_factory=list)
     decided_by: str = PAUSE_DECIDED_BY_CLASSIFIER
-    target: float = None          # en cuánto tiene que quedar (None: tal cual)
+    target: float = None          # the length it must end up with (None: as is)
     result_duration: float = None
     shortened: bool = False
     mark: dict = None
@@ -99,7 +100,7 @@ class Pause:
         return self.end - self.start
 
     def as_dict(self):
-        """La forma de <corte>.pauses.json (reel_contracts.py)."""
+        """The shape of <cut>.pauses.json (reel_contracts.py)."""
         def rounded(value):
             return None if value is None else round(value, ROUND_DECIMALS)
         return {PAUSE_ID_KEY: self.id, PAUSE_SEGMENT_KEY: self.segment,
@@ -116,8 +117,8 @@ class Pause:
 
 @dataclass(frozen=True)
 class PauseOptions:
-    """Lo que pidió la persona: keep_all (--keep-pauses), keep_pairs (--keep-pause ANTES DESPUÉS, normalizados),
-    emphasis_words (--emphasis, normalizadas) y las marcas (resolved_marks: id → (marca, autor))."""
+    """What the person asked for: keep_all (--keep-pauses), keep_pairs (--keep-pause ANTES DESPUES, normalized),
+    emphasis_words (--emphasis, normalized) and the marks (resolve_marks: id → (person's mark, Claude's mark))."""
     keep_all: bool = False
     keep_pairs: tuple = ()
     emphasis_words: tuple = ()
@@ -125,14 +126,14 @@ class PauseOptions:
 
 
 def _voice_inside(speech, start, end):
-    """¿Hay voz (de una palabra sin transcribir) entre start y end, lejos de los bordes?"""
+    """Is there voice (from an untranscribed word) between start and end, away from the edges?"""
     first = int(math.ceil((start + NEIGHBOR_GUARD_SECONDS) / ENERGY_WINDOW_SECONDS))
     last = int(math.floor((end - NEIGHBOR_GUARD_SECONDS) / ENERGY_WINDOW_SECONDS))
     return any(speech[index] for index in range(max(0, first), min(len(speech), last)))
 
 
 def _phrase_start(words, first_index, before_index):
-    """El principio de la frase de words[before_index], sin salir del tramo: la palabra después del último signo."""
+    """The start of the phrase of words[before_index], within the segment: the word after the last punctuation."""
     for index in range(before_index - 1, first_index - 1, -1):
         if words[index].text[-1:] in SENTENCE_PUNCTUATION:
             return index + 1
@@ -144,7 +145,7 @@ def _near(value, threshold, margin):
 
 
 def classify(pause, prosody, motion_ratio, voice_inside, is_emphasis_word):
-    """Pone la clase, los motivos, las señales y la confianza de pause (medición, sin IA)."""
+    """Sets the kind, reasons, signals and confidence of pause (measured, without AI)."""
     punctuation = pause.before_text[-1:] if pause.before_text[-1:] in SENTENCE_PUNCTUATION else None
     prosody = prosody or Prosody()
     pause.signals = {"punctuation": punctuation, "motion_ratio": motion_ratio,
@@ -203,7 +204,7 @@ def _decimal(value, decimals=2):
 
 
 def class_target(pause):
-    """En cuánto queda la pausa según su clase (None: tal cual)."""
+    """The pause's resulting length according to its kind (None: as is)."""
     if pause.kind == PAUSE_KIND_UNINTENTIONAL:
         return UNINTENTIONAL_TARGET_SECONDS
     if pause.kind == PAUSE_KIND_SENTENCE:
@@ -214,7 +215,7 @@ def class_target(pause):
 
 
 def decide(pause, options):
-    """Quién decide y en cuánto queda: --keep-pauses > marca de la persona > de Claude > --keep-pause > clase."""
+    """Who decides and the resulting length: --keep-pauses > person's mark > Claude's > --keep-pause > kind."""
     person, claude = options.marks.get(pause.id, (None, None))
     if options.keep_all:
         pause.decided_by, target = PAUSE_DECIDED_BY_KEEP_PAUSES, None
@@ -236,9 +237,9 @@ def decide(pause, options):
 
 
 def find_pauses(words, placed, masks, raw_name, analysis=None, samples=None, motion=None, options=PauseOptions()):
-    """Cada pausa de al menos PAUSE_LISTED_MIN_SECONDS entre dos palabras de un mismo tramo pedido por texto,
-    clasificada y decidida. motion (pause_signals.Motion, del crudo de la voz) y analysis/samples (para la prosodia)
-    pueden faltar: sin ellos esas señales quedan en None."""
+    """Each pause of at least PAUSE_LISTED_MIN_SECONDS between two words of the same segment requested by text,
+    classified and decided. motion (pause_signals.Motion, from the voice's raw file) and analysis/samples (for the
+    prosody) may be missing: without them those signals stay None."""
     typical = None
     if motion is not None:
         typical = motion.typical_while_speaking([(word.start, word.end) for word in words])
@@ -269,15 +270,15 @@ def find_pauses(words, placed, masks, raw_name, analysis=None, samples=None, mot
 
 
 def _pause_air(target):
-    """(aire antes de la voz que sigue, aire después de la palabra de antes) para que la pausa quede en target."""
+    """(air before the next voice, air after the previous word) so that the pause ends up at target."""
     lead = max(MIN_LEAD_BEFORE_VOICE_SECONDS, min(PAUSE_MAX_LEAD_SECONDS, target * PAUSE_LEAD_SHARE))
     return lead, max(MIN_OUT_TAIL_SECONDS, target - lead)
 
 
 def shorten_pauses(placed, words, masks, frames_per_second, duration, pauses, probe=None):
-    """Parte los tramos en cada pausa que hay que achicar: el primero termina después de la palabra de antes y el
-    siguiente arranca antes de la voz de la que sigue, con los bordes de cualquier corte (en silencio, sin comerse
-    nada). Si no se puede ubicar, la pausa queda como estaba (con el motivo). Devuelve los tramos nuevos."""
+    """Splits the segments at each pause that must be shortened: the first one ends after the previous word and the
+    next one starts before the following word's voice, with the edges of any cut (in silence, without eating
+    anything). If it cannot be placed, the pause stays as it was (with the reason). Returns the new segments."""
     by_segment = {}
     for pause in pauses:
         pause.result_duration = pause.duration
@@ -313,15 +314,15 @@ def shorten_pauses(placed, words, masks, frames_per_second, duration, pauses, pr
 
 
 def pauses_document(pauses, source, transcript, motion_source):
-    """<corte>.pauses.json (reel_contracts.py)."""
+    """<cut>.pauses.json (reel_contracts.py)."""
     return {PAUSES_SCHEMA_KEY: PAUSES_SCHEMA, PAUSES_SOURCE_KEY: source, PAUSES_TRANSCRIPT_KEY: transcript,
             PAUSES_MOTION_SOURCE_KEY: motion_source, PAUSES_LIST_KEY: [pause.as_dict() for pause in pauses]}
 
 
-# ── Marcas (<crudo>.pause_marks.json) ──
+# ── Marks (<raw>.pause_marks.json) ──
 
 def load_marks(path):
-    """Las marcas del archivo (lista vacía si no existe). MarksError si está roto."""
+    """The marks in the file (an empty list if it does not exist). MarksError if it is broken."""
     if not os.path.exists(path):
         return []
     try:
@@ -347,7 +348,7 @@ def is_claude(mark):
 
 
 def resolve_marks(marks):
-    """id → (la última marca de la persona o None, la última de Claude o None)."""
+    """id → (the person's latest mark or None, Claude's latest or None)."""
     resolved = {}
     for mark in marks:
         person, claude = resolved.get(mark[PAUSE_ID_KEY], (None, None))
@@ -356,14 +357,14 @@ def resolve_marks(marks):
 
 
 def orphan_marks(marks, pauses):
-    """Las marcas cuya pausa no está en este corte (cambió el corte o la transcripción)."""
+    """The marks whose pause is not in this cut (the cut or the transcription changed)."""
     known = {pause.id for pause in pauses}
     return [mark for mark in marks if mark[PAUSE_ID_KEY] not in known]
 
 
 def write_mark(path, source, mark_id, decision, author, at, needs_review=False, note=None):
-    """Guarda la marca (reemplaza la del mismo autor para esa pausa). Una marca de Claude nunca pisa una de la
-    persona: MarksError si la pausa ya tiene una."""
+    """Saves the mark (replacing the same author's mark for that pause), creating the marks folder if needed. A
+    Claude mark never overrides one from the person: MarksError if the pause already has one."""
     if decision not in PAUSE_MARK_DECISIONS:
         raise MarksError(f"la decisión «{decision}» no existe: usá {', '.join(PAUSE_MARK_DECISIONS)}")
     marks = load_marks(path)
@@ -378,6 +379,11 @@ def write_mark(path, source, mark_id, decision, author, at, needs_review=False, 
             if existing[PAUSE_ID_KEY] != mark_id or is_claude(existing) != claude]
     document = {PAUSES_SCHEMA_KEY: PAUSE_MARKS_SCHEMA, PAUSES_SOURCE_KEY: source, PAUSE_MARKS_KEY: kept + [mark]}
     temporary = path + ".tmp"
+    folder = os.path.dirname(os.path.abspath(path))
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError as error:
+        raise MarksError(f"no pude crear la carpeta de las marcas «{folder}»: {error}") from error
     with open(temporary, "w", encoding="utf-8") as marks_file:
         json.dump(document, marks_file, ensure_ascii=False, indent=1)
         marks_file.write("\n")

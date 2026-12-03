@@ -89,24 +89,23 @@ BREATH_SEARCH_SECONDS = 0.50
 BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.12
 BREATH_PAUSE_BEFORE_VOICE_SECONDS = 0.05
 
-# Voz de verdad (reel «skill», 03/12/2026): un ruido de boca, un chasquido o una respiración suben sobre la habitación
-# tanto como una consonante suave, pero quedan muy por debajo de la voz. En IMG_5022 el ruido de boca de 1,57–1,87 s
-# (que la transcripción tomó como «Con» y dejó 0,45 s de silencio adentro del corte) llega como mucho a 23 dB debajo
-# del nivel fuerte de la voz y la voz real arranca a 18 dB debajo, y sube enseguida; en IMG_5053, IMG_5070 e IMG_5086
-# los ruidos de antes de hablar quedan de 21 a 36 dB debajo. «Voz fuerte» es la banda de la voz a menos de
-# STRONG_VOICE_RANGE_DB del percentil STRONG_VOICE_PERCENTILE de las ventanas con voz del mismo crudo, sostenida al
-# menos MIN_SUSTAINED_VOICE_SECONDS. Un sonido cuenta como habla solo si tiene voz fuerte o está pegado a ella: una
-# consonante suave del principio (una «s», una «f», una «p») llega a la voz con menos de BREATH_PAUSE_BEFORE_VOICE_SECONDS
-# de silencio y la «s» del final, con hasta BREATH_PAUSE_AFTER_VOICE_SECONDS (los mismos márgenes que separan una «s»
-# de una respiración, Q1).
+# Real voice (reel «skill», 03/12/2026): a mouth noise, a click or a breath rises over the room as much as a soft
+# consonant, but stays far below the voice. In IMG_5022 the mouth noise at 1.57–1.87 s (which the transcription took
+# for «Con», leaving 0.45 s of silence inside the cut) reaches at most 23 dB below the voice's strong level, while the
+# real voice starts 18 dB below and rises right away; in IMG_5053, IMG_5070 and IMG_5086 the noises before speaking
+# stay 21 to 36 dB below. «Strong voice» is the voice band within STRONG_VOICE_RANGE_DB of the STRONG_VOICE_PERCENTILE
+# percentile of the same raw file's voiced windows, sustained for at least MIN_SUSTAINED_VOICE_SECONDS. A sound counts
+# as speech only if it has strong voice or is glued to it: a soft initial consonant (an «s», an «f», a «p») reaches the
+# voice with less than BREATH_PAUSE_BEFORE_VOICE_SECONDS of silence, and the final «s» with up to
+# BREATH_PAUSE_AFTER_VOICE_SECONDS (the same margins that separate an «s» from a breath, Q1).
 STRONG_VOICE_PERCENTILE = 90
 STRONG_VOICE_RANGE_DB = 20.0
 
-# Pausas largas en las uniones (reel «skill», 03/12/2026: «el gancho tiene que ser lo más de corrido posible»). Con los
-# cortes al ras, una unión deja ~0,15–0,20 s entre la voz de un lado y la del otro (0,10 s después de la última palabra,
-# 0,05 s antes de la voz y el redondeo a cuadros); una pausa natural dentro de una frase dura 0,10–0,25 s. Más de
-# 0,35 s ya se oye como un hueco (en «skill» había uniones de 0,4 a 0,9 s): se avisa, con el segundo y la pieza. La
-# voz de cada lado se busca hasta JOIN_SILENCE_SEARCH_SECONDS del corte.
+# Long pauses at the joins (reel «skill», 03/12/2026: «el gancho tiene que ser lo más de corrido posible»). With tight
+# cuts, a join leaves ~0.15–0.20 s between the voice on one side and the other's (0.10 s after the last word, 0.05 s
+# before the voice and the rounding to frames); a natural pause inside a phrase lasts 0.10–0.25 s. More than 0.35 s is
+# already heard as a gap (in «skill» there were joins of 0.4 to 0.9 s): it warns, with the second and the piece. Each
+# side's voice is searched up to JOIN_SILENCE_SEARCH_SECONDS from the cut.
 MAX_JOIN_SILENCE_SECONDS = 0.35
 JOIN_SILENCE_SEARCH_SECONDS = 2.0
 

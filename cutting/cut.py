@@ -350,8 +350,8 @@ def choose_cleanup(options):
 
 
 def pause_options(options, paths):
-    """Lo que pidió la persona sobre las pausas y las marcas de <crudo>.pause_marks.json (en la carpeta del
-    proyecto). UsageError si el archivo de marcas está roto."""
+    """What the person asked for about pauses, plus the marks of <raw>.pause_marks.json (in the project folder).
+    UsageError if the marks file is broken."""
     stem = os.path.splitext(os.path.basename(paths.raw))[0]
     try:
         marks = load_marks(os.path.join(paths.folder, stem + PAUSE_MARKS_SUFFIX))
@@ -364,8 +364,9 @@ def pause_options(options, paths):
 
 
 def measure_pauses(plan, paths, options, analysis, samples, masks, placed, probe):
-    """Clasifica las pausas entre palabras de los tramos y parte los tramos donde hay que achicarlas. El movimiento se
-    mide en el crudo de la voz (paths.raw), nunca en un video editado (puede tener textos u otra imagen encima)."""
+    """Classifies the pauses between words of the segments and splits the segments where they must be shortened.
+    Motion is measured on the voice's raw file (paths.raw), never on an edited video (it may have text or another
+    image on top)."""
     settings, marks = pause_options(options, paths)
     motion = None
     if any(segment.first_index is not None and segment.last_index > segment.first_index for segment in placed):
@@ -469,8 +470,8 @@ def _segment_text(words, segment):
 
 
 def pauses(plan):
-    """Silencio entre la última palabra de un tramo y la primera del siguiente, ya en el corte (también donde se
-    achicó una pausa)."""
+    """Silence between the last word of a segment and the first of the next one, already in the cut (also where a
+    pause was shortened)."""
     result = []
     for number, (current, following) in enumerate(zip(plan.placed, plan.placed[1:]), start=1):
         if current.tail is not None and following.lead is not None:
@@ -494,9 +495,15 @@ def _signals_text(signals):
 
 
 def write_inner_pauses(plan, stream):
-    """Cada pausa entre palabras: id corto, palabras, duración, clase, quién decidió, en cuánto queda y por qué."""
-    if not plan.pauses:
-        return
+    """Each pause between words (short id, words, duration, kind, who decided, resulting length and why), then the
+    pause warnings, which are written even when there is no pause to list (an orphan mark must always be reported)."""
+    if plan.pauses:
+        _write_pause_lines(plan, stream)
+    for warning in plan.pause_warnings:
+        stream.write(f"⚠ {warning}\n")
+
+
+def _write_pause_lines(plan, stream):
     source = f" (movimiento medido en el crudo «{os.path.basename(plan.motion_source)}»)" if plan.motion_source else ""
     stream.write(f"Pausas entre palabras ({len(plan.pauses)}){source}:\n")
     for pause in plan.pauses:
@@ -505,8 +512,6 @@ def write_inner_pauses(plan, stream):
         stream.write(f"  [{pause.id[:7]}] tramo {pause.segment}: «{pause.before_text} | {pause.after_text}» "
                      f"{_decimal(pause.duration)} s · {KIND_LABELS[pause.kind]} ({DECIDER_LABELS[pause.decided_by]}) · "
                      f"{result} · {'; '.join(pause.reasons)} · {_signals_text(pause.signals)}{doubt}\n")
-    for warning in plan.pause_warnings:
-        stream.write(f"⚠ {warning}\n")
 
 
 def doubtful_words(plan):

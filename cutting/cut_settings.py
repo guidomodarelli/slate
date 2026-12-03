@@ -56,14 +56,14 @@ MIN_ENDING_TAIL_AFTER_WORD_SECONDS = MIN_END_TAIL_SECONDS + 1 / SLOWEST_REEL_FRA
 AIR_TIGHT = "al_ras"
 AIR_LOOSE = "suelto"
 AIR_CUSTOM = "a_medida"
-# Señales de las pausas entre palabras (cutting/pause_signals.py): el movimiento se mide en el crudo a 10 cuadros por
-# segundo y achicado a 64 × 112 en gris (alcanza para ver una mano o un mate, y se lee un crudo de 1 min en ~2 s); el
-# tono, por autocorrelación en cuadros de 40 ms entre 75 y 400 Hz (la voz hablada de un adulto), y solo los cuadros con
-# una periodicidad clara (correlación de 0,5 o más: una «s» o el ruido no tienen tono); la energía del principio de la
-# palabra que sigue, en sus primeros 0,15 s (la sílaba que se remarca).
+# Signals of the pauses between words (cutting/pause_signals.py): motion is measured on the raw file at 10 frames per
+# second, scaled down to 64 × 112 in gray (enough to see a hand or a mate gourd, and a 1 min raw file is read in ~2 s);
+# pitch, by autocorrelation in 40 ms frames between 75 and 400 Hz (an adult's speaking voice), using only frames with a
+# clear periodicity (correlation of 0.5 or more: an «s» or noise has no pitch); the energy of the start of the next
+# word, in its first 0.15 s (the stressed syllable).
 MOTION_SAMPLE_FPS = 10
-# Una toma quieta (trípode, nadie se mueve) da diferencias cerca de 0 mientras habla: el movimiento de una pausa se
-# compara con al menos esto (en «skill», hablando a cámara, la mediana va de 2 a 4 niveles de gris)
+# A still shot (tripod, nobody moves) gives differences near 0 while speaking: a pause's motion is compared against at
+# least this (in «skill», talking to camera, the median is 2 to 4 gray levels)
 MOTION_MIN_TYPICAL = 0.5
 MOTION_FRAME_SIZE = (64, 112)
 PITCH_FRAME_SECONDS = 0.04
@@ -71,42 +71,42 @@ PITCH_MIN_HZ = 75.0
 PITCH_MAX_HZ = 400.0
 PITCH_MIN_CORRELATION = 0.5
 PROSODY_ONSET_SECONDS = 0.15
-# Pausas entre palabras adentro de un tramo (cutting/inner_pauses.py; Guido, 03/12/2026: «hay que distinguir bien las
-# pausas no intencionales de las pausas intencionales»). Medido en las 26 tomas de «2 Crudos/skill» con la
-# transcripción nueva (la voz de cada palabra, sin ruidos de boca): entre palabras de una frase dicha de corrido el
-# silencio es de 0,01–0,11 s; las dudas en el medio de una frase, de 0,18 a 0,33 s («los pasos | y las reglas» 0,23 y
-# «a la IA | que escriba» 0,25 en IMG_5064, «armé | una» 0,31 en IMG_5022); después de una coma, 0,16–0,34 s; entre
-# oraciones, 0,13–0,39 s, y 1,06 s cebando el mate (IMG_5082).
-# Se lista toda pausa desde PAUSE_LISTED_MIN_SECONDS; hasta MICRO_PAUSE_MAX_SECONDS es una micropausa natural y no se
-# toca. Una duda se achica a UNINTENTIONAL_TARGET_SECONDS (una micropausa que se sigue oyendo como respiro, no como
-# un salto); entre oraciones (o después de una coma) se deja hasta SENTENCE_MAX_SECONDS, y antes de una palabra
-# remarcada, hasta EMPHASIS_MAX_SECONDS (más se siente lento en un reel). Solo se achica si se ganan al menos
-# MIN_SHORTENING_GAIN_SECONDS (un cuadro y medio a 25 cps: menos no se nota y suma un corte).
+# Pauses between words inside a segment (cutting/inner_pauses.py; Guido, 03/12/2026: «hay que distinguir bien las
+# pausas no intencionales de las pausas intencionales»). Measured on the 26 takes of «2 Crudos/skill» with the new
+# transcription (each word's voice, without mouth noises): between words of a phrase said in one go the silence is
+# 0.01–0.11 s; hesitations in the middle of a phrase, 0.18 to 0.33 s («los pasos | y las reglas» 0.23 and
+# «a la IA | que escriba» 0.25 in IMG_5064, «armé | una» 0.31 in IMG_5022); after a comma, 0.16–0.34 s; between
+# sentences, 0.13–0.39 s, and 1.06 s while preparing the mate (IMG_5082).
+# Every pause from PAUSE_LISTED_MIN_SECONDS is listed; up to MICRO_PAUSE_MAX_SECONDS it is a natural micro pause and is
+# left alone. A hesitation is shortened to UNINTENTIONAL_TARGET_SECONDS (a micro pause still heard as a breath, not as
+# a jump); between sentences (or after a comma) it is kept up to SENTENCE_MAX_SECONDS, and before a stressed word, up
+# to EMPHASIS_MAX_SECONDS (longer feels slow in a reel). It is only shortened if at least MIN_SHORTENING_GAIN_SECONDS
+# is gained (one and a half frames at 25 fps: less is not noticed and adds a cut).
 PAUSE_LISTED_MIN_SECONDS = 0.10
 MICRO_PAUSE_MAX_SECONDS = 0.15
 UNINTENTIONAL_TARGET_SECONDS = 0.12
 SENTENCE_MAX_SECONDS = 0.30
 EMPHASIS_MAX_SECONDS = 0.40
 MIN_SHORTENING_GAIN_SECONDS = 0.06
-# Signos que cierran una oración o una frase (la coma también: una pausa ahí es natural)
+# Marks that close a sentence or a phrase (the comma too: a pause there is natural)
 SENTENCE_PUNCTUATION = ".?!…;:,"
-# Énfasis: la palabra que sigue arranca al menos EMPHASIS_MIN_ENERGY_JUMP_DB más fuerte que el promedio de la frase y
-# sin bajar el tono. En «skill», las dos pausas antes de «una vez» (que Guido remarca) dan +6,0 y +8,9 dB (con +5,0 y
-# +1,6 semitonos); las dudas, +3,1 dB como mucho (la mayoría de −6 a −13: la palabra que sigue a una duda sale floja).
+# Emphasis: the next word starts at least EMPHASIS_MIN_ENERGY_JUMP_DB louder than the phrase's average without the
+# pitch dropping. In «skill», the two pauses before «una vez» (which Guido stresses) give +6.0 and +8.9 dB (with +5.0
+# and +1.6 semitones); hesitations, +3.1 dB at most (most from −6 to −13: the word after a hesitation comes out weak).
 EMPHASIS_MIN_ENERGY_JUMP_DB = 5.0
 EMPHASIS_MIN_PITCH_JUMP_SEMITONES = 0.0
-# Acción: la pausa dura al menos ACTION_MIN_SECONDS y el movimiento más fuerte adentro de ella (diferencia entre
-# cuadros del crudo) es al menos ACTION_MIN_MOTION_RATIO veces el de esa toma mientras habla. Cebando el mate
-# (IMG_5082, 1,06 s) da 2,9 veces; las otras pausas largas de «skill» (0,3 a 0,9 s), 1,9 como mucho. Un movimiento de
-# cabeza en una pausa corta llega a 3,1 (IMG_5028, 0,22 s): por eso también pide duración.
+# Action: the pause lasts at least ACTION_MIN_SECONDS and the strongest motion inside it (difference between frames of
+# the raw file) is at least ACTION_MIN_MOTION_RATIO times that take's motion while speaking. Preparing the mate
+# (IMG_5082, 1.06 s) gives 2.9 times; the other long pauses of «skill» (0.3 to 0.9 s), 1.9 at most. A head movement in
+# a short pause reaches 3.1 (IMG_5028, 0.22 s): that is why a duration is also required.
 ACTION_MIN_SECONDS = 0.50
 ACTION_MIN_MOTION_RATIO = 2.2
-# Confianza baja: una señal a menos de esto de su umbral (o señales que se contradicen) → Claude la revisa
+# Low confidence: a signal closer than this to its threshold (or contradicting signals) → Claude reviews it
 ENERGY_CONFIDENCE_MARGIN_DB = 1.5
 MOTION_CONFIDENCE_MARGIN = 0.4
 DURATION_CONFIDENCE_MARGIN_SECONDS = 0.04
-# Dónde va el corte al achicar: el aire antes de la voz de la palabra que sigue es un tercio de la pausa que queda
-# (entre 0,04 y 0,10 s) y el resto va después de la palabra de antes, donde la voz se apaga
+# Where the cut goes when shortening: the air before the next word's voice is a third of the remaining pause
+# (between 0.04 and 0.10 s) and the rest goes after the previous word, where the voice fades out
 PAUSE_LEAD_SHARE = 1 / 3
 PAUSE_MAX_LEAD_SECONDS = 0.10
 # Distancia mínima a cualquier otro sonido (la palabra anterior, una muletilla, la siguiente)

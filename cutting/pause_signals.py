@@ -1,15 +1,15 @@
-"""Señales para saber si una pausa entre dos palabras es a propósito: movimiento en el video y prosodia de la voz.
+"""Signals to tell whether a pause between two words is intentional: motion in the video and prosody of the voice.
 
-- **Movimiento:** la diferencia media entre cuadros seguidos (el video achicado a gris), durante la pausa, contra la
-  de esa misma toma mientras habla. Cebar el mate o agarrar algo mueve mucho más que hablar a cámara. Se mide SIEMPRE
-  en el crudo original del que sale la voz (el que corta cut.py), nunca en un video cortado, unido o renderizado: esos
-  pueden tener textos, gráficos, otra pantalla encima (una pieza con --picture de join_clips.py), el zoom con
-  desenfoque o el pixelado de un corte, y el movimiento de encima no dice nada de la pausa de la persona (Guido,
-  03/12/2026).
-- **Energía:** el nivel de la banda de la voz (150–1000 Hz) al principio de la palabra que sigue, contra el promedio
-  de las palabras de la frase. Una palabra que se remarca después de una pausa arranca más fuerte.
-- **Tono:** la frecuencia de la voz por autocorrelación, en semitonos contra la mediana de la frase. Una palabra
-  remarcada sube; una frase que cierra baja.
+- **Motion:** the mean difference between consecutive frames (the video scaled down to gray) during the pause, against
+  that of the same take while speaking. Preparing the mate or grabbing something moves much more than talking to
+  camera. It is ALWAYS measured on the original raw file the voice comes from (the one cut.py cuts), never on a cut,
+  joined or rendered video: those may have text, graphics, another screen on top (a piece with --picture of
+  join_clips.py), the zoom with defocus or the pixelation of a cut, and the motion on top says nothing about the
+  person's pause (Guido, 03/12/2026).
+- **Energy:** the level of the voice band (150–1000 Hz) at the start of the next word, against the average of the
+  phrase's words. A word stressed after a pause starts louder.
+- **Pitch:** the voice's frequency by autocorrelation, in semitones against the phrase's median. A stressed word goes
+  up; a closing phrase goes down.
 """
 import subprocess
 from dataclasses import dataclass
@@ -26,28 +26,28 @@ SEMITONES_PER_OCTAVE = 12.0
 
 
 class MotionError(RuntimeError):
-    """ffmpeg no pudo leer los cuadros del video para medir el movimiento."""
+    """ffmpeg could not read the video's frames to measure the motion."""
 
 
 @dataclass(frozen=True)
 class Motion:
-    """Diferencia media entre cuadros seguidos (0–255 de gris), con el segundo de cada una (el del segundo cuadro)."""
+    """Mean difference between consecutive frames (0–255 gray), with the second of each one (the second frame's)."""
     times: np.ndarray
     differences: np.ndarray
 
     def mean_between(self, start, end):
-        """La diferencia media entre start y end (None si no cae ningún cuadro)."""
+        """The mean difference between start and end (None if no frame falls in it)."""
         inside = (self.times >= start) & (self.times <= end)
         return float(self.differences[inside].mean()) if inside.any() else None
 
     def peak_between(self, start, end):
-        """La diferencia más grande entre start y end (None si no cae ningún cuadro): una acción (agarrar el mate)
-        dura menos que la pausa, y el promedio la diluye."""
+        """The largest difference between start and end (None if no frame falls in it): an action (grabbing the
+        mate) lasts less than the pause, and the average would dilute it."""
         inside = (self.times >= start) & (self.times <= end)
         return float(self.differences[inside].max()) if inside.any() else None
 
     def typical_while_speaking(self, spans):
-        """La mediana de las diferencias mientras se habla (spans: [(inicio, fin), …]), o None."""
+        """The median of the differences while speaking (spans: [(start, end), …]), or None."""
         inside = np.zeros(len(self.times), bool)
         for start, end in spans:
             inside |= (self.times >= start) & (self.times <= end)
@@ -55,8 +55,8 @@ class Motion:
 
 
 def measure_motion(video_path, fps=MOTION_SAMPLE_FPS, size=MOTION_FRAME_SIZE):
-    """Lee el video a fps cuadros por segundo, achicado a size (ancho, alto) en gris, y mide la diferencia media entre
-    cada cuadro y el anterior. MotionError si ffmpeg no puede."""
+    """Reads the video at fps frames per second, scaled down to size (width, height) in gray, and measures the mean
+    difference between each frame and the previous one. MotionError if ffmpeg cannot."""
     width, height = size
     result = subprocess.run([FFMPEG, "-v", "error", "-i", video_path, "-an", "-vf",
                              f"fps={fps},scale={width}:{height},format=gray", "-f", "rawvideo", "-"],
@@ -74,8 +74,8 @@ def measure_motion(video_path, fps=MOTION_SAMPLE_FPS, size=MOTION_FRAME_SIZE):
 
 
 def pitch_hz(samples, start, end):
-    """La mediana del tono de la voz entre start y end (Hz), por autocorrelación en cuadros de PITCH_FRAME_SECONDS;
-    None si no hay ningún cuadro con voz clara (correlación de al menos PITCH_MIN_CORRELATION)."""
+    """The median pitch of the voice between start and end (Hz), by autocorrelation in PITCH_FRAME_SECONDS frames;
+    None if no frame has a clear voice (correlation of at least PITCH_MIN_CORRELATION)."""
     frame = int(PITCH_FRAME_SECONDS * ANALYSIS_SAMPLE_RATE)
     shortest, longest = int(ANALYSIS_SAMPLE_RATE / PITCH_MAX_HZ), int(ANALYSIS_SAMPLE_RATE / PITCH_MIN_HZ)
     first, last = max(0, int(start * ANALYSIS_SAMPLE_RATE)), min(len(samples), int(end * ANALYSIS_SAMPLE_RATE))
@@ -97,7 +97,7 @@ def pitch_hz(samples, start, end):
 
 
 def semitones(higher_hz, lower_hz):
-    """Cuántos semitonos está higher_hz sobre lower_hz (None si falta alguno)."""
+    """How many semitones higher_hz is above lower_hz (None if either is missing)."""
     if not higher_hz or not lower_hz:
         return None
     return float(SEMITONES_PER_OCTAVE * np.log2(higher_hz / lower_hz))
@@ -105,17 +105,17 @@ def semitones(higher_hz, lower_hz):
 
 @dataclass(frozen=True)
 class Prosody:
-    """El salto de la palabra que sigue a la pausa contra la frase: energy_jump_db (su principio contra el promedio de
-    las palabras de la frase), pitch_jump_semitones (su tono contra la mediana de la frase) y closing_fall_semitones
-    (el tono de la palabra de antes contra la mediana de la frase: negativo si baja). None si no se pudo medir."""
+    """The jump of the word after the pause against the phrase: energy_jump_db (its start against the average of the
+    phrase's words), pitch_jump_semitones (its pitch against the phrase's median) and closing_fall_semitones (the
+    previous word's pitch against the phrase's median: negative if it falls). None if it could not be measured."""
     energy_jump_db: float = None
     pitch_jump_semitones: float = None
     closing_fall_semitones: float = None
 
 
 def measure_prosody(analysis, samples, phrase_words, before, after):
-    """La prosodia alrededor de la pausa entre before y after (palabras con start/end), con la frase phrase_words (las
-    palabras del tramo hasta before, desde el principio de su oración)."""
+    """The prosody around the pause between before and after (words with start/end), with the phrase phrase_words
+    (the segment's words up to before, from the start of its sentence)."""
     phrase_level = (10 * np.log10(np.mean([10 ** (mean_db(analysis.voice_band, word.start, word.end) / 10)
                                             for word in phrase_words]))) if phrase_words else None
     onset_end = min(after.end, after.start + PROSODY_ONSET_SECONDS)

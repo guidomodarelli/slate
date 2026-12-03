@@ -23,8 +23,8 @@ OPTIONS_KEY = "opciones"
 TEXT_EXTENSION = ".txt"
 TOOL_LABEL = f"cutting/cut.py {TOOL_VERSION}"
 STAGING_PREFIX = ".armando-"
-PUBLISH_ORDER = ("video", "words", "txt", "pauses")
-OPTIONAL_OUTPUTS = ("pauses",)   # join_clips.py no tiene pausas propias: si no se armó, no se publica   # la lista de cortes va aparte, última
+PUBLISH_ORDER = ("video", "words", "txt", "pauses")   # the cuts list is published separately, last
+OPTIONAL_OUTPUTS = ("pauses",)   # join_clips.py has no pauses of its own: if it was not built, it is not published
 
 
 class ManifestError(ValueError):
@@ -33,8 +33,8 @@ class ManifestError(ValueError):
 
 
 def output_paths(folder, base):
-    """Las salidas del corte: <base>.mp4, <base>.cuts.json, <base>.words.json, <base>.txt y <base>.pauses.json (las
-    pausas entre palabras de cada tramo, con su clase y en cuánto quedaron)."""
+    """The cut's outputs: <base>.mp4, <base>.cuts.json, <base>.words.json, <base>.txt and <base>.pauses.json (the
+    pauses between words of each segment, with their kind and resulting length)."""
     stem = os.path.join(folder, base)
     return {"video": stem + VIDEO_EXTENSION, "cuts": stem + CUTS_MANIFEST_SUFFIX, "words": stem + WORDS_SUFFIX,
             "txt": stem + TEXT_EXTENSION, "pauses": stem + PAUSES_SUFFIX}

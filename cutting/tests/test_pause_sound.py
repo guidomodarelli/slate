@@ -191,7 +191,8 @@ def _level_db(samples, start, end):
 def test_the_plan_of_the_cut_lists_the_breaths_and_can_leave_them():
     with tempfile.TemporaryDirectory() as folder:
         _video_crudo, project = _video_project(folder)
-        # --keep-pauses: acá se mide el sonido de las pausas, que sin él se achican (y la respiración se va con el corte)
+        # --keep-pauses: this measures the sound of the pauses, which would be shortened without it (and the breath
+        # would go away with the cut)
         lowered = _run(PROGRAM, _video_crudo, "--salida", project, "--tramo", "hola", "dale", "--json", "--keep-pauses")
         document = json.loads(lowered.stdout)
         cut_audio = load_mono(document["salidas"]["video"])
@@ -344,7 +345,7 @@ def test_the_d_that_guido_chose_is_what_the_cut_does_by_default():
     with tempfile.TemporaryDirectory() as folder:
         video, project = _video_project(folder)
         environment = {"SLATE_ARNNDN_MODEL": model}
-        # --keep-pauses: se compara el fondo de las pausas, que sin él se achican
+        # --keep-pauses: this compares the background of the pauses, which would be shortened without it
         chosen = json.loads(_run(PROGRAM, video, "--salida", project, "--tramo", "hola", "dale", "--json", "--keep-pauses",
                                  environment=environment).stdout)
         plain = json.loads(_run(PROGRAM, video, "--salida", project, "--nombre", "clip_tal_cual", "--tramo", "hola", "dale",

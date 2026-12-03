@@ -128,11 +128,11 @@ def drop_short_runs(voiced, min_run_windows):
 
 @dataclass(frozen=True)
 class VoiceTiming:
-    """Parámetros del ajuste con la voz (en segundos), para no depender de constantes globales en las pruebas.
+    """Parameters of the voice adjustment (in seconds), so the tests do not depend on global constants.
 
-    max_early_shift y max_early_words: hasta dónde se corre una palabra que el modelo puso entera en el silencio de
-    antes de la voz (0 apaga ese ajuste). min_shared_word: lo mínimo que puede durar cada palabra corrida cuando no
-    entran todas con min_word (0: no se achican)."""
+    max_early_shift and max_early_words: how far a word the model put entirely in the silence before the voice is
+    moved (0 turns that adjustment off). min_shared_word: the shortest each shifted word may last when they do not all
+    fit with min_word (0: they are not shrunk)."""
     window_seconds: float
     max_end_extension: float
     max_onset_delay: float
@@ -266,12 +266,12 @@ def _realign_early_words(words, starts, voiced, timing):
             span_end = _refined_end(words[anchor], starts[anchor], next_start, voiced, timing)
         min_word = timing.min_word
         if span_end - span_start < min_word * len(shared) - TIME_EPSILON:
-            # Two short words said fast («¿Qué le» de IMG_5086: 0,14 s de voz) fit if each one gets at least
+            # Two short words said fast («¿Qué le» in IMG_5086: 0.14 s of voice) fit if each one gets at least
             # min_shared_word: the model's 80 ms frames are longer than a real «le»
             min_word = max(timing.min_shared_word or timing.min_word, (span_end - span_start) / len(shared))
             if min_word > timing.min_word or span_end - span_start < min_word * len(shared) - TIME_EPSILON:
                 index = anchor
-                continue             # no hay lugar para todas: mejor dejar lo que dio el modelo
+                continue             # there is no room for all of them: better keep what the model gave
         shared_starts = _split_by_letters(shared, span_start, span_end, min_word)
         for offset, start in enumerate(shared_starts):
             starts[index + offset] = start
