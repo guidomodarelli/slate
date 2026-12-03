@@ -22,7 +22,8 @@ from voice_analysis import analyze, load_mono  # noqa: E402
 from transcriber import voice_masks_from_analysis  # noqa: E402
 from cleanup import Cleanup, clean_audio, plan_for  # noqa: E402
 from cut_settings import (AGENT_OVERRIDE_VARIABLE, AIR_CUSTOM, AIR_LOOSE, AIR_TIGHT, DEFAULT_BACKGROUND_DB,  # noqa: E402
-                          DEFAULT_DENOISER, DURATION_TOLERANCE_SECONDS, LOOSE_LEAD_BEFORE_VOICE_SECONDS,
+                          DEFAULT_DENOISER, DURATION_TOLERANCE_SECONDS, ENDING_TAIL_AFTER_WORD_SECONDS,
+                          LOOSE_LEAD_BEFORE_VOICE_SECONDS, MIN_ENDING_TAIL_AFTER_WORD_SECONDS,
                           LOOSE_TAIL_AFTER_WORD_SECONDS, MAX_AIR_SECONDS, MAX_EDGE_SHIFT_SECONDS,
                           MIN_LEAD_BEFORE_VOICE_SECONDS, MIN_OUT_TAIL_SECONDS, NO_DENOISER,
                           TIGHT_LEAD_BEFORE_VOICE_SECONDS, TIGHT_TAIL_AFTER_WORD_SECONDS,
@@ -66,7 +67,9 @@ dónde va cada corte (al ras, para que el reel vaya rápido):
   una respiración), en el silencio que queda. Los dos en un cuadro del video y con fundidos de 12 ms. Si el
   verificador todavía oye la voz en un borde (una «s» larga), ese borde se corre hacia el silencio, hasta
   {_decimal(MAX_EDGE_SHIFT_SECONDS)} s. Si igual un corte se comería una palabra, no se corta nada y se dice cuál.
-  El último tramo deja además {_decimal(MIN_END_TAIL_SECONDS)} s después de la última palabra, el aire del final del video.
+  El último tramo deja además {_decimal(ENDING_TAIL_AFTER_WORD_SECONDS)} s después de la última palabra, el aire del final del video:
+  los {_decimal(MIN_END_TAIL_SECONDS)} s que pide el verificador más margen para que sobrevivan al redondeo a cuadros de la
+  unión y del render. Si en el crudo sigue algo antes, al menos {_decimal(MIN_ENDING_TAIL_AFTER_WORD_SECONDS)} s.
   --continues      el clip sigue con otro en el reel (cutting/join_clips.py): su último tramo también va al ras.
                    Usalo en todos los clips menos el último.
   --loose          el aire de antes, para un podcast o un video más pausado: {_decimal(LOOSE_LEAD_BEFORE_VOICE_SECONDS)} s antes de la voz y
@@ -112,7 +115,7 @@ def parse_seconds(text):
 
 
 def _air_parser(flag, minimum):
-    """Segundos de aire para --lead o --tail, entre minimum y MAX_AIR_SECONDS."""
+    """Seconds of air for --lead or --tail, between minimum and MAX_AIR_SECONDS."""
     def parse(text):
         value = parse_seconds(text)
         if not minimum - 1e-9 <= value <= MAX_AIR_SECONDS:
@@ -123,7 +126,7 @@ def _air_parser(flag, minimum):
 
 
 def choose_air(options):
-    """El aire de cada corte: al ras por defecto, el de antes con --loose y a medida con --lead o --tail."""
+    """The air of each cut: tight by default, the old one with --loose and custom with --lead or --tail."""
     loose = getattr(options, "loose", False)
     lead = LOOSE_LEAD_BEFORE_VOICE_SECONDS if loose else TIGHT_LEAD_BEFORE_VOICE_SECONDS
     tail = LOOSE_TAIL_AFTER_WORD_SECONDS if loose else TIGHT_TAIL_AFTER_WORD_SECONDS
@@ -134,9 +137,10 @@ def choose_air(options):
 
 
 def describe_air(air):
-    """El aire en una línea, para el plan."""
+    """The air in one line, for the plan."""
     names = {AIR_TIGHT: "al ras", AIR_LOOSE: "suelto (--loose)", AIR_CUSTOM: "a medida (--lead/--tail)"}
-    ending = (f"; el último tramo, al menos {_decimal(MIN_END_TAIL_SECONDS)} s (el final del video)" if air.ending_air
+    ending = (f"; el último tramo, {_decimal(ENDING_TAIL_AFTER_WORD_SECONDS)} s (el final del video; al menos "
+              f"{_decimal(MIN_ENDING_TAIL_AFTER_WORD_SECONDS)} s si en el crudo sigue algo antes)" if air.ending_air
               else "; el clip sigue con otro (--continues): el último tramo lleva el mismo aire")
     return (f"Aire de los cortes: {names[air.mode]}, {_decimal(air.lead)} s antes de la voz y {_decimal(air.tail)} s "
             f"después de la última palabra{ending}")

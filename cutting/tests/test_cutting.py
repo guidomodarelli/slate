@@ -7,6 +7,7 @@ ruido de habitación entre medio), así corren en cualquier compu. Las que usan 
 e «IMG_4554.MOV», que no están en git) se omiten si no están. Nada se escribe en «2 Crudos» ni en «3 Editados».
 """
 import json
+import math
 import os
 import subprocess
 import sys
@@ -27,10 +28,11 @@ from reel_contracts import rebase_cuts_manifest, relative_path  # noqa: E402
 from cut_points import (CutAir, PlacedSegment, PlacementError, PlacementMasks, check_with_verifier,  # noqa: E402
                         ignore_clicks, join_adjacent, place_segments, snap_to_frame)
 from cut_render import cut_audio, frame_counts  # noqa: E402
-from cut_settings import (FADE_SECONDS, LOOSE_LEAD_BEFORE_VOICE_SECONDS, LOOSE_TAIL_AFTER_WORD_SECONDS,  # noqa: E402
-                          MIN_LEAD_BEFORE_VOICE_SECONDS, TIGHT_LEAD_BEFORE_VOICE_SECONDS, TIGHT_TAIL_AFTER_WORD_SECONDS)
+from cut_settings import (ENDING_TAIL_AFTER_WORD_SECONDS, FADE_SECONDS, LOOSE_LEAD_BEFORE_VOICE_SECONDS,  # noqa: E402
+                          LOOSE_TAIL_AFTER_WORD_SECONDS, MIN_LEAD_BEFORE_VOICE_SECONDS, SLOWEST_REEL_FRAMES_PER_SECOND,
+                          TIGHT_LEAD_BEFORE_VOICE_SECONDS, TIGHT_TAIL_AFTER_WORD_SECONDS)
 from thresholds import MIN_END_TAIL_SECONDS  # noqa: E402
-from cut_words import TranscriptionError, Word, load_precise_words, remap_words  # noqa: E402
+from cut_words import TranscriptionError, Word, load_precise_words, remap_words, to_json_items  # noqa: E402
 from fillers import fillers_inside, find_fillers  # noqa: E402
 from media_probe import MediaError, parse_probe  # noqa: E402
 from segment_requests import RequestError, TextRequest, TimeRequest, normalize_token, resolve, resolve_all  # noqa: E402
@@ -182,8 +184,8 @@ def _masks(sound_ranges, speech_ranges=None, total=SYNTHETIC_SECONDS):
 
 
 class _ProbeHearingVoice:
-    """Un chequeo del verificador de mentira (el borde propio de cut_points: VerifierProbe) que oye la voz hasta
-    voice_until después de un fin y desde voice_from antes de un inicio, aunque las máscaras ya den silencio."""
+    """A fake verifier check (cut_points' own border: VerifierProbe) that hears the voice until voice_until after an
+    end and from voice_from before a start, even when the masks already say silence."""
 
     def __init__(self, voice_from=None, voice_until=None):
         self.voice_from, self.voice_until = voice_from, voice_until
@@ -198,7 +200,7 @@ class _ProbeHearingVoice:
         return None
 
 
-# La voz de cada «palabra» arranca 0,05 s después de su inicio, como en la transcripción precisa (ONSET_LEAD_SECONDS)
+# The voice of each «word» starts 0.05 s after its start, as in the precise transcription (ONSET_LEAD_SECONDS)
 SYNTHETIC_MASKS_RANGES = [(start + 0.05, end) for _, start, end in SYNTHETIC_WORDS]
 FRAME = 1 / FPS
 
@@ -214,10 +216,34 @@ def test_by_default_the_cut_is_tight_just_before_the_voice_and_just_after_the_la
     assert voice - TIGHT_LEAD_BEFORE_VOICE_SECONDS - FRAME - 1e-6 <= first.start <= voice - TIGHT_LEAD_BEFORE_VOICE_SECONDS + 1e-6
     assert abs(first.lead - (voice - first.start)) < 1e-9 and first.lead < 0.09, first
     assert TIGHT_TAIL_AFTER_WORD_SECONDS - 1e-6 <= first.tail <= TIGHT_TAIL_AFTER_WORD_SECONDS + FRAME + 1e-6, first
-    # El último tramo es el final del video: deja el aire que pide el verificador, y no más
-    assert MIN_END_TAIL_SECONDS - 1e-6 <= last.tail <= MIN_END_TAIL_SECONDS + FRAME + 1e-6, last
+    # The last segment is the end of the video: the verifier's minimum plus the margin that survives frame rounding
+    assert ENDING_TAIL_AFTER_WORD_SECONDS - 1e-6 <= last.tail <= ENDING_TAIL_AFTER_WORD_SECONDS + FRAME + 1e-6, last
     for segment in placed:
         assert segment.aligned and abs(segment.start * FPS - round(segment.start * FPS)) < 1e-6, "el borde va en un cuadro"
+
+
+def test_the_end_of_the_video_keeps_the_verifier_minimum_after_rounding_to_frames_and_to_the_transcription():
+    # Reel «skill» (03/12/2026): exactly 0.15 s after the last word became 0.149 s after join_clips.py (60 fps) and the
+    # kinetic render (25 fps). Codex on PR #40: the cut's transcription is rounded to two decimals, so a segment from
+    # 0.533333 s with the last word until 1.20 s and the end at 1.35 s left 0.146667 s in the output.
+    words = _words([("Hola,", 0.60, 0.90), ("chau.", 0.95, 1.20)])
+    masks = _masks([(0.60, 0.90), (0.95, 1.20)], total=3.0)
+    placed = place_segments(words, resolve_all(words, [TextRequest("Hola,", "chau.")]), masks, FPS, 3.0)
+    segment = placed[0]
+    assert abs(segment.start - 16 / FPS) < 1e-6, segment
+    output_words = to_json_items(remap_words(words, [(segment.start, segment.end)]))
+    last_end = output_words[-1]["end"]
+    duration = segment.end - segment.start
+    assert duration - last_end >= MIN_END_TAIL_SECONDS + 1 / SLOWEST_REEL_FRAMES_PER_SECOND - 1e-6, (duration, last_end)
+    # Worst case on the way to the reel: one frame lost when the clips are joined and one more when it is rendered
+    joined = math.floor(duration * 60 + 1e-9) / 60
+    rendered = math.floor(joined * SLOWEST_REEL_FRAMES_PER_SECOND + 1e-9) / SLOWEST_REEL_FRAMES_PER_SECOND
+    assert rendered - last_end >= MIN_END_TAIL_SECONDS, (rendered, last_end)
+    # With the raw going on sooner (another word 0.24 s later) it still keeps the minimum plus one frame at 25 fps
+    close = _words([("chau.", 0.95, 1.20), ("y", 1.44, 1.60)])
+    close_placed = place_segments(close, resolve_all(close, [TextRequest("chau.", "chau.")]),
+                                  _masks([(0.95, 1.20), (1.44, 1.60)], total=3.0), FPS, 3.0)
+    assert close_placed[0].tail >= MIN_END_TAIL_SECONDS + 1 / SLOWEST_REEL_FRAMES_PER_SECOND - 1e-6, close_placed[0]
 
 
 def test_a_clip_that_continues_in_the_reel_ends_tight_too():
@@ -233,7 +259,7 @@ def test_the_loose_option_gives_back_the_air_of_before():
     placed = place_segments(words, resolve_all(words, [TextRequest("Hola, soy [1]", "Guido.")]), _masks(SYNTHETIC_MASKS_RANGES),
                             FPS, SYNTHETIC_SECONDS, loose)
     segment = placed[0]
-    # Lo de antes: 0,05 s antes del inicio de la palabra (≈ 0,10 s antes de la voz) y 0,30 s después de la última
+    # The old air: 0.05 s before the start of the word (≈ 0.10 s before the voice) and 0.30 s after the last one
     assert 0.45 - FRAME - 1e-6 <= segment.start <= 0.45 + 1e-6, segment
     assert LOOSE_TAIL_AFTER_WORD_SECONDS - 1e-6 <= segment.tail <= LOOSE_TAIL_AFTER_WORD_SECONDS + FRAME + 1e-6, segment
     assert loose.as_dict() == {"modo": "suelto", "antes_de_la_voz": 0.10, "despues_de_la_palabra": 0.30, "aire_del_final": True}
@@ -242,7 +268,7 @@ def test_the_loose_option_gives_back_the_air_of_before():
 def test_when_the_verifier_still_hears_the_word_the_end_moves_toward_the_silence():
     words = _words([("técnicos.", 1.0, 1.4), ("La", 2.2, 2.5)])
     masks = _masks([(1.05, 1.4), (2.25, 2.5)], total=3.0)
-    probe = _ProbeHearingVoice(voice_until=1.4 + 0.18)   # una «s» que se apaga 0,18 s después del fin
+    probe = _ProbeHearingVoice(voice_until=1.4 + 0.18)   # an «s» that fades out 0.18 s after the end
     placed = place_segments(words, resolve_all(words, [TextRequest("técnicos", "técnicos")]), masks, FPS, 3.0,
                             CutAir(ending_air=False), probe)
     end = placed[0].end
@@ -254,7 +280,7 @@ def test_when_the_verifier_still_hears_the_word_the_end_moves_toward_the_silence
 def test_when_the_verifier_hears_voice_at_the_start_it_moves_earlier_without_cutting_anything_before():
     words = _words([("antes", 0.2, 0.6), ("vamos", 1.5, 1.9)])
     masks = _masks([(0.2, 0.6), (1.55, 1.9)], total=3.0)
-    probe = _ProbeHearingVoice(voice_from=1.55 - 0.12)   # una consonante suave 0,12 s antes de la voz medida
+    probe = _ProbeHearingVoice(voice_from=1.55 - 0.12)   # a soft consonant 0.12 s before the measured voice
     placed = place_segments(words, resolve_all(words, [TextRequest("vamos", "vamos")]), masks, FPS, 3.0,
                             probe=probe)
     start = placed[0].start
@@ -266,7 +292,7 @@ def test_the_tramo_starts_just_before_the_first_word_and_ends_with_air_after_the
     masks = _masks(SYNTHETIC_MASKS_RANGES)
     placed = place_segments(words, resolve_all(words, [TextRequest("Hola, soy [2]", "IA.")]), masks, FPS, SYNTHETIC_SECONDS)
     segment = placed[0]
-    # Nunca después del inicio de la palabra ni a menos de 0,04 s de la voz
+    # Never after the start of the word nor closer than 0.04 s to the voice
     assert segment.start <= 4.50 + 1e-6 and segment.lead >= MIN_LEAD_BEFORE_VOICE_SECONDS - 1e-6
     assert segment.tail >= TIGHT_TAIL_AFTER_WORD_SECONDS - 1e-6 and segment.aligned
     assert abs(segment.start * FPS - round(segment.start * FPS)) < 1e-6, "el borde va en un cuadro del video"
@@ -592,7 +618,7 @@ def test_the_command_cuts_a_synthetic_raw_writes_everything_and_the_verifier_agr
     assert manifest["opciones"]["aire"] == {"modo": "al_ras", "antes_de_la_voz": TIGHT_LEAD_BEFORE_VOICE_SECONDS,
                                             "despues_de_la_palabra": TIGHT_TAIL_AFTER_WORD_SECONDS,
                                             "aire_del_final": True}, manifest["opciones"]
-    # Al ras: entre «IA.» y el segundo tramo quedan ~0,15 s de silencio (antes, ~0,4 s)
+    # Tight: between «IA.» and the second segment there are ~0.15 s of silence (before, ~0.4 s)
     assert all(pause["segundos"] < 0.25 for pause in document["pausas"]), document["pausas"]
     assert document["muletillas"] and document["muletillas"][0]["entre"] == ["enseño", "IA."], document["muletillas"]
     assert again.returncode == 2 and "ya existe" in again.stderr, "no pisa un corte anterior sin --force"
@@ -629,8 +655,8 @@ def test_the_air_options_are_applied_recorded_in_the_list_and_validated():
                          "--plan")
     tight_segment, loose_segment = tight["tramos"][0], loose["tramos"][0]
     assert tight["aire"]["modo"] == "al_ras" and loose["aire"]["modo"] == "suelto", (tight["aire"], loose["aire"])
-    # Un solo tramo, que es el final del video: al ras deja 0,15 s al final (no 0,30) y menos aire antes de la voz
-    assert loose_segment["duracion"] - tight_segment["duracion"] >= 0.15, (tight_segment, loose_segment)
+    # A single segment, which is the end of the video: both keep the ending air; tight leaves less air before the voice
+    assert tight_segment["aire_despues"] >= ENDING_TAIL_AFTER_WORD_SECONDS - 1e-3, tight_segment
     assert tight_segment["aire_antes"] < loose_segment["aire_antes"], (tight_segment, loose_segment)
     assert loose_segment["aire_despues"] >= LOOSE_TAIL_AFTER_WORD_SECONDS - 1e-3, loose_segment
     assert custom.returncode == 0 and verified.status == "ok", custom.stdout + verified.detail
@@ -734,7 +760,7 @@ def test_the_v7_tramos_of_exen6302_by_text_cut_no_word_and_keep_natural_pauses()
     assert result.returncode == 0 and document["ok"], result.stdout
     assert len(document["tramos"]) == 8 and all(item["en_cuadro"] for item in document["tramos"])
     pauses = [item["segundos"] for item in document["pausas"]]
-    # Al ras (03/12/2026): ~0,05 s antes de la voz y ~0,10 s después de la última palabra en cada unión
+    # Tight (03/12/2026): ~0.05 s before the voice and ~0.10 s after the last word at each join
     assert all(0.12 <= pause <= 0.6 for pause in pauses), pauses
     assert document["tramos"][6]["texto"].endswith("profesión.") and document["tramos"][6]["aire_despues"] >= 0.1
 

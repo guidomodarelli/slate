@@ -19,12 +19,12 @@ from dataclasses import dataclass
 
 import cutting_paths  # noqa: F401
 from checks import Word as CheckedWord, cut_point_problem, find_cut_problems  # noqa: E402
-from cut_settings import (AIR_TIGHT, MAX_EDGE_SHIFT_SECONDS, MIN_LEAD_BEFORE_VOICE_SECONDS,  # noqa: E402
-                          MIN_OUT_TAIL_SECONDS, NEIGHBOR_GUARD_SECONDS, TIGHT_LEAD_BEFORE_VOICE_SECONDS,
+from cut_settings import (AIR_TIGHT, ENDING_TAIL_AFTER_WORD_SECONDS, MAX_EDGE_SHIFT_SECONDS,  # noqa: E402
+                          MIN_ENDING_TAIL_AFTER_WORD_SECONDS, MIN_LEAD_BEFORE_VOICE_SECONDS, MIN_OUT_TAIL_SECONDS, NEIGHBOR_GUARD_SECONDS, TIGHT_LEAD_BEFORE_VOICE_SECONDS,
                           TIGHT_TAIL_AFTER_WORD_SECONDS)
 from segment_requests import TimeRequest  # noqa: E402
 from settings import MIN_ONSET_RUN_SECONDS  # noqa: E402
-from thresholds import ENERGY_WINDOW_SECONDS, MIN_END_TAIL_SECONDS  # noqa: E402
+from thresholds import ENERGY_WINDOW_SECONDS  # noqa: E402
 from word_timing import drop_short_runs  # noqa: E402
 
 SNAP_EPSILON = 1e-9
@@ -36,17 +36,17 @@ class PlacementError(ValueError):
 
 @dataclass(frozen=True)
 class CutAir:
-    """Cuánto aire deja cada corte, en segundos: lead antes de que arranque la voz de la primera palabra y tail después
-    del fin de la última. ending_air: si el último tramo deja también el aire del final del video
-    (MIN_END_TAIL_SECONDS); False cuando el clip sigue con otro en el reel (cutting/join_clips.py). mode: cómo se
-    eligió («al_ras», «suelto» o «a_medida»), para la lista de cortes."""
+    """How much air each cut leaves, in seconds: lead before the voice of the first word starts and tail after the end
+    of the last one. ending_air: whether the last segment also leaves the air of the end of the video
+    (ENDING_TAIL_AFTER_WORD_SECONDS); False when the clip continues with another one in the reel
+    (cutting/join_clips.py). mode: how it was chosen («al_ras», «suelto» or «a_medida»), for the cut list."""
     lead: float = TIGHT_LEAD_BEFORE_VOICE_SECONDS
     tail: float = TIGHT_TAIL_AFTER_WORD_SECONDS
     ending_air: bool = True
     mode: str = AIR_TIGHT
 
     def as_dict(self):
-        """Lo que se anota en las «opciones» de la lista de cortes."""
+        """What is written in the «opciones» of the cut list."""
         return {"modo": self.mode, "antes_de_la_voz": self.lead, "despues_de_la_palabra": self.tail,
                 "aire_del_final": self.ending_air}
 
@@ -55,7 +55,7 @@ TIGHT_AIR = CutAir()
 
 
 class VerifierProbe:
-    """El chequeo de cortes del verificador para un borde suelto: problem(cut, is_start) da el problema o None."""
+    """The verifier's cut check for a single border: problem(cut, is_start) returns the problem or None."""
 
     def __init__(self, analysis, words):
         self.analysis = analysis
@@ -67,9 +67,9 @@ class VerifierProbe:
 
 @dataclass(frozen=True)
 class PlacedSegment:
-    """Un tramo ya ubicado, en segundos del crudo. lead: aire antes de que arranque la voz de la primera palabra; tail:
-    aire después del fin de la última (None si se pidió por tiempos). aligned: si los bordes quedaron en cuadros del
-    video."""
+    """A placed segment, in seconds of the raw video. lead: air before the voice of the first word starts; tail: air
+    after the end of the last one (None if it was requested by times). aligned: whether the borders landed on video
+    frames."""
     start: float
     end: float
     request: object
@@ -187,8 +187,8 @@ def snap_to_silent_frame(seconds, frames_per_second, lower, upper, mask, prefer_
 
 
 def voice_onset(speech, word, previous_end):
-    """Dónde arranca la voz de word: si ya suena en su inicio, donde empezó ese sonido (nunca antes del fin de la
-    palabra anterior); si no, el primer momento con voz adentro de la palabra. Sin voz medida, su inicio."""
+    """Where the voice of word starts: if it already sounds at its start, where that sound began (never before the end
+    of the previous word); otherwise the first moment with voice inside the word. Without measured voice, its start."""
     if not is_silent_at(speech, word.start):
         return max(previous_end, run_start_before(speech, word.start))
     onset = next_onset(speech, word.start, word.end)
@@ -196,8 +196,8 @@ def voice_onset(speech, word, previous_end):
 
 
 def shift_into_silence(cut, frames_per_second, limit, not_silent, is_clean, forward):
-    """Corre cut de a un cuadro (hacia adelante si forward, si no hacia atrás) hasta el primero en silencio que pasa
-    is_clean, sin pasar limit. El mismo cut si ya pasa; None si ninguno hasta limit."""
+    """Moves cut one frame at a time (forward if forward, backward otherwise) to the first silent one that passes
+    is_clean, without going past limit. The same cut if it already passes; None if none does up to limit."""
     frame = 1 / frames_per_second
     candidate = cut
     while (candidate <= limit + SNAP_EPSILON) if forward else (candidate >= limit - SNAP_EPSILON):
@@ -208,13 +208,13 @@ def shift_into_silence(cut, frames_per_second, limit, not_silent, is_clean, forw
 
 
 def place_start(words, index, masks, frames_per_second, air=TIGHT_AIR, probe=None):
-    """Inicio del tramo que arranca en words[index]: air.lead antes de que arranque su voz."""
+    """Start of the segment that begins at words[index]: air.lead before its voice starts."""
     word = words[index]
     previous_end = words[index - 1].end if index > 0 else 0.0
     # Si la voz de la palabra ya suena antes del inicio que dio el modelo, el tramo arranca antes de esa voz
     onset = max(previous_end, run_start_before(masks.speech, word.start))
     voice = voice_onset(masks.speech, word, previous_end)
-    # Nunca después del inicio de la palabra (la transcripción del corte arranca ahí) ni pegado a la voz
+    # Never after the start of the word (the cut's transcription starts there) nor stuck to the voice
     upper = min(onset, voice - MIN_LEAD_BEFORE_VOICE_SECONDS)
     # Voz sin transcribir entre las dos palabras (una muletilla): lo que suena después de que termina la anterior
     previous_voice_end = run_end_after(masks.speech, previous_end) if index > 0 else previous_end
@@ -240,7 +240,7 @@ def place_start(words, index, masks, frames_per_second, air=TIGHT_AIR, probe=Non
         start = silent
     start, aligned = snap_to_silent_frame(start, frames_per_second, lower, upper, masks.not_silent)
     if probe is not None and aligned and probe.problem(start, True):
-        # El verificador todavía oye voz en el borde: un cuadro antes, hacia el silencio, sin pasar lo anterior
+        # The verifier still hears voice at the border: one frame earlier, toward the silence, not past what precedes
         limit = max(lower, voice - MAX_EDGE_SHIFT_SECONDS)
         earliest = math.ceil(limit * frames_per_second - SNAP_EPSILON) / frames_per_second
         shifted = shift_into_silence(start, frames_per_second, earliest, masks.not_silent,
@@ -250,19 +250,23 @@ def place_start(words, index, masks, frames_per_second, air=TIGHT_AIR, probe=Non
 
 
 def place_end(words, index, masks, frames_per_second, duration, is_last, air=TIGHT_AIR, probe=None):
-    """Fin del tramo que termina en words[index]: air.tail después de su fin. El último tramo deja también el aire
-    que pide el final del video (salvo air.ending_air False: el clip sigue con otro)."""
+    """End of the segment that finishes at words[index]: air.tail after its end. The last segment also leaves the air
+    of the end of the video, ENDING_TAIL_AFTER_WORD_SECONDS: the verifier's minimum plus a margin that survives the
+    rounding to frames of the join and the render; never under MIN_ENDING_TAIL_AFTER_WORD_SECONDS when the raw goes on
+    sooner (unless air.ending_air is False: the clip continues with another)."""
     word = words[index]
     next_start = words[index + 1].start if index + 1 < len(words) else duration
     tail_end = run_end_after(masks.not_silent, word.end)
     upper = min(next_start, next_onset(masks.not_silent, tail_end, duration)) - NEIGHBOR_GUARD_SECONDS
     upper = min(upper, duration)
-    lower = word.end + (MIN_END_TAIL_SECONDS if is_last and air.ending_air else MIN_OUT_TAIL_SECONDS)
+    ending = is_last and air.ending_air
+    lower = word.end + (MIN_ENDING_TAIL_AFTER_WORD_SECONDS if ending else MIN_OUT_TAIL_SECONDS)
+    tail = max(air.tail, ENDING_TAIL_AFTER_WORD_SECONDS) if ending else air.tail
     if lower > upper:
         after = f"«{words[index + 1].text}»" if index + 1 < len(words) else "el final del crudo"
         raise PlacementError(f"después de «{word.text}» ({_decimal(word.end)} s) no queda silencio antes de {after}: "
                              "terminá el tramo una palabra antes o después")
-    end = max(min(word.end + air.tail, upper), lower)
+    end = max(min(word.end + tail, upper), lower)
     if not is_silent_at(masks.not_silent, end):
         # Todavía suena la cola de la palabra (una «s» larga): el borde va en el primer silencio después
         silent = earliest_silence(masks.not_silent, end, upper)
@@ -274,7 +278,7 @@ def place_end(words, index, masks, frames_per_second, duration, is_last, air=TIG
         end = silent
     end, aligned = snap_to_silent_frame(end, frames_per_second, lower, upper, masks.not_silent, prefer_earlier=False)
     if probe is not None and aligned and probe.problem(end, False):
-        # El verificador todavía oye la palabra en el borde: un cuadro después, hacia el silencio, sin pasar lo que sigue
+        # The verifier still hears the word at the border: one frame later, toward the silence, not past what follows
         limit = min(upper, word.end + MAX_EDGE_SHIFT_SECONDS + 1 / frames_per_second)
         latest = math.floor(limit * frames_per_second + SNAP_EPSILON) / frames_per_second
         shifted = shift_into_silence(end, frames_per_second, latest, masks.not_silent,
@@ -294,8 +298,8 @@ def _place_times(request, frames_per_second, duration):
 
 
 def place_segments(words, resolved, masks, frames_per_second, duration, air=TIGHT_AIR, probe=None):
-    """Ubica todos los tramos con el aire de air. probe (VerifierProbe): si se pasa, un borde en el que el verificador
-    todavía oye la voz se corre hacia el silencio. PlacementError con todos los que no se pueden ubicar."""
+    """Places every segment with the air of air. probe (VerifierProbe): if given, a border where the verifier still
+    hears the voice moves toward the silence. PlacementError with all the ones that cannot be placed."""
     placed, problems = [], []
     for number, item in enumerate(resolved, start=1):
         try:
