@@ -32,7 +32,8 @@ from checks import load_cuts_manifest  # noqa: E402
 from cut_manifest import discard, output_paths, publish, same_file, staging_paths  # noqa: E402
 from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, CLIPS_AUDIO_SAMPLE_RATE, CLIPS_TOOL_VERSION,  # noqa: E402
                           DURATION_TOLERANCE_SECONDS, HDR_TRANSFERS, OUTPUT_PIXEL_FORMAT, PICTURE_END_MARGIN_SECONDS,
-                          PIECE_DURATION_DECIMALS, SDR_COLOR_TAGS, SEGMENT_DECIMALS, TIME_DECIMALS, TONEMAP_FILTER,
+                          PIECE_DURATION_DECIMALS, SAME_LENGTH_TOLERANCE_SECONDS, SDR_COLOR_TAGS,
+                          SEGMENT_DECIMALS, TIME_DECIMALS, TONEMAP_FILTER,
                           VIDEO_CODEC,
                           VIDEO_CRF, VIDEO_EXTENSION, VIDEO_PRESET)
 from media_probe import MediaError, stream_durations  # noqa: E402
@@ -327,6 +328,12 @@ def trim_pieces_end(pieces, seconds, clip_name):
     return pieces[:-1] + [{**last, MANIFEST_SEGMENTS_KEY: segments}]
 
 
+def _lasts_its_segments(piece):
+    """Does the piece take up in the video exactly what its segments add up to (the single-source form assumes so)?"""
+    segments_length = sum(end - start for start, end in piece[MANIFEST_SEGMENTS_KEY])
+    return abs(piece[MANIFEST_PIECE_DURATION_KEY] - segments_length) <= SAME_LENGTH_TOLERANCE_SECONDS
+
+
 def merge_manifests(planned, output_folder, video_name):
     """(cuts list of the joined video, warnings). One piece per clip, with the voice's source and what it takes up in
     the video; if every clip comes from the same raw footage, the single-source form."""
@@ -349,8 +356,11 @@ def merge_manifests(planned, output_folder, video_name):
         return {MANIFEST_UNVERIFIABLE_KEY: reason, JOINED_CLIPS_KEY: described, TOOL_KEY: TOOL_LABEL}, [reason]
     sources = {os.path.normcase(piece[MANIFEST_SOURCE_KEY]) for piece in pieces}
     transcriptions = {os.path.normcase(piece[MANIFEST_TRANSCRIPTION_KEY]) for piece in pieces}
-    if len(sources) == 1 and len(transcriptions) == 1 and len(pieces) == len(planned):
-        # All from the same raw footage: the segments one after another, like a plain cut (the usual form)
+    if (len(sources) == 1 and len(transcriptions) == 1 and len(pieces) == len(planned)
+            and all(_lasts_its_segments(piece) for piece in pieces)):
+        # All from the same raw footage and each piece as long as its segments: the segments one after another, like a
+        # plain cut (the usual form). A piece the frame conversion made longer keeps the pieces form, which carries its
+        # real length, so the joins stay where they are in the video
         return ({DESCRIPTION_KEY: f"Tramos del crudo que forman {video_name}, en orden (segundos del crudo): los de "
                                   "cada clip unido, uno detrás de otro.",
                  MANIFEST_SOURCE_KEY: relative_path(pieces[0][MANIFEST_SOURCE_KEY], output_folder),

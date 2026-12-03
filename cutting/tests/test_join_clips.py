@@ -24,7 +24,8 @@ sys.path.insert(0, CUTTING_FOLDER)
 import cutting_paths  # noqa: E402,F401
 from checks import ERROR, OK, check_cuts, check_cuts_and_room, load_cuts_manifest  # noqa: E402
 from cli_common import use_utf8_output  # noqa: E402
-from clip_join import ClipJoinError, ClipPiece, frame_boundaries, join_clips, probe_video  # noqa: E402
+from clip_join import (ClipJoinError, ClipPiece, frame_boundaries, join_clips, merge_manifests,  # noqa: E402
+                       probe_video)
 from reel_contracts import (MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,  # noqa: E402
                             MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, cut_times_in_video,
                             is_multi_source_manifest)
@@ -227,6 +228,26 @@ def test_clips_of_the_same_raw_keep_the_single_source_form():
         manifest = load_cuts_manifest(result.outputs["cuts"])
         assert not is_multi_source_manifest(manifest) and manifest[MANIFEST_SEGMENTS_KEY] == [SEGMENT, SEGMENT], manifest
         assert check_cuts(result.outputs["cuts"]).status == OK
+
+
+def test_clips_of_the_same_raw_a_frame_conversion_lengthens_keep_their_real_joins():
+    # A real join stops before writing anything when the conversion would need frames a clip does not have, so the
+    # list is checked where it is built: three 1 s clips of the same raw that take up 1, 1.5 and 1 s of the video
+    with tempfile.TemporaryDirectory() as folder:
+        project, clips = _make_project(folder, rates=("30", "30", "30"), same_raw=True)
+        lengths = (1.0, 1.5, 1.0)
+        planned = [{"clip": probe_video(clip), "duration": length, "picture": None,
+                    "manifest": (load_cuts_manifest(os.path.join(project, f"CLIP_{number}_cut.cuts.json")),
+                                 os.path.join(project, f"CLIP_{number}_cut.cuts.json"))}
+                   for number, (clip, length) in enumerate(zip(clips, lengths), start=1)]
+        manifest, warnings = merge_manifests(planned, project, "x_cut.mp4")
+        assert not warnings and is_multi_source_manifest(manifest), manifest
+        joins = cut_times_in_video(manifest)
+        assert len(joins) == 2 and abs(joins[0] - 1.0) < 1e-6 and abs(joins[1] - 2.5) < 1e-6, (joins, manifest)
+        # Pieces as long as their segments still get the single-source form
+        planned[1]["duration"] = CLIP_SECONDS
+        manifest, _ = merge_manifests(planned, project, "x_cut.mp4")
+        assert not is_multi_source_manifest(manifest) and manifest[MANIFEST_SEGMENTS_KEY] == [SEGMENT] * 3, manifest
 
 
 def test_a_piece_shortened_by_the_frame_conversion_lists_the_cut_that_was_really_made():

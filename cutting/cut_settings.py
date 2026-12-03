@@ -110,6 +110,9 @@ JOIN_ID_PREFIX = "p"               # ids del layout sin número (raros): «p2-<i
 JOIN_BACKUP_SUFFIX = ".anterior"   # con --force, el reel de antes se aparta así hasta que el nuevo quedó entero
 # How long each piece lasts in the video, in the multi-source cuts list: the exact frames (1/60 s = 0.016667)
 PIECE_DURATION_DECIMALS = 6
+# A piece whose length in the video differs from what its segments add up to by more than this (the frame conversion
+# made it longer) keeps the multi-source form, which carries its real length: well under one frame at 60 fps
+SAME_LENGTH_TOLERANCE_SECONDS = 0.001
 
 # Joining already cut clips (cutting/join_clips.py): a reel recorded as many separate clips (one clip per sentence,
 # different takes). Every clip at the same frame rate and its sound exactly as long as its picture.
