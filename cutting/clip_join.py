@@ -383,6 +383,34 @@ def _write_json(path, data):
         output_file.write("\n")
 
 
+def _protected_inputs(pieces):
+    """(what it is, path) of everything the join reads and must never overwrite, not even with --force: each clip with
+    its transcript and cuts list, each picture take, and the raw files and raw transcripts its cuts lists point to
+    (like cut.py, which never writes over its raw file or its transcript)."""
+    protected = []
+    for piece in pieces:
+        name = os.path.basename(piece.clip_path)
+        protected += [(f"el clip «{name}»", piece.clip_path),
+                      (f"la transcripción de «{name}»", companion_path(piece.clip_path, WORDS_SUFFIX))]
+        if piece.picture_path:
+            protected.append((f"la toma «{os.path.basename(piece.picture_path)}»", piece.picture_path))
+        manifest_path = find_cuts_manifest(piece.clip_path)
+        if manifest_path is None:
+            continue   # _plan says it is missing, with how to make it
+        protected.append((f"la lista de cortes de «{name}»", manifest_path))
+        try:
+            manifest = load_cuts_manifest(manifest_path)
+        except ValueError:
+            continue   # _plan says why it cannot be used
+        if MANIFEST_UNVERIFIABLE_KEY in manifest:
+            continue
+        for raw_piece in absolute_manifest_pieces(manifest, os.path.dirname(os.path.abspath(manifest_path)), None):
+            protected += [(f"el crudo «{os.path.basename(raw_piece[MANIFEST_SOURCE_KEY])}»", raw_piece[MANIFEST_SOURCE_KEY]),
+                          (f"la transcripción del crudo «{os.path.basename(raw_piece[MANIFEST_SOURCE_KEY])}»",
+                           raw_piece[MANIFEST_TRANSCRIPTION_KEY])]
+    return protected
+
+
 def join_clips(pieces, output, fps=None, force=False, on_step=None):
     """Joins the pieces (ClipPiece, in order) into output and writes its transcript, its text and its cuts list next
     to it.
@@ -394,10 +422,11 @@ def join_clips(pieces, output, fps=None, force=False, on_step=None):
         raise ClipJoinError("hace falta al menos un clip", usage=True)
     folder, base = output_target(output)
     outputs = output_paths(folder, base)
-    for piece in pieces:
-        for path in (piece.clip_path, piece.picture_path):
-            if path and same_file(path, outputs["video"]):
-                raise ClipJoinError("la salida no puede ser uno de los clips: elegí otro nombre con --output", usage=True)
+    for label, path in _protected_inputs(pieces):
+        clash = next((output_path for output_path in outputs.values() if same_file(output_path, path)), None)
+        if clash:
+            raise ClipJoinError(f"la salida «{os.path.basename(clash)}» sería {label}: la unión pisaría lo que lee (ni "
+                                "con --force). Elegí otro nombre con --output", usage=True)
     if not force and any(os.path.exists(path) for path in outputs.values()):
         raise ClipJoinError(f"ya hay un «{os.path.basename(outputs['video'])}» (o su lista, transcripción o texto): no se "
                             "pisa; usá otro nombre o --force si es para reemplazarlo", usage=True)

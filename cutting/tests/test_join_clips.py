@@ -279,6 +279,23 @@ def test_a_piece_shortened_by_the_frame_conversion_lists_the_cut_that_was_really
         assert cuts.status == ERROR and "palabra" in cuts.detail, cuts
 
 
+def test_the_join_never_overwrites_a_raw_file_or_its_transcript_not_even_with_force():
+    with tempfile.TemporaryDirectory() as folder:
+        project, clips = _make_project(folder)
+        raw_words = os.path.join(project, "RAW_1.words.json")
+        with open(raw_words, encoding="utf-8") as words_file:
+            original = words_file.read()
+        # RAW_1.mp4 would write RAW_1.words.json (the raw transcript); CLIP_2_cut.mp4, the clip and its transcript
+        for output in (os.path.join(project, "RAW_1.mp4"), os.path.join(project, "CLIP_2_cut.mp4")):
+            try:
+                join_clips([ClipPiece(path) for path in clips], output, force=True)
+                raise AssertionError(f"«{os.path.basename(output)}» pisaría una entrada: tiene que fallar")
+            except ClipJoinError as error:
+                assert error.usage and "ni con --force" in str(error), error
+        with open(raw_words, encoding="utf-8") as words_file:
+            assert words_file.read() == original, "the raw transcript was not touched"
+
+
 def test_a_clip_without_its_cuts_list_or_transcript_is_refused():
     with tempfile.TemporaryDirectory() as folder:
         project, clips = _make_project(folder)
