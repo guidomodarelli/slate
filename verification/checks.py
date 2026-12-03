@@ -223,6 +223,12 @@ def _in_point_problem(analysis, words, cut):
             f"({description}): se come el principio de la palabra")
 
 
+def cut_point_problem(analysis, words, cut, is_start):
+    """The problem of one border of a segment (its start if is_start, its end if not), exactly as find_cut_problems
+    checks it, or None. cutting/cut_points.py uses it to move a tight border toward the silence before cutting."""
+    return (_in_point_problem if is_start else _out_point_problem)(analysis, words, cut)
+
+
 def find_cut_problems(analysis, words, segments):
     """Revisa cada tramo del corte (en segundos del crudo) contra la voz y la transcripción del crudo."""
     problems = []

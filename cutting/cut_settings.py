@@ -1,6 +1,6 @@
 """Parámetros del corte del crudo. Cambiarlos acá, no en el código."""
 import cutting_paths  # noqa: F401
-from thresholds import MIN_LEAD_BEFORE_WORD_SECONDS, MIN_TAIL_AFTER_WORD_SECONDS  # noqa: E402
+from thresholds import MIN_END_TAIL_SECONDS, MIN_LEAD_BEFORE_WORD_SECONDS, MIN_TAIL_AFTER_WORD_SECONDS  # noqa: E402
 
 TOOL_NAME = "Corte del crudo"
 TOOL_VERSION = "1.0.0"
@@ -14,16 +14,48 @@ TEMPORARY_SUFFIX = ".tmp"
 TIME_DECIMALS = 2            # los tiempos de las palabras, como la transcripción
 SEGMENT_DECIMALS = 4         # los tramos de la lista de cortes, como las listas anteriores (6.9333)
 
-# Dónde va cada corte (segundos). El verificador exige aire antes y después de cada palabra (thresholds.py).
-# El inicio de la primera palabra ya trae 0,05 s de aire antes de la voz medida (transcription/settings.py): con
-# 0,05 s más, el tramo arranca ~0,1 s antes de que se escuche la voz («arrancar en el primer cuadro en el que se
-# escucha la voz», skill editar-reels) y sin restos de la frase anterior.
-IN_LEAD_SECONDS = 0.05
-MIN_IN_LEAD_SECONDS = MIN_LEAD_BEFORE_WORD_SECONDS
-# Después de la última palabra: el aire que el verificador da por seguro sin mirar la voz (Q2 del registro: con la
-# transcripción precisa se puede recalibrar). Si lo que sigue en el crudo llega antes, se corta en el silencio.
-OUT_TAIL_SECONDS = MIN_TAIL_AFTER_WORD_SECONDS
+# Where each cut goes (seconds). Tight cuts by default (Guido, 03/12/2026: «los reels son dinámicos […] se
+# soluciona con hacer cortes más al ras»): before, each join left ~0.1 s before the voice and 0.30 s after the last
+# word, ~0.4 s of air per join (almost 9 s out of 81 in a reel of 23 clips).
+# Before the voice: the air is measured from where the voice starts (the voice mask of the precise transcription, the
+# same one that places the words), not from the start of the word, which already carries ONSET_LEAD_SECONDS (0.05 s)
+# of margin. Measured on «2 Crudos/skill» (28 words after a pause): the voice starts 0.05 s after the start of the
+# word (median and p90). 0.05 s is the transcription's margin so a soft consonant is not cut, and it stays above the
+# minimum the verifier asks for (MIN_LEAD_BEFORE_WORD_SECONDS = 0.04).
+TIGHT_LEAD_BEFORE_VOICE_SECONDS = 0.05
+# After the last word: with the precise transcription the end of the word is where the voice fades out (Q2 of the
+# improvements log: 28 of 29 pauses, at most 0.06 s later). On «2 Crudos/skill» whatever sounds after the end (the tail
+# of an «s», a remnant of voice) fades out at most 0.07 s later in the 28 pauses: 0.10 s always lands in silence.
+TIGHT_TAIL_AFTER_WORD_SECONDS = 0.10
+# --loose: the air used before 03/12/2026, for a podcast or a slower video. 0.10 s before the voice is what 0.05 s
+# before the start of the word gave; 0.30 s after, the air the verifier takes as safe without looking.
+LOOSE_LEAD_BEFORE_VOICE_SECONDS = 0.10
+LOOSE_TAIL_AFTER_WORD_SECONDS = MIN_TAIL_AFTER_WORD_SECONDS
+# The minimum accepted for --lead and --tail (and the floor of any cut)
+MIN_LEAD_BEFORE_VOICE_SECONDS = MIN_LEAD_BEFORE_WORD_SECONDS
 MIN_OUT_TAIL_SECONDS = 0.03
+MAX_AIR_SECONDS = 2.0
+# If the verifier's cut check still hears the voice at a border (a long «s», an untranscribed word), the border moves
+# one frame at a time toward the silence, up to this from the voice: beyond it the verifier no longer looks at the
+# voice (MIN_TAIL_AFTER_WORD_SECONDS), so more is never needed to keep every word whole.
+MAX_EDGE_SHIFT_SECONDS = MIN_TAIL_AFTER_WORD_SECONDS
+# Air at the end of the video (the last segment of a clip without --continues): the minimum of the verifier's «Final»
+# check plus an explicit margin, so the last word keeps that minimum after every rounding on the way to the reel. On
+# reel «skill» (03/12/2026) exactly MIN_END_TAIL_SECONDS (0.15 s) became 0.149 s after join_clips.py (60 fps) and the
+# kinetic render (25 fps), and the verifier failed. The losses add up: a fraction of a frame when the clips are joined
+# and when the reel is rendered at the slowest reel frame rate, and up to 0.005 s when the cut's transcription is
+# rounded to TIME_DECIMALS (0.533333 s → 0.53, Codex on PR #40). The target margin covers them with room to spare
+# (almost 4 frames at 25 fps), and the 0.30 s it gives also lets the final question breathe and the music fade out.
+# When the raw goes on too soon after the last word (another word, a breath), the end may come closer, but never under
+# the verifier's minimum plus one frame of the slowest reel frame rate.
+SLOWEST_REEL_FRAMES_PER_SECOND = 25
+ENDING_AIR_MARGIN_SECONDS = 0.15
+ENDING_TAIL_AFTER_WORD_SECONDS = MIN_END_TAIL_SECONDS + ENDING_AIR_MARGIN_SECONDS
+MIN_ENDING_TAIL_AFTER_WORD_SECONDS = MIN_END_TAIL_SECONDS + 1 / SLOWEST_REEL_FRAMES_PER_SECOND
+# How the air is written in the «opciones» of the cut list
+AIR_TIGHT = "al_ras"
+AIR_LOOSE = "suelto"
+AIR_CUSTOM = "a_medida"
 # Distancia mínima a cualquier otro sonido (la palabra anterior, una muletilla, la siguiente)
 NEIGHBOR_GUARD_SECONDS = 0.02
 # Fundido de audio en cada borde de tramo, siempre en silencio (skill editar-reels: ~12 ms)

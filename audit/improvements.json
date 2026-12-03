@@ -1789,6 +1789,28 @@
       "source": "Música de fondo (M31, 03/12/2026)",
       "evidence": "La música se mezcla en el render de cada pieza (cada una con sus fundidos), y join_pieces.py une los sonidos ya mezclados: en un reel con varios ganchos, el tema vuelve a empezar en la unión del gancho con el cuerpo, con un fundido de salida y otro de entrada. El registro de sonido unido lo muestra (un tramo de «music» por pieza).",
       "next_step": "Si Guido lo nota: que join_pieces.py acepte --musica (y su nivel) y mezcle el tema una sola vez sobre el reel unido, con el ducking de sound.py sobre la voz unida, en vez de que lo traiga cada pieza."
+    },
+    {
+      "id": "C6",
+      "title": "Cortes al ras: 0,05 s antes de la voz y 0,10 s después de la última palabra",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido, 03/12/2026: «Me gusta cómo está hecho, pero me parece que los cortes podrían ser más al ras […]. Pensá que los reels son dinámicos y si dejas un espacio entre cada corte, tanto al principio como al final de cada corte, […] tarda mucho el reel y no se siente tan dinámico. Tiene que ir como más rápido. Y para que vaya más rápido se soluciona con hacer cortes más al ras.»",
+      "evidence": "cutting/cut.py dejaba ~0,10 s antes de que se escuche la voz (IN_LEAD_SECONDS 0,05 más los 0,05 s de ONSET_LEAD_SECONDS de la transcripción) y 0,30 s después de la última palabra (OUT_TAIL_SECONDS atado a MIN_TAIL_AFTER_WORD_SECONDS, hasta dónde mira el verificador): ~0,4 s de aire en cada unión, casi 9 s de 81 en el reel de 23 clips de «skill» (cutting/join_clips.py). Q2 ya había medido que con la transcripción precisa la voz se apaga a más tardar 0,06 s después del fin en 28 de 29 pausas. En «2 Crudos/skill» (28 palabras junto a una pausa de 0,3 s o más): la voz arranca 0,05 s después del inicio de la palabra (mediana y p90) y lo que suena después del fin (la cola de una «s») se apaga a más tardar 0,07 s después, en las 28.",
+      "files": [
+        "cutting/cut_settings.py",
+        "cutting/cut_points.py",
+        "cutting/cut.py",
+        "cutting/join_clips.py",
+        "cutting/tests/test_cutting.py",
+        "verification/checks.py",
+        "skill-rules/editar-reels.md",
+        "AGENTS.md"
+      ],
+      "date": "2026-12-03",
+      "commit": "78eec28",
+      "verified_by": "Por defecto (CutAir al ras) cada tramo arranca TIGHT_LEAD_BEFORE_VOICE_SECONDS 0,05 s antes de que arranque la voz de su primera palabra (medida con la máscara de voz de la transcripción precisa, nunca después del inicio de la palabra ni a menos de 0,04 s de la voz) y termina TIGHT_TAIL_AFTER_WORD_SECONDS 0,10 s después de la última; el último tramo deja ENDING_TAIL_AFTER_WORD_SECONDS 0,30 s al final del video (los 0,15 s de MIN_END_TAIL_SECONDS del chequeo «Final» más ENDING_AIR_MARGIN_SECONDS 0,15 s) y, si en el crudo sigue algo antes, nunca menos de MIN_ENDING_TAIL_AFTER_WORD_SECONDS 0,19 s (el mínimo más un cuadro a 25 fps, SLOWEST_REEL_FRAMES_PER_SECOND), salvo con --continues (clips que siguen en join_clips.py). Con 0,15 s justos, en el reel «skill» (03/12/2026) la unión a 60 fps y el render kinético a 25 fps dejaron la última palabra a 0,149 s del final y el verificador dio error; además la transcripción del corte se redondea a dos decimales (Codex en el PR #40: tramo desde 0,533333 s, palabra hasta 1,20 s y fin en 1,35 s dejaban 0,146667 s). La prueba nueva (ese caso, y otro con el crudo siguiendo 0,24 s después) falla sin el margen: el final quedaba a 0,163 s de la palabra redondeada, menos que 0,15 + 1/25. OUT_TAIL ya no está atado a MIN_TAIL_AFTER_WORD_SECONDS: el verificador sigue mirando la voz hasta 0,30 s, y si al ubicar un borde todavía la oye (checks.cut_point_problem, el mismo chequeo), el borde se corre de a un cuadro hacia el silencio hasta MAX_EDGE_SHIFT_SECONDS 0,30 s en vez de comerse algo. --loose devuelve el aire de antes (0,10 s antes de la voz y 0,30 s después), --lead y --tail lo dan a medida; queda en «opciones.aire» de la lista de cortes y --plan muestra el aire de cada tramo. Caso real («2 Crudos/skill», cortado al ras con --continues y comparado con --loose): IMG_5035 1,92 s contra 2,17 (0,25 s menos), IMG_5056 1,73 contra 1,95 (0,22), IMG_5074 con dos tramos 4,68 contra 5,05 (0,37; la pausa interna pasa de 0,28 a 0,16 s); IMG_5049 se pide con --tiempos (respiración pegada a «Era») y no cambia. check_cuts da ok en los cuatro, sin avisos. Pruebas nuevas en cutting/tests/test_cutting.py: al ras por defecto, --continues, --loose, borde corrido cuando el verificador todavía oye la voz (al final y al principio), opciones del comando anotadas y validadas; todas las pruebas del repo, verdes."
     }
   ],
   "renamed_paths": [
