@@ -116,7 +116,7 @@ PIECE_DURATION_DECIMALS = 6
 CLIPS_TOOL_NAME = "Unir clips"
 CLIPS_TOOL_VERSION = "1.0.0"
 CLIPS_AUDIO_SAMPLE_RATE = 48000
-# A piece with the picture of another video (--imagen POSICION VIDEO final): the take that ends this margin before the
+# A piece with the picture of another video (--picture POSICION VIDEO final): the take that ends this margin before the
 # end of that video (the last frame of an iPhone is sometimes the one of the button that stops the recording)
 PICTURE_END_MARGIN_SECONDS = 0.05
 PICTURE_FROM_END = "final"

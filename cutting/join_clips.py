@@ -26,7 +26,7 @@ TOTAL_STEPS = 3
 EPILOG = f"""ejemplos:
   python cutting/{PROGRAM} "3 Editados/skill/IMG_5028_cut.mp4" "3 Editados/skill/IMG_5022_cut.mp4" \\
       "3 Editados/skill/IMG_5052_cut.mp4" "3 Editados/skill/IMG_5053_cut.mp4" \\
-      --salida "3 Editados/skill/skill_cut.mp4" --imagen 3 "2 Crudos/skill/IMG_5050.MOV" {PICTURE_FROM_END}
+      --output "3 Editados/skill/skill_cut.mp4" --picture 3 "2 Crudos/skill/IMG_5050.MOV" {PICTURE_FROM_END}
 
   La pieza 3 muestra la imagen de IMG_5050.MOV (una toma sin voz) con la voz de IMG_5052_cut.mp4.
 
@@ -34,7 +34,7 @@ los clips:
   Cada CLIP es un video cortado con cutting/cut.py, con su lista de cortes (<clip>.cuts.json) y su transcripción
   (<clip>.words.json) al lado. Van en el orden en que los pasás; uno repetido también vale.
 
---imagen POSICION VIDEO [DESDE]
+--picture POSICION VIDEO [DESDE]
   La pieza número POSICION (contando desde 1) muestra la imagen de VIDEO en vez de la de su clip, con la voz del clip.
   DESDE es el segundo de VIDEO desde el que se toma (por defecto 0); «{PICTURE_FROM_END}» toma el último tramo, el
   que termina {decimal(PICTURE_END_MARGIN_SECONDS)} s antes del final. Si VIDEO es HDR de iPhone, pasa a SDR como en
@@ -45,17 +45,17 @@ cuadros por segundo y sonido:
   se unen sin problema. El sonido de cada pieza se completa o se recorta justo a lo que dura su imagen, así la voz no
   se corre. El volumen no se toca (lo normaliza el motor al renderizar el reel).
 
-qué escribe (con el nombre de --salida):
-  <salida>.mp4         el video unido
-  <salida>.cuts.json   la lista de cortes: una pieza por clip, con su crudo (el de la voz), sus tramos y lo que
+qué escribe (con el nombre de --output):
+  <output>.mp4         el video unido
+  <output>.cuts.json   la lista de cortes: una pieza por clip, con su crudo (el de la voz), sus tramos y lo que
                        dura en el video (la lee el verificador; si todos salen del mismo crudo, la forma de siempre)
-  <salida>.words.json  las palabras de cada clip corridas a su lugar (para el motor, reel.py y reloop.py upload)
-  <salida>.txt         el texto
+  <output>.words.json  las palabras de cada clip corridas a su lugar (para el motor, reel.py y reloop.py upload)
+  <output>.txt         el texto
 
 códigos de salida:
   0    video unido
   1    no se pudo unir (un clip sin sonido, sin lista de cortes o sin transcripción, ffmpeg falló)
-  2    uso incorrecto (faltan clips o --salida, --imagen mal escrito, o la salida ya existe: usá --force)
+  2    uso incorrecto (faltan clips o --output, --picture mal escrito, o la salida ya existe: usá --force)
   130  cancelado (no queda nada a medias)
 """
 
@@ -63,8 +63,8 @@ códigos de salida:
 def build_parser():
     parser = SpanishParser(prog=PROGRAM, description=DESCRIPTION, epilog=EPILOG)
     parser.add_argument("clips", metavar="CLIP", nargs="*", help="los clips cortados con cut.py, en orden")
-    parser.add_argument("--salida", metavar="VIDEO", help="el video que se arma (por ejemplo skill_cut.mp4)")
-    parser.add_argument("--imagen", nargs="+", action="append", default=[], metavar=("POSICION VIDEO", "DESDE"),
+    parser.add_argument("--output", metavar="VIDEO", help="el video que se arma (por ejemplo skill_cut.mp4)")
+    parser.add_argument("--picture", nargs="+", action="append", default=[], metavar=("POSICION VIDEO", "DESDE"),
                         help=f"la pieza POSICION muestra la imagen de VIDEO con la voz de su clip, desde el segundo "
                              f"DESDE (por defecto 0; «{PICTURE_FROM_END}»: el último tramo). Repetible")
     parser.add_argument("--fps", metavar="CUADROS", help="cuadros por segundo del video (por defecto, los del primer clip; "
@@ -77,16 +77,16 @@ def build_parser():
 
 
 def parse_picture_option(values, clip_count):
-    """(0-based position, video, start) of one --imagen. start is None for «final». UsageError if it is malformed."""
+    """(0-based position, video, start) of one --picture. start is None for «final». UsageError if it is malformed."""
     if len(values) not in (2, 3):
-        raise UsageError("--imagen va con POSICION VIDEO y, si querés, DESDE (por ejemplo --imagen 8 IMG_5050.MOV final)")
+        raise UsageError("--picture va con POSICION VIDEO y, si querés, DESDE (por ejemplo --picture 8 IMG_5050.MOV final)")
     position_text, video = values[0], values[1]
     try:
         position = int(position_text)
     except ValueError as error:
-        raise UsageError(f"en --imagen, la posición tiene que ser un número de pieza (vino «{position_text}»)") from error
+        raise UsageError(f"en --picture, la posición tiene que ser un número de pieza (vino «{position_text}»)") from error
     if not 1 <= position <= clip_count:
-        raise UsageError(f"en --imagen, la posición {position} no existe: hay {clip_count} clips (se cuenta desde 1)")
+        raise UsageError(f"en --picture, la posición {position} no existe: hay {clip_count} clips (se cuenta desde 1)")
     if len(values) == 2:
         return position - 1, video, 0.0
     start_text = values[2].strip().lower()
@@ -95,20 +95,20 @@ def parse_picture_option(values, clip_count):
     try:
         start = float(start_text.replace(",", "."))
     except ValueError as error:
-        raise UsageError(f"en --imagen, DESDE tiene que ser un segundo (por ejemplo 1,5) o «{PICTURE_FROM_END}» "
+        raise UsageError(f"en --picture, DESDE tiene que ser un segundo (por ejemplo 1,5) o «{PICTURE_FROM_END}» "
                          f"(vino «{values[2]}»)") from error
     if start < 0:
-        raise UsageError("en --imagen, DESDE no puede ser negativo")
+        raise UsageError("en --picture, DESDE no puede ser negativo")
     return position - 1, video, start
 
 
 def build_pieces(options):
-    """The pieces of the video (ClipPiece), with the pictures of --imagen. UsageError if a piece has two pictures."""
+    """The pieces of the video (ClipPiece), with the pictures of --picture. UsageError if a piece has two pictures."""
     pictures = {}
-    for values in options.imagen:
+    for values in options.picture:
         index, video, start = parse_picture_option(values, len(options.clips))
         if index in pictures:
-            raise UsageError(f"la pieza {index + 1} tiene más de un --imagen: dejá uno solo")
+            raise UsageError(f"la pieza {index + 1} tiene más de un --picture: dejá uno solo")
         pictures[index] = (video, start)
     return [ClipPiece(clip, *pictures[index]) if index in pictures else ClipPiece(clip)
             for index, clip in enumerate(options.clips)]
@@ -136,13 +136,13 @@ def ask_for_missing(options, reporter):
                 reporter.line(f"✘ no encuentro «{path}»: probá de nuevo", "error")
         if not options.clips:
             reporter.line("✘ hace falta al menos un clip", "error")
-    while not options.salida:
-        options.salida = _ask("¿Cómo se llama el video unido? (ruta del .mp4): ")
-    reporter.line(f"✓ {len(options.clips)} clips › {options.salida}", "ok")
+    while not options.output:
+        options.output = _ask("¿Cómo se llama el video unido? (ruta del .mp4): ")
+    reporter.line(f"✓ {len(options.clips)} clips › {options.output}", "ok")
 
 
 def missing_inputs(options):
-    return (["CLIP"] if not options.clips else []) + (["--salida"] if not options.salida else [])
+    return (["CLIP"] if not options.clips else []) + (["--output"] if not options.output else [])
 
 
 def json_document(result=None):
@@ -173,7 +173,7 @@ def main(arguments=None):
             fps = parse_frame_rate(options.fps) if options.fps else None
         except (ValueError, ZeroDivisionError) as error:
             raise UsageError(f"--fps tiene que ser un número de cuadros por segundo (vino «{options.fps}»)") from error
-        result = join_clips(build_pieces(options), options.salida, fps, options.force, reporter.step)
+        result = join_clips(build_pieces(options), options.output, fps, options.force, reporter.step)
         reporter.stop()
     except UsageError as error:
         return fail(reporter, json_mode, json_document(), "uso", f"{error}. Corré {PROGRAM} --help", EXIT_USAGE, PROGRAM)

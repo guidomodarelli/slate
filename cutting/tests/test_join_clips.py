@@ -196,6 +196,30 @@ def test_a_piece_can_show_the_picture_of_an_hdr_take_with_the_voice_of_a_clip():
         assert not os.path.exists(too_late)
 
 
+def test_the_picture_of_a_variable_frame_rate_take_is_measured_on_its_timestamps():
+    with tempfile.TemporaryDirectory() as folder:
+        project, clips = _make_project(folder, rates=("60", "60"))
+        take = os.path.join(folder, "2 Crudos", "X", "TAKE_VFR.MOV")
+        # A 3 s take with a variable frame rate, like an iPhone's: 1 s red at 60 and 2 s blue at 15, so 90 frames
+        # with a 60 base rate (frames / r_frame_rate would say 1.5 s)
+        _run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=red:s={SIZE[0]}x{SIZE[1]}:d=1:r=60",
+              "-f", "lavfi", "-i", f"color=c=blue:s={SIZE[0]}x{SIZE[1]}:d=2:r=60",
+              "-f", "lavfi", "-i", "sine=frequency=1000:duration=3",
+              "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0,select='lt(t,1)+not(mod(n,4))'[v]",
+              "-map", "[v]", "-map", "2:a", "-fps_mode", "vfr", "-c:v", "libx264", "-preset", "ultrafast",
+              "-pix_fmt", "yuv420p", "-c:a", "aac", take])
+        measured = probe_video(take)
+        assert measured.fps == 60 and measured.frames == 90 and measured.playback_duration > 2.9, measured
+        result = join_clips([ClipPiece(clips[0]), ClipPiece(clips[1], take, None)], os.path.join(project, "x_cut.mp4"))
+        swapped = result.pieces[1]
+        assert swapped["imagen_desde"] > 1.8, f"«final» es el último tramo de la toma: {swapped}"
+        red, green, blue = _frame_rgb(result.outputs["video"], 1.5)
+        assert blue > 100 and blue > red + 40, ("tiene que verse el tramo azul del final", red, green, blue)
+        # A start that fits in the real 3 s is valid, even if frames / fps says the take is shorter
+        later = join_clips([ClipPiece(clips[0]), ClipPiece(clips[1], take, 1.6)], os.path.join(project, "y_cut.mp4"))
+        assert abs(later.pieces[1]["imagen_desde"] - 1.6) < 1e-6, later.pieces[1]
+
+
 def test_clips_of_the_same_raw_keep_the_single_source_form():
     with tempfile.TemporaryDirectory() as folder:
         project, clips = _make_project(folder, rates=("30", "30"), same_raw=True)
@@ -256,21 +280,21 @@ def test_cli_writes_json_never_overwrites_without_force_and_checks_its_options()
             return subprocess.run([sys.executable, PROGRAM, *arguments], capture_output=True, text=True,
                                   encoding="utf-8", env=environment)
 
-        done = run(*clips, "--salida", output, "--fps", "30", "--json")
+        done = run(*clips, "--output", output, "--fps", "30", "--json")
         assert done.returncode == 0, done.stderr
         document = json.loads(done.stdout)
         assert document["ok"] and document["cuadros_por_segundo"] == "30" and document["cortes_verificables"], document
         assert probe_video(output).frames == 60
-        again = run(*clips, "--salida", output, "--json")
+        again = run(*clips, "--output", output, "--json")
         assert again.returncode == 2 and "--force" in json.loads(again.stdout)["error"]["message"]
-        assert run(*clips, "--salida", output, "--force").returncode == 0
-        for bad in (["--imagen", "3", clips[0]], ["--imagen", "x", clips[0]], ["--imagen", "1", clips[0], "ayer"],
-                    ["--imagen", "1"], ["--fps", "rápido"]):
-            refused = run(*clips, "--salida", os.path.join(project, "z.mp4"), *bad, "--json")
+        assert run(*clips, "--output", output, "--force").returncode == 0
+        for bad in (["--picture", "3", clips[0]], ["--picture", "x", clips[0]], ["--picture", "1", clips[0], "ayer"],
+                    ["--picture", "1"], ["--fps", "rápido"]):
+            refused = run(*clips, "--output", os.path.join(project, "z.mp4"), *bad, "--json")
             assert refused.returncode == 2 and json.loads(refused.stdout)["error"]["code"] == "uso", (bad, refused.stdout)
         missing = run(*clips, "--no-input")
-        assert missing.returncode == 2 and "--salida" in missing.stderr, missing.stderr
-        plain = run(*clips, "--salida", os.path.join(project, "w.mp4"), "--no-input")
+        assert missing.returncode == 2 and "--output" in missing.stderr, missing.stderr
+        plain = run(*clips, "--output", os.path.join(project, "w.mp4"), "--no-input")
         assert plain.returncode == 0 and "\x1b[" not in plain.stderr and "[1/3]" in plain.stderr, plain.stderr
 
 

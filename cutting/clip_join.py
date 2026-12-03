@@ -67,8 +67,9 @@ class ClipJoinError(ValueError):
 
 @dataclass(frozen=True)
 class VideoInfo:
-    """What was measured from a video: size, frame rate, frames (counting packets, which is exact), whether it is HDR
-    and the channels of its first audio track (0 if it has none)."""
+    """What was measured from a video: size, frame rate, frames (counting packets, which is exact), whether it is HDR,
+    the channels of its first audio track (0 if it has none) and how long its video track lasts by its timestamps
+    (timed_seconds: 0 if ffprobe did not report it)."""
     path: str
     width: int
     height: int
@@ -76,10 +77,18 @@ class VideoInfo:
     frames: int
     color_transfer: str
     audio_channels: int
+    timed_seconds: float = 0.0
 
     @property
     def duration(self):
+        """Frames divided by the frame rate: exact for the constant frame rate clips that cut.py writes."""
         return float(self.frames / self.fps)
+
+    @property
+    def playback_duration(self):
+        """How long the video track really plays, from its timestamps. A variable frame rate take (iPhone) can have
+        fewer packets than its nominal rate suggests, so frames / fps would undercount it."""
+        return self.timed_seconds or self.duration
 
     @property
     def is_hdr(self):
@@ -129,16 +138,26 @@ def probe_video(path):
     if not os.path.isfile(path):
         raise ClipJoinError(f"no encuentro «{path}»", usage=True)
     output = _run([FFPROBE, "-v", "error", "-count_packets", "-show_entries",
-                   "stream=codec_type,codec_name,width,height,r_frame_rate,nb_read_packets,color_transfer,channels",
-                   "-of", "json", path], f"leer «{os.path.basename(path)}»")
-    streams = json.loads(output).get("streams", [])
+                   "stream=codec_type,codec_name,width,height,r_frame_rate,nb_read_packets,color_transfer,channels,duration"
+                   ":format=duration", "-of", "json", path], f"leer «{os.path.basename(path)}»")
+    probed = json.loads(output)
+    streams = probed.get("streams", [])
     video = next((stream for stream in streams if stream.get("codec_type") == "video" and stream.get("codec_name")), None)
     if video is None:
         raise ClipJoinError(f"«{os.path.basename(path)}» no tiene una pista de video que ffmpeg sepa leer")
     audio = next((stream for stream in streams if stream.get("codec_type") == "audio" and stream.get("codec_name")), None)
+    timed_seconds = _float_or_zero(video.get("duration")) or _float_or_zero(probed.get("format", {}).get("duration"))
     return VideoInfo(path, int(video["width"]), int(video["height"]), Fraction(video["r_frame_rate"]),
                      int(video.get("nb_read_packets") or 0), video.get("color_transfer") or "",
-                     int(audio.get("channels") or 1) if audio else 0)
+                     int(audio.get("channels") or 1) if audio else 0, timed_seconds)
+
+
+def _float_or_zero(text):
+    """ffprobe's «2.950000» → 2.95; missing or «N/A» → 0.0."""
+    try:
+        return max(float(text), 0.0)
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def frame_boundaries(durations, fps):
@@ -151,10 +170,10 @@ def frame_boundaries(durations, fps):
 
 
 def output_target(output):
-    """(folder, name without extension) of --salida: «3 Editados/skill/skill_cut.mp4» or without «.mp4»."""
+    """(folder, name without extension) of --output: «3 Editados/skill/skill_cut.mp4» or without «.mp4»."""
     base, extension = os.path.splitext(os.path.abspath(output))
     if extension and extension.lower() != VIDEO_EXTENSION:
-        raise ClipJoinError(f"--salida tiene que ser un {VIDEO_EXTENSION} (vino «{os.path.basename(output)}»)", usage=True)
+        raise ClipJoinError(f"--output tiene que ser un {VIDEO_EXTENSION} (vino «{os.path.basename(output)}»)", usage=True)
     return os.path.dirname(base), os.path.basename(base)
 
 
@@ -200,11 +219,13 @@ def shifted_words(words, offset, duration):
 
 
 def _picture_start(piece, picture, duration):
-    """The second of the picture video the piece is taken from. ClipJoinError if it is too short to cover the voice."""
+    """The second of the picture video the piece is taken from, measured on its timestamps (playback_duration: an
+    iPhone take has a variable frame rate). ClipJoinError if it is too short to cover the voice."""
     name = os.path.basename(piece.picture_path)
-    start = picture.duration - duration - PICTURE_END_MARGIN_SECONDS if piece.picture_start is None else piece.picture_start
-    if start < 0 or start + duration > picture.duration + 1e-6:
-        raise ClipJoinError(f"«{name}» dura {picture.duration:.2f} s y no alcanza para cubrir los {duration:.2f} s de la "
+    available = picture.playback_duration
+    start = available - duration - PICTURE_END_MARGIN_SECONDS if piece.picture_start is None else piece.picture_start
+    if start < 0 or start + duration > available + 1e-6:
+        raise ClipJoinError(f"«{name}» dura {available:.2f} s y no alcanza para cubrir los {duration:.2f} s de la "
                             f"voz de «{os.path.basename(piece.clip_path)}» desde el segundo {max(start, 0):.2f}: elegí "
                             "otro inicio (o «final»)", usage=True)
     return start
@@ -366,7 +387,7 @@ def join_clips(pieces, output, fps=None, force=False, on_step=None):
     for piece in pieces:
         for path in (piece.clip_path, piece.picture_path):
             if path and same_file(path, outputs["video"]):
-                raise ClipJoinError("la salida no puede ser uno de los clips: elegí otro nombre con --salida", usage=True)
+                raise ClipJoinError("la salida no puede ser uno de los clips: elegí otro nombre con --output", usage=True)
     if not force and any(os.path.exists(path) for path in outputs.values()):
         raise ClipJoinError(f"ya hay un «{os.path.basename(outputs['video'])}» (o su lista, transcripción o texto): no se "
                             "pisa; usá otro nombre o --force si es para reemplazarlo", usage=True)
