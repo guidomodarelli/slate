@@ -21,14 +21,19 @@ from terminal_report import SYMBOLS as SUMMARY_SYMBOLS  # noqa: E402
 from voice_analysis import analyze, load_mono  # noqa: E402
 from transcriber import voice_masks_from_analysis  # noqa: E402
 from cleanup import Cleanup, clean_audio, plan_for  # noqa: E402
-from cut_settings import (AGENT_OVERRIDE_VARIABLE, DEFAULT_BACKGROUND_DB, DEFAULT_DENOISER, DURATION_TOLERANCE_SECONDS,  # noqa: E402
-                          NO_DENOISER,
+from cut_settings import (AGENT_OVERRIDE_VARIABLE, AIR_CUSTOM, AIR_LOOSE, AIR_TIGHT, DEFAULT_BACKGROUND_DB,  # noqa: E402
+                          DEFAULT_DENOISER, DURATION_TOLERANCE_SECONDS, LOOSE_LEAD_BEFORE_VOICE_SECONDS,
+                          LOOSE_TAIL_AFTER_WORD_SECONDS, MAX_AIR_SECONDS, MAX_EDGE_SHIFT_SECONDS,
+                          MIN_LEAD_BEFORE_VOICE_SECONDS, MIN_OUT_TAIL_SECONDS, NO_DENOISER,
+                          TIGHT_LEAD_BEFORE_VOICE_SECONDS, TIGHT_TAIL_AFTER_WORD_SECONDS,
                           EXIT_CANCELLED, EXIT_FAILED, EXIT_OK, EXIT_USAGE, TOOL_NAME, TOOL_VERSION)
 from denoisers import ARNNDN_PREFIX, DENOISERS, INSTALL_COMMAND, DenoiserError, check_arnndn_model  # noqa: E402
 from quiet_pauses import breaths_inside, sustained_voice  # noqa: E402
 from cut_manifest import (build_manifest, default_base, discard, output_paths, publish, same_file,  # noqa: E402
                           staging_paths, write_json_atomically, write_text_atomically)
-from cut_points import PlacementError, check_with_verifier, ignore_clicks, join_adjacent, place_segments  # noqa: E402
+from cut_points import (CutAir, PlacementError, VerifierProbe, check_with_verifier, ignore_clicks,  # noqa: E402
+                        join_adjacent, place_segments)
+from thresholds import MIN_END_TAIL_SECONDS  # noqa: E402
 from cut_render import RenderError, render_cut  # noqa: E402
 from cut_words import TranscriptionError, load_precise_words, plain_text, remap_words, to_json_items  # noqa: E402
 from fillers import fillers_inside, find_fillers  # noqa: E402
@@ -55,11 +60,18 @@ tramos:
   --tiempos INICIO FIN  en segundos del crudo, tal cual (para lo que la transcripción no tiene). También se revisan.
   Los tramos van en el orden en que los pasás: uno repetido o fuera de orden (un cold open) también vale.
 
-dónde va cada corte:
-  El inicio, ~0,1 s antes de que se escuche la primera palabra y nunca antes de que termine lo anterior. El fin,
-  0,30 s después de la última palabra o, si en el crudo sigue algo antes (otra palabra, una muletilla, una
-  respiración), en el silencio que queda. Los dos en un cuadro del video y con fundidos de 12 ms. Si un corte se
-  comería una palabra, no se corta nada y se dice cuál.
+dónde va cada corte (al ras, para que el reel vaya rápido):
+  El inicio, {_decimal(TIGHT_LEAD_BEFORE_VOICE_SECONDS)} s antes de que se escuche la primera palabra y nunca antes de que termine lo anterior. El
+  fin, {_decimal(TIGHT_TAIL_AFTER_WORD_SECONDS)} s después de la última palabra o, si en el crudo sigue algo antes (otra palabra, una muletilla,
+  una respiración), en el silencio que queda. Los dos en un cuadro del video y con fundidos de 12 ms. Si el
+  verificador todavía oye la voz en un borde (una «s» larga), ese borde se corre hacia el silencio, hasta
+  {_decimal(MAX_EDGE_SHIFT_SECONDS)} s. Si igual un corte se comería una palabra, no se corta nada y se dice cuál.
+  El último tramo deja además {_decimal(MIN_END_TAIL_SECONDS)} s después de la última palabra, el aire del final del video.
+  --continues      el clip sigue con otro en el reel (cutting/join_clips.py): su último tramo también va al ras.
+                   Usalo en todos los clips menos el último.
+  --loose          el aire de antes, para un podcast o un video más pausado: {_decimal(LOOSE_LEAD_BEFORE_VOICE_SECONDS)} s antes de la voz y
+                   {_decimal(LOOSE_TAIL_AFTER_WORD_SECONDS)} s después de la última palabra.
+  --lead S, --tail S  el aire a medida, en segundos (también sobre --loose). Queda anotado en la lista de cortes.
 
 el sonido de las pausas:
   Las respiraciones (agudos sin voz, separados de la voz por un silencio) se bajan hasta el nivel del ruido de la
@@ -99,6 +111,37 @@ def parse_seconds(text):
         raise UsageError(f"«{text}» no es un tiempo en segundos (por ejemplo 25,7)") from error
 
 
+def _air_parser(flag, minimum):
+    """Segundos de aire para --lead o --tail, entre minimum y MAX_AIR_SECONDS."""
+    def parse(text):
+        value = parse_seconds(text)
+        if not minimum - 1e-9 <= value <= MAX_AIR_SECONDS:
+            raise UsageError(f"{flag} «{text}»: los segundos de aire van de {_decimal(minimum)} a "
+                             f"{_decimal(MAX_AIR_SECONDS)} (por ejemplo 0,1)")
+        return value
+    return parse
+
+
+def choose_air(options):
+    """El aire de cada corte: al ras por defecto, el de antes con --loose y a medida con --lead o --tail."""
+    loose = getattr(options, "loose", False)
+    lead = LOOSE_LEAD_BEFORE_VOICE_SECONDS if loose else TIGHT_LEAD_BEFORE_VOICE_SECONDS
+    tail = LOOSE_TAIL_AFTER_WORD_SECONDS if loose else TIGHT_TAIL_AFTER_WORD_SECONDS
+    custom_lead, custom_tail = getattr(options, "lead", None), getattr(options, "tail", None)
+    mode = AIR_CUSTOM if custom_lead is not None or custom_tail is not None else (AIR_LOOSE if loose else AIR_TIGHT)
+    return CutAir(lead=lead if custom_lead is None else custom_lead, tail=tail if custom_tail is None else custom_tail,
+                  ending_air=not getattr(options, "continues", False), mode=mode)
+
+
+def describe_air(air):
+    """El aire en una línea, para el plan."""
+    names = {AIR_TIGHT: "al ras", AIR_LOOSE: "suelto (--loose)", AIR_CUSTOM: "a medida (--lead/--tail)"}
+    ending = (f"; el último tramo, al menos {_decimal(MIN_END_TAIL_SECONDS)} s (el final del video)" if air.ending_air
+              else "; el clip sigue con otro (--continues): el último tramo lleva el mismo aire")
+    return (f"Aire de los cortes: {names[air.mode]}, {_decimal(air.lead)} s antes de la voz y {_decimal(air.tail)} s "
+            f"después de la última palabra{ending}")
+
+
 def parse_decibels(text):
     """dB a bajar, 0 o más («8» o «8,5»)."""
     value = parse_seconds(text)
@@ -136,6 +179,18 @@ def build_parser():
     parser.add_argument("--quitar-ruido", choices=sorted(DENOISERS) + [NO_DENOISER], default=DEFAULT_DENOISER,
                         metavar="NOMBRE", help="reductor de ruido de FFmpeg: " + ", ".join(sorted(DENOISERS)) +
                         f" (por defecto {DEFAULT_DENOISER}; {NO_DENOISER} lo apaga)")
+    parser.add_argument("--loose", action="store_true",
+                        help=f"el aire de antes ({_decimal(LOOSE_LEAD_BEFORE_VOICE_SECONDS)} s antes de la voz y "
+                        f"{_decimal(LOOSE_TAIL_AFTER_WORD_SECONDS)} s después), para un podcast o un video pausado")
+    parser.add_argument("--lead", type=_air_parser("--lead", MIN_LEAD_BEFORE_VOICE_SECONDS), metavar="SEGUNDOS",
+                        help=f"aire antes de la voz de cada tramo (por defecto {_decimal(TIGHT_LEAD_BEFORE_VOICE_SECONDS)}, "
+                        "al ras)")
+    parser.add_argument("--tail", type=_air_parser("--tail", MIN_OUT_TAIL_SECONDS), metavar="SEGUNDOS",
+                        help=f"aire después de la última palabra de cada tramo (por defecto "
+                        f"{_decimal(TIGHT_TAIL_AFTER_WORD_SECONDS)}, al ras)")
+    parser.add_argument("--continues", action="store_true",
+                        help="el clip sigue con otro en el reel (join_clips.py): el último tramo no deja el aire del "
+                        "final del video")
     parser.add_argument("-n", "--plan", action="store_true", help="muestra dónde va cada corte sin escribir nada")
     parser.add_argument("-f", "--force", action="store_true", help="pisa las salidas si ya existen")
     parser.add_argument("--json", action="store_true", help="un solo documento JSON en stdout (para scripts y agentes)")
@@ -245,6 +300,7 @@ class Plan:
     breaths: list = field(default_factory=list)
     written: dict = field(default_factory=dict)
     duration: float = 0.0
+    air: object = None
 
 
 def choose_cleanup(options):
@@ -271,7 +327,9 @@ def build_plan(paths, options, reporter):
     analysis = analyze(load_mono(paths.raw))
     masks = ignore_clicks(voice_masks_from_analysis(analysis))
     reporter.step("Ubicando los cortes en silencio")
-    placed = place_segments(plan.words, resolved, masks, float(plan.media.frames_per_second), plan.media.duration)
+    plan.air = choose_air(options)
+    placed = place_segments(plan.words, resolved, masks, float(plan.media.frames_per_second), plan.media.duration,
+                            plan.air, VerifierProbe(analysis, plan.words))
     plan.placed = join_adjacent(placed)
     check_with_verifier(analysis, plan.words, plan.placed)
     segments = [[segment.start, segment.end] for segment in plan.placed]
@@ -303,6 +361,7 @@ def render_plan(plan, paths, options, reporter, plain_progress):
         write_json_atomically(staged["words"], to_json_items(plan.cut_words))
         write_text_atomically(staged["txt"], plain_text(plan.cut_words) + "\n")
         options_record = {"hdr_a_sdr": plan.media.is_hdr, "cuadros_por_segundo": str(plan.media.frames_per_second),
+                          "aire": plan.air.as_dict(),
                           "respiraciones_bajadas": len(plan.breaths), **plan.cleanup.as_dict(),
                           "avisos_del_sonido": plan.warnings}
         manifest = build_manifest(os.path.basename(paths.outputs["video"]), paths.raw, paths.raw_words, paths.folder,
@@ -350,8 +409,11 @@ def print_plan(plan, paths, options, stream):
     name = os.path.basename(paths.outputs["video"])
     stream.write(f"{os.path.basename(paths.raw)} → {name} · {len(plan.placed)} tramos · {_decimal(plan.duration, 1)} s "
                  f"(de {_decimal(plan.media.duration, 1)} s)\n")
+    if plan.air:
+        stream.write(describe_air(plan.air) + "\n")
     for number, segment in enumerate(plan.placed, start=1):
-        air = "" if segment.lead is None else f"  aire {_decimal(segment.lead)} / {_decimal(segment.tail)} s"
+        air = ("" if segment.lead is None else
+               f"  aire {_decimal(segment.lead)} s antes de la voz · {_decimal(segment.tail)} s después")
         stream.write(f"{number:3d}  {_decimal(segment.start)} → {_decimal(segment.end)} s ({_decimal(segment.duration)} s)"
                      f"{air}  {_segment_text(plan.words, segment)}\n")
     gaps = pauses(plan)
@@ -397,7 +459,8 @@ def json_document(plan, paths, options, error=None):
             "duracion": round(plan.duration, 3),
             "cuadros_por_segundo": str(plan.media.frames_per_second),
             "hdr_a_sdr": plan.media.is_hdr,
-            "tramos": [{"inicio": round(segment.start, 4), "fin": round(segment.end, 4), "duracion": round(segment.duration, 3),
+            "aire": plan.air.as_dict() if plan.air else None,
+            "tramos":[{"inicio": round(segment.start, 4), "fin": round(segment.end, 4), "duracion": round(segment.duration, 3),
                         "aire_antes": None if segment.lead is None else round(segment.lead, 3),
                         "aire_despues": None if segment.tail is None else round(segment.tail, 3),
                         "en_cuadro": segment.aligned, "pedido": segment.request.as_dict(),
@@ -433,6 +496,13 @@ def equivalent_command(options):
         parts += ["--bajar-fondo", f"{options.bajar_fondo:g}"]
     if options.quitar_ruido != DEFAULT_DENOISER:
         parts += ["--quitar-ruido", options.quitar_ruido]
+    if options.loose:
+        parts.append("--loose")
+    for flag, value in (("--lead", options.lead), ("--tail", options.tail)):
+        if value is not None:
+            parts += [flag, f"{value:g}"]
+    if options.continues:
+        parts.append("--continues")
     if options.plan:
         parts.append("--plan")
     return " ".join(parts)

@@ -14,16 +14,35 @@ TEMPORARY_SUFFIX = ".tmp"
 TIME_DECIMALS = 2            # los tiempos de las palabras, como la transcripción
 SEGMENT_DECIMALS = 4         # los tramos de la lista de cortes, como las listas anteriores (6.9333)
 
-# Dónde va cada corte (segundos). El verificador exige aire antes y después de cada palabra (thresholds.py).
-# El inicio de la primera palabra ya trae 0,05 s de aire antes de la voz medida (transcription/settings.py): con
-# 0,05 s más, el tramo arranca ~0,1 s antes de que se escuche la voz («arrancar en el primer cuadro en el que se
-# escucha la voz», skill editar-reels) y sin restos de la frase anterior.
-IN_LEAD_SECONDS = 0.05
-MIN_IN_LEAD_SECONDS = MIN_LEAD_BEFORE_WORD_SECONDS
-# Después de la última palabra: el aire que el verificador da por seguro sin mirar la voz (Q2 del registro: con la
-# transcripción precisa se puede recalibrar). Si lo que sigue en el crudo llega antes, se corta en el silencio.
-OUT_TAIL_SECONDS = MIN_TAIL_AFTER_WORD_SECONDS
+# Dónde va cada corte (segundos). Cortes al ras por defecto (Guido, 03/12/2026: «los reels son dinámicos […] se
+# soluciona con hacer cortes más al ras»): antes, cada unión dejaba ~0,1 s antes de la voz y 0,30 s después de la
+# última palabra, ~0,4 s de aire por unión (casi 9 s de 81 en un reel de 23 clips).
+# Antes de la voz: el aire se mide desde donde arranca la voz (la máscara de voz de la transcripción precisa, la misma
+# con la que se ubican las palabras), no desde el inicio de la palabra, que ya trae ONSET_LEAD_SECONDS (0,05 s) de
+# margen. Medido en «2 Crudos/skill» (28 palabras después de una pausa): la voz arranca 0,05 s después del inicio de
+# la palabra (mediana y p90). 0,05 s es el margen de la transcripción para no comerse una consonante suave, y queda
+# arriba del mínimo que pide el verificador (MIN_LEAD_BEFORE_WORD_SECONDS = 0,04).
+TIGHT_LEAD_BEFORE_VOICE_SECONDS = 0.05
+# Después de la última palabra: con la transcripción precisa el fin de la palabra es donde se apaga la voz (Q2 del
+# registro: 28 de 29 pausas, a más tardar 0,06 s después). En «2 Crudos/skill» lo que suena después del fin (la cola
+# de una «s», un resto de voz) se apaga a más tardar 0,07 s después en las 28 pausas: 0,10 s cae siempre en silencio.
+TIGHT_TAIL_AFTER_WORD_SECONDS = 0.10
+# --loose: el aire de antes del 03/12/2026, para un podcast o un video más pausado. 0,10 s antes de la voz es lo que
+# daban 0,05 s antes del inicio de la palabra; 0,30 s después, el aire que el verificador da por seguro sin mirar.
+LOOSE_LEAD_BEFORE_VOICE_SECONDS = 0.10
+LOOSE_TAIL_AFTER_WORD_SECONDS = MIN_TAIL_AFTER_WORD_SECONDS
+# Lo mínimo que se acepta en --lead y --tail (y el piso de cualquier corte)
+MIN_LEAD_BEFORE_VOICE_SECONDS = MIN_LEAD_BEFORE_WORD_SECONDS
 MIN_OUT_TAIL_SECONDS = 0.03
+MAX_AIR_SECONDS = 2.0
+# Si el chequeo del verificador todavía oye la voz en el borde (una «s» larga, una palabra sin transcribir), el borde
+# se corre de a un cuadro hacia el silencio, hasta esto desde la voz: más allá el verificador ya no mira la voz
+# (MIN_TAIL_AFTER_WORD_SECONDS), así que nunca hace falta más para no comerse nada.
+MAX_EDGE_SHIFT_SECONDS = MIN_TAIL_AFTER_WORD_SECONDS
+# Cómo se anota el aire en las «opciones» de la lista de cortes
+AIR_TIGHT = "al_ras"
+AIR_LOOSE = "suelto"
+AIR_CUSTOM = "a_medida"
 # Distancia mínima a cualquier otro sonido (la palabra anterior, una muletilla, la siguiente)
 NEIGHBOR_GUARD_SECONDS = 0.02
 # Fundido de audio en cada borde de tramo, siempre en silencio (skill editar-reels: ~12 ms)

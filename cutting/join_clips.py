@@ -33,6 +33,8 @@ EPILOG = f"""ejemplos:
 los clips:
   Cada CLIP es un video cortado con cutting/cut.py, con su lista de cortes (<clip>.cuts.json) y su transcripción
   (<clip>.words.json) al lado. Van en el orden en que los pasás; uno repetido también vale.
+  Para que cada unión vaya al ras, cortá todos los clips menos el último con cut.py --continues (el último deja el
+  aire del final del video).
 
 --picture POSICION VIDEO [DESDE]
   La pieza número POSICION (contando desde 1) muestra la imagen de VIDEO en vez de la de su clip, con la voz del clip.
