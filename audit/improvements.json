@@ -1811,6 +1811,75 @@
       "date": "2026-12-03",
       "commit": "78eec28",
       "verified_by": "Por defecto (CutAir al ras) cada tramo arranca TIGHT_LEAD_BEFORE_VOICE_SECONDS 0,05 s antes de que arranque la voz de su primera palabra (medida con la máscara de voz de la transcripción precisa, nunca después del inicio de la palabra ni a menos de 0,04 s de la voz) y termina TIGHT_TAIL_AFTER_WORD_SECONDS 0,10 s después de la última; el último tramo deja ENDING_TAIL_AFTER_WORD_SECONDS 0,30 s al final del video (los 0,15 s de MIN_END_TAIL_SECONDS del chequeo «Final» más ENDING_AIR_MARGIN_SECONDS 0,15 s) y, si en el crudo sigue algo antes, nunca menos de MIN_ENDING_TAIL_AFTER_WORD_SECONDS 0,19 s (el mínimo más un cuadro a 25 fps, SLOWEST_REEL_FRAMES_PER_SECOND), salvo con --continues (clips que siguen en join_clips.py). Con 0,15 s justos, en el reel «skill» (03/12/2026) la unión a 60 fps y el render kinético a 25 fps dejaron la última palabra a 0,149 s del final y el verificador dio error; además la transcripción del corte se redondea a dos decimales (Codex en el PR #40: tramo desde 0,533333 s, palabra hasta 1,20 s y fin en 1,35 s dejaban 0,146667 s). La prueba nueva (ese caso, y otro con el crudo siguiendo 0,24 s después) falla sin el margen: el final quedaba a 0,163 s de la palabra redondeada, menos que 0,15 + 1/25. OUT_TAIL ya no está atado a MIN_TAIL_AFTER_WORD_SECONDS: el verificador sigue mirando la voz hasta 0,30 s, y si al ubicar un borde todavía la oye (checks.cut_point_problem, el mismo chequeo), el borde se corre de a un cuadro hacia el silencio hasta MAX_EDGE_SHIFT_SECONDS 0,30 s en vez de comerse algo. --loose devuelve el aire de antes (0,10 s antes de la voz y 0,30 s después), --lead y --tail lo dan a medida; queda en «opciones.aire» de la lista de cortes y --plan muestra el aire de cada tramo. Caso real («2 Crudos/skill», cortado al ras con --continues y comparado con --loose): IMG_5035 1,92 s contra 2,17 (0,25 s menos), IMG_5056 1,73 contra 1,95 (0,22), IMG_5074 con dos tramos 4,68 contra 5,05 (0,37; la pausa interna pasa de 0,28 a 0,16 s); IMG_5049 se pide con --tiempos (respiración pegada a «Era») y no cambia. check_cuts da ok en los cuatro, sin avisos. Pruebas nuevas en cutting/tests/test_cutting.py: al ras por defecto, --continues, --loose, borde corrido cuando el verificador todavía oye la voz (al final y al principio), opciones del comando anotadas y validadas; todas las pruebas del repo, verdes."
+    },
+    {
+      "id": "C7",
+      "title": "Bordes de palabra y de corte sobre la voz real: un ruido de boca, un chasquido o una respiración ya no son el principio de una palabra",
+      "area": "transcription",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido, 03/12/2026, reel «skill»: «el gancho tiene que ser lo más de corrido posible. Fíjate que cuando yo digo minutos y empiezo la siguiente frase […] pasa, no sé si medio segundo o un segundo, y es mucho tiempo». Y: «Tiene que quedar bien claro en las transcripciones de cuándo empieza y cuándo termina cada palabra. Y también los silencios entre palabras».",
+      "evidence": "En skill_tight_cut.mp4 (22 uniones, cortado al ras con --continues) 12 uniones dejaban 0,4–0,9 s de silencio: 2,12 s → IMG_5022 (0,78), 23,52 → IMG_5053 (0,73), 51,42 → IMG_5070 (0,90), 69,9 → IMG_5086 (0,85). En IMG_5022 la transcripción ponía «Con» en 1,60 s, sobre un ruido de boca (1,57–1,87 s) 23–40 dB debajo del nivel fuerte de la voz, y la voz real arrancaba en 1,975: la máscara de habla de la transcripción (y la del corte, que es la misma) tomaba como voz todo lo que subía 9 dB sobre la habitación, y además rellenaba los huecos de hasta 0,08 s, así que el corte tampoco podía caer en el silencio entre el ruido y la voz. Lo mismo en IMG_5053 (ruido 0,60–0,87 s, voz 0,94), IMG_5070 (0,63–1,04 s, voz 1,11) e IMG_5086 (respiración 1,06–1,56 s, voz 1,58; «¿Qué le» quedaba en 1,04–1,52 porque dos palabras en 0,14 s de voz no entraban con 0,08 s mínimos cada una). Del lado del final no había colas largas: lo que quedaba después de la última vocal era la «s» de «minutos»/«vez» (voz que no se corta) más los 0,10 s del aire al ras.",
+      "files": [
+        "verification/voice_analysis.py",
+        "verification/thresholds.py",
+        "verification/reel_contracts.py",
+        "transcription/transcriber.py",
+        "transcription/word_timing.py",
+        "transcription/settings.py",
+        "cutting/cut_points.py",
+        "cutting/cut.py",
+        "transcription/tests/test_transcription.py",
+        "cutting/tests/test_cutting.py",
+        "verification/tests/test_verification.py",
+        "AGENTS.md"
+      ],
+      "date": "2026-12-03",
+      "commit": "3cf25c1",
+      "verified_by": "voice_analysis.anchored_speech: un sonido cuenta como habla solo si tiene voz fuerte (la banda de la voz a menos de STRONG_VOICE_RANGE_DB 20 dB del percentil 90 de las ventanas con voz del crudo, sostenida 0,03 s) o está pegado a ella (antes con menos de 0,05 s de silencio, después con hasta 0,12 s: los mismos márgenes que separan una «s» de una respiración, Q1). La transcripción ubica las palabras con esa máscara (el arreglo va en transcription/ porque ahí nace el error: el corte ya medía el aire desde la voz de la palabra, pero la palabra estaba sobre el ruido) y el corte usa además, para saber dónde se puede cortar, el sonido ventana por ventana sin rellenar los huecos fuera de las palabras (VoiceMasks.sound, cut_points.placement_masks). Si las palabras corridas a la voz no entran con 0,08 s cada una, se achican hasta MIN_SHARED_WORD_SECONDS 0,05 s. Transcripción de las 26 tomas de «2 Crudos/skill» de nuevo (en una carpeta temporal): cambian solo 15 palabras, todas después de una pausa y todas hacia la voz («Con» de IMG_5022 1,60 → 1,92; «Cuando» de IMG_5070 0,72 → 1,06; «¿Qué» de IMG_5086 1,08 → 1,53; ninguna palabra pierde su voz). Caso real, cortado en una carpeta temporal con --continues (IMG_5086 sin, con --tail 0,4 como el original), silencio entre el borde y la voz (con la «s» como voz), antes → ahora: IMG_5028 inicio 0,06 → 0,06, fin 0,08 → 0,08; IMG_5022 0,45 → 0,05 y 0,13 → 0,13; IMG_5053 0,35 → 0,05 y 0,07 → 0,07; IMG_5070 0,58 → 0,06 y 0,10 → 0,10; IMG_5086 0,51 → 0,06 y 0,39 → 0,39 (el aire del final pedido); IMG_5055 0,15 → 0,05. check_cuts da ok en todos, y los cinco clips unidos con join_clips.py pasan «Cortes» y «Pausas» sin avisos. Pruebas nuevas: un ruido de boca 30 dB debajo de la voz no es habla y la palabra que el modelo puso sobre él se corre a la voz (test_transcription.py), una «s» suave pegada al principio y al final sigue siendo de la palabra (test_transcription.py y test_cutting.py, con el chequeo del verificador), el tramo arranca al ras de la voz y no antes del ruido (test_cutting.py), «¿Qué le» en 0,14 s de voz (test_transcription.py), y en el verificador la máscara anclada (test_verification.py)."
+    },
+    {
+      "id": "V13",
+      "title": "Chequeo «Pausas»: avisa si una unión o un corte deja más de 0,35 s de silencio entre la voz de un lado y la del otro",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Reel «skill», 03/12/2026 (las uniones de 0,4–0,9 s que marcó Guido)",
+      "evidence": "El verificador revisaba que ningún corte se coma una palabra, pero no cuánto silencio dejaba: las 12 uniones largas de skill_tight_cut.mp4 pasaban sin aviso.",
+      "files": [
+        "verification/join_silences.py",
+        "verification/checks.py",
+        "verification/thresholds.py",
+        "verification/tests/test_verification.py",
+        "cutting/tests/test_join_clips.py"
+      ],
+      "date": "2026-12-03",
+      "commit": "3cf25c1",
+      "verified_by": "verification/join_silences.py mide en el crudo de cada lado (con la voz de las palabras: anchored_speech, así un ruido de boca no cuenta y una «s» sí) el silencio entre la última voz antes del corte y la primera después, en cada unión entre piezas y cada corte interno (dos tramos seguidos del mismo crudo que se tocan no son un corte). Desde MAX_JOIN_SILENCE_SECONDS 0,35 s es un aviso con el segundo del video, las dos piezas y cuánto queda de cada lado (con los cortes al ras una unión deja ~0,15–0,20 s; una pausa natural adentro de una frase, 0,10–0,25 s). Sobre skill_tight_cut.cuts.json avisa, entre otras, en 2,12 s (0,53 s: 0,08 antes y 0,45 después, IMG_5022), 23,52 (0,47, IMG_5053), 51,42 (0,67, IMG_5070) y 69,90 (0,61, IMG_5086); sobre los mismos clips cortados con C7, ninguna. Prueba nueva: avisa con 0,6 s y no con 0,2, y no cuenta el ruido de boca como voz."
+    },
+    {
+      "id": "C8",
+      "title": "Pausas entre palabras clasificadas (acción, énfasis, entre oraciones, duda) con confianza, achicadas en el corte y revisadas por Claude antes de la persona",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido, 03/12/2026: «hay que distinguir bien las pausas no intencionales de las pausas intencionales. Por ejemplo, cuando me estoy cebando el mate, esa pausa es intencional. Pero la pausa que te mencioné de los pasos y las reglas no es intencional»; «no siempre las pausas son por respiración. También son intencionales en el sentido de que quiero hacer una pausa porque, por ejemplo, la idea queda mejor asentada con esa pausa»; «el usuario puede ver todas las pausas que detectaste y desde Reloop marcar cuáles están bien y cuáles están mal»; «podrías hacer como venís haciendo, sin inteligencia artificial, y al final revisás con inteligencia artificial esos cortes, para que el usuario tenga que decidir menos todavía».",
+      "evidence": "cut.py dejaba tal cual cada silencio adentro de un tramo: en IMG_5064 «a la IA | que escriba» (0,25 s), «que | escriba» (0,33) y «los pasos | y las reglas» (0,22), dudas que hacen lento el reel. Relevamiento de las 26 tomas de «2 Crudos/skill» con la transcripción de C7: de corrido, 0,01–0,11 s entre palabras; dudas, 0,18–0,33 s; después de una coma, 0,16–0,34; entre oraciones, 0,13–0,39; cebando el mate (IMG_5082), 1,06 s. Señales medidas por pausa: el movimiento más fuerte adentro de la pausa contra la mediana de la toma mientras habla (el mate da 2,9 veces; las demás pausas de 0,3 s o más, 1,9 como mucho; un movimiento de cabeza de 0,22 s llega a 3,1), el salto de energía de la palabra que sigue contra la frase (las dos pausas antes de «una vez», que Guido remarca, +6,0 y +8,9 dB; las dudas, +3,1 como mucho) y el del tono. En IMG_5054 («convertido en una receta, | se llama skill») no hay silencio: la voz sigue de corrido entre «receta,» y «se» y entre «llama» y «skill.», así que no hay pausa que clasificar.",
+      "files": [
+        "cutting/inner_pauses.py",
+        "cutting/pause_signals.py",
+        "cutting/review_pauses.py",
+        "cutting/cut.py",
+        "cutting/cut_settings.py",
+        "cutting/cut_manifest.py",
+        "verification/reel_contracts.py",
+        "cutting/tests/test_inner_pauses.py",
+        "AGENTS.md",
+        "cutting/tests/test_pause_sound.py"
+      ],
+      "date": "2026-12-03",
+      "commit": "63c4767",
+      "verified_by": "Tres capas. 1) Medición sin IA (inner_pauses.classify): acción si dura 0,50 s o más y el movimiento llega a 2,2 veces el de la toma (medido siempre en el crudo de la voz, pause_signals.measure_motion; nunca en un video editado, que puede tener textos u otra imagen encima): se respeta; énfasis si la palabra que sigue arranca 5 dB o más sobre la frase sin bajar el tono, o es una palabra de --emphasis: hasta 0,40 s; entre oraciones (signo, también la coma): hasta 0,30 s; duda en el medio de la frase: se achica a 0,12 s; micropausa hasta 0,15 s y con voz adentro (una muletilla): no se tocan. Cada pausa lleva confianza (baja si una señal queda a menos de 1,5 dB, 0,4 veces o 0,04 s de su umbral, o las señales se contradicen). El tramo se parte con place_end y place_start (en silencio, sin comerse nada, con el chequeo del verificador). 2) Claude revisa con cutting/review_pauses.py (cada pausa con su frase, señales, clase, confianza y marca) y marca con --mark <id> keep|shorten|ok --author claude [--needs-review]. 3) La persona marca en Reloop (otro agente, en el repo ekia). Contratos en reel_contracts.py: <corte>.pauses.json (slate.cut_pauses/1, con id estable que sale del crudo y de las dos palabras) y <crudo>.pause_marks.json (slate.pause_marks/1, con autor y needs_review); precedencia --keep-pauses > persona > Claude > --keep-pause > medición, y Claude nunca pisa a la persona; una marca huérfana avisa y se ignora. Caso real (carpeta temporal): IMG_5064 «3.» → «reglas3.» pasa de 5,03 a 4,63 s, con las tres dudas en 0,13–0,14 s y check_cuts ok; IMG_5082 con --keep-pause «semanas.» «Se»: la pausa del mate (1,06 s) es acción por movimiento (2,9 veces) y queda igual; IMG_5054 no tiene pausas de 0,10 s o más. Pruebas nuevas en cutting/tests/test_inner_pauses.py (11): cada clase con sus señales, la confianza cerca de un umbral, el destino de cada clase, la precedencia de marcas y opciones, Claude que no pisa a la persona y la marca huérfana, el achicado sin comerse palabras (verificador), la palabra clave, el salto de energía medido, el movimiento medido en el crudo (un cuadrado que se mueve en un video sintético: acción), el corte que escribe pauses.json y una marca de la persona que cambia lo que se corta, y --keep-pause/--keep-pauses. Las dos pruebas de test_pause_sound.py que miden el sonido adentro de las pausas corren con --keep-pauses (sin él, esas pausas se achican y la respiración que miden se va con el corte). Todas las pruebas del repo, verdes."
     }
   ],
   "renamed_paths": [

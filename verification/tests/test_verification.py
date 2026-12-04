@@ -265,6 +265,35 @@ def test_a_thump_that_barely_touches_the_voice_band_is_not_a_word():
     assert find_cut_problems(analysis, [Word("trabajar", 1.0, 1.5)], [[0.5, 1.77]]) == []
 
 
+def test_a_mouth_noise_far_below_the_voice_is_not_speech_but_an_s_glued_to_it_is():
+    # IMG_5022 (03/12/2026): the mouth noise before «Con» was 30 dB below the voice and counted as voice
+    from voice_analysis import anchored_speech, voice_windows
+    # The noise rises 11 dB over the room in the voice band (it counts as sound) and stays 31 dB below the voice
+    analysis = _audio(4.0, [(0.5, 0.8, "hiss", 0.4), (1.0, 1.5, "voice"), (1.5, 1.6, "s", 0.02)])
+    raw = voice_windows(analysis)
+    speech = anchored_speech(analysis, raw)
+    assert raw[55:75].any() and not speech[50:80].any(), "el ruido de boca suena, pero no es voz de una palabra"
+    assert speech[105:145].all() and speech[152:158].all(), "la voz y la «s» pegada a ella sí"
+
+
+def _side(analysis, start, end, label="«IMG_1.MOV»", key="a"):
+    from join_silences import CutSide
+    return CutSide(label, key, analysis, start, end, end - start)
+
+
+def test_a_join_with_more_than_a_third_of_a_second_of_silence_is_a_warning():
+    # Reel «skill»: 12 of 22 joins left 0.4–0.9 s between the voice on one side and the other's
+    from join_silences import check_join_silences
+    first = _audio(3.0, [(0.5, 1.0, "voice")])
+    second = _audio(3.0, [(0.3, 0.6, "hiss", 0.4), (1.0, 1.5, "voice")])   # a mouth noise before the voice
+    tight = check_join_silences([_side(first, 0.4, 1.10), _side(second, 0.9, 1.6, "«IMG_2.MOV»", "b")])
+    loose = check_join_silences([_side(first, 0.4, 1.30), _side(second, 0.3, 1.6, "«IMG_2.MOV»", "b")])
+    assert tight.status == OK and tight.name == "Pausas", tight
+    assert loose.status == WARNING and "«IMG_2.MOV»" in loose.detail and "segundo 0.90" in loose.detail, loose
+    contiguous = check_join_silences([_side(first, 0.4, 0.8), _side(first, 0.8, 1.6)])
+    assert contiguous.status == OK, "dos tramos que se tocan en el mismo crudo no son un corte"
+
+
 def test_warns_when_the_room_noise_is_close_to_the_voice():
     # S2: EXEN6302 tiene la voz 12 dB sobre el ruido de la habitación; conviene 20 o más.
     speech = [(0.5, 1.5, "voice"), (2.0, 3.0, "voice")]
@@ -702,8 +731,9 @@ def test_a_raw_with_several_pieces_is_decoded_and_analysed_only_once():
         finally:
             checks.load_mono = real_load_mono
         assert sorted(decoded_sources) == ["IMG_1.mp4", "IMG_2.mp4"], decoded_sources
-        cuts, room = results
+        cuts, pauses, room = results
         assert cuts.status == OK and "6 tramos de 6 piezas" in cuts.detail, cuts
+        assert pauses.name == "Pausas", pauses
         assert room.name == "Ruido" and "más ruidoso" in room.detail, room
 
 

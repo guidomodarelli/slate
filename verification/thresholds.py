@@ -89,6 +89,26 @@ BREATH_SEARCH_SECONDS = 0.50
 BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.12
 BREATH_PAUSE_BEFORE_VOICE_SECONDS = 0.05
 
+# Real voice (reel «skill», 03/12/2026): a mouth noise, a click or a breath rises over the room as much as a soft
+# consonant, but stays far below the voice. In IMG_5022 the mouth noise at 1.57–1.87 s (which the transcription took
+# for «Con», leaving 0.45 s of silence inside the cut) reaches at most 23 dB below the voice's strong level, while the
+# real voice starts 18 dB below and rises right away; in IMG_5053, IMG_5070 and IMG_5086 the noises before speaking
+# stay 21 to 36 dB below. «Strong voice» is the voice band within STRONG_VOICE_RANGE_DB of the STRONG_VOICE_PERCENTILE
+# percentile of the same raw file's voiced windows, sustained for at least MIN_SUSTAINED_VOICE_SECONDS. A sound counts
+# as speech only if it has strong voice or is glued to it: a soft initial consonant (an «s», an «f», a «p») reaches the
+# voice with less than BREATH_PAUSE_BEFORE_VOICE_SECONDS of silence, and the final «s» with up to
+# BREATH_PAUSE_AFTER_VOICE_SECONDS (the same margins that separate an «s» from a breath, Q1).
+STRONG_VOICE_PERCENTILE = 90
+STRONG_VOICE_RANGE_DB = 20.0
+
+# Long pauses at the joins (reel «skill», 03/12/2026: «el gancho tiene que ser lo más de corrido posible»). With tight
+# cuts, a join leaves ~0.15–0.20 s between the voice on one side and the other's (0.10 s after the last word, 0.05 s
+# before the voice and the rounding to frames); a natural pause inside a phrase lasts 0.10–0.25 s. More than 0.35 s is
+# already heard as a gap (in «skill» there were joins of 0.4 to 0.9 s): it warns, with the second and the piece. Each
+# side's voice is searched up to JOIN_SILENCE_SEARCH_SECONDS from the cut.
+MAX_JOIN_SILENCE_SECONDS = 0.35
+JOIN_SILENCE_SEARCH_SECONDS = 2.0
+
 # Cortes: cuánto aire tiene que quedar alrededor de las palabras. Hasta MIN_TAIL_AFTER_WORD_SECONDS después del fin
 # de la última palabra se mira si la voz sigue sonando; más allá, el corte se acepta sin mirar. Con la transcripción
 # precisa la voz se apaga a más tardar 0,06 s después del fin (28 de 29 pausas de EXEN6302 e IMG_4554, Q2); se deja

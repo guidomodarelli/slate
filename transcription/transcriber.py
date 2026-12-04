@@ -8,13 +8,13 @@ import time
 from dataclasses import dataclass, field
 
 import repo_paths  # noqa: F401
-from voice_analysis import analyze, load_mono, speech_windows, voice_windows  # noqa: E402
+from voice_analysis import anchored_speech, analyze, load_mono, speech_windows, voice_windows  # noqa: E402
 from glossary import apply_glossary  # noqa: E402
 from speech_model import decode  # noqa: E402
 from word_timing import VoiceTiming, assemble_words, close_short_gaps, refine_with_voice, to_json_items  # noqa: E402
 from settings import (CONFIDENCE_DECIMALS, DOUBTFUL_CONFIDENCE, MAX_CHUNK_SECONDS, MAX_EARLY_SHIFT_SECONDS,  # noqa: E402
                         MAX_EARLY_WORDS, MAX_END_EXTENSION_SECONDS, MAX_ONSET_DELAY_SECONDS, MIN_BOUNDARY_SILENCE_SECONDS,
-                        MIN_CHUNK_SECONDS, MIN_ONSET_RUN_SECONDS, MIN_WORD_SECONDS, ONSET_LEAD_SECONDS,
+                        MIN_CHUNK_SECONDS, MIN_SHARED_WORD_SECONDS, MIN_ONSET_RUN_SECONDS, MIN_WORD_SECONDS, ONSET_LEAD_SECONDS,
                         SPEECH_BREATH_MIN_SECONDS, SPEECH_SIBILANT_EXCESS_DB, TEMPORARY_SUFFIX, TEXT_SUFFIX,
                         TIME_DECIMALS, VOICE_GAP_TOLERANCE_SECONDS)
 from audio_chunks import split_into_chunks  # noqa: E402
@@ -23,7 +23,8 @@ from thresholds import ANALYSIS_SAMPLE_RATE, ENERGY_WINDOW_SECONDS, WORDS_SUFFIX
 VOICE_TIMING = VoiceTiming(window_seconds=ENERGY_WINDOW_SECONDS, max_end_extension=MAX_END_EXTENSION_SECONDS,
                            max_onset_delay=MAX_ONSET_DELAY_SECONDS, min_onset_run=MIN_ONSET_RUN_SECONDS,
                            onset_lead=ONSET_LEAD_SECONDS, min_word=MIN_WORD_SECONDS,
-                           max_early_shift=MAX_EARLY_SHIFT_SECONDS, max_early_words=MAX_EARLY_WORDS)
+                           max_early_shift=MAX_EARLY_SHIFT_SECONDS, max_early_words=MAX_EARLY_WORDS,
+                           min_shared_word=MIN_SHARED_WORD_SECONDS)
 
 
 @dataclass
@@ -51,10 +52,14 @@ class Transcription:
 
 @dataclass
 class VoiceMasks:
-    """Por ventana de 10 ms: dónde no hay silencio (para partir en tramos) y dónde se habla (para ubicar palabras)."""
+    """Per 10 ms window: where there is no silence (to split into chunks) and where there is speech (to place words).
+
+    sound: where something sounds, window by window, without filling gaps except inside words (for cutting: between a
+    mouth noise and the voice that follows there may be 0.05 s of silence, and a cut can go there)."""
     not_silent: list
     speech: list
     energy: object
+    sound: list = None
 
 
 def voice_masks(samples):
@@ -70,9 +75,13 @@ def voice_masks_from_analysis(analysis):
     """Las máscaras de voice_masks a partir de un análisis ya hecho (el corte lo usa también para el chequeo de
     cortes del verificador, así el audio se analiza una sola vez)."""
     gap_windows = int(round(VOICE_GAP_TOLERANCE_SECONDS / ENERGY_WINDOW_SECONDS))
-    speech = speech_windows(analysis, SPEECH_SIBILANT_EXCESS_DB, SPEECH_BREATH_MIN_SECONDS)
-    return VoiceMasks(close_short_gaps(voice_windows(analysis), gap_windows), close_short_gaps(speech, gap_windows),
-                      analysis.energy)
+    # Only the words' voice: a mouth noise or a breath far from the strong voice is neither the start nor the end of a
+    # word (in IMG_5022, «Con» started on a mouth noise 0.37 s before the voice)
+    speech = close_short_gaps(anchored_speech(analysis, speech_windows(analysis, SPEECH_SIBILANT_EXCESS_DB,
+                                                                       SPEECH_BREATH_MIN_SECONDS)), gap_windows)
+    raw_sound = voice_windows(analysis)
+    sound = [bool(word) or bool(other) for word, other in zip(speech, raw_sound)]
+    return VoiceMasks(close_short_gaps(raw_sound, gap_windows), speech, analysis.energy, sound)
 
 
 def transcribe_samples(samples, recognizer, rules, source="", on_progress=None):
