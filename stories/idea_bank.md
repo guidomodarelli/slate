@@ -11,13 +11,13 @@ Son moldes: se completan con algo real de Guido o con una situación típica de 
 | **Lo mejor y lo peor del día** | «Lo peor: grabé seis veces la misma frase. Lo mejor: la séptima» |
 | **Necesito ayuda:** A o B | «Necesito ayuda: ¿este gancho o este?» |
 | **Adiviná** | «Adiviná cuántas tomas llevo» |
-| **Del 1 al 10** | «Del 1 al 10, ¿cuánto te cuesta decir "este mes no llego"?» |
+| **Del 1 al 10** | «Del 1 al 10, ¿cuánto te cuesta decirle a un cliente "tengo la agenda llena"?» |
 | **¿Soy solo yo o…?** | «¿Soy solo yo o buscar el archivo lleva más que hacer el trabajo?» |
 | **Tengo que ser honesto** | «Tengo que ser honesto: yo también digo "es un ratito"» |
 | **Nadie me dijo que…** | «Nadie me dijo que actuar de dos personas cansa el doble» |
 | **¿Qué pasa si te digo que…?** | «¿Qué pasa si te digo que media hora por día son casi tres semanas al año?» |
 | **¿A quién más le pasa…?:** algo que muchos ya probaron y no les resolvió | «¿Quién más probó la IA y terminó haciendo todo de nuevo?» |
-| **Es como cuando…:** el problema con una comparación de todos los días | «Decir "este mes no llego" es como cerrar el local con gente en la puerta» |
+| **Es como cuando…:** el problema con una comparación de todos los días | «Decirle que no a un cliente por falta de horas es como cerrar el local con gente en la puerta» |
 | **En 3 historias** | «En 3 historias: por qué ese trabajo te lleva toda la mañana» |
 
 Los ejemplos que cuentan algo suyo van solo si le pasó ese día.

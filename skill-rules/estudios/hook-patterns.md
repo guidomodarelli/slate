@@ -128,7 +128,7 @@ Cada uno dice: la plantilla corta (6 a 15 palabras, con corchetes donde va lo de
 | Variante | Se suma a | Ejemplo para Guido | Necesita |
 |---|---|---|---|
 | **Sacarle la culpa:** «No sos [etiqueta]: [la causa real]» | 8 | «No sos desorganizado: tenés más trabajo que horas» | Que la causa sea cierta y el video la explique. La etiqueta es lo que la persona se dice a sí misma, nunca un insulto |
-| **El costo del que nadie habla:** «¿Por qué nadie habla de lo que cuesta [acción común]?» | 2 | «¿Por qué nadie habla de lo que cuesta decir "este mes no llego"?» | Mostrar ese costo en el video. Si se dice con una cifra, es [demostrable] |
+| **El costo del que nadie habla:** «¿Por qué nadie habla de lo que cuesta [acción común]?» | 2 | «¿Por qué nadie habla de lo que cuesta decirle que no a un cliente?» | Mostrar ese costo en el video. Si se dice con una cifra, es [demostrable] |
 | **Quise y no salió:** «Quería [resultado] con [herramienta]. No pasó.» | 5 | «Le pedí a la IA que me ahorrara la tarde. No pasó.» | Que le haya pasado de verdad, o que se note que es una escena actuada. El video cuenta qué cambió después |
 | **Mis preguntas de siempre:** «[N] preguntas que hago siempre antes de [acción]» | 9 | «3 preguntas que hago siempre antes de usar IA en un trabajo» | Que de verdad las haga, y que sean N |
 | **Día N:** «Día [N] de [acción] hasta [resultado]» | 7 | (cuando haga un desafío propio) | Un desafío real y en curso, con el día que es. Va bien con una serie |
