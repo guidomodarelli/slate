@@ -157,8 +157,8 @@ Pedido de Guido (28/11/2026): que cada video cierre invitando a la comunidad a p
 - **En el reel** va al final, completo y también en pantalla (`skill-rules/editar-reels.md`). El verificador solo tiene la transcripción, no el guion: el chequeo «Pregunta final» busca una pregunta en lo último que se dice y avisa si no la hay, pero un reel que cierra con un pedido directo o sin pedido no está mal: compará con el `pedido` del guion.
 
 ## Historias de Instagram: hablar y que quede organizado
-- Cuando Guido cuente algo para subir, pregunte «¿qué subo hoy?», pida ideas de historias o hable del desafío, seguí `stories/GUIDE.md`: elige el grupo y el tipo, arma la secuencia con `stories/IDEA_BANK.md`, la revisa y la guarda en la página Historias de Reloop con `stories.py` del kit. El desafío de 10 días está en `stories/CHALLENGE.md`.
-- Lo que se aprende de sus historias (qué le respondieron, qué no le gustó) lo anota él en Reloop y se lee con `stories.py learnings`. Si vale para todas, va a `stories/GUIDE.md`, con la fecha.
+- Cuando Guido cuente algo para subir, pregunte «¿qué subo hoy?», pida ideas de historias o hable del desafío, seguí `stories/guide.md`: elige el grupo y el tipo, arma la secuencia con `stories/idea_bank.md`, la revisa y la guarda en la página Historias de Reloop con `stories.py` del kit. El desafío de 10 días está en `stories/challenge.md`.
+- Lo que se aprende de sus historias (qué le respondieron, qué no le gustó) lo anota él en Reloop y se lee con `stories.py learnings`. Si vale para todas, va a `stories/guide.md`, con la fecha.
 
 ## Orquestación con subagentes
 

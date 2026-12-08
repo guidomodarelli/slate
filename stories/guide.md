@@ -4,7 +4,7 @@ Guido habla como le sale («hoy terminé temprano y me fui a caminar», «¿qué
 
 Las historias las ven sobre todo quienes ya lo siguen: sostienen la charla. Los reels traen gente nueva y van primero si hay que elegir.
 
-El método sale de un taller de historias de Instagram que Guido pasó el 08/12/2026, adaptado a él. Las ideas y los comienzos están en `IDEA_BANK.md`; el desafío de 10 días, en `CHALLENGE.md`. Todo respeta su ficha, `profiles/guido.md`: si algo choca, gana la ficha.
+El método sale de un taller de historias de Instagram que Guido pasó el 08/12/2026, adaptado a él. Las ideas y los comienzos están en `idea_bank.md`; el desafío de 10 días, en `challenge.md`. Todo respeta su ficha, `profiles/guido.md`: si algo choca, gana la ficha.
 
 ## Qué hacer cuando habla de historias
 1. **Leé antes de proponer:** `stories.py learnings` (qué anduvo y qué no), `stories.py list` (qué hay y qué publicó esta semana), y sus guiones e ideas.
@@ -14,7 +14,7 @@ El método sale de un taller de historias de Instagram que Guido pasó el 08/12/
    - **Un guion o un reel:** la secuencia que lo acompaña, con `scriptId`.
    - **Una respuesta o un mensaje que le llegó:** preguntas y respuestas. Si cuenta un problema real, también va a Ideas.
 3. **Elegí grupo y tipo** (la lista está en `stories.py --help`). El sticker no define el grupo: una caja de preguntas para conocer a la gente es una herramienta; responder dudas antes de contratar es venta.
-4. **Escribí la secuencia:** un comienzo y una idea de `IDEA_BANK.md`, en su voz. Si falta un dato real, preguntá uno solo y seguí.
+4. **Escribí la secuencia:** un comienzo y una idea de `idea_bank.md`, en su voz. Si falta un dato real, preguntá uno solo y seguí.
 5. **Pasá la revisión de abajo** y corregí antes de mostrar.
 6. **Mostrala en el chat y guardala con su visto bueno.** Si pidió que la armes y ya dio los datos, guardala como `idea` y pasale el link.
 7. **Después de publicar:** preguntale cuántos respondieron y qué le dijeron. Él lo anota en Reloop; si lo dice en el chat, recordale dónde va.

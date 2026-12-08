@@ -18,7 +18,7 @@ Nueve secuencias y un día de descanso. Empieza el día que él quiera y, si sal
 | 10 | Contame un trabajo que te lleva de más | De venta · Oferta directa | Que le escriban |
 
 - **El día 7 se cambia por el día que grabe.** Si el día 3 le quedó una tarde libre de verdad, ese día pasa a «vender sin vender».
-- **El día 6 sigue con las respuestas:** las que muestran un problema que él resuelve, con la pregunta que busca la causa. Si nadie escribe, ver «Preguntas y respuestas» en `IDEA_BANK.md`.
+- **El día 6 sigue con las respuestas:** las que muestran un problema que él resuelve, con la pregunta que busca la causa. Si nadie escribe, ver «Preguntas y respuestas» en `idea_bank.md`.
 - **El día 9 lo completa él.** Preguntas para armarlo: ¿qué hacías antes?, ¿qué momento te hizo cambiar?, ¿qué querés que le pase a la gente que te contrata?
 
-**Al terminar:** mirar juntos `stories.py learnings`. Qué tipo trajo más respuestas, qué problemas se repitieron (van a Ideas) y qué dos o tres historias conviene repetir más adelante. Después, la semana de `GUIDE.md`.
+**Al terminar:** mirar juntos `stories.py learnings`. Qué tipo trajo más respuestas, qué problemas se repitieron (van a Ideas) y qué dos o tres historias conviene repetir más adelante. Después, la semana de `guide.md`.
