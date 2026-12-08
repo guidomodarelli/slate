@@ -4,7 +4,7 @@
 **Redes:** Instagram y TikTok. Usuario: @guidoasesor.ia (va en el botón «Seguir» y en el perfil del celular).
 **Contenido:** reels verticales sobre cómo usar la inteligencia artificial para potenciar el trabajo.
 **Le habla a:** profesionales de un rubro que **no publican contenido en redes**: tienen su trabajo y lo que hacen es, por ejemplo, escribir informes. Los ejemplos de sus guiones salen de ese trabajo (un informe, un escrito, una respuesta a un cliente), no de crear posts o carruseles. **Rubros variados, no siempre abogados** (Guido, 30/11/2026: «No quiero que siempre menciones abogados»): también contadores, productores de seguros y otros que escriben informes; se reparte entre guiones.
-**Clientes atendidos:** sin dato (al 07/12/2026 dijo que está recién empezando). Cuando lo diga, va acá con la fecha y, si lo cuenta, qué les cambió; los ganchos usan ese número (`skill-rules/preproduccion.md`, «Números en los ganchos»).
+**Clientes atendidos:** ninguno todavía (Guido, 08/12/2026). Los ganchos no usan cantidad de clientes ni resultados de clientes. Cuando tenga, va acá el número con la fecha y, si lo cuenta, qué les cambió (`skill-rules/preproduccion.md`, «Números en los ganchos»).
 **Estilo de siempre:** `kinetic` (copia de zache.fs).
 
 ## Lo que le gusta y lo que no
