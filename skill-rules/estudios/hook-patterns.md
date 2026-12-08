@@ -120,6 +120,19 @@ Cada uno dice: la plantilla corta (6 a 15 palabras, con corchetes donde va lo de
 - **No lo uses si:** la respuesta es obvia, si «la respuesta te va a sorprender» no se cumple, o si las dos personas son tipos reales a los que se está ridiculizando.
 - **Respaldo:** 4 ejemplos (pocos); el último de la lista, así que mejor que sea por convicción y no por el orden. Más visto: 3.100.000 vistas, https://www.instagram.com/reel/DJmpb8nI3e8/.
 
+## Cinco variantes más, de otro reel de la misma autora
+- **Fuente:** https://www.instagram.com/reels/DgL9CpUMQft/ (pasado por Guido y visto el 08/12/2026). Muestra en pantalla 49 plantillas en cinco grupos: tutorial, lista, problema, pregunta y experiencia personal. Casi todas repiten los 11 patrones de arriba: se sumaron solo estas cinco, reescritas.
+- **No traen vistas:** no entran en el orden de arriba ni desempatan. Se eligen cuando calzan mejor con la idea, y cuentan como una opción más del patrón al que se suman (mismas intenciones, formatos y límites).
+- **El reparto de la autora** (un tipo de gancho por día, de lunes a viernes) no trae datos que lo respalden: el gancho sale de la idea, no del día.
+
+| Variante | Se suma a | Ejemplo para Guido | Necesita |
+|---|---|---|---|
+| **Sacarle la culpa:** «No sos [etiqueta]: [la causa real]» | 8 | «No sos desorganizado: tenés más trabajo que horas» | Que la causa sea cierta y el video la explique. La etiqueta es lo que la persona se dice a sí misma, nunca un insulto |
+| **El costo del que nadie habla:** «¿Por qué nadie habla de lo que cuesta [acción común]?» | 2 | «¿Por qué nadie habla de lo que cuesta decir "este mes no llego"?» | Mostrar ese costo en el video. Si se dice con una cifra, es [demostrable] |
+| **Quise y no salió:** «Quería [resultado] con [herramienta]. No pasó.» | 5 | «Le pedí a la IA que me ahorrara la tarde. No pasó.» | Que le haya pasado de verdad, o que se note que es una escena actuada. El video cuenta qué cambió después |
+| **Mis preguntas de siempre:** «[N] preguntas que hago siempre antes de [acción]» | 9 | «3 preguntas que hago siempre antes de usar IA en un trabajo» | Que de verdad las haga, y que sean N |
+| **Día N:** «Día [N] de [acción] hasta [resultado]» | 7 | (cuando haga un desafío propio) | Un desafío real y en curso, con el día que es. Va bien con una serie |
+
 ## De los tipos de gancho de `skill-rules/preproduccion.md` a estos patrones
 | Tipo de gancho | Patrones |
 |---|---|
