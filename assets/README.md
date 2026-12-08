@@ -70,6 +70,14 @@ está en `styles/kinetic/pixel_props.py` (`PROPS`, `make_prop`, y `make_gear` pa
   `props/chef_hat.png` (gorro de chef), `props/plate.png` (plato de fideos con una cuchara probando: «que pruebe el
   plato antes de servirlo»), `props/ingredients.png` (zanahoria, tomate y huevo) y `props/kitchen.png` (la cocina
   entera en un dibujo más ancho: heladera, mesada con el anotador, receta en la pared, cocina prendida y cuchillos).
+- La valija que es tu semana, para el reel «No sos desorganizado» (08/12/2026). Los seis estados tienen el mismo tamaño
+  y la misma base, así uno se transforma en el otro sin moverse: `props/suitcase_empty.png` (abierta y vacía),
+  `props/suitcase_full.png` (llena de carpetas gordas, no cierra), `props/suitcase_squeezed.png` (la misma, empujada),
+  `props/suitcase_room.png` (las mismas cinco carpetas, finitas, con lugar), `props/suitcase_new_client.png` (entra la
+  del cliente nuevo) y `props/suitcase_closed.png`. Sueltas: `props/folder_fat.png`, `props/folder_thin.png` y
+  `props/folder_client.png` (la verde, del cliente nuevo).
+- Del mismo reel: `props/agenda.png`, `props/alarm_clock.png` (despertador), `props/phone_unread.png` (celu con mensajes
+  sin contestar) y `props/hours_table.png` (la tabla de HORAS).
 
 En el estilo kinético se animan con `styles/kinetic/prop_overlays.py`: `PixelProp` (aparece creciendo de a
 píxeles enteros, flota y se va; con `move_to` se desliza, como la lupa sobre el contrato), `PixelPropSequence`

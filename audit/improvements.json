@@ -1919,6 +1919,36 @@
       "date": "2026-11-29",
       "commit": null,
       "verified_by": "test_the_official_building_has_its_columns_centered_and_evenly_spaced (falla con el dibujo viejo y pasa con el nuevo); styles/kinetic/tests/test_kinetic_style.py 139/139; assets/props/building.png reexportado; cuerpo de #4 renderizado de nuevo con el edificio corregido."
+    },
+    {
+      "id": "B8",
+      "title": "Objetos pixel de la valija que es tu semana: seis estados de la valija, carpetas gordas y finitas, agenda, despertador, celu sin contestar y tabla de horas",
+      "area": "styles",
+      "impact": "low",
+      "status": "done",
+      "source": "Reel «No sos desorganizado» de Guido (08/12/2026): la valija no se grabó y Guido eligió hacerla en pixel art",
+      "evidence": "No había con qué mostrar una valija que no cierra ni las mismas carpetas ocupando menos lugar.",
+      "files": [
+        "styles/kinetic/pixel_props.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "assets/README.md",
+        "assets/props/agenda.png",
+        "assets/props/alarm_clock.png",
+        "assets/props/folder_client.png",
+        "assets/props/folder_fat.png",
+        "assets/props/folder_thin.png",
+        "assets/props/hours_table.png",
+        "assets/props/phone_unread.png",
+        "assets/props/suitcase_closed.png",
+        "assets/props/suitcase_empty.png",
+        "assets/props/suitcase_full.png",
+        "assets/props/suitcase_new_client.png",
+        "assets/props/suitcase_room.png",
+        "assets/props/suitcase_squeezed.png"
+      ],
+      "date": "2026-12-08",
+      "commit": null,
+      "verified_by": "Tres pruebas nuevas, vistas fallar antes de dibujar: los seis estados comparten tamaño y base, las cinco carpetas gordas llenan la valija y las finitas dejan lugar para otra, y cada objeto llena sus celdas. Suite del motor en Linux: 153/157; las 4 que fallan ya fallaban antes del cambio (3 buscan fuentes en C:/Windows/Fonts y una es del perfil sin foto). Usados en reel_v2 de IMG_5167: el verificador no dio errores."
     }
   ],
   "renamed_paths": [

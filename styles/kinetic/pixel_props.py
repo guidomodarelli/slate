@@ -610,6 +610,149 @@ def _kitchen(draw):
     _paint_cells(draw, outline_cells(pieces))
 
 
+# The suitcase that is your week («No sos desorganizado», 2026-12-08). Every state shares cells and base, so it can turn
+# from one into the next without moving; the folders are always the same five, fat or thin.
+SUITCASE_CELLS = (46, 44)
+SUITCASE_BASE_TOP = 29
+SUITCASE_INSIDE = (3, 42)           # first and last column where a folder fits
+SUITCASE_FOLDERS = 5
+SUITCASE_FAT_WIDTH = 8
+SUITCASE_THIN_WIDTH = 4
+SUITCASE_LID_HEIGHT = 8
+SUITCASE_LINING = (36, 48, 92, 255)
+SUITCASE_LIGHT = (120, 172, 250, 255)
+FOLDER_TAB = PIXEL_YELLOW_LIGHT
+FOLDER_EDGE = FOLDER_BACK
+
+
+def suitcase_folder_lefts(folder_width):
+    """The left column of each of the five folders, standing side by side from the left wall of the suitcase."""
+    return [SUITCASE_INSIDE[0] + index * folder_width for index in range(SUITCASE_FOLDERS)]
+
+
+def _standing_folder(draw, left, top, width, bottom, color=PIXEL_YELLOW, edge=FOLDER_EDGE, tab=FOLDER_TAB):
+    """A folder seen from its spine: a dark edge on the right separates it from the next one; a fat one shows its papers."""
+    right = left + width - 1
+    draw.rectangle((left, top, right, bottom), fill=color)
+    draw.rectangle((right, top, right, bottom), fill=edge)
+    if width >= SUITCASE_FAT_WIDTH:
+        draw.rectangle((left + 2, top, right - 2, bottom), fill=PAPER)
+        for x in range(left + 3, right - 2, 2):
+            draw.line([(x, top + 1), (x, bottom)], fill=LINE_GREY)
+    else:
+        draw.rectangle((left, top, right - 1, top + 1), fill=tab)
+
+
+def _suitcase_base(draw):
+    width, height = SUITCASE_CELLS
+    top, bottom = SUITCASE_BASE_TOP, height - 1
+    draw.rectangle((0, top, width - 1, bottom), fill=BLUE)
+    draw.rectangle((0, top, width - 1, top + 1), fill=SUITCASE_LIGHT)
+    draw.rectangle((0, bottom - 1, width - 1, bottom), fill=BLUE_DARK)
+    for left in (8, width - 8 - 3):                                     # the two straps, mirrored
+        draw.rectangle((left, top, left + 2, bottom), fill=PIXEL_WOOD)
+        draw.rectangle((left, top + 4, left + 2, top + 6), fill=PIXEL_YELLOW)
+    draw.rectangle((19, top + 5, 26, top + 6), fill=PIXEL_INK)          # the handle, in the center
+    draw.rectangle((19, top + 7, 20, top + 8), fill=PIXEL_INK)
+    draw.rectangle((25, top + 7, 26, top + 8), fill=PIXEL_INK)
+
+
+def _suitcase_open(draw, folder_width=None, new_client=False):
+    """Open suitcase: the lid stands behind with its lining, and the folders (if any) stand in front of it."""
+    width, _ = SUITCASE_CELLS
+    draw.rectangle((0, 4, width - 1, SUITCASE_BASE_TOP - 1), fill=BLUE)
+    draw.rectangle((0, 4, width - 1, 5), fill=SUITCASE_LIGHT)
+    draw.rectangle((3, 8, width - 4, SUITCASE_BASE_TOP - 1), fill=SUITCASE_LINING)
+    if folder_width:
+        lefts = suitcase_folder_lefts(folder_width)
+        for left in lefts:
+            _standing_folder(draw, left, 14, folder_width, SUITCASE_BASE_TOP - 1)
+        if new_client:
+            _standing_folder(draw, lefts[-1] + folder_width + 2, 14, SUITCASE_THIN_WIDTH + 2, SUITCASE_BASE_TOP - 1,
+                             GREEN, GREEN_DARK, PAPER)
+    _suitcase_base(draw)
+
+
+def _suitcase_overfull(draw, lid_top):
+    """The lid rests on the fat folders and does not reach the base: lid_top is how far down it was pushed."""
+    for left in suitcase_folder_lefts(SUITCASE_FAT_WIDTH):
+        _standing_folder(draw, left, lid_top + SUITCASE_LID_HEIGHT, SUITCASE_FAT_WIDTH, SUITCASE_BASE_TOP - 1)
+    _suitcase_lid_and_base(draw, lid_top)
+
+
+def _suitcase_closed(draw):
+    """The lid reaches the base: no folder shows."""
+    _suitcase_lid_and_base(draw, SUITCASE_BASE_TOP - SUITCASE_LID_HEIGHT)
+
+
+def _suitcase_lid_and_base(draw, lid_top):
+    width, _ = SUITCASE_CELLS
+    lid_bottom = lid_top + SUITCASE_LID_HEIGHT - 1
+    draw.rectangle((0, lid_top, width - 1, lid_bottom), fill=BLUE)
+    draw.rectangle((0, lid_top, width - 1, lid_top + 1), fill=SUITCASE_LIGHT)
+    draw.rectangle((0, lid_bottom, width - 1, lid_bottom), fill=BLUE_DARK)
+    for left in (8, width - 8 - 3):
+        draw.rectangle((left, lid_top, left + 2, lid_bottom), fill=PIXEL_WOOD)
+    _suitcase_base(draw)
+
+
+def _agenda(draw):
+    draw.rectangle((2, 0, 23, 29), fill=PIXEL_RED)
+    draw.rectangle((21, 1, 23, 28), fill=PAPER)                         # the pages
+    draw.rectangle((2, 28, 23, 29), fill=RED_DARK)
+    for y in range(3, 27, 5):                                           # the rings
+        draw.rectangle((0, y, 4, y + 1), fill=STEEL)
+    draw.rectangle((8, 6, 18, 14), fill=PAPER)                          # the label
+    draw.rectangle((10, 8, 16, 8), fill=PIXEL_INK)
+    draw.rectangle((10, 11, 14, 11), fill=LINE_GREY)
+
+
+def _alarm_clock(draw):
+    draw.ellipse((1, 0, 10, 9), fill=PIXEL_YELLOW)                      # the two bells
+    draw.ellipse((17, 0, 26, 9), fill=PIXEL_YELLOW)
+    draw.rectangle((12, 1, 15, 4), fill=STEEL_DARK)                     # the hammer
+    draw.line([(6, 25), (3, 29)], fill=STEEL_DARK, width=3)
+    draw.line([(21, 25), (24, 29)], fill=STEEL_DARK, width=3)
+    draw.ellipse((0, 4, 27, 29), fill=PIXEL_RED)
+    draw.ellipse((4, 8, 23, 25), fill=PAPER)
+    draw.rectangle((13, 11, 14, 17), fill=PIXEL_INK)                    # the hands
+    draw.rectangle((13, 16, 18, 17), fill=PIXEL_INK)
+
+
+def _phone_unread(draw):
+    """A phone full of messages without an answer, with the red badge on its corner."""
+    draw.rounded_rectangle((0, 3, 19, 33), radius=2, fill=PIXEL_INK)
+    draw.rectangle((2, 6, 17, 29), fill=SUITCASE_LINING)
+    for index in range(4):
+        y = 8 + 6 * index
+        draw.rectangle((3, y, 14, y + 3), fill=CHAT_BLUE)
+        draw.rectangle((4, y + 1, 11 - (index % 2) * 3, y + 1), fill=LINE_GREY)
+    draw.rectangle((8, 31, 11, 31), fill=STEEL_DARK)
+    draw.ellipse((13, 0, 23, 10), fill=PIXEL_RED)
+    draw.rectangle((17, 2, 18, 6), fill=PIXEL_WHITE)                    # the «!»
+    draw.rectangle((17, 8, 18, 8), fill=PIXEL_WHITE)
+
+
+def _loose_folder(draw, width, color=PIXEL_YELLOW, edge=FOLDER_EDGE, tab=FOLDER_TAB):
+    _standing_folder(draw, 0, 0, width, 25, color, edge, tab)
+
+
+def _hours_table(draw):
+    """The table you get when you comment HORAS: a header and rows, with one cell marked."""
+    draw.rectangle((0, 0, 30, 28), fill=PAPER)
+    draw.rectangle((0, 0, 30, 6), fill=BLUE)
+    draw.rectangle((3, 3, 12, 3), fill=PIXEL_WHITE)
+    for y in (6, 13, 20):
+        draw.rectangle((0, y + 1, 30, y + 1), fill=LINE_GREY)
+    for x in (10, 20):
+        draw.rectangle((x, 7, x, 28), fill=LINE_GREY)
+    for top in (10, 17, 24):
+        for left in (3, 13, 23):
+            draw.rectangle((left, top, left + 4, top + 1), fill=STEEL_DARK)
+    draw.rectangle((21, 15, 30, 20), fill=PIXEL_YELLOW)
+    draw.rectangle((23, 17, 27, 18), fill=PIXEL_INK)
+
+
 PROPS = {
     "contract": PropDrawing((22, 30), _contract),
     "contract_blank": PropDrawing((22, 30), lambda draw: _contract(draw, lines=4, signed=False)),
@@ -644,6 +787,21 @@ PROPS = {
     "plate": PropDrawing((32, 24), _plate),
     "ingredients": PropDrawing((31, 24), _ingredients),
     "kitchen": PropDrawing(KITCHEN_CELLS, _kitchen),
+    "suitcase_empty": PropDrawing(SUITCASE_CELLS, _suitcase_open),
+    "suitcase_full": PropDrawing(SUITCASE_CELLS, lambda draw: _suitcase_overfull(draw, lid_top=6)),
+    "suitcase_squeezed": PropDrawing(SUITCASE_CELLS, lambda draw: _suitcase_overfull(draw, lid_top=14)),
+    "suitcase_room": PropDrawing(SUITCASE_CELLS, lambda draw: _suitcase_open(draw, SUITCASE_THIN_WIDTH)),
+    "suitcase_new_client": PropDrawing(SUITCASE_CELLS,
+                                       lambda draw: _suitcase_open(draw, SUITCASE_THIN_WIDTH, new_client=True)),
+    "suitcase_closed": PropDrawing(SUITCASE_CELLS, _suitcase_closed),
+    "agenda": PropDrawing((24, 30), _agenda),
+    "alarm_clock": PropDrawing((28, 31), _alarm_clock),
+    "phone_unread": PropDrawing((24, 34), _phone_unread),
+    "folder_fat": PropDrawing((SUITCASE_FAT_WIDTH + 4, 26), lambda draw: _loose_folder(draw, SUITCASE_FAT_WIDTH + 4)),
+    "folder_thin": PropDrawing((SUITCASE_THIN_WIDTH, 26), lambda draw: _loose_folder(draw, SUITCASE_THIN_WIDTH)),
+    "folder_client": PropDrawing((SUITCASE_THIN_WIDTH + 2, 26),
+                                 lambda draw: _loose_folder(draw, SUITCASE_THIN_WIDTH + 2, GREEN, GREEN_DARK, PAPER)),
+    "hours_table": PropDrawing((31, 29), _hours_table),
 }
 
 

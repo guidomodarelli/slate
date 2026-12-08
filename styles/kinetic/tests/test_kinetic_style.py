@@ -2547,6 +2547,48 @@ def test_the_kitchen_props_draw_filling_exactly_their_cells():
     assert {FLAME_ORANGE, GREEN_DARK} <= kitchen_colors, "a la cocina le falta la estufa prendida o el anotador"
 
 
+SUITCASE_STATES = ("suitcase_empty", "suitcase_full", "suitcase_squeezed", "suitcase_room", "suitcase_new_client",
+                   "suitcase_closed")
+WEEK_PROPS = ("agenda", "alarm_clock", "phone_unread", "folder_fat", "folder_thin", "folder_client", "hours_table")
+
+
+def test_the_suitcase_states_share_their_base_so_one_turns_into_the_next_without_jumping():
+    """«No sos desorganizado» (2026-12-08: the suitcase is your week): every state has the same cells and the same base
+    standing on the last row, so the suitcase does not move when it fills, gets pushed or closes."""
+    from pixel_props import PROPS, SUITCASE_BASE_TOP, SUITCASE_CELLS
+    bases = {}
+    for name in SUITCASE_STATES:
+        assert name in PROPS, f"falta «{name}» en PROPS"
+        assert PROPS[name].cells == SUITCASE_CELLS, (name, PROPS[name].cells)
+        layer = Image.new("RGBA", SUITCASE_CELLS, (0, 0, 0, 0))
+        PROPS[name].draw(ImageDraw.Draw(layer))
+        assert _ink_box(layer)[3] == SUITCASE_CELLS[1], f"«{name}» no apoya en la última fila: {_ink_box(layer)}"
+        bases[name] = layer.crop((0, SUITCASE_BASE_TOP, *SUITCASE_CELLS)).tobytes()
+    assert len(set(bases.values())) == 1, "la base de la valija cambia de un estado a otro"
+
+
+def test_the_same_folders_take_less_room_when_thin_and_leave_a_gap_for_another_client():
+    """The metaphor has to be true in the drawing: the same number of folders, fat ones fill the whole suitcase, thin ones
+    leave a gap and the folder of the new client fits in it."""
+    from pixel_props import (SUITCASE_FAT_WIDTH, SUITCASE_FOLDERS, SUITCASE_INSIDE, SUITCASE_THIN_WIDTH,
+                             suitcase_folder_lefts)
+    left, right = SUITCASE_INSIDE
+    fat, thin = suitcase_folder_lefts(SUITCASE_FAT_WIDTH), suitcase_folder_lefts(SUITCASE_THIN_WIDTH)
+    assert len(fat) == len(thin) == SUITCASE_FOLDERS
+    assert fat[0] == left and fat[-1] + SUITCASE_FAT_WIDTH - 1 == right, "las gordas tienen que llenarla de punta a punta"
+    assert right - (thin[-1] + SUITCASE_THIN_WIDTH - 1) > SUITCASE_THIN_WIDTH, "las finitas no dejan lugar para otra"
+
+
+def test_the_week_props_draw_filling_exactly_their_cells():
+    from pixel_props import PROPS
+    for name in WEEK_PROPS:
+        assert name in PROPS, f"falta «{name}» en PROPS"
+        width, height = PROPS[name].cells
+        roomy_layer = Image.new("RGBA", (width + 8, height + 8), (0, 0, 0, 0))
+        PROPS[name].draw(ImageDraw.Draw(roomy_layer))
+        assert _ink_box(roomy_layer) == (0, 0, width, height), f"«{name}» no llena sus celdas: {_ink_box(roomy_layer)}"
+
+
 def test_a_pixel_prop_grows_by_whole_pixels_and_only_draws_inside_its_time():
     from prop_overlays import PixelProp
     prop = PixelProp(1.0, 2.0, "contract", (540, 700), pixel_size=6)
