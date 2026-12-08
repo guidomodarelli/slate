@@ -26,7 +26,8 @@
   - Se dice «atender a más clientes», nunca «conseguirte clientes». Le habla a quien ya tiene demanda («¿A cuántos les dijiste "tengo la agenda llena"?»); a quien le faltan clientes, se le habla del tiempo.
   - **No llega con los clientes, no con la plata** (Guido, 08/12/2026: «mi idea es venderle a alguien que tiene plata y lo que no llega es con los clientes»). Está saturado de turnos y de entregas, y no le sobra un minuto. Ninguna frase se puede leer como «no llego a fin de mes»: atrae a gente que no es su público.
     - No van «este mes no llego», «no llegás», «llegar a fin de mes» ni «más ingresos a fin de mes».
-    - En su lugar, frases que solo dice quien tiene clientes de sobra: «tengo la agenda llena», «te tomo el mes que viene», «no doy abasto con los clientes».
+    - En su lugar, frases que solo dice quien tiene clientes de sobra: «recién te puedo atender el mes que viene», «tengo la agenda llena», «no doy abasto con los clientes».
+    - **No rechaza al cliente: le da una fecha lejana** (Guido, 08/12/2026: «mis clientes no quieren perder a sus clientes. O sea, les sugieren fechas, pero mucho más adelante»). En las escenas se muestra así, y el costo es el cliente que no esperó.
     - La prueba, ante cada gancho: leído solo, sin el resto del video, ¿lo podría decir alguien al que le falta plata? Si sí, se cambia.
   - Automatización, productividad y usabilidad no se nombran: se muestra lo que la persona logra. Que sea fácil de usar es su forma de trabajar, no lo que vende.
   - **No vende más trabajo: vende más ingresos con las mismas horas** (Guido, 08/12/2026: «quiero que ellos puedan generar más ingresos con su mismo tiempo de trabajo»). Cuando un video habla de atender a más clientes, dice también que es en el mismo tiempo de trabajo. Cuánto más va a ganar no se promete. Vale para quien cobra por cliente o por trabajo; a quien cobra por hora se le habla del tiempo.
