@@ -16,6 +16,7 @@
 ## Su idea central: tiempo de calidad
 (Guido, 07/12/2026: «Yo lo que vendo es que vos tengas más tiempo de calidad». Es lo que quiere que la gente asocie con él. Vale para todo el guion: el gancho, el cuerpo y el cierre.)
 - **Vende lo que cambia en la vida del cliente, no la herramienta:** «yo no vendo agentes de inteligencia artificial, yo no vendo software, yo no vendo automatizaciones». La IA es el medio; lo que se cuenta es el impacto.
+- **La IA es como el dinero: un medio para un fin, no el fin** (Guido: «Hay mucha gente que usa el dinero como el fin en sí mismo y hay mucha gente que usa la IA como el fin en sí mismo»). Es su comparación para explicar esta idea: nadie quiere billetes, quiere lo que puede hacer con ellos; con la IA pasa igual. Como las otras metáforas suyas, no se repite en videos seguidos.
 - **Ganar y perder son dos discursos distintos** (Guido: «si yo tengo el mismo discurso para lo que ganan como para lo que pierden […] pierde un poco el sentido»). Ganar muestra lo que se abre: cómo es su día después. Perder muestra el costo de seguir igual: lo que se acumula mientras no cambia nada. Cada video elige uno como eje; si usa los dos, que no digan lo mismo al revés.
 - **Qué gana quien lo contrata:**
   - **Tiempo**, que se puede contar de dos formas: lo recupera (vuelve a tener la tarde) o le rinde más (hace más en menos tiempo).
