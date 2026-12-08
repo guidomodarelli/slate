@@ -13,6 +13,21 @@
 - No le gusta que el robotito señale hacia el frente (a la cámara): cuando señala algo, que sea al costado (palabras, objetos).
 - Quiere mejorar: más ritmo (cortar silencios y pausas), subtítulos palabra por palabra claros y lindos, ganchos más fuertes en los primeros segundos y un look más prolijo y coherente (colores, tipografías, textos).
 
+## Su idea central: tiempo de calidad
+(Guido, 07/12/2026: «Yo lo que vendo es que vos tengas más tiempo de calidad». Es lo que quiere que la gente asocie con él. Vale para todo el guion: el gancho, el cuerpo y el cierre.)
+- **Vende lo que cambia en la vida del cliente, no la herramienta:** «yo no vendo agentes de inteligencia artificial, yo no vendo software, yo no vendo automatizaciones». La IA es el medio; lo que se cuenta es el impacto.
+- **Qué gana quien lo contrata:**
+  - tiempo para lo más importante de su negocio, que es conseguir clientes (y la IA también puede ayudar a conseguirlos);
+  - tiempo para su vida: familia, amigos, pareja;
+  - menos estrés y menos frustración.
+- **Qué se pierde quien no lo contrata:** lo mismo, visto del otro lado. Las horas que se van en un informe son horas sin buscar clientes o sin estar con los suyos, con el estrés que eso trae. Se muestra con una situación concreta y reconocible, sin culpa ni amenazas.
+- **De qué no habla nunca**, ni para negarlo: que la IA te reemplaza o no te reemplaza, y que la IA te saca lo repetitivo («no es un tema que yo quiero que la gente relacione con que yo hablo de eso»). Tampoco con otras palabras («tu trabajo está a salvo», «que la IA haga lo aburrido»).
+- **Cómo se lleva al guion:** de lo que hace la IA, un paso más, hasta lo que la persona hace con ese tiempo.
+  - No: «La IA no te reemplaza: te saca lo repetitivo». Sí: «El informe sale antes. Y vos llegás a cenar con tu familia».
+  - No: «Te automatizo los informes». Sí: «¿Qué harías con las horas que hoy se te van en informes?».
+- **Cuándo se usa:** al vender es el centro. Al educar o inspirar, entra si sale natural, muchas veces alcanza con una frase. Al entretener, no se fuerza («no se aplica en todos los videos»). Lo de «De qué no habla nunca» vale en todos.
+- **Variá la imagen y no prometas de más:** no todos los videos terminan en la cena con la familia. Cuántas horas ganó alguien, o cuántos clientes consiguió, se dice solo si pasó de verdad.
+
 ## Su marca
 - **Su robotito, en pixel art** (`styles/kinetic/pixel_robot.py`, versión «16 bits con sombras» que eligió el 2026-11-26): mascota propia, original (no es EVA ni ningún personaje con derechos), de **traje con corbata** (es asesor), con auriculares rojos con micrófono, mechón de pelo oscuro, ojos y cejas de luz amarilla y un propulsor con fueguito abajo (le salen piernitas para correr). Vestuarios: `traje` (el de siempre), `profesor` (birrete y anteojos) y los de fechas, siempre sobre el traje: `navidad` (gorro de Papá Noel y bufanda), `san_valentin` (ojos de corazón y corazoncitos) y `pascuas` (orejas de conejo y huevo). Lo acompaña **en todos sus videos**. En EXEN6302: saluda al presentarse, de profe toca «tu trabajo» con un puntero y cruza corriendo en «más productivo». La versión dibujada anterior se borró el 2026-11-26 (sus disfraces pasaron al pixel art). Los PNG están en `assets/robot/pixel/`.
 - **Su perfil de Instagram real** (`assets/guido/instagram/profile.json` y `profile_photo.png`): «Guido | IA para profesionales», bio de tres renglones con emojis. Lo ve en modo oscuro. Antes de usarlo en un video nuevo, actualizá los números (publicaciones, seguidores, seguidos).
