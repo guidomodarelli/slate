@@ -69,6 +69,11 @@
 - **Que se entienda como escena:** diálogo, personajes y cámara de actuación, sin presentarla como una charla real ni como un testimonio.
 - **Mejor mostrar que contar:** el cliente se da cuenta solo, con las preguntas, y Guido dice la raíz a cámara. «Necesito una IA que me haga los informes». «¿Qué pasa antes del informe?». «Nada… junto los datos». «¿De dónde?». «De unos mails. Y de WhatsApp. Y de un papel que tengo por ahí…». A cámara: «No le lleva tres horas hacer el informe. Le lleva tres horas juntar todo».
 
+## Videos para juntar ideas en los comentarios
+(Guido, 08/12/2026: «no todos los videos, pero hacer ciertos videos que inviten a la gente a que dejen buenos comentarios […] ya tengo una fuente de ideas».)
+- **Más o menos uno de cada cinco** cierra con una pregunta concreta sobre el día de quien mira (pedido `pregunta`): «¿Qué tarea te hace quedarte después de hora?», no «¿Qué opinás?». La proporción es una propuesta de Claude que Guido aceptó, para probar.
+- Los comentarios que cuentan un problema real se guardan en Ideas y se responden con otro video (formato `comentario`). Nunca se inventa un comentario para mostrarlo como real.
+
 ## Trial Reels: todavía no
 (Guido, 08/12/2026: está por debajo de los 200 seguidores y Trial Reels se activa recién a los 200. Varias guías de 2026 dicen lo mismo para cuentas profesionales, y 1.000 para las personales; no se confirmó en la ayuda de Instagram ni qué tipo de cuenta es la suya.)
 - **Hasta que los tenga, no le propongas publicar con Trial Reels.** Los 3 ganchos del guion se siguen escribiendo para que elija: se publica uno, el recomendado o el que él prefiera, y los otros quedan guardados.
