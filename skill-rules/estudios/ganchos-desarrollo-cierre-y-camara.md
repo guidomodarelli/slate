@@ -62,7 +62,7 @@ Hecho el 30/11/2026 a pedido de Guido («investigá en profundidad… sacá caso
   - una lista o un paso a paso con algo que llevarse, puede durar más;
   - una explicación sin estructura no sostiene más de 45 s.
 
-### 5. El cierre sale de la intención y cambia la señal que junta
+### 5. El cierre sale del pedido y cambia la señal que junta
 - **La palabra clave en el pie** («comentá PLÁTANO y te lo mando») dispara comentarios: 7,2 mil comentarios sobre 12,5 mil me gusta; LOBO, 4 mil sobre 8,7 mil.
 - **La opinión que identifica**, sin pedido, junta reposts y envíos (6,7 mil reposts en «los amigos falsos»).
 - **La lista útil o la prueba a la vista** junta envíos:
@@ -86,14 +86,68 @@ Hecho el 30/11/2026 a pedido de Guido («investigá en profundidad… sacá caso
 
 ## Qué hacer según la intención
 
-| Intención | Formato y cámara | Gancho | Desarrollo | Cierre |
-|---|---|---|---|---|
-| **Alcance** (que lo vea gente que no te sigue) | lo que el tema pida; título grande; el resultado a la vista | tema universal: resultado primero, contra la corriente, historia con giro, lista con número creíble | una sola idea; promesa temprano y respuesta de a poco; algo que se pueda usar | «mandáselo a…» o «guardalo» (envíos) |
-| **Cercanía y confianza** (que te elijan por cómo sos) | **yapping**: selfie, auto, sillón, caminando; sin editar salvo subtítulos y errores | confesión, vulnerabilidad («la IA casi me hace mandar un escrito con una ley que no existe»), opinión que identifica | historia en el momento del problema: ubicación, qué hice, qué pensé, una frase de diálogo; moraleja | ninguno o pregunta abierta; junta reposts y envíos |
-| **Autoridad** (que te vean como el que sabe) | a cámara producido, con el lugar y la ropa de quien ya hace lo que enseña (escritorio con expedientes, ropa de oficina); edición prolija | postura firme con credencial real; «teasing the proof» | contra la creencia común → prueba → plan | moraleja; sin pedido o pedido suave |
-| **Venta o leads** | a cámara o caso con pantalla verde y resultados detrás | el dolor del cliente, no tu producto («si abrís con el producto, se lee como anuncio») | el **por qué**; el cómo queda para la conversación | palabra clave con algo real que se manda, y «tu caso» se resuelve por mensaje privado |
-| **Enseñar un paso a paso** | cara 4–8 s para la promesa, después **pantalla** con el resultado primero; pantalla partida para no perder la cara | resultado primero o «se llama X y son 4 pasos» | pasos numerados con nombre; subir de nivel; texto corto por paso | «guardalo» |
-| **Contar un caso** (suyo o de alguien que conoce) | varias tomas con la prueba a la vista: el documento, el chat, el antes y el después | caso con número y tiempo, o contraste | «pero / por eso»; prueba antes del plan | el que corresponda a la intención de fondo |
+Son tres decisiones separadas, cada una con su campo en `guion.json`: la **intención** (`intencion`: qué le hace el video a quien mira), el **formato** (`forma`: cómo se arma) y el **pedido** (`pedido`: qué se le pide al final, que decide el cierre). Alcance, seguidores, cercanía y autoridad no son intenciones: son **resultados que se buscan para la cuenta** (más abajo). «Contar un caso» y «paso a paso» tampoco: son formatos. Cualquier formato va con cualquier intención; lo que sigue orienta y no obliga.
+
+Lo medido en este estudio sale de videos que enseñan, que cuentan casos y que venden; **entretener e inspirar no se midieron**: lo que se dice de ellos es una propuesta a probar con Trial Reels, no un dato.
+
+### Las 4 intenciones
+
+| Intención | Qué le hace a quien mira | Formatos que suelen ir | Gancho | Desarrollo | Cámara | Pedido y cierre | Base |
+|---|---|---|---|---|---|---|---|
+| **Educar** | le deja algo que puede usar | pasos, lista, demo, mito, error, tip, aprendizajes, haria_diferente | resultado primero o «se llama X y son 4 pasos»; número creíble | una sola idea; promesa temprano y respuesta de a poco; pasos con nombre; subir de nivel; texto corto por paso | cara 4–8 s para la promesa, después **pantalla** con el resultado primero; pantalla partida para no perder la cara | «guardalo» o pregunta; la lista útil es lo que más se manda | medido: sección 5 (listas y pantalla) y Kallaway |
+| **Inspirar** | le muestra que se puede, con un caso o un cambio | caso, antes y después, historia, diario, error_propio, aprendizajes, haria_diferente, dia_en_mi_vida | contraste, resultado primero o historia con giro; confesión | para `caso`: prueba antes del plan; para `historia`: en el momento del problema, «pero / por eso» | selfie casi sin editar (yapping) o tomas con la prueba a la vista | ninguno o compartir | parcial: lo del caso y la historia es medido (Heras; «los amigos falsos»); que inspire como intención es **propuesta a probar** |
+| **Entretener** | le da un buen rato | sketch, reto, comparación, expectativa_realidad, dia_en_mi_vida | situación inesperada o dramatización (a probar) | un remate en la última línea; ritmo corto | lo que pida la escena | ninguno: el remate es la última línea | **propuesta a probar**: no hay evidencia propia |
+| **Vender** | le da una razón para escribir o comprar | comparación, objeción, demo, oferta, caso, que_hago, antes y después | el dolor del cliente, no tu producto («si abrís con el producto, se lee como anuncio») | el **por qué**; el cómo queda para la conversación; la estructura está en `skill-rules/estudios/sales-structure.md` | a cámara o caso con pantalla verde y resultados detrás | pedido directo: palabra clave con algo real que se manda (`comenta`), mensaje o enlace | medido: Heras y la palabra clave (sección 5) |
+
+### Los formatos y lo que los sostiene
+
+| Formato (`forma`) | Qué sostiene al video | Ojo |
+|---|---|---|
+| `pasos` (paso a paso) | el orden numerado y el resultado a la vista | pantalla desde el segundo 4–8 |
+| `lista` | ítems parejos y cada uno útil | número creíble, no relleno |
+| `demo` | la pantalla que prueba lo que se dice | mostrar el resultado antes del plan |
+| `comparacion` | un contraste claro en el mismo encuadre (informe corregido vs. limpio; chat vago vs. con contexto) | que se vea sin explicar |
+| `mito` (mito o verdad) | la creencia y su corrección con prueba | la afirmación sola «queda como un loco»: hace falta la prueba y el cómo (Heras) |
+| `error` (error común) | el error reconocible y cómo evitarlo | que sea de verdad común |
+| `objecion` | la duda real de quien mira y su respuesta | usar la palabra con que la dice la persona |
+| `oferta` | qué se ofrece, a quién y qué pasa después | sin prometer lo que no se ofreció |
+| `caso` (caso real) | un resultado real con su prueba (el documento, el chat, el antes y el después) | número y tiempo; nunca inventado |
+| `antes_despues` | dos estados en el mismo encuadre | el cambio se ve |
+| `historia` | un relato con conflicto y giro: «pero / por eso», entrar por el problema, una frase de diálogo | las reglas de storytelling valen solo acá y en un `caso` o un `error_propio` contados como relato |
+| `comentario` (respondo un comentario) | la pregunta real de alguien, a la vista | citar solo lo que la persona puede mostrar |
+| `sketch` | una escena con remate | propuesta a probar |
+| `reto` | una condición clara y su resultado | propuesta a probar |
+| `diario` (Día X de…) | el avance de hoy dentro de un proceso que sigue; se entiende solo aunque sea parte de una serie | necesita hechos reales; nunca inventar el número de día; propuesta a probar |
+| `error_propio` (Mi error más grande) | el error de la persona, qué le costó y qué cambió; si se cuenta como relato, valen las reglas de `historia` | necesita hechos reales; el que comete mucha gente es `error`; propuesta a probar |
+| `dia_en_mi_vida` | momentos reales de una jornada, en orden | necesita hechos reales; propuesta a probar |
+| `aprendizajes` (Lo que aprendí) | lecciones propias, cada una con de dónde salió | necesita hechos reales; si no depende de su experiencia es `lista`; propuesta a probar |
+| `expectativa_realidad` | lo que se cree contra lo que pasa, a la vista | `comparacion` compara dos opciones y `antes_despues` dos momentos; propuesta a probar |
+| `haria_diferente` (Qué haría diferente) | qué cambiaría si empezara de nuevo, mirando hacia atrás | necesita hechos reales; propuesta a probar |
+| `tip` (Tip rápido) | un solo consejo que se aplica ya, en pocos segundos | sin pasos ni lista; propuesta a probar |
+| `que_hago` (Qué hago) | a qué se dedica, para quién y qué resuelve | necesita hechos reales; el estudio solo midió la credencial real a la vista como señal de autoridad; el resto, propuesta a probar |
+
+El storytelling no es la base de todos los formatos: puede estar dentro de una pieza o construirse a lo largo de varias publicaciones.
+
+### Qué formatos probar según el momento de la cuenta
+
+Lo trajo Guido el 07/12/2026 de un video que estaba viendo (sin el nombre ni el link del creador). Es el consejo de un creador, no algo medido acá: se prueba con Trial Reels. El momento es un dato de la **cuenta** (va en la ficha de la persona), no del guion: no es una intención ni un campo de `guion.json`.
+
+| Momento | Formatos que recomienda |
+|---|---|
+| **Cuenta nueva** | `diario`, `error_propio`, `dia_en_mi_vida`, `aprendizajes`, `expectativa_realidad` |
+| **Cuenta estancada** | `historia`, `haria_diferente`, `tip`, `antes_despues`, `que_hago` |
+
+Se usa para ordenar las propuestas: primero lo que pide la intención y la idea; entre los formatos que sirven, se prefieren los del momento de la cuenta. Nunca descarta un formato ni cambia uno que la persona eligió.
+
+### Resultados que se buscan para la cuenta (no son intenciones)
+
+Se logran con cualquier intención bien hecha; lo aprendido en este estudio sigue valiendo como evidencia de cada uno.
+
+| Resultado buscado | Lo que se aprendió | Intención y formato donde más aparece |
+|---|---|---|
+| **Alcance** (que lo vea gente que no te sigue) | tema universal; una sola idea; promesa temprano; título grande y el resultado a la vista; el valor práctico es motivo para compartir (Kallaway); la lista útil es lo que más se manda | educar con `lista` o `pasos`; cierre «mandáselo a…» o «guardalo» (envíos) |
+| **Cercanía y confianza** (que te elijan por cómo sos) | **yapping**: selfie, auto, sillón, caminando; sin editar salvo subtítulos y errores; confesión o vulnerabilidad («la IA casi me hace mandar un escrito con una ley que no existe»); ubicación, qué hice, qué pensé, una frase de diálogo y moraleja; junta reposts y envíos | inspirar con `historia` o `caso`; cierre ninguno o pregunta abierta |
+| **Autoridad** (que te vean como el que sabe) | a cámara producido, con el lugar y la ropa de quien ya hace lo que enseña (escritorio con expedientes, ropa de oficina); edición prolija; postura firme con credencial real y «teasing the proof»; contra la creencia común → prueba → plan | educar con `mito` o `error`, o vender con `caso`; cierre con moraleja, sin pedido o pedido suave |
 
 ## Vocabulario de cámara (los valores de `tomas` en Reloop)
 
@@ -213,7 +267,7 @@ Comparación en la misma cuenta (medida): Dd7OjhJvzYd 294 mil (31 s, 3 cortes, p
 
 27 shorts de 24 creadores, con la transcripción completa leída. Las vistas van con los suscriptores entre paréntesis, porque sin ellos no se pueden comparar. Cortes: los de los primeros 3 s, y por minuto (calculados sobre los primeros 20 s).
 
-| Creador | ID (youtu.be/) | Vistas (subs) | Dur. | Gancho | Tipo | Formato | Cortes 0–3 s · /min | Intención |
+| Creador | ID (youtu.be/) | Vistas (subs) | Dur. | Gancho | Tipo | Formato | Cortes 0–3 s · /min | Resultado buscado |
 |---|---|---|---|---|---|---|---|---|
 | maxmaxdata (ES) | gjoSB9gzw-c | 727 mil (516 mil) | 2:31 | «Quédate porque hoy te explico cómo hacer que ChatGPT te conozca y trabaje para ti.» | promesa + retención | arranca con la mano tapando el lente; título fijo | 0 · 6 | alcance |
 | NeuralClab (ES) | so0_5EFDHJ4 | 242 mil (7,7 mil) | 0:58 | «Te voy a enseñar a trabajar [con este truco] que vas a olvidar Excel para siempre.» | promesa exagerada | cara 4 s → pantalla | 0 · 6 | alcance |

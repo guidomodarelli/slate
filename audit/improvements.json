@@ -1858,6 +1858,28 @@
       "verified_by": "verification/join_silences.py mide en el crudo de cada lado (con la voz de las palabras: anchored_speech, así un ruido de boca no cuenta y una «s» sí) el silencio entre la última voz antes del corte y la primera después, en cada unión entre piezas y cada corte interno (dos tramos seguidos del mismo crudo que se tocan no son un corte). Desde MAX_JOIN_SILENCE_SECONDS 0,35 s es un aviso con el segundo del video, las dos piezas y cuánto queda de cada lado (con los cortes al ras una unión deja ~0,15–0,20 s; una pausa natural adentro de una frase, 0,10–0,25 s). Sobre skill_tight_cut.cuts.json avisa, entre otras, en 2,12 s (0,53 s: 0,08 antes y 0,45 después, IMG_5022), 23,52 (0,47, IMG_5053), 51,42 (0,67, IMG_5070) y 69,90 (0,61, IMG_5086); sobre los mismos clips cortados con C7, ninguna. Prueba nueva: avisa con 0,6 s y no con 0,2, y no cuenta el ruido de boca como voz."
     },
     {
+      "id": "V14",
+      "title": "El cierre del guion depende de su pedido, y cada guion lleva su intención y su formato",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido, 07/12/2026: «cada video tenga una intención clara —por ejemplo, educar, inspirar, entretener o vender— y que, según esa intención, pueda tomar distintos formatos»",
+      "evidence": "script_hook.py frenaba (código 2) un guion de venta que cerraba con «Escribime PRECIO y te paso la comparación completa» y también uno sin cierre, porque V11 exigía una pregunta final en todos los guiones.",
+      "files": [
+        "verification/closing_question.py",
+        "verification/script_hook.py",
+        "verification/tests/test_verification.py",
+        "skill-rules/preproduccion.md",
+        "skill-rules/editar-reels.md",
+        "skill-rules/estudios/ganchos-desarrollo-cierre-y-camara.md",
+        "skill-rules/estudios/sales-structure.md",
+        "AGENTS.md"
+      ],
+      "date": "2026-12-07",
+      "commit": null,
+      "verified_by": "Reemplaza la pregunta obligatoria de V11. review_script exige intencion, forma y pedido.tipo de sus listas y revisa el cierre según el pedido: pregunta lleva «?», comenta lleva palabra y que, y la palabra se dice; ninguno no exige cierre. El chequeo del reel sigue como aviso y aclara que un final sin pregunta está bien si el pedido era otro. 6 pruebas nuevas en verification/tests/test_verification.py (94/94), que fallaban antes del cambio, con el hook corriendo como subproceso."
+    },
+    {
       "id": "C8",
       "title": "Pausas entre palabras clasificadas (acción, énfasis, entre oraciones, duda) con confianza, achicadas en el corte y revisadas por Claude antes de la persona",
       "area": "cutting",
