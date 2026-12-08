@@ -23,7 +23,7 @@ Hecho el 30/11/2026 a pedido de Guido («investigá en profundidad… sacá caso
   - «Bloqueado… me he saturado», en 5.500 («habla de lo que a él le pasa, y eso es irrelevante para la gente»).
   - Ganaron temas universales: «cómo los ricos hacen dinero con deuda», más de 10 M; «5 cosas que nunca debés hacer en EE. UU.», 3 M.
 - En roikon_ pasa lo mismo, con el mismo estilo de edición en todos: «Dinámica en tus videos», una promesa para cualquiera que grabe, hizo 1,6 M. Los reels sobre un efecto puntual, 8–12 mil.
-- **Para Guido:** su historia (horas corrigiendo a la IA, el amigo abogado) es la prueba de algo que le importa a cualquier profesional: tiempo, errores, plata, quedar mal con un cliente. El video no es «cómo configuro la IA», es «por qué tardás el doble y cómo dejé de hacerlo».
+- **Para Guido:** su historia (horas corrigiendo a la IA, el amigo que estudia abogacía) es la prueba de algo que le importa a cualquier profesional: tiempo, errores, plata, quedar mal con un cliente. El video no es «cómo configuro la IA», es «por qué tardás el doble y cómo dejé de hacerlo».
 
 ### 2. El primer cuadro muestra algo concreto
 - **@herasmedia:** sus 8 reels de más de 160 mil vistas muestran desde el primer cuadro algo concreto:
