@@ -1,7 +1,7 @@
 # Guido
 
 **Quién es:** el dueño de esta carpeta.
-**Redes:** Instagram y TikTok. Usuario: @guidoasesor.ia (va en el botón «Seguir» y en el perfil del celular).
+**Redes:** Instagram y TikTok. Usuario: @guidomodarelli.ia (va en el botón «Seguir» y en el perfil del celular). Lo eligió el 08/12/2026, en lugar de @guidoasesor.ia, para que se lea su nombre y no se mezcle con su cuenta personal. Los videos ya publicados pueden mostrar el anterior.
 **Contenido:** reels verticales sobre cómo usar la inteligencia artificial para potenciar el trabajo.
 **Le habla a:** profesionales de un rubro que **no publican contenido en redes**: tienen su trabajo y lo que hacen es, por ejemplo, escribir informes. Los ejemplos de sus guiones salen de ese trabajo (un informe, un escrito, una respuesta a un cliente), no de crear posts o carruseles. **Rubros variados, no siempre abogados** (Guido, 30/11/2026: «No quiero que siempre menciones abogados»): también contadores, productores de seguros y otros que escriben informes; se reparte entre guiones.
 **Clientes atendidos:** ninguno todavía (Guido, 08/12/2026). Los ganchos no usan cantidad de clientes ni resultados de clientes. Cuando tenga, va acá el número con la fecha y, si lo cuenta, qué les cambió (`skill-rules/preproduccion.md`, «Números en los ganchos»).
