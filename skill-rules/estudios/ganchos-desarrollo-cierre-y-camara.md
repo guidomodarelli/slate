@@ -94,10 +94,10 @@ Lo medido en este estudio sale de videos que enseñan, que cuentan casos y que v
 
 | Intención | Qué le hace a quien mira | Formatos que suelen ir | Gancho | Desarrollo | Cámara | Pedido y cierre | Base |
 |---|---|---|---|---|---|---|---|
-| **Educar** | le deja algo que puede usar | pasos, lista, demo, mito, error | resultado primero o «se llama X y son 4 pasos»; número creíble | una sola idea; promesa temprano y respuesta de a poco; pasos con nombre; subir de nivel; texto corto por paso | cara 4–8 s para la promesa, después **pantalla** con el resultado primero; pantalla partida para no perder la cara | «guardalo» o pregunta; la lista útil es lo que más se manda | medido: sección 5 (listas y pantalla) y Kallaway |
-| **Inspirar** | le muestra que se puede, con un caso o un cambio | caso, antes y después, historia | contraste, resultado primero o historia con giro; confesión | para `caso`: prueba antes del plan; para `historia`: en el momento del problema, «pero / por eso» | selfie casi sin editar (yapping) o tomas con la prueba a la vista | ninguno o compartir | parcial: lo del caso y la historia es medido (Heras; «los amigos falsos»); que inspire como intención es **propuesta a probar** |
-| **Entretener** | le da un buen rato | sketch, reto, comparación | situación inesperada o dramatización (a probar) | un remate en la última línea; ritmo corto | lo que pida la escena | ninguno: el remate es la última línea | **propuesta a probar**: no hay evidencia propia |
-| **Vender** | le da una razón para escribir o comprar | comparación, objeción, demo, oferta, caso | el dolor del cliente, no tu producto («si abrís con el producto, se lee como anuncio») | el **por qué**; el cómo queda para la conversación; la estructura está en `skill-rules/estudios/estructura-de-venta.md` | a cámara o caso con pantalla verde y resultados detrás | pedido directo: palabra clave con algo real que se manda (`comenta`), mensaje o enlace | medido: Heras y la palabra clave (sección 5) |
+| **Educar** | le deja algo que puede usar | pasos, lista, demo, mito, error, tip, aprendizajes, haria_diferente | resultado primero o «se llama X y son 4 pasos»; número creíble | una sola idea; promesa temprano y respuesta de a poco; pasos con nombre; subir de nivel; texto corto por paso | cara 4–8 s para la promesa, después **pantalla** con el resultado primero; pantalla partida para no perder la cara | «guardalo» o pregunta; la lista útil es lo que más se manda | medido: sección 5 (listas y pantalla) y Kallaway |
+| **Inspirar** | le muestra que se puede, con un caso o un cambio | caso, antes y después, historia, diario, error_propio, aprendizajes, haria_diferente, dia_en_mi_vida | contraste, resultado primero o historia con giro; confesión | para `caso`: prueba antes del plan; para `historia`: en el momento del problema, «pero / por eso» | selfie casi sin editar (yapping) o tomas con la prueba a la vista | ninguno o compartir | parcial: lo del caso y la historia es medido (Heras; «los amigos falsos»); que inspire como intención es **propuesta a probar** |
+| **Entretener** | le da un buen rato | sketch, reto, comparación, expectativa_realidad, dia_en_mi_vida | situación inesperada o dramatización (a probar) | un remate en la última línea; ritmo corto | lo que pida la escena | ninguno: el remate es la última línea | **propuesta a probar**: no hay evidencia propia |
+| **Vender** | le da una razón para escribir o comprar | comparación, objeción, demo, oferta, caso, que_hago, antes y después | el dolor del cliente, no tu producto («si abrís con el producto, se lee como anuncio») | el **por qué**; el cómo queda para la conversación; la estructura está en `skill-rules/estudios/estructura-de-venta.md` | a cámara o caso con pantalla verde y resultados detrás | pedido directo: palabra clave con algo real que se manda (`comenta`), mensaje o enlace | medido: Heras y la palabra clave (sección 5) |
 
 ### Los formatos y lo que los sostiene
 
@@ -117,6 +117,14 @@ Lo medido en este estudio sale de videos que enseñan, que cuentan casos y que v
 | `comentario` (respondo un comentario) | la pregunta real de alguien, a la vista | citar solo lo que la persona puede mostrar |
 | `sketch` | una escena con remate | propuesta a probar |
 | `reto` | una condición clara y su resultado | propuesta a probar |
+| `diario` (Día X de…) | el avance de hoy dentro de un proceso que sigue; se entiende solo aunque sea parte de una serie | necesita hechos reales; nunca inventar el número de día; propuesta a probar |
+| `error_propio` (Mi error más grande) | el error de la persona, qué le costó y qué cambió; si se cuenta como relato, valen las reglas de `historia` | necesita hechos reales; el error comete mucha gente es `error`; propuesta a probar |
+| `dia_en_mi_vida` | momentos reales de una jornada, en orden | necesita hechos reales; propuesta a probar |
+| `aprendizajes` (Lo que aprendí) | lecciones propias, cada una con de dónde salió | necesita hechos reales; si no depende de su experiencia es `lista`; propuesta a probar |
+| `expectativa_realidad` | lo que se cree contra lo que pasa, a la vista | `comparacion` compara dos opciones y `antes_despues` dos momentos; propuesta a probar |
+| `haria_diferente` (Qué haría diferente) | qué cambiaría si empezara de nuevo, mirando hacia atrás | necesita hechos reales; propuesta a probar |
+| `tip` (Tip rápido) | un solo consejo que se aplica ya, en pocos segundos | sin pasos ni lista; propuesta a probar |
+| `que_hago` (Qué hago) | a qué se dedica, para quién y qué resuelve | necesita hechos reales; el estudio solo midió la credencial real a la vista como señal de autoridad; el resto, propuesta a probar |
 
 El storytelling no es la base de todos los formatos: puede estar dentro de una pieza o construirse a lo largo de varias publicaciones.
 
