@@ -32,6 +32,7 @@
     - Para entender qué falló: «¿Qué probaste hasta ahora y por qué lo dejaste?».
     - Para llegar al fin, no al medio: «Si mañana esto estuviera resuelto, ¿qué harías con ese tiempo?».
     En cada video, una es la que da vuelta el problema; las demás, si hacen falta, la preparan. La charla puede ser una escena actuada (ver «Videos actuados»); como vivida, solo si pasó.
+- **Quien mira no sabe nada de cómo funciona la IA por dentro** (Guido, 08/12/2026: «tengo que hacer videos muy simples en el que yo no tenga que explicar ningún término»; tampoco a un cliente que quiere contratarlo). No conoce las palabras regla, skill, prompt o agente, ni los archivos AGENTS.md y CLAUDE.md. El término no se dice ni se explica: en el guion se dice qué hace cada cosa, con una comparación de todos los días. Una regla es «dejárselo anotado»; una skill, «enseñarle una vez cómo hacés ese trabajo».
 - **Ganar y perder son dos discursos distintos** (Guido: «si yo tengo el mismo discurso para lo que ganan como para lo que pierden […] pierde un poco el sentido»). Ganar muestra lo que se abre: cómo es su día después. Perder muestra el costo de seguir igual: lo que se acumula mientras no cambia nada. Si un video usa los dos, que no digan lo mismo al revés.
 - **Cómo se reparten** (recomendación de Claude que Guido aceptó el 08/12/2026). Se mezclan; la cuenta no se centra en perder, para que no lo asocien con la angustia:
   - **Vender:** abre con lo que pierde y cierra con lo que gana. Lo último que se lleva es la salida.

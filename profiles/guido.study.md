@@ -44,6 +44,7 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
 - **Palabras que usan:** informe, escrito, contrato, expediente, cliente, ley, artículo, inciso, fuente oficial, plantilla, carpeta, mail, WhatsApp, Word, Drive, póliza, siniestro, cotización.
 - **Palabras que no van** (Guido, 28/11: «términos simples, nada de harness engineering, ni relacionado al software»):
   - harness o arnés, prompt, modelo, iterar, agente, repositorio, software;
+  - regla, skill, AGENTS.md y CLAUDE.md (08/12/2026): qué decir en su lugar está en `profiles/guido.md`, «Quien mira no sabe nada de cómo funciona la IA por dentro»;
   - «contexto» como término técnico: mejor «lo que necesita saber».
 
 ## Ejemplos: cuáles sí y cuáles no
