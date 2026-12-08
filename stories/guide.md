@@ -45,11 +45,11 @@ Es una guía. Si no pasó nada para mostrar, va una de marca: nunca se inventa p
 **Al publicar:** la secuencia entera seguida, no repartida en el día. El taller recomienda esperar a que venzan las anteriores; es su experiencia, no una regla confirmada por Instagram.
 
 ## Lo que no va
-- Testimonios, resultados o clientes nuevos, hasta que existan. Tampoco preguntas de seguidores inventadas.
+- Testimonios, resultados o clientes nuevos, hasta que existan y la persona autorice publicarlos. Tampoco preguntas de seguidores inventadas.
 - Escasez o plazos que no son reales («últimos lugares», «hasta que se borre»).
 - Ventas, viajes o lujos como prueba.
 - Respuestas automáticas ni juntar correos: con esta cantidad de seguidores, responde él.
-- Decir que trabaja con clientes: todavía no tuvo. Se dice a quién ayuda o para quién es.
+- Dar a entender que tiene muchos clientes: hasta ahora tuvo uno (`profiles/guido.md`, «Clientes atendidos»). Se dice a quién ayuda o para quién es.
 
 ## Qué mirar
 Con pocos seguidores los porcentajes no dicen nada. Cuenta cuántas personas respondieron y qué problema contaron.
