@@ -7,7 +7,7 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
 ## Quién es y qué ofrece
 - **Su cuenta:** @guidoasesor.ia, «Guido | IA para profesionales» (Instagram y TikTok). La bio: «Potenciá tu trabajo con inteligencia artificial / Sé más productivo y mejorá tus resultados / Escribime y trabajemos juntos». Es una cuenta chica: el 30/11 tenía 6 publicaciones, 34 seguidores y 6 seguidos (`assets/guido/instagram/profile.json`). **Los números cambian: antes de decir cuántos seguidores o publicaciones tiene, mirá su perfil en Instagram** (el 30/11 se dijo «7 seguidores» leyendo el archivo viejo del 26/11 y tenía más de 30).
 - **Qué promete:** usar la IA para hacer más en menos tiempo, «no importa a qué te dediques ni si tenés conocimientos técnicos» (#1).
-- **Qué vende:** «Escribime y trabajemos juntos» (bio). No dijo qué es: asesorías, armarle el sistema a cada uno, un curso (a confirmar).
+- **Qué vende:** más tiempo de calidad, para conseguir clientes y para su vida, con menos estrés (Guido, 07/12/2026). Lo consigue volviéndose experto en el problema del cliente y dándole la solución; la IA es solo el medio. No se presenta como quien vende agentes, software ni automatizaciones. El detalle está en `profiles/guido.md`, «Su idea central». Conseguirle clientes potenciales con IA es algo que piensa investigar, no algo que haga hoy. Cómo es el servicio por dentro (asesorías, armarle el sistema a cada uno, un curso) no lo dijo (a confirmar).
 - **A qué se dedica:** no lo dijo en ningún lado (a confirmar). No se nombra en los guiones hasta que lo diga.
 - **Su experiencia real con IA** (lo único que se cuenta como propio; nunca se inventa otra):
   - Antes creía que, si la IA fallaba, era porque era mala. Se pasaba a una mejor, mejoraba un poco y se quedaba ahí: «cada una tenía su techo». Al principio no verificaba nada (guion «Antes de cambiar de IA: mi historia», 28/11).
@@ -93,12 +93,12 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
 Están en `profiles/guido.md` (ficha) y en las reglas de su estilo (`styles/kinetic/STYLE.md`). En corto:
 - **Le gusta:** el pixel art y sus assets 2D, su robotito de traje, una animación que explique cada frase, términos simples y metáforas cotidianas, ritmo y ganchos fuertes.
 - **No le gusta:**
-  - en lo que dice: ganchos con fórmula fija, «Durante un tiempo…», moralejas cortadas («esas tres»), que siempre se nombre a abogados, las maestras como público;
+  - en lo que dice: que la IA te reemplaza, no te reemplaza o te saca lo repetitivo; ganchos con fórmula fija, «Durante un tiempo…», moralejas cortadas («esas tres»), que siempre se nombre a abogados, las maestras como público;
   - en lo que se ve: escenas que no tienen que ver con lo que se dice, la pantalla «analizando».
 
 ## Lo que falta saber (preguntárselo cuando venga al caso)
 1. ¿A qué se dedica hoy, el trabajo en el que la IA le pasó de horas a minutos? ¿Se puede decir en los videos?
-2. ¿Qué ofrece con «Escribime y trabajemos juntos»?
+2. ¿Cómo es el servicio que ofrece con «Escribime y trabajemos juntos»: qué incluye y cómo se trabaja? (Qué consigue el cliente ya lo dijo: tiempo de calidad.)
 3. ¿Cuáles son los 3 a 5 rubros prioritarios, y conoce a alguien real de cada uno para sacar ejemplos verdaderos?
 4. ¿Qué IA usa su público (ChatGPT gratis o pago, Gemini, Copilot) y cuál usa él?
 5. ¿Le habla solo a Argentina (ARCA, monotributo) o también al resto de Latinoamérica y a España?

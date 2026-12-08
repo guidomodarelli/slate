@@ -13,6 +13,35 @@
 - No le gusta que el robotito señale hacia el frente (a la cámara): cuando señala algo, que sea al costado (palabras, objetos).
 - Quiere mejorar: más ritmo (cortar silencios y pausas), subtítulos palabra por palabra claros y lindos, ganchos más fuertes en los primeros segundos y un look más prolijo y coherente (colores, tipografías, textos).
 
+## Su idea central: tiempo de calidad
+(Guido, 07/12/2026: «Yo lo que vendo es que vos tengas más tiempo de calidad». Es lo que quiere que la gente asocie con él. Vale para todo el guion: el gancho, el cuerpo y el cierre.)
+- **Vende lo que cambia en la vida del cliente, no la herramienta:** «yo no vendo agentes de inteligencia artificial, yo no vendo software, yo no vendo automatizaciones». La IA es el medio; lo que se cuenta es el impacto.
+- **La IA es como el dinero: un medio para un fin, no el fin** (Guido: «Hay mucha gente que usa el dinero como el fin en sí mismo y hay mucha gente que usa la IA como el fin en sí mismo»). Es su comparación para explicar esta idea: nadie quiere billetes, quiere lo que puede hacer con ellos; con la IA pasa igual. Como las otras metáforas suyas, no se repite en videos seguidos.
+- **Es experto en el problema del cliente, no en herramientas** (Guido: «me vuelvo un experto en el problema del cliente y le doy una solución a ese problema […] yo soy la solución a esos problemas»). Primero entiende qué le pasa, dónde se le va el tiempo y cuánto le cuesta; después le da la solución.
+  - **En el video se nota, no se dice:** el problema se cuenta tan bien que quien mira piensa «me está hablando a mí». Mejor todavía si muestra la causa que la persona no había visto (el informe no lleva tres horas: lleva tres horas juntar los datos). Las situaciones que se cuentan como vividas son reales.
+  - **Su frase de cierre:** «Vos contame el problema. De la solución me encargo yo.» (la eligió el 07/12/2026). Va cuando el pedido es que le escriban; no se repite en videos seguidos. «Yo soy la solución» es la idea de fondo, no un texto para decir en cámara.
+- **Ganar y perder son dos discursos distintos** (Guido: «si yo tengo el mismo discurso para lo que ganan como para lo que pierden […] pierde un poco el sentido»). Ganar muestra lo que se abre: cómo es su día después. Perder muestra el costo de seguir igual: lo que se acumula mientras no cambia nada. Cada video elige uno como eje; si usa los dos, que no digan lo mismo al revés.
+- **Qué gana quien lo contrata:**
+  - **Tiempo**, que se puede contar de dos formas: lo recupera (vuelve a tener la tarde) o le rinde más (hace más en menos tiempo).
+  - **Más clientes:** tiene horas para buscarlos y atenderlos. Guido también piensa ayudar a conseguir clientes potenciales bien calificados con IA, pero **hoy no lo hace** («No es algo que hago hoy»): no se ofrece ni se promete hasta que diga que ya lo hace.
+  - **Vida:** familia, amigos, pareja.
+  - **Tranquilidad:** menos estrés y menos frustración.
+- **Qué pierde quien sigue igual: el costo de oportunidad** (Guido: «el costo de quedarte igual, el costo de que pase otro año»). Los dos primeros son ideas suyas; los demás, propuestas de Claude del 07/12/2026 para desarrollar la idea:
+  - **Otro año igual:** llega diciembre con las mismas horas, los mismos problemas y la misma promesa de «el año que viene me organizo».
+  - **No haberlo intentado:** no es que probó y no le sirvió, es que ni probó. Mientras, otros ya están aprendiendo y cada mes le llevan más ventaja.
+  - **El techo:** su negocio crece hasta donde le dan las horas. Con la agenda llena, tiene que decir que no o atender peor.
+  - **El cliente que se enfría:** el que escribió, esperó la respuesta dos días y arregló con otro.
+  - **Lo que no vuelve:** un cliente se recupera; el acto del hijo o el cumpleaños, no.
+  - **El desgaste:** trabajar cansado, equivocarse más y llegar sin paciencia a su casa.
+  Se cuenta con una situación concreta y reconocible, sin culpar, sin amenazas y sin urgencia inventada. «Otros ya están aprendiendo» nunca termina en «te van a reemplazar».
+- **De qué no habla nunca**, ni para negarlo: que la IA te reemplaza o no te reemplaza, y que la IA te saca lo repetitivo («no es un tema que yo quiero que la gente relacione con que yo hablo de eso»). Tampoco con otras palabras («tu trabajo está a salvo», «que la IA haga lo aburrido»).
+- **Cómo se lleva al guion:** de lo que hace la IA, un paso más, hasta lo que la persona hace con ese tiempo.
+  - No: «La IA no te reemplaza: te saca lo repetitivo». Sí: «El informe sale antes. Y vos llegás a cenar con tu familia».
+  - No: «Te automatizo los informes». Sí: «¿Qué harías con las horas que hoy se te van en informes?».
+  - Ganar: «Esta semana tuviste dos tardes libres. ¿A quién llamás primero?». Perder: «En diciembre dijiste que este año te organizabas. Ya es diciembre otra vez».
+- **Cuándo se usa:** al vender es el centro. Al educar o inspirar, entra si sale natural, muchas veces alcanza con una frase. Al entretener, no se fuerza («no se aplica en todos los videos»). Lo de «De qué no habla nunca» vale en todos.
+- **Variá la imagen y no prometas de más:** no todos los videos terminan en la cena con la familia. Cuántas horas ganó alguien, o cuántos clientes consiguió, se dice solo si pasó de verdad.
+
 ## Su marca
 - **Su robotito, en pixel art** (`styles/kinetic/pixel_robot.py`, versión «16 bits con sombras» que eligió el 2026-11-26): mascota propia, original (no es EVA ni ningún personaje con derechos), de **traje con corbata** (es asesor), con auriculares rojos con micrófono, mechón de pelo oscuro, ojos y cejas de luz amarilla y un propulsor con fueguito abajo (le salen piernitas para correr). Vestuarios: `traje` (el de siempre), `profesor` (birrete y anteojos) y los de fechas, siempre sobre el traje: `navidad` (gorro de Papá Noel y bufanda), `san_valentin` (ojos de corazón y corazoncitos) y `pascuas` (orejas de conejo y huevo). Lo acompaña **en todos sus videos**. En EXEN6302: saluda al presentarse, de profe toca «tu trabajo» con un puntero y cruza corriendo en «más productivo». La versión dibujada anterior se borró el 2026-11-26 (sus disfraces pasaron al pixel art). Los PNG están en `assets/robot/pixel/`.
 - **Su perfil de Instagram real** (`assets/guido/instagram/profile.json` y `profile_photo.png`): «Guido | IA para profesionales», bio de tres renglones con emojis. Lo ve en modo oscuro. Antes de usarlo en un video nuevo, actualizá los números (publicaciones, seguidores, seguidos).
