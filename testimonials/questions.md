@@ -26,7 +26,7 @@ Para pedirle un testimonio a un cliente por videollamada, WhatsApp o escrito (Gu
 10. ¿Cuánto te lleva en total? De ese tiempo, ¿cuánto es revisar?
 11. ¿Qué solés corregir cuando lo revisás?
 12. ¿Qué cambió en la calidad? ¿Me das un ejemplo?
-13. ¿En qué usás el tiempo que ganaste? ¿Pudiste atender a más clientes?
+13. ¿En qué usás el tiempo que ganaste? ¿Pudiste atender a más clientes? ¿Cuántos trabajos de estos (informes, contratos) hacés hoy en el mismo tiempo?
 
 **Cierre**
 
