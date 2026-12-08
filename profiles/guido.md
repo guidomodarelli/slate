@@ -22,10 +22,10 @@
   - Automatización, productividad y usabilidad no se nombran: se muestra lo que la persona logra. Que sea fácil de usar es su forma de trabajar, no lo que vende.
   - **No vende más trabajo: vende más ingresos con las mismas horas** (Guido, 08/12/2026: «quiero que ellos puedan generar más ingresos con su mismo tiempo de trabajo»). Cuando un video habla de atender a más clientes, dice también que es en el mismo tiempo de trabajo. Cuánto más va a ganar no se promete. Vale para quien cobra por cliente o por trabajo; a quien cobra por hora se le habla del tiempo.
   - Cuántos clientes más va a atender no se promete. Se plantea como una cuenta con su condición («Hoy atendés a 4 clientes por mes. Si cada uno te llevara la mitad del tiempo, ¿a cuántos podrías atender?») y la hace quien mira. Hasta el doble; el triple, solo cuando haya un caso real que lo muestre (Guido, 08/12/2026). La cuenta vale si baja todo el tiempo que lleva ese cliente, no una sola tarea.
-- **También vende poder entregar el trabajo tranquilo** (Guido, 08/12/2026: «hacerlo es fácil. Lo difícil es asegurar la calidad»; «vender la calidad tanto […] al hacerlo como al revisarlo»). Hacerlo con IA es fácil; lo difícil es estar seguro de que está bien. Guido cuida las dos partes: cómo se hace y cómo se revisa.
-  - En el video se muestra la duda antes de mandarlo («Hacerlo te llevó diez minutos. ¿Y animarte a mandarlo?»), no cómo se revisa por dentro. Si hace falta, «el que lo escribe no es el mismo que lo revisa».
+- **La calidad no se vende aparte: es lo que hace real el tiempo que se gana** (Guido, 08/12/2026: «hacerlo es fácil. Lo difícil es asegurar la calidad»; y después: «ningún profesional manda un trabajo sin revisarlo él mismo»).
+  - El profesional siempre revisa lo que firma, y ningún video da a entender que no.
+  - El problema que se muestra es que revisar lo que hizo la IA termina siendo hacerlo de nuevo («Para esto, lo hacía yo»). Guido ayuda a que llegue como el cliente lo haría, para que revisar sea solo revisar.
   - No se promete que salga sin errores: el cliente define qué está bien y tiene la última palabra.
-  - Como con el tiempo y los clientes, cada video habla de una sola cosa.
 - **La IA es como el dinero: un medio para un fin, no el fin** (Guido: «Hay mucha gente que usa el dinero como el fin en sí mismo y hay mucha gente que usa la IA como el fin en sí mismo»). Es su comparación para explicar esta idea: nadie quiere billetes, quiere lo que puede hacer con ellos; con la IA pasa igual. Como las otras metáforas suyas, no se repite en videos seguidos.
 - **Es experto en el problema del cliente, no en herramientas** (Guido: «me vuelvo un experto en el problema del cliente y le doy una solución a ese problema […] yo soy la solución a esos problemas»). Primero entiende qué le pasa, dónde se le va el tiempo y cuánto le cuesta; después le da la solución.
   - **En el video se nota, no se dice:** el problema se cuenta tan bien que quien mira piensa «me está hablando a mí». Mejor todavía si muestra la causa que la persona no había visto (el informe no lleva tres horas: lleva tres horas juntar los datos). Las situaciones que se cuentan como vividas son reales; las actuadas pueden ser inventadas (ver «Videos actuados»).
@@ -54,7 +54,7 @@
   - **Tiempo**, que se puede contar de dos formas: lo recupera (vuelve a tener la tarde) o le rinde más (hace más en menos tiempo).
   - **Atender a más clientes:** tiene lugar para decirles que sí a los que hoy rechaza o hace esperar, y gana más con las mismas horas. Guido también piensa ayudar a conseguir clientes potenciales bien calificados con IA, pero **hoy no lo hace** («No es algo que hago hoy»): no se ofrece ni se promete hasta que diga que ya lo hace.
   - **Vida:** familia, amigos, pareja.
-  - **Tranquilidad:** menos estrés y menos frustración, y poder mandar el trabajo sin la duda de si está bien.
+  - **Tranquilidad:** menos estrés y menos frustración.
 - **Qué pierde quien sigue igual: el costo de oportunidad** (Guido: «el costo de quedarte igual, el costo de que pase otro año»). Los dos primeros son ideas suyas; los demás, propuestas de Claude del 07/12/2026 para desarrollar la idea:
   - **Otro año igual:** llega diciembre con las mismas horas, los mismos problemas y la misma promesa de «el año que viene me organizo».
   - **No haberlo intentado:** no es que probó y no le sirvió, es que ni probó. Mientras, otros ya están aprendiendo y cada mes le llevan más ventaja.
