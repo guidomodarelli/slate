@@ -25,7 +25,8 @@ from layout_checks import check_layout, load_layout  # noqa: E402
 from instagram_zones import (BOTTOM_CAPTION_TOP_PX, CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX,  # noqa: E402
                              EDGE_ZONE_NAME, FRAME_SIZE, RIGHT_BUTTONS_LEFT_PX, RIGHT_BUTTONS_TOP_PX, SIDE_MARGIN_PX,
                              TOP_BAR_HEIGHT_PX, TOP_CAUTION_BOTTOM_PX, ZONES, cautions, intrusions, safe_area)
-from closing_question import check_closing_question, closing_of_script, review_closing, spoken_ending  # noqa: E402
+from closing_question import (FORMATS, INTENTIONS, REQUEST_TYPES, check_closing_question, closing_of_script,
+                              review_closing, spoken_ending)  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from script_hook import find_saves  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: E402
@@ -1300,11 +1301,19 @@ def test_plain_report_has_no_color_codes():
     assert "\033[" not in output and "palabra cortada" in output and "[1/5]" in output
 
 
-def _script(closing=None):
+OMIT = object()
+
+
+def _script(closing=None, pedido={"tipo": "pregunta"}, intencion="educar", forma="lista"):
+    """Un guion de prueba. pedido, intencion y forma vienen válidos (pedido: una pregunta); OMIT los saca del JSON."""
     script = {"titulo": "Prueba", "segundos": 30, "gancho": "Durante un tiempo cometí un error con la IA.",
               "lineas": ["Yo antes pensaba que era mala.", "Hasta que entendí cómo prepararla."]}
     if closing is not None:
         script["cierre"] = closing
+    for key, value in (("intencion", intencion), ("forma", forma),
+                       ("pedido", pedido)):
+        if value is not OMIT:
+            script[key] = value
     return script
 
 
@@ -1380,7 +1389,7 @@ def test_the_verifier_warns_when_a_reel_does_not_end_with_a_question():
     assert spoken_ending(asking) == "No cambié de IA. ¿Qué te pasó a vos?"
     statement = [Word("Te", 0.0, 0.2), Word("enseño", 0.2, 0.5), Word("cómo.", 0.5, 0.8)]
     result = check_closing_question(statement)
-    assert result.status == WARNING and "no cierra con una pregunta" in result.detail and "cómo." in result.detail
+    assert result.status == WARNING and "no termina en una pregunta" in result.detail and "cómo." in result.detail
     closed = [Word("¿Te", 0.0, 0.2), Word("pasó", 0.2, 0.5), Word("alguna", 0.5, 0.7), Word("vez?", 0.7, 0.9)]
     assert check_closing_question(closed).status == WARNING
     assert check_closing_question(None).status == WARNING
@@ -1567,6 +1576,107 @@ def test_the_script_hook_fails_closed_when_it_cannot_read_the_script():
             broken.write("{ esto no es JSON")
         code, message = _run_script_hook(folder, f'{KIT_PYTHON} {KIT_TOOLS}/preproduction.py save roto.json')
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "No pude leer el guion" in message, message
+
+
+SAVE_COMMAND = f'{KIT_PYTHON} {KIT_TOOLS}/preproduction.py save ".kit/guion.json"'
+ORDER_TYPES = ("pregunta", "guardar", "compartir", "comenta", "mensaje", "seguime", "enlace", "ninguno")
+
+
+def test_the_script_hook_needs_the_intention_the_format_and_the_request_type():
+    with tempfile.TemporaryDirectory() as folder:
+        question = "¿Qué te pasó a vos? Contame."
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question))
+        assert code == 0 and message == "", message
+        for field, script in (("intencion", _script(question, intencion=OMIT)), ("forma", _script(question, forma=OMIT)),
+                              ("pedido", _script(question, pedido=OMIT))):
+            code, message = _run_script_hook(folder, SAVE_COMMAND, script)
+            assert code == CLAUDE_CODE_BLOCKING_EXIT and f"falta «{field}»" in message, message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, pedido={"palabra": "PRECIO"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "falta «pedido.tipo»" in message, message
+        # un valor fuera de la lista: el mensaje dice cuáles van
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, intencion="alcance"))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "«alcance»" in message and "educar" in message and "vender" in message, message
+        for added in ("diario", "error_propio", "tip", "que_hago"):
+            code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, forma=added))
+            assert code == 0 and message == "", f"{added}: {message}"
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, forma="storytelling"))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "«storytelling»" in message and "antes_despues" in message, message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, pedido={"tipo": "suscribite"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "«suscribite»" in message and "comenta" in message, message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, pedido="pregunta"))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "pedido" in message and "objeto" in message, message
+
+
+def test_a_sales_script_can_close_with_a_direct_request_instead_of_a_question():
+    # el caso que motivó el cambio: un guion de venta que cierra con «Escribime PRECIO» no es una pregunta
+    closing = "Escribime PRECIO y te paso la comparación."
+    with tempfile.TemporaryDirectory() as folder:
+        sale = {"tipo": "comenta", "palabra": "PRECIO", "que": "la comparación de precios"}
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, pedido=sale, intencion="vender"))
+        assert code == 0 and message == "", message
+        # el mismo cierre con pedido «pregunta» sigue frenando: no es una pregunta
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, intencion="vender"))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "no es una pregunta" in message, message
+
+
+def test_the_closing_depends_on_the_request_type():
+    spoken = {"guardar": "Guardalo para tenerlo a mano cuando armes tu primer prompt.",
+              "compartir": "Mandáselo a quien siga pegándole a la IA sin prepararla.",
+              "seguime": "Seguime y mañana te muestro la parte dos.",
+              "enlace": "Entrá al link de la bio y bajate la plantilla."}
+    with tempfile.TemporaryDirectory() as folder:
+        for kind, closing in spoken.items():
+            code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, pedido={"tipo": kind}))
+            assert code == 0 and message == "", f"{kind}: {message}"
+            code, message = _run_script_hook(folder, SAVE_COMMAND, _script(pedido={"tipo": kind}))
+            assert code == CLAUDE_CODE_BLOCKING_EXIT and "falta el cierre" in message and kind in message, f"{kind}: {message}"
+        # sin pedido el cierre es opcional y nunca se exige pregunta
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(pedido={"tipo": "ninguno"}))
+        assert code == 0 and message == "", message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Y así se cocina un huevo.", pedido={"tipo": "ninguno"}))
+        assert code == 0 and message == "", message
+        # un cierre que no es texto sigue siendo un error, con o sin pedido
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(42, pedido={"tipo": "ninguno"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "cierre" in message, message
+
+
+def test_a_keyword_request_needs_its_word_and_what_it_gives():
+    sale = {"tipo": "comenta", "palabra": "PRECIO", "que": "la comparación de precios"}
+    closing = "Comentá PRECIO y te paso la comparación."
+    with tempfile.TemporaryDirectory() as folder:
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, pedido=sale))
+        assert code == 0 and message == "", message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script("comentá precio y te paso la comparación.", pedido=sale))
+        assert code == 0 and message == "", message    # la palabra se compara sin mayúsculas
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, pedido={"tipo": "comenta", "que": "x"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "pedido.palabra" in message, message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, pedido={"tipo": "comenta", "palabra": "PRECIO"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "pedido.que" in message, message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Comentá y te paso algo.", pedido=sale))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "«PRECIO»" in message and "cierre" in message, message
+        # mensaje: la palabra es opcional, pero si va se dice en el cierre
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Escribime por privado y lo vemos.", pedido={"tipo": "mensaje"}))
+        assert code == 0 and message == "", message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Escribime por privado.", pedido={"tipo": "mensaje", "palabra": "AUDITORIA"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "«AUDITORIA»" in message, message
+
+
+def test_the_request_types_are_the_ones_of_the_contract():
+    assert tuple(REQUEST_TYPES) == ORDER_TYPES
+    assert tuple(INTENTIONS) == ("educar", "inspirar", "entretener", "vender")
+    assert len(FORMATS) == 22 and "storytelling" not in FORMATS
+    for added in ("diario", "error_propio", "dia_en_mi_vida", "aprendizajes", "expectativa_realidad", "haria_diferente",
+                  "tip", "que_hago"):
+        assert added in FORMATS, added
+
+
+def test_the_reel_check_does_not_blame_a_direct_request_closing():
+    direct = [Word("Escribime", 0.0, 0.4), Word("PRECIO", 0.4, 0.8), Word("y", 0.8, 0.9), Word("te", 0.9, 1.0),
+              Word("paso", 1.0, 1.2), Word("la", 1.2, 1.3), Word("comparación.", 1.3, 1.9)]
+    result = check_closing_question(direct)
+    assert result.status == WARNING and "pedido" in result.detail and "guion" in result.detail, result.detail
+    assert "no cierra con una pregunta" not in result.detail
+
 
 
 def run_all():

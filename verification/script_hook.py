@@ -1,9 +1,10 @@
 """Hook de Claude Code (PreToolUse): antes de que «preproduction.py save <guion.json>» mande un guion a Reloop,
-revisa que cierre con la pregunta final (closing_question.py).
+revisa que traiga su intención, su forma y su pedido (de la lista) y que el cierre cumpla el pedido
+(closing_question.review_script): con «pregunta» una pregunta, con «comenta» la palabra clave, con «ninguno» nada.
 
 Encuentra el guardado en el comando que Claude va a correr con Bash o PowerShell, siguiendo la carpeta y las
 variables con el mismo lector de comandos que el hook de subidas (pre_upload_hook.scan_commands). Bloquea con el
-código 2 si falta la pregunta final o no es una pregunta, y también si no encuentra o no puede leer el JSON (falla
+código 2 si falta la intención, la forma o el pedido, si el cierre no cumple el pedido, y también si no encuentra o no puede leer el JSON (falla
 cerrado). Los avisos (largo, pregunta de sí o no) no frenan: los dice preproduction.py al guardar. Los comandos que no
 guardan un guion pasan enseguida.
 """
@@ -15,9 +16,8 @@ from dataclasses import dataclass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from closing_question import closing_of_script, review_closing  # noqa: E402
+from closing_question import review_script  # noqa: E402
 from pre_upload_hook import basename_of, expand_variables, scan_commands, to_native_path  # noqa: E402
-from results import ERROR  # noqa: E402
 
 SCRIPT_TOOL = "preproduction.py"
 SCRIPT_MODULE = "preproduction"
@@ -26,9 +26,9 @@ SAVE_OPTIONS = ("--id",)
 SAVE_FLAGS = ("--open",)
 EXIT_ALLOW = 0
 EXIT_BLOCK = 2
-BLOCK_HEADER = "Guion sin guardar: lo frenó la revisión de la pregunta final (verification/script_hook.py)."
-FIX_ADVICE = ("Sumale al JSON del guion el campo «cierre» con la pregunta final (skill-rules/preproduccion.md) y volvé a "
-              "guardarlo.")
+BLOCK_HEADER = "Guion sin guardar: lo frenó la revisión de su intención, su forma, su pedido y su cierre (verification/script_hook.py)."
+FIX_ADVICE = ("Corregí el JSON del guion (campos «intencion», «forma» y «pedido», y un «cierre» que cumpla el pedido: "
+              "skill-rules/preproduccion.md) y volvé a guardarlo.")
 PATH_ADVICE = "Escribí la ruta del guion entera o relativa a la carpeta del comando (por ejemplo \".kit/guion.json\")."
 
 
@@ -107,15 +107,14 @@ def mentions_save(text):
 
 
 def _report(save):
-    """El motivo para frenar este guardado, o None si el guion cierra con su pregunta final."""
+    """El motivo para frenar este guardado, o None si el guion trae su intención, su forma y su pedido y cierra como lo pide."""
     if save.problem:
         return f"«{save.origin}»: {save.problem}"
     try:
         with open(save.path, encoding="utf-8") as script_file:
-            closing = closing_of_script(json.load(script_file))
+            errors = review_script(json.load(script_file))
     except (OSError, ValueError) as error:   # json.JSONDecodeError es un ValueError
         return f"No pude leer el guion «{save.path}»: {type(error).__name__}: {error}"
-    errors = [reason for status, reason in review_closing(closing) if status == ERROR]
     if not errors:
         return None
     return f"«{save.path}»: " + "; ".join(errors)
