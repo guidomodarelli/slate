@@ -20,7 +20,17 @@
 - **Es experto en el problema del cliente, no en herramientas** (Guido: «me vuelvo un experto en el problema del cliente y le doy una solución a ese problema […] yo soy la solución a esos problemas»). Primero entiende qué le pasa, dónde se le va el tiempo y cuánto le cuesta; después le da la solución.
   - **En el video se nota, no se dice:** el problema se cuenta tan bien que quien mira piensa «me está hablando a mí». Mejor todavía si muestra la causa que la persona no había visto (el informe no lleva tres horas: lleva tres horas juntar los datos). Las situaciones que se cuentan como vividas son reales.
   - **Su frase de cierre:** «Vos contame el problema. De la solución me encargo yo.» (la eligió el 07/12/2026). Va cuando el pedido es que le escriban; no se repite en videos seguidos. «Yo soy la solución» es la idea de fondo, no un texto para decir en cámara.
-- **Ganar y perder son dos discursos distintos** (Guido: «si yo tengo el mismo discurso para lo que ganan como para lo que pierden […] pierde un poco el sentido»). Ganar muestra lo que se abre: cómo es su día después. Perder muestra el costo de seguir igual: lo que se acumula mientras no cambia nada. Cada video elige uno como eje; si usa los dos, que no digan lo mismo al revés.
+- **Se muestra experto por las preguntas que hace** (Guido, 08/12/2026: «uno se da cuenta que la otra persona es buena o es un experto por el tipo de preguntas que hace»). El cliente llega pidiendo una solución; Guido pregunta hasta encontrar la raíz. El momento fuerte del video es **la pregunta que cambia el problema**, no la herramienta que lo resuelve.
+  - **Estructura que sale de ahí:** lo que pide el cliente → la pregunta de Guido → lo que aparece → la raíz → el cierre. Es una opción más, no va en todos los videos.
+  - **Sin corregir a quien mira:** que el cliente «cree saber cuál es la solución» es criterio de Guido, no algo para decir en cámara. Quien mira es ese cliente: no estaba equivocado, estaba mirando el síntoma.
+  - **Sus preguntas reales:** sin dato. Cuando cuente cuáles hace siempre, van acá. Hasta entonces, las que se escriban son propuestas, y una charla con un cliente no se cuenta como vivida si no pasó.
+- **Ganar y perder son dos discursos distintos** (Guido: «si yo tengo el mismo discurso para lo que ganan como para lo que pierden […] pierde un poco el sentido»). Ganar muestra lo que se abre: cómo es su día después. Perder muestra el costo de seguir igual: lo que se acumula mientras no cambia nada. Si un video usa los dos, que no digan lo mismo al revés.
+- **Cómo se reparten** (recomendación de Claude que Guido aceptó el 08/12/2026). Se mezclan; la cuenta no se centra en perder, para que no lo asocien con la angustia:
+  - **Vender:** abre con lo que pierde y cierra con lo que gana. Lo último que se lleva es la salida.
+  - **Educar:** ganar, a veces con un costo en el gancho.
+  - **Inspirar:** ganar.
+  - **Entretener:** ninguno.
+  - Para saber qué le funciona a su público, se prueba el mismo video con un gancho de cada uno en Trial Reels. Los estudios generales casi no encuentran diferencia entre los dos enfoques (https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3397368/) y son de salud, no de reels.
 - **Qué gana quien lo contrata:**
   - **Tiempo**, que se puede contar de dos formas: lo recupera (vuelve a tener la tarde) o le rinde más (hace más en menos tiempo).
   - **Más clientes:** tiene horas para buscarlos y atenderlos. Guido también piensa ayudar a conseguir clientes potenciales bien calificados con IA, pero **hoy no lo hace** («No es algo que hago hoy»): no se ofrece ni se promete hasta que diga que ya lo hace.

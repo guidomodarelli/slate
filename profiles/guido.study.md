@@ -102,6 +102,7 @@ Están en `profiles/guido.md` (ficha) y en las reglas de su estilo (`styles/kine
 3. ¿Cuáles son los 3 a 5 rubros prioritarios, y conoce a alguien real de cada uno para sacar ejemplos verdaderos?
 4. ¿Qué IA usa su público (ChatGPT gratis o pago, Gemini, Copilot) y cuál usa él?
 5. ¿Le habla solo a Argentina (ARCA, monotributo) o también al resto de Latinoamérica y a España?
+6. ¿Qué preguntas hace siempre cuando un cliente le cuenta un problema? Con tres o cuatro reales, sus guiones de preguntas suenan a él (`profiles/guido.md`, «Su idea central»).
 
 ## Lo que hoy no cierra con este perfil (30/11/2026)
 - **Abogados de más:** 7 de sus 9 guiones (los «por grabar») y 3 de sus videos (#3, #4 y La cocina) son de abogados, muchos con «Si sos abogado…». De contadores hay uno; de productores de seguros, ninguno.
