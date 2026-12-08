@@ -8,6 +8,7 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
 - **Su cuenta:** @guidoasesor.ia, «Guido | IA para profesionales» (Instagram y TikTok). La bio: «Potenciá tu trabajo con inteligencia artificial / Sé más productivo y mejorá tus resultados / Escribime y trabajemos juntos». Es una cuenta chica: el 30/11 tenía 6 publicaciones, 34 seguidores y 6 seguidos (`assets/guido/instagram/profile.json`). **Los números cambian: antes de decir cuántos seguidores o publicaciones tiene, mirá su perfil en Instagram** (el 30/11 se dijo «7 seguidores» leyendo el archivo viejo del 26/11 y tenía más de 30).
 - **Qué promete:** usar la IA para hacer más en menos tiempo, «no importa a qué te dediques ni si tenés conocimientos técnicos» (#1).
 - **Qué vende:** más tiempo de calidad, para conseguir clientes y para su vida, con menos estrés (Guido, 07/12/2026). Lo consigue volviéndose experto en el problema del cliente y dándole la solución; la IA es solo el medio. No se presenta como quien vende agentes, software ni automatizaciones. El detalle está en `profiles/guido.md`, «Su idea central». Conseguirle clientes potenciales con IA es algo que piensa investigar, no algo que haga hoy. Cómo es el servicio por dentro (asesorías, armarle el sistema a cada uno, un curso) no lo dijo (a confirmar).
+- **Todavía no tuvo clientes** (Guido, 08/12/2026). No se dice ni se da a entender que los tuvo: ni cantidades, ni resultados, ni «un cliente mío». Para mostrar cómo trabaja están las escenas actuadas, su propia experiencia y el caso del amigo, contado como amigo.
 - **A qué se dedica:** no lo dijo en ningún lado (a confirmar). No se nombra en los guiones hasta que lo diga.
 - **Su experiencia real con IA** (lo único que se cuenta como propio; nunca se inventa otra):
   - Antes creía que, si la IA fallaba, era porque era mala. Se pasaba a una mejor, mejoraba un poco y se quedaba ahí: «cada una tenía su techo». Al principio no verificaba nada (guion «Antes de cambiar de IA: mi historia», 28/11).
@@ -102,7 +103,7 @@ Están en `profiles/guido.md` (ficha) y en las reglas de su estilo (`styles/kine
 3. ¿Cuáles son los 3 a 5 rubros prioritarios, y conoce a alguien real de cada uno para sacar ejemplos verdaderos?
 4. ¿Qué IA usa su público (ChatGPT gratis o pago, Gemini, Copilot) y cuál usa él?
 5. ¿Le habla solo a Argentina (ARCA, monotributo) o también al resto de Latinoamérica y a España?
-6. ¿Qué preguntas hace siempre cuando un cliente le cuenta un problema? Con tres o cuatro reales, sus guiones de preguntas suenan a él (`profiles/guido.md`, «Su idea central»).
+6. Cuando tenga sus primeros clientes: ¿qué preguntas les hizo, qué le pidieron y cuál era el problema de verdad? Con eso se reemplazan las preguntas propuestas de `profiles/guido.md`.
 
 ## Lo que hoy no cierra con este perfil (30/11/2026)
 - **Abogados de más:** 7 de sus 9 guiones (los «por grabar») y 3 de sus videos (#3, #4 y La cocina) son de abogados, muchos con «Si sos abogado…». De contadores hay uno; de productores de seguros, ninguno.

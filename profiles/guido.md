@@ -23,14 +23,19 @@
 - **Se muestra experto por las preguntas que hace** (Guido, 08/12/2026: «uno se da cuenta que la otra persona es buena o es un experto por el tipo de preguntas que hace»). El cliente llega pidiendo una solución; Guido pregunta hasta encontrar la raíz. El momento fuerte del video es **la pregunta que cambia el problema**, no la herramienta que lo resuelve.
   - **Estructura que sale de ahí:** lo que pide el cliente → la pregunta de Guido → lo que aparece → la raíz → el cierre. Es una opción más, no va en todos los videos.
   - **Sin corregir a quien mira:** que el cliente «cree saber cuál es la solución» es criterio de Guido, no algo para decir en cámara. Quien mira es ese cliente: no estaba equivocado, estaba mirando el síntoma.
-  - **Sus preguntas reales:** sin dato. Cuando cuente cuáles hace siempre, van acá. Hasta entonces, las que se escriban son propuestas. La charla con el cliente puede ser una escena actuada (ver «Videos actuados»); como vivida, solo si pasó.
+  - **Preguntas para usar** (las propuso Claude el 08/12/2026 a pedido de Guido: «inventá preguntas vos»; todavía no tuvo clientes). Cuando haga las suyas con clientes reales, reemplazan a estas:
+    - Para llegar a la raíz: «¿Qué pasa antes de eso?», «¿De dónde sacás esa información?», «¿En qué momento se traba?».
+    - Para ver cuánto cuesta: «¿Cuántas veces por semana te pasa?», «¿Qué dejás de hacer mientras tanto?».
+    - Para entender qué falló: «¿Qué probaste hasta ahora y por qué lo dejaste?».
+    - Para llegar al fin, no al medio: «Si mañana esto estuviera resuelto, ¿qué harías con ese tiempo?».
+    En cada video, una es la que da vuelta el problema; las demás, si hacen falta, la preparan. La charla puede ser una escena actuada (ver «Videos actuados»); como vivida, solo si pasó.
 - **Ganar y perder son dos discursos distintos** (Guido: «si yo tengo el mismo discurso para lo que ganan como para lo que pierden […] pierde un poco el sentido»). Ganar muestra lo que se abre: cómo es su día después. Perder muestra el costo de seguir igual: lo que se acumula mientras no cambia nada. Si un video usa los dos, que no digan lo mismo al revés.
 - **Cómo se reparten** (recomendación de Claude que Guido aceptó el 08/12/2026). Se mezclan; la cuenta no se centra en perder, para que no lo asocien con la angustia:
   - **Vender:** abre con lo que pierde y cierra con lo que gana. Lo último que se lleva es la salida.
   - **Educar:** ganar, a veces con un costo en el gancho.
   - **Inspirar:** ganar.
   - **Entretener:** ninguno.
-  - Para saber qué le funciona a su público, se prueba el mismo video con un gancho de cada uno en Trial Reels. Los estudios generales casi no encuentran diferencia entre los dos enfoques (https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3397368/) y son de salud, no de reels.
+  - Para saber qué le funciona a su público, se prueba el mismo video con un gancho de cada uno en Trial Reels, cuando los tenga (ver «Trial Reels: todavía no»). Mientras tanto, se alternan entre videos y se mira cuál retiene más, sabiendo que también cambia el tema. Los estudios generales casi no encuentran diferencia entre los dos enfoques (https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3397368/) y son de salud, no de reels.
 - **Qué gana quien lo contrata:**
   - **Tiempo**, que se puede contar de dos formas: lo recupera (vuelve a tener la tarde) o le rinde más (hace más en menos tiempo).
   - **Más clientes:** tiene horas para buscarlos y atenderlos. Guido también piensa ayudar a conseguir clientes potenciales bien calificados con IA, pero **hoy no lo hace** («No es algo que hago hoy»): no se ofrece ni se promete hasta que diga que ya lo hace.
@@ -59,6 +64,11 @@
 - **Van solo si pasaron:** lo que cuenta como propio («A mí me pasó que…») y el resultado de un cliente («Un cliente mío pasó de tres horas a veinte minutos»). Quien mira toma eso como prueba y puede contratarlo por eso.
 - **Que se entienda como escena:** diálogo, personajes y cámara de actuación, sin presentarla como una charla real ni como un testimonio.
 - **Mejor mostrar que contar:** el cliente se da cuenta solo, con las preguntas, y Guido dice la raíz a cámara. «Necesito una IA que me haga los informes». «¿Qué pasa antes del informe?». «Nada… junto los datos». «¿De dónde?». «De unos mails. Y de WhatsApp. Y de un papel que tengo por ahí…». A cámara: «No le lleva tres horas hacer el informe. Le lleva tres horas juntar todo».
+
+## Trial Reels: todavía no
+(Guido, 08/12/2026: está por debajo de los 200 seguidores y Trial Reels se activa recién a los 200. Varias guías de 2026 dicen lo mismo para cuentas profesionales, y 1.000 para las personales; no se confirmó en la ayuda de Instagram ni qué tipo de cuenta es la suya.)
+- **Hasta que los tenga, no le propongas publicar con Trial Reels.** Los 3 ganchos del guion se siguen escribiendo para que elija: se publica uno, el recomendado o el que él prefiera, y los otros quedan guardados.
+- Cuando diga que pasó los 200 y le aparece la opción, se cambia acá.
 
 ## Su marca
 - **Su robotito, en pixel art** (`styles/kinetic/pixel_robot.py`, versión «16 bits con sombras» que eligió el 2026-11-26): mascota propia, original (no es EVA ni ningún personaje con derechos), de **traje con corbata** (es asesor), con auriculares rojos con micrófono, mechón de pelo oscuro, ojos y cejas de luz amarilla y un propulsor con fueguito abajo (le salen piernitas para correr). Vestuarios: `traje` (el de siempre), `profesor` (birrete y anteojos) y los de fechas, siempre sobre el traje: `navidad` (gorro de Papá Noel y bufanda), `san_valentin` (ojos de corazón y corazoncitos) y `pascuas` (orejas de conejo y huevo). Lo acompaña **en todos sus videos**. En EXEN6302: saluda al presentarse, de profe toca «tu trabajo» con un puntero y cruza corriendo en «más productivo». La versión dibujada anterior se borró el 2026-11-26 (sus disfraces pasaron al pixel art). Los PNG están en `assets/robot/pixel/`.
