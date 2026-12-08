@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>¿Cuántas horas al año te lleva esa tarea?</title>
+<style>
+:root{--ink:#14151d;--line:#3a3d4d;--text:#fafafc;--soft:#c3c7d6;--yellow:#ffd000}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1350px;background:var(--ink);color:var(--text);font-family:"Liberation Sans",Arial,sans-serif;padding:60px 64px 56px;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}
+h1{font-size:74px;line-height:1.02;letter-spacing:-2px}
+h1 b{color:var(--yellow)}
+.watch,.robot{image-rendering:pixelated;filter:drop-shadow(4px 0 var(--text)) drop-shadow(-4px 0 var(--text)) drop-shadow(0 4px var(--text)) drop-shadow(0 -4px var(--text))}
+.watch{height:168px}
+.how{font-size:33px;line-height:1.35;color:var(--soft);margin-top:24px}
+.how b{color:var(--text)}
+table{width:100%;border-collapse:collapse;margin-top:30px;font-variant-numeric:tabular-nums}
+thead th{font-size:30px;color:var(--soft);font-weight:400;padding:6px 0 12px}
+thead tr:last-child th{color:var(--text);font-weight:700;font-size:36px;border-bottom:4px solid var(--text)}
+th:first-child{text-align:left;width:250px}
+tbody th{font-size:36px}
+tbody th,td{padding:15px 0;border-bottom:2px solid var(--line)}
+td{text-align:center;font-size:40px;color:var(--soft)}
+td.week{color:var(--yellow);font-weight:700}
+.key{font-size:29px;color:var(--soft);margin-top:20px;line-height:1.35}
+.key b{color:var(--yellow)}
+footer{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:30px}
+footer p{font-size:46px;font-weight:700;line-height:1.14;letter-spacing:-.5px}
+footer small{display:block;font-size:29px;font-weight:400;color:var(--soft);margin-top:16px;letter-spacing:0}
+.robot{height:220px}
+header,footer,table,p{flex-shrink:0}
+</style></head><body>
+<header><h1>¿Cuántas horas al año<br>te lleva <b>esa tarea?</b></h1><img class="watch" src="../assets/game/stopwatch_pixel.png" alt=""></header>
+<p class="how">Pensá en algo que hacés igual <b>todas las semanas</b>. Buscá cuánto tardás y cuántas veces lo hacés.</p>
+<table><thead><tr><th></th><th colspan="4">Veces por semana</th></tr>
+<tr><th scope="col">Tardás</th><th scope="col">1</th><th scope="col">3</th><th scope="col">5</th><th scope="col">10</th></tr></thead>
+<tbody>
+<tr><th scope="row">10 min</th><td>8 h</td><td>23 h</td><td>38 h</td><td class=week>77 h</td></tr>
+<tr><th scope="row">15 min</th><td>12 h</td><td>35 h</td><td class=week>58 h</td><td class=week>115 h</td></tr>
+<tr><th scope="row">30 min</th><td>23 h</td><td class=week>69 h</td><td class=week>115 h</td><td class=week>230 h</td></tr>
+<tr><th scope="row">45 min</th><td>35 h</td><td class=week>104 h</td><td class=week>173 h</td><td class=week>345 h</td></tr>
+<tr><th scope="row">1 hora</th><td class=week>46 h</td><td class=week>138 h</td><td class=week>230 h</td><td class=week>460 h</td></tr>
+<tr><th scope="row">2 horas</th><td class=week>92 h</td><td class=week>276 h</td><td class=week>460 h</td><td class=week>920 h</td></tr>
+</tbody></table>
+<p class="key"><b>En amarillo:</b> más de una semana entera de trabajo (40 h).<br>Cuenta hecha con 46 semanas de trabajo al año.</p>
+<footer><p>¿Qué harías con esas horas?<small>@guidoasesor.ia</small></p><img class="robot" src="../assets/robot/pixel/robot_suit_wave.png" alt=""></footer>
+</body></html>
