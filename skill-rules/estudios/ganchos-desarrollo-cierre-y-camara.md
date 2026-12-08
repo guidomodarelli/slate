@@ -113,12 +113,12 @@ Lo medido en este estudio sale de videos que enseñan, que cuentan casos y que v
 | `oferta` | qué se ofrece, a quién y qué pasa después | sin prometer lo que no se ofreció |
 | `caso` (caso real) | un resultado real con su prueba (el documento, el chat, el antes y el después) | número y tiempo; nunca inventado |
 | `antes_despues` | dos estados en el mismo encuadre | el cambio se ve |
-| `historia` | un relato con conflicto y giro: «pero / por eso», entrar por el problema, una frase de diálogo | las reglas de storytelling valen solo acá y en un `caso` contado como relato |
+| `historia` | un relato con conflicto y giro: «pero / por eso», entrar por el problema, una frase de diálogo | las reglas de storytelling valen solo acá y en un `caso` o un `error_propio` contados como relato |
 | `comentario` (respondo un comentario) | la pregunta real de alguien, a la vista | citar solo lo que la persona puede mostrar |
 | `sketch` | una escena con remate | propuesta a probar |
 | `reto` | una condición clara y su resultado | propuesta a probar |
 | `diario` (Día X de…) | el avance de hoy dentro de un proceso que sigue; se entiende solo aunque sea parte de una serie | necesita hechos reales; nunca inventar el número de día; propuesta a probar |
-| `error_propio` (Mi error más grande) | el error de la persona, qué le costó y qué cambió; si se cuenta como relato, valen las reglas de `historia` | necesita hechos reales; el error comete mucha gente es `error`; propuesta a probar |
+| `error_propio` (Mi error más grande) | el error de la persona, qué le costó y qué cambió; si se cuenta como relato, valen las reglas de `historia` | necesita hechos reales; el que comete mucha gente es `error`; propuesta a probar |
 | `dia_en_mi_vida` | momentos reales de una jornada, en orden | necesita hechos reales; propuesta a probar |
 | `aprendizajes` (Lo que aprendí) | lecciones propias, cada una con de dónde salió | necesita hechos reales; si no depende de su experiencia es `lista`; propuesta a probar |
 | `expectativa_realidad` | lo que se cree contra lo que pasa, a la vista | `comparacion` compara dos opciones y `antes_despues` dos momentos; propuesta a probar |
