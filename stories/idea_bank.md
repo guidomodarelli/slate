@@ -16,9 +16,14 @@ Son moldes: se completan con algo real de Guido o con una situación típica de 
 | **Tengo que ser honesto** | «Tengo que ser honesto: yo también digo "es un ratito"» |
 | **Nadie me dijo que…** | «Nadie me dijo que actuar de dos personas cansa el doble» |
 | **¿Qué pasa si te digo que…?** | «¿Qué pasa si te digo que media hora por día son casi tres semanas al año?» |
+| **¿A quién más le pasa…?:** algo que muchos ya probaron y no les resolvió | «¿Quién más probó la IA y terminó haciendo todo de nuevo?» |
+| **Es como cuando…:** el problema con una comparación de todos los días | «Decir "este mes no llego" es como cerrar el local con gente en la puerta» |
 | **En 3 historias** | «En 3 historias: por qué ese trabajo te lleva toda la mañana» |
 
 Los ejemplos que cuentan algo suyo van solo si le pasó ese día.
+
+## Cierre que invita a escribir
+«Voy a [lo que va a hacer de verdad]. Dejame tu pregunta sobre [tema] y te respondo cuando termine.» Suena a charla y no a estar esperando mensajes.
 
 ## Ideas de marca
 **Detrás de escena**
@@ -59,9 +64,11 @@ Los ejemplos que cuentan algo suyo van solo si le pasó ese día.
 
 **Recurso gratis**
 - El problema, qué te deja ver el recurso, y «respondé PALABRA y te lo mando». La palabra y el recurso tienen que existir (`giveaways/`).
+- El mismo recurso, desde otro lado. La tabla HORAS sirve para «es media hora, no es nada», para el cliente al que le dijo que no y para el que se queda después de hora.
 - Estoy armando esto, ¿te serviría? (solo si lo está armando)
 
-**Preguntas y respuestas**
+**Preguntas y respuestas** (hasta 7 pantallas en total, en este orden: qué hace, cómo es, qué pasa después de escribirle y el pedido)
+- «¿Qué pasa si te escribo?»: los pasos, en fácil. Saca el miedo a que le vendan algo de entrada.
 - «¿Es para mí si…?», «¿Tengo que saber de IA?», «¿Y si no confío en lo que hace?».
 - Si nadie deja preguntas, responde una duda presentada como suya («Una duda que yo tendría»).
 

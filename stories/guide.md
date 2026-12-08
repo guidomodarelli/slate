@@ -24,6 +24,8 @@ Lunes, de venta. Martes, vender sin vender. Miércoles, de marca. Jueves, de ven
 
 Es una guía. Si no pasó nada para mostrar, va una de marca: nunca se inventa para llenar el día. No van dos días seguidos de venta, salvo en el desafío.
 
+**Repetir vale:** una secuencia que anduvo se puede volver a publicar a los dos meses, más o menos: las historias duran 24 horas y la mayoría no la vio. Si un día no tiene ganas de armar una nueva, proponé una de esas antes que una floja.
+
 ## La revisión
 - [ ] De 3 a 5 pantallas, 7 como máximo. Una sola también vale si la idea entra.
 - [ ] Una idea por secuencia y poco texto por pantalla: se lee en lo que dura.
@@ -32,6 +34,8 @@ Es una guía. Si no pasó nada para mostrar, va una de marca: nunca se inventa p
 - [ ] Muestra en vez de decir: una foto, una captura, un objeto. Si hay una captura, la frase importante va destacada.
 - [ ] Cambia el formato entre pantallas (foto, video corto con subtítulos, foto oscurecida).
 - [ ] Se lee bien: una o dos tipografías, un color para destacar, contraste.
+- [ ] Si habla a cámara, es corto y lleva escrito el resumen de lo que dice.
+- [ ] La palabra que tienen que responder (HORAS) va en otro color.
 - [ ] Una o dos encuestas o preguntas fáciles de responder.
 - [ ] De venta: el dolor es no poder atender a más clientes y ganar más con las mismas horas. De marca: el tiempo de calidad (`profiles/guido.md`, «Su idea central»).
 - [ ] De venta: un solo pedido, al final. De marca o vender sin vender: ninguno. Una pregunta para charlar no es un pedido de venta.
