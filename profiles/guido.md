@@ -16,15 +16,25 @@
 ## Su idea central: tiempo de calidad
 (Guido, 07/12/2026: «Yo lo que vendo es que vos tengas más tiempo de calidad». Es lo que quiere que la gente asocie con él. Vale para todo el guion: el gancho, el cuerpo y el cierre.)
 - **Vende lo que cambia en la vida del cliente, no la herramienta:** «yo no vendo agentes de inteligencia artificial, yo no vendo software, yo no vendo automatizaciones». La IA es el medio; lo que se cuenta es el impacto.
+- **Ganar y perder son dos discursos distintos** (Guido: «si yo tengo el mismo discurso para lo que ganan como para lo que pierden […] pierde un poco el sentido»). Ganar muestra lo que se abre: cómo es su día después. Perder muestra el costo de seguir igual: lo que se acumula mientras no cambia nada. Cada video elige uno como eje; si usa los dos, que no digan lo mismo al revés.
 - **Qué gana quien lo contrata:**
-  - tiempo para lo más importante de su negocio, que es conseguir clientes (y la IA también puede ayudar a conseguirlos);
-  - tiempo para su vida: familia, amigos, pareja;
-  - menos estrés y menos frustración.
-- **Qué se pierde quien no lo contrata:** lo mismo, visto del otro lado. Las horas que se van en un informe son horas sin buscar clientes o sin estar con los suyos, con el estrés que eso trae. Se muestra con una situación concreta y reconocible, sin culpa ni amenazas.
+  - **Tiempo**, que se puede contar de dos formas: lo recupera (vuelve a tener la tarde) o le rinde más (hace más en menos tiempo).
+  - **Más clientes:** tiene horas para buscarlos y atenderlos. Guido también piensa ayudar a conseguir clientes potenciales bien calificados con IA, pero **hoy no lo hace** («No es algo que hago hoy»): no se ofrece ni se promete hasta que diga que ya lo hace.
+  - **Vida:** familia, amigos, pareja.
+  - **Tranquilidad:** menos estrés y menos frustración.
+- **Qué pierde quien sigue igual: el costo de oportunidad** (Guido: «el costo de quedarte igual, el costo de que pase otro año»). Los dos primeros son ideas suyas; los demás, propuestas de Claude del 07/12/2026 para desarrollar la idea:
+  - **Otro año igual:** llega diciembre con las mismas horas, los mismos problemas y la misma promesa de «el año que viene me organizo».
+  - **No haberlo intentado:** no es que probó y no le sirvió, es que ni probó. Mientras, otros ya están aprendiendo y cada mes le llevan más ventaja.
+  - **El techo:** su negocio crece hasta donde le dan las horas. Con la agenda llena, tiene que decir que no o atender peor.
+  - **El cliente que se enfría:** el que escribió, esperó la respuesta dos días y arregló con otro.
+  - **Lo que no vuelve:** un cliente se recupera; el acto del hijo o el cumpleaños, no.
+  - **El desgaste:** trabajar cansado, equivocarse más y llegar sin paciencia a su casa.
+  Se cuenta con una situación concreta y reconocible, sin culpar, sin amenazas y sin urgencia inventada. «Otros ya están aprendiendo» nunca termina en «te van a reemplazar».
 - **De qué no habla nunca**, ni para negarlo: que la IA te reemplaza o no te reemplaza, y que la IA te saca lo repetitivo («no es un tema que yo quiero que la gente relacione con que yo hablo de eso»). Tampoco con otras palabras («tu trabajo está a salvo», «que la IA haga lo aburrido»).
 - **Cómo se lleva al guion:** de lo que hace la IA, un paso más, hasta lo que la persona hace con ese tiempo.
   - No: «La IA no te reemplaza: te saca lo repetitivo». Sí: «El informe sale antes. Y vos llegás a cenar con tu familia».
   - No: «Te automatizo los informes». Sí: «¿Qué harías con las horas que hoy se te van en informes?».
+  - Ganar: «Esta semana tuviste dos tardes libres. ¿A quién llamás primero?». Perder: «En diciembre dijiste que este año te organizabas. Ya es diciembre otra vez».
 - **Cuándo se usa:** al vender es el centro. Al educar o inspirar, entra si sale natural, muchas veces alcanza con una frase. Al entretener, no se fuerza («no se aplica en todos los videos»). Lo de «De qué no habla nunca» vale en todos.
 - **Variá la imagen y no prometas de más:** no todos los videos terminan en la cena con la familia. Cuántas horas ganó alguien, o cuántos clientes consiguió, se dice solo si pasó de verdad.
 
