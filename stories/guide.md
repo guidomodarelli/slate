@@ -31,7 +31,7 @@ Es una guía. Si no pasó nada para mostrar, va una de marca: nunca se inventa p
 - [ ] Una idea por secuencia y poco texto por pantalla: se lee en lo que dura.
 - [ ] La primera pantalla se entiende sin contexto y da ganas de seguir.
 - [ ] Hay algo de su día o una situación que su público reconoce.
-- [ ] Muestra en vez de decir: una foto, una captura, un objeto. Si hay una captura, la frase importante va destacada.
+- [ ] Muestra en vez de decir: una foto, una captura, un objeto que ya tiene a mano (`skill-rules/preproduccion.md`, «Simple de grabar»). Si hay una captura, la frase importante va destacada.
 - [ ] Cambia el formato entre pantallas (foto, video corto con subtítulos, foto oscurecida).
 - [ ] Se lee bien: una o dos tipografías, un color para destacar, contraste.
 - [ ] Si habla a cámara, es corto y lleva escrito el resumen de lo que dice.
