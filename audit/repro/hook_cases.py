@@ -1,4 +1,4 @@
-"""Tabla de casos del hook que bloquea subidas a Felia (Verificacion/hook_antes_de_subir.py).
+"""Tabla de casos del hook que bloquea subidas a Reloop (Verificacion/hook_antes_de_subir.py).
 
 Crea en una carpeta temporal un reel sintético con la última palabra cortada (la verificación tiene que bloquearlo),
 uno bien, un carrusel 1080×1350 y un video horizontal 1920×1080, y le pasa a run(payload) del hook distintas formas
@@ -24,7 +24,7 @@ BASH_PYTHON = "~/ekia/python/Scripts/python.exe"
 BASH_TOOLS = "~/ekia/tools"
 POWERSHELL_PYTHON = '"$HOME\\ekia\\python\\Scripts\\python.exe"'
 POWERSHELL_TOOLS = "$HOME\\ekia\\tools"
-UPLOAD_SCRIPT = "felia.py"
+UPLOAD_SCRIPT = "reloop.py"
 TITLE = '--title "Prueba · v1"'
 CUT_REEL_SPANS = ((0.2, 0.8), (1.3, 2.0))   # la voz suena hasta el último cuadro: la última palabra queda cortada
 GOOD_REEL_SPANS = ((0.2, 0.8), (1.0, 1.4))
@@ -103,14 +103,14 @@ def build_cases(project, reels, plain):
              f'cd "{reels_bash}" && {upload_bash} --transcript=cortado.words.json cortado.mp4 {TITLE}', project, BLOCKS),
         Case("Bash · ruta con ${HOME} (con llaves)", "Bash",
              f'{upload_bash} "${{HOME}}/{home_relative.as_posix()}/cortado.mp4" {TITLE}', project, BLOCKS),
-        Case("Bash · felia.py guardado en una variable", "Bash",
-             f'Felia={BASH_TOOLS}/{UPLOAD_SCRIPT}; cd "{reels_bash}" && {BASH_PYTHON} "$Felia" upload cortado.mp4 {TITLE}',
+        Case("Bash · reloop.py guardado en una variable", "Bash",
+             f'Reloop={BASH_TOOLS}/{UPLOAD_SCRIPT}; cd "{reels_bash}" && {BASH_PYTHON} "$Reloop" upload cortado.mp4 {TITLE}',
              project, BLOCKS),
-        Case("Bash · python -m felia", "Bash",
-             f'cd {BASH_TOOLS} && {BASH_PYTHON} -m felia upload "{reels_bash}/cortado.mp4" {TITLE}', project, BLOCKS),
+        Case("Bash · python -m reloop", "Bash",
+             f'cd {BASH_TOOLS} && {BASH_PYTHON} -m reloop upload "{reels_bash}/cortado.mp4" {TITLE}', project, BLOCKS),
         Case("Bash · subshell (cd …) entre paréntesis", "Bash",
              f'(cd "{reels_bash}" && {upload_bash} cortado.mp4 {TITLE})', project, BLOCKS),
-        Case("Bash · scale.py make --video (scale.py llama a felia.py upload por dentro)", "Bash",
+        Case("Bash · scale.py make --video (scale.py llama a reloop.py upload por dentro)", "Bash",
              f'{BASH_PYTHON} {BASH_TOOLS}/scale.py make mi-tablero pedido-1 --video "{reels_bash}/cortado.mp4"',
              project, BLOCKS),
         Case("Bash · el video en una variable", "Bash",
@@ -131,8 +131,8 @@ def build_cases(project, reels, plain):
              f'{upload_powershell} "$env:USERPROFILE\\{home_relative}\\cortado.mp4" {TITLE}', project, BLOCKS),
         Case("PowerShell · ruta relativa «3 Editados\\…»", "PowerShell",
              f'{upload_powershell} "3 Editados\\X\\cortado.mp4" {TITLE}', project, BLOCKS),
-        Case("PowerShell · felia.py guardado en una variable", "PowerShell",
-             f'$felia = "{POWERSHELL_TOOLS}\\{UPLOAD_SCRIPT}"; & {POWERSHELL_PYTHON} $felia upload "{reels}\\cortado.mp4" {TITLE}',
+        Case("PowerShell · reloop.py guardado en una variable", "PowerShell",
+             f'$reloop = "{POWERSHELL_TOOLS}\\{UPLOAD_SCRIPT}"; & {POWERSHELL_PYTHON} $reloop upload "{reels}\\cortado.mp4" {TITLE}',
              project, BLOCKS),
         Case("Reel 1080×1920 bien hecho (control)", "Bash",
              f'{upload_bash} "{reels_bash}/bien.mp4" {TITLE} --skill reel', project, ALLOWS),

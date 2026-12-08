@@ -1,22 +1,22 @@
-"""Claude Code PreToolUse hook: the files the running Felia serves are never written by hand.
+"""Claude Code PreToolUse hook: the files the running Reloop serves are never written by hand.
 
-The running Felia serves ``~/ekia/felia/dist``, the build output of the sources in ``~/ekia/felia/web``. Writing ``dist``
-directly is risky: saving ``_worker.js`` there makes the running Felia reload and a bad edit hangs it, and the next build
-overwrites whatever was written by hand anyway. Changes go to the sources (``felia/web``) and reach ``dist`` only through
-``felia.py build`` (it compiles apart and copies what changed, ``_worker.js`` last) or ``felia.py sandbox deploy`` (tested
-first in a copy on another port). Editing ``felia/web`` is always allowed: it does not touch the running Felia.
+The running Reloop serves ``~/ekia/reloop/dist``, the build output of the sources in ``~/ekia/reloop/web``. Writing ``dist``
+directly is risky: saving ``_worker.js`` there makes the running Reloop reload and a bad edit hangs it, and the next build
+overwrites whatever was written by hand anyway. Changes go to the sources (``reloop/web``) and reach ``dist`` only through
+``reloop.py build`` (it compiles apart and copies what changed, ``_worker.js`` last) or ``reloop.py sandbox deploy`` (tested
+first in a copy on another port). Editing ``reloop/web`` is always allowed: it does not touch the running Reloop.
 
 Blocked (exit code 2, with a message that says exactly what to do instead):
   * Edit, Write, MultiEdit and NotebookEdit on a file inside the live ``dist`` folder, in any spelling of the path.
   * Bash and PowerShell commands that write there (redirections, cp, mv, rm, Set-Content, Copy-Item, nested shells,
     best-effort python/node one-liners...). The folder is followed through cd, pushd, Set-Location and variables.
-  * Starting a second ``wrangler pages dev`` (also ``npm run dev``) from inside ``~/ekia/felia``: it shares
-    ``.wrangler/`` with the live Felia and hangs it.
+  * Starting a second ``wrangler pages dev`` (also ``npm run dev``) from inside ``~/ekia/reloop``: it shares
+    ``.wrangler/`` with the live Reloop and hangs it.
 
-Always allowed: reads, anything in ``felia/web``, ``felia.py build`` and ``felia.py sandbox ...`` (the sanctioned ways
-to write ``dist``), ``felia.py open/start/stop``, and anything inside the sandbox folder.
+Always allowed: reads, anything in ``reloop/web``, ``reloop.py build`` and ``reloop.py sandbox ...`` (the sanctioned ways
+to write ``dist``), ``reloop.py open/start/stop``, and anything inside the sandbox folder.
 
-Escape hatch, for Guido only: start Claude Code with ``FELIA_ALLOW_LIVE_EDIT=1`` in its environment. Writing the
+Escape hatch, for Guido only: start Claude Code with ``RELOOP_ALLOW_LIVE_EDIT=1`` in its environment. Writing the
 variable inside a command does not work on purpose: the hook reads its own environment, which Claude cannot change.
 
 Not covered (best effort): scripts saved to a file and then run (``python fix.py``), globs and paths built at run time.
@@ -35,17 +35,17 @@ sys.path.insert(0, os.path.join(REPO_FOLDER, "verification"))
 from pre_upload_hook import basename_of, expand_variables, scan_commands, to_native_path  # noqa: E402
 
 # ---------------------------------------------------------------- configuration
-ESCAPE_VARIABLE = "FELIA_ALLOW_LIVE_EDIT"
+ESCAPE_VARIABLE = "RELOOP_ALLOW_LIVE_EDIT"
 ESCAPE_VALUES = {"1", "true", "yes", "si", "sí"}
-KIT_DIR_VARIABLE = "FELIA_GUARD_KIT_DIR"   # tests point the guard to a fake kit
+KIT_DIR_VARIABLE = "RELOOP_GUARD_KIT_DIR"   # tests point the guard to a fake kit
 DEFAULT_KIT_DIR = os.path.join("~", "ekia")
-FELIA_FOLDER_NAME = "felia"
-LIVE_FOLDER_NAME = "dist"  # what the running Felia serves (felia.py start)
-SOURCES_FOLDER_NAME = "web"  # Felia's sources, in the kit and in the sandbox copy (tools/felia_sandbox.py)
+RELOOP_FOLDER_NAME = "reloop"
+LIVE_FOLDER_NAME = "dist"  # what the running Reloop serves (reloop.py start)
+SOURCES_FOLDER_NAME = "web"  # Reloop's sources, in the kit and in the sandbox copy (tools/reloop_sandbox.py)
 # dist files that are not a copy of web/<name> or web/public/<name>: they are built from TypeScript in web/src
 GENERATED_SOURCES = {"comun.js": os.path.join("src", "comun.ts"),
                      "review-fullscreen.js": os.path.join("src", "review-fullscreen.ts")}
-SANDBOX_FOLDER_NAME = "felia-sandbox"      # same layout as tools/felia_sandbox.py (SANDBOX_ROOT, STATE_FILE)
+SANDBOX_FOLDER_NAME = "reloop-sandbox"      # same layout as tools/reloop_sandbox.py (SANDBOX_ROOT, STATE_FILE)
 STATE_FILE_NAME = "state.json"
 TEMP_VARIABLES = ("TMPDIR", "TEMP", "TMP")  # the order tempfile.gettempdir() follows
 EXIT_ALLOW = 0
@@ -87,7 +87,7 @@ PACKAGE_DEV_SCRIPTS = {"dev", "start"}
 PACKAGE_FOLDER_OPTIONS = {"--prefix", "-C", "--dir", "--cwd"}
 WORKING_DIRECTORY_PARAMETERS = ("-workingdirectory",)
 WRANGLER_DEV = re.compile(r"wrangler(\.js|\.cmd)?\b.*\bpages\b.*\bdev\b", re.IGNORECASE | re.DOTALL)
-SANDBOX_SCRIPTS = {"felia.py", "felia_sandbox.py"}
+SANDBOX_SCRIPTS = {"reloop.py", "reloop_sandbox.py"}
 SANDBOX_ACTION = "sandbox"
 CMD_VARIABLE = re.compile(r"%(?P<name>[A-Za-z_][A-Za-z0-9_]*)%")
 REDIRECTION_WORD = re.compile(r"^(?:\d*|\*|&)(?:>>?\|?)(?P<target>.*)$")
@@ -106,32 +106,32 @@ CODE_WRITE_PATTERN = re.compile(
     re.IGNORECASE)
 
 # ---------------------------------------------------------------- messages (Spanish: Guido and Claude read them)
-BLOCK_HEADER = ("Felia real protegida (hooks/felia_live_edit_guard.py): felia/dist es lo que está sirviendo y se arma "
-                "solo desde las fuentes. No se escribe a mano: un error la cuelga y el próximo build lo pisa.")
+BLOCK_HEADER = ("Reloop real protegido (hooks/reloop_live_edit_guard.py): reloop/dist es lo que está sirviendo y se arma "
+                "solo desde las fuentes. No se escribe a mano: un error lo cuelga y el próximo build lo pisa.")
 RUNNING_SANDBOX_ADVICE = ("Hay una copia de prueba en {link}. Hacé el cambio en sus fuentes:\n{targets}\n"
-                          "Compilala con «sandbox build», probala y, cuando ande, pasala a Felia real con:\n  {deploy}")
-NO_SANDBOX_ADVICE = ("Hacé el cambio en las fuentes de Felia:\n{targets}\n"
-                     "Y aplicalo a Felia real con:\n  {build}\n"
+                          "Compilala con «sandbox build», probala y, cuando ande, pasala a Reloop real con:\n  {deploy}")
+NO_SANDBOX_ADVICE = ("Hacé el cambio en las fuentes de Reloop:\n{targets}\n"
+                     "Y aplicalo a Reloop real con:\n  {build}\n"
                      "Si es un cambio riesgoso del servidor, probalo antes en una copia: {start} (y {deploy} cuando ande).")
-WRANGLER_ADVICE = ("No se prende otro wrangler en {felia}: comparte .wrangler/ con Felia real y lo cuelga.\n"
+WRANGLER_ADVICE = ("No se prende otro wrangler en {reloop}: comparte .wrangler/ con Reloop real y lo cuelga.\n"
                    "Para probar un cambio, usá la copia de prueba: {start}\n"
-                   "Para Felia real están «felia.py open», «start» y «stop».")
+                   "Para Reloop real están «reloop.py open», «start» y «stop».")
 TARGET_LINE = "  {path}"
 UNKNOWN_SANDBOX_LINK = "otro puerto"
 
 
 @dataclass
-class FeliaPaths:
-    """Where the live Felia and the sandbox live, plus the environment the hook was started with."""
+class ReloopPaths:
+    """Where the live Reloop and the sandbox live, plus the environment the hook was started with."""
     kit: str
-    felia: str
+    reloop: str
     live: str
     environment: dict = field(default_factory=dict)
 
 
 @dataclass
 class Finding:
-    """Something the command or tool call would do to the live Felia: write a path, or start a second wrangler."""
+    """Something the command or tool call would do to the live Reloop: write a path, or start a second wrangler."""
     kind: str            # WRITE or WRANGLER
     origin: str
     path: str = None
@@ -142,11 +142,11 @@ WRANGLER = "wrangler"
 
 
 # ---------------------------------------------------------------- paths
-def felia_paths(environment):
-    """The live Felia folders for this environment (``FELIA_GUARD_KIT_DIR`` moves them, for tests)."""
+def reloop_paths(environment):
+    """The live Reloop folders for this environment (``RELOOP_GUARD_KIT_DIR`` moves them, for tests)."""
     kit = os.path.abspath(os.path.expanduser(environment.get(KIT_DIR_VARIABLE) or DEFAULT_KIT_DIR))
-    felia = os.path.join(kit, FELIA_FOLDER_NAME)
-    return FeliaPaths(kit=kit, felia=felia, live=os.path.join(felia, LIVE_FOLDER_NAME), environment=dict(environment))
+    reloop = os.path.join(kit, RELOOP_FOLDER_NAME)
+    return ReloopPaths(kit=kit, reloop=reloop, live=os.path.join(reloop, LIVE_FOLDER_NAME), environment=dict(environment))
 
 
 def comparable(path):
@@ -161,7 +161,7 @@ def is_inside(path, root):
 
 
 def is_related(path, root):
-    """True when path is inside root or contains it (deleting ~/ekia also deletes Felia's public folder)."""
+    """True when path is inside root or contains it (deleting ~/ekia also deletes Reloop's public folder)."""
     return is_inside(path, root) or is_inside(root, path)
 
 
@@ -199,12 +199,12 @@ def _temp_roots(environment):
 
 
 def sandbox_root(environment):
-    """The folder felia_sandbox.py keeps its copies in (``<temp>/felia-sandbox``)."""
+    """The folder reloop_sandbox.py keeps its copies in (``<temp>/reloop-sandbox``)."""
     return os.path.join(_temp_roots(environment)[0], SANDBOX_FOLDER_NAME)
 
 
 def running_sandbox(environment):
-    """The state of the sandbox copy (felia_sandbox.py's state.json) when its web folder still exists, else None."""
+    """The state of the sandbox copy (reloop_sandbox.py's state.json) when its web folder still exists, else None."""
     for root in _temp_roots(environment):
         state_path = os.path.join(root, SANDBOX_FOLDER_NAME, STATE_FILE_NAME)
         try:
@@ -363,18 +363,18 @@ def _destination_of(name, arguments):
 
 
 def _mentions_public(text, paths, folder):
-    """Does a piece of code name the live public folder (any spelling, or relative from the Felia folder)?"""
-    tail = re.escape(os.path.basename(paths.kit)) + r"[\\/]+" + FELIA_FOLDER_NAME + r"[\\/]+" + LIVE_FOLDER_NAME
+    """Does a piece of code name the live public folder (any spelling, or relative from the Reloop folder)?"""
+    tail = re.escape(os.path.basename(paths.kit)) + r"[\\/]+" + RELOOP_FOLDER_NAME + r"[\\/]+" + LIVE_FOLDER_NAME
     if re.search(tail, text, re.IGNORECASE):
         return True
     if folder and is_inside(folder, paths.live):
         return True
-    return bool(folder and is_inside(folder, paths.felia) and re.search(r"\bdist\b", text, re.IGNORECASE))
+    return bool(folder and is_inside(folder, paths.reloop) and re.search(r"\bdist\b", text, re.IGNORECASE))
 
 
 def _public_path_in_code(text, paths, folder):
     """The first path into the live public folder written in a piece of code (or the folder itself)."""
-    tail = re.escape(os.path.basename(paths.kit)) + r"[\\/]+" + FELIA_FOLDER_NAME + r"[\\/]+" + LIVE_FOLDER_NAME
+    tail = re.escape(os.path.basename(paths.kit)) + r"[\\/]+" + RELOOP_FOLDER_NAME + r"[\\/]+" + LIVE_FOLDER_NAME
     match = re.search(r"[^\s'\"()]*" + tail + r"[^\s'\"(),;]*", text, re.IGNORECASE)
     if match:
         candidate = resolve(match.group(0), folder)
@@ -384,7 +384,7 @@ def _public_path_in_code(text, paths, folder):
 
 
 class CommandScanner:
-    """Finds what each simple command would do to the live Felia; scan_commands calls it once per simple command."""
+    """Finds what each simple command would do to the live Reloop; scan_commands calls it once per simple command."""
 
     def __init__(self, paths, raw_command, powershell):
         self.paths = paths
@@ -454,10 +454,10 @@ class CommandScanner:
         for index, word in enumerate(words[:-1]):
             if basename_of(word).lower() in SANDBOX_SCRIPTS and words[index + 1].lower() == SANDBOX_ACTION:
                 return True
-        return any(basename_of(word).lower() == "felia_sandbox.py" for word in words)
+        return any(basename_of(word).lower() == "reloop_sandbox.py" for word in words)
 
     def _wrangler(self, words, name, arguments, folder, variables):
-        """A second ``wrangler pages dev`` (or ``npm run dev``) started inside the Felia folder."""
+        """A second ``wrangler pages dev`` (or ``npm run dev``) started inside the Reloop folder."""
         starts_dev = bool(WRANGLER_DEV.search(" ".join(words)))
         run_folder = folder
         if name in PACKAGE_MANAGERS:
@@ -472,7 +472,7 @@ class CommandScanner:
         working_directory = _parameter_value(arguments, WORKING_DIRECTORY_PARAMETERS)
         if working_directory:
             run_folder = resolve(working_directory, folder, variables)
-        if run_folder and is_inside(run_folder, self.paths.felia):
+        if run_folder and is_inside(run_folder, self.paths.reloop):
             return [Finding(WRANGLER, " ".join(words[:4]))]
         return []
 
@@ -524,9 +524,9 @@ def scan(command, folder, powershell, paths):
 
 
 def worth_scanning(text, folder, paths):
-    """Fast filter: only commands that name Felia, its public folder or wrangler, or run inside the kit, are parsed."""
+    """Fast filter: only commands that name Reloop, its public folder or wrangler, or run inside the kit, are parsed."""
     lowered = text.lower()
-    if any(word in lowered for word in (LIVE_FOLDER_NAME, FELIA_FOLDER_NAME, "wrangler")):
+    if any(word in lowered for word in (LIVE_FOLDER_NAME, RELOOP_FOLDER_NAME, "wrangler")):
         return True
     return bool(folder and is_related(folder, paths.live))
 
@@ -537,8 +537,8 @@ def _command_line(paths, *arguments):
     windows = os.name == "nt"
     python = os.path.join(paths.kit, "python", "Scripts", "python.exe") if windows else \
         os.path.join(paths.kit, "python", "bin", "python")
-    felia_script = os.path.join(paths.kit, "tools", "felia.py")
-    parts = [part.replace("\\", "/") for part in (python, felia_script)]
+    reloop_script = os.path.join(paths.kit, "tools", "reloop.py")
+    parts = [part.replace("\\", "/") for part in (python, reloop_script)]
     parts = [f'"{part}"' if " " in part else part for part in parts]
     return " ".join(parts + list(arguments))
 
@@ -585,11 +585,11 @@ def block_message(findings, paths):
             sections.append(RUNNING_SANDBOX_ADVICE.format(link=link, deploy=deploy,
                                                           targets=_source_target_lines(writes, paths, sandbox_sources)))
         else:
-            kit_sources = os.path.join(paths.felia, SOURCES_FOLDER_NAME)
+            kit_sources = os.path.join(paths.reloop, SOURCES_FOLDER_NAME)
             sections.append(NO_SANDBOX_ADVICE.format(start=start, deploy=deploy, build=build,
                                                      targets=_source_target_lines(writes, paths, kit_sources)))
     if any(finding.kind == WRANGLER for finding in findings):
-        sections.append(WRANGLER_ADVICE.format(felia=paths.felia, start=start))
+        sections.append(WRANGLER_ADVICE.format(reloop=paths.reloop, start=start))
     return "\n\n".join(sections) + "\n"
 
 
@@ -599,11 +599,11 @@ def _escape_hatch_open(environment):
 
 
 def findings_of(payload, paths):
-    """What the tool call would do to the live Felia (empty when it leaves it alone)."""
+    """What the tool call would do to the live Reloop (empty when it leaves it alone)."""
     tool_name = payload.get("tool_name") or ""
     tool_input = payload.get("tool_input") or {}
     if not isinstance(tool_input, dict):
-        raise ValueError(f"felia_live_edit_guard: «tool_input» no es un objeto ({str(tool_input)[:80]})")
+        raise ValueError(f"reloop_live_edit_guard: «tool_input» no es un objeto ({str(tool_input)[:80]})")
     folder = payload.get("cwd") or os.getcwd()
     if tool_name in FILE_TOOL_PATH_KEYS:
         target = tool_input.get(FILE_TOOL_PATH_KEYS[tool_name]) or tool_input.get("file_path")
@@ -612,7 +612,7 @@ def findings_of(payload, paths):
     if tool_name in SHELL_TOOLS:
         command = tool_input.get("command", "")
         if not isinstance(command, str):
-            raise ValueError(f"felia_live_edit_guard: «command» no es texto ({str(command)[:80]})")
+            raise ValueError(f"reloop_live_edit_guard: «command» no es texto ({str(command)[:80]})")
         if not worth_scanning(command, folder, paths):
             return []
         return scan(command, folder, SHELL_TOOLS[tool_name], paths)
@@ -624,7 +624,7 @@ def run(payload, environment=None):
     environment = os.environ if environment is None else environment
     if _escape_hatch_open(environment):
         return EXIT_ALLOW, ""
-    paths = felia_paths(environment)
+    paths = reloop_paths(environment)
     findings = findings_of(payload, paths)
     if not findings:
         return EXIT_ALLOW, ""
@@ -635,14 +635,14 @@ def main():
     raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")
     try:
         exit_code, message = run(json.loads(raw) if raw.strip() else {})
-    except Exception as error:   # fail closed only when the call names Felia's files; never jam everything else
+    except Exception as error:   # fail closed only when the call names Reloop's files; never jam everything else
         lowered = raw.lower()
-        if _escape_hatch_open(os.environ) or not (FELIA_FOLDER_NAME in lowered and LIVE_FOLDER_NAME in lowered):
+        if _escape_hatch_open(os.environ) or not (RELOOP_FOLDER_NAME in lowered and LIVE_FOLDER_NAME in lowered):
             return EXIT_ALLOW
         exit_code = EXIT_BLOCK
         message = (f"{BLOCK_HEADER}\n\nEl guardián no pudo revisar este paso ({type(error).__name__}: {error}). "
                    f"Hacé el cambio en la copia de prueba: "
-                   f"{_command_line(felia_paths(os.environ), 'sandbox', 'start')}\n")
+                   f"{_command_line(reloop_paths(os.environ), 'sandbox', 'start')}\n")
     if message:
         sys.stderr.buffer.write(message.encode("utf-8", errors="replace"))
     return exit_code

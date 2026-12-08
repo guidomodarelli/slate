@@ -2,7 +2,7 @@
 
 Es para los videos con varios ganchos grabados (AGENTS.md, «Videos con varios ganchos»): cada gancho y el cuerpo se
 cortan y se renderizan por separado, una sola vez, y este comando arma un reel por gancho. El reel unido se verifica
-(verification/verify_reel.py) y se sube a Felia como cualquier otro. Las piezas no se tocan.
+(verification/verify_reel.py) y se sube a Reloop como cualquier otro. Las piezas no se tocan.
 """
 import json
 import os
@@ -29,7 +29,8 @@ EPILOG = f"""ejemplos:
 qué deja al lado del reel:
   <reel>.cuts.json     los tramos del crudo de todas las piezas, en orden (lo pide el verificador y el hook de subida)
   <reel>.layout.json   dónde quedó cada texto y gráfico, si todas las piezas lo traen (lo usa el verificador)
-  <reel>.words.json    las palabras corridas a su lugar, si están (para felia.py upload --transcript)
+  <reel>.sound.json    los destellos, efectos de sonido y música de cada pieza, si todas lo traen (lo usa el verificador)
+  <reel>.words.json    las palabras corridas a su lugar, si están (para reloop.py upload --transcript)
 
 códigos de salida:
   0    reel unido
@@ -74,7 +75,7 @@ def main(arguments=None):
         return fail(reporter, json_mode, document, "cancelado", "cancelado: no quedó nada a medias", code, PROGRAM)
 
     document.update({"reel": result.video, "lista": result.cuts, "layout": result.layout, "transcripcion": result.words,
-                     "duracion": round(result.duration, 3), "tramos": result.segments, "avisos": result.warnings,
+                     "sonido": result.sound, "duracion": round(result.duration, 3), "tramos": result.segments, "avisos": result.warnings,
                      "volumen": result.loudness})
     if json_mode:
         print(json.dumps(document, ensure_ascii=False))

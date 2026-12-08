@@ -113,6 +113,7 @@ RECEDE_SECONDS = 0.24
 # Transiciones
 LIGHT_LEAK_RISE_SECONDS = 0.12
 LIGHT_LEAK_FALL_SECONDS = 0.30
+# Zoom blur on each side of a cut between angles and pixelate on a cut (back on 03/12/2026, Guido)
 ZOOM_BLUR_FRAMES = 2
 ZOOM_BLUR_STRENGTH = 0.075
 ZOOM_BLUR_SAMPLES = 5

@@ -22,6 +22,27 @@ MAX_FILE_MEGABYTES = 200
 # Volumen: cuánto se puede alejar el reel del objetivo (TARGET_LOUDNESS_LUFS, de reel_contracts.py)
 LOUDNESS_TOLERANCE_LU = 2.5
 
+# Sound of the kinetic engine (<reel>.sound.json, sound_checks.py). Guido, 03/12/2026: "I feel it's missing something"
+# and he chose "Many, without covering the voice": back to an effect on every appearance and every cut, each one measured
+# against the voice, plus optional background music. Every level is the loudest 50 ms window of the sound minus the loud
+# parts of the voice (the 90th percentile of its 50 ms windows), as the engine measures it in the mix.
+# No effect is louder than the voice: the engine places a strong one at 0 dB, so 0.5 dB only absorbs the rounding of
+# the measurement (and an effect cut at the start or end of the reel, which can only come out quieter).
+EFFECT_MAX_ABOVE_VOICE_DB = 0.5
+# Interface effects (pop, tick, click, soft_whoosh, chime) stay under the voice: the engine places them at -12 dB
+# (subtle) or -6 dB (medium), and they never reach -5 dB. With "La cocina" v2 (30/11/2026) pops at +8.9 dB covered it.
+INTERFACE_MAX_ABOVE_VOICE_DB = -5.0
+# The "booms" (impact, whoosh) have no cap on how many or how often since 03/12/2026: only two that step on each other
+# are an error. An impact rings for ~0.5 s (its body decays in 0.22 s), so a second one inside that window muddies the
+# first instead of landing on its own word or cut.
+BOOM_MIN_GAP_SECONDS = 0.5
+# Background music sits well under the voice: while you talk, at least MUSIC_MAX_ABOVE_VOICE_DB under its loud parts
+# (the engine places it at -20 dB by default; broadcast practice keeps music 15 to 25 dB under dialogue so consonants
+# stay clear), and in the pauses, where the engine lifts it a little (+5 dB), never closer than
+# MUSIC_MAX_PAUSE_ABOVE_VOICE_DB.
+MUSIC_MAX_ABOVE_VOICE_DB = -15.0
+MUSIC_MAX_PAUSE_ABOVE_VOICE_DB = -10.0
+
 # Análisis de la voz
 ANALYSIS_SAMPLE_RATE = 16000
 ENERGY_WINDOW_SECONDS = 0.01
@@ -67,6 +88,26 @@ MIN_SUSTAINED_VOICE_SECONDS = 0.03
 BREATH_SEARCH_SECONDS = 0.50
 BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.12
 BREATH_PAUSE_BEFORE_VOICE_SECONDS = 0.05
+
+# Real voice (reel «skill», 03/12/2026): a mouth noise, a click or a breath rises over the room as much as a soft
+# consonant, but stays far below the voice. In IMG_5022 the mouth noise at 1.57–1.87 s (which the transcription took
+# for «Con», leaving 0.45 s of silence inside the cut) reaches at most 23 dB below the voice's strong level, while the
+# real voice starts 18 dB below and rises right away; in IMG_5053, IMG_5070 and IMG_5086 the noises before speaking
+# stay 21 to 36 dB below. «Strong voice» is the voice band within STRONG_VOICE_RANGE_DB of the STRONG_VOICE_PERCENTILE
+# percentile of the same raw file's voiced windows, sustained for at least MIN_SUSTAINED_VOICE_SECONDS. A sound counts
+# as speech only if it has strong voice or is glued to it: a soft initial consonant (an «s», an «f», a «p») reaches the
+# voice with less than BREATH_PAUSE_BEFORE_VOICE_SECONDS of silence, and the final «s» with up to
+# BREATH_PAUSE_AFTER_VOICE_SECONDS (the same margins that separate an «s» from a breath, Q1).
+STRONG_VOICE_PERCENTILE = 90
+STRONG_VOICE_RANGE_DB = 20.0
+
+# Long pauses at the joins (reel «skill», 03/12/2026: «el gancho tiene que ser lo más de corrido posible»). With tight
+# cuts, a join leaves ~0.15–0.20 s between the voice on one side and the other's (0.10 s after the last word, 0.05 s
+# before the voice and the rounding to frames); a natural pause inside a phrase lasts 0.10–0.25 s. More than 0.35 s is
+# already heard as a gap (in «skill» there were joins of 0.4 to 0.9 s): it warns, with the second and the piece. Each
+# side's voice is searched up to JOIN_SILENCE_SEARCH_SECONDS from the cut.
+MAX_JOIN_SILENCE_SECONDS = 0.35
+JOIN_SILENCE_SEARCH_SECONDS = 2.0
 
 # Cortes: cuánto aire tiene que quedar alrededor de las palabras. Hasta MIN_TAIL_AFTER_WORD_SECONDS después del fin
 # de la última palabra se mira si la voz sigue sonando; más allá, el corte se acepta sin mirar. Con la transcripción

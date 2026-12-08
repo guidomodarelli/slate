@@ -3,15 +3,21 @@
 El cuerpo se renderiza una sola vez y se une a cada gancho (AGENTS.md, «Videos con varios ganchos»). Además del
 video, se juntan lo que acompaña a cada pieza, para que el reel unido se verifique y se suba como cualquier otro:
 
-  · La lista de cortes (<pieza>.cuts.json, contrato en verification/reel_contracts.py): los tramos de todas las piezas
-    en orden, si salen del mismo crudo. Si salen de crudos distintos, o alguna no se puede verificar, el reel lleva
-    {"sin_cortes_verificables": "<por qué>"} y se avisa.
+  · The cuts list (<piece>.cuts.json, contract in verification/reel_contracts.py): the segments of every piece in
+    order, if they come from the same raw file. From different raw files, the multi-source form ({"piezas": […]}, each piece
+    with its raw file, its transcript, its segments and how long it lasts in the reel), so the verifier still checks
+    every cut. If any of them cannot be verified, the reel gets {"sin_cortes_verificables": "<why>"} and a warning.
   · El layout (<pieza>.layout.json, «slate.reel_layout/2»): los elementos de cada pieza, con sus cuadros corridos a
     donde empieza la pieza en el reel y sus ids renumerados para que no se pisen («text-0003-02» de la pieza 2 pasa a
     ser «text-20003-02»: el bloque de texto se sigue leyendo igual). La cara de todas las piezas es un solo elemento.
     Si alguna pieza no tiene layout, el reel sale sin él y se avisa.
+  · El registro de sonido (<pieza>.sound.json, «slate.reel_sound/1», desde el 30/11/2026): los destellos y los efectos
+    de cada pieza corridos a donde empieza en el reel, así el verificador ve también dos «boom» pegados en la unión.
+    Cada efecto ya viene medido contra la voz de su pieza, así que la referencia de la voz del reel queda en null. Si
+    ninguna pieza lo tiene (piezas anteriores a la regla), el reel sale sin él; si lo tienen solo algunas, también, y
+    se avisa. La música de fondo de cada pieza (desde el 03/12/2026) va igual: un tramo por pieza, corrido a su lugar.
   · La transcripción (<pieza>.words.json, o la que se pase): las palabras de cada pieza corridas a su lugar. Es la que
-    usa Felia (felia.py upload --transcript) para no volver a transcribir.
+    usa Reloop (reloop.py upload --transcript) para no volver a transcribir.
 
 El video se une con el filtro concat de ffmpeg: cada pieza se recorta o se completa para que su sonido dure lo mismo
 que su video (así no se corre la sincronía en la unión) y el reel entero se normaliza al volumen de los reels en dos
@@ -29,19 +35,26 @@ import cutting_paths  # noqa: F401
 from checks import load_cuts_manifest  # noqa: E402
 from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JOIN_BACKUP_SUFFIX,  # noqa: E402
                           JOIN_FRAME_TOLERANCE, JOIN_ID_PREFIX, JOIN_TOOL_VERSION, JOIN_VIDEO_CRF, OUTPUT_PIXEL_FORMAT,
+                          PIECE_DURATION_DECIMALS,
                           SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TIME_DECIMALS, VIDEO_CODEC, VIDEO_PRESET)
 from loudness_normalization import MODE_ONE_PASS, LoudnessError, plan_normalization, run_measurement  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_EYES_KEY, LAYOUT_SCHEMAS, LAYOUT_SUFFIX,  # noqa: E402
-                            MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
-                            MANIFEST_UNVERIFIABLE_KEY, WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY,
-                            WORD_TEXT_KEY, WORDS_SUFFIX, companion_path, find_cuts_manifest, relative_path)
+                            MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,
+                            MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY,
+                            is_multi_source_manifest, manifest_pieces, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
+                            SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY,
+                            WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX,
+                            companion_path, find_cuts_manifest, relative_path)
+from reel_contracts import SOUND_MUSIC_END_KEY, SOUND_MUSIC_KEY, SOUND_MUSIC_START_KEY  # noqa: E402
 from thresholds import FFMPEG, FFPROBE  # noqa: E402
 
 FACE_ELEMENT_ID = "face"
 NUMBERED_ID_PATTERN = re.compile(r"^(.*?-)(\d+)(.*)$")
 FRAME_KEYS = ("boxes", "visible", LAYOUT_EYES_KEY)     # listas cuyo primer valor es el número de cuadro
 DESCRIPTION_KEY = "descripcion"
-PIECES_KEY = "piezas"
+# Which pieces were joined (their video and their list), informational only: not the contract's «piezas» key
+# (MANIFEST_PIECES_KEY)
+JOINED_PIECES_KEY = "piezas_unidas"
 TOOL_KEY = "herramienta"
 TOOL_LABEL = f"cutting/join_pieces.py {JOIN_TOOL_VERSION}"
 ERROR_PREVIEW_CHARACTERS = 600
@@ -73,6 +86,7 @@ class JoinResult:
     cuts: str
     layout: str = None
     words: str = None
+    sound: str = None
     duration: float = 0.0
     segments: int = 0
     warnings: list = field(default_factory=list)
@@ -169,11 +183,37 @@ def join_media(pieces, output_path, loudness=None):
 
 
 # ---------------------------------------------------------------- lista de cortes
-def merge_cuts(piece_paths, reel_path):
-    """(lista de cortes del reel, avisos). Los tramos de todas las piezas en orden, con las rutas relativas al reel."""
+def _rounded_segments(segments):
+    return [[round(float(start), SEGMENT_DECIMALS), round(float(end), SEGMENT_DECIMALS)] for start, end in segments]
+
+
+def absolute_manifest_pieces(manifest, manifest_folder, duration):
+    """The pieces of one piece's cuts list (one, or several if it already came from clips of several raw files), with
+    absolute paths. The piece takes up duration seconds of the reel (its video's): with several, the last one absorbs
+    the difference."""
+    pieces = []
+    for piece in manifest_pieces(manifest):
+        pieces.append({MANIFEST_SOURCE_KEY: os.path.normpath(os.path.join(manifest_folder, piece[MANIFEST_SOURCE_KEY])),
+                       MANIFEST_TRANSCRIPTION_KEY: os.path.normpath(os.path.join(manifest_folder,
+                                                                                 piece[MANIFEST_TRANSCRIPTION_KEY])),
+                       MANIFEST_SEGMENTS_KEY: _rounded_segments(piece[MANIFEST_SEGMENTS_KEY]),
+                       MANIFEST_PIECE_DURATION_KEY: float(piece[MANIFEST_PIECE_DURATION_KEY])})
+    if duration is not None:
+        others = sum(piece[MANIFEST_PIECE_DURATION_KEY] for piece in pieces[:-1])
+        pieces[-1][MANIFEST_PIECE_DURATION_KEY] = max(duration - others, 0.0)
+    return pieces
+
+
+def merge_cuts(piece_paths, reel_path, durations=None):
+    """(cuts list of the reel, warnings). The segments of every piece in order, with paths relative to the reel.
+
+    If they all come from the same raw file, the single-source form (as always); otherwise the multi-source form, with
+    how long each piece lasts in the reel (durations, in seconds, one per piece; without them, the sum of its
+    segments)."""
     reel_folder = os.path.dirname(os.path.abspath(reel_path))
-    sources, transcriptions, segments, unverifiable, described = set(), set(), [], [], []
-    for path in piece_paths:
+    durations = durations or [None] * len(piece_paths)
+    pieces, unverifiable, described, multi_source = [], [], [], False
+    for path, duration in zip(piece_paths, durations):
         name = os.path.basename(path)
         manifest_path = find_cuts_manifest(path)
         if manifest_path is None:
@@ -187,25 +227,29 @@ def merge_cuts(piece_paths, reel_path):
         if MANIFEST_UNVERIFIABLE_KEY in manifest:
             unverifiable.append(f"«{name}»: {manifest[MANIFEST_UNVERIFIABLE_KEY]}")
             continue
-        manifest_folder = os.path.dirname(os.path.abspath(manifest_path))
-        sources.add(os.path.normcase(os.path.normpath(os.path.join(manifest_folder, manifest[MANIFEST_SOURCE_KEY]))))
-        transcriptions.add(os.path.normcase(os.path.normpath(os.path.join(manifest_folder,
-                                                                          manifest[MANIFEST_TRANSCRIPTION_KEY]))))
-        segments += [[round(float(start), SEGMENT_DECIMALS), round(float(end), SEGMENT_DECIMALS)]
-                     for start, end in manifest[MANIFEST_SEGMENTS_KEY]]
+        multi_source = multi_source or is_multi_source_manifest(manifest)
+        pieces += absolute_manifest_pieces(manifest, os.path.dirname(os.path.abspath(manifest_path)), duration)
     if unverifiable:
         reason = "unido de piezas que no se pueden revisar (" + "; ".join(unverifiable) + ")"
-        return {MANIFEST_UNVERIFIABLE_KEY: reason, PIECES_KEY: described, TOOL_KEY: TOOL_LABEL}, [reason]
-    if len(sources) > 1 or len(transcriptions) > 1:
-        reason = ("unido de piezas de crudos distintos (" + ", ".join(sorted(os.path.basename(source) for source in sources))
-                  + "): el verificador revisa los cortes de un solo crudo")
-        return {MANIFEST_UNVERIFIABLE_KEY: reason, PIECES_KEY: described, TOOL_KEY: TOOL_LABEL}, [reason]
-    source, transcription = next(iter(sources)), next(iter(transcriptions))
+        return {MANIFEST_UNVERIFIABLE_KEY: reason, JOINED_PIECES_KEY: described, TOOL_KEY: TOOL_LABEL}, [reason]
+    sources = {os.path.normcase(piece[MANIFEST_SOURCE_KEY]) for piece in pieces}
+    transcriptions = {os.path.normcase(piece[MANIFEST_TRANSCRIPTION_KEY]) for piece in pieces}
+    if multi_source or len(sources) > 1 or len(transcriptions) > 1:
+        names = ", ".join(sorted({os.path.basename(piece[MANIFEST_SOURCE_KEY]) for piece in pieces}))
+        return ({DESCRIPTION_KEY: f"Piezas que forman {os.path.basename(reel_path)}, en orden, de crudos distintos "
+                                  f"({names}): cada una con los tramos de su crudo y los segundos que ocupa en el reel.",
+                 MANIFEST_PIECES_KEY: [{MANIFEST_SOURCE_KEY: relative_path(piece[MANIFEST_SOURCE_KEY], reel_folder),
+                                        MANIFEST_TRANSCRIPTION_KEY: relative_path(piece[MANIFEST_TRANSCRIPTION_KEY], reel_folder),
+                                        MANIFEST_SEGMENTS_KEY: piece[MANIFEST_SEGMENTS_KEY],
+                                        MANIFEST_PIECE_DURATION_KEY: round(piece[MANIFEST_PIECE_DURATION_KEY], PIECE_DURATION_DECIMALS)}
+                                       for piece in pieces],
+                 JOINED_PIECES_KEY: described, TOOL_KEY: TOOL_LABEL}, [])
+    segments = [segment for piece in pieces for segment in piece[MANIFEST_SEGMENTS_KEY]]
     return ({DESCRIPTION_KEY: f"Tramos del crudo que forman {os.path.basename(reel_path)}, en orden (segundos del crudo): "
                               "los de cada pieza unida, una detrás de otra.",
-             MANIFEST_SOURCE_KEY: relative_path(source, reel_folder),
-             MANIFEST_TRANSCRIPTION_KEY: relative_path(transcription, reel_folder),
-             MANIFEST_SEGMENTS_KEY: segments, PIECES_KEY: described, TOOL_KEY: TOOL_LABEL}, [])
+             MANIFEST_SOURCE_KEY: relative_path(pieces[0][MANIFEST_SOURCE_KEY], reel_folder),
+             MANIFEST_TRANSCRIPTION_KEY: relative_path(pieces[0][MANIFEST_TRANSCRIPTION_KEY], reel_folder),
+             MANIFEST_SEGMENTS_KEY: segments, JOINED_PIECES_KEY: described, TOOL_KEY: TOOL_LABEL}, [])
 
 
 # ---------------------------------------------------------------- layout
@@ -277,6 +321,39 @@ def merge_layouts(pieces):
              "elements": elements}, warnings)
 
 
+# ---------------------------------------------------------------- sonido
+def merge_sound_records(pieces):
+    """(registro de sonido del reel o None, avisos): los destellos y efectos de cada pieza corridos a su lugar."""
+    paths = [companion_path(piece.path, SOUND_SUFFIX) for piece in pieces]
+    present = [os.path.exists(path) for path in paths]
+    if not any(present):
+        return None, []
+    if not all(present):
+        missing = [os.path.basename(piece.path) for piece, exists in zip(pieces, present) if not exists]
+        return None, [f"sin registro de sonido en {', '.join(missing)} (renderizadas antes del 30/11/2026): el reel sale "
+                      "sin <reel>.sound.json y el verificador no controla sus destellos ni sus efectos; renderizá esas "
+                      "piezas de nuevo"]
+    effects, leaks, music, offset = [], [], [], 0.0
+    for piece, path in zip(pieces, paths):
+        try:
+            with open(path, encoding="utf-8") as record_file:
+                record = json.load(record_file)
+        except (OSError, json.JSONDecodeError) as error:
+            raise JoinError(f"no pude leer el registro de sonido «{os.path.basename(path)}»: {error}") from error
+        if record.get("schema") != SOUND_SCHEMA:
+            raise JoinError(f"«{os.path.basename(path)}» no es un registro {SOUND_SCHEMA}: renderizá la pieza de nuevo")
+        leaks += [round(float(time) + offset, TIME_DECIMALS) for time in record.get(SOUND_LIGHT_LEAKS_KEY, [])]
+        for effect in record.get(SOUND_EFFECTS_KEY, []):
+            effects.append({**effect, SOUND_EFFECT_TIME_KEY: round(float(effect[SOUND_EFFECT_TIME_KEY]) + offset,
+                                                                    TIME_DECIMALS)})
+        for track in record.get(SOUND_MUSIC_KEY) or []:
+            music.append({**track, SOUND_MUSIC_START_KEY: round(float(track[SOUND_MUSIC_START_KEY]) + offset, TIME_DECIMALS),
+                          SOUND_MUSIC_END_KEY: round(float(track[SOUND_MUSIC_END_KEY]) + offset, TIME_DECIMALS)})
+        offset += piece.duration
+    return ({"schema": SOUND_SCHEMA, SOUND_VOICE_REFERENCE_KEY: None, SOUND_LIGHT_LEAKS_KEY: leaks,
+             SOUND_EFFECTS_KEY: effects, SOUND_MUSIC_KEY: music}, [])
+
+
 # ---------------------------------------------------------------- transcripción
 def merge_words(pieces, words_paths):
     """(palabras del reel o None, avisos). words_paths: una por pieza (None busca <pieza>.words.json al lado)."""
@@ -302,7 +379,7 @@ def merge_words(pieces, words_paths):
         offset += piece.duration
     if missing:
         return None, [f"sin transcripción de {', '.join(missing)}: el reel sale sin <reel>.words.json (pasala con "
-                      "--transcripcion, o Felia la vuelve a transcribir)"]
+                      "--transcripcion, o Reloop la vuelve a transcribir)"]
     return merged, []
 
 
@@ -319,7 +396,8 @@ def _write_json(path, data, compact=False):
 
 def output_paths(reel_path):
     return {"video": reel_path, "cuts": companion_path(reel_path, CUTS_MANIFEST_SUFFIX),
-            "layout": companion_path(reel_path, LAYOUT_SUFFIX), "words": companion_path(reel_path, WORDS_SUFFIX)}
+            "layout": companion_path(reel_path, LAYOUT_SUFFIX), "words": companion_path(reel_path, WORDS_SUFFIX),
+            "sound": companion_path(reel_path, SOUND_SUFFIX)}
 
 
 def _restore(published, backups):
@@ -342,14 +420,14 @@ def _restore(published, backups):
 def publish(staged, targets):
     """Pone en su lugar lo que se armó en temporales (staged: clave → temporal; targets: clave → destino).
 
-    Con --force, lo de antes (el video, la lista de cortes, el layout y la transcripción) primero se aparta como copia
+    Con --force, lo de antes (el video, la lista de cortes, el layout, la transcripción y el registro de sonido) primero se aparta como copia
     (JOIN_BACKUP_SUFFIX), el video último: si no se puede apartar (por ejemplo, está abierto en un reproductor de
     Windows) o algo falla después, también un Ctrl+C, todo vuelve a quedar como estaba, nunca un reel viejo con la
     lista o el layout de otro. Lo nuevo se publica con la lista de cortes última (si está, el reel está entero), y las
     copias se borran recién cuando todo quedó en su lugar."""
     backups, published = {}, []
     try:
-        for key in ("cuts", "layout", "words", "video"):
+        for key in ("cuts", "layout", "words", "sound", "video"):
             path = targets[key]
             if os.path.exists(path):
                 backup = path + JOIN_BACKUP_SUFFIX
@@ -357,7 +435,7 @@ def publish(staged, targets):
                     os.remove(backup)   # una copia vieja de un intento anterior que ya terminó
                 os.replace(path, backup)
                 backups[path] = backup
-        for key in ("layout", "words", "video", "cuts"):
+        for key in ("layout", "words", "sound", "video", "cuts"):
             if key in staged:
                 os.replace(staged[key], targets[key])
                 published.append(targets[key])
@@ -389,10 +467,11 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
     step("Revisando las piezas")
     pieces = [probe_piece(path) for path in piece_paths]
     check_compatible(pieces)
-    cuts, warnings = merge_cuts(piece_paths, reel_path)
+    cuts, warnings = merge_cuts(piece_paths, reel_path, [piece.duration for piece in pieces])
     layout, layout_warnings = merge_layouts(pieces)
     words, words_warnings = merge_words(pieces, words_paths or [None] * len(pieces))
-    warnings += layout_warnings + words_warnings
+    sound, sound_warnings = merge_sound_records(pieces)
+    warnings += layout_warnings + words_warnings + sound_warnings
     os.makedirs(os.path.dirname(os.path.abspath(reel_path)), exist_ok=True)
     step("Uniendo el video y el sonido")
     staged_video = reel_path + TEMPORARY_SUFFIX
@@ -407,6 +486,8 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
             staged["layout"] = _write_json(targets["layout"], layout, compact=True)
         if words is not None:
             staged["words"] = _write_json(targets["words"], words)
+        if sound is not None:
+            staged["sound"] = _write_json(targets["sound"], sound)
         staged["video"] = staged_video
         publish(staged, targets)
         staged.clear()
@@ -414,7 +495,7 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
         for leftover in [staged_video, *staged.values()]:
             if os.path.exists(leftover):
                 os.remove(leftover)
-    segments = len(cuts.get(MANIFEST_SEGMENTS_KEY, []))
+    segments = sum(len(piece[MANIFEST_SEGMENTS_KEY]) for piece in manifest_pieces(cuts))
     return JoinResult(targets["video"], targets["cuts"], targets["layout"] if layout is not None else None,
-                      targets["words"] if words is not None else None, sum(piece.duration for piece in pieces), segments,
-                      warnings, loudness.describe())
+                      targets["words"] if words is not None else None, targets["sound"] if sound is not None else None,
+                      sum(piece.duration for piece in pieces), segments, warnings, loudness.describe())

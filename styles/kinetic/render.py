@@ -23,14 +23,20 @@ from face_size import EyeSpan, estimate_eye_span, sample_frames
 from layout_record import KIND_FACE, KIND_GRAPHIC, LayoutRecorder, element_identity
 from legibility import keep_readable
 from loudness_normalization import normalization_for_input
-from reel_contracts import CUTS_MANIFEST_SUFFIX, companion_path, find_cuts_manifest, rebase_cuts_manifest
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, SOUND_EFFECT_FAMILY_KEY,
+                            SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
+                            SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY, WORD_END_KEY,
+                            WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX, companion_path, find_cuts_manifest,
+                            rebase_cuts_manifest)
+from reel_contracts import (SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_END_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
+                            SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY)
 from safe_layout import warn_about_scenes
 from scenes import FrameContext
 from segmentation import wall_foreground_share
-from sound import build_soundtrack
+from sound import MUSIC_DEFAULT_LEVEL_DB, BackgroundMusic, build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
 from tracking import doubtful_stretches, load_eye_track, track_eye_band_with_similarity
-from transcript import CutList, TranscriptError
+from transcript import CutList, Transcript, TranscriptError
 from video_io import (FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, FrameWriter, VideoReadError, probe_duration,
                       read_frame_at)
 
@@ -53,6 +59,8 @@ WALL_WARNING_SHARE = 0.25
 # Columnas del seguimiento guardado en la caché: x e y del crudo y el parecido con la franja de los ojos
 EYE_TRACK_COLUMNS = 3
 MAX_LISTED_DOUBTFUL_STRETCHES = 4
+# How much of the reason a transcript is not copied next to the reel goes into the warning
+TRANSCRIPT_ERROR_PREVIEW = 120
 
 
 @dataclass
@@ -67,7 +75,13 @@ class ReelPlan:
     eye_span_px, opcional, es la distancia entre los centros de los ojos en píxeles del crudo: con ella se arma la caja
     de la cara (el chequeo «tapa la cara» y los gráficos que se corren para no taparla) y los recuadros de los ojos. Sin
     ella, el render la mide (face_size.py): si la cara sale chica (se grabó más lejos) usa la medida; si no, la de una
-    cara de cerca, como siempre. eye_span_in_use es la que quedó (la completa el render antes de dibujar)."""
+    cara de cerca, como siempre. eye_span_in_use es la que quedó (la completa el render antes de dibujar).
+
+    pixelates is a list of effects.Pixelate, one per cut that gets the pixelate transition (Guido, 03/12/2026: the
+    transitions come back; the cuts between angles of a TalkingScene always get their zoom blur). music_path, optional,
+    is a background track (any audio file ffmpeg reads) that plays under the voice for the whole reel, ducked while the
+    voice sounds; music_level_db is where its loud parts sit relative to the loud parts of the voice (sound.py,
+    MUSIC_DEFAULT_LEVEL_DB: -20 dB)."""
     video_path: str
     output_path: str
     scenes: list
@@ -80,6 +94,8 @@ class ReelPlan:
     defocus_intro: bool = True
     eye_track_path: str = None
     eye_span_px: float = None
+    music_path: str = None
+    music_level_db: float = MUSIC_DEFAULT_LEVEL_DB
     eye_span_in_use: float = field(default=None, init=False, repr=False)
 
 
@@ -319,8 +335,104 @@ def _copy_cuts_manifest(video_path, output_path):
     # Con la misma reescritura que el corte: si el reel queda en otra unidad de Windows, va la ruta entera
     manifest = rebase_cuts_manifest(manifest, os.path.dirname(os.path.abspath(source)),
                                     os.path.dirname(os.path.abspath(target)))
-    with open(target, "w", encoding="utf-8") as manifest_file:
-        json.dump(manifest, manifest_file, ensure_ascii=False, indent=1)
+    _write_reel_companion(target, manifest, source)
+
+
+def _copy_transcript(video_path, output_path):
+    """Leaves the transcript of the input video (<video>.words.json) next to the reel as <reel>.words.json.
+
+    The reel keeps the timeline of its input video (it starts at the same moment and has the same frames), so every
+    word keeps its times. The verifier reads it by default to check that the last word sounds complete and that the
+    reel ends with the closing question, and it is the one to pass to «reloop.py upload --transcript». Without a
+    transcript next to the input video nothing is written, as before; a transcript that does not have the shape of the
+    contract (reel_contracts.py: [{"word", "start", "end"}, …]) is not copied either. Both cases are reported."""
+    source = companion_path(video_path, WORDS_SUFFIX)
+    target = companion_path(output_path, WORDS_SUFFIX)
+    if not os.path.exists(source):
+        stale = (f"; ojo: al lado del reel quedó «{os.path.basename(target)}» de antes, que puede no ser la de este reel"
+                 if os.path.exists(target) else "")
+        print(f"  · aviso: no hay «{os.path.basename(source)}»: el reel sale sin su transcripción y el verificador "
+              f"mide el final solo por volumen{stale}", flush=True)
+        return
+    words = _read_transcript(source)
+    if words is not None:
+        _write_reel_companion(target, words, source)
+
+
+def _read_transcript(path):
+    """The words of a <video>.words.json as they are written (with «conf» and any other key), or None, with a
+    warning, if it cannot be read or is not the list of words the engine reads (transcript.Transcript)."""
+    try:
+        with open(path, encoding="utf-8") as words_file:
+            words = json.load(words_file)
+        if not isinstance(words, list):
+            raise TypeError(f"es un {type(words).__name__}, no una lista")
+        Transcript(words, os.path.basename(path))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"  · aviso: no copio «{os.path.basename(path)}» al lado del reel: no es una lista de palabras con "
+              f"«{WORD_TEXT_KEY}», «{WORD_START_KEY}» y «{WORD_END_KEY}» ({type(error).__name__}: "
+              f"{str(error)[:TRANSCRIPT_ERROR_PREVIEW]})", flush=True)
+        return None
+    return words
+
+
+def _write_reel_companion(target, data, source):
+    """Writes data as JSON next to the reel (target). A different file already there is replaced, because the reel
+    was just rendered from this input video and the old file no longer describes it, and the output says so."""
+    replaced = _differs_from_file(target, data)
+    with open(target, "w", encoding="utf-8") as companion_file:
+        json.dump(data, companion_file, ensure_ascii=False, indent=1)
+    if replaced:
+        print(f"  · aviso: ya había un «{os.path.basename(target)}» distinto al lado del reel; lo reemplacé por el de "
+              f"«{os.path.basename(source)}», que es el de este reel", flush=True)
+
+
+def _differs_from_file(path, data):
+    """True if path exists and does not hold data (a file that cannot be read as JSON counts as different)."""
+    if not os.path.exists(path):
+        return False
+    try:
+        with open(path, encoding="utf-8") as existing_file:
+            return json.load(existing_file) != data
+    except (OSError, ValueError):
+        return True
+
+
+def _copy_input_companions(video_path, output_path):
+    """Leaves next to the reel the files of its input video that describe the reel too: its cuts list and its
+    transcript."""
+    _copy_cuts_manifest(video_path, output_path)
+    _copy_transcript(video_path, output_path)
+
+
+def _music_record(soundtrack):
+    """The "music" entry of the sound record (one track for the whole reel), or an empty list without music."""
+    music = soundtrack.music
+    if music is None:
+        return []
+    return [{SOUND_MUSIC_FILE_KEY: music.file, SOUND_MUSIC_START_KEY: 0.0, SOUND_MUSIC_END_KEY: music.duration,
+             SOUND_MUSIC_LEVEL_KEY: music.level_db, SOUND_MUSIC_ABOVE_VOICE_KEY: music.above_voice_db,
+             SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY: music.pause_above_voice_db}]
+
+
+def write_sound_record(output_path, light_leaks, soundtrack):
+    """Deja al lado del reel su <reel>.sound.json (contrato en verification/reel_contracts.py): los destellos del plan y
+    cada efecto de sonido medido contra la voz en la mezcla. Con él, el verificador controla que no vuelvan los
+    destellos, que los efectos de interfaz no sobresalgan de la voz y que los «boom» no se amontonen (sound_checks.py).
+    Devuelve su ruta."""
+    record = {"schema": SOUND_SCHEMA,
+              SOUND_VOICE_REFERENCE_KEY: round(float(soundtrack.voice_reference_dbfs), 1),
+              SOUND_LIGHT_LEAKS_KEY: [round(float(leak.peak_time), 3) for leak in light_leaks],
+              SOUND_EFFECTS_KEY: [{SOUND_EFFECT_TIME_KEY: round(float(effect.time), 3),
+                                   SOUND_EFFECT_KIND_KEY: effect.kind, SOUND_EFFECT_FAMILY_KEY: effect.family,
+                                   SOUND_EFFECT_LEVEL_KEY: effect.level,
+                                   SOUND_EFFECT_ABOVE_VOICE_KEY: effect.above_voice_db}
+                                  for effect in soundtrack.effects],
+              SOUND_MUSIC_KEY: _music_record(soundtrack)}
+    path = companion_path(output_path, SOUND_SUFFIX)
+    with open(path, "w", encoding="utf-8") as record_file:
+        json.dump(record, record_file, ensure_ascii=False, indent=1)
+    return path
 
 
 def render_workers():
@@ -453,9 +565,16 @@ def render(plan):
     started = clock.time()
     frame_count, eye_track = _prepare(plan)
     _prime_scenes(plan, frame_count, eye_track)
-    print("[2/3] Mezclando tu voz con los efectos de sonido…", flush=True)
+    music = BackgroundMusic(plan.music_path, plan.music_level_db) if plan.music_path else None
+    with_music = " y la música de fondo" if music else ""
+    print(f"[2/3] Mezclando tu voz con los efectos de sonido{with_music}…", flush=True)
     audio_path = os.path.splitext(plan.output_path)[0] + ".mezcla.wav"
-    build_soundtrack(plan.video_path, plan.sound_events, audio_path)
+    soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path, music)
+    if soundtrack.music is not None:
+        pauses = soundtrack.music.pause_above_voice_db
+        in_pauses = f", {pauses:+.1f} dB en las pausas" if pauses is not None else ""
+        print(f"  · música «{soundtrack.music.file}»: {soundtrack.music.above_voice_db:+.1f} dB de la voz mientras "
+              f"hablás{in_pauses}", flush=True)
     loudness = normalization_for_input(["-i", audio_path], f"la mezcla de «{os.path.basename(plan.output_path)}»", FFMPEG)
     print(f"  · volumen: {loudness.describe()}", flush=True)
     workers = render_workers()
@@ -474,7 +593,9 @@ def render(plan):
             writer.close()
         layout_path = recorder.write(plan.output_path, frame_count)
     os.remove(audio_path)
-    _copy_cuts_manifest(plan.video_path, plan.output_path)
+    _copy_input_companions(plan.video_path, plan.output_path)
+    sound_path = write_sound_record(plan.output_path, plan.light_leaks, soundtrack)
+    print(f"  · destellos, efectos de sonido y música medidos contra la voz: {os.path.basename(sound_path)}", flush=True)
     print(f"  · dónde quedó cada texto y cada gráfico: {os.path.basename(layout_path)}", flush=True)
     print(f"✔ {plan.output_path} ({clock.time() - started:.0f} s)", flush=True)
 

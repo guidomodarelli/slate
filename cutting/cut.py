@@ -21,19 +21,30 @@ from terminal_report import SYMBOLS as SUMMARY_SYMBOLS  # noqa: E402
 from voice_analysis import analyze, load_mono  # noqa: E402
 from transcriber import voice_masks_from_analysis  # noqa: E402
 from cleanup import Cleanup, clean_audio, plan_for  # noqa: E402
-from cut_settings import (AGENT_OVERRIDE_VARIABLE, DEFAULT_BACKGROUND_DB, DEFAULT_DENOISER, DURATION_TOLERANCE_SECONDS,  # noqa: E402
-                          NO_DENOISER,
+from cut_settings import (AGENT_OVERRIDE_VARIABLE, AIR_CUSTOM, AIR_LOOSE, AIR_TIGHT, DEFAULT_BACKGROUND_DB,  # noqa: E402
+                          DEFAULT_DENOISER, DURATION_TOLERANCE_SECONDS, ENDING_TAIL_AFTER_WORD_SECONDS,
+                          LOOSE_LEAD_BEFORE_VOICE_SECONDS, MIN_ENDING_TAIL_AFTER_WORD_SECONDS,
+                          LOOSE_TAIL_AFTER_WORD_SECONDS, MAX_AIR_SECONDS, MAX_EDGE_SHIFT_SECONDS,
+                          MIN_LEAD_BEFORE_VOICE_SECONDS, MIN_OUT_TAIL_SECONDS, NO_DENOISER,
+                          TIGHT_LEAD_BEFORE_VOICE_SECONDS, TIGHT_TAIL_AFTER_WORD_SECONDS,
                           EXIT_CANCELLED, EXIT_FAILED, EXIT_OK, EXIT_USAGE, TOOL_NAME, TOOL_VERSION)
 from denoisers import ARNNDN_PREFIX, DENOISERS, INSTALL_COMMAND, DenoiserError, check_arnndn_model  # noqa: E402
 from quiet_pauses import breaths_inside, sustained_voice  # noqa: E402
 from cut_manifest import (build_manifest, default_base, discard, output_paths, publish, same_file,  # noqa: E402
                           staging_paths, write_json_atomically, write_text_atomically)
-from cut_points import PlacementError, check_with_verifier, ignore_clicks, join_adjacent, place_segments  # noqa: E402
+from cut_points import (CutAir, PlacementError, VerifierProbe, check_with_verifier, ignore_clicks,  # noqa: E402
+                        join_adjacent, place_segments, placement_masks)
+from thresholds import MIN_END_TAIL_SECONDS  # noqa: E402
 from cut_render import RenderError, render_cut  # noqa: E402
 from cut_words import TranscriptionError, load_precise_words, plain_text, remap_words, to_json_items  # noqa: E402
 from fillers import fillers_inside, find_fillers  # noqa: E402
 from media_probe import MediaError, probe, stream_durations  # noqa: E402
-from reel_contracts import WORDS_SUFFIX  # noqa: E402
+from reel_contracts import PAUSE_MARKS_SUFFIX, WORDS_SUFFIX, relative_path  # noqa: E402
+from inner_pauses import (DECIDER_LABELS, KIND_LABELS, MarksError, PauseOptions, find_pauses, load_marks,  # noqa: E402
+                          normalized, orphan_marks, pauses_document, resolve_marks, shorten_pauses)
+from pause_signals import MotionError, measure_motion  # noqa: E402
+from cut_settings import (EMPHASIS_MAX_SECONDS, MICRO_PAUSE_MAX_SECONDS, SENTENCE_MAX_SECONDS,  # noqa: E402
+                          UNINTENTIONAL_TARGET_SECONDS)
 from segment_requests import RequestError, TextRequest, TimeRequest, resolve_all  # noqa: E402
 
 use_utf8_output()
@@ -55,11 +66,32 @@ tramos:
   --tiempos INICIO FIN  en segundos del crudo, tal cual (para lo que la transcripción no tiene). También se revisan.
   Los tramos van en el orden en que los pasás: uno repetido o fuera de orden (un cold open) también vale.
 
-dónde va cada corte:
-  El inicio, ~0,1 s antes de que se escuche la primera palabra y nunca antes de que termine lo anterior. El fin,
-  0,30 s después de la última palabra o, si en el crudo sigue algo antes (otra palabra, una muletilla, una
-  respiración), en el silencio que queda. Los dos en un cuadro del video y con fundidos de 12 ms. Si un corte se
-  comería una palabra, no se corta nada y se dice cuál.
+dónde va cada corte (al ras, para que el reel vaya rápido):
+  El inicio, {_decimal(TIGHT_LEAD_BEFORE_VOICE_SECONDS)} s antes de que se escuche la primera palabra y nunca antes de que termine lo anterior. El
+  fin, {_decimal(TIGHT_TAIL_AFTER_WORD_SECONDS)} s después de la última palabra o, si en el crudo sigue algo antes (otra palabra, una muletilla,
+  una respiración), en el silencio que queda. Los dos en un cuadro del video y con fundidos de 12 ms. Si el
+  verificador todavía oye la voz en un borde (una «s» larga), ese borde se corre hacia el silencio, hasta
+  {_decimal(MAX_EDGE_SHIFT_SECONDS)} s. Si igual un corte se comería una palabra, no se corta nada y se dice cuál.
+  El último tramo deja además {_decimal(ENDING_TAIL_AFTER_WORD_SECONDS)} s después de la última palabra, el aire del final del video:
+  los {_decimal(MIN_END_TAIL_SECONDS)} s que pide el verificador más margen para que sobrevivan al redondeo a cuadros de la
+  unión y del render. Si en el crudo sigue algo antes, al menos {_decimal(MIN_ENDING_TAIL_AFTER_WORD_SECONDS)} s.
+  --continues      el clip sigue con otro en el reel (cutting/join_clips.py): su último tramo también va al ras.
+                   Usalo en todos los clips menos el último.
+  --loose          el aire de antes, para un podcast o un video más pausado: {_decimal(LOOSE_LEAD_BEFORE_VOICE_SECONDS)} s antes de la voz y
+                   {_decimal(LOOSE_TAIL_AFTER_WORD_SECONDS)} s después de la última palabra.
+  --lead S, --tail S  el aire a medida, en segundos (también sobre --loose). Queda anotado en la lista de cortes.
+
+las pausas entre palabras (adentro de cada tramo):
+  Cada silencio entre dos palabras se mide de la voz de una a la de la otra (sin respiraciones ni ruidos) y se
+  clasifica sin IA: micropausa (hasta {_decimal(MICRO_PAUSE_MAX_SECONDS)} s, no se toca), duda en el medio de una frase (se achica a
+  {_decimal(UNINTENTIONAL_TARGET_SECONDS)} s), entre oraciones o después de una coma (hasta {_decimal(SENTENCE_MAX_SECONDS)} s), énfasis antes de una palabra que
+  se remarca (hasta {_decimal(EMPHASIS_MAX_SECONDS)} s), acción (la persona hace algo, como cebar el mate: el crudo se mueve mucho más
+  que mientras habla; se respeta) o con voz adentro (una muletilla: no se toca). El movimiento se mide siempre en el
+  crudo. Cada pausa tiene un id y una confianza; quedan en <corte>.pauses.json, y Claude las revisa con
+  cutting/review_pauses.py. Las marcas de <crudo>.pause_marks.json (de la persona, en Reloop, o de Claude) ganan.
+  --keep-pause ANTES DESPUÉS  respeta tal cual la pausa entre esas dos palabras (repetible)
+  --keep-pauses               no achica ninguna pausa
+  --emphasis PALABRA          una pausa justo antes de esa palabra es de énfasis (repetible)
 
 el sonido de las pausas:
   Las respiraciones (agudos sin voz, separados de la voz por un silencio) se bajan hasta el nivel del ruido de la
@@ -72,8 +104,9 @@ el sonido de las pausas:
 qué escribe (en --salida; si no, en la carpeta de la transcripción):
   <crudo>_cut.mp4         el video cortado (HDR de iPhone pasado a SDR, solo la pista de audio AAC)
   <crudo>_cut.cuts.json   la lista de cortes que lee el verificador
-  <crudo>_cut.words.json  la transcripción del corte, con los tiempos del corte (para reel.py y felia.py upload)
+  <crudo>_cut.words.json  la transcripción del corte, con los tiempos del corte (para reel.py y reloop.py upload)
   <crudo>_cut.txt         el texto
+  <crudo>_cut.pauses.json las pausas entre palabras, con su clase, sus señales y en cuánto quedaron
   Con --plan no escribe nada: muestra los tramos, las pausas, las muletillas y las palabras dudosas (el borrador).
 
 códigos de salida:
@@ -97,6 +130,38 @@ def parse_seconds(text):
         return float(text.replace(",", "."))
     except ValueError as error:
         raise UsageError(f"«{text}» no es un tiempo en segundos (por ejemplo 25,7)") from error
+
+
+def _air_parser(flag, minimum):
+    """Seconds of air for --lead or --tail, between minimum and MAX_AIR_SECONDS."""
+    def parse(text):
+        value = parse_seconds(text)
+        if not minimum - 1e-9 <= value <= MAX_AIR_SECONDS:
+            raise UsageError(f"{flag} «{text}»: los segundos de aire van de {_decimal(minimum)} a "
+                             f"{_decimal(MAX_AIR_SECONDS)} (por ejemplo 0,1)")
+        return value
+    return parse
+
+
+def choose_air(options):
+    """The air of each cut: tight by default, the old one with --loose and custom with --lead or --tail."""
+    loose = getattr(options, "loose", False)
+    lead = LOOSE_LEAD_BEFORE_VOICE_SECONDS if loose else TIGHT_LEAD_BEFORE_VOICE_SECONDS
+    tail = LOOSE_TAIL_AFTER_WORD_SECONDS if loose else TIGHT_TAIL_AFTER_WORD_SECONDS
+    custom_lead, custom_tail = getattr(options, "lead", None), getattr(options, "tail", None)
+    mode = AIR_CUSTOM if custom_lead is not None or custom_tail is not None else (AIR_LOOSE if loose else AIR_TIGHT)
+    return CutAir(lead=lead if custom_lead is None else custom_lead, tail=tail if custom_tail is None else custom_tail,
+                  ending_air=not getattr(options, "continues", False), mode=mode)
+
+
+def describe_air(air):
+    """The air in one line, for the plan."""
+    names = {AIR_TIGHT: "al ras", AIR_LOOSE: "suelto (--loose)", AIR_CUSTOM: "a medida (--lead/--tail)"}
+    ending = (f"; el último tramo, {_decimal(ENDING_TAIL_AFTER_WORD_SECONDS)} s (el final del video; al menos "
+              f"{_decimal(MIN_ENDING_TAIL_AFTER_WORD_SECONDS)} s si en el crudo sigue algo antes)" if air.ending_air
+              else "; el clip sigue con otro (--continues): el último tramo lleva el mismo aire")
+    return (f"Aire de los cortes: {names[air.mode]}, {_decimal(air.lead)} s antes de la voz y {_decimal(air.tail)} s "
+            f"después de la última palabra{ending}")
 
 
 def parse_decibels(text):
@@ -136,6 +201,24 @@ def build_parser():
     parser.add_argument("--quitar-ruido", choices=sorted(DENOISERS) + [NO_DENOISER], default=DEFAULT_DENOISER,
                         metavar="NOMBRE", help="reductor de ruido de FFmpeg: " + ", ".join(sorted(DENOISERS)) +
                         f" (por defecto {DEFAULT_DENOISER}; {NO_DENOISER} lo apaga)")
+    parser.add_argument("--loose", action="store_true",
+                        help=f"el aire de antes ({_decimal(LOOSE_LEAD_BEFORE_VOICE_SECONDS)} s antes de la voz y "
+                        f"{_decimal(LOOSE_TAIL_AFTER_WORD_SECONDS)} s después), para un podcast o un video pausado")
+    parser.add_argument("--lead", type=_air_parser("--lead", MIN_LEAD_BEFORE_VOICE_SECONDS), metavar="SEGUNDOS",
+                        help=f"aire antes de la voz de cada tramo (por defecto {_decimal(TIGHT_LEAD_BEFORE_VOICE_SECONDS)}, "
+                        "al ras)")
+    parser.add_argument("--tail", type=_air_parser("--tail", MIN_OUT_TAIL_SECONDS), metavar="SEGUNDOS",
+                        help=f"aire después de la última palabra de cada tramo (por defecto "
+                        f"{_decimal(TIGHT_TAIL_AFTER_WORD_SECONDS)}, al ras)")
+    parser.add_argument("--keep-pause", nargs=2, action="append", dest="keep_pause", default=[],
+                        metavar=("ANTES", "DESPUES"),
+                        help="respeta tal cual la pausa entre esas dos palabras (repetible; por ejemplo cuando ceba el mate)")
+    parser.add_argument("--keep-pauses", action="store_true", help="no achica ninguna pausa entre palabras")
+    parser.add_argument("--emphasis", action="append", default=[], metavar="PALABRA",
+                        help="palabra clave: una pausa justo antes de ella es de énfasis (repetible)")
+    parser.add_argument("--continues", action="store_true",
+                        help="el clip sigue con otro en el reel (join_clips.py): el último tramo no deja el aire del "
+                        "final del video")
     parser.add_argument("-n", "--plan", action="store_true", help="muestra dónde va cada corte sin escribir nada")
     parser.add_argument("-f", "--force", action="store_true", help="pisa las salidas si ya existen")
     parser.add_argument("--json", action="store_true", help="un solo documento JSON en stdout (para scripts y agentes)")
@@ -245,6 +328,10 @@ class Plan:
     breaths: list = field(default_factory=list)
     written: dict = field(default_factory=dict)
     duration: float = 0.0
+    air: object = None
+    pauses: list = field(default_factory=list)
+    pause_warnings: list = field(default_factory=list)
+    motion_source: str = None
 
 
 def choose_cleanup(options):
@@ -262,17 +349,61 @@ def choose_cleanup(options):
                    denoiser=denoiser), warnings
 
 
+def pause_options(options, paths):
+    """What the person asked for about pauses, plus the marks of <raw>.pause_marks.json (in the project folder).
+    UsageError if the marks file is broken."""
+    stem = os.path.splitext(os.path.basename(paths.raw))[0]
+    try:
+        marks = load_marks(os.path.join(paths.folder, stem + PAUSE_MARKS_SUFFIX))
+    except MarksError as error:
+        raise UsageError(str(error)) from error
+    keep_pairs = tuple((normalized(before), normalized(after))
+                       for before, after in getattr(options, "keep_pause", None) or [])
+    emphasis = tuple(normalized(word) for word in getattr(options, "emphasis", None) or [])
+    return PauseOptions(bool(getattr(options, "keep_pauses", False)), keep_pairs, emphasis, resolve_marks(marks)), marks
+
+
+def measure_pauses(plan, paths, options, analysis, samples, masks, placed, probe):
+    """Classifies the pauses between words of the segments and splits the segments where they must be shortened.
+    Motion is measured on the voice's raw file (paths.raw), never on an edited video (it may have text or another
+    image on top)."""
+    settings, marks = pause_options(options, paths)
+    motion = None
+    if any(segment.first_index is not None and segment.last_index > segment.first_index for segment in placed):
+        try:
+            motion = measure_motion(paths.raw)
+            plan.motion_source = paths.raw
+        except MotionError as error:
+            plan.pause_warnings.append(f"no pude medir el movimiento del crudo ({error}): las pausas se clasifican sin "
+                                       "esa señal")
+    plan.pauses = find_pauses(plan.words, placed, masks, os.path.basename(paths.raw), analysis, samples, motion, settings)
+    for mark in orphan_marks(marks, plan.pauses):
+        plan.pause_warnings.append(f"la marca de la pausa {mark['id']} ({mark.get('author')}) no encuentra su pausa en "
+                                   "este corte (cambió el corte o la transcripción): la ignoro")
+    found = {(normalized(pause.before_text), normalized(pause.after_text)) for pause in plan.pauses}
+    for before, after in getattr(options, "keep_pause", None) or []:
+        if (normalized(before), normalized(after)) not in found:
+            plan.pause_warnings.append(f"--keep-pause «{before}» «{after}»: no hay una pausa entre esas dos palabras en "
+                                       "los tramos")
+    return shorten_pauses(placed, plan.words, masks, float(plan.media.frames_per_second), plan.media.duration,
+                          plan.pauses, probe)
+
+
 def build_plan(paths, options, reporter):
     reporter.step("Leyendo el crudo y su transcripción")
     plan = Plan()
     plan.media = probe(paths.raw)
     plan.words = load_precise_words(paths.raw_words)
     resolved = resolve_all(plan.words, options.requests)
-    analysis = analyze(load_mono(paths.raw))
-    masks = ignore_clicks(voice_masks_from_analysis(analysis))
+    samples = load_mono(paths.raw)
+    analysis = analyze(samples)
+    masks = ignore_clicks(placement_masks(voice_masks_from_analysis(analysis)))
     reporter.step("Ubicando los cortes en silencio")
-    placed = place_segments(plan.words, resolved, masks, float(plan.media.frames_per_second), plan.media.duration)
-    plan.placed = join_adjacent(placed)
+    plan.air = choose_air(options)
+    verifier_probe = VerifierProbe(analysis, plan.words)
+    placed = place_segments(plan.words, resolved, masks, float(plan.media.frames_per_second), plan.media.duration,
+                            plan.air, verifier_probe)
+    plan.placed = measure_pauses(plan, paths, options, analysis, samples, masks, join_adjacent(placed), verifier_probe)
     check_with_verifier(analysis, plan.words, plan.placed)
     segments = [[segment.start, segment.end] for segment in plan.placed]
     plan.cut_words = remap_words(plan.words, segments)
@@ -302,8 +433,14 @@ def render_plan(plan, paths, options, reporter, plain_progress):
         check_rendered(staged["video"], plan.duration)
         write_json_atomically(staged["words"], to_json_items(plan.cut_words))
         write_text_atomically(staged["txt"], plain_text(plan.cut_words) + "\n")
+        write_json_atomically(staged["pauses"], pauses_document(
+            plan.pauses, relative_path(paths.raw, paths.folder), relative_path(paths.raw_words, paths.folder),
+            relative_path(plan.motion_source, paths.folder) if plan.motion_source else None))
         options_record = {"hdr_a_sdr": plan.media.is_hdr, "cuadros_por_segundo": str(plan.media.frames_per_second),
+                          "aire": plan.air.as_dict(),
                           "respiraciones_bajadas": len(plan.breaths), **plan.cleanup.as_dict(),
+                          "pausas": {"achicadas": sum(pause.shortened for pause in plan.pauses),
+                                     "no_achicar_ninguna": bool(getattr(options, "keep_pauses", False))},
                           "avisos_del_sonido": plan.warnings}
         manifest = build_manifest(os.path.basename(paths.outputs["video"]), paths.raw, paths.raw_words, paths.folder,
                                   [[segment.start, segment.end] for segment in plan.placed],
@@ -333,12 +470,48 @@ def _segment_text(words, segment):
 
 
 def pauses(plan):
-    """Silencio entre la última palabra de un tramo y la primera del siguiente, ya en el corte."""
+    """Silence between the last word of a segment and the first of the next one, already in the cut (also where a
+    pause was shortened)."""
     result = []
     for number, (current, following) in enumerate(zip(plan.placed, plan.placed[1:]), start=1):
         if current.tail is not None and following.lead is not None:
             result.append((number, current.tail + following.lead))
     return result
+
+
+def _signals_text(signals):
+    parts = []
+    if signals.get("punctuation"):
+        parts.append(f"signo «{signals['punctuation']}»")
+    if signals.get("motion_ratio") is not None:
+        parts.append(f"movimiento {_decimal(signals['motion_ratio'], 1)}×")
+    if signals.get("energy_jump_db") is not None:
+        parts.append(f"energía {signals['energy_jump_db']:+.1f} dB".replace(".", ","))
+    if signals.get("pitch_jump_semitones") is not None:
+        parts.append(f"tono {signals['pitch_jump_semitones']:+.1f} st".replace(".", ","))
+    if signals.get("emphasis_word"):
+        parts.append("palabra clave")
+    return ", ".join(parts) or "sin señales medidas"
+
+
+def write_inner_pauses(plan, stream):
+    """Each pause between words (short id, words, duration, kind, who decided, resulting length and why), then the
+    pause warnings, which are written even when there is no pause to list (an orphan mark must always be reported)."""
+    if plan.pauses:
+        _write_pause_lines(plan, stream)
+    for warning in plan.pause_warnings:
+        stream.write(f"⚠ {warning}\n")
+
+
+def _write_pause_lines(plan, stream):
+    source = f" (movimiento medido en el crudo «{os.path.basename(plan.motion_source)}»)" if plan.motion_source else ""
+    stream.write(f"Pausas entre palabras ({len(plan.pauses)}){source}:\n")
+    for pause in plan.pauses:
+        result = f"queda en {_decimal(pause.result_duration)} s" if pause.shortened else "queda igual"
+        doubt = f" · confianza baja: {'; '.join(pause.confidence_reasons)}" if pause.confidence_reasons else ""
+        stream.write(f"  [{pause.id[:7]}] tramo {pause.segment}: «{pause.before_text} | {pause.after_text}» "
+                     f"{_decimal(pause.duration)} s · {KIND_LABELS[pause.kind]} ({DECIDER_LABELS[pause.decided_by]}) · "
+                     f"{result} · {'; '.join(pause.reasons)} · {_signals_text(pause.signals)}{doubt}\n")
 
 
 def doubtful_words(plan):
@@ -350,13 +523,17 @@ def print_plan(plan, paths, options, stream):
     name = os.path.basename(paths.outputs["video"])
     stream.write(f"{os.path.basename(paths.raw)} → {name} · {len(plan.placed)} tramos · {_decimal(plan.duration, 1)} s "
                  f"(de {_decimal(plan.media.duration, 1)} s)\n")
+    if plan.air:
+        stream.write(describe_air(plan.air) + "\n")
     for number, segment in enumerate(plan.placed, start=1):
-        air = "" if segment.lead is None else f"  aire {_decimal(segment.lead)} / {_decimal(segment.tail)} s"
+        air = ("" if segment.lead is None else
+               f"  aire {_decimal(segment.lead)} s antes de la voz · {_decimal(segment.tail)} s después")
         stream.write(f"{number:3d}  {_decimal(segment.start)} → {_decimal(segment.end)} s ({_decimal(segment.duration)} s)"
                      f"{air}  {_segment_text(plan.words, segment)}\n")
     gaps = pauses(plan)
     if gaps:
-        stream.write("Pausas entre tramos: " + "; ".join(f"{number}→{number + 1} {_decimal(gap)} s" for number, gap in gaps) + "\n")
+        stream.write("Silencio en cada corte: " + "; ".join(f"{number}→{number + 1} {_decimal(gap)} s" for number, gap in gaps) + "\n")
+    write_inner_pauses(plan, stream)
     if plan.fillers:
         stream.write(f"Voz sin transcribir adentro de los tramos ({len(plan.fillers)}), ¿una muletilla?:\n")
         for number, filler in plan.fillers:
@@ -382,7 +559,7 @@ def print_plan(plan, paths, options, stream):
     if plan.media.is_hdr:
         stream.write("El crudo es HDR (HLG/PQ): el corte sale en SDR bt709 para que no se vea lavado\n")
     if plan.written:
-        stream.write("Escribió: " + ", ".join(display_path(plan.written[key]) for key in ("video", "cuts", "words", "txt")) + "\n")
+        stream.write("Escribió: " + ", ".join(display_path(plan.written[key]) for key in ("video", "cuts", "words", "txt", "pauses")) + "\n")
     elif options.plan:
         stream.write("Plan: no se escribió nada (sacá --plan para cortar)\n")
     stream.flush()
@@ -397,13 +574,17 @@ def json_document(plan, paths, options, error=None):
             "duracion": round(plan.duration, 3),
             "cuadros_por_segundo": str(plan.media.frames_per_second),
             "hdr_a_sdr": plan.media.is_hdr,
-            "tramos": [{"inicio": round(segment.start, 4), "fin": round(segment.end, 4), "duracion": round(segment.duration, 3),
+            "aire": plan.air.as_dict() if plan.air else None,
+            "tramos":[{"inicio": round(segment.start, 4), "fin": round(segment.end, 4), "duracion": round(segment.duration, 3),
                         "aire_antes": None if segment.lead is None else round(segment.lead, 3),
                         "aire_despues": None if segment.tail is None else round(segment.tail, 3),
                         "en_cuadro": segment.aligned, "pedido": segment.request.as_dict(),
                         "texto": None if segment.first_index is None else plain_text(plan.words[segment.first_index:segment.last_index + 1])}
                        for segment in plan.placed],
             "pausas": [{"entre": [number, number + 1], "segundos": round(gap, 3)} for number, gap in pauses(plan)],
+            "pausas_entre_palabras": [pause.as_dict() for pause in plan.pauses],
+            "movimiento_medido_en": plan.motion_source,
+            "avisos_de_pausas": plan.pause_warnings,
             "muletillas": [{"tramo": number, "inicio": filler.start, "fin": filler.end,
                             "entre": [plan.words[filler.before_index].text, plan.words[filler.before_index + 1].text]}
                            for number, filler in plan.fillers],
@@ -433,6 +614,19 @@ def equivalent_command(options):
         parts += ["--bajar-fondo", f"{options.bajar_fondo:g}"]
     if options.quitar_ruido != DEFAULT_DENOISER:
         parts += ["--quitar-ruido", options.quitar_ruido]
+    if options.loose:
+        parts.append("--loose")
+    for flag, value in (("--lead", options.lead), ("--tail", options.tail)):
+        if value is not None:
+            parts += [flag, f"{value:g}"]
+    for before, after in options.keep_pause or []:
+        parts += ["--keep-pause", quote(before), quote(after)]
+    if options.keep_pauses:
+        parts.append("--keep-pauses")
+    for word in options.emphasis or []:
+        parts += ["--emphasis", quote(word)]
+    if options.continues:
+        parts.append("--continues")
     if options.plan:
         parts.append("--plan")
     return " ".join(parts)

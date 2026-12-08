@@ -15,7 +15,7 @@ from thresholds import (ANALYSIS_SAMPLE_RATE, BREATH_BAND_HZ, BREATH_MAX_TILT_DB
                       BREATH_PAUSE_AFTER_VOICE_SECONDS, BREATH_PAUSE_BEFORE_VOICE_SECONDS, BREATH_SEARCH_SECONDS,
                       ENERGY_SMOOTHING_WINDOWS, ENERGY_WINDOW_SECONDS, FFMPEG, MIN_SUSTAINED_VOICE_SECONDS,
                       NOISE_FLOOR_PERCENTILE, SIBILANT_BAND_HZ, SIBILANT_EXCESS_DB, SPECTRUM_FRAME_SAMPLES,
-                      VOICE_BAND_HZ, VOICE_EXCESS_DB)
+                      STRONG_VOICE_PERCENTILE, STRONG_VOICE_RANGE_DB, VOICE_BAND_HZ, VOICE_EXCESS_DB)
 
 SILENT_DB = -120.0
 POWER_EPSILON = 1e-12
@@ -138,6 +138,42 @@ def speech_windows(analysis, sibilant_excess_db, min_breath_seconds):
 
 def _window_index(seconds):
     return int(round(seconds / ENERGY_WINDOW_SECONDS))
+
+
+def strong_voice_windows(analysis):
+    """Does the strong voice sound in each window? The voice band within STRONG_VOICE_RANGE_DB of the
+    STRONG_VOICE_PERCENTILE percentile of the raw file's voiced windows, sustained for at least
+    MIN_SUSTAINED_VOICE_SECONDS. A mouth noise, a click or a breath does not reach it (thresholds.py, «Real voice»)."""
+    vowel = analysis.voice_band - analysis.room_voice_db >= VOICE_EXCESS_DB
+    if not vowel.any():
+        return np.zeros(len(analysis.voice_band), bool)
+    level = float(np.percentile(analysis.voice_band[vowel], STRONG_VOICE_PERCENTILE))
+    strong = vowel & (analysis.voice_band >= level - STRONG_VOICE_RANGE_DB)
+    return _sustained(strong, max(1, _window_index(MIN_SUSTAINED_VOICE_SECONDS)))
+
+
+def anchored_speech(analysis, speech):
+    """speech (a speech mask per window) without what is not a word: each sound with strong voice
+    (strong_voice_windows) stays, plus the ones glued to one of those, before with less than
+    BREATH_PAUSE_BEFORE_VOICE_SECONDS of silence (a soft initial consonant) or after with up to
+    BREATH_PAUSE_AFTER_VOICE_SECONDS (the final «s»), chained. A mouth noise, a click, a breath or an outside noise,
+    apart from the voice and without strong voice, goes away: so each word's start and end are those of its voice."""
+    speech = np.asarray(speech, bool)
+    strong = strong_voice_windows(analysis)
+    runs = _runs(speech)
+    kept = [bool(strong[first:after_last].any()) for first, after_last in runs]
+    max_gap_before = _window_index(BREATH_PAUSE_BEFORE_VOICE_SECONDS)
+    max_gap_after = _window_index(BREATH_PAUSE_AFTER_VOICE_SECONDS)
+    for index in range(len(runs) - 2, -1, -1):        # glued before the voice, from back to front
+        if not kept[index] and kept[index + 1] and runs[index + 1][0] - runs[index][1] < max_gap_before:
+            kept[index] = True
+    for index in range(1, len(runs)):                 # glued after the voice
+        if not kept[index] and kept[index - 1] and runs[index][0] - runs[index - 1][1] <= max_gap_after:
+            kept[index] = True
+    anchored = np.zeros(len(speech), bool)
+    for (first, after_last), keep in zip(runs, kept):
+        anchored[first:after_last] = keep
+    return anchored
 
 
 def _sustained(mask, minimum_windows):

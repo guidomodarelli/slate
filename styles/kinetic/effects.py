@@ -1,4 +1,5 @@
-"""Efectos de cuadro completo: destellos de luz con pinceladas, zoom con desenfoque, pixelado y desenfoque de foco."""
+"""Full-frame effects: brushstroke light leaks (only to re-render older plans), zoom blur (on cuts between angles and
+in the folder scene), pixelate (on a cut, from the plan) and focus blur."""
 import math
 from functools import lru_cache
 
@@ -106,7 +107,9 @@ class LightLeak:
 
 
 class Pixelate:
-    """Pixelado que crece y vuelve, centrado en peak_time."""
+    """A pixelate transition that grows and comes back, centered on peak_time (a cut): the blocks grow from 4 px to
+    PIXELATE_MAX_BLOCK_PX at the peak and shrink back within PIXELATE_HALF_SECONDS on each side (Guido, 03/12/2026:
+    the transitions come back)."""
 
     def __init__(self, peak_time):
         self.peak_time = peak_time

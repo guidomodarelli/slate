@@ -205,7 +205,8 @@ def _face_box_around(eye_x, eye_y, source_to_canvas, eye_span=EYE_SPAN_SOURCE_PX
 
 
 class TalkingScene(Scene):
-    """Vos hablando, con cortes entre «ángulos» (zoom, posición y giro) y un zoom con desenfoque en cada corte."""
+    """You talking, with cuts between "angles" (zoom, position and rotation) and a zoom blur on the ZOOM_BLUR_FRAMES
+    frames on each side of every cut (Guido, 03/12/2026: the transitions come back)."""
     supports_subject_mask = True
 
     def __init__(self, start, end, timeline):

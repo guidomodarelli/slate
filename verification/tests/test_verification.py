@@ -25,7 +25,8 @@ from layout_checks import check_layout, load_layout  # noqa: E402
 from instagram_zones import (BOTTOM_CAPTION_TOP_PX, CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX,  # noqa: E402
                              EDGE_ZONE_NAME, FRAME_SIZE, RIGHT_BUTTONS_LEFT_PX, RIGHT_BUTTONS_TOP_PX, SIDE_MARGIN_PX,
                              TOP_BAR_HEIGHT_PX, TOP_CAUTION_BOTTOM_PX, ZONES, cautions, intrusions, safe_area)
-from closing_question import check_closing_question, closing_of_script, review_closing, spoken_ending  # noqa: E402
+from closing_question import (FORMATS, INTENTIONS, REQUEST_TYPES, check_closing_question, closing_of_script,
+                              review_closing, spoken_ending)  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from script_hook import find_saves  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: E402
@@ -265,6 +266,35 @@ def test_a_thump_that_barely_touches_the_voice_band_is_not_a_word():
     assert find_cut_problems(analysis, [Word("trabajar", 1.0, 1.5)], [[0.5, 1.77]]) == []
 
 
+def test_a_mouth_noise_far_below_the_voice_is_not_speech_but_an_s_glued_to_it_is():
+    # IMG_5022 (03/12/2026): the mouth noise before «Con» was 30 dB below the voice and counted as voice
+    from voice_analysis import anchored_speech, voice_windows
+    # The noise rises 11 dB over the room in the voice band (it counts as sound) and stays 31 dB below the voice
+    analysis = _audio(4.0, [(0.5, 0.8, "hiss", 0.4), (1.0, 1.5, "voice"), (1.5, 1.6, "s", 0.02)])
+    raw = voice_windows(analysis)
+    speech = anchored_speech(analysis, raw)
+    assert raw[55:75].any() and not speech[50:80].any(), "el ruido de boca suena, pero no es voz de una palabra"
+    assert speech[105:145].all() and speech[152:158].all(), "la voz y la «s» pegada a ella sí"
+
+
+def _side(analysis, start, end, label="«IMG_1.MOV»", key="a"):
+    from join_silences import CutSide
+    return CutSide(label, key, analysis, start, end, end - start)
+
+
+def test_a_join_with_more_than_a_third_of_a_second_of_silence_is_a_warning():
+    # Reel «skill»: 12 of 22 joins left 0.4–0.9 s between the voice on one side and the other's
+    from join_silences import check_join_silences
+    first = _audio(3.0, [(0.5, 1.0, "voice")])
+    second = _audio(3.0, [(0.3, 0.6, "hiss", 0.4), (1.0, 1.5, "voice")])   # a mouth noise before the voice
+    tight = check_join_silences([_side(first, 0.4, 1.10), _side(second, 0.9, 1.6, "«IMG_2.MOV»", "b")])
+    loose = check_join_silences([_side(first, 0.4, 1.30), _side(second, 0.3, 1.6, "«IMG_2.MOV»", "b")])
+    assert tight.status == OK and tight.name == "Pausas", tight
+    assert loose.status == WARNING and "«IMG_2.MOV»" in loose.detail and "segundo 0.90" in loose.detail, loose
+    contiguous = check_join_silences([_side(first, 0.4, 0.8), _side(first, 0.8, 1.6)])
+    assert contiguous.status == OK, "dos tramos que se tocan en el mismo crudo no son un corte"
+
+
 def test_warns_when_the_room_noise_is_close_to_the_voice():
     # S2: EXEN6302 tiene la voz 12 dB sobre el ruido de la habitación; conviene 20 o más.
     speech = [(0.5, 1.5, "voice"), (2.0, 3.0, "voice")]
@@ -474,24 +504,24 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
         bash_reels = _git_bash_path(reels)
         under_home = os.path.relpath(reels, os.path.expanduser("~"))
         bash_under_home = under_home.replace(os.sep, "/")
-        upload = f"{KIT_PYTHON} {KIT_TOOLS}/felia.py upload"
+        upload = f"{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload"
         cases = [
             ("Bash", f'cd "{bash_reels}" && {upload} reel.mp4 --title v1', target),
-            ("Bash", f'PY={KIT_PYTHON}; H={KIT_TOOLS}; $PY $H/felia.py upload "3 Editados/X/reel.mp4" --title v1', target),
+            ("Bash", f'PY={KIT_PYTHON}; H={KIT_TOOLS}; $PY $H/reloop.py upload "3 Editados/X/reel.mp4" --title v1', target),
             ("Bash", f'cd "{bash_reels}" && {upload} 2026_reel.mp4 --title v1', os.path.join(reels, "2026_reel.mp4")),
             ("Bash", f'cd "{bash_reels}" && {upload} --title=v1 reel.mp4', target),
             ("Bash", f'cd "{bash_reels}" && {upload} --transcript=reel.words.json reel.mp4 --title v1', target),
             ("Bash", f'{upload} "$HOME/{bash_under_home}/reel.mp4" --title v1', target),
             ("Bash", f'{upload} "${{HOME}}/{bash_under_home}/reel.mp4" --title v1', target),
-            ("Bash", f'Felia={KIT_TOOLS}/felia.py; cd "{bash_reels}" && {KIT_PYTHON} "$Felia" upload reel.mp4 --title v1', target),
-            ("Bash", f'cd {KIT_TOOLS} && {KIT_PYTHON} -m felia upload "{bash_reels}/reel.mp4" --title v1', target),
+            ("Bash", f'Reloop={KIT_TOOLS}/reloop.py; cd "{bash_reels}" && {KIT_PYTHON} "$Reloop" upload reel.mp4 --title v1', target),
+            ("Bash", f'cd {KIT_TOOLS} && {KIT_PYTHON} -m reloop upload "{bash_reels}/reel.mp4" --title v1', target),
             ("Bash", f'(cd "{bash_reels}" && {upload} reel.mp4 --title v1)', target),
             ("Bash", f'V="{bash_reels}/reel.mp4"; {upload} "$V" --title v1', target),
             ("Bash", f'cd "{bash_reels}" && {upload} \\\n  reel.mp4 --title v1 2>&1 | tail -1', target),
             ("Bash", f'{KIT_PYTHON} {KIT_TOOLS}/scale.py make tablero pedido-1 --video "{bash_reels}/reel.mp4"', target),
         ]
         if os.name == "nt":
-            powershell_upload = f'& {POWERSHELL_PYTHON} "{POWERSHELL_TOOLS}\\felia.py" upload'
+            powershell_upload = f'& {POWERSHELL_PYTHON} "{POWERSHELL_TOOLS}\\reloop.py" upload'
             cases += [
                 ("PowerShell", f'{powershell_upload} "{target}" --title "v1"', target),
                 ("PowerShell", f'cd {plain}; {powershell_upload} reel.mp4 --title "v1"', os.path.join(plain, "reel.mp4")),
@@ -499,7 +529,7 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
                 ("PowerShell", f'Push-Location "{reels}"; {powershell_upload} reel.mp4', target),
                 ("PowerShell", f'{powershell_upload} "$env:USERPROFILE\\{under_home}\\reel.mp4"', target),
                 ("PowerShell", f'{powershell_upload} "3 Editados\\X\\reel.mp4"', target),
-                ("PowerShell", f'$felia = "{POWERSHELL_TOOLS}\\felia.py"; & {POWERSHELL_PYTHON} $felia upload "{target}"', target),
+                ("PowerShell", f'$reloop = "{POWERSHELL_TOOLS}\\reloop.py"; & {POWERSHELL_PYTHON} $reloop upload "{target}"', target),
             ]
         for shell, command, expected in cases:
             uploads = find_uploads(command, project, powershell=shell == "PowerShell")
@@ -511,14 +541,14 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
 def test_blocks_uploads_whose_video_it_cannot_find():
     with tempfile.TemporaryDirectory() as folder:
         open(os.path.join(folder, "reel.mp4"), "wb").close()
-        upload = f"{KIT_PYTHON} {KIT_TOOLS}/felia.py upload"
+        upload = f"{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload"
         commands = [
             f'for f in *.mp4; do {upload} "$f" --title v1; done',             # el video sale de un bucle
             f'{upload} no_existe.mp4 --title v1',                                 # el archivo no está
             f'{upload} --title v1',                                               # falta el video
             f'{upload} "reel.mp4 --title v1',                                     # comillas sin cerrar
             f'cd "$CARPETA_SIN_DEFINIR" && {upload} reel.mp4',                    # no se sabe en qué carpeta está
-            '"$FELIA_SIN_DEFINIR" upload reel.mp4 --title v1',                      # no se sabe qué script sube
+            '"$RELOOP_SIN_DEFINIR" upload reel.mp4 --title v1',                      # no se sabe qué script sube
             f'{KIT_PYTHON} {KIT_TOOLS}/scale.py make tablero pedido-1',         # scale.py arma y sube sin verificar
         ]
         for command in commands:
@@ -531,8 +561,8 @@ def test_blocks_uploads_whose_video_it_cannot_find():
 def test_lets_through_commands_that_do_not_upload():
     with tempfile.TemporaryDirectory() as folder:
         open(os.path.join(folder, "reel.mp4"), "wb").close()
-        commands = ["ls -la", f"echo {KIT_TOOLS}/felia.py upload reel.mp4", 'grep -n "felia.py upload" CLAUDE.md',
-                    'git commit -m "upload el felia nuevo"', f"{KIT_PYTHON} {KIT_TOOLS}/felia.py list",
+        commands = ["ls -la", f"echo {KIT_TOOLS}/reloop.py upload reel.mp4", 'grep -n "reloop.py upload" CLAUDE.md',
+                    'git commit -m "upload el reloop nuevo"', f"{KIT_PYTHON} {KIT_TOOLS}/reloop.py list",
                     f"{KIT_PYTHON} {KIT_TOOLS}/scale.py join tablero pedido-1 --output base.mp4"]
         for command in commands:
             assert _hook(command, folder) == (EXIT_ALLOW, ""), command
@@ -550,7 +580,7 @@ def test_blocks_a_cut_reel_and_lets_good_reels_and_other_formats_through():
                  ("carrusel.mp4", "--skill carrusel-podcast", EXIT_ALLOW), ("horizontal.mp4", "--skill podcast", EXIT_ALLOW),
                  ("historias.mp4", "--skill historias", EXIT_ALLOW), ("carrusel.mp4", "--skill reel", EXIT_BLOCK)]
         for name, options, expected in cases:
-            command = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "{os.path.join(folder, name)}" --title v1 {options}'
+            command = f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{os.path.join(folder, name)}" --title v1 {options}'
             exit_code, message = _hook(command, folder)
             assert exit_code == expected, f"{name} {options}: esperaba {expected} y dio {exit_code}\n{message}"
         results, sheet = verify_reel(good)
@@ -565,7 +595,7 @@ def test_a_reel_without_its_cuts_list_is_blocked_unless_the_list_says_why():
         reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
         _write_json(os.path.join(folder, "reel" + WORDS_SUFFIX),
                     [{"word": text, "start": start, "end": end} for text, start, end in GOOD_REEL_WORDS])
-        command = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "{reel}" --title v1'
+        command = f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{reel}" --title v1'
         cuts_list = os.path.splitext(reel)[0] + CUTS_MANIFEST_SUFFIX
         exit_code, message = _hook(command, folder)
         assert exit_code == EXIT_BLOCK and "lista de cortes" in message, message
@@ -584,7 +614,7 @@ def test_blocks_a_reel_that_cannot_be_verified():
         reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
         _write_json(os.path.splitext(reel)[0] + CUTS_MANIFEST_SUFFIX, {MANIFEST_UNVERIFIABLE_KEY: "prueba"})
         _write_json(os.path.join(folder, "reel" + WORDS_SUFFIX), [{"word": "hola", "start": None, "end": None}])
-        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "{reel}" --title v1', folder)
+        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{reel}" --title v1', folder)
         assert exit_code == EXIT_BLOCK and "No pude verificar" in message, message
 
 
@@ -613,10 +643,111 @@ def test_an_older_project_with_its_cuts_list_under_the_old_name_is_still_verifie
         _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.58]], suffix=LEGACY_CUTS_MANIFEST_SUFFIX)
         cuts = {result.name: result for result in verify_reel(reel)[0]}["Cortes"]
         assert cuts.status == ERROR and "trabajo" in cuts.detail, "la lista con el nombre viejo se tiene que leer"
-        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "{reel}" --title v1', folder)
+        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{reel}" --title v1', folder)
         assert exit_code == EXIT_BLOCK and "trabajo" in message, message
         _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.95]])   # la nueva, buena, al lado de la vieja
         assert {result.name: result.status for result in verify_reel(reel)[0]}["Cortes"] == OK
+
+
+def test_the_cuts_list_of_several_sources_is_read_one_piece_per_raw_and_older_lists_keep_their_meaning():
+    from reel_contracts import (cut_times_in_video, is_multi_source_manifest, manifest_pieces,
+                                rebase_cuts_manifest)
+    single = {"fuente": "crudo.mp4", "transcripcion_fuente": "crudo.words.json", "segmentos": [[0, 2], [3, 4.5], [6, 7]]}
+    assert cut_times_in_video(single) == [2, 3.5], "con una fuente, los tramos uno detrás de otro, como siempre"
+    assert manifest_pieces(single)[0]["duracion"] == 4.5
+    several = {"piezas": [{"fuente": "a.MOV", "transcripcion_fuente": "a.words.json", "segmentos": [[1, 2], [3, 4]],
+                           "duracion": 2.05},
+                          {"fuente": "b.MOV", "transcripcion_fuente": "b.words.json", "segmentos": [[0.5, 1.5]],
+                           "duracion": 1.0}]}
+    assert is_multi_source_manifest(several)
+    assert [round(time, 6) for time in cut_times_in_video(several)] == [1.0, 2.05], "el de adentro y la unión"
+    # «piezas» described what was joined in older lists (join_pieces, assemble.py): those are not multi-source
+    old_join = dict(single, piezas=[{"video": "pieces/hook_v1.mp4", "lista": "pieces/hook_v1.cuts.json"}])
+    old_assemble = {MANIFEST_UNVERIFIABLE_KEY: "unido de 23 clips", "piezas": ["IMG_5028_cut", "IMG_5022_cut"]}
+    assert not is_multi_source_manifest(old_join) and not is_multi_source_manifest(old_assemble)
+    assert cut_times_in_video(old_join) == [2, 3.5] and manifest_pieces(old_assemble) == []
+    rebased = rebase_cuts_manifest(several, os.path.join("p", "3 Editados", "X"), os.path.join("p", "3 Editados", "X", "v"))
+    assert [piece["fuente"] for piece in rebased["piezas"]] == ["../a.MOV", "../b.MOV"], rebased
+    assert several["piezas"][0]["fuente"] == "a.MOV", "no toca la lista original"
+
+
+def test_verify_reel_checks_every_cut_of_every_piece_of_a_reel_joined_from_several_raws():
+    with tempfile.TemporaryDirectory() as folder:
+        first_raw = _synthetic_video(folder, "IMG_1.mp4", [(1.0, 1.62)], duration=4.0)
+        second_raw = _synthetic_video(folder, "IMG_2.mp4", [(0.5, 0.9)], duration=2.0)
+        for raw, word in ((first_raw, ("trabajo", 1.0, 1.5)), (second_raw, ("hola", 0.5, 0.8))):
+            _write_json(os.path.splitext(raw)[0] + WORDS_SUFFIX, [{"word": word[0], "start": word[1], "end": word[2]}])
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        cuts_list = os.path.splitext(reel)[0] + CUTS_MANIFEST_SUFFIX
+
+        def write(first_end):
+            _write_json(cuts_list, {"piezas": [
+                {"fuente": "IMG_1.mp4", "transcripcion_fuente": "IMG_1.words.json", "segmentos": [[0.5, first_end]],
+                 "duracion": round(first_end - 0.5, 3)},
+                {"fuente": "IMG_2.mp4", "transcripcion_fuente": "IMG_2.words.json", "segmentos": [[0.3, 1.2]],
+                 "duracion": 0.9}]})
+
+        write(1.58)   # the first piece eats the end of «trabajo»
+        by_name = {result.name: result for result in verify_reel(reel, director_sheets=False)[0]}
+        cuts = by_name["Cortes"]
+        assert cuts.status == ERROR and "pieza 1 («IMG_1.mp4»)" in cuts.detail and "segundo 1.08 del video" in cuts.detail, cuts
+        exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{reel}" --title v1', folder)
+        assert exit_code == EXIT_BLOCK and "trabajo" in message, message
+        write(1.95)   # with air after the voice
+        by_name = {result.name: result for result in verify_reel(reel, director_sheets=False)[0]}
+        assert by_name["Cortes"].status == OK and "2 tramos de 2 piezas (1 uniones)" in by_name["Cortes"].detail, by_name["Cortes"]
+        assert by_name["Ruido"].status == OK and "más ruidoso" in by_name["Ruido"].detail, by_name["Ruido"]
+        _write_json(cuts_list, {"piezas": [{"fuente": "IMG_1.mp4", "transcripcion_fuente": "IMG_1.words.json",
+                                            "segmentos": [[0.5, 1.95]]}]})   # without «duracion»
+        broken = {result.name: result for result in verify_reel(reel, director_sheets=False)[0]}["Cortes"]
+        assert broken.status == ERROR and "duracion" in broken.detail, broken
+
+
+def test_a_raw_with_several_pieces_is_decoded_and_analysed_only_once():
+    import checks
+    with tempfile.TemporaryDirectory() as folder:
+        first_raw = _synthetic_video(folder, "IMG_1.mp4", [(1.0, 1.62)], duration=4.0)
+        second_raw = _synthetic_video(folder, "IMG_2.mp4", [(0.5, 0.9)], duration=2.0)
+        for raw, word in ((first_raw, ("trabajo", 1.0, 1.5)), (second_raw, ("hola", 0.5, 0.8))):
+            _write_json(os.path.splitext(raw)[0] + WORDS_SUFFIX, [{"word": word[0], "start": word[1], "end": word[2]}])
+        cuts_list = os.path.join(folder, "reel" + CUTS_MANIFEST_SUFFIX)
+        first_piece = {"fuente": "IMG_1.mp4", "transcripcion_fuente": "IMG_1.words.json", "segmentos": [[0.5, 1.95]],
+                       "duracion": 1.45}
+        second_piece = {"fuente": "IMG_2.mp4", "transcripcion_fuente": "IMG_2.words.json", "segmentos": [[0.3, 1.2]],
+                        "duracion": 0.9}
+        # Five pieces of IMG_1 (one spelled with a different path) and one of IMG_2: two raws, two decodes.
+        same_raw_other_spelling = dict(first_piece, fuente=os.path.join(".", "IMG_1.mp4"))
+        _write_json(cuts_list, {"piezas": [first_piece, first_piece, second_piece, first_piece, same_raw_other_spelling,
+                                           first_piece]})
+        decoded_sources = []
+        real_load_mono = checks.load_mono
+
+        def counting_load_mono(source, *args, **kwargs):
+            decoded_sources.append(os.path.basename(source))
+            return real_load_mono(source, *args, **kwargs)
+
+        checks.load_mono = counting_load_mono
+        try:
+            results = checks.check_cuts_and_room(cuts_list)
+        finally:
+            checks.load_mono = real_load_mono
+        assert sorted(decoded_sources) == ["IMG_1.mp4", "IMG_2.mp4"], decoded_sources
+        cuts, pauses, room = results
+        assert cuts.status == OK and "6 tramos de 6 piezas" in cuts.detail, cuts
+        assert pauses.name == "Pausas", pauses
+        assert room.name == "Ruido" and "más ruidoso" in room.detail, room
+
+
+def test_the_motion_strips_also_stop_at_every_join_between_pieces():
+    from review_sheets import cut_moments
+    with tempfile.TemporaryDirectory() as folder:
+        cuts = os.path.join(folder, "reel" + CUTS_MANIFEST_SUFFIX)
+        _write_json(cuts, {"piezas": [
+            {"fuente": "a.MOV", "transcripcion_fuente": "a.words.json", "segmentos": [[1, 2], [3, 4]], "duracion": 2.0},
+            {"fuente": "b.MOV", "transcripcion_fuente": "b.words.json", "segmentos": [[0, 1]], "duracion": 1.0}]})
+        assert [moment.frame for moment in cut_moments(cuts, 25)] == [25, 50]
+        _write_json(cuts, {"piezas": [{"fuente": "a.MOV", "segmentos": [None], "duracion": 2.0}]})
+        assert cut_moments(cuts, 25) == [], "una lista rota no tiene tiras de cortes (el chequeo «Cortes» lo dice)"
 
 
 def test_hook_process_blocks_with_exit_code_2_and_explains_on_stderr():
@@ -624,9 +755,9 @@ def test_hook_process_blocks_with_exit_code_2_and_explains_on_stderr():
         cut = _synthetic_video(folder, "cortado.mp4", CUT_REEL_SPANS)
         good = _synthetic_video(folder, "bien.mp4", GOOD_REEL_SPANS)
         _write_cuts_list(good, good, GOOD_REEL_WORDS, [[0.0, 2.0]])
-        upload = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "{cut}" --title v1'
+        upload = f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{cut}" --title v1'
         from_home = os.path.relpath(good, os.path.expanduser("~")).replace(os.sep, "/")
-        good_upload_from_home = f'{KIT_PYTHON} {KIT_TOOLS}/felia.py upload "$HOME/{from_home}" --title v1'
+        good_upload_from_home = f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "$HOME/{from_home}" --title v1'
         without_home = {name: value for name, value in os.environ.items() if name.upper() != "HOME"}
         cases = [({"tool_name": "Bash", "cwd": folder, "tool_input": {"command": upload}}, CLAUDE_CODE_BLOCKING_EXIT, None),
                  ({"tool_name": "Bash", "cwd": folder, "tool_input": {"command": "ls"}}, 0, None),
@@ -1170,11 +1301,19 @@ def test_plain_report_has_no_color_codes():
     assert "\033[" not in output and "palabra cortada" in output and "[1/5]" in output
 
 
-def _script(closing=None):
+OMIT = object()
+
+
+def _script(closing=None, request={"tipo": "pregunta"}, intention="educar", script_format="lista"):
+    """A test script. request, intention and script_format come valid (the request is a question); OMIT drops them from the JSON."""
     script = {"titulo": "Prueba", "segundos": 30, "gancho": "Durante un tiempo cometí un error con la IA.",
               "lineas": ["Yo antes pensaba que era mala.", "Hasta que entendí cómo prepararla."]}
     if closing is not None:
         script["cierre"] = closing
+    for key, value in (("intencion", intention), ("forma", script_format),
+                       ("pedido", request)):
+        if value is not OMIT:
+            script[key] = value
     return script
 
 
@@ -1217,6 +1356,32 @@ def test_the_closing_question_of_a_script_must_be_text():
         raise AssertionError("una pregunta final que no es texto tendría que dar error")
 
 
+def test_the_closing_question_of_a_script_can_come_with_its_shots():
+    with_shots = {"texto": "¿Cuál te falta? Contame.", "tomas": [{"plano": "medio"}]}
+    assert closing_of_script(_script(with_shots)) == "¿Cuál te falta? Contame."
+    assert closing_of_script(_script({"tomas": [{"plano": "medio"}]})) == ""
+    try:
+        closing_of_script(_script({"texto": ["¿Qué?"], "tomas": []}))
+    except ValueError as error:
+        assert "cierre.texto" in str(error) and "list" in str(error), error
+    else:
+        raise AssertionError("un cierre con un texto que no es texto tendría que dar error")
+
+
+def test_the_script_hook_accepts_a_closing_question_with_its_shots():
+    save = f'{KIT_PYTHON} {KIT_TOOLS}/preproduction.py save ".kit/guion.json"'
+    shots = [{"plano": "medio"}]
+    with tempfile.TemporaryDirectory() as folder:
+        code, message = _run_script_hook(folder, save, _script({"texto": "¿Cuál te falta? Contame.", "tomas": shots}))
+        assert code == 0 and message == "", message
+        code, message = _run_script_hook(folder, save, _script({"texto": "Contame en los comentarios.", "tomas": shots}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "no es una pregunta" in message, message
+        code, message = _run_script_hook(folder, save, _script({"tomas": shots}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "falta la pregunta final" in message, message
+        code, message = _run_script_hook(folder, save, _script({"texto": 42, "tomas": shots}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "cierre.texto" in message and "int" in message, message
+
+
 def test_the_verifier_warns_when_a_reel_does_not_end_with_a_question():
     asking = [Word("No", 0.0, 0.2), Word("cambié", 0.2, 0.5), Word("de", 0.5, 0.6), Word("IA.", 0.6, 0.8),
               Word("¿Qué", 1.0, 1.2), Word("te", 1.2, 1.3), Word("pasó", 1.3, 1.5), Word("a", 1.5, 1.6), Word("vos?", 1.6, 1.9)]
@@ -1224,7 +1389,7 @@ def test_the_verifier_warns_when_a_reel_does_not_end_with_a_question():
     assert spoken_ending(asking) == "No cambié de IA. ¿Qué te pasó a vos?"
     statement = [Word("Te", 0.0, 0.2), Word("enseño", 0.2, 0.5), Word("cómo.", 0.5, 0.8)]
     result = check_closing_question(statement)
-    assert result.status == WARNING and "no cierra con una pregunta" in result.detail and "cómo." in result.detail
+    assert result.status == WARNING and "no termina en una pregunta" in result.detail and "cómo." in result.detail
     closed = [Word("¿Te", 0.0, 0.2), Word("pasó", 0.2, 0.5), Word("alguna", 0.5, 0.7), Word("vez?", 0.7, 0.9)]
     assert check_closing_question(closed).status == WARNING
     assert check_closing_question(None).status == WARNING
@@ -1237,6 +1402,138 @@ def test_the_closing_question_check_runs_inside_the_verifier():
         statuses = {result.name: result.status for result in verify_reel(reel, director_sheets=False)[0]}
         assert statuses["Pregunta final"] == WARNING          # «hola chau» no es una pregunta: avisa, no frena la subida
 
+
+
+def _sound_record(folder, effects, light_leaks=(), name="reel.mp4", music=None):
+    """Escribe al lado de un reel (que no hace falta que exista) el registro de sonido del motor kinético. music, if
+    given, is a list of (file, start, end, level_db, above_voice_db, pause_above_voice_db)."""
+    from reel_contracts import (SOUND_EFFECTS_KEY, SOUND_LIGHT_LEAKS_KEY, SOUND_MUSIC_KEY, SOUND_SCHEMA, SOUND_SUFFIX,
+                                SOUND_VOICE_REFERENCE_KEY, companion_path)
+    reel = os.path.join(folder, name)
+    record = {"schema": SOUND_SCHEMA, SOUND_VOICE_REFERENCE_KEY: -39.0, SOUND_LIGHT_LEAKS_KEY: list(light_leaks),
+              SOUND_EFFECTS_KEY: [{"time": time, "kind": kind, "family": family, "level": level,
+                                   "above_voice_db": above} for time, kind, family, level, above in effects]}
+    if music is not None:
+        record[SOUND_MUSIC_KEY] = [{"file": file, "start": start, "end": end, "level_db": level,
+                                    "above_voice_db": above, "pause_above_voice_db": pauses}
+                                   for file, start, end, level, above, pauses in music]
+    _write_json(companion_path(reel, SOUND_SUFFIX), record)
+    return reel
+
+
+def _sound_checks(reel, duration):
+    from sound_checks import check_sound
+    return {result.name: result for result in check_sound(reel, duration)}
+
+
+def test_a_reel_without_sound_record_passes_as_one_made_before_the_rule():
+    """Los reels renderizados antes del 30/11/2026 no tienen <reel>.sound.json: se dejan pasar, avisando que no se
+    controlaron (no son de un plan nuevo)."""
+    with tempfile.TemporaryDirectory() as folder:
+        results = _sound_checks(os.path.join(folder, "reel_v1.mp4"), 30.0)
+        assert [result.status for result in results.values()] == [INFO], results
+        assert "antes del 30/11/2026" in next(iter(results.values())).detail
+
+
+def test_light_leaks_are_an_error_in_a_new_reel():
+    """Guido (30/11/2026): «Quiero sacar el efecto visual de transición»: un reel nuevo con destellos no se sube."""
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _sound_record(folder, [], light_leaks=[3.2, 9.0])
+        result = _sound_checks(reel, 30.0)["Destellos"]
+        assert result.status == ERROR, result
+        for part in ("ERROR:", "POR QUÉ:", "CÓMO:", "light_leaks", "3.2"):
+            assert part in result.detail, (part, result.detail)
+        assert _sound_checks(_sound_record(folder, [], name="limpio.mp4"), 30.0)["Destellos"].status == OK
+
+
+def test_interface_effects_have_to_stay_under_the_voice():
+    """Los de interfaz (pop, tick, click…) van por debajo de la voz: los pop de la v2 de «La cocina» sonaban 9 dB por
+    encima. Since 03/12/2026 they go up to -12 (subtle) and -6 dB (medium): both pass; one at -4 dB does not."""
+    from thresholds import INTERFACE_MAX_ABOVE_VOICE_DB
+    with tempfile.TemporaryDirectory() as folder:
+        loud = _sound_record(folder, [(2.0, "pop", "interface", "subtle", 8.9), (9.0, "impact", "accent", "strong", 0.0),
+                                      (12.0, "tick", "interface", "medium", INTERFACE_MAX_ABOVE_VOICE_DB + 1)])
+        result = _sound_checks(loud, 30.0)["Efectos de interfaz"]
+        assert result.status == ERROR and "pop" in result.detail and "2.0" in result.detail, result
+        assert "2 efectos" in result.detail and "tick en 12.0" in result.detail, result.detail
+        assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
+        quiet = _sound_record(folder, [(2.0, "pop", "interface", "subtle", -12.0),
+                                       (4.0, "tick", "interface", "medium", -6.0)], name="sutil.mp4")
+        assert _sound_checks(quiet, 30.0)["Efectos de interfaz"].status == OK
+
+
+def test_booms_are_many_if_they_want_but_never_above_the_voice_nor_stepping_on_each_other():
+    """Guido, 03/12/2026, «Muchos, sin tapar la voz»: a "boom" (impact, whoosh) can go on every cut and every strong
+    word, with no cap on how many, but never louder than the voice (a strong one is 0 dB) and two of them never closer
+    than BOOM_MIN_GAP_SECONDS (they step on each other)."""
+    from thresholds import BOOM_MIN_GAP_SECONDS, EFFECT_MAX_ABOVE_VOICE_DB
+    with tempfile.TemporaryDirectory() as folder:
+        many = _sound_record(folder, [(0.5 + index * 1.5, "impact" if index % 2 else "whoosh", "accent", "medium", -6.0)
+                                      for index in range(30)] + [(46.0, "impact", "accent", "strong", 0.0)],
+                             name="muchos.mp4")
+        result = _sound_checks(many, 48.0)["Booms"]
+        assert result.status == OK and result.detail.startswith("31"), result
+        loud = _sound_record(folder, [(5.0, "impact", "accent", "strong", EFFECT_MAX_ABOVE_VOICE_DB + 2.5)],
+                             name="fuerte.mp4")
+        result = _sound_checks(loud, 30.0)["Booms"]
+        assert result.status == ERROR and "más fuerte que la voz" in result.detail and "impact en 5.0" in result.detail
+        assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
+        stepping = _sound_record(folder, [(5.0, "impact", "accent", "strong", 0.0),
+                                          (5.0 + BOOM_MIN_GAP_SECONDS / 2, "whoosh", "accent", "medium", -6.0)],
+                                 name="pisados.mp4")
+        result = _sound_checks(stepping, 30.0)["Booms"]
+        assert result.status == ERROR and "se pisan" in result.detail and "5.00 y 5.25 s" in result.detail, result
+
+
+def test_background_music_has_to_stay_well_under_the_voice():
+    """Guido, 03/12/2026: background music, very low, so the voice is always understood. While you talk it stays
+    MUSIC_MAX_ABOVE_VOICE_DB under the voice and in the pauses MUSIC_MAX_PAUSE_ABOVE_VOICE_DB; a reel without music
+    says so; the music is counted in the result the verifier shows."""
+    from thresholds import MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB
+    with tempfile.TemporaryDirectory() as folder:
+        low = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, -20.0, -15.0)], name="bajita.mp4")
+        result = _sound_checks(low, 30.0)["Música"]
+        assert result.status == OK and "«tema.mp3»" in result.detail and "-20.0 dB" in result.detail, result
+        loud = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, MUSIC_MAX_ABOVE_VOICE_DB + 3, -15.0)],
+                             name="alta.mp4")
+        result = _sound_checks(loud, 30.0)["Música"]
+        assert result.status == ERROR and "mientras hablás" in result.detail, result
+        assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
+        assert "music_level_db" in result.detail
+        pauses = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, -20.0,
+                                                   MUSIC_MAX_PAUSE_ABOVE_VOICE_DB + 2)], name="pausas.mp4")
+        result = _sound_checks(pauses, 30.0)["Música"]
+        assert result.status == ERROR and "en las pausas" in result.detail, result
+        without_pauses = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, -20.0, None)],
+                                       name="sin_pausas.mp4")
+        assert _sound_checks(without_pauses, 30.0)["Música"].status == OK
+        silent = _sound_record(folder, [], name="sin_musica.mp4")
+        result = _sound_checks(silent, 30.0)["Música"]
+        assert result.status == INFO and "sin música" in result.detail, result
+
+
+def test_the_sound_checks_run_inside_the_verifier():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(reel, reel, GOOD_REEL_WORDS, [[0.0, 2.0]])
+        _sound_record(folder, [], light_leaks=[0.5], music=[("tema.mp3", 0.0, 2.0, -20.0, -12.0, None)])
+        statuses = {result.name: result.status for result in verify_reel(reel, director_sheets=False)[0]}
+        assert statuses["Destellos"] == ERROR and statuses["Música"] == ERROR, statuses
+
+
+def test_the_step_counter_matches_the_steps_the_verifier_runs():
+    """Al sumar un chequeo con su paso (los destellos y efectos de sonido, 30/11/2026) la salida mostraba «[8/7]»:
+    el total que muestra el comando tiene que ser el de los pasos que corre verify_reel."""
+    from verify_reel import VERIFICATION_STEPS
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(reel, reel, GOOD_REEL_WORDS, [[0.0, 2.0]])
+        steps = []
+        verify_reel(reel, on_step=steps.append)
+        assert len(steps) == VERIFICATION_STEPS, (
+            f"ERROR: verify_reel corre {len(steps)} pasos y VERIFICATION_STEPS dice {VERIFICATION_STEPS}. POR QUÉ: la "
+            f"salida muestra un avance imposible ([8/7]). CÓMO: actualizá VERIFICATION_STEPS en "
+            f"verification/verify_reel.py. Pasos: {steps}")
 
 def test_the_script_hook_finds_saves_through_variables_and_folders():
     with tempfile.TemporaryDirectory() as folder:
@@ -1279,6 +1576,107 @@ def test_the_script_hook_fails_closed_when_it_cannot_read_the_script():
             broken.write("{ esto no es JSON")
         code, message = _run_script_hook(folder, f'{KIT_PYTHON} {KIT_TOOLS}/preproduction.py save roto.json')
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "No pude leer el guion" in message, message
+
+
+SAVE_COMMAND = f'{KIT_PYTHON} {KIT_TOOLS}/preproduction.py save ".kit/guion.json"'
+ORDER_TYPES = ("pregunta", "guardar", "compartir", "comenta", "mensaje", "seguime", "enlace", "ninguno")
+
+
+def test_the_script_hook_needs_the_intention_the_format_and_the_request_type():
+    with tempfile.TemporaryDirectory() as folder:
+        question = "¿Qué te pasó a vos? Contame."
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question))
+        assert code == 0 and message == "", message
+        for field, script in (("intencion", _script(question, intention=OMIT)), ("forma", _script(question, script_format=OMIT)),
+                              ("pedido", _script(question, request=OMIT))):
+            code, message = _run_script_hook(folder, SAVE_COMMAND, script)
+            assert code == CLAUDE_CODE_BLOCKING_EXIT and f"falta «{field}»" in message, message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, request={"palabra": "PRECIO"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "falta «pedido.tipo»" in message, message
+        # a value off the list: the message says which ones go
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, intention="alcance"))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "«alcance»" in message and "educar" in message and "vender" in message, message
+        for added in ("diario", "error_propio", "tip", "que_hago"):
+            code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, script_format=added))
+            assert code == 0 and message == "", f"{added}: {message}"
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, script_format="storytelling"))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "«storytelling»" in message and "antes_despues" in message, message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, request={"tipo": "suscribite"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "«suscribite»" in message and "comenta" in message, message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, request="pregunta"))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "pedido" in message and "objeto" in message, message
+
+
+def test_a_sales_script_can_close_with_a_direct_request_instead_of_a_question():
+    # the case behind the change: a sales script that closes with «Escribime PRECIO» is not a question
+    closing = "Escribime PRECIO y te paso la comparación."
+    with tempfile.TemporaryDirectory() as folder:
+        sale = {"tipo": "comenta", "palabra": "PRECIO", "que": "la comparación de precios"}
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, request=sale, intention="vender"))
+        assert code == 0 and message == "", message
+        # the same closing with the «pregunta» request still blocks: it is not a question
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, intention="vender"))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "no es una pregunta" in message, message
+
+
+def test_the_closing_depends_on_the_request_type():
+    spoken = {"guardar": "Guardalo para tenerlo a mano cuando armes tu primer prompt.",
+              "compartir": "Mandáselo a quien siga pegándole a la IA sin prepararla.",
+              "seguime": "Seguime y mañana te muestro la parte dos.",
+              "enlace": "Entrá al link de la bio y bajate la plantilla."}
+    with tempfile.TemporaryDirectory() as folder:
+        for kind, closing in spoken.items():
+            code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, request={"tipo": kind}))
+            assert code == 0 and message == "", f"{kind}: {message}"
+            code, message = _run_script_hook(folder, SAVE_COMMAND, _script(request={"tipo": kind}))
+            assert code == CLAUDE_CODE_BLOCKING_EXIT and "falta el cierre" in message and kind in message, f"{kind}: {message}"
+        # with no request the closing is optional and a question is never required
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(request={"tipo": "ninguno"}))
+        assert code == 0 and message == "", message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Y así se cocina un huevo.", request={"tipo": "ninguno"}))
+        assert code == 0 and message == "", message
+        # a closing that is not text is still an error, with or without a request
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(42, request={"tipo": "ninguno"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "cierre" in message, message
+
+
+def test_a_keyword_request_needs_its_word_and_what_it_gives():
+    sale = {"tipo": "comenta", "palabra": "PRECIO", "que": "la comparación de precios"}
+    closing = "Comentá PRECIO y te paso la comparación."
+    with tempfile.TemporaryDirectory() as folder:
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, request=sale))
+        assert code == 0 and message == "", message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script("comentá precio y te paso la comparación.", request=sale))
+        assert code == 0 and message == "", message    # the keyword is compared ignoring case
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, request={"tipo": "comenta", "que": "x"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "pedido.palabra" in message, message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, request={"tipo": "comenta", "palabra": "PRECIO"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "pedido.que" in message, message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Comentá y te paso algo.", request=sale))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "«PRECIO»" in message and "cierre" in message, message
+        # mensaje: the keyword is optional, but when present the closing says it
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Escribime por privado y lo vemos.", request={"tipo": "mensaje"}))
+        assert code == 0 and message == "", message
+        code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Escribime por privado.", request={"tipo": "mensaje", "palabra": "AUDITORIA"}))
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "«AUDITORIA»" in message, message
+
+
+def test_the_request_types_are_the_ones_of_the_contract():
+    assert tuple(REQUEST_TYPES) == ORDER_TYPES
+    assert tuple(INTENTIONS) == ("educar", "inspirar", "entretener", "vender")
+    assert len(FORMATS) == 22 and "storytelling" not in FORMATS
+    for added in ("diario", "error_propio", "dia_en_mi_vida", "aprendizajes", "expectativa_realidad", "haria_diferente",
+                  "tip", "que_hago"):
+        assert added in FORMATS, added
+
+
+def test_the_reel_check_does_not_blame_a_direct_request_closing():
+    direct = [Word("Escribime", 0.0, 0.4), Word("PRECIO", 0.4, 0.8), Word("y", 0.8, 0.9), Word("te", 0.9, 1.0),
+              Word("paso", 1.0, 1.2), Word("la", 1.2, 1.3), Word("comparación.", 1.3, 1.9)]
+    result = check_closing_question(direct)
+    assert result.status == WARNING and "pedido" in result.detail and "guion" in result.detail, result.detail
+    assert "no cierra con una pregunta" not in result.detail
+
 
 
 def run_all():

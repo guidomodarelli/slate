@@ -10,17 +10,22 @@ Qué es contrato y quién lo usa:
     bombeo). Lo corre verification/loudness_normalization.py, que usan el motor (render.py) y la unión de piezas
     (cutting/piece_join.py). LOUDNORM_FILTER, la pasada única de antes, queda de respaldo y para el A/B de la voz
     (cutting/voice_ab.py). El verificador avisa si el reel se aleja del objetivo (checks.py: «Volumen»).
-  · Lista de cortes (<video>.cuts.json): la escriben cutting/cut.py y cutting/attach_cuts.py (cut_manifest.py); el
-    motor la lee para ubicar los cortes del plan (transcript.CutList) y la copia al lado de cada reel con las rutas
-    reescritas (render.py); el verificador la lee para revisar que ningún corte se coma una palabra (checks.py). Forma:
-    {"fuente": "<crudo, relativo a la lista>", "transcripcion_fuente": "<crudo>.words.json",
-     "segmentos": [[inicio, fin], …]} en segundos del crudo, o {"sin_cortes_verificables": "<por qué>"}. Las rutas van
-    con «/». Hasta el 26/11/2026 se llamaba <video>.cortes.json: se sigue leyendo y, si están las dos, vale la nueva
-    (find_cuts_manifest).
+  · Cuts list (<video>.cuts.json): written by cutting/cut.py and cutting/attach_cuts.py (cut_manifest.py); the engine
+    reads it to place the plan's cuts (transcript.CutList) and copies it next to each reel with rewritten paths
+    (render.py); the verifier reads it to check that no cut eats a word (checks.py). Shape:
+    {"fuente": "<raw file, relative to the list>", "transcripcion_fuente": "<raw file>.words.json",
+     "segmentos": [[start, end], …]} in seconds of the raw file, or {"sin_cortes_verificables": "<why>"}. Since
+    3/12/2026, a video joined from clips of different raw files (cutting/join_clips.py, or pieces of different raw
+    files in cutting/piece_join.py) uses the multi-source form: {"piezas": [{"fuente", "transcripcion_fuente",
+    "segmentos", "duracion"}, …]}, in order, where each piece takes up «duracion» seconds of the video, one after
+    another, and its «segmentos» are segments of its own raw file (manifest_pieces and cut_times_in_video read it like
+    the single-source one). Paths use «/». Until 26/11/2026 it was named <video>.cortes.json: it is still read and,
+    if both exist, the new one wins (find_cuts_manifest).
   · Transcripción (<video>.words.json): [{"word", "start", "end"}, …] en segundos, la misma forma que la del kit (la
-    leen reel.py y felia.py), más «conf» en la transcripción precisa. La escriben transcription/ (word_timing.py) y
+    leen reel.py y reloop.py), más «conf» en la transcripción precisa. La escriben transcription/ (word_timing.py) y
     cutting/ (cut_words.py, la del corte); la leen el motor (transcript.Transcript), el corte y el verificador
-    (checks.load_words).
+    (checks.load_words). El motor deja la de su video de entrada al lado de cada reel, como <reel>.words.json
+    (render.py: el reel tiene la misma línea de tiempo).
   · Layout del reel (<reel>.layout.json, esquema «slate.reel_layout/2»): lo escribe el motor (layout_record.py) y lo
     leen el verificador y la hoja de cuadros (layout_checks.py, contact_sheet.py). Acá están el sufijo, el esquema, los
     tipos de elemento («kind»: text, graphic, face) y los grosores de letra («weight»: heavy, bold, regular); la forma
@@ -97,11 +102,124 @@ MANIFEST_SEGMENTS_KEY = "segmentos"
 MANIFEST_UNVERIFIABLE_KEY = "sin_cortes_verificables"
 # Las claves con rutas relativas a la lista: quien copia la lista a otra carpeta las reescribe
 MANIFEST_PATH_KEYS = (MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY)
+# Multi-source form (3/12/2026): {"piezas": [{"fuente", "transcripcion_fuente", "segmentos", "duracion"}, …]}.
+# Each piece is a clip with its raw file, its transcript and its segments (seconds of its raw file), and «duracion» is
+# the seconds it takes up in the video (it can differ by a few milliseconds from the sum of its segments: it is fitted
+# to its frames). The join between two pieces is also a cut. It applies only if the list has neither «fuente» nor
+# «sin_cortes_verificables»: older lists used «piezas» to describe what was joined (names or {"video", "lista"}), and
+# those are still read as before.
+MANIFEST_PIECES_KEY = "piezas"
+MANIFEST_PIECE_DURATION_KEY = "duracion"
 
 # ── Transcripción (<video>.words.json) ──
 WORDS_SUFFIX = ".words.json"
 WORD_TEXT_KEY, WORD_START_KEY, WORD_END_KEY = "word", "start", "end"
 WORD_CONFIDENCE_KEY = "conf"   # solo en la transcripción precisa (transcription/transcribe.py)
+# Since 03/12/2026 «start» and «end» are where the word's voice starts and ends (with 0.05 s of air before the onset),
+# not counting breaths, mouth noises, clicks or outside noise: the silence between two words is the «start» of one
+# minus the «end» of the previous one. The shape does not change.
+
+# ── Pauses of a cut (<cut>.pauses.json) and the person's marks (<raw>.pause_marks.json) ──
+# cutting/cut.py writes and reads them (inner_pauses.py); Reloop shows them so the person can mark each pause.
+# <cut>.pauses.json, next to the cut (03/12/2026):
+#   {"schema": "slate.cut_pauses/1", "source": "<raw, relative to the list>", "transcript": "<raw>.words.json",
+#    "motion_source": "<the video the motion was measured on: always the voice's raw file>",
+#    "pauses": [{"id": "<stable>", "segment": <number of the requested segment, from 1>,
+#                "before": {"index": <i in the raw file's transcript>, "word": "<text>"},
+#                "after": {"index": <i + 1>, "word": "<text>"},
+#                "start": <end of the voice of «before», s of the raw>, "end": <onset of the voice of «after»>,
+#                "duration": <end - start>, "kind": "<PAUSE_KINDS>", "reasons": ["<why, in Spanish>"],
+#                "signals": {"punctuation": "<mark or null>", "motion_ratio": <x or null>,
+#                            "energy_jump_db": <dB or null>, "pitch_jump_semitones": <st or null>,
+#                            "closing_fall_semitones": <st or null>, "emphasis_word": <bool>,
+#                            "voice_inside": <bool>},
+#                "confidence": "high" | "low", "confidence_reasons": ["<why it is low>"],
+#                "decided_by": "<PAUSE_DECIDERS>", "result_duration": <resulting length, s>, "shortened": <bool>,
+#                "mark": <the applied mark, as it is in pause_marks, or null>}, …]}
+# The «id» does not change when cutting again: it comes from the raw file and the two words (index and text) in the
+# raw file's transcript (pause_id). If it is transcribed again and the words change, it changes, and the old mark is
+# orphaned (cut.py warns and ignores it).
+# Three layers (Guido, 03/12/2026: «sin inteligencia artificial, y al final revisás con inteligencia artificial esos
+# cortes, para que el usuario tenga que decidir menos todavía»): the measurement (cut.py, without AI) classifies each
+# pause with a confidence («confidence»: high or low, with «confidence_reasons»: low if a signal is close to its
+# threshold or the signals contradict each other); Claude reviews it in the session (cutting/review_pauses.py) and
+# leaves its mark; the person only sees what Claude marked «needs_review» and decides in Reloop.
+# <raw>.pause_marks.json, in the project folder (written by Reloop and cutting/review_pauses.py; read by cut.py):
+#   {"schema": "slate.pause_marks/1", "source": "<raw, relative>",
+#    "marks": [{"id": "<of the pause>", "decision": "keep" | "shorten" | "ok", "author": "claude" | "<person: guido…>",
+#               "at": "<ISO 8601>", "needs_review": <bool>, "note": "<optional>"}, …]}
+# keep: keep the pause as is; shorten: shorten it to a micro pause; ok: the classification is right (cut as the kind
+# says). There is at most one Claude mark and one person mark per pause (writing another replaces the same author's).
+# Precedence: the person's mark > Claude's > --keep-pause > the measured classification; --keep-pauses (shorten none)
+# beats everything. A Claude mark never overrides one from the person. needs_review: Claude is not sure either and it
+# is up to the person (that mark's decision still applies until the person marks it). The measurement writes no marks.
+PAUSES_SUFFIX = ".pauses.json"
+PAUSES_SCHEMA = "slate.cut_pauses/1"
+PAUSE_MARKS_SUFFIX = ".pause_marks.json"
+PAUSE_MARKS_SCHEMA = "slate.pause_marks/1"
+PAUSES_SCHEMA_KEY = "schema"
+PAUSES_SOURCE_KEY = "source"
+PAUSES_TRANSCRIPT_KEY = "transcript"
+PAUSES_MOTION_SOURCE_KEY = "motion_source"
+PAUSES_LIST_KEY = "pauses"
+PAUSE_ID_KEY = "id"
+PAUSE_SEGMENT_KEY = "segment"
+PAUSE_BEFORE_KEY, PAUSE_AFTER_KEY = "before", "after"
+PAUSE_WORD_INDEX_KEY, PAUSE_WORD_TEXT_KEY = "index", "word"
+PAUSE_START_KEY, PAUSE_END_KEY, PAUSE_DURATION_KEY = "start", "end", "duration"
+PAUSE_KIND_KEY = "kind"
+PAUSE_REASONS_KEY = "reasons"
+PAUSE_SIGNALS_KEY = "signals"
+PAUSE_DECIDED_BY_KEY = "decided_by"
+PAUSE_RESULT_DURATION_KEY = "result_duration"
+PAUSE_SHORTENED_KEY = "shortened"
+PAUSE_MARK_KEY = "mark"
+# Pause kinds: micro (short and natural, left alone), unintentional (a hesitation in the middle of the phrase:
+# shortened), sentence (between sentences or after a comma: capped), emphasis (before a stressed word: capped longer),
+# action (the person does something, like preparing the mate: kept) and with_voice (untranscribed voice inside, a
+# filler: left alone, the draft lists it separately)
+PAUSE_KIND_MICRO = "micro"
+PAUSE_KIND_UNINTENTIONAL = "unintentional"
+PAUSE_KIND_SENTENCE = "sentence"
+PAUSE_KIND_EMPHASIS = "emphasis"
+PAUSE_KIND_ACTION = "action"
+PAUSE_KIND_WITH_VOICE = "with_voice"
+PAUSE_KINDS = (PAUSE_KIND_MICRO, PAUSE_KIND_UNINTENTIONAL, PAUSE_KIND_SENTENCE, PAUSE_KIND_EMPHASIS, PAUSE_KIND_ACTION,
+               PAUSE_KIND_WITH_VOICE)
+# Who decided the resulting length: the classification, the person's or Claude's mark, --keep-pause or --keep-pauses
+PAUSE_DECIDED_BY_CLASSIFIER = "classifier"
+PAUSE_DECIDED_BY_PERSON_MARK = "person_mark"
+PAUSE_DECIDED_BY_CLAUDE_MARK = "claude_mark"
+PAUSE_DECIDED_BY_KEEP_PAUSE = "keep_pause"
+PAUSE_DECIDED_BY_KEEP_PAUSES = "keep_pauses"
+PAUSE_DECIDERS = (PAUSE_DECIDED_BY_CLASSIFIER, PAUSE_DECIDED_BY_PERSON_MARK, PAUSE_DECIDED_BY_CLAUDE_MARK,
+                  PAUSE_DECIDED_BY_KEEP_PAUSE, PAUSE_DECIDED_BY_KEEP_PAUSES)
+PAUSE_CONFIDENCE_KEY = "confidence"
+PAUSE_CONFIDENCE_REASONS_KEY = "confidence_reasons"
+PAUSE_CONFIDENCE_HIGH = "high"
+PAUSE_CONFIDENCE_LOW = "low"
+PAUSE_MARKS_KEY = "marks"
+PAUSE_MARK_DECISION_KEY = "decision"
+PAUSE_MARK_AUTHOR_KEY = "author"
+PAUSE_MARK_AT_KEY = "at"
+PAUSE_MARK_NEEDS_REVIEW_KEY = "needs_review"
+PAUSE_MARK_NOTE_KEY = "note"
+PAUSE_MARK_AUTHOR_CLAUDE = "claude"
+PAUSE_MARK_KEEP = "keep"
+PAUSE_MARK_SHORTEN = "shorten"
+PAUSE_MARK_OK = "ok"
+PAUSE_MARK_DECISIONS = (PAUSE_MARK_KEEP, PAUSE_MARK_SHORTEN, PAUSE_MARK_OK)
+PAUSE_ID_HASH_CHARACTERS = 10
+
+
+def pause_id(raw_name, before_index, before_text, after_text):
+    """The stable id of the pause between word before_index and the next one of the raw file raw_name (its file
+    name, without folders): the first PAUSE_ID_HASH_CHARACTERS hex characters of the SHA-1 of
+    «<raw_name>|<before_index>|<before_text>|<after_text>» (texts as they are in the transcript), prefixed with «p».
+    Re-cutting the same raw with the same transcript gives the same id."""
+    import hashlib
+    key = f"{raw_name}|{before_index}|{before_text}|{after_text}"
+    return "p" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:PAUSE_ID_HASH_CHARACTERS]
 
 # ── Layout del reel (<reel>.layout.json) ──
 LAYOUT_SUFFIX = ".layout.json"
@@ -126,6 +244,44 @@ EYES_SUFFIX = ".eyes.json"
 EYES_FPS_KEY = "fps"
 EYES_CENTERS_KEY = "centros"
 EYES_DESCRIPTION_KEY = "descripcion"
+
+# ── Sonido del reel (<reel>.sound.json, desde el 30/11/2026) ──
+# El motor kinético lo deja al lado de cada reel: los destellos del plan (segundos de su pico) y cada efecto de sonido
+# medido contra la voz, como quedó en la mezcla:
+#   {"schema": "slate.reel_sound/1", "voice_reference_dbfs": -39.0, "light_leaks": [3.2, …],
+#    "effects": [{"time": 2.0, "kind": "pop", "family": "interface", "level": "subtle", "above_voice_db": -18.0}, …]}
+# voice_reference_dbfs son las partes fuertes de la voz (el percentil 90 de su volumen en ventanas de 50 ms) y
+# above_voice_db, la ventana de 50 ms más fuerte del efecto menos esa referencia (negativo: por debajo de la voz). Un
+# reel sin este archivo se renderizó antes de la regla (o no es del motor kinético) y no se controla.
+SOUND_SUFFIX = ".sound.json"
+SOUND_SCHEMA = "slate.reel_sound/1"
+SOUND_VOICE_REFERENCE_KEY = "voice_reference_dbfs"
+SOUND_LIGHT_LEAKS_KEY = "light_leaks"
+SOUND_EFFECTS_KEY = "effects"
+SOUND_EFFECT_TIME_KEY, SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_FAMILY_KEY = "time", "kind", "family"
+SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_ABOVE_VOICE_KEY = "level", "above_voice_db"
+# Dos familias (Guido, 30/11/2026): los «boom» («accent»: el golpe grave y el whoosh), que pueden ir fuertes pero de vez
+# en cuando, y los de interfaz o aparición («interface»), que van sutiles, por debajo de la voz
+SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE = "accent", "interface"
+SOUND_FAMILY_OF_KIND = {"whoosh": SOUND_FAMILY_ACCENT, "impact": SOUND_FAMILY_ACCENT,
+                        "soft_whoosh": SOUND_FAMILY_INTERFACE, "click": SOUND_FAMILY_INTERFACE,
+                        "chime": SOUND_FAMILY_INTERFACE, "pop": SOUND_FAMILY_INTERFACE, "tick": SOUND_FAMILY_INTERFACE}
+# La intensidad que pide el plan para cada efecto (según lo que se dice en ese momento)
+SOUND_LEVEL_SUBTLE, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG = "subtle", "medium", "strong"
+SOUND_LEVELS = (SOUND_LEVEL_SUBTLE, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG)
+# Background music (since 03/12/2026, optional): "music" is a list of tracks, one per stretch of the reel that has its
+# own music (one for a rendered reel; one per piece in a reel joined by join_pieces.py), each measured in the mix like
+# the effects:
+#   "music": [{"file": "tema.mp3", "start": 0.0, "end": 37.2, "level_db": -20.0, "above_voice_db": -20.0,
+#              "pause_above_voice_db": -15.0}]
+# file is the track's file name (no folders: the record travels between machines), start and end are reel seconds,
+# level_db is what the plan asked for, above_voice_db is the music's loud parts (90th percentile of its 50 ms windows)
+# while the voice sounds minus the loud parts of the voice, and pause_above_voice_db the same in the pauses (null if the
+# reel has none). A record without the key has no music.
+SOUND_MUSIC_KEY = "music"
+SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_START_KEY, SOUND_MUSIC_END_KEY = "file", "start", "end"
+SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_ABOVE_VOICE_KEY = "level_db", "above_voice_db"
+SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY = "pause_above_voice_db"
 
 # Cada palabra de un bloque de texto del motor es text-<bloque>-<palabra> (text-0001-03: la tercera del bloque 1),
 # con un sufijo si es la capa de atrás. Ids de otra forma no dicen de qué bloque son.
@@ -153,14 +309,63 @@ def relative_path(target, folder):
         return target.replace(os.sep, "/")
 
 
-def rebase_cuts_manifest(manifest, from_folder, to_folder):
-    """La misma lista de cortes, con sus rutas (MANIFEST_PATH_KEYS) relativas a to_folder en vez de from_folder: la
-    usan el corte al dejarla junto a un reel (cutting/attach_cuts.py) y el motor al copiarla junto al suyo."""
-    rebased = dict(manifest)
+def _rebase_paths(entry, from_folder, to_folder):
+    rebased = dict(entry)
     for key in MANIFEST_PATH_KEYS:
         if isinstance(rebased.get(key), str):
             rebased[key] = relative_path(os.path.normpath(os.path.join(from_folder, rebased[key])), to_folder)
     return rebased
+
+
+def rebase_cuts_manifest(manifest, from_folder, to_folder):
+    """The same cuts list, with its paths (MANIFEST_PATH_KEYS, also those of each piece in the multi-source form)
+    relative to to_folder instead of from_folder: used by the cut when leaving it next to a reel
+    (cutting/attach_cuts.py) and by the engine when copying it next to its own."""
+    rebased = _rebase_paths(manifest, from_folder, to_folder)
+    if is_multi_source_manifest(manifest):
+        rebased[MANIFEST_PIECES_KEY] = [_rebase_paths(piece, from_folder, to_folder) if isinstance(piece, dict) else piece
+                                        for piece in manifest[MANIFEST_PIECES_KEY]]
+    return rebased
+
+
+def is_multi_source_manifest(manifest):
+    """Whether the list has the multi-source form ({"piezas": [{…}, …]}). Not if it has «fuente» or
+    «sin_cortes_verificables» (there «piezas», if present, only describes what was joined)."""
+    return (isinstance(manifest, dict) and MANIFEST_SOURCE_KEY not in manifest
+            and MANIFEST_UNVERIFIABLE_KEY not in manifest and isinstance(manifest.get(MANIFEST_PIECES_KEY), list))
+
+
+def _segments_length(segments):
+    return sum(float(end) - float(start) for start, end in segments)
+
+
+def manifest_pieces(manifest):
+    """The pieces of an already validated cuts list, in order: [{"fuente", "transcripcion_fuente", "segmentos",
+    "duracion"}, …]. A single-source list is one piece that lasts the sum of its segments; one without verifiable cuts
+    has no pieces ([])."""
+    if not isinstance(manifest, dict) or MANIFEST_UNVERIFIABLE_KEY in manifest:
+        return []
+    if is_multi_source_manifest(manifest):
+        return [dict(piece) for piece in manifest[MANIFEST_PIECES_KEY]]
+    segments = manifest.get(MANIFEST_SEGMENTS_KEY) or []
+    return [{MANIFEST_SOURCE_KEY: manifest.get(MANIFEST_SOURCE_KEY),
+             MANIFEST_TRANSCRIPTION_KEY: manifest.get(MANIFEST_TRANSCRIPTION_KEY),
+             MANIFEST_SEGMENTS_KEY: segments, MANIFEST_PIECE_DURATION_KEY: _segments_length(segments)}]
+
+
+def cut_times_in_video(manifest):
+    """The seconds of the video where each cut falls, in order: those inside each piece (where each segment but the
+    last one ends) and the joins between pieces. The end of the video is not a cut. With the single-source form it
+    gives the same as adding up the segments one after another, as always."""
+    times, offset = [], 0.0
+    for piece in manifest_pieces(manifest):
+        elapsed = offset
+        for start, end in piece[MANIFEST_SEGMENTS_KEY][:-1]:
+            elapsed += float(end) - float(start)
+            times.append(elapsed)
+        offset += float(piece[MANIFEST_PIECE_DURATION_KEY])
+        times.append(offset)
+    return times[:-1]
 
 
 def find_cuts_manifest(video_path):
