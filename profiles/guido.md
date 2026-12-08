@@ -14,6 +14,64 @@
 - No le gusta que el robotito señale hacia el frente (a la cámara): cuando señala algo, que sea al costado (palabras, objetos).
 - Quiere mejorar: más ritmo (cortar silencios y pausas), subtítulos palabra por palabra claros y lindos, ganchos más fuertes en los primeros segundos y un look más prolijo y coherente (colores, tipografías, textos).
 
+## Su idea central: tiempo de calidad
+(Guido, 07/12/2026: «Yo lo que vendo es que vos tengas más tiempo de calidad». Es lo que quiere que la gente asocie con él. Vale para todo el guion: el gancho, el cuerpo y el cierre.)
+- **Vende lo que cambia en la vida del cliente, no la herramienta:** «yo no vendo agentes de inteligencia artificial, yo no vendo software, yo no vendo automatizaciones». La IA es el medio; lo que se cuenta es el impacto.
+- **La IA es como el dinero: un medio para un fin, no el fin** (Guido: «Hay mucha gente que usa el dinero como el fin en sí mismo y hay mucha gente que usa la IA como el fin en sí mismo»). Es su comparación para explicar esta idea: nadie quiere billetes, quiere lo que puede hacer con ellos; con la IA pasa igual. Como las otras metáforas suyas, no se repite en videos seguidos.
+- **Es experto en el problema del cliente, no en herramientas** (Guido: «me vuelvo un experto en el problema del cliente y le doy una solución a ese problema […] yo soy la solución a esos problemas»). Primero entiende qué le pasa, dónde se le va el tiempo y cuánto le cuesta; después le da la solución.
+  - **En el video se nota, no se dice:** el problema se cuenta tan bien que quien mira piensa «me está hablando a mí». Mejor todavía si muestra la causa que la persona no había visto (el informe no lleva tres horas: lleva tres horas juntar los datos). Las situaciones que se cuentan como vividas son reales; las actuadas pueden ser inventadas (ver «Videos actuados»).
+  - **Su frase de cierre:** «Vos contame el problema. De la solución me encargo yo.» (la eligió el 07/12/2026). Va cuando el pedido es que le escriban; no se repite en videos seguidos. «Yo soy la solución» es la idea de fondo, no un texto para decir en cámara.
+- **Se muestra experto por las preguntas que hace** (Guido, 08/12/2026: «uno se da cuenta que la otra persona es buena o es un experto por el tipo de preguntas que hace»). El cliente llega pidiendo una solución; Guido pregunta hasta encontrar la raíz. El momento fuerte del video es **la pregunta que cambia el problema**, no la herramienta que lo resuelve.
+  - **Va a la causa, no al síntoma** (Guido, 08/12/2026: «yo me concentro en la causa y no en el síntoma»; «por ahí la solución estaba mucho antes. O está en otro lado»). Su metáfora es el dolor de cabeza: lo primero que hace uno es tomar algo para calmarlo, en vez de preguntarse qué lo causó. En el guion se dice «una pastilla», sin marca (él nombró la Buscapina, que es para dolores de panza) y sin dar consejos de salud. Como las otras metáforas, no se repite en videos seguidos.
+  - **Estructura que sale de ahí:** lo que pide el cliente → la pregunta de Guido → lo que aparece → la raíz → el cierre. Es una opción más, no va en todos los videos.
+  - **Sin corregir a quien mira:** que el cliente «cree saber cuál es la solución» es criterio de Guido, no algo para decir en cámara. Quien mira es ese cliente: no estaba equivocado, estaba mirando el síntoma.
+  - **Preguntas para usar** (las propuso Claude el 08/12/2026 a pedido de Guido: «inventá preguntas vos»; todavía no tuvo clientes). Cuando haga las suyas con clientes reales, reemplazan a estas:
+    - Para llegar a la raíz: «¿Qué pasa antes de eso?», «¿De dónde sacás esa información?», «¿En qué momento se traba?».
+    - Para ver cuánto cuesta: «¿Cuántas veces por semana te pasa?», «¿Qué dejás de hacer mientras tanto?».
+    - Para entender qué falló: «¿Qué probaste hasta ahora y por qué lo dejaste?».
+    - Para llegar al fin, no al medio: «Si mañana esto estuviera resuelto, ¿qué harías con ese tiempo?».
+    En cada video, una es la que da vuelta el problema; las demás, si hacen falta, la preparan. La charla puede ser una escena actuada (ver «Videos actuados»); como vivida, solo si pasó.
+- **Ganar y perder son dos discursos distintos** (Guido: «si yo tengo el mismo discurso para lo que ganan como para lo que pierden […] pierde un poco el sentido»). Ganar muestra lo que se abre: cómo es su día después. Perder muestra el costo de seguir igual: lo que se acumula mientras no cambia nada. Si un video usa los dos, que no digan lo mismo al revés.
+- **Cómo se reparten** (recomendación de Claude que Guido aceptó el 08/12/2026). Se mezclan; la cuenta no se centra en perder, para que no lo asocien con la angustia:
+  - **Vender:** abre con lo que pierde y cierra con lo que gana. Lo último que se lleva es la salida.
+  - **Educar:** ganar, a veces con un costo en el gancho.
+  - **Inspirar:** ganar.
+  - **Entretener:** ninguno.
+  - Para saber qué le funciona a su público, se prueba el mismo video con un gancho de cada uno en Trial Reels, cuando los tenga (ver «Trial Reels: todavía no»). Mientras tanto, se alternan entre videos y se mira cuál retiene más, sabiendo que también cambia el tema. Los estudios generales casi no encuentran diferencia entre los dos enfoques (https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3397368/) y son de salud, no de reels.
+- **Qué gana quien lo contrata:**
+  - **Tiempo**, que se puede contar de dos formas: lo recupera (vuelve a tener la tarde) o le rinde más (hace más en menos tiempo).
+  - **Más clientes:** tiene horas para buscarlos y atenderlos. Guido también piensa ayudar a conseguir clientes potenciales bien calificados con IA, pero **hoy no lo hace** («No es algo que hago hoy»): no se ofrece ni se promete hasta que diga que ya lo hace.
+  - **Vida:** familia, amigos, pareja.
+  - **Tranquilidad:** menos estrés y menos frustración.
+- **Qué pierde quien sigue igual: el costo de oportunidad** (Guido: «el costo de quedarte igual, el costo de que pase otro año»). Los dos primeros son ideas suyas; los demás, propuestas de Claude del 07/12/2026 para desarrollar la idea:
+  - **Otro año igual:** llega diciembre con las mismas horas, los mismos problemas y la misma promesa de «el año que viene me organizo».
+  - **No haberlo intentado:** no es que probó y no le sirvió, es que ni probó. Mientras, otros ya están aprendiendo y cada mes le llevan más ventaja.
+  - **El techo:** su negocio crece hasta donde le dan las horas. Con la agenda llena, tiene que decir que no o atender peor.
+  - **El cliente que se enfría:** el que escribió, esperó la respuesta dos días y arregló con otro.
+  - **Lo que no vuelve:** un cliente se recupera; el acto del hijo o el cumpleaños, no.
+  - **El desgaste:** trabajar cansado, equivocarse más y llegar sin paciencia a su casa.
+  Se cuenta con una situación concreta y reconocible, sin culpar, sin amenazas y sin urgencia inventada. «Otros ya están aprendiendo» nunca termina en «te van a reemplazar».
+- **De qué no habla nunca**, ni para negarlo: que la IA te reemplaza o no te reemplaza, y que la IA te saca lo repetitivo («no es un tema que yo quiero que la gente relacione con que yo hablo de eso»). Tampoco con otras palabras («tu trabajo está a salvo», «que la IA haga lo aburrido»).
+- **Cómo se lleva al guion:** de lo que hace la IA, un paso más, hasta lo que la persona hace con ese tiempo.
+  - No: «La IA no te reemplaza: te saca lo repetitivo». Sí: «El informe sale antes. Y vos llegás a cenar con tu familia».
+  - No: «Te automatizo los informes». Sí: «¿Qué harías con las horas que hoy se te van en informes?».
+  - Ganar: «Esta semana tuviste dos tardes libres. ¿A quién llamás primero?». Perder: «En diciembre dijiste que este año te organizabas. Ya es diciembre otra vez».
+- **Cuándo se usa:** al vender es el centro. Al educar o inspirar, entra si sale natural, muchas veces alcanza con una frase. Al entretener, no se fuerza («no se aplica en todos los videos»). Lo de «De qué no habla nunca» vale en todos.
+- **Variá la imagen y no prometas de más:** no todos los videos terminan en la cena con la familia. Cuántas horas ganó alguien, o cuántos clientes consiguió, se dice solo si pasó de verdad.
+
+## Videos actuados: escenas típicas
+(Guido, 08/12/2026: «no necesariamente todos los videos tienen que ser sobre una historia personal mía, también pueden ser como escenas típicas que pueden pasar […] estás tratando de explicar un concepto a través de una actuación». Está empezando y no va a tener un caso real para cada video. Manda sobre la regla del 28/11/2026, «Sus videos se cuentan desde su experiencia», que queda para cuando cuenta algo como propio.)
+- **La situación puede ser inventada; el problema que muestra es real** y le pasa a su público. Se escribe sin pedirle un caso y ningún gancho tiene que contar algo que le pasó.
+- **Van sin caso real:** la escena actuada (Guido hace de cliente y de él mismo, con un cambio de ropa o de lugar) y la situación imaginada («Imaginá que un contador te pide…»).
+- **Van solo si pasaron:** lo que cuenta como propio («A mí me pasó que…») y el resultado de un cliente («Un cliente mío pasó de tres horas a veinte minutos»). Quien mira toma eso como prueba y puede contratarlo por eso.
+- **Que se entienda como escena:** diálogo, personajes y cámara de actuación, sin presentarla como una charla real ni como un testimonio.
+- **Mejor mostrar que contar:** el cliente se da cuenta solo, con las preguntas, y Guido dice la raíz a cámara. «Necesito una IA que me haga los informes». «¿Qué pasa antes del informe?». «Nada… junto los datos». «¿De dónde?». «De unos mails. Y de WhatsApp. Y de un papel que tengo por ahí…». A cámara: «No le lleva tres horas hacer el informe. Le lleva tres horas juntar todo».
+
+## Trial Reels: todavía no
+(Guido, 08/12/2026: está por debajo de los 200 seguidores y Trial Reels se activa recién a los 200. Varias guías de 2026 dicen lo mismo para cuentas profesionales, y 1.000 para las personales; no se confirmó en la ayuda de Instagram ni qué tipo de cuenta es la suya.)
+- **Hasta que los tenga, no le propongas publicar con Trial Reels.** Los 3 ganchos del guion se siguen escribiendo para que elija: se publica uno, el recomendado o el que él prefiera, y los otros quedan guardados.
+- Cuando diga que pasó los 200 y le aparece la opción, se cambia acá.
+
 ## Su marca
 - **Su robotito, en pixel art** (`styles/kinetic/pixel_robot.py`, versión «16 bits con sombras» que eligió el 2026-11-26): mascota propia, original (no es EVA ni ningún personaje con derechos), de **traje con corbata** (es asesor), con auriculares rojos con micrófono, mechón de pelo oscuro, ojos y cejas de luz amarilla y un propulsor con fueguito abajo (le salen piernitas para correr). Vestuarios: `traje` (el de siempre), `profesor` (birrete y anteojos) y los de fechas, siempre sobre el traje: `navidad` (gorro de Papá Noel y bufanda), `san_valentin` (ojos de corazón y corazoncitos) y `pascuas` (orejas de conejo y huevo). Lo acompaña **en todos sus videos**. En EXEN6302: saluda al presentarse, de profe toca «tu trabajo» con un puntero y cruza corriendo en «más productivo». La versión dibujada anterior se borró el 2026-11-26 (sus disfraces pasaron al pixel art). Los PNG están en `assets/robot/pixel/`.
 - **Su perfil de Instagram real** (`assets/guido/instagram/profile.json` y `profile_photo.png`): «Guido | IA para profesionales», bio de tres renglones con emojis. Lo ve en modo oscuro. Antes de usarlo en un video nuevo, actualizá los números (publicaciones, seguidores, seguidos).
