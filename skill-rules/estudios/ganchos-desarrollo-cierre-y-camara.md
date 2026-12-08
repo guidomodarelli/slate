@@ -128,6 +128,17 @@ Lo medido en este estudio sale de videos que enseñan, que cuentan casos y que v
 
 El storytelling no es la base de todos los formatos: puede estar dentro de una pieza o construirse a lo largo de varias publicaciones.
 
+### Qué formatos probar según el momento de la cuenta
+
+Lo trajo Guido el 07/12/2026 de un video que estaba viendo (sin el nombre ni el link del creador). Es el consejo de un creador, no algo medido acá: se prueba con Trial Reels. El momento es un dato de la **cuenta** (va en la ficha de la persona), no del guion: no es una intención ni un campo de `guion.json`.
+
+| Momento | Formatos que recomienda |
+|---|---|
+| **Cuenta nueva** | `diario`, `error_propio`, `dia_en_mi_vida`, `aprendizajes`, `expectativa_realidad` |
+| **Cuenta estancada** | `historia`, `haria_diferente`, `tip`, `antes_despues`, `que_hago` |
+
+Se usa para ordenar las propuestas: primero lo que pide la intención y la idea; entre los formatos que sirven, se prefieren los del momento de la cuenta. Nunca descarta un formato ni cambia uno que la persona eligió.
+
 ### Resultados que se buscan para la cuenta (no son intenciones)
 
 Se logran con cualquier intención bien hecha; lo aprendido en este estudio sigue valiendo como evidencia de cada uno.

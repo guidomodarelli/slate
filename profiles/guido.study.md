@@ -6,6 +6,7 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
 
 ## Quién es y qué ofrece
 - **Su cuenta:** @guidoasesor.ia, «Guido | IA para profesionales» (Instagram y TikTok). La bio: «Potenciá tu trabajo con inteligencia artificial / Sé más productivo y mejorá tus resultados / Escribime y trabajemos juntos». Es una cuenta chica: el 30/11 tenía 6 publicaciones, 34 seguidores y 6 seguidos (`assets/guido/instagram/profile.json`). **Los números cambian: antes de decir cuántos seguidores o publicaciones tiene, mirá su perfil en Instagram** (el 30/11 se dijo «7 seguidores» leyendo el archivo viejo del 26/11 y tenía más de 30).
+- **Momento de la cuenta: nueva** (07/12/2026, deducido de esos números; Guido no lo dijo). Sirve para ordenar los formatos que se le proponen (`skill-rules/estudios/ganchos-desarrollo-cierre-y-camara.md`, «Qué formatos probar según el momento de la cuenta»). Si él dice que está estancada, se cambia acá.
 - **Qué promete:** usar la IA para hacer más en menos tiempo, «no importa a qué te dediques ni si tenés conocimientos técnicos» (#1).
 - **Qué vende:** «Escribime y trabajemos juntos» (bio). No dijo qué es: asesorías, armarle el sistema a cada uno, un curso (a confirmar).
 - **A qué se dedica:** no lo dijo en ningún lado (a confirmar). No se nombra en los guiones hasta que lo diga.
