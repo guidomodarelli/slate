@@ -80,7 +80,7 @@ Hecho el 30/11/2026 a pedido de Guido («investigá en profundidad… sacá caso
 - **Prueba en la segunda frase:** la afirmación va en el gancho y el número real en la frase siguiente (Kallaway, «teasing the proof»).
 - **Gancho en capas** («credibilidad + afirmación con número + recompensa»; McKeaveney, 1 M y 12,9 mil envíos). La credibilidad de Guido es su experiencia real, no un número de vistas.
 - **Contraste en el mismo encuadre** (Heras, Ferrari → Toyota): para Guido, el informe corregido y el informe limpio; el chat vago y el chat con contexto.
-- **Metáfora en un objeto** (la cáscara de banana): la «cocina» de sus guiones es un buen candidato (un cuchillo, una olla vacía, una heladera).
+- **Metáfora en un objeto** (la cáscara de banana): la «cocina» de sus guiones es un buen candidato (un cuchillo, una olla vacía, una heladera). Siempre con algo que ya tiene a mano (`skill-rules/preproduccion.md`, «Simple de grabar»).
 - **Historia con giro** contada en dos frases: «ChatGPT le escribió a un inquilino “no te pueden desalojar”. Un año después lo desalojaron» (12 mil en horas, con 154 suscriptores).
 - **Contra la creencia común + prueba + plan** (Heras): la afirmación sola «queda como un loco», hace falta la prueba y el cómo.
 
@@ -175,7 +175,7 @@ Se logran con cualquier intención bien hecha; lo aprendido en este estudio sigu
 | `orbita` | gira alrededor de la persona | un momento de énfasis, con moderación |
 | transición `mano_al_lente` | tapa el lente con la mano y aparece en otro lugar | cambiar de lugar sin efecto de edición (roikon_, maxmaxdata) |
 
-Para elegir: cada toma nueva cambia al menos una cosa (distancia, ángulo o lugar) y suma información. Dos tomas seguidas iguales no tienen razón de ser. El pedido final va en un lugar o plano distinto, para que se note que terminó la recompensa.
+Para elegir: cada toma nueva cambia al menos una cosa (distancia, ángulo o lugar) y suma información. Dos tomas seguidas iguales no tienen razón de ser. El pedido final va en un lugar o plano distinto, para que se note que terminó la recompensa. Cuántos lugares y objetos se usan lo decide `skill-rules/preproduccion.md`, «Simple de grabar».
 
 ## El nicho «IA para profesionales»: qué está gastado y qué falta
 - **Gastado** (no sonar así):
