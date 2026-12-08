@@ -33,6 +33,7 @@ Es una guía. Si no pasó nada para mostrar, va una de marca: nunca se inventa p
 - [ ] Cambia el formato entre pantallas (foto, video corto con subtítulos, foto oscurecida).
 - [ ] Se lee bien: una o dos tipografías, un color para destacar, contraste.
 - [ ] Una o dos encuestas o preguntas fáciles de responder.
+- [ ] De venta: el dolor es no poder atender a más clientes y ganar más con las mismas horas. De marca: el tiempo de calidad (`profiles/guido.md`, «Su idea central»).
 - [ ] De venta: un solo pedido, al final. De marca o vender sin vender: ninguno. Una pregunta para charlar no es un pedido de venta.
 - [ ] Todo lo que cuenta como propio pasó de verdad.
 - [ ] Puede responder a mano todo lo que le escriban.

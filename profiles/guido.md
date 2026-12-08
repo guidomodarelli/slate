@@ -15,8 +15,12 @@
 - No le gusta que el robotito señale hacia el frente (a la cámara): cuando señala algo, que sea al costado (palabras, objetos).
 - Quiere mejorar: más ritmo (cortar silencios y pausas), subtítulos palabra por palabra claros y lindos, ganchos más fuertes en los primeros segundos y un look más prolijo y coherente (colores, tipografías, textos).
 
-## Su idea central: tiempo de calidad
+## Su idea central: más clientes con las mismas horas y tiempo de calidad
 (Guido, 07/12/2026: «Yo lo que vendo es que vos tengas más tiempo de calidad». Es lo que quiere que la gente asocie con él. Vale para todo el guion: el gancho, el cuerpo y el cierre.)
+- **Cada lado tiene su uso** (Guido, 08/12/2026: «podés dejar los dos, o sea, uno es para vender y otro para cercanía»). Vale para videos e historias:
+  - **Para vender: atender a más clientes y ganar más con las mismas horas.** Es el dolor que hace que le escriban («atender más clientes, por ende ganar más»). Descartó «Te devuelvo horas. Vos elegís si las usás para vivir o para crecer» porque «no ataca el dolor de la persona».
+  - **Para cercanía: el tiempo de calidad.** La familia, la tarde libre, terminar antes. Cuenta qué le importa a Guido y no termina en una oferta.
+  - Al vender, las horas perdidas pueden abrir (la tabla HORAS), pero se llega a lo que cuestan: los clientes que no pudo atender y lo que dejó de ganar.
 - **Vende lo que cambia en la vida del cliente, no la herramienta:** «yo no vendo agentes de inteligencia artificial, yo no vendo software, yo no vendo automatizaciones». La IA es el medio; lo que se cuenta es el impacto.
 - **Vende dos cosas que salen de lo mismo: más tiempo para su vida y lugar para atender a más clientes** (Guido, 08/12/2026: «no solamente vendo tiempo»; «no directamente conseguir más clientes, sino atender más clientes»). El cliente hace lo mismo en menos tiempo y elige en qué usar lo que gana. Cada video habla de una sola.
   - Se dice «atender a más clientes», nunca «conseguirte clientes». Le habla a quien ya tiene demanda («¿A cuántos les dijiste "este mes no llego"?»); a quien le faltan clientes, se le habla del tiempo.
@@ -69,7 +73,7 @@
   - No: «La IA no te reemplaza: te saca lo repetitivo». Sí: «El informe sale antes. Y vos llegás a cenar con tu familia».
   - No: «Te automatizo los informes». Sí: «¿Qué harías con las horas que hoy se te van en informes?».
   - Ganar: «Esta semana tuviste dos tardes libres. ¿A quién llamás primero?». Perder: «En diciembre dijiste que este año te organizabas. Ya es diciembre otra vez».
-- **Cuándo se usa:** al vender es el centro. Al educar o inspirar, entra si sale natural, muchas veces alcanza con una frase. Al entretener, no se fuerza («no se aplica en todos los videos»). Lo de «De qué no habla nunca» vale en todos.
+- **Cuándo se usa:** al vender, el centro es atender a más clientes y ganar más con las mismas horas; al buscar cercanía, el tiempo de calidad. Al educar o inspirar, entra si sale natural, muchas veces alcanza con una frase. Al entretener, no se fuerza («no se aplica en todos los videos»). Lo de «De qué no habla nunca» vale en todos.
 - **Variá la imagen y no prometas de más:** no todos los videos terminan en la cena con la familia. Cuántas horas ganó alguien, o cuántos clientes consiguió, se dice solo si pasó de verdad.
 
 ## Videos actuados: escenas típicas
