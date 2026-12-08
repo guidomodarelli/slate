@@ -1,12 +1,12 @@
-"""Hook de Claude Code (PreToolUse): antes de que «preproduction.py save <guion.json>» mande un guion a Reloop,
-revisa que traiga su intención, su forma y su pedido (de la lista) y que el cierre cumpla el pedido
-(closing_question.review_script): con «pregunta» una pregunta, con «comenta» la palabra clave, con «ninguno» nada.
+"""Claude Code hook (PreToolUse): before «preproduction.py save <guion.json>» sends a script to Reloop, checks that it
+has its intention, format and request (each from its list) and that the closing fulfils the request
+(closing_question.review_script).
 
-Encuentra el guardado en el comando que Claude va a correr con Bash o PowerShell, siguiendo la carpeta y las
-variables con el mismo lector de comandos que el hook de subidas (pre_upload_hook.scan_commands). Bloquea con el
-código 2 si falta la intención, la forma o el pedido, si el cierre no cumple el pedido, y también si no encuentra o no puede leer el JSON (falla
-cerrado). Los avisos (largo, pregunta de sí o no) no frenan: los dice preproduction.py al guardar. Los comandos que no
-guardan un guion pasan enseguida.
+It finds the save in the command Claude is about to run with Bash or PowerShell, following the folder and the variables
+with the same command reader as the upload hook (pre_upload_hook.scan_commands). It blocks with code 2 when one of the
+three is missing, when the closing does not fulfil the request, and when the JSON is not found or cannot be read (fails
+closed). Warnings (length, yes-or-no question) do not block: preproduction.py prints them when saving. Commands that do
+not save a script pass right away.
 """
 import argparse
 import json
@@ -107,7 +107,7 @@ def mentions_save(text):
 
 
 def _report(save):
-    """El motivo para frenar este guardado, o None si el guion trae su intención, su forma y su pedido y cierra como lo pide."""
+    """Why this save is blocked, or None when the script has its three decisions and closes as its request says."""
     if save.problem:
         return f"«{save.origin}»: {save.problem}"
     try:

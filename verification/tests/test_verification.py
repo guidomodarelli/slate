@@ -1305,7 +1305,7 @@ OMIT = object()
 
 
 def _script(closing=None, pedido={"tipo": "pregunta"}, intencion="educar", forma="lista"):
-    """Un guion de prueba. pedido, intencion y forma vienen válidos (pedido: una pregunta); OMIT los saca del JSON."""
+    """A test script. pedido, intencion and forma come valid (the request is a question); OMIT drops them from the JSON."""
     script = {"titulo": "Prueba", "segundos": 30, "gancho": "Durante un tiempo cometí un error con la IA.",
               "lineas": ["Yo antes pensaba que era mala.", "Hasta que entendí cómo prepararla."]}
     if closing is not None:
@@ -1593,7 +1593,7 @@ def test_the_script_hook_needs_the_intention_the_format_and_the_request_type():
             assert code == CLAUDE_CODE_BLOCKING_EXIT and f"falta «{field}»" in message, message
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, pedido={"palabra": "PRECIO"}))
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "falta «pedido.tipo»" in message, message
-        # un valor fuera de la lista: el mensaje dice cuáles van
+        # a value off the list: the message says which ones go
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, intencion="alcance"))
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "«alcance»" in message and "educar" in message and "vender" in message, message
         for added in ("diario", "error_propio", "tip", "que_hago"):
@@ -1608,13 +1608,13 @@ def test_the_script_hook_needs_the_intention_the_format_and_the_request_type():
 
 
 def test_a_sales_script_can_close_with_a_direct_request_instead_of_a_question():
-    # el caso que motivó el cambio: un guion de venta que cierra con «Escribime PRECIO» no es una pregunta
+    # the case behind the change: a sales script that closes with «Escribime PRECIO» is not a question
     closing = "Escribime PRECIO y te paso la comparación."
     with tempfile.TemporaryDirectory() as folder:
         sale = {"tipo": "comenta", "palabra": "PRECIO", "que": "la comparación de precios"}
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, pedido=sale, intencion="vender"))
         assert code == 0 and message == "", message
-        # el mismo cierre con pedido «pregunta» sigue frenando: no es una pregunta
+        # the same closing with the «pregunta» request still blocks: it is not a question
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, intencion="vender"))
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "no es una pregunta" in message, message
 
@@ -1630,12 +1630,12 @@ def test_the_closing_depends_on_the_request_type():
             assert code == 0 and message == "", f"{kind}: {message}"
             code, message = _run_script_hook(folder, SAVE_COMMAND, _script(pedido={"tipo": kind}))
             assert code == CLAUDE_CODE_BLOCKING_EXIT and "falta el cierre" in message and kind in message, f"{kind}: {message}"
-        # sin pedido el cierre es opcional y nunca se exige pregunta
+        # with no request the closing is optional and a question is never required
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script(pedido={"tipo": "ninguno"}))
         assert code == 0 and message == "", message
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Y así se cocina un huevo.", pedido={"tipo": "ninguno"}))
         assert code == 0 and message == "", message
-        # un cierre que no es texto sigue siendo un error, con o sin pedido
+        # a closing that is not text is still an error, with or without a request
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script(42, pedido={"tipo": "ninguno"}))
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "cierre" in message, message
 
@@ -1647,14 +1647,14 @@ def test_a_keyword_request_needs_its_word_and_what_it_gives():
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, pedido=sale))
         assert code == 0 and message == "", message
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script("comentá precio y te paso la comparación.", pedido=sale))
-        assert code == 0 and message == "", message    # la palabra se compara sin mayúsculas
+        assert code == 0 and message == "", message    # the keyword is compared ignoring case
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, pedido={"tipo": "comenta", "que": "x"}))
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "pedido.palabra" in message, message
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script(closing, pedido={"tipo": "comenta", "palabra": "PRECIO"}))
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "pedido.que" in message, message
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Comentá y te paso algo.", pedido=sale))
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "«PRECIO»" in message and "cierre" in message, message
-        # mensaje: la palabra es opcional, pero si va se dice en el cierre
+        # mensaje: the keyword is optional, but when present the closing says it
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Escribime por privado y lo vemos.", pedido={"tipo": "mensaje"}))
         assert code == 0 and message == "", message
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script("Escribime por privado.", pedido={"tipo": "mensaje", "palabra": "AUDITORIA"}))

@@ -1,16 +1,15 @@
-"""El cierre de un guion según su pedido: lo que se le pide a quien mira al final (pedido de Guido, 07/12/2026).
+"""The closing of a script, decided by its request: what the viewer is asked to do at the end (Guido, 2026-12-07).
 
-Cada guion tiene tres decisiones separadas: `intencion` (qué le hace el video a quien mira), `forma` (cómo se arma) y
-`pedido` ({"tipo", "palabra", "que"}: lo que se le pide al final). El pedido decide el cierre: con `pregunta` el cierre
-es una pregunta abierta sobre el tema, para que quien mira comente (pedido de Guido, 28/11/2026: «preguntas abiertas
-que tengan relación con lo que se está hablando, para dar pie a la comunidad»); con `comenta` es una palabra clave que
-se dice en el cierre; con `ninguno` no hace falta cierre ni se exige pregunta.
+Each script carries three separate decisions: `intencion` (what the video does to the viewer), `forma` (how it is built)
+and `pedido` ({"tipo", "palabra", "que"}: what is asked at the end). The request decides the closing: with `pregunta` it
+is an open question about the topic, so people comment (Guido, 2026-11-28); with `comenta` it says the keyword to
+comment; with `ninguno` no closing and no question are required.
 
-En Reloop el cierre es el campo «cierre» del guion: la página Guiones lo muestra al final, lo cuenta en la duración y
-lo lee en «Leer mientras grabo». Lo revisa el hook de los guiones (script_hook.py, con review_script), antes de que
-«preproduction.py save» los mande a Reloop. El verificador de reels (checks.verify_reel) solo tiene la transcripción,
-no el guion: sobre lo último que se dice avisa, sin dar por malo un cierre que no es pregunta. Que el cierre tenga que
-ver con el tema no se puede medir: eso lo cuida la regla (skill-rules/preproduccion.md).
+In Reloop the closing is the `cierre` field: the Guiones page shows it at the end, counts it in the duration and reads
+it in «Leer mientras grabo». The scripts hook (script_hook.py, with review_script) checks it before
+«preproduction.py save» sends the script to Reloop. The reel verifier (checks.verify_reel) only has the transcript, not
+the script: it warns about the last thing said, without calling a closing that is not a question wrong. Whether the
+closing fits the topic cannot be measured: the rule covers that (skill-rules/preproduccion.md).
 """
 import re
 
@@ -19,8 +18,8 @@ from results import ERROR, OK, WARNING, CheckResult
 CLOSING_KEY = "cierre"                 # el campo del guion en Reloop (tools/preproduction.py, reloop/web/public/_worker.js)
 CLOSING_TEXT_KEY = "texto"             # the closing text when the closing comes as an object with its shots
 CHECK_NAME = "Pregunta final"
-# Las tres decisiones de un guion (campos de guion.json, en castellano como los demás de Guiones): qué le hace el video a
-# quien mira, cómo se arma y qué se le pide al final. Las claves son lo que se guarda; el valor, cómo se lee en pantalla.
+# The three decisions of a script (guion.json fields, in Spanish like the rest of Guiones): what the video does to the
+# viewer, how it is built and what it asks at the end. The keys are what is stored; the values, what the person reads.
 INTENTIONS = {"educar": "Educar", "inspirar": "Inspirar", "entretener": "Entretener", "vender": "Vender"}
 FORMATS = {"pasos": "Paso a paso", "lista": "Lista", "demo": "Demostración", "comparacion": "Comparación",
            "mito": "Mito o verdad", "error": "Error común", "objecion": "Responder una objeción", "oferta": "Oferta",
@@ -112,7 +111,7 @@ def _listed(values):
 
 
 def _review_choice(script, key, allowed):
-    """El motivo si el campo falta o su valor no está en la lista; None si está bien."""
+    """Why the field is wrong (missing or off its list), or None when it is fine."""
     value = script.get(key)
     if value in (None, ""):
         return f"falta «{key}»: va uno de {_listed(allowed)}"
@@ -122,7 +121,7 @@ def _review_choice(script, key, allowed):
 
 
 def _review_request(script):
-    """El pedido del guion: ([motivos], tipo o None, palabra, qué se manda)."""
+    """The request of the script: ([problems], type or None, keyword, what is sent)."""
     request = script.get(REQUEST_KEY)
     if request is None:
         return [f"falta «{REQUEST_KEY}»: un objeto con «{REQUEST_TYPE_KEY}» (uno de {_listed(REQUEST_TYPES)}) y, con "
@@ -141,7 +140,7 @@ def _review_request(script):
 
 
 def _review_closing_for(kind, keyword, gives, closing):
-    """Los motivos para frenar el cierre según el pedido."""
+    """The reasons to block the closing, given the request."""
     if kind == QUESTION_REQUEST:
         return [reason for status, reason in review_closing(closing) if status == ERROR]
     problems = []
@@ -161,8 +160,8 @@ def _review_closing_for(kind, keyword, gives, closing):
 
 
 def review_script(script):
-    """Los motivos para frenar un guion: sin intención, forma o pedido (o con valores fuera de la lista) o con un cierre
-    que no cumple su pedido. Lista vacía si está bien. Levanta ValueError si el cierre no es texto (closing_of_script)."""
+    """The reasons to block a script: intention, format or request missing or off their lists, or a closing that does
+    not fulfil its request. Empty when it is fine. Raises ValueError when the closing is not text (closing_of_script)."""
     if not isinstance(script, dict):
         raise ValueError("closing_question.review_script: el guion tiene que ser un objeto JSON")
     problems = [reason for reason in (_review_choice(script, INTENTION_KEY, INTENTIONS),
@@ -183,10 +182,9 @@ def spoken_ending(words, sentences=SPOKEN_ENDING_SENTENCES):
 
 
 def check_closing_question(words):
-    """Qué cierra el reel. Es un aviso, no un error: el reel no conoce su guion (solo tiene la transcripción) y no
-    sabe qué pedido hizo (pregunta, palabra clave, guardar, sin pedido), así que un final sin pregunta no es malo por sí
-    solo. Si el guion pidió una pregunta, el cierre tiene que serlo; el transcriptor a veces no pone el «?» (si la
-    pregunta se escucha, revisalo a ojo)."""
+    """How the reel closes. A warning, never an error: the reel does not know its script (only the transcript), so it
+    cannot tell which request it had, and an ending without a question is not wrong by itself. The transcriber
+    sometimes misses the «?», so a question that is heard is checked by eye."""
     if not words:
         return CheckResult(CHECK_NAME, WARNING, "no hay transcripción del reel: no pude revisar cómo cierra")
     ending = spoken_ending(words)
