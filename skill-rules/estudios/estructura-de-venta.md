@@ -1,6 +1,6 @@
 # Estructura de un guion de venta
 
-Se lee cuando la `intencion` del guion es `vender`, antes de escribirlo (lo manda la última regla de `skill-rules/preproduccion.md`). Vender es una intención, no un formato: el guion no necesita una historia. Las reglas de storytelling («pero / por eso», entrar por el problema) valen solo si el formato es `historia`. Todo lo demás de `ganchos-desarrollo-cierre-y-camara.md` (gancho, cámara, tomas, ritmo) sigue valiendo; esto reemplaza solo el desarrollo y el cierre.
+Se lee cuando la `intencion` del guion es `vender`, antes de escribirlo (lo manda la última regla de `skill-rules/preproduccion.md`). Vender es una intención, no un formato: el guion no necesita una historia. Las reglas de storytelling («pero / por eso», entrar por el problema) valen solo si el formato es `historia`, o un `caso` contado como relato. Todo lo demás de `ganchos-desarrollo-cierre-y-camara.md` (gancho, cámara, tomas, ritmo) sigue valiendo; esto reemplaza solo el desarrollo y el cierre.
 
 ## Las partes, en orden
 1. **Gancho:** el dolor o el resultado de quien mira, no el producto ni la marca («si abrís con el producto, se lee como anuncio»). Lleva en el primer cuadro algo concreto: el producto en la mano, el documento, el antes y el después.
@@ -17,7 +17,7 @@ Se lee cuando la `intencion` del guion es `vender`, antes de escribirlo (lo mand
 - `objecion`: el gancho es la duda tal como la dice el cliente («¿no es más caro que hacerlo yo?»). Después, la respuesta con su prueba; «qué es» y «para quién» entran en la respuesta, no antes.
 - `demo`: se muestra usándolo, en pantalla o en mano. El gancho es el resultado ya hecho; la prueba es la propia demostración y alcanza como «por qué». Si no se ve funcionar, no es demo.
 - `oferta`: el dato va primero (qué, cuánto, hasta cuándo, si lo hay) y el por qué lo justifica. Es el único formato donde la oferta es obligatoria, y solo con los datos reales de abajo.
-- `caso`: un resultado real de un cliente real, con su prueba, y recién ahí el qué y el pedido. Si se cuenta como relato (conflicto y giro), pasa a ser `historia`.
+- `caso`: un resultado real de un cliente real, con su prueba, y recién ahí el qué y el pedido. Lo central es el resultado y su prueba; si lo central pasa a ser el conflicto y el giro, el formato es `historia`.
 
 ## Producto o servicio profesional
 - **Producto** (se compra y se usa solo): el cómo es la propia demostración; mostrarlo usándose es parte de vender. Sí van precio, envío, stock o plazo si son reales.
@@ -47,7 +47,7 @@ Producto, `demo`:
   "forma": "demo",
   "pedido": {"tipo": "enlace"},
   "segundos": 25,
-  "gancho": {"dice": "Con este cargador no volví a quedarme sin batería en la calle.", "tomas": [{"dice": "Con este cargador no volví a quedarme sin batería en la calle.", "plano": "detalle", "movimiento": "fija", "gesto": "muestra_objeto", "accion": "muestra el cargador en la mano"}]},
+  "gancho": {"dice": "Tu celu al 5 % y todavía te queda media jornada en la calle.", "tomas": [{"dice": "Tu celu al 5 % y todavía te queda media jornada en la calle.", "plano": "detalle", "movimiento": "fija", "gesto": "muestra_objeto", "accion": "muestra el cargador en la mano"}]},
   "lineas": [
     "Es un cargador portátil que entra en el bolsillo.",
     "Lo uso con el celu en la mano, sin cables sueltos: [DEMOSTRACIÓN REAL].",
@@ -70,7 +70,7 @@ Servicio profesional, `objecion`:
   "segundos": 35,
   "gancho": {"dice": "«¿Para qué pagar si puedo hacerlo yo con la IA?»", "tomas": [{"dice": "«¿Para qué pagar si puedo hacerlo yo con la IA?»", "plano": "medio", "movimiento": "fija", "postura": "sentado"}]},
   "lineas": [
-    "Es la duda que más me llega, y tiene sentido.",
+    "Es una buena pregunta, y a veces podés.",
     "Pero lo difícil es que el resultado sirva en tu caso.",
     "Mirá este informe de [CASO REAL AUTORIZADO]: [RESULTADO REAL].",
     "Lo que armo con cada persona es [QUÉ INCLUYE EL SERVICIO], en [PLAZO REAL].",
