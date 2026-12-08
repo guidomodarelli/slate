@@ -78,7 +78,7 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
   - el caballo con la montura mal puesta;
   - el empleado nuevo;
   - el carpintero sin martillo.
-- **Desde el 28/11, todo se cuenta desde su experiencia**, en primera persona (`profiles/guido.md`).
+- **Desde su experiencia o con una escena actuada:** el 28/11 pidió contar todo desde su experiencia, en primera persona; desde el 08/12/2026 también valen las escenas típicas, sin un caso suyo (`profiles/guido.md`, «Videos actuados»).
 
 ## Cómo habla
 - **Voseo rioplatense:** podés, tenés, imaginá, dale, verificá. Los subtítulos, «todo con vos».
