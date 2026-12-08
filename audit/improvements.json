@@ -1902,6 +1902,23 @@
       "date": "2026-12-03",
       "commit": "63c4767",
       "verified_by": "Tres capas. 1) Medición sin IA (inner_pauses.classify): acción si dura 0,50 s o más y el movimiento llega a 2,2 veces el de la toma (medido siempre en el crudo de la voz, pause_signals.measure_motion; nunca en un video editado, que puede tener textos u otra imagen encima): se respeta; énfasis si la palabra que sigue arranca 5 dB o más sobre la frase sin bajar el tono, o es una palabra de --emphasis: hasta 0,40 s; entre oraciones (signo, también la coma): hasta 0,30 s; duda en el medio de la frase: se achica a 0,12 s; micropausa hasta 0,15 s y con voz adentro (una muletilla): no se tocan. Cada pausa lleva confianza (baja si una señal queda a menos de 1,5 dB, 0,4 veces o 0,04 s de su umbral, o las señales se contradicen). El tramo se parte con place_end y place_start (en silencio, sin comerse nada, con el chequeo del verificador). 2) Claude revisa con cutting/review_pauses.py (cada pausa con su frase, señales, clase, confianza y marca) y marca con --mark <id> keep|shorten|ok --author claude [--needs-review]. 3) La persona marca en Reloop (otro agente, en el repo ekia). Contratos en reel_contracts.py: <corte>.pauses.json (slate.cut_pauses/1, con id estable que sale del crudo y de las dos palabras) y <crudo>.pause_marks.json (slate.pause_marks/1, con autor y needs_review); precedencia --keep-pauses > persona > Claude > --keep-pause > medición, y Claude nunca pisa a la persona; una marca huérfana avisa y se ignora. Caso real (carpeta temporal): IMG_5064 «3.» → «reglas3.» pasa de 5,03 a 4,63 s, con las tres dudas en 0,13–0,14 s y check_cuts ok; IMG_5082 con --keep-pause «semanas.» «Se»: la pausa del mate (1,06 s) es acción por movimiento (2,9 veces) y queda igual; IMG_5054 no tiene pausas de 0,10 s o más. Pruebas nuevas en cutting/tests/test_inner_pauses.py (11): cada clase con sus señales, la confianza cerca de un umbral, el destino de cada clase, la precedencia de marcas y opciones, Claude que no pisa a la persona y la marca huérfana, el achicado sin comerse palabras (verificador), la palabra clave, el salto de energía medido, el movimiento medido en el crudo (un cuadrado que se mueve en un video sintético: acción), el corte que escribe pauses.json y una marca de la persona que cambia lo que se corta, y --keep-pause/--keep-pauses. Las dos pruebas de test_pause_sound.py que miden el sonido adentro de las pausas corren con --keep-pauses (sin él, esas pausas se achican y la respiración que miden se va con el corte). Todas las pruebas del repo, verdes."
+    },
+    {
+      "id": "M33",
+      "title": "El edificio oficial pixel tiene las columnas centradas y parejas",
+      "area": "kinetic_engine",
+      "impact": "low",
+      "status": "done",
+      "source": "Feedback de Guido en «#4 · gancho 3 · v9» (00:27:15): «este y este Pixel Art está desalineada las columnas»",
+      "evidence": "En pixel_props._building, las cuatro columnas arrancaban en la celda 3 y terminaban en la 24 de un edificio de 31: a la izquierda quedaban 3 celdas y a la derecha 6, con un hueco ancho y vacío bajo el friso. Los huecos entre columnas los formaba el contorno, no el dibujo.",
+      "files": [
+        "styles/kinetic/pixel_props.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "assets/props/building.png"
+      ],
+      "date": "2026-11-29",
+      "commit": null,
+      "verified_by": "test_the_official_building_has_its_columns_centered_and_evenly_spaced (falla con el dibujo viejo y pasa con el nuevo); styles/kinetic/tests/test_kinetic_style.py 139/139; assets/props/building.png reexportado; cuerpo de #4 renderizado de nuevo con el edificio corregido."
     }
   ],
   "renamed_paths": [
