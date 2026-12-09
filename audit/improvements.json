@@ -1587,7 +1587,7 @@
         "CLAUDE.md"
       ],
       "date": "2026-11-28",
-      "commit": null,
+      "commit": "f5e05b0",
       "verified_by": "Reloop (cambio nativo en ~/ekia: _worker.js guarda «cierre», preproduccion.html y lite.html lo muestran como «Pregunta final», lo cuentan en la duración y lo leen en «Leer mientras grabo»; preproduccion.py lo acepta y avisa si falta) probado en la página: el guion 20261128-141708 muestra la pregunta al final, la duración pasa a 1:06 con ella, editarla en la página la guarda y el celu la muestra. verification/script_hook.py frena «preproduccion.py guardar» sin pregunta final o sin «?» (también con variables, cd, PowerShell y «-m preproduccion»; falla cerrado si no encuentra o no puede leer el JSON) y usa el lector de comandos del hook de subidas (pre_upload_hook.scan_commands). El verificador suma el chequeo «Pregunta final» (aviso) sobre las dos últimas oraciones del reel: las transcripciones del repo traen los signos («¿Creés…»), y los reels de #3 y #4 dan aviso porque no cierran con pregunta. 8 pruebas nuevas en verification/tests (73/73 pasan). Después se sumaron opciones para elegir, como con los ganchos: hasta 2 preguntas más en «cierres_extra» (_worker.js las guarda, preproduccion.py las acepta y las muestra en «ver»); en la página aparecen debajo de la pregunta final con «Elegir», que la intercambia con la actual. Probado en el guion 20261128-141708: al elegir la opción 2 pasa a «cierre», la anterior queda como opción, «Copiar guion» y «Leer mientras grabo» usan la elegida, y al volver a elegir queda como estaba."
     },
     {
@@ -1607,7 +1607,7 @@
         "AGENTS.md"
       ],
       "date": "2026-11-29",
-      "commit": null,
+      "commit": "6bada18",
       "verified_by": "verification/tests/test_verification.py (73/73) con los comandos nuevos: las subidas con «reloop.py upload» (ruta, variable, -m reloop, PowerShell, --title=…, --transcript=…) y «scale.py make --video» se encuentran y se verifican, «scale.py make» sin --video se bloquea y «preproduction.py save» se revisa. Las pruebas corrieron contra el kit del worktree de la tanda 3 (con ~/ekia/tools); transcription/repo_paths.py importa ff.py desde ~/ekia/tools."
     },
     {
@@ -1876,7 +1876,7 @@
         "AGENTS.md"
       ],
       "date": "2026-12-07",
-      "commit": null,
+      "commit": "32df8ce",
       "verified_by": "Reemplaza la pregunta obligatoria de V11. review_script exige intencion, forma y pedido.tipo de sus listas y revisa el cierre según el pedido: pregunta lleva «?», comenta lleva palabra y que, y la palabra se dice; ninguno no exige cierre. El chequeo del reel sigue como aviso y aclara que un final sin pregunta está bien si el pedido era otro. 6 pruebas nuevas en verification/tests/test_verification.py (94/94), que fallaban antes del cambio, con el hook corriendo como subproceso."
     },
     {
@@ -1917,7 +1917,7 @@
         "assets/props/building.png"
       ],
       "date": "2026-11-29",
-      "commit": null,
+      "commit": "4c80d8d",
       "verified_by": "test_the_official_building_has_its_columns_centered_and_evenly_spaced (falla con el dibujo viejo y pasa con el nuevo); styles/kinetic/tests/test_kinetic_style.py 139/139; assets/props/building.png reexportado; cuerpo de #4 renderizado de nuevo con el edificio corregido."
     },
     {
@@ -1947,7 +1947,7 @@
         "assets/props/suitcase_squeezed.png"
       ],
       "date": "2026-12-08",
-      "commit": null,
+      "commit": "f82f7b6",
       "verified_by": "Tres pruebas nuevas, vistas fallar antes de dibujar: los seis estados comparten tamaño y base, las cinco carpetas gordas llenan la valija y las finitas dejan lugar para otra, y cada objeto llena sus celdas. Suite del motor en Linux: 153/157; las 4 que fallan ya fallaban antes del cambio (3 buscan fuentes en C:/Windows/Fonts y una es del perfil sin foto). Usados en reel_v2 de IMG_5167: el verificador no dio errores."
     }
   ],
