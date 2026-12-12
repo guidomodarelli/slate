@@ -14,9 +14,10 @@ try:
     from checks import ERROR, check_ending, probe_video
     from cli_common import UsageError
     from cut_manifest import default_base, output_paths, same_file
-    from cut_settings import MIN_LEAD_BEFORE_VOICE_SECONDS
-    from cut_words import load_precise_words
-    from segment_requests import TextRequest, tokenize
+    from cut_settings import MIN_LEAD_BEFORE_VOICE_SECONDS, NO_DENOISER
+    from cut_words import load_precise_words, to_json_items
+    from director.music_detection import contains_music
+    from segment_requests import TextRequest, TimeRequest, tokenize
     from terminal_report import Reporter
     from transcriber import output_paths as transcript_paths
     from transcription import transcribe
@@ -87,13 +88,27 @@ def prepare_cut(model, source, folder, *, profile=None, progress=None, continues
         spans, decisions = choose_takes(words, model)
         options = cut.build_parser().parse_args([str(source), "--salida", str(folder)])
         options.continues = continues
-        options.requests = _requests(words, spans)
+        # Without discarded takes a recorded score is already continuous. A single
+        # source interval preserves its rhythm even across long gaps in speech.
+        duration = probe_video(str(source))["duration"]
+        keep_mix = not decisions and contains_music(source, duration, to_json_items(words))
+        if keep_mix:
+            options.requests = [TimeRequest(0.0, duration)]
+            options.keep_pauses = True
+            options.dejar_respiraciones = True
+            options.bajar_fondo = 0
+            options.quitar_ruido = NO_DENOISER
+            reason = "Se conserva la toma completa con su música original, sin acortar pausas ni bajar el fondo."
+            decisions.append({"start": 0.0, "end": duration, "reason": reason})
+        else:
+            options.requests = _requests(words, spans)
         paths = cut.resolve_paths(options)
         if progress:
-            progress("Ajustando cortes en silencio y respetando pausas de acción")
+            progress(reason if keep_mix else "Ajustando cortes en silencio y respetando pausas de acción")
         plan = cut.build_plan(paths, options, reporter)
         if progress:
-            progress(f"Uniendo {len(plan.placed)} tramos con fundidos")
+            progress("Preparando la toma con su mezcla original" if keep_mix else
+                     f"Uniendo {len(plan.placed)} tramos con fundidos")
         cut.render_plan(plan, paths, options, reporter, plain_progress=False)
     except UsageError as error:
         raise ValueError(f"No se pudo preparar «{source.name}». {error}") from error
@@ -103,7 +118,7 @@ def prepare_cut(model, source, folder, *, profile=None, progress=None, continues
         if ending.status == ERROR:
             raise RuntimeError(f"Falló la revisión del final de «{source.name}». {ending.detail}")
     first = plan.placed[0]
-    if first.start == 0 and first.lead < MIN_LEAD_BEFORE_VOICE_SECONDS:
+    if first.start == 0 and first.lead is not None and first.lead < MIN_LEAD_BEFORE_VOICE_SECONDS:
         warnings.append("El archivo original comienza con la voz muy cerca del inicio. Se conservó desde "
                         "la primera muestra. Revisá si la grabación ya empezaba con una palabra incompleta.")
     for message in warnings + plan.warnings + plan.pause_warnings:

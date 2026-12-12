@@ -7,15 +7,19 @@ import sys
 import unittest
 from pathlib import Path
 
+import numpy as np
+
 CUTTING_FOLDER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CUTTING_FOLDER.parent))
 sys.path.insert(0, str(CUTTING_FOLDER))
 
 from cut_words import Word, plain_text
+from media_probe import stream_durations
 from take_selection import choose_takes
 from cutting.auto_cut import NoSpeechError, prepare_cut
 from checks import OK, check_cuts, check_ending, probe_video
-from thresholds import FFMPEG
+from thresholds import ANALYSIS_SAMPLE_RATE, FFMPEG
+from voice_analysis import load_mono
 import ff
 
 
@@ -214,6 +218,59 @@ class TestAutomaticCut(unittest.TestCase):
             self.assertTrue(any(item.get('warning') and 'original' in item['reason'] for item in result['decisions']),
                             'ERROR: no se avisó sobre la voz al inicio del original. POR QUÉ: el archivo de origen '
                             'podría estar incompleto. CÓMO: informalo en cutting/auto_cut.py.')
+
+    def test_a_continuous_score_survives_the_complete_source_timeline(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            speech = Path(ff.MODEL_DIR) / "test_wavs" / "es.wav"
+            if not speech.is_file():
+                self.skipTest("La distribución local de Parakeet no incluye test_wavs/es.wav.")
+            source = root / "score.mp4"
+            # A two-note accompaniment before, underneath and after the actual voice.
+            music = "aevalsrc=0.011*sin(2*PI*392*t)+0.008*sin(2*PI*620*t):s=48000:d=10"
+            # The first video timestamp is one frame after the start of the soundtrack.
+            subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=green:s=160x240:r=25:d=9.96",
+                            "-i", str(speech), "-f", "lavfi", "-i", music, "-filter_complex",
+                            "[0:v]setpts=PTS+1[image];[1:a]adelay=1700:all=1,apad=whole_dur=10[voice];"
+                            "[voice][2:a]amix=inputs=2:duration=shortest:normalize=0[scored]",
+                            "-map", "[image]", "-map", "[scored]", "-fps_mode", "passthrough",
+                            "-c:v", "libx264", "-preset", "ultrafast",
+                            "-c:a", "aac", "-b:a", "192k", str(source)], check=True)
+            output = root / "version"
+            result = prepare_cut(None, source, output)
+            cuts = json.loads(Path(result["cuts"]).read_text(encoding="utf-8"))
+            words = json.loads(Path(result["words"]).read_text(encoding="utf-8"))
+            raw_words = json.loads((output / "score.words.json").read_text(encoding="utf-8"))
+            with self.subTest("timeline"):
+                self.assertEqual(cuts["segmentos"], [[0, 10]],
+                                 "ERROR: se recortó la música de la toma. POR QUÉ: se pierde continuidad. "
+                                 "CÓMO: respetá el intervalo completo en cutting/auto_cut.py.")
+            with self.subTest("picture"):
+                video_duration, audio_duration = stream_durations(result["video"])
+                self.assertEqual((video_duration, audio_duration), (10, 10),
+                                 "ERROR: la imagen quedó más corta que la música. POR QUÉ: al unir se pierde "
+                                 "el último pulso. CÓMO: respetá los tiempos iniciales en cutting/cut_render.py.")
+            with self.subTest("words"):
+                self.assertTrue(words and words == raw_words,
+                                "ERROR: se desplazaron los subtítulos. POR QUÉ: cambia su sincronía con la voz. "
+                                "CÓMO: conservá los tiempos al preservar música en cutting/auto_cut.py.")
+            with self.subTest("sound"):
+                before = load_mono(str(source))
+                after = load_mono(result["video"])
+                window = ANALYSIS_SAMPLE_RATE // 100  # Measure each 10 ms, including both ends.
+                count = 10 * ANALYSIS_SAMPLE_RATE
+                def levels(samples):
+                    frames = samples[:count].reshape(-1, window)
+                    return 10 * np.log10(np.mean(frames ** 2, axis=1) + 1e-12)
+                self.assertTrue(len(after) >= count and np.max(abs(levels(before) - levels(after))) < 1.5,
+                                "ERROR: se apagó o alteró la música original. POR QUÉ: un fundido de 12 ms ya "
+                                "puede cortar un pulso. CÓMO: revisá el audio en cutting/cut_render.py.")
+            self.assertTrue(any("música" in item["reason"] for item in result["decisions"]),
+                            "ERROR: no se registró la decisión musical. POR QUÉ: falta explicar la duración. "
+                            "CÓMO: guardá la decisión en cutting/auto_cut.py.")
+            self.assertEqual(check_cuts(result["cuts"]).status, OK,
+                             "ERROR: no se puede verificar el corte musical. POR QUÉ: falta trazabilidad. "
+                             "CÓMO: revisá la lista de segmentos en cutting/auto_cut.py.")
 
     def test_spanish_recording_produces_a_verifiable_cut_with_original_timing(self):
         with tempfile.TemporaryDirectory() as temporary:

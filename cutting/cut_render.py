@@ -77,9 +77,14 @@ def frame_counts(segments, frames_per_second):
     return [later - earlier for earlier, later in zip(boundaries, boundaries[1:])]
 
 
-def video_filter(media):
+def video_filter(media, start):
     steps = [TONEMAP_FILTER] if media.is_hdr else []
-    return ",".join(steps + [f"fps={media.frames_per_second}", f"format={OUTPUT_PIXEL_FORMAT}"])
+    # A camera track can start one or more frames after the soundtrack. At
+    # source zero, hold its first frame until its original presentation time.
+    fps = f"fps={media.frames_per_second}"
+    if start == 0:
+        fps += ":start_time=0"
+    return ",".join(steps + [fps, f"format={OUTPUT_PIXEL_FORMAT}"])
 
 
 def color_options(media):
@@ -92,7 +97,7 @@ def color_options(media):
 
 
 def _encode_segment(media, start, frames, path):
-    run_ffmpeg(["-ss", f"{start:.6f}", "-i", media.path, "-map", f"0:{media.video_index}", "-vf", video_filter(media),
+    run_ffmpeg(["-ss", f"{start:.6f}", "-i", media.path, "-map", f"0:{media.video_index}", "-vf", video_filter(media, start),
                  "-frames:v", str(frames), "-an", "-c:v", VIDEO_CODEC, "-crf", str(VIDEO_CRF), "-preset", VIDEO_PRESET,
                  "-pix_fmt", OUTPUT_PIXEL_FORMAT, *color_options(media), path], f"codificar el tramo desde {start:.2f} s")
 
@@ -103,7 +108,11 @@ def render_cut(media, segments, output_path, audio=None, on_segment=None):
     work = tempfile.mkdtemp(prefix="slate_cut_")
     temporary_output = output_path + TEMPORARY_SUFFIX + os.path.splitext(output_path)[1]
     try:
-        audio = cut_audio(read_audio(media) if audio is None else audio, media.audio_sample_rate, segments)
+        if audio is None and len(segments) == 1 and tuple(segments[0]) == (0.0, media.duration):
+            # No edit point or cleanup: preserve the entire mix, without a fade on its last beat.
+            audio = read_audio(media)[:round(media.duration * media.audio_sample_rate)]
+        else:
+            audio = cut_audio(read_audio(media) if audio is None else audio, media.audio_sample_rate, segments)
         audio_path = os.path.join(work, "audio.raw")
         audio.astype(np.float32).tofile(audio_path)
         counts = frame_counts(segments, float(media.frames_per_second))
