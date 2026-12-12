@@ -1949,6 +1949,35 @@
       "date": "2026-12-08",
       "commit": "f82f7b6",
       "verified_by": "Tres pruebas nuevas, vistas fallar antes de dibujar: los seis estados comparten tamaño y base, las cinco carpetas gordas llenan la valija y las finitas dejan lugar para otra, y cada objeto llena sus celdas. Suite del motor en Linux: 153/157; las 4 que fallan ya fallaban antes del cambio (3 buscan fuentes en C:/Windows/Fonts y una es del perfil sin foto). Usados en reel_v2 de IMG_5167: el verificador no dio errores."
+    },
+    {
+      "id": "V15",
+      "title": "Verificación de las cuatro capas para todos los perfiles y estilos",
+      "area": "visual_review",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido del 12/12/2026 para todo EKIA",
+      "date": "2026-12-12",
+      "commit": null,
+      "evidence": "El motor kinético registra la cámara, incluido el paneo del mapa. Al unir piezas se comprueban las cuatro capas en conjunto y cada informe local contra su MP4. Al copiar la lista de cortes se conservan las referencias originales. Los informes de EKIA se verifican también al subir en horizontal.",
+      "verified_by": "Pruebas de render, unión de piezas, verificación y bloqueo de subida. Validación con un reel kinético completo y un video real editado con el motor de EKIA."
+    },
+    {
+      "id": "M34",
+      "title": "El estilo kinético conserva la fuente elegida aun si existe otra con el mismo nombre",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Validación de la edición audiovisual en Linux",
+      "date": "2026-12-12",
+      "commit": null,
+      "evidence": "Si un tamaño no existía o el archivo estaba dañado, ImageFont.truetype buscaba otra fuente del sistema por nombre. El emoji de prueba de 16 px se reemplazaba por uno de 109 px. El motor abre directamente la ruta seleccionada con FreeTypeFont.",
+      "files": [
+        "styles/kinetic/typography.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/tests/rocket.bdf"
+      ],
+      "verified_by": "Cinco pruebas en Linux con Pillow real, incluidas la fuente propia de tamaño fijo, la ruta dañada con homónimo, las carpetas de las tres plataformas, la prioridad de la carpeta elegida y el avatar independiente del emoji de la biografía."
     }
   ],
   "renamed_paths": [

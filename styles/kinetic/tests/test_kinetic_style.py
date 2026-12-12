@@ -9,6 +9,7 @@ import json
 import math
 import os
 import pickle
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -39,7 +40,8 @@ from text_layers import (BEHIND_LAYER, FRONT_LAYER, TitleLine, WordBlock, WordSp
 from transcript import CutList, Transcript, TranscriptError  # noqa: E402
 from typography import (GROTESK_ON_LIGHT, draw_text_with_emoji, load_font, render_sprite,  # noqa: E402
                         text_length_with_emoji, wrap_text_with_emoji)
-from ui_elements import (DOCUMENT_STYLES, InstagramProfile, ProfileFlowScreen, ProfileFlowTimes,  # noqa: E402
+from ui_elements import (AVATAR_DIAMETER, AVATAR_POSITION, DOCUMENT_STYLES, InstagramProfile,  # noqa: E402
+                         ProfileFlowScreen, ProfileFlowTimes,
                          format_count, load_instagram_profile, make_document, make_follow_button)
 from video_io import FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, VideoReadError, read_frame_at  # noqa: E402
 import disk_cache  # noqa: E402
@@ -901,7 +903,12 @@ def test_a_profile_without_photo_uses_the_primed_frame_whatever_frame_is_drawn_f
     later = FrameContext(1.0, Image.new("RGB", CANVAS_SIZE, later_color), None, (540, 640))
     screen.prime(reel_frame, primed)
     profile = screen.render(later, 1.0, reel_frame)
-    assert _pixels_near(profile, primed_color) > 1000 and _pixels_near(profile, later_color) == 0
+    # The rocket in the bio can also contain the second frame's orange.
+    x, y = AVATAR_POSITION
+    avatar = profile.crop((x, y, x + AVATAR_DIAMETER, y + AVATAR_DIAMETER))
+    assert _pixels_near(avatar, primed_color) > 1000 and _pixels_near(avatar, later_color) == 0
+    reference, _, _ = _profile_flow("oscuro")
+    assert np.array_equal(profile, reference.render(primed, 1.0, reel_frame))
 
 
 def test_instagram_profile_loads_from_json_with_spanish_keys():
@@ -932,24 +939,20 @@ def test_bio_emojis_are_drawn_in_color_next_to_the_text():
     assert abs(end - (10 + text_length_with_emoji("🚀 hola", font))) < 1
 
 
-# Una fuente de mapa de bits que hay en Windows: 8514fix.fon solo existe a 16 px (como NotoColorEmoji, que solo
-# existe a 109). Con el nombre de la de Linux, hace de fuente de emojis de mapa de bits en esta compu.
-BITMAP_STAND_IN_FONT = os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", "8514fix.fon")
+# Original single-glyph BDF fixture. The 16 px strike is deliberately different from the requested 19 px.
+BITMAP_STAND_IN_FONT = os.path.join(os.path.dirname(__file__), "rocket.bdf")
 
 
 def test_a_bitmap_emoji_font_is_drawn_at_a_size_it_has_and_scaled():
-    """Codex (PR #9): en Linux, si el respaldo de emojis es NotoColorEmoji.ttf (mapa de bits, solo en tamaños fijos:
-    Pillow #6166), la bio de 21 px pide un emoji de 19 px y armar el ProfileFlowScreen tiraba RuntimeError. En Mac pasa
-    lo mismo con Apple Color Emoji. Acá no están: la prueba usa una fuente de mapa de bits de Windows con el nombre de
-    la de Linux (no se probó con las fuentes de verdad)."""
+    """Exercise the same FreeType fixed-size path as Noto Color Emoji and Apple Color Emoji."""
     from PIL import ImageFont
     import typography
     assert os.path.exists(BITMAP_STAND_IN_FONT), f"falta la fuente de mapa de bits de prueba «{BITMAP_STAND_IN_FONT}»"
     assert _raises(OSError, ImageFont.truetype, BITMAP_STAND_IN_FONT, 19), "a 19 px no abre, como NotoColorEmoji"
     previous = os.environ.get(fonts.FONTS_FOLDER_VARIABLE)
     with tempfile.TemporaryDirectory() as folder:
-        with open(BITMAP_STAND_IN_FONT, "rb") as source, open(os.path.join(folder, "NotoColorEmoji.ttf"), "wb") as copy:
-            copy.write(source.read())
+        selected = os.path.join(folder, "NotoColorEmoji.ttf")
+        shutil.copyfile(BITMAP_STAND_IN_FONT, selected)
         os.environ[fonts.FONTS_FOLDER_VARIABLE] = folder
         fonts.resolve.cache_clear()
         typography.load_emoji_font.cache_clear()
@@ -960,6 +963,13 @@ def test_a_bitmap_emoji_font_is_drawn_at_a_size_it_has_and_scaled():
             end = draw_text_with_emoji(image, (10, 10), "🚀 hola", bio_font, WHITE)
             screen, context, reel_frame = _profile_flow("oscuro")
             profile = screen.render(context, 1.0, reel_frame)
+            assert isinstance(emoji_font, typography.ScaledBitmapFont) and (emoji_font.size, emoji_font.font.size) == (19, 16)
+            assert abs(emoji_font.getlength("🚀") - emoji_font.font.getlength("🚀") * 19 / 16) < 1e-6
+            assert abs(end - (10 + emoji_font.getlength("🚀") + bio_font.getlength(" hola"))) < 1
+            drawn = np.asarray(image.crop((10, 0, 10 + round(emoji_font.getlength("🚀")), 60))).max()
+            assert drawn > 0 and profile is not None, "el emoji se dibujó (escalado) y el perfil se armó"
+            assert os.path.samefile(emoji_font.font.path, selected)
+            del emoji_font  # Release the font handle before deleting the temporary directory on Windows.
         finally:
             if previous is None:
                 os.environ.pop(fonts.FONTS_FOLDER_VARIABLE, None)
@@ -967,11 +977,6 @@ def test_a_bitmap_emoji_font_is_drawn_at_a_size_it_has_and_scaled():
                 os.environ[fonts.FONTS_FOLDER_VARIABLE] = previous
             fonts.resolve.cache_clear()
             typography.load_emoji_font.cache_clear()
-    assert isinstance(emoji_font, typography.ScaledBitmapFont) and (emoji_font.size, emoji_font.font.size) == (19, 16)
-    assert abs(emoji_font.getlength("🚀") - emoji_font.font.getlength("🚀") * 19 / 16) < 1e-6
-    assert abs(end - (10 + emoji_font.getlength("🚀") + bio_font.getlength(" hola"))) < 1
-    drawn = np.asarray(image.crop((10, 0, 10 + round(emoji_font.getlength("🚀")), 60))).max()
-    assert drawn > 0 and profile is not None, "el emoji se dibujó (escalado) y el perfil se armó"
 
 
 def test_long_bio_lines_wrap_by_words_within_the_width():
@@ -1477,6 +1482,9 @@ def test_the_render_writes_where_each_text_graphic_and_the_face_went():
         render.render(plan)
         with open(os.path.join(folder, "reel.layout.json"), encoding="utf-8") as layout_file:
             layout = json.load(layout_file)
+        assert layout.get("camera_motion") is True, (
+            "ERROR: no quedó registrado el acercamiento. POR QUÉ: la entrega no puede comprobar la cámara. "
+            "CÓMO: registrá el encuadre aplicado en styles/kinetic/framing.py.")
         frame_count, eye_track = render._prepare(plan)
         frame = int(0.5 * FRAMES_PER_SECOND)
         context = next(context for index, context in render._frames(plan, frame + 1, eye_track) if index == frame)
@@ -1641,33 +1649,67 @@ def test_drawing_in_several_processes_gives_the_same_reel_and_layout_as_in_one()
     assert one_layout == many_layout, "el layout cambia según cuántos procesos dibujan"
 
 
-def test_fonts_are_found_with_their_windows_mac_or_linux_names():
-    """M6: el estilo ya no supone C:/Windows/Fonts. Con carpetas de prueba que imitan Mac (nombres largos) y Linux
-    (subcarpetas), encuentra la misma fuente; si falta, el error dice cuál, qué buscó y cómo arreglarlo."""
-    from PIL import ImageFont
-    windows_bold = fonts.find_font("grotesk", platform="win32")
-    assert os.path.basename(windows_bold).casefold() == "arialbd.ttf"
+@contextlib.contextmanager
+def _windows_font_tree():
+    """Isolate both Windows font locations, even when the host has its own fonts configured."""
+    local_bold = fonts.find_font("grotesk")
     with tempfile.TemporaryDirectory() as folder:
+        windows = os.path.join(folder, "Windows")
+        system = os.path.join(windows, "Fonts")
+        os.makedirs(system)
+        shutil.copyfile(local_bold, os.path.join(system, "arialbd.ttf"))
+        environment = {"WINDIR": windows, "LOCALAPPDATA": folder, fonts.FONTS_FOLDER_VARIABLE: ""}
+        previous = {key: os.environ.get(key) for key in environment}
+        os.environ.update(environment)
+        try:
+            yield folder
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+
+def test_fonts_are_found_with_their_windows_mac_or_linux_names():
+    """Use the same real font with each platform's file naming and directory conventions."""
+    from PIL import ImageFont
+    with _windows_font_tree() as folder:
+        windows_bold = fonts.find_font("grotesk", platform="win32")
+        assert os.path.basename(windows_bold).casefold() == "arialbd.ttf"
         mac = os.path.join(folder, "mac")
         linux = os.path.join(folder, "linux", "truetype", "msttcorefonts")
         empty = os.path.join(folder, "vacia")
         for created in (mac, linux, empty):
             os.makedirs(created)
-        with open(windows_bold, "rb") as source:
-            data = source.read()
-        for target in (os.path.join(mac, "Arial Bold.ttf"), os.path.join(linux, "arialbd.ttf")):
-            with open(target, "wb") as copy:
-                copy.write(data)
+        shutil.copyfile(windows_bold, os.path.join(mac, "Arial Bold.ttf"))
+        shutil.copyfile(windows_bold, os.path.join(linux, "arialbd.ttf"))
         found_on_mac = fonts.find_font("grotesk", extra_folders=[mac], platform="darwin")
         found_on_linux = fonts.find_font("grotesk", extra_folders=[os.path.join(folder, "linux")], platform="linux")
-        assert os.path.basename(found_on_mac) == "Arial Bold.ttf" and found_on_linux.startswith(linux)
-        assert ImageFont.truetype(found_on_mac, 40).getbbox("Hola")[2] > 0
+        assert os.path.dirname(found_on_mac) == mac and os.path.basename(found_on_mac) == "Arial Bold.ttf"
+        assert os.path.dirname(found_on_linux) == linux
+        for path in (windows_bold, found_on_mac, found_on_linux):
+            assert ImageFont.truetype(path, 40).getbbox("Hola")[2] > 0
         try:
-            fonts.find_font("heavy", extra_folders=[empty], platform="darwin")
+            fonts.find_font("heavy", extra_folders=[empty], platform="win32")
             raise AssertionError("sin Arial Black tiene que fallar")
         except fonts.FontNotFoundError as error:
             assert "Arial Black" in str(error) and fonts.FONTS_FOLDER_VARIABLE in str(error), error
     assert _raises(ValueError, fonts.find_font, "comic")
+
+
+def test_an_invalid_explicit_font_is_not_replaced_with_a_system_namesake():
+    """A selected font with a common filename must either open as-is or report its own failure."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, os.path.basename(fonts.find_font("grotesk")))
+        with open(path, "wb") as broken:
+            broken.write(b"broken font")
+        try:
+            load_font(path, 40)
+            raise AssertionError("ERROR: se sustituyó la fuente dañada. POR QUÉ: el estilo cambia según la máquina. "
+                                 "CÓMO: respetá la ruta elegida en typography.load_font.")
+        except RuntimeError as error:
+            assert path in str(error) and isinstance(error.__cause__, OSError)
 
 
 OTHER_RECORDING_FACE = (430, 820)
@@ -2151,7 +2193,6 @@ print(len(module["PLAN"].text_blocks))
 def test_the_example_plan_still_works_when_copied_into_a_project_folder():
     """Sus instrucciones dicen copiarlo a «3 Editados/<proyecto>/reel_plan.py»: desde ahí tiene que encontrar el motor
     de esa misma carpeta de trabajo (antes buscaba styles/kinetic dos carpetas arriba y fallaba al importar)."""
-    import shutil
     repo = os.path.abspath(os.path.join(ENGINE_FOLDER, "..", ".."))
     with tempfile.TemporaryDirectory() as folder:
         work = os.path.join(folder, "Editar con IA")
@@ -2173,24 +2214,17 @@ def test_the_example_plan_still_works_when_copied_into_a_project_folder():
 
 
 def test_the_fonts_folder_asked_for_wins_over_the_system_one():
-    """Con KINETIC_FONTS_DIR apuntando a una carpeta con LiberationSans-Bold.ttf, gana esa aunque el sistema tenga
-    arialbd.ttf (antes se recorrían primero los nombres y ganaba la del sistema)."""
-    windows_bold = fonts.find_font("grotesk", platform="win32")
-    previous = os.environ.get(fonts.FONTS_FOLDER_VARIABLE)
-    with tempfile.TemporaryDirectory() as folder:
-        liberation = os.path.join(folder, "LiberationSans-Bold.ttf")
-        with open(windows_bold, "rb") as source, open(liberation, "wb") as copy:
-            copy.write(source.read())
-        os.environ[fonts.FONTS_FOLDER_VARIABLE] = folder
-        try:
-            found = fonts.find_font("grotesk", platform="win32")
-        finally:
-            if previous is None:
-                os.environ.pop(fonts.FONTS_FOLDER_VARIABLE, None)
-            else:
-                os.environ[fonts.FONTS_FOLDER_VARIABLE] = previous
-    assert os.path.basename(found) == "LiberationSans-Bold.ttf", found
-    assert os.path.basename(fonts.find_font("grotesk", platform="win32")).casefold() == "arialbd.ttf"
+    """A configured Liberation takes precedence even when the system has the higher-ranked Arial."""
+    with _windows_font_tree() as folder:
+        windows_bold = fonts.find_font("grotesk", platform="win32")
+        custom = os.path.join(folder, "custom")
+        os.mkdir(custom)
+        liberation = os.path.join(custom, "LiberationSans-Bold.ttf")
+        shutil.copyfile(windows_bold, liberation)
+        os.environ[fonts.FONTS_FOLDER_VARIABLE] = custom
+        assert fonts.find_font("grotesk", platform="win32") == liberation
+        os.environ.pop(fonts.FONTS_FOLDER_VARIABLE)
+        assert fonts.find_font("grotesk", platform="win32") == windows_bold
 
 
 def test_behind_words_count_as_behind_only_where_the_scene_really_masks_the_person():
@@ -3753,6 +3787,56 @@ def test_the_system_scene_keeps_its_background():
     step = GRID_STEP_CELLS * 6
     assert tuple(background[step // 2, step // 2]) == GRID_DOT and tuple(background[step // 2 + 5, step // 2 + 5]) == GRID_DOT
     assert tuple(background[step // 2 + 6, step // 2]) != GRID_DOT
+
+
+def test_copying_a_joined_manifest_preserves_the_original_piece_locations():
+    import render
+    with tempfile.TemporaryDirectory() as folder:
+        versions = os.path.join(folder, "versions")
+        os.mkdir(versions)
+        joined = os.path.join(folder, "joined.mp4")
+        target = os.path.join(versions, "edited.mp4")
+        piece = {"video": "pieces/hook.mp4", "lista": "pieces/hook.cuts.json", "editorial": True}
+        with open(os.path.join(folder, "joined.cuts.json"), "w", encoding="utf-8") as cuts_file:
+            json.dump({"sin_cortes_verificables": "Prueba de unión", "piezas_unidas": [piece]}, cuts_file)
+        render._copy_cuts_manifest(joined, target)
+        with open(os.path.join(versions, "edited.cuts.json"), encoding="utf-8") as cuts_file:
+            moved = json.load(cuts_file)["piezas_unidas"][0]
+        assert moved == dict(piece, video="../pieces/hook.mp4", lista="../pieces/hook.cuts.json"), (
+            "ERROR: al copiar la lista se perdieron las rutas de las piezas. POR QUÉ: no se encuentran los informes. "
+            "CÓMO: reescribí video y lista en verification/reel_contracts.py.")
+
+
+def test_map_pan_is_camera_motion_in_serial_and_parallel_renders():
+    import render
+    from scenes import MapScene, TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        source = os.path.join(folder, "raw.mp4")
+        _synthetic_raw_video(source, SHORT_VIDEO_SECONDS)
+        fixed = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT, push_per_second=0))])
+        recorded = {}
+        previous = os.environ.get(render.RENDER_WORKERS_VARIABLE)
+        try:
+            for workers, distance in ((1, 150), (2, 150), (1, 0)):
+                os.environ[render.RENDER_WORKERS_VARIABLE] = str(workers)
+                scene = MapScene(0.4, SHORT_VIDEO_SECONDS, (1300, 1920), 4, [], [(0.4, 0, 0), (0.9, distance, 0)],
+                                 [(100, 100)], [])
+                name = os.path.join(folder, f"map-{workers}-{distance}")
+                plan = render.ReelPlan(video_path=source, output_path=name + ".mp4",
+                                       scenes=[TalkingScene(0.0, 0.4, fixed), scene], text_blocks=[],
+                                       framing_timeline=fixed, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                                       defocus_intro=False)
+                render.render(plan)
+                with open(name + ".layout.json", encoding="utf-8") as layout_file:
+                    recorded[workers, distance] = json.load(layout_file)["camera_motion"]
+        finally:
+            if previous is None:
+                os.environ.pop(render.RENDER_WORKERS_VARIABLE, None)
+            else:
+                os.environ[render.RENDER_WORKERS_VARIABLE] = previous
+        assert recorded == {(1, 150): True, (2, 150): True, (1, 0): False}, (
+            f"ERROR: paneo registrado como {recorded}. POR QUÉ: la cámara puede moverse solo sobre el mapa. "
+            "CÓMO: registrá el recorte de MapScene en styles/kinetic/scenes.py.")
 
 
 def run_all():

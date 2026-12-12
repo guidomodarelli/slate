@@ -7,8 +7,8 @@ Lee los argumentos con la misma gramática que reloop.py (argparse: opciones en 
 abreviaturas) y resuelve la ruta como la shell: cd, pushd, Set-Location, Push-Location, subshells, ~, $HOME, ${HOME},
 $env:NOMBRE y las variables asignadas en el mismo comando.
 
-Verifica los reels (--skill reel, o videos 1080×1920 con audio): carruseles, historias sin audio y videos
-horizontales pasan sin verificar. Falla cerrado: si el comando sube algo y el hook no encuentra el video, no entiende el
+Verifica los reels (--skill reel, o videos 1080×1920 con audio) y los informes editoriales de EKIA, incluso
+al unir piezas o subir videos horizontales. Falla cerrado: si el comando sube algo y el hook no encuentra el video, no entiende el
 comando o no puede verificarlo, bloquea con el código 2 (el único que bloquea en Claude Code) y le explica a Claude qué
 hacer. Los comandos que no suben nada pasan enseguida: numpy y el verificador se cargan solo si hay una subida.
 """
@@ -352,12 +352,20 @@ def _report(upload):
     """El motivo para bloquear esta subida, o None si se puede subir."""
     if upload.problem:
         return f"«{upload.origin}»: {upload.problem}"
-    from checks import ERROR, looks_like_reel, probe_video, verify_reel
+    from checks import ERROR, cuts_manifest_for, load_cuts_manifest, looks_like_reel, probe_video, verify_reel
+    from editorial_checks import check_editorial_report, check_joined_editorial, has_editorial_report
     from terminal_report import Reporter
     try:
         if upload.skill != REEL_SKILL and not looks_like_reel(probe_video(upload.video)):
-            return None   # carrusel, historias sin audio o video horizontal: no es un reel y no se verifica
-        results, _ = verify_reel(upload.video, upload.transcription, director_sheets=False)
+            if has_editorial_report(upload.video):
+                results = check_editorial_report(upload.video, upload.transcription)
+            else:
+                cuts_path = cuts_manifest_for(upload.video)
+                if not os.path.isfile(cuts_path):
+                    return None
+                results = check_joined_editorial(load_cuts_manifest(cuts_path), cuts_path)
+        else:
+            results, _ = verify_reel(upload.video, upload.transcription, director_sheets=False)
     except Exception as error:   # fallar cerrado: lo que no se pudo verificar no se sube
         return f"No pude verificar «{upload.video}»: {type(error).__name__}: {error}"
     if not any(result.status == ERROR for result in results):

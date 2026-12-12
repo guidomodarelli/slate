@@ -222,7 +222,12 @@ def pause_id(raw_name, before_index, before_text, after_text):
     return "p" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:PAUSE_ID_HASH_CHARACTERS]
 
 # ── Layout del reel (<reel>.layout.json) ──
+EDITORIAL_SUFFIX = ".editorial.json"
+JOINED_PIECES_KEY = "piezas_unidas"
+JOINED_PATH_KEYS = ("video", "lista")
+JOINED_EDITORIAL_KEY = "editorial"
 LAYOUT_SUFFIX = ".layout.json"
+LAYOUT_CAMERA_KEY = "camera_motion"
 LAYOUT_SCHEMA = "slate.reel_layout/2"
 # Layouts del motor anterior al 27/11/2026: misma forma, pero sin los gráficos de las escenas (se siguen leyendo)
 LEGACY_LAYOUT_SCHEMAS = ("slate.reel_layout/1",)
@@ -309,9 +314,9 @@ def relative_path(target, folder):
         return target.replace(os.sep, "/")
 
 
-def _rebase_paths(entry, from_folder, to_folder):
+def _rebase_paths(entry, from_folder, to_folder, keys=MANIFEST_PATH_KEYS):
     rebased = dict(entry)
-    for key in MANIFEST_PATH_KEYS:
+    for key in keys:
         if isinstance(rebased.get(key), str):
             rebased[key] = relative_path(os.path.normpath(os.path.join(from_folder, rebased[key])), to_folder)
     return rebased
@@ -322,6 +327,10 @@ def rebase_cuts_manifest(manifest, from_folder, to_folder):
     relative to to_folder instead of from_folder: used by the cut when leaving it next to a reel
     (cutting/attach_cuts.py) and by the engine when copying it next to its own."""
     rebased = _rebase_paths(manifest, from_folder, to_folder)
+    if isinstance(manifest.get(JOINED_PIECES_KEY), list):
+        rebased[JOINED_PIECES_KEY] = [
+            _rebase_paths(piece, from_folder, to_folder, JOINED_PATH_KEYS) if isinstance(piece, dict) else piece
+            for piece in manifest[JOINED_PIECES_KEY]]
     if is_multi_source_manifest(manifest):
         rebased[MANIFEST_PIECES_KEY] = [_rebase_paths(piece, from_folder, to_folder) if isinstance(piece, dict) else piece
                                         for piece in manifest[MANIFEST_PIECES_KEY]]

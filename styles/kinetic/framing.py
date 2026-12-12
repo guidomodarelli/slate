@@ -7,6 +7,7 @@ from functools import partial
 import numpy as np
 from PIL import Image
 
+from layout_record import active_recorder
 from constants import CANVAS_HEIGHT, CANVAS_WIDTH, DEFAULT_PUSH_PER_SECOND, FACE_SOURCE_POINT
 
 COVERAGE_ZOOM_STEP = 0.01
@@ -74,6 +75,9 @@ def apply_framing(image, framing, zoom, resample=Image.Resampling.BILINEAR, sour
     """El encuadre sobre el lienzo de 1080×1920. source_scale dice qué tamaño tiene la imagen respecto del crudo
     (0,5 para una máscara a media resolución): la escala va dentro de la misma transformación, sin agrandarla antes."""
     coefficients = tuple(value * source_scale for value in _inverse_coefficients(framing, zoom))
+    recorder = active_recorder()
+    if recorder is not None and image.mode == "RGB":
+        recorder.record_camera(coefficients)
     return image.transform((CANVAS_WIDTH, CANVAS_HEIGHT), Image.Transform.AFFINE, coefficients,
                            resample=resample, fillcolor=0 if image.mode == "L" else (0, 0, 0))
 

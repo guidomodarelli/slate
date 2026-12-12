@@ -1,0 +1,136 @@
+"""Check finished edits using the evidence emitted by each renderer."""
+import json
+import os
+import sys
+
+from reel_contracts import (EDITORIAL_SUFFIX, JOINED_EDITORIAL_KEY, JOINED_PATH_KEYS, JOINED_PIECES_KEY,
+                            KIND_GRAPHIC, KIND_TEXT,
+                            SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, WORDS_SUFFIX, companion_path)
+from results import CheckResult, ERROR, OK, WARNING
+from sound_checks import load_sound_record
+from thresholds import KIT_FOLDER
+
+CHECK_NAME = "Capas"
+LAYER_SUMMARY = "texto animado, cámara, gráficos animados y efectos de sonido"
+SEVERITIES = {"error": ERROR, "warning": WARNING}
+
+
+def has_editorial_report(video_path):
+    return os.path.isfile(companion_path(video_path, EDITORIAL_SUFFIX))
+
+
+def _review_report(video_path, transcription_path=None, *, partial=False):
+    """Reuse the kit checks against the current MP4 and preserve any findings from the render."""
+    tools = os.path.join(KIT_FOLDER, "tools")
+    if tools not in sys.path:
+        sys.path.append(tools)
+    path = companion_path(video_path, EDITORIAL_SUFFIX)
+    try:
+        from editorial.quality import REQUIRED, review
+        with open(path, encoding="utf-8") as report_file:
+            report = json.load(report_file)
+        with open(transcription_path or companion_path(video_path, WORDS_SUFFIX), encoding="utf-8") as words_file:
+            words = json.load(words_file)
+        issues = report["issues"] + review(video_path, report, words)
+        # A planned layer without actual ink, movement or sound still fails locally.
+        layers = {event["layer"] for event in report["events"]}
+        missing = {label for layer, label in REQUIRED.items() if layer not in layers}
+        findings = dict.fromkeys((SEVERITIES[issue["severity"]], issue["message"]) for issue in issues
+                                 if not (partial and issue["code"] == "missing_layer"))
+        results = [CheckResult(CHECK_NAME, status, message) for status, message in findings]
+    except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError, ZeroDivisionError) as error:
+        return [CheckResult(CHECK_NAME, ERROR, f"ERROR: no pude verificar «{path}» ({error}). POR QUÉ: falta "
+                            "confirmar las capas del video. CÓMO: revisá la instalación de EKIA y conservá los "
+                            "archivos .words.json y .editorial.json que genera tools/reel.py junto a la versión.")], set()
+    return results, missing
+
+
+def check_editorial_report(video_path, transcription_path=None):
+    results, _ = _review_report(video_path, transcription_path)
+    return results or [CheckResult(CHECK_NAME, OK, LAYER_SUMMARY)]
+
+
+def _editorial_videos(manifest, cuts_path):
+    """Walk nested joins relative to their own manifests, reviewing reused pieces only once."""
+    from checks import load_cuts_manifest
+
+    video_key, list_key = JOINED_PATH_KEYS
+    active = set()
+    visited = set()
+    videos = {}
+
+    def visit(path, current=None):
+        identity = os.path.normcase(os.path.realpath(path))
+        if identity in active:
+            raise ValueError(f"ciclo entre listas de piezas en «{path}»")
+        if identity in visited:
+            return
+        active.add(identity)
+        if current is None:
+            current = load_cuts_manifest(path)
+        folder = os.path.dirname(path)
+        for piece in current.get(JOINED_PIECES_KEY, []):
+            if piece.get(JOINED_EDITORIAL_KEY):
+                video = os.path.abspath(os.path.join(folder, piece[video_key]))
+                videos[video] = None
+            else:
+                visit(os.path.abspath(os.path.join(folder, piece[list_key])))
+        active.remove(identity)
+        visited.add(identity)
+
+    visit(cuts_path, manifest)
+    return videos
+
+
+def check_joined_editorial(manifest, cuts_path):
+    """Check each public render on its own timeline. Its first camera cue starts at the piece boundary."""
+    findings = []
+    missing_in_all = None
+    try:
+        videos = _editorial_videos(manifest, cuts_path)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        return [CheckResult(CHECK_NAME, ERROR, f"ERROR: no pude recorrer las piezas de «{cuts_path}» ({error}). "
+                            "POR QUÉ: no se pueden verificar los informes originales. CÓMO: restaurá las listas "
+                            "de cortes de las piezas y revisá sus rutas antes de volver a unir.")]
+    for video in videos:
+        results, missing = _review_report(video, partial=True)
+        missing_in_all = missing if missing_in_all is None else missing_in_all & missing
+        for result in results:
+            findings.append(CheckResult(result.name, result.status, f"{os.path.basename(video)} · {result.detail}"))
+    if missing_in_all:
+        findings.append(CheckResult(CHECK_NAME, ERROR, f"ERROR: falta {', '.join(sorted(missing_in_all))} en la unión. "
+                                    "POR QUÉ: la entrega completa necesita las cuatro capas. CÓMO: incorporá lo que "
+                                    "falta en el plan de una pieza, renderizala de nuevo y volvé a unir."))
+    if missing_in_all is not None and not findings:
+        findings.append(CheckResult(CHECK_NAME, OK, LAYER_SUMMARY))
+    return findings
+
+
+def _has_motion(element, frame_count):
+    """Compare ink bounds within the same element, never two unrelated words or two different drawings."""
+    boxes = (box for frame, box in element.boxes.items() if 0 <= frame < frame_count)
+    first = next(boxes, None)
+    return any(box != first for box in boxes)
+
+
+def check_kinetic_layers(video_path, layout):
+    if layout.camera_motion is None:
+        return CheckResult(CHECK_NAME, WARNING, "El layout anterior no registra la cámara. Revisá las cuatro "
+                           "capas a mano o volvé a renderizar con el motor kinético actual.")
+    animated = {element.kind for element in layout.elements
+                if element.kind in (KIND_GRAPHIC, KIND_TEXT) and _has_motion(element, layout.frame_count)}
+    sound, _ = load_sound_record(video_path)
+    duration = layout.frame_count / layout.fps
+    evidence = {
+        "texto animado": KIND_TEXT in animated,
+        "movimiento de cámara": layout.camera_motion,
+        "gráfico animado": KIND_GRAPHIC in animated,
+        "efecto de sonido": sound and any(0 <= float(effect[SOUND_EFFECT_TIME_KEY]) < duration
+                                        for effect in sound.get(SOUND_EFFECTS_KEY, [])),
+    }
+    missing = [label for label, found in evidence.items() if not found]
+    if missing:
+        return CheckResult(CHECK_NAME, ERROR, f"ERROR: falta evidencia de {', '.join(missing)}. POR QUÉ: la "
+                           "versión completa necesita las cuatro capas. CÓMO: revisá reel_plan.py, las cajas en "
+                           ".layout.json y los efectos en .sound.json. Renderizá de nuevo y verificá la versión unida.")
+    return CheckResult(CHECK_NAME, OK, LAYER_SUMMARY)

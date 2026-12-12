@@ -33,18 +33,21 @@ from fractions import Fraction
 
 import cutting_paths  # noqa: F401
 from checks import load_cuts_manifest  # noqa: E402
+from editorial_checks import check_joined_editorial, has_editorial_report  # noqa: E402
+from results import ERROR, WARNING  # noqa: E402
 from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JOIN_BACKUP_SUFFIX,  # noqa: E402
                           JOIN_FRAME_TOLERANCE, JOIN_ID_PREFIX, JOIN_TOOL_VERSION, JOIN_VIDEO_CRF, OUTPUT_PIXEL_FORMAT,
                           PIECE_DURATION_DECIMALS,
                           SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TIME_DECIMALS, VIDEO_CODEC, VIDEO_PRESET)
 from loudness_normalization import MODE_ONE_PASS, LoudnessError, plan_normalization, run_measurement  # noqa: E402
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_EYES_KEY, LAYOUT_SCHEMAS, LAYOUT_SUFFIX,  # noqa: E402
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_SCHEMAS, LAYOUT_SUFFIX,  # noqa: E402
                             MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,
                             MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY,
                             is_multi_source_manifest, manifest_pieces, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
                             SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY,
                             WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX,
                             companion_path, find_cuts_manifest, relative_path)
+from reel_contracts import EDITORIAL_SUFFIX, JOINED_EDITORIAL_KEY, JOINED_PIECES_KEY  # noqa: E402
 from reel_contracts import SOUND_MUSIC_END_KEY, SOUND_MUSIC_KEY, SOUND_MUSIC_START_KEY  # noqa: E402
 from thresholds import FFMPEG, FFPROBE  # noqa: E402
 
@@ -52,9 +55,6 @@ FACE_ELEMENT_ID = "face"
 NUMBERED_ID_PATTERN = re.compile(r"^(.*?-)(\d+)(.*)$")
 FRAME_KEYS = ("boxes", "visible", LAYOUT_EYES_KEY)     # listas cuyo primer valor es el número de cuadro
 DESCRIPTION_KEY = "descripcion"
-# Which pieces were joined (their video and their list), informational only: not the contract's «piezas» key
-# (MANIFEST_PIECES_KEY)
-JOINED_PIECES_KEY = "piezas_unidas"
 TOOL_KEY = "herramienta"
 TOOL_LABEL = f"cutting/join_pieces.py {JOIN_TOOL_VERSION}"
 ERROR_PREVIEW_CHARACTERS = 600
@@ -224,6 +224,8 @@ def merge_cuts(piece_paths, reel_path, durations=None):
         except ValueError as error:
             raise JoinError(f"la lista de cortes de «{name}» no se puede usar: {error}") from error
         described.append({"video": relative_path(path, reel_folder), "lista": relative_path(manifest_path, reel_folder)})
+        if has_editorial_report(path):
+            described[-1][JOINED_EDITORIAL_KEY] = True
         if MANIFEST_UNVERIFIABLE_KEY in manifest:
             unverifiable.append(f"«{name}»: {manifest[MANIFEST_UNVERIFIABLE_KEY]}")
             continue
@@ -317,8 +319,11 @@ def merge_layouts(pieces):
             elements.append(moved)
         offset += piece.frames
     first = layouts[0]
-    return ({"schema": first["schema"], "size": first["size"], "fps": first["fps"], "frame_count": offset,
-             "elements": elements}, warnings)
+    result = {"schema": first["schema"], "size": first["size"], "fps": first["fps"], "frame_count": offset,
+              "elements": elements}
+    if any(LAYOUT_CAMERA_KEY in layout for layout in layouts):
+        result[LAYOUT_CAMERA_KEY] = any(layout.get(LAYOUT_CAMERA_KEY) is True for layout in layouts)
+    return result, warnings
 
 
 # ---------------------------------------------------------------- sonido
@@ -397,7 +402,7 @@ def _write_json(path, data, compact=False):
 def output_paths(reel_path):
     return {"video": reel_path, "cuts": companion_path(reel_path, CUTS_MANIFEST_SUFFIX),
             "layout": companion_path(reel_path, LAYOUT_SUFFIX), "words": companion_path(reel_path, WORDS_SUFFIX),
-            "sound": companion_path(reel_path, SOUND_SUFFIX)}
+            "sound": companion_path(reel_path, SOUND_SUFFIX), "editorial": companion_path(reel_path, EDITORIAL_SUFFIX)}
 
 
 def _restore(published, backups):
@@ -427,7 +432,7 @@ def publish(staged, targets):
     copias se borran recién cuando todo quedó en su lugar."""
     backups, published = {}, []
     try:
-        for key in ("cuts", "layout", "words", "sound", "video"):
+        for key in ("cuts", "layout", "words", "sound", "editorial", "video"):
             path = targets[key]
             if os.path.exists(path):
                 backup = path + JOIN_BACKUP_SUFFIX
@@ -468,6 +473,11 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
     pieces = [probe_piece(path) for path in piece_paths]
     check_compatible(pieces)
     cuts, warnings = merge_cuts(piece_paths, reel_path, [piece.duration for piece in pieces])
+    for finding in check_joined_editorial(cuts, targets["cuts"]):
+        if finding.status == ERROR:
+            raise JoinError(finding.detail)
+        if finding.status == WARNING:
+            warnings.append(finding.detail)
     layout, layout_warnings = merge_layouts(pieces)
     words, words_warnings = merge_words(pieces, words_paths or [None] * len(pieces))
     sound, sound_warnings = merge_sound_records(pieces)

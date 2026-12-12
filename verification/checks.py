@@ -10,6 +10,8 @@ from dataclasses import dataclass
 
 from closing_question import check_closing_question
 from contact_sheet import make_contact_sheet
+from editorial_checks import (CHECK_NAME as LAYERS_CHECK_NAME, check_editorial_report, check_joined_editorial,
+                              check_kinetic_layers, has_editorial_report)
 from join_silences import CutSide, check_join_silences
 from layout_checks import check_layout, layout_path_for, load_layout
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY,
@@ -509,16 +511,33 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     notify("Volumen")
     results.append(check_loudness(measure_loudness(reel_path)))
     notify("Destellos y efectos de sonido")
-    results += check_sound(reel_path, info["duration"])
+    public_render = has_editorial_report(reel_path)
+    if public_render:
+        results += check_editorial_report(reel_path, transcription_path)
+    else:
+        results += check_sound(reel_path, info["duration"])
     notify("Final del audio")
     results.append(check_ending(reel_path, info["duration"], transcription_path))
     words = load_words(transcription_path) if transcription_path and os.path.exists(transcription_path) else None
     results.append(check_closing_question(words))
     notify("Cortes")
-    results += check_cuts_and_room(cuts_path)
+    cut_results = check_cuts_and_room(cuts_path)
+    results += cut_results
+    piece_checks = []
+    if cut_results[0].status != ERROR:
+        piece_checks = check_joined_editorial(load_cuts_manifest(cuts_path), cuts_path)
+        results += piece_checks
     notify("Textos y zonas de Instagram")
     layout_path = layout_path_for(reel_path)
-    results += check_layout(reel_path, layout_path, (info["width"], info["height"]))
+    if not public_render:
+        results += check_layout(reel_path, layout_path, (info["width"], info["height"]))
+        layout = _readable_layout(layout_path)
+        if layout is not None:
+            results.append(check_kinetic_layers(reel_path, layout))
+        elif not piece_checks:
+            results.append(CheckResult(LAYERS_CHECK_NAME, WARNING,
+                                       "No hay informes que permitan comprobar las cuatro capas. Revisá a mano el "
+                                       "texto animado, la cámara, los gráficos animados y el sonido antes de entregar."))
     notify("Hoja de cuadros")
     sheet = _contact_sheet(reel_path, info, layout_path, words)
     pages = ", ".join(sheet.pages)

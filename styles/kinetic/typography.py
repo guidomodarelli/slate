@@ -47,9 +47,10 @@ class TextSprite:
 @lru_cache(maxsize=None)
 def load_font(font, size):
     """La fuente de un papel (FONT_GROTESK…, que fonts.py busca en el sistema) o de un archivo, a ese tamaño."""
+    # ImageFont.truetype tries other system files with the same basename on any failure, even an invalid size.
     path = resolve_font(font)
     try:
-        return ImageFont.truetype(path, size)
+        return ImageFont.FreeTypeFont(path, size)
     except OSError as error:
         raise RuntimeError(f"typography.load_font: no se pudo abrir la fuente «{path}» ({size}px)") from error
 
@@ -189,7 +190,7 @@ def _bitmap_strike(path, size):
     ve mejor que agrandarlo) o, si no hay, el más grande por debajo. None si no abre en ninguno."""
     for candidate in itertools.chain(range(size + 1, MAX_BITMAP_STRIKE_PX + 1), range(size - 1, 0, -1)):
         try:
-            ImageFont.truetype(path, candidate)
+            ImageFont.FreeTypeFont(path, candidate)
         except OSError:
             continue
         return candidate
@@ -202,13 +203,13 @@ def load_emoji_font(size):
     Emoji), la del tamaño que trae, escalada (ScaledBitmapFont)."""
     path = resolve_font(FONT_EMOJI)
     try:
-        return ImageFont.truetype(path, size)
+        return ImageFont.FreeTypeFont(path, size)
     except OSError as error:
         strike = _bitmap_strike(path, size)
         if strike is None:
             raise RuntimeError(f"typography.load_emoji_font: no se pudo abrir la fuente de emojis «{path}» a {size}px "
                                f"ni en otro tamaño hasta {MAX_BITMAP_STRIKE_PX}px") from error
-        return ScaledBitmapFont(ImageFont.truetype(path, strike), size)
+        return ScaledBitmapFont(ImageFont.FreeTypeFont(path, strike), size)
 
 
 def emoji_font_for(font):

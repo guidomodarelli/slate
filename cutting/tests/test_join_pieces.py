@@ -94,6 +94,182 @@ def test_renumber_id_keeps_text_blocks_apart():
     assert renumber_id("weird", 2) == "p2-weird"
 
 
+def _render_public_pieces(folder, orientation):
+    paths = _make_project(folder, with_layout=False)
+    config = os.path.join(folder, "config.json")
+    videos = []
+    for name in ("hook", "body"):
+        path = os.path.join(folder, name + ".mp4")
+        videos.append(path)
+        _write(config, dict(input=paths[name], output=path, format=orientation,
+                            words=os.path.join(folder, name + "_cut.words.json")))
+        subprocess.run([sys.executable, os.path.expanduser("~/ekia/tools/reel.py"), config], check=True)
+        _write(os.path.splitext(path)[0] + ".cuts.json", {MANIFEST_UNVERIFIABLE_KEY: "Prueba de unión"})
+    return videos
+
+
+def test_public_piece_findings_block_join_and_delivery():
+    from checks import verify_reel
+    with tempfile.TemporaryDirectory() as folder:
+        videos = _render_public_pieces(folder, "vertical")
+        output = os.path.join(folder, "joined.mp4")
+
+        def read_report(name):
+            with open(os.path.join(folder, name + ".editorial.json"), encoding="utf-8") as report_file:
+                return json.load(report_file)
+
+        def without_layer(report, layer):
+            reduced = dict(report, events=[event for event in report["events"] if event["layer"] != layer],
+                           boxes=[box for box in report["boxes"] if box["layer"] != layer])
+            if layer == "camera":
+                reduced.pop("camera_motion")
+            reduced["issues"] = [{"code": "missing_layer", "severity": "error", "message": f"Falta {layer}"}]
+            return reduced
+
+        hook_path = os.path.join(folder, "hook.editorial.json")
+        body_path = os.path.join(folder, "body.editorial.json")
+        hook = without_layer(read_report("hook"), "camera")
+        body = without_layer(read_report("body"), "graphic")
+        _write(hook_path, hook)
+        _write(body_path, body)
+        join_pieces(videos, output)
+        results, _ = verify_reel(output, director_sheets=False)
+        checks = [result for result in results if result.name == "Capas"]
+        assert checks and all(result.status == "ok" for result in checks), (
+            f"ERROR: se rechazaron capas repartidas ({checks}). POR QUÉ: el gancho tiene el gráfico y el cuerpo "
+            "la cámara. CÓMO: revisá la unión en verification/editorial_checks.py.")
+
+        def assert_blocked(name, message):
+            rejected = os.path.join(folder, "rejected.mp4")
+            try:
+                join_pieces(videos, rejected)
+            except JoinError as error:
+                assert message in str(error) and not os.path.exists(rejected), (
+                    f"ERROR: fallo inesperado al unir con {name} ({error}). POR QUÉ: se necesita el motivo "
+                    "concreto sin dejar un archivo inválido. CÓMO: comprobá las piezas en cutting/piece_join.py "
+                    "antes de publicar la unión.")
+            else:
+                raise AssertionError(f"ERROR: se aceptó {name}. POR QUÉ: falta evidencia de la entrega. "
+                                     "CÓMO: revisá las capas y los errores locales en verification/editorial_checks.py.")
+            results, _ = verify_reel(output, director_sheets=False)
+            assert any(result.name == "Capas" and result.status == "error" and message in result.detail
+                       for result in results), (
+                f"ERROR: pasó la entrega con {name}. POR QUÉ: el informe puede cambiar después de unir. "
+                "CÓMO: verificá las piezas al entregar en verification/checks.py.")
+
+        _write(hook_path, without_layer(hook, "graphic"))
+        assert_blocked("gráfico ausente de la unión", "gráfico")
+        _write(hook_path, hook)
+        _write(body_path, dict(body, camera_motion=False))
+        assert_blocked("cámara anunciada sin movimiento", "cámara")
+        _write(body_path, dict(body, audio=dict(body["audio"], sfx_over_voice_db=1)))
+        assert_blocked("mezcla por encima de la voz", "voz")
+        _write(body_path, without_layer(body, "text"))
+        assert_blocked("diálogo sin subtítulos", "palabras")
+        _write(body_path, body)
+        _write(hook_path, dict(hook, boxes=[box for box in hook["boxes"] if box["layer"] != "graphic"]))
+        assert_blocked("gráfico previsto sin dibujo", "dibujo")
+
+
+def test_nested_join_rechecks_original_reports_at_join_and_upload():
+    from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, run
+    with tempfile.TemporaryDirectory() as folder:
+        originals = _render_public_pieces(folder, "horizontal")
+        intermediate = os.path.join(folder, "parts", "first.mp4")
+        output = os.path.join(folder, "deliveries", "final.mp4")
+        join_pieces(originals, intermediate)
+        join_pieces([intermediate, intermediate], output)
+
+        def upload():
+            return run({"tool_name": "Bash", "cwd": folder,
+                        "tool_input": {"command": f'python ~/ekia/tools/reloop.py upload "{output}"'}})
+
+        status, message = upload()
+        assert (status, message) == (EXIT_ALLOW, ""), (
+            f"ERROR: se bloqueó una pieza reutilizada ({message}). POR QUÉ: puede aparecer en dos ramas sin "
+            "formar un ciclo. CÓMO: distinguí listas activas y recorridas en verification/editorial_checks.py.")
+        report_path = os.path.join(folder, "hook.editorial.json")
+        with open(report_path, encoding="utf-8") as report_file:
+            report = json.load(report_file)
+        _write(report_path, dict(report, camera_motion=False))
+        rejected = os.path.join(folder, "rejected.mp4")
+        try:
+            join_pieces([intermediate, intermediate], rejected)
+        except JoinError as error:
+            assert "cámara" in str(error) and not os.path.exists(rejected), (
+                f"ERROR: rechazo inesperado de la unión anidada ({error}). POR QUÉ: debe identificar la cámara "
+                "sin movimiento antes de crear el archivo. CÓMO: revisá check_joined_editorial en "
+                "verification/editorial_checks.py.")
+        else:
+            raise AssertionError("ERROR: se aceptó una cámara sin movimiento en una pieza anidada. "
+                                 "POR QUÉ: el informe original cambió. CÓMO: recorré las listas de piezas "
+                                 "en verification/editorial_checks.py antes de unir.")
+        status, message = upload()
+        assert status == EXIT_BLOCK and "cámara" in message, (
+            f"ERROR: el hook no informó la cámara sin movimiento ({message}). POR QUÉ: el plan de la pieza "
+            "ya no coincide con el render. CÓMO: recorré la lista intermedia en verification/editorial_checks.py.")
+        os.remove(report_path)
+        status, message = upload()
+        assert status == EXIT_BLOCK and "hook.editorial.json" in message, (
+            f"ERROR: el hook omitió el informe eliminado ({message}). POR QUÉ: se perdió la evidencia del gancho. "
+            "CÓMO: revisá la ruta al informe original en verification/editorial_checks.py.")
+
+
+def test_nested_join_rejects_missing_intermediate_list_and_cycles():
+    from pre_upload_hook import EXIT_BLOCK, run
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder, with_layout=False)
+        intermediate = os.path.join(folder, "first.mp4")
+        output = os.path.join(folder, "final.mp4")
+        join_pieces(list(paths.values()), intermediate)
+        join_pieces([intermediate, paths["body"]], output)
+        first_list = os.path.join(folder, "first.cuts.json")
+        os.remove(first_list)
+        statuses = []
+        for expected in ("first.cuts.json", "ciclo"):
+            if expected == "ciclo":
+                _write(first_list, {MANIFEST_UNVERIFIABLE_KEY: "Prueba de ciclo",
+                                    "piezas_unidas": [{"video": "final.mp4", "lista": "./final.cuts.json"}]})
+            status, message = run({"tool_name": "Bash", "cwd": folder,
+                                   "tool_input": {"command": f'python ~/ekia/tools/reloop.py upload "{output}"'}})
+            statuses.append((status, expected in message))
+        assert statuses == [(EXIT_BLOCK, True), (EXIT_BLOCK, True)], (
+            f"ERROR: pasaron listas ausentes o cíclicas ({statuses}). POR QUÉ: se omiten controles de las piezas. "
+            "CÓMO: validá las referencias en verification/editorial_checks.py.")
+
+
+def test_non_reel_hook_blocks_a_missing_piece_report():
+    with tempfile.TemporaryDirectory() as folder:
+        from pre_upload_hook import EXIT_BLOCK, run
+        paths = _make_project(folder, with_layout=False)
+        output = os.path.join(folder, "joined.mp4")
+        join_pieces(list(paths.values()), output)
+        cuts_path = os.path.join(folder, "joined.cuts.json")
+        with open(cuts_path, encoding="utf-8") as cuts_file:
+            cuts = json.load(cuts_file)
+        cuts["piezas_unidas"][0]["editorial"] = True
+        _write(cuts_path, cuts)
+        status, message = run({"tool_name": "Bash", "cwd": folder,
+                               "tool_input": {"command": f'python ~/ekia/tools/reloop.py upload "{output}"'}})
+        assert status == EXIT_BLOCK and "hook_v1" in message, (
+            "ERROR: la subida omitió la pieza sin informe. POR QUÉ: también se unen videos de otros formatos. "
+            "CÓMO: revisá la lista de piezas en verification/pre_upload_hook.py.")
+
+
+def test_camera_in_one_piece_counts_for_the_final_cut():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        for name, frames in (("hook", HOOK_FRAMES), ("body", BODY_FRAMES)):
+            layout = dict(_layout(frames, 1), camera_motion=name == "body")
+            _write(os.path.splitext(paths[name])[0] + ".layout.json", layout)
+        output = os.path.join(folder, "final.mp4")
+        result = join_pieces([paths["hook"], paths["body"]], output)
+        with open(result.layout, encoding="utf-8") as layout_file:
+            assert json.load(layout_file).get("camera_motion") is True, (
+                "ERROR: la unión perdió la cámara del cuerpo. POR QUÉ: el gancho puede ir quieto. "
+                "CÓMO: conservá el movimiento al unir layouts en cutting/piece_join.py.")
+
+
 def test_joins_video_cuts_layout_and_words():
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder)
@@ -259,6 +435,18 @@ def test_does_not_overwrite_a_version_without_force():
             assert "--force" in str(error)
         assert os.path.getmtime(reel) == before
         join_pieces([paths["hook"], paths["body"]], reel, force=True)
+
+
+def test_force_does_not_keep_an_editorial_report_from_a_previous_version():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        output = os.path.join(folder, "joined.mp4")
+        report_path = os.path.join(folder, "joined.editorial.json")
+        _write(report_path, {"issues": []})
+        join_pieces(list(paths.values()), output, force=True)
+        assert not os.path.exists(report_path), (
+            "ERROR: quedó el informe de otra versión. POR QUÉ: se verificaría el video contra el plan anterior. "
+            "CÓMO: incluí el informe en la publicación atómica de cutting/piece_join.py.")
 
 
 def _bundle(reel):
