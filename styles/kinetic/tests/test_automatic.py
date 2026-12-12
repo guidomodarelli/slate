@@ -123,7 +123,7 @@ def test_no_dialogue_is_distinct_from_an_invalid_job(tmp_path):
     )
 
 
-def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=()):
+def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=(), centers=None):
     from auto_plan import build_job_plan
     from thresholds import KIT_FOLDER
 
@@ -150,7 +150,8 @@ def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=(
     )
     duration = 3.25
     events = build_plan(words, duration, job)
-    centers = np.tile(np.array([485.0, 760.0]), (int(duration * 25), 1))
+    if centers is None:
+        centers = np.tile(np.array([485.0, 760.0]), (int(duration * 25), 1))
     return build_job_plan(job, words, events, duration, [1.25], centers, 130, folder)
 
 
@@ -610,8 +611,8 @@ def test_extending_an_icon_across_a_cut_does_not_flash_on_the_other_side(tmp_pat
     from safe_layout import intrusions
 
     shot = _illustration(tmp_path, "prop", "green", 0.29, 1.15)
-    plan = native_plan(tmp_path, inserts=[shot])
     track = np.array([(410, eye_height)] * 32 + [(655, eye_height)] * 49)
+    plan = native_plan(tmp_path, inserts=[shot], centers=track)
     keep_off_face(plan, 81, track, 130, _scene_at, video_cut_times=[1.25])
     icon = next(block for block in plan.text_blocks if isinstance(block, FloatingIcon))
     boxes = ink_boxes(icon, range(81))
@@ -632,6 +633,46 @@ def test_extending_an_icon_across_a_cut_does_not_flash_on_the_other_side(tmp_pat
         "la salida se percibe como un destello",
         "auto_inserts.py",
     )
+
+
+@pytest.mark.parametrize("after_cut", [680, 430])
+def test_long_icon_holds_its_side_across_a_cut_and_only_lifts_when_needed(tmp_path, after_cut):
+    from auto_inserts import FloatingIcon
+    from face_avoidance import face_boxes, ink_boxes, keep_off_face
+    from render import _scene_at
+    from safe_layout import intrusions
+
+    shot = _illustration(tmp_path, "moving", "green", 0.28, 2.68)
+    track = np.array([(380, 760)] * 32 + [(after_cut, 760)] * 49)
+    plan = native_plan(tmp_path, inserts=[shot], centers=track)
+    keep_off_face(plan, 81, track, 130, _scene_at, video_cut_times=[1.25])
+    icon = next(block for block in plan.text_blocks if isinstance(block, FloatingIcon))
+    boxes = ink_boxes(icon, range(81))
+    faces = face_boxes(plan.scenes, boxes, track, 130, _scene_at)
+    title = ink_boxes(plan.text_blocks[0], boxes)
+    assert list(boxes) == list(range(8, 67)) and [sound.time for sound in plan.sound_events].count(0.28) == 1, diagnosis(
+        "el ajuste cambió la duración o el sonido del apoyo", "el gesto nace en la palabra original", "auto_inserts.py"
+    )
+    centers = [(left + right) / 2 for left, _, right, _ in boxes.values()]
+    assert max(centers) - min(centers) <= 2, diagnosis(
+        f"el ícono cruzó {max(centers) - min(centers)} px durante el corte",
+        "la audiencia pierde el objeto al buscarlo en la otra punta",
+        "auto_inserts.py",
+    )
+    for frame, box in boxes.items():
+        left, top, right, bottom = box
+        face_left, face_top, face_right, _ = faces[frame]
+        assert (
+            not intrusions(box)
+            and top > title[frame][3]
+            and (right <= face_left or left >= face_right or bottom <= face_top)
+        ), diagnosis(f"el ícono tapa la cara o el título en el cuadro {frame}", "hay que leer ambos", "auto_inserts.py")
+    if after_cut == 430:
+        assert boxes[32][3] > faces[32][1] and boxes[32][0] > faces[32][2], diagnosis(
+            "el ícono abandonó el costado aunque había lugar",
+            "la composición lateral identifica el estilo",
+            "auto_inserts.py",
+        )
 
 
 def test_single_transparent_icon_springs_in_beside_the_moving_face(tmp_path):

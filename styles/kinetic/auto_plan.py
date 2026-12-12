@@ -25,7 +25,7 @@ from director.direction import CLOSING_REQUESTS
 from director.profile_data import validate_preferences
 from editorial.anchors import NEGATIONS, phrases
 from editorial.plan import DEFAULT_STRENGTH
-from auto_inserts import build_scenes
+from auto_inserts import build_scenes, stabilize_icons
 
 MAX_TITLE_SECONDS = 3.2
 CLOSING_WINDOW_SECONDS = 7
@@ -284,8 +284,8 @@ def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
     validate_preferences({"music_level_db": level, "zoom": zoom})
     timeline = _timeline(events, centers, duration, zoom, span)
     blocks = [_title(job["hook"], duration), *_captions(words, duration, events)]
-    scenes, icons = build_scenes(job, timeline, duration, folder, centers, cuts, blocks)
-    return ReelPlan(
+    scenes, icons = build_scenes(job, timeline, duration, folder, centers)
+    plan = ReelPlan(
         video_path=job["input"],
         output_path=job["output"],
         scenes=scenes,
@@ -298,3 +298,5 @@ def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
         music_path=job.get("music"),
         music_level_db=level,
     )
+    stabilize_icons(plan, centers, cuts)
+    return plan
