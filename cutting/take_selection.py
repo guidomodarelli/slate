@@ -62,9 +62,9 @@ def _takes(words):
             hook = False
 
 
-def _protected(words, take):
+def _protected(words, take, *, until=None):
     # Be conservative with names, negations and quantities. A repeated phrase can be a contrast.
-    return [token for index, token in enumerate(take.tokens, take.content)
+    return [token for index, token in enumerate(take.tokens[:until], take.content)
             if token in NEGATIONS or token in NUMERALS or token.startswith("veinti")
             or any(character.isdigit() for character in token)
             or (index > take.content and words[index].text.istitle()
@@ -114,10 +114,11 @@ def _fragment(words, left, right):
     match = SequenceMatcher(None, earlier, later, autojunk=False)
     if len(earlier) >= len(later) or match.find_longest_match().size < 2:
         return False
-    matched = sum(block.size for block in match.get_matching_blocks())
-    if matched == len(earlier):
-        return True
-    if _protected(words, left) != _protected(words, right):
+    blocks = match.get_matching_blocks()[:-1]  # Exclude the zero-length sentinel.
+    matched = sum(block.size for block in blocks)
+    # An exact fragment may stop before a later clause, but cannot skip a negation along the way.
+    until = blocks[-1].b + blocks[-1].size if matched == len(earlier) else None
+    if _protected(words, left) != _protected(words, right, until=until):
         return False
     threshold = MIN_SIMILARITY if left.tokens[-len(ABORT_CUE):] == ABORT_CUE else MIN_COMPLETENESS
     return matched >= threshold * len(earlier)
