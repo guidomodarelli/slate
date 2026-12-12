@@ -160,15 +160,47 @@ def _timeline(events, centers, duration, zoom):
 
 
 def _sounds(events, cuts, inserts):
+    """Reserve spoken accents first. Use shorter sounds when the cuts are close together."""
+    from bisect import bisect_left
+
+    quick_cut_seconds = 1.0
     effects = [
         peak_sound(event["start"], event["kind"], SOUND_LEVEL_MEDIUM if event["strength"] >= 0.65 else SOUND_LEVEL_SUBTLE)
         for event in events
         if event["layer"] == "sfx"
     ]
-    marks = [(item["start"], "pop") for item in inserts] + [(time, "soft_whoosh") for time in cuts]
-    for time, kind in marks:
-        if all(abs(sound.time - time) >= MIN_AUDIO_GAP for sound in effects):
-            effects.append(peak_sound(time, kind))
+    # Mark only actual sounds as occupied. An insert displaced by a spoken
+    # accent must not suppress a neighboring cut that the accent cannot cover.
+    occupied = sorted(round(sound.time, 8) for sound in effects)
+    marks = []
+
+    def reserve(time, role):
+        instant = round(time, 8)
+        index = bisect_left(occupied, instant)
+        neighbors = occupied[max(0, index - 1):index + 1]
+        if all(round(abs(neighbor - instant), 8) >= MIN_AUDIO_GAP for neighbor in neighbors):
+            occupied.insert(index, instant)
+            marks.append((time, role))
+
+    previous_end = None
+    for item in inserts:
+        linked = previous_end is not None and item["start"] - previous_end < MIN_AUDIO_GAP
+        reserve(item["start"], "change" if linked else "enter")
+        previous_end = item["end"]
+    for time in cuts:
+        reserve(time, "cut")
+
+    previous = None
+    for time, role in sorted(marks):
+        if role == "enter":
+            choices = ("pop", "tick")
+        elif role == "change" or previous is not None and time - previous.time < quick_cut_seconds:
+            choices = ("tick", "click")
+        else:
+            choices = ("soft_whoosh", "click")
+        kind = choices[1] if previous and previous.kind == choices[0] else choices[0]
+        previous = peak_sound(time, kind, SOUND_LEVEL_SUBTLE)
+        effects.append(previous)
     return sorted(effects, key=lambda sound: sound.time)
 
 
