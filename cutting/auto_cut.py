@@ -84,7 +84,7 @@ def prepare_cut(model, source, folder, *, profile=None, progress=None, continues
         transcript, warnings = _transcribe(source, folder, profile, reporter)
         words = load_precise_words(transcript.outputs["words"])
         if progress:
-            progress(f"Eligiendo tomas entre {len(words)} palabras")
+            progress(f"Eligiendo tomas · Palabras detectadas ({len(words)})")
         spans, decisions = choose_takes(words, model)
         options = cut.build_parser().parse_args([str(source), "--salida", str(folder)])
         options.continues = continues
@@ -108,6 +108,7 @@ def prepare_cut(model, source, folder, *, profile=None, progress=None, continues
         plan = cut.build_plan(paths, options, reporter)
         if progress:
             progress("Preparando la toma con su mezcla original" if keep_mix else
+                     "Preparando una sola toma" if len(plan.placed) == 1 else
                      f"Uniendo {len(plan.placed)} tramos con fundidos")
         cut.render_plan(plan, paths, options, reporter, plain_progress=False)
     except UsageError as error:
