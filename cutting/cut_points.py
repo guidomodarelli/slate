@@ -24,7 +24,7 @@ from cut_settings import (AIR_TIGHT, ENDING_TAIL_AFTER_WORD_SECONDS, MAX_EDGE_SH
                           TIGHT_TAIL_AFTER_WORD_SECONDS)
 from segment_requests import TimeRequest  # noqa: E402
 from settings import MIN_ONSET_RUN_SECONDS  # noqa: E402
-from thresholds import ENERGY_WINDOW_SECONDS  # noqa: E402
+from thresholds import ENDING_PROBE_SECONDS, ENERGY_WINDOW_SECONDS  # noqa: E402
 from word_timing import drop_short_runs  # noqa: E402
 
 SNAP_EPSILON = 1e-9
@@ -224,6 +224,10 @@ def place_start(words, index, masks, frames_per_second, air=TIGHT_AIR, probe=Non
     voice = voice_onset(masks.speech, word, previous_end)
     # Never after the start of the word (the cut's transcription starts there) nor stuck to the voice
     upper = min(onset, voice - MIN_LEAD_BEFORE_VOICE_SECONDS)
+    # At the beginning of the recording the available lead can be shorter than the
+    # margin for an edit. Keep the original boundary rather than discarding speech.
+    if index == 0 and upper <= 0:
+        return 0.0, True
     # Voz sin transcribir entre las dos palabras (una muletilla): lo que suena después de que termina la anterior
     previous_voice_end = run_end_after(masks.speech, previous_end) if index > 0 else previous_end
     filler_end = last_sound_end(masks.speech, previous_voice_end, onset) or (
@@ -270,6 +274,12 @@ def place_end(words, index, masks, frames_per_second, duration, is_last, air=TIG
     ending = is_last and air.ending_air
     lower = word.end + (MIN_ENDING_TAIL_AFTER_WORD_SECONDS if ending else MIN_OUT_TAIL_SECONDS)
     tail = max(air.tail, ENDING_TAIL_AFTER_WORD_SECONDS) if ending else air.tail
+    # A final syllable can resume after a brief silence. If the original ends
+    # within the requested tail and its entire ending probe is quiet, there is
+    # no next word to guard against. The verifier still checks the out-point.
+    if (ending and index == len(words) - 1 and lower <= duration <= word.end + tail
+            and last_sound_end(masks.not_silent, duration - ENDING_PROBE_SECONDS, duration) is None):
+        upper = duration
     if lower > upper:
         after = f"«{words[index + 1].text}»" if index + 1 < len(words) else "el final del crudo"
         raise PlacementError(f"después de «{word.text}» ({_decimal(word.end)} s) no queda silencio antes de {after}: "

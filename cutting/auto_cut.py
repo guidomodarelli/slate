@@ -14,6 +14,7 @@ try:
     from checks import ERROR, check_ending, probe_video
     from cli_common import UsageError
     from cut_manifest import default_base, output_paths, same_file
+    from cut_settings import MIN_LEAD_BEFORE_VOICE_SECONDS
     from cut_words import load_precise_words
     from segment_requests import TextRequest, tokenize
     from terminal_report import Reporter
@@ -101,6 +102,10 @@ def prepare_cut(model, source, folder, *, profile=None, progress=None, continues
         ending = check_ending(video, probe_video(video)['duration'], plan.written['words'])
         if ending.status == ERROR:
             raise RuntimeError(f"Falló la revisión del final de «{source.name}». {ending.detail}")
+    first = plan.placed[0]
+    if first.start == 0 and first.lead < MIN_LEAD_BEFORE_VOICE_SECONDS:
+        warnings.append("El archivo original comienza con la voz muy cerca del inicio. Se conservó desde "
+                        "la primera muestra. Revisá si la grabación ya empezaba con una palabra incompleta.")
     for message in warnings + plan.warnings + plan.pause_warnings:
         decisions.append({"warning": True, "reason": message})
         if progress:

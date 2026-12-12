@@ -208,6 +208,10 @@ def _out_point_problem(analysis, words, cut):
 
 def _in_point_problem(analysis, words, cut):
     """Un principio de tramo es un problema si arranca con la voz ya sonando, adentro o encima de una palabra."""
+    # All original samples are present at exactly zero. A positive in-point, even a
+    # fraction of a frame later, still requires the full voice check below.
+    if cut == 0:
+        return None
     inside = _word_at(words, cut)
     after = [word for word in words if word.end > cut]
     if not after:

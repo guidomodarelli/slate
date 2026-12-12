@@ -101,6 +101,17 @@ def _excess(analysis, start, end):
             mean_db(analysis.energy, start, end) - analysis.floor_db)
 
 
+def test_a_voice_at_raw_zero_is_preserved_but_positive_cuts_are_still_checked():
+    analysis = _audio(2.0, [(0, 0.6, "voice"), (1.0, 1.6, "voice")])
+    words = [Word("No", 0.0, 0.6), Word("gracias", 1.0, 1.6)]
+    assert not find_cut_problems(analysis, words, [[0.0, 2.0]]), (
+        "ERROR: se atribuyó al montaje la voz al inicio del original. POR QUÉ: se conservan todas las muestras. "
+        "CÓMO: distinguí el borde cero de un recorte en verification/checks.py.")
+    for segments in ([[0.01, 2.0]], [[0.0, 0.35]], [[0.0, 0.84], [1.12, 2.0]]):
+        assert find_cut_problems(analysis, words, segments), (
+            f"ERROR: se aceptó un corte en la voz ({segments}). POR QUÉ: se pierde parte de una palabra. "
+            "CÓMO: mantené el control de los bordes interiores en verification/checks.py.")
+
 def test_flags_a_cut_right_after_a_word_whose_ending_still_sounds():
     # La transcripción dice que la palabra termina en 1.50, pero la voz sigue hasta 1.62.
     analysis = _audio(4.0, [(1.0, 1.62, "voice")])

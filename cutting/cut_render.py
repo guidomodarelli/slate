@@ -62,7 +62,9 @@ def cut_audio(samples, sample_rate, segments, fade_seconds=FADE_SECONDS):
     for start, end in segments:
         piece = samples[int(round(start * sample_rate)):int(round(end * sample_rate))].copy()
         ramp = np.linspace(0.0, 1.0, min(fade, len(piece)), dtype=np.float32)[:, None]
-        piece[:len(ramp)] *= ramp
+        # Preserve the attack if the first sample of the raw also opens the edit.
+        if start != 0 or pieces:
+            piece[:len(ramp)] *= ramp
         piece[len(piece) - len(ramp):] *= ramp[::-1]
         pieces.append(piece)
     return np.concatenate(pieces) if pieces else samples[:0]
