@@ -187,7 +187,7 @@ def test_native_typography_marks_the_opening_and_the_spoken_accent(tmp_path):
     ],
 )
 def test_small_opening_gives_a_full_line_to_the_meaningful_phrase(lead, focus):
-    from auto_plan import _title
+    from auto_plan import TITLE_WIDTH, _title
     from constants import WHITE, YELLOW
     from safe_layout import block_box, intrusions
 
@@ -204,12 +204,14 @@ def test_small_opening_gives_a_full_line_to_the_meaningful_phrase(lead, focus):
     assert lead_words[-1].center_y < focus_words[0].center_y and not intrusions(block_box(title)), diagnosis(
         "el título salió de la zona segura o quedó en un renglón", "se achica en el teléfono", "auto_plan.py"
     )
-    assert sum(word.width for word in focus_words) >= 0.85 * (block_box(title)[2] - block_box(title)[0]), diagnosis(
+    assert sum(word.width for word in focus_words) >= 0.9 * TITLE_WIDTH, diagnosis(
         "el remate no aprovecha el ancho del título", "la palabra principal se pierde", "auto_plan.py"
     )
 
 
-@pytest.mark.parametrize("quote", ["Desorganización", "¿No funciona?", "Nunca abandones", "La organización", "No sos vos"])
+@pytest.mark.parametrize(
+    "quote", ["Desorganización", "¿No funciona?", "Nunca abandones", "La organización", "No sos vos"]
+)
 def test_opening_keeps_short_text_and_inseparable_phrases_on_one_line(quote):
     from auto_plan import _title
 
@@ -560,6 +562,76 @@ def _illustration(folder, name, color, start, end):
     ImageDraw.Draw(image).rectangle((10, 10, 69, 69), fill=color)
     image.save(path)
     return {"path": str(path), "start": start, "end": end}
+
+
+@pytest.mark.parametrize("start,end", [(0.29, 1.15), (0.28, 1.14), (0.28, 1.28)])
+def test_isolated_icon_stays_for_one_second_of_visible_frames_without_moving_sound(tmp_path, start, end):
+    from auto_inserts import FloatingIcon
+    from face_avoidance import ink_boxes
+
+    shot = _illustration(tmp_path, "prop", "green", start, end)
+    plan = native_plan(tmp_path, inserts=[shot])
+    icon = next(block for block in plan.text_blocks if isinstance(block, FloatingIcon))
+    boxes = ink_boxes(icon, range(81))
+    assert sorted(boxes) == list(range(8, 33)), diagnosis(
+        f"el ícono se ve {len(boxes)} cuadros, se esperan 25 desde el cuadro 8",
+        "la entrada con resorte puede empezar con un cuadro vacío",
+        "auto_inserts.py",
+    )
+    assert icon.start == start and [effect.time for effect in plan.sound_events].count(start) == 1, diagnosis(
+        "la entrada del ícono perdió su sonido", "la espera se suma al final", "auto_inserts.py"
+    )
+    assert (shot["start"], shot["end"]) == (start, end), diagnosis(
+        "cambió la indicación del director", "la permanencia es propia del estilo", "auto_inserts.py"
+    )
+
+
+@pytest.mark.parametrize("start,end,next_start", [(0.29, 1.15, 1.16), (2.36, 3.22, None), (0.29, 2.0, None)])
+def test_isolated_icon_keeps_its_timing_without_room_or_if_already_readable(tmp_path, start, end, next_start):
+    from auto_inserts import FloatingIcon
+
+    inserts = [_illustration(tmp_path, "prop", "green", start, end)]
+    if next_start:
+        inserts.append(_illustration(tmp_path, "following", "red", next_start, 3.1))
+    plan = native_plan(tmp_path, inserts=inserts)
+    icon = next(block for block in plan.text_blocks if isinstance(block, FloatingIcon))
+    assert (icon.start, icon.end) == (start, end), diagnosis(
+        "la salida del ícono cambió sin margen o sin necesidad",
+        "hay que respetar el siguiente apoyo y el fin del corte",
+        "auto_inserts.py",
+    )
+
+
+@pytest.mark.parametrize("eye_height", [760, 865])
+def test_extending_an_icon_across_a_cut_does_not_flash_on_the_other_side(tmp_path, eye_height):
+    from auto_inserts import FloatingIcon
+    from face_avoidance import face_boxes, ink_boxes, keep_off_face
+    from render import _scene_at
+    from safe_layout import intrusions
+
+    shot = _illustration(tmp_path, "prop", "green", 0.29, 1.15)
+    plan = native_plan(tmp_path, inserts=[shot])
+    track = np.array([(410, eye_height)] * 32 + [(655, eye_height)] * 49)
+    keep_off_face(plan, 81, track, 130, _scene_at, video_cut_times=[1.25])
+    icon = next(block for block in plan.text_blocks if isinstance(block, FloatingIcon))
+    boxes = ink_boxes(icon, range(81))
+    faces = face_boxes(plan.scenes, boxes, track, 130, _scene_at)
+    title = ink_boxes(plan.text_blocks[0], boxes)
+    for frame, box in boxes.items():
+        left, top, right, bottom = box
+        face_left, face_top, face_right, face_bottom = faces[frame]
+        assert (
+            not intrusions(box)
+            and top > title[frame][3]
+            and (right <= face_left or left >= face_right or bottom <= face_top or top >= face_bottom)
+        ), diagnosis(
+            f"el ícono tapa la cara o la interfaz en el cuadro {frame}", "el rostro debe verse", "auto_inserts.py"
+        )
+    assert len(boxes) == 25 and abs(boxes[32][0] - boxes[31][0]) <= boxes[31][2] - boxes[31][0], diagnosis(
+        "el ícono salta de lado solo en el último cuadro del corte",
+        "la salida se percibe como un destello",
+        "auto_inserts.py",
+    )
 
 
 def test_single_transparent_icon_springs_in_beside_the_moving_face(tmp_path):
