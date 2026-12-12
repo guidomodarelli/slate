@@ -2236,13 +2236,13 @@
       "source": "Pedido de edición sin intervención editorial del 12/12/2026 y guía tools/director/usage.md del kit. EKIA fd8d6a2, 923f96e, bd1ee80, 23e6ddd",
       "date": "2026-12-12",
       "commit": "203a2cd",
-      "evidence": "La entrevista y la aprobación del borrador bloqueaban un encargo delegado. La ruta autónoma toma los crudos, el contexto y los recursos autorizados. Si la persona quiere elegir, el borrador permite revisar el gancho y retomar el trabajo. Ambas rutas conservan los controles de entrega.",
+      "evidence": "La entrevista y la aprobación del borrador bloqueaban un encargo delegado. La ruta autónoma toma los crudos, el contexto y los recursos autorizados. Si la persona quiere elegir, el borrador permite revisar el gancho y retomar el trabajo. Ambas rutas conservan los controles de entrega. Los SHA de esta serie identifican las revisiones originales de los PR y pueden cambiar al integrar con rebase.",
       "files": [
         "AGENTS.md",
         "skill-rules/editar-reels.md",
         "styles/ekia/STYLE.md"
       ],
-      "verified_by": "Se validaron los ejemplos con el analizador de argumentos, los enlaces locales y las reglas de skills. En un Reloop aislado se recuperaron sin cambios los dos MP4 y sus transcripciones, una de 122 y otra de 20 palabras. El control de entrega bloqueó un archivo inexistente."
+      "verified_by": "Se validaron los ejemplos con el analizador de argumentos, los enlaces locales y las reglas de skills. En un Reloop aislado se recuperaron sin cambios los dos MP4 y sus transcripciones, una de 122 y otra de 20 palabras. El control de entrega bloqueó un archivo inexistente. Ante un retorno de tres cuadros a cámara a los 2,44 s, el director prolongó la imagen fija, volvió a exportar y verificó el segundo intento. Conservó las 13 palabras y −14,9 LUFS."
     },
     {
       "id": "V17",
@@ -2250,16 +2250,16 @@
       "area": "visual_review",
       "impact": "high",
       "status": "done",
-      "source": "Recursos de un proyecto y explicación de una secuencia en tools/director/direction.md del kit. EKIA de5d12d, 8df8861, d77cd1f, 0d9c650, 8311128, 10a2314, 27a849b",
+      "source": "Recursos de un proyecto y explicación de una secuencia en tools/director/direction.md del kit. EKIA de5d12d, 8df8861, d77cd1f, 0d9c650, 8311128, 10a2314, 27a849b, 3c40321",
       "date": "2026-12-12",
       "commit": "203a2cd",
-      "evidence": "El nombre de un archivo no indica qué se ve ni cuándo mostrarlo. El modelo describe el material autorizado, contrasta los objetos con el relato y distingue una posibilidad de un resultado. La cámara respeta los rótulos persistentes en una esquina. La comprobación de voz y los controles técnicos complementan la muestra visual.",
+      "evidence": "El nombre de un archivo no indica qué se ve ni cuándo mostrarlo. El modelo describe el material autorizado, contrasta los objetos con el relato y distingue una posibilidad de un resultado. La cámara respeta los rótulos persistentes en una esquina. La comprobación de voz y los controles técnicos complementan la muestra visual. En [EKIA #17](https://github.com/guidomodarelli/ekia/pull/17), `3c40321` conserva el orden y las descripciones del perfil al ofrecer nuevas plantillas.",
       "files": [
         "AGENTS.md",
         "skill-rules/editar-reels.md",
         "styles/ekia/STYLE.md"
       ],
-      "verified_by": "Se probaron archivos sin etiquetas, imágenes parecidas, sinónimos, negaciones y cambios de estado de una familia. En la muestra horizontal del W3C, el logo pasó de tocar el borde en 18 de 229 cuadros a mantenerse completo en los 229."
+      "verified_by": "Se probaron archivos sin etiquetas, imágenes parecidas, sinónimos, negaciones y cambios de estado de una familia. En la muestra horizontal del W3C, el logo pasó de tocar el borde en 18 de 229 cuadros a mantenerse completo en los 229. Los planes 2D y 3D recuperaron diez apoyos en los mismos intervalos. En otra prueba se ofrecieron cuatro archivos sin etiquetas y 16 plantillas. El director eligió la lista y el reloj del proyecto."
     },
     {
       "id": "M40",
@@ -2275,6 +2275,60 @@
         "styles/kinetic/STYLE.md"
       ],
       "verified_by": "Se comprobó la resolución de dependencias en una matriz de ocho plataformas. El recorrido audiovisual completo se probó en Linux x64. La ejecución nativa en Mac queda sin comprobar."
+    },
+    {
+      "id": "M41",
+      "title": "Posición estable de los íconos que atraviesan un cambio de plano",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión de los cuadros 868 y 869 de la edición autónoma en 2D",
+      "date": "2026-12-12",
+      "commit": "56b5931",
+      "evidence": "El ícono podía pasar al lado opuesto en un cuadro para esquivar la cara. El motor analiza toda la aparición y, si detecta ese salto, busca un espacio fijo entre el texto superior y el rostro. Tiene en cuenta el rebote y conserva las proporciones.",
+      "verified_by": "Durante los 91 cuadros del apoyo de la valija, el máximo desplazamiento horizontal entre cuadros bajó de 614 a 1,5 px. Se verificaron la cara libre, los textos, los bordes y la duración de la escena.",
+      "files": [
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/auto_inserts.py",
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/tests/test_automatic.py"
+      ]
+    },
+    {
+      "id": "V18",
+      "title": "Aviso cuando un ícono salta de lado durante su aparición",
+      "area": "visual_review",
+      "impact": "high",
+      "status": "done",
+      "source": "La tira de movimiento detectó un cambio brusco que faltaba en el informe de la versión",
+      "date": "2026-12-12",
+      "commit": "6cbe872",
+      "evidence": "El control de escenas y las tiras comparten la medición entre cuadros consecutivos de un mismo ícono visible. Si el salto supera media pantalla y alcanza el umbral de movimiento rápido, el informe indica el objeto, la distancia y los dos instantes.",
+      "verified_by": "En la primera versión se informó el salto de 614 px entre 34,72 y 34,76 s, coincidente con la tira del cuadro 869. En la muestra corregida no hubo aviso. Se probaron apariciones separadas, objetos distintos y movimiento intencional.",
+      "files": [
+        "verification/layout_checks.py",
+        "verification/review_sheets.py",
+        "verification/tests/test_verification.py"
+      ]
+    },
+    {
+      "id": "C14",
+      "title": "Continuidad de las demostraciones entre frases",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Pruebas de montaje y revisión de pausas en [cutting/auto_cut.md](../cutting/auto_cut.md)",
+      "date": "2026-12-12",
+      "commit": "6dbf27b",
+      "evidence": "Separar palabras de índices consecutivos en pedidos distintos podía quitar una acción entre frases. El corte las agrupa salvo que se descarte una toma. Primero observa el movimiento sin transcripción. Ante una mirada fuera de cámara con retorno, contrasta las frases vecinas antes de acortar un preparativo. Respeta las marcas personales, la voz y las pausas dudosas.",
+      "verified_by": "Los controles cubren una demostración, una espera quieta, un descarte, una sílaba y una pausa marcada. La réplica con respuestas guardadas conservó 22 tramos, 122 palabras y un corte idéntico byte a byte. Usó el umbral anterior de 120 ms. Ninguna de las cinco pausas alcanzó el umbral final de 80 ms.",
+      "files": [
+        "cutting/action_review.py",
+        "cutting/auto_cut.md",
+        "cutting/auto_cut.py",
+        "cutting/cut.py",
+        "cutting/tests/test_auto_cut.py"
+      ]
     }
   ],
   "renamed_paths": [
