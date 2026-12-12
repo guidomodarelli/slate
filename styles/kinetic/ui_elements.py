@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from constants import (FOLLOW_BLUE, FOLLOW_BLUE_PRESSED, FONT_HEAVY, FONT_UI, FONT_UI_BOLD, FONT_UI_SEMIBOLD, INK,
                        SOCIAL_DARK_BACKGROUND, SOCIAL_DARK_DIVIDER, SOCIAL_DARK_FIELD, SOCIAL_DARK_GREY_TEXT,
@@ -17,6 +17,7 @@ from framing import crop_center
 from graphics import PHONE_SCREEN_SIZE, rounded_mask, with_shadow
 from motion import clamp01, ease_in_out_cubic, ease_out_cubic, lerp
 from pixel_assets import make_pixel_hand
+from thresholds import KIT_FOLDER
 from typography import draw_text_with_emoji, load_font, wrap_text_with_emoji
 
 SUPERSAMPLING = 3
@@ -63,6 +64,10 @@ PROFILE_REQUIRED_KEYS = ("usuario", "nombre", "bio")
 
 # ---------------------------------------------------------------- documentos y botón «Seguir»
 
+# Render these six reusable objects with the same glyphs as their catalog entries.
+DOCUMENT_LABEL_FONT = os.path.join(KIT_FOLDER, "fonts", "Poppins-Bold.ttf")
+FOLLOW_LABEL_FONT = os.path.join(KIT_FOLDER, "fonts", "Poppins-SemiBold.ttf")
+OBJECT_LABEL_LAYOUT = ImageFont.Layout.BASIC
 DOCUMENT_WIDTH_PX = 250
 DOCUMENT_HEIGHT_RATIO = 1.3      # el alto de la hoja, en anchos
 
@@ -79,7 +84,7 @@ def make_document(kind, width=DOCUMENT_WIDTH_PX):
     draw.polygon([(width - fold, 0), (width - fold, fold), (width, fold)], fill=DOCUMENT_FOLD)
     badge = (18, 18, 18 + int(width * 0.34), 18 + int(width * 0.16))
     draw.rounded_rectangle(badge, radius=8, fill=color)
-    font = load_font(FONT_UI_BOLD, int(width * 0.1))
+    font = load_font(DOCUMENT_LABEL_FONT, int(width * 0.1), layout_engine=OBJECT_LABEL_LAYOUT)
     ascent, descent = font.getmetrics()
     draw.text(((badge[0] + badge[2] - font.getlength(label)) / 2, (badge[1] + badge[3] - ascent - descent) / 2), label,
               font=font, fill=WHITE)
@@ -115,7 +120,7 @@ def make_follow_button(width, height, following=False, pressed=False):
     radius = int(height * 0.26)
     button = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     button.paste(Image.new("RGBA", (width, height), background + (255,)), (0, 0), rounded_mask((width, height), radius))
-    font = load_font(FONT_UI_SEMIBOLD, int(height * 0.42))
+    font = load_font(FOLLOW_LABEL_FONT, int(height * 0.42), layout_engine=OBJECT_LABEL_LAYOUT)
     ascent, descent = font.getmetrics()
     ImageDraw.Draw(button).text(((width - font.getlength(label)) / 2, (height - ascent - descent) / 2 - height * 0.02),
                                 label, font=font, fill=INK if following else WHITE)

@@ -93,6 +93,12 @@ No van en pixel art porque imitan una interfaz real; los usa el motor.
   (`FollowTap` lo anima con la manito pixel).
 - `objects/cursor.png`: flechita del mouse (la de `FolderScene`).
 
+El motor y el exportador usan Poppins Bold para los rótulos de los documentos y Poppins SemiBold para los dos
+botones. Las fuentes vienen en `~/ekia/fonts/` con [licencia OFL](https://github.com/guidomodarelli/ekia/blob/main/fonts/OFL.txt).
+Estos seis objetos usan el [trazado básico de Pillow](https://pillow.readthedocs.io/en/stable/reference/ImageFont.html#PIL.ImageFont.Layout.BASIC)
+para que el espaciado se mantenga al cambiar de computadora. Los subtítulos y la pantalla del perfil mantienen
+su tipografía y su trazado habituales.
+
 ## Perfil de Instagram de Guido: `guido/instagram/`
 - `guido/instagram/profile.json`: usuario, nombre, bio, números y foto, tal como están en Instagram (al 2026-11-26:
   0 publicaciones, 7 seguidores, 1 seguido). Las claves van en castellano (`usuario`, `seguidores`…), que es lo que lee
@@ -103,4 +109,9 @@ No van en pixel art porque imitan una interfaz real; los usa el motor.
 El celular lo muestra con `ProfileFlowScreen` y `load_instagram_profile` (ejemplo: `3 Editados/EXEN6302/reel_plan.py`).
 
 ## Pruebas
-`python assets/tests/test_export_assets.py`
+
+Con el Python del kit, ejecutá `python assets/tests/test_export_assets.py`. Se comprueban los nombres, el formato,
+las dimensiones, los metadatos y cada byte de los canales rojo, verde, azul y alfa, incluso en las zonas transparentes.
+La [compresión PNG](https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html#png) puede cambiar
+entre equipos. Si solo varía la compresión, el exportador conserva el archivo existente. Si cambia el dibujo o
+está dañado un bloque del PNG, lo vuelve a generar desde el motor.

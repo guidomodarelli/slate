@@ -10,9 +10,14 @@ Los nombres de archivo van en inglés; las claves del motor siguen en castellano
 tiene su nombre en inglés en las tablas de abajo. Un vestuario, pose o versión nueva sin nombre en inglés hace fallar
 la exportación con un mensaje claro.
 """
+import io
+import logging
 import os
+import struct
 import sys
+import zlib
 from dataclasses import dataclass
+from pathlib import Path
 
 from PIL import Image
 
@@ -53,6 +58,9 @@ HANDS_FOLDER = "hands"
 GAME_FOLDER = "game"
 OBJECTS_FOLDER = "objects"
 PROPS_FOLDER = "props"
+PNG_SIGNATURE_SIZE = 8
+CHUNK_HEADER = struct.Struct(">I4s")
+CHUNK_CRC = struct.Struct(">I")
 
 
 @dataclass
@@ -71,11 +79,48 @@ class ExportReporter(Reporter):
         self._write("\n" + self._paint(f"╔{line}╗\n║  {message}  ║\n╚{line}╝\n", "ok"))
 
 
+def png_content(data):
+    """Return the exact non-image chunks and decoded channel bytes of a catalog PNG."""
+    with Image.open(io.BytesIO(data), formats=("PNG",)) as image:
+        pixels = image.tobytes()
+    # The IDAT stream may be compressed differently by two zlib builds. Check
+    # every chunk checksum, including IEND, and keep all other bytes in order.
+    metadata = []
+    position = PNG_SIGNATURE_SIZE
+    while position < len(data):
+        length, kind = CHUNK_HEADER.unpack_from(data, position)
+        checksum = position + CHUNK_HEADER.size + length
+        expected = CHUNK_CRC.unpack_from(data, checksum)[0]
+        if zlib.crc32(data[position + 4:checksum]) != expected:
+            raise ValueError(f"El bloque PNG {kind!r} tiene una suma de comprobación incorrecta.")
+        end = checksum + CHUNK_CRC.size
+        if kind != b"IDAT":
+            metadata.append(data[position:end])
+        position = end
+    if not metadata or kind != b"IEND":
+        raise ValueError("El PNG no tiene un cierre válido.")
+    return metadata, pixels
+
+
 def _save(image, output_dir, relative_path):
-    path = os.path.join(output_dir, relative_path)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    image.save(path)
-    return path
+    path = Path(output_dir, relative_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    data = encoded.getvalue()
+    if path.is_file():
+        previous = path.read_bytes()
+        if data == previous:
+            return str(path)
+        try:
+            stored = png_content(previous)
+        except (OSError, ValueError, SyntaxError, struct.error) as error:
+            logging.warning("export_assets: se regenera el PNG dañado «%s» (%s).", relative_path, error)
+        else:
+            if stored == png_content(data):
+                return str(path)
+    path.write_bytes(data)
+    return str(path)
 
 
 def english_name(table, key):
