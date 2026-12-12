@@ -1,0 +1,20 @@
+{
+  "style": "kinetic",
+  "graphics": "2d",
+  "library": "props",
+  "preferences": {
+    "brief": "Reels dinámicos en español rioplatense. Priorizá el pixel art 2D cuando explica la frase y mantené la voz en primer plano.",
+    "music": "auto"
+  },
+  "captions": {
+    "eres": "sos",
+    "acomodas": "acomodás",
+    "empujas": "empujás",
+    "y ganas": "y ganás",
+    "comenta horas": "comentá HORAS",
+    "fíjate": "fijate",
+    "construyes": "construís",
+    "imagínate": "imaginate",
+    "necesitas": "necesitás"
+  }
+}
