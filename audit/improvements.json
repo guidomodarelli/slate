@@ -2345,6 +2345,24 @@
         "cutting/take_selection.py",
         "cutting/tests/test_auto_cut.py"
       ]
+    },
+    {
+      "id": "R10",
+      "title": "Edición completa con «Editá este video»",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "[Cómo encarar un pedido de edición](../AGENTS.md#cómo-encarar-un-pedido-de-edición) y [guía del kit](https://github.com/guidomodarelli/ekia/blob/main/README.md#editar-desde-el-crudo). El commit corresponde al cambio de reglas antes de integrar la rama.",
+      "date": "2026-12-12",
+      "commit": "5509e97",
+      "evidence": "La regla anterior podía abrir la elección de ganchos ante un pedido breve. Ahora el chat distingue una consulta, una tarea puntual y un encargo completo. Usa el adjunto o el material inequívoco y respeta la identidad del proyecto. Si solo se pide revisar el borrador, espera la aprobación sin exigir una entrevista ni elegir entre tres títulos.",
+      "verified_by": "En una simulación local con Qwen3.5-4B, las reglas anteriores confundieron una consulta sobre la frase con un encargo. La versión final resolvió los 20 casos de prueba, incluidos el pedido directo, el encargo cortés, un proyecto ambiguo y una corrección puntual. Se comprobó con el kit que un proyecto con perfil recupera su estilo y que un proyecto anónimo no toma recursos personales. Se revisaron los enlaces, las reglas y las pruebas de montaje y edición automática.",
+      "files": [
+        "AGENTS.md",
+        "skill-rules/editar-reels.md",
+        "styles/ekia/STYLE.md",
+        "styles/kinetic/STYLE.md"
+      ]
     }
   ],
   "renamed_paths": [
