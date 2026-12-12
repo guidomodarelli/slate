@@ -2,7 +2,7 @@
 
 **Quién es:** la marca de un producto de Guido (antes «Redacción de Actas»). No es una persona: es la cuenta y los anuncios del producto. Lo de la ficha de Guido (su robotito, su perfil, sus palabras clave, sus reglas personales) no vale acá, salvo que se copie a esta ficha.
 **Qué vende:** un kit que se descarga (un zip para usar con la IA) y redacta **descargos de actas de infracción de tránsito** de la Provincia de Buenos Aires: verifica en fuentes oficiales cada ley, artículo e inciso que cita, arma el escrito con la estructura y el formato correctos y genera el PDF. Por dentro trae reglas, ejemplos, modelos y verificaciones, pero eso no se vende: se vende el resultado.
-**La promesa** (Guido, 12/12/2026): terminar cualquier descargo en mucho menos tiempo. Un escrito que antes llevaba entre uno y tres días sale en más o menos una hora, más fácil y verificado. Sirve igual si tenés muchos casos o pocos.
+**La promesa** (Guido, 12/12/2026): terminar cualquier descargo en mucho menos tiempo. En el caso de su amigo, un escrito que llevaba entre uno y tres días sale en alrededor de una hora, más fácil y verificado. **No se promete un tiempo fijo** (Guido, 12/12/2026: «capaz que podés tardar menos, capaz que podés tardar más»): ni en el logo ni en los textos va «1H» ni «en una hora». Se comunica «mucho más rápido» y, si hace falta un número, se cuenta como el caso de su amigo, no como garantía. Sirve igual si tenés muchos casos o pocos.
 **Origen y caso real:** está basado en el trabajo de un amigo de Guido que estudia abogacía y se dedica a redactar estos descargos; Guido le armó la herramienta. Es el único caso hasta ahora: no se habla de más clientes ni de resultados que no estén comprobados.
 **Quién aparece:** Guido, en cámara (12/12/2026). Habla él, en primera persona, desde el caso de su amigo.
 **Redes y canal:** reels de Instagram como anuncios pagos (Meta Ads), publicados desde la cuenta de Guido, **@guidomodarelli.ia** (lo eligió el 12/12/2026 en lugar de una cuenta nueva del producto), que llevan a la landing page donde se compra. Si en un video aparece la cuenta, es su perfil real (`assets/guido/instagram/`). Puede sumarse TikTok. Landing: a confirmar.
@@ -10,7 +10,7 @@
 **Estilo de siempre:** `kinetic` (el mismo que Guido).
 
 ## Cómo se cuenta
-- **Primero el tiempo:** el gancho va por lo que más importa, de días a una hora. Después, verificado (cada cita contra la fuente oficial) y el PDF listo para presentar.
+- **Primero el tiempo:** el gancho va por lo que más importa, mucho menos tiempo (de días a horas, contado como el caso de su amigo). Después, verificado (cada cita contra la fuente oficial) y el PDF listo para presentar.
 - **Términos correctos:** el acta la labra el inspector; lo que se redacta es el **descargo** (o el recurso). En los textos se dice «descargo de un acta de infracción», no «hacer un acta».
 - **Nada de jerga técnica de IA:** no se habla de skills, reglas ni zip. Se dice «la herramienta» o «Multitas».
 - **Nada inventado:** ni porcentajes de multas anuladas, ni testimonios, ni cifras de clientes. Lo único comprobable es el caso del amigo y los tiempos que contó Guido.
