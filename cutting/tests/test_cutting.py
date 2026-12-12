@@ -9,6 +9,7 @@ e «IMG_4554.MOV», que no están en git) se omiten si no están. Nada se escrib
 import json
 import math
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -221,6 +222,32 @@ def test_by_default_the_cut_is_tight_just_before_the_voice_and_just_after_the_la
     for segment in placed:
         assert segment.aligned and abs(segment.start * FPS - round(segment.start * FPS)) < 1e-6, "el borde va en un cuadro"
 
+
+def test_a_recording_that_starts_on_the_first_word_preserves_its_start():
+    words = _words([("No", 0.0, 0.15), ("empieces", 0.16, 0.56)])
+    for onset in (0.0, 0.02):
+        try:
+            placed = place_segments(words, resolve_all(words, [TextRequest("No", "empieces")]),
+                                    _masks([(onset, 0.56)], total=2.4), FPS, 2.4)
+        except PlacementError as error:
+            raise AssertionError(f"ERROR: el borde original se rechazó ({error}). POR QUÉ: no existe audio anterior "
+                                 "que se pueda cortar. CÓMO: conservá el inicio del crudo en cutting/cut_points.py.") from error
+        assert placed[0].start == 0 and placed[0].aligned and placed[0].lead == onset, (
+            "ERROR: se perdió el inicio de la grabación. POR QUÉ: puede desaparecer una negación. "
+            "CÓMO: revisá el primer borde en cutting/cut_points.py.")
+
+
+def test_the_original_attack_keeps_all_samples_and_edited_joins_still_fade():
+    samples = np.ones((SAMPLE_RATE, 2), np.float32)
+    joined = cut_audio(samples, SAMPLE_RATE, [[0, 0.5], [0.6, 0.9]])
+    fade = round(FADE_SECONDS * SAMPLE_RATE)
+    assert np.array_equal(joined[:fade], samples[:fade]), (
+        "ERROR: el inicio del crudo se atenúa sin haberlo recortado. POR QUÉ: se come el ataque de la voz. "
+        "CÓMO: revisá el primer fundido en cutting/cut_render.py.")
+    join = SAMPLE_RATE // 2
+    assert np.all(joined[[join - 1, join, -1]] == 0), (
+        "ERROR: faltan fundidos en los cortes reales. POR QUÉ: se puede oír un clic en la unión. "
+        "CÓMO: conservá las rampas de cutting/cut_render.py.")
 
 def test_the_end_of_the_video_keeps_the_verifier_minimum_after_rounding_to_frames_and_to_the_transcription():
     # Reel «skill» (03/12/2026): exactly 0.15 s after the last word became 0.149 s after join_clips.py (60 fps) and the
@@ -558,6 +585,29 @@ def test_a_time_request_outside_the_raw_is_rejected():
     assert placed[0].end <= 9.0 and placed[0].end > placed[0].start, placed[0]
 
 
+def test_a_short_tail_at_the_natural_end_is_not_cut_before_the_last_syllable():
+    words = _words([("Esto.", 2.08, 2.16)])
+    masks = _masks([(2.08, 2.17), (2.23, 2.27)], total=2.4)
+    try:
+        last = place_segments(words, resolve_all(words, [TextRequest("Esto", "Esto")]), masks, FPS, 2.4)[0]
+    except PlacementError as error:
+        raise AssertionError(f"ERROR: no se conservó el final natural ({error}). POR QUÉ: la última sílaba "
+                             "tiene dos pulsos. CÓMO: revisá place_end en cutting/cut_points.py.") from error
+    assert last.end == 2.4 and last.aligned, (
+        "ERROR: se recortó una cola corta ya completa. POR QUÉ: puede perderse la última sílaba. "
+        "CÓMO: revisá el límite del archivo en cutting/cut_points.py.")
+    for source_words, ending, sounds in [
+            (words, 2.28, [(2.08, 2.16)]),
+            (words, 2.40, [(2.08, 2.17), (2.23, 2.40)]),
+            (words + _words([("Sigue", 2.23, 2.35)]), 2.40, [(2.08, 2.17), (2.23, 2.35)])]:
+        try:
+            place_segments(source_words, resolve_all(source_words, [TextRequest("Esto", "Esto")]),
+                           _masks(sounds, total=ending), FPS, ending)
+        except PlacementError:
+            continue
+        raise AssertionError("ERROR: se aceptó un final sin aire, con sonido o seguido por otra palabra. "
+                             "POR QUÉ: se pierde el cierre. CÓMO: mantené los controles en cutting/cut_points.py.")
+
 def test_a_tramo_never_ends_inside_the_tail_of_its_last_word():
     # La misma clase que el principio: una «s» larga que sigue sonando más allá del aire de siempre
     words = _words([("técnicos.", 0.6, 1.0), ("La", 2.0, 2.3)])
@@ -590,7 +640,12 @@ def test_with_a_person_at_the_terminal_it_asks_for_the_raw_and_the_tramos_and_pr
     assert options.crudo == raw and options.salida == "3 Editados/clip"
     assert options.requests == [TextRequest("¿Te imaginas", "artificial?"), TextRequest("Hola", "trabajo.")]
     assert "Tramo 3, desde qué palabras" in prompts.getvalue(), "pregunta hasta que se deja vacío"
-    assert '--tramo "¿Te imaginas" "artificial?" --tramo "Hola" "trabajo."' in command.replace("'", '"'), command
+    # POSIX shlex.quote leaves ordinary words bare. Both shells must preserve
+    # the exact arguments, including paths with spaces and all requested spans.
+    assert shlex.split(command) == ["python", "cutting/cut.py", raw, "--tramo", "¿Te imaginas", "artificial?",
+                                    "--tramo", "Hola", "trabajo.", "--salida", "3 Editados/clip"], (
+        f"ERROR: el comando no conserva los argumentos ({command}). POR QUÉ: no reproduce el corte. "
+        "CÓMO: revisá equivalent_command en cutting/cut.py.")
 
 
 def test_the_command_cuts_a_synthetic_raw_writes_everything_and_the_verifier_agrees():

@@ -197,6 +197,24 @@ class TestAutomaticCut(unittest.TestCase):
                                    'un montaje visual. CÓMO: distinguí el resultado vacío en cutting/auto_cut.py.'):
                 prepare_cut(None, source, root / 'version')
 
+    def test_initial_voice_preserves_the_source_boundary_and_reports_it(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            speech = Path(ff.MODEL_DIR) / 'test_wavs' / 'es.wav'
+            if not speech.is_file():
+                self.skipTest('La distribución local de Parakeet no incluye test_wavs/es.wav.')
+            source = root / 'inicio.mp4'
+            subprocess.run([FFMPEG, '-v', 'error', '-f', 'lavfi', '-i', 'color=blue:s=160x240:r=25',
+                            '-ss', '0.02', '-i', str(speech), '-af', 'apad=pad_dur=1', '-shortest',
+                            '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', str(source)], check=True)
+            result = prepare_cut(None, source, root / 'version')
+            cuts = json.loads(Path(result['cuts']).read_text(encoding='utf-8'))
+            self.assertEqual(cuts['segmentos'][0][0], 0, 'ERROR: se cortó la primera sílaba. POR QUÉ: el crudo '
+                             'empieza con voz. CÓMO: conservá el segundo cero en cutting/cut_points.py.')
+            self.assertTrue(any(item.get('warning') and 'original' in item['reason'] for item in result['decisions']),
+                            'ERROR: no se avisó sobre la voz al inicio del original. POR QUÉ: el archivo de origen '
+                            'podría estar incompleto. CÓMO: informalo en cutting/auto_cut.py.')
+
     def test_spanish_recording_produces_a_verifiable_cut_with_original_timing(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
