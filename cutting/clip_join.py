@@ -79,6 +79,15 @@ class VideoInfo:
     color_transfer: str
     audio_channels: int
     timed_seconds: float = 0.0
+    pixel_aspect: Fraction = Fraction(1)
+    rotation: int = 0
+
+    @property
+    def display_size(self):
+        """Match FFmpeg's auto-rotation and express the first clip in even, square pixels."""
+        width = 2 * max(1, round(self.width * self.pixel_aspect / 2))
+        height = 2 * max(1, round(self.height / 2))
+        return (height, width) if self.rotation % 180 == 90 else (width, height)
 
     @property
     def duration(self):
@@ -140,7 +149,7 @@ def probe_video(path):
         raise ClipJoinError(f"no encuentro «{path}»", usage=True)
     output = _run([FFPROBE, "-v", "error", "-count_packets", "-show_entries",
                    "stream=codec_type,codec_name,width,height,r_frame_rate,nb_read_packets,color_transfer,channels,duration"
-                   ":format=duration", "-of", "json", path], f"leer «{os.path.basename(path)}»")
+                   ",sample_aspect_ratio:stream_side_data=rotation:format=duration", "-of", "json", path], f"leer «{os.path.basename(path)}»")
     probed = json.loads(output)
     streams = probed.get("streams", [])
     video = next((stream for stream in streams if stream.get("codec_type") == "video" and stream.get("codec_name")), None)
@@ -148,9 +157,12 @@ def probe_video(path):
         raise ClipJoinError(f"«{os.path.basename(path)}» no tiene una pista de video que ffmpeg sepa leer")
     audio = next((stream for stream in streams if stream.get("codec_type") == "audio" and stream.get("codec_name")), None)
     timed_seconds = _float_or_zero(video.get("duration")) or _float_or_zero(probed.get("format", {}).get("duration"))
+    aspect = video.get("sample_aspect_ratio", "N/A")
+    pixel_aspect = Fraction(1) if aspect in ("0:1", "N/A") else Fraction(aspect.replace(":", "/"))
+    rotation = next((item["rotation"] for item in video.get("side_data_list", []) if "rotation" in item), 0)
     return VideoInfo(path, int(video["width"]), int(video["height"]), Fraction(video["r_frame_rate"]),
                      int(video.get("nb_read_packets") or 0), video.get("color_transfer") or "",
-                     int(audio.get("channels") or 1) if audio else 0, timed_seconds)
+                     int(audio.get("channels") or 1) if audio else 0, timed_seconds, pixel_aspect, rotation)
 
 
 def _float_or_zero(text):
@@ -272,7 +284,9 @@ def _filter_graph(planned, fps, size, layout):
         audio_input = input_index + (1 if item["picture"] is not None else 0)
         input_index = audio_input + 1
         tonemap = TONEMAP_FILTER + "," if source.is_hdr else ""
-        chains.append(f"[{video_input}:v:0]{tonemap}fps={fps},scale={size[0]}:{size[1]},setsar=1,"
+        chains.append(f"[{video_input}:v:0]{tonemap}fps={fps},scale={size[0]}:{size[1]}:"
+                      f"force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1,"
+                      f"pad={size[0]}:{size[1]}:(ow-iw)/2:(oh-ih)/2:color=black,"
                       f"format={OUTPUT_PIXEL_FORMAT},tpad=stop_mode=clone:stop={PAD_FRAMES},"
                       f"trim=end_frame={item['frames']},setpts=PTS-STARTPTS[v{position}]")
         samples = sample_boundaries[position + 1] - sample_boundaries[position]
@@ -292,8 +306,21 @@ def _inputs(planned):
     return inputs
 
 
-def _write_media(planned, fps, path):
-    size = (planned[0]["clip"].width, planned[0]["clip"].height)
+def _canvas(planned, size):
+    """Fit mixed takes on the target canvas. Keep a same-aspect join at its native resolution."""
+    if size is None:
+        return planned[0]["clip"].display_size
+    if (not isinstance(size, (tuple, list)) or len(size) != 2
+            or any(type(dimension) is not int or dimension <= 0 or dimension % 2 for dimension in size)):
+        raise ClipJoinError("El tamaño de la unión debe indicar ancho y alto con dos enteros pares positivos.",
+                            usage=True)
+    sources = [(item["picture"] or item["clip"]).display_size for item in planned]
+    if all(width * size[1] == height * size[0] for width, height in sources):
+        return sources[0]
+    return size
+
+
+def _write_media(planned, fps, path, size):
     layout = STEREO_LAYOUT if any(item["clip"].audio_channels > 1 for item in planned) else MONO_LAYOUT
     color = []
     for key, value in SDR_COLOR_TAGS.items():
@@ -411,11 +438,13 @@ def _protected_inputs(pieces):
     return protected
 
 
-def join_clips(pieces, output, fps=None, force=False, on_step=None):
+def join_clips(pieces, output, fps=None, force=False, on_step=None, *, size=None):
     """Joins the pieces (ClipPiece, in order) into output and writes its transcript, its text and its cuts list next
     to it.
 
     fps: the video frame rate (Fraction; by default, the first clip's). on_step(name) is called when each step starts.
+    size: optional (width, height) for the final format. If all pictures match its aspect, keep the first
+    picture resolution. Otherwise fit each entire picture with centered margins on the requested canvas.
     Returns ClipJoinResult."""
     step = on_step or (lambda name: None)
     if not pieces:
@@ -432,6 +461,7 @@ def join_clips(pieces, output, fps=None, force=False, on_step=None):
                             "pisa; usá otro nombre o --force si es para reemplazarlo", usage=True)
     step("Revisando los clips")
     planned, fps = _plan(pieces, fps)
+    size = _canvas(planned, size)
     cuts, warnings = merge_manifests(planned, folder, os.path.basename(outputs["video"]))
     words = [word for item in planned for word in shifted_words(item["words"], item["offset"], item["duration"])]
     total = planned[-1]["offset"] + planned[-1]["duration"]
@@ -439,7 +469,7 @@ def join_clips(pieces, output, fps=None, force=False, on_step=None):
     staged = staging_paths(outputs)
     try:
         step(f"Uniendo {len(planned)} clips (video y sonido)")
-        _write_media(planned, fps, staged["video"])
+        _write_media(planned, fps, staged["video"], size)
         try:
             video_seconds, audio_seconds = stream_durations(staged["video"])
         except MediaError as error:

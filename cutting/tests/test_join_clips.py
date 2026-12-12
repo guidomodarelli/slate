@@ -118,6 +118,114 @@ def test_frame_boundaries_count_on_the_accumulated_time():
     assert frame_boundaries([clip_5994, 2.0], 60) == [0, 130, 250], frame_boundaries([clip_5994, 2.0], 60)
 
 
+def _solid_clip(path, size, sar=1):
+    _run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=white:s={size}:d=1:r=30",
+          "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-vf", f"setsar={sar}",
+          "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", path])
+
+
+def _assert_white_region(video, seconds, expected):
+    """Measure the source rectangle on the decoded frame, not the declared aspect ratio."""
+    info = probe_video(video)
+    pixels = subprocess.check_output([FFMPEG, "-v", "error", "-ss", str(seconds), "-i", video,
+                                      "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
+    frame = np.frombuffer(pixels, np.uint8).reshape(info.height, info.width)
+    rows, columns = np.where(frame > 160)
+    actual = (columns.min(), rows.min(), columns.max() + 1, rows.max() + 1)
+    assert np.max(np.abs(np.subtract(actual, expected))) <= 2, (
+        f"ERROR: rectángulo de la toma {actual} en lugar de {expected} a los {seconds} s. "
+        "POR QUÉ: una imagen estirada deforma a la persona. CÓMO: revisá la escala y los márgenes "
+        "en cutting/clip_join.py.")
+
+
+def test_mixed_aspects_fit_the_first_clip_without_stretching_or_cropping():
+    with tempfile.TemporaryDirectory() as folder:
+        project, clips = _make_project(folder, rates=("30", "30"))
+        _solid_clip(clips[1], "384x216")
+        _solid_clip(clips[0], "216x384")
+        for name, order, rectangle in (("portrait", clips, (0, 132, 216, 252)),
+                                       ("landscape", clips[::-1], (132, 0, 252, 216))):
+            path = os.path.join(project, name + ".mp4")
+            join_clips([ClipPiece(clip) for clip in order], path)
+            _assert_white_region(path, 1.5, rectangle)
+
+
+def test_the_project_orientation_wins_even_with_a_different_first_clip():
+    with tempfile.TemporaryDirectory() as folder:
+        project, clips = _make_project(folder, rates=("30", "30"))
+        _solid_clip(clips[0], "384x216")
+        _solid_clip(clips[1], "216x384")
+        path = os.path.join(project, "vertical.mp4")
+        result = join_clips([ClipPiece(clip) for clip in clips], path, size=SIZE)
+        info = probe_video(path)
+        assert (info.width, info.height) == SIZE, (
+            "ERROR: se usó el formato de la primera toma. POR QUÉ: un recorte posterior perdería los márgenes. "
+            "CÓMO: uní hacia el formato elegido en cutting/clip_join.py.")
+        _assert_white_region(path, 0.5, (0, 132, 216, 252))
+        _assert_white_region(path, 1.5, (0, 0, 216, 384))
+        with open(result.outputs["words"], encoding="utf-8") as transcript_file:
+            transcript = json.load(transcript_file)
+        assert info.frames == 60 and [word["start"] for word in transcript] == [0.2, 1.2], (
+            "ERROR: se movió un subtítulo o un cuadro. POR QUÉ: el formato no debe alterar los tiempos. "
+            "CÓMO: revisá las fronteras de cada clip en cutting/clip_join.py.")
+
+
+def test_invalid_project_dimensions_are_refused_before_joining():
+    with tempfile.TemporaryDirectory() as folder:
+        project, clips = _make_project(folder, rates=("30", "30"))
+        path = os.path.join(project, "invalid.mp4")
+        for size in ((-1, 80), (31, 72), ("54", 96), (0, 0), (24,)):
+            try:
+                join_clips([ClipPiece(clip) for clip in clips], path, size=size)
+            except ClipJoinError as error:
+                assert error.usage and not os.path.exists(path), (
+                    f"ERROR: salida parcial con tamaño {size}. POR QUÉ: debe fallar antes de codificar. "
+                    "CÓMO: validá las dimensiones de cutting/clip_join.py.")
+            else:
+                raise AssertionError(f"ERROR: se aceptó el tamaño {size}. POR QUÉ: la composición necesita dos "
+                                     "dimensiones pares positivas. CÓMO: validá size en cutting/clip_join.py.")
+
+
+def test_same_aspect_does_not_enlarge_the_original_before_the_final_render():
+    with tempfile.TemporaryDirectory() as folder:
+        project, clips = _make_project(folder, rates=("30", "30"))
+        path = os.path.join(project, "vertical.mp4")
+        join_clips([ClipPiece(clip) for clip in clips], path, size=(432, 768))
+        info = probe_video(path)
+        assert (info.width, info.height) == SIZE, (
+            "ERROR: se reescaló el corte sin motivo. POR QUÉ: duplica la conversión antes del render. "
+            "CÓMO: mantené el tamaño si coincide el formato en cutting/clip_join.py.")
+
+
+def test_camera_rotation_and_pixel_aspect_select_the_displayed_canvas():
+    with tempfile.TemporaryDirectory() as folder:
+        project, clips = _make_project(folder, rates=("30", "30"))
+        landscape = os.path.join(project, "landscape.mp4")
+        _solid_clip(landscape, "192x216", sar=2)
+        _run([FFMPEG, "-v", "error", "-y", "-display_rotation", "90", "-i", landscape, "-c", "copy", clips[0]])
+        _solid_clip(clips[1], "384x216")
+        path = os.path.join(project, "rotated.mp4")
+        join_clips([ClipPiece(clip) for clip in clips], path)
+        info = probe_video(path)
+        assert (info.width, info.height) == SIZE, (
+            f"ERROR: la toma 16:9 girada quedó en {info.width}×{info.height}. POR QUÉ: pierde el formato visible. "
+            "CÓMO: tené en cuenta el giro y la proporción de píxeles en cutting/clip_join.py.")
+        _assert_white_region(path, 0.5, (0, 0, 216, 384))
+        _assert_white_region(path, 1.5, (0, 132, 216, 252))
+
+
+def test_swapped_footage_keeps_its_display_aspect_and_the_voice():
+    with tempfile.TemporaryDirectory() as folder:
+        project, clips = _make_project(folder, rates=("30", "30"))
+        landscape = os.path.join(project, "swap.mp4")
+        _solid_clip(landscape, "192x216", sar=2)
+        path = os.path.join(project, "edited.mp4")
+        join_clips([ClipPiece(clips[0], landscape), ClipPiece(clips[1])], path)
+        _assert_white_region(path, 0.5, (0, 132, 216, 252))
+        assert abs(_dominant_hz(path, 0.1, 0.9) - VOICE_HZ) < 5, (
+            "ERROR: se sustituyó también la voz. POR QUÉ: se oye el video auxiliar. "
+            "CÓMO: conservá el mapeo de audio original en cutting/clip_join.py.")
+
 def test_joins_clips_of_different_raws_and_frame_rates_with_a_verifiable_cuts_list():
     with tempfile.TemporaryDirectory() as folder:
         project, clips = _make_project(folder)
