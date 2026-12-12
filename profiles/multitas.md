@@ -4,7 +4,8 @@
 **Qué vende:** un kit que se descarga (un zip para usar con la IA) y redacta **descargos de actas de infracción de tránsito** de la Provincia de Buenos Aires: verifica en fuentes oficiales cada ley, artículo e inciso que cita, arma el escrito con la estructura y el formato correctos y genera el PDF. Por dentro trae reglas, ejemplos, modelos y verificaciones, pero eso no se vende: se vende el resultado.
 **La promesa** (Guido, 12/12/2026): terminar cualquier descargo en mucho menos tiempo. Un escrito que antes llevaba entre uno y tres días sale en más o menos una hora, más fácil y verificado. Sirve igual si tenés muchos casos o pocos.
 **Origen y caso real:** está basado en el trabajo de un amigo de Guido que estudia abogacía y se dedica a redactar estos descargos; Guido le armó la herramienta. Es el único caso hasta ahora: no se habla de más clientes ni de resultados que no estén comprobados.
-**Redes y canal:** reels de Instagram como anuncios pagos (Meta Ads) que llevan a una landing page donde se compra. Puede sumarse TikTok. Usuario y página: a confirmar.
+**Quién aparece:** Guido, en cámara (12/12/2026). Habla él, en primera persona, desde el caso de su amigo.
+**Redes y canal:** reels de Instagram como anuncios pagos (Meta Ads), publicados desde la cuenta de Guido, **@guidomodarelli.ia** (lo eligió el 12/12/2026 en lugar de una cuenta nueva del producto), que llevan a la landing page donde se compra. Si en un video aparece la cuenta, es su perfil real (`assets/guido/instagram/`). Puede sumarse TikTok. Landing: a confirmar.
 **Le habla a:** quienes redactan descargos para otros todos los días: abogados que hacen tránsito, estudiantes avanzados de abogacía y estudios o gestorías de multas. El infractor puede presentar el descargo solo, sin abogado (art. 46 del Decreto-Ley 8751/77: el juez lo oye «personalmente o por apoderado»), pero el anuncio no apunta a quien tiene una sola multa: el producto rinde cuando hay volumen. Antes de prometerle algo a quien no es abogado, Guido confirma qué puede hacer un gestor sin matrícula.
 **Estilo de siempre:** `kinetic` (el mismo que Guido).
 
@@ -20,7 +21,16 @@
 (A completar con el feedback de los primeros videos.)
 
 ## Su marca
-- Nombre: **Multitas**. Logo, colores y tipografías: a definir. Hasta que existan, se usa el `kinetic` tal cual, sin el robotito de Guido.
+- Nombre: **Multitas**, siempre así (en el logo va en minúscula: «multitas»).
+- **Logo** (propuesta del 12/12/2026, en `assets/multitas/`): una hoja de multa blanca, un poco inclinada, con un tilde verde encima, sobre un cuadrado amarillo con las puntas redondeadas. Va en 2D plano con contorno oscuro, como los assets del kit. Hay dos versiones: `logo_icon` (cuadrado, para la foto de perfil o el cierre) y `logo_horizontal` (el ícono con «multitas» y «Descargos de tránsito en una hora»). Se editan los `.svg`; los `.png` se regeneran con `rsvg-convert`.
+- **Colores:**
+  - amarillo señal `#FFC629`, el de los carteles de tránsito; también es el amarillo del remate del `kinetic`;
+  - negro asfalto `#141414`, para el fondo y los contornos;
+  - verde tilde `#22C55E`, solo para «verificado» o «listo»;
+  - blanco `#FFFFFF`, para la hoja y el texto.
+  El rojo del `kinetic` queda para la multa o el problema; el verde, para la solución.
+- **Tipografías:** las del `kinetic`. Arial Black para el nombre y las palabras fuertes, Arial Bold para el resto.
+- El robotito es la mascota de Guido: no va en los anuncios de Multitas salvo que él lo pida.
 
 ## Reglas aprendidas
 (Lo que se aprende del feedback de sus videos, con la fecha. Lo que es de un estilo va a la ficha de ese estilo.)

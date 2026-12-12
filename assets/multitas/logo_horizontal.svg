@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 500" width="1500" height="500">
+<rect width="1500" height="500" fill="#141414"/>
+<g transform="translate(40 40) scale(0.84)"><rect width="500" height="500" rx="110" fill="#FFC629"/><g stroke="#141414" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="rotate(-8 250 250)">
+    <path d="M150 90 H300 L360 150 V410 H150 Z" fill="#FFFFFF"/>
+    <path d="M300 90 V150 H360" fill="#E6E6E6"/>
+    <line x1="190" y1="200" x2="300" y2="200" stroke="#141414"/>
+    <line x1="190" y1="250" x2="320" y2="250" stroke="#141414"/>
+    <line x1="190" y1="300" x2="260" y2="300" stroke="#141414"/>
+  </g>
+  <circle cx="345" cy="350" r="78" fill="#22C55E"/>
+  <path d="M305 352 L335 382 L388 322" fill="none" stroke="#FFFFFF" stroke-width="22"/>
+</g></g>
+<text x="520" y="295" font-family="Arial Black" font-size="190" fill="#FFFFFF" letter-spacing="-6">multitas</text>
+<text x="528" y="385" font-family="Arial" font-weight="bold" font-size="56" fill="#FFC629">Descargos de tránsito en una hora</text>
+</svg>
