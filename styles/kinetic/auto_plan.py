@@ -283,13 +283,13 @@ def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
     level = job.get("music_level_db", MUSIC_DEFAULT_LEVEL_DB)
     validate_preferences({"music_level_db": level, "zoom": zoom})
     timeline = _timeline(events, centers, duration, zoom, span)
-    scenes, icons = build_scenes(job, timeline, duration, folder, centers)
-    blocks = [_title(job["hook"], duration), *_captions(words, duration, events), *icons]
+    blocks = [_title(job["hook"], duration), *_captions(words, duration, events)]
+    scenes, icons = build_scenes(job, timeline, duration, folder, centers, cuts, blocks)
     return ReelPlan(
         video_path=job["input"],
         output_path=job["output"],
         scenes=scenes,
-        text_blocks=blocks,
+        text_blocks=[*blocks, *icons],
         framing_timeline=timeline,
         eye_tracking_start=(0, tuple(centers[0])),
         eye_span_px=span,

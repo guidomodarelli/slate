@@ -10,13 +10,16 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
+from face_avoidance import ink_boxes
 from layout_record import KIND_GRAPHIC, active_recorder
 from motion import ease_out_cubic, paste_rgba
-from overlays import Overlay
+from overlays import POP_SECONDS, Overlay
 from pixel_morph import MORPH_SECONDS, switch_order
 from pixel_stage import BOB_PERIOD_SECONDS, BOB_PX, DEFAULT_BACKGROUND_PIXEL, pixel_grid_background
-from safe_layout import ICONS_TOP, SAFE_CENTER_X, SAFE_LEFT, SAFE_RIGHT, UPPER_CENTER_X, UPPER_RIGHT
+from safe_layout import ICONS_TOP, SAFE_CENTER_X, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X, UPPER_RIGHT
 from scenes import Scene, ScenePart, TalkingScene
+from text_layers import WordBlock
+from thresholds import MIN_GRAPHIC_SECONDS as MIN_SCENE_SECONDS
 from video_io import FFMPEG
 from editorial.b_roll import MATTE, STILL_IMAGES, frame_range, validate
 from editorial.plan import MIN_GRAPHIC_SECONDS
@@ -63,6 +66,39 @@ class FloatingIcon(Overlay):
     def translate(self, delta_x, delta_y):
         self.x += delta_x
         self.y += delta_y
+
+    def allow_reading_time(self, limit, cuts, blocks):
+        """Allow up to one spring's duration for a shortfall, without moving the entry or its sound."""
+        length = self.end - self.start
+        if (
+            self.end >= limit
+            or not MIN_SCENE_SECONDS - POP_SECONDS <= length <= MIN_SCENE_SECONDS + 1 / FRAMES_PER_SECOND
+        ):
+            return
+        # An on-grid spring starts at zero scale. Measure actual ink including off-grid starts.
+        first, stop = frame_range(self.start, self.end, limit, FRAMES_PER_SECOND)
+        boxes = ink_boxes(self, range(first, stop))
+        minimum = math.ceil(MIN_SCENE_SECONDS * FRAMES_PER_SECOND)
+        if not boxes or len(boxes) >= minimum:
+            return
+        stop = min(boxes) + minimum
+        end = stop / FRAMES_PER_SECOND
+        if self.end < end <= min(limit, self.end + POP_SECONDS):
+            crosses_cut = any(self.end <= cut < end for cut in cuts)
+            self.end = end
+            # Reserve the upper corner below the title for the whole appearance. Otherwise
+            # the new face position can send just the last frame to the opposite side.
+            if crosses_cut:
+                self._lift_below_title(blocks, range(first, stop))
+
+    def _lift_below_title(self, blocks, frames):
+        titles = (block for block in blocks if isinstance(block, WordBlock) and block.anchor[1] < ICON_Y)
+        title_bottom = max(
+            (box[3] for title in titles for box in ink_boxes(title, frames).values()),
+            default=SAFE_TOP,
+        )
+        top = min(box[1] for box in ink_boxes(self, frames).values())
+        self.y += max(SAFE_TOP + ICON_SIDE / 2, title_bottom + ICON_MARGIN) - top
 
     def _draw(self, canvas, time):
         presence = self._presence(time)
@@ -219,17 +255,23 @@ def _sequences(entries, descriptions):
         yield sequence
 
 
-def build_scenes(job, timeline, duration, folder, centers):
+def build_scenes(job, timeline, duration, folder, centers, cuts, blocks):
     """Keep independent illustrations beside the speaker, and use the stage for explanations."""
     entries = job.get("b_roll", [])
     validate(entries, duration, FRAMES_PER_SECOND)
     descriptions = {(item["start"], item["end"]): item for item in job.get("inserts", [])}
+    changes = [*cuts, *timeline.cut_times()]
     scenes, overlays = [], []
     previous = 0.0
+    following = 0
     for index, states in enumerate(_sequences(entries, descriptions)):
+        following += len(states)
         first = states[0]
         if len(states) == 1 and first["placement"] == "icon":
-            overlays.append(FloatingIcon(first, centers))
+            icon = FloatingIcon(first, centers)
+            limit = entries[following]["start"] if following < len(entries) else duration
+            icon.allow_reading_time(limit, changes, blocks)
+            overlays.append(icon)
             continue
         if first["start"] > previous:
             scenes.append(TalkingScene(previous, first["start"], timeline))
