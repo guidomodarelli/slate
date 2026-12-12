@@ -1961,6 +1961,23 @@
       "commit": null,
       "evidence": "El motor kinético registra los cambios de cámara y el verificador cruza movimiento de textos y gráficos con los efectos de sonido. Las piezas se controlan al unirlas. Para el motor del kit se vuelven a revisar el informe y el MP4, también al subir en horizontal.",
       "verified_by": "Pruebas de render, unión de piezas, verificación y bloqueo de subida. Validación con un reel kinético completo y un video real editado con el motor de EKIA."
+    },
+    {
+      "id": "M34",
+      "title": "El estilo kinético conserva la fuente elegida aun si existe otra con el mismo nombre",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Validación de la edición audiovisual en Linux",
+      "date": "2026-12-12",
+      "commit": null,
+      "evidence": "Si un tamaño no existía o el archivo estaba dañado, ImageFont.truetype buscaba otra fuente del sistema por nombre. El emoji de prueba de 16 px se reemplazaba por uno de 109 px. El motor abre directamente la ruta seleccionada con FreeTypeFont.",
+      "files": [
+        "styles/kinetic/typography.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/tests/rocket.bdf"
+      ],
+      "verified_by": "Cinco pruebas en Linux con Pillow real, incluidas la fuente propia de tamaño fijo, la ruta dañada con homónimo, las carpetas de las tres plataformas, la prioridad de la carpeta elegida y el avatar independiente del emoji de la biografía."
     }
   ],
   "renamed_paths": [
