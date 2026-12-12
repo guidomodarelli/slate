@@ -11,6 +11,15 @@
 - El detalle completo está en la skill `editar-reels` («1. Estética»).
 
 ## Cómo se aplica
+
+### Desde las grabaciones
+
+Ante un pedido de [edición autónoma](../../AGENTS.md#edición-autónoma), ejecutá `~/ekia/tools/auto_edit.py` con el Python del kit. El director usa este estilo por defecto en un proyecto sin perfil ni estilo indicado. Para pedirlo expresamente, agregá `--style ekia`. Las tomas de voz se transcriben y se cortan en el mismo recorrido. Elegí solo recursos autorizados según el perfil y las indicaciones del proyecto. La opción de gráficos `auto` puede sumar una plantilla 3D si ayuda a explicar la frase y el equipo la admite.
+
+El comando ya guarda `.director.json`, `.editorial.json`, `.words.json` y `.cuts.json` junto al MP4. Conservá también la carpeta `.work/`. Revisá la versión completa y los avisos de la entrega. Cuando la persona quiera intervenir antes de exportar, usá `--draft` y retomá con `finish` al aprobar el borrador.
+
+### Desde un corte con configuración propia
+
 - En `reel.py` del kit, `format` es `vertical` u `horizontal`. Los números de arriba corresponden al vertical. El plan animará el texto y elegirá zooms, gráficos y sonidos sincronizados. En `editorial.style` van intensidad y separación entre acentos, en `editorial.profile` los ajustes de la persona y en `editorial.cues` las indicaciones por palabra de esta versión. Por ejemplo, `{"word_index": 4, "intent": "action", "reason": "Mostrar el paso siguiente"}` dirige la quinta palabra. Marcá `rest` para conservar una pausa sin nuevos acentos. Seguí `~/ekia/tools/editorial/plan.md`.
 - Conservá `<video>.editorial.json` y `<video>.words.json`. Revisá los acentos propuestos, los avisos y el resultado en pantalla. El control de entrega vuelve a evaluar las capas, los tiempos, el dibujo, la mezcla y la exportación. En horizontal usá la revisión del propio render y del hook de subida. El comando `verification/verify_reel.py` exige el formato vertical de reel.
 - El crudo se corta antes con `cutting/cut.py` (ver «Cortar el crudo» en el AGENTS.md): en el config de `reel.py`, `input` es `<crudo>_cut.mp4` y `words` es `<crudo>_cut.words.json`, así `reel.py` no vuelve a transcribir.
