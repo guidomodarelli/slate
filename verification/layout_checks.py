@@ -32,8 +32,8 @@ Qué se controla (un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS):
     cuadro (aunque dure uno solo), en los cuadros que la tienen.
   · Legible (aviso): un texto detrás de la persona que no se lee nunca (regla de Guido, 26/11/2026): ninguna racha de
     MIN_READABLE_SECONDS con al menos READABLE_VISIBLE_FRACTION de su tinta a la vista.
-  · Escenas y huecos (aviso, reglas del estilo kinético): una escena gráfica que se ve menos de un segundo o que se
-    repite, y palabras de una misma línea separadas por huecos grandes.
+  · Escenas y huecos (aviso, reglas del estilo kinético): una escena gráfica corta o repetida, un ícono flotante
+    que cruza más de medio cuadro de ancho en un solo paso, o palabras separadas por huecos grandes.
 """
 import json
 import math
@@ -47,10 +47,10 @@ from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KE
                             LAYOUT_SCHEMA, LAYOUT_SCHEMAS, LAYOUT_SUFFIX, LAYOUT_WEIGHTS, LEGACY_LAYOUT_SCHEMAS,
                             companion_path, text_block_of)
 from results import ERROR, INFO, OK, WARNING, CheckResult
-from thresholds import (FACE_COVER_RATIO, FACE_OVAL_ROWS, GRAPHIC_FACE_COVER_RATIO, MAX_WORD_GAP_HEIGHTS,
-                      MIN_GRAPHIC_SECONDS, MIN_LAYOUT_ISSUE_SECONDS, MIN_READABLE_SECONDS, OUT_OF_FRAME_TOLERANCE_PX,
-                      READABLE_VISIBLE_FRACTION, REPEATED_SCENE_GAP_SECONDS, SAME_LINE_OVERLAP_RATIO,
-                      TEXT_OVERLAP_RATIO, ZONE_TOLERANCE_PX)
+from thresholds import (FACE_COVER_RATIO, FACE_OVAL_ROWS, FAST_MOTION_PX_PER_FRAME, GRAPHIC_FACE_COVER_RATIO,
+                        MAX_WORD_GAP_HEIGHTS, MIN_GRAPHIC_SECONDS, MIN_LAYOUT_ISSUE_SECONDS, MIN_READABLE_SECONDS,
+                        OUT_OF_FRAME_TOLERANCE_PX, READABLE_VISIBLE_FRACTION, REPEATED_SCENE_GAP_SECONDS,
+                        SAME_LINE_OVERLAP_RATIO, TEXT_OVERLAP_RATIO, ZONE_TOLERANCE_PX)
 
 BOX_FIELDS = 5
 EYE_FIELDS = 3
@@ -418,15 +418,33 @@ def check_legibility(layout):
     return _result("Legible", WARNING, problems, "los textos de detrás de la persona se llegan a leer")
 
 
+def graphic_steps(boxes, first, last):
+    """Yield the destination frame, horizontal distance and total distance within one visibility run."""
+    for frame in range(first + 1, last + 1):
+        before, after = boxes[frame - 1], boxes[frame]
+        horizontal = abs(after[0] + after[2] - before[0] - before[2]) / 2
+        vertical = (after[1] + after[3] - before[1] - before[3]) / 2
+        yield frame, horizontal, math.hypot(horizontal, vertical)
+
+
 def check_graphic_scenes(layout):
-    """Reglas del estilo kinético (aviso): una escena gráfica dura al menos MIN_GRAPHIC_SECONDS y no se repite."""
+    """Check scene duration, repetition and abrupt side changes of the kinetic engine's floating icons."""
     frames_by_scene = defaultdict(set)
+    problems = []
     for element in layout.elements:
-        if element.kind == KIND_GRAPHIC and element.scene:
-            frames_by_scene[element.scene] |= set(element.boxes)
+        if element.kind != KIND_GRAPHIC or not element.scene:
+            continue
+        frames_by_scene[element.scene] |= set(element.boxes)
+        if not element.id.startswith("floating-icon-"):
+            continue
+        for first, last in visibility_runs(element.boxes):
+            for frame, horizontal, speed in graphic_steps(element.boxes, first, last):
+                if speed >= FAST_MOTION_PX_PER_FRAME and horizontal > layout.size[0] / 2:
+                    problems.append(f"el ícono «{element.scene}» salta {horizontal:.0f} px de lado entre "
+                                    f"{(frame - 1) / layout.fps:.2f} y {frame / layout.fps:.2f} s. "
+                                    "Buscá una posición que quede libre durante toda la aparición.")
     if not frames_by_scene:
         return CheckResult("Escenas", INFO, "el layout no nombra escenas gráficas: no se controló si se repiten o duran poco")
-    problems = []
     gap_frames = REPEATED_SCENE_GAP_SECONDS * layout.fps
     for scene, frames in sorted(frames_by_scene.items()):
         appearances = []   # (primer cuadro, último cuadro, cuadros en que se ve de verdad)

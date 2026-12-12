@@ -1173,6 +1173,39 @@ def test_layout_warns_about_repeated_or_too_short_graphic_scenes():
     assert "level up" not in result.detail and unnamed.status == INFO, (result.detail, unnamed)
 
 
+def test_scene_check_and_motion_strip_locate_the_same_side_jump_of_a_floating_icon():
+    from review_sheets import layout_moments
+
+    icon = _element("floating-icon-0007", "graphic", "ícono «mapa»",
+                    [(range(15), (744, 695, 942, 868)), (range(15, 50), (130, 695, 328, 868))], scene="mapa")
+    with tempfile.TemporaryDirectory() as folder:
+        result = _layout_results(folder, [icon])["Escenas"]
+        moments = layout_moments(load_layout(os.path.join(folder, "reel.layout.json")))
+    assert result.status == WARNING and all(part in result.detail for part in ("mapa", "614 px", "0.56", "0.60")), (
+        f"ERROR: el salto de costado no se localizó en Escenas ({result}). POR QUÉ: el ícono desaparece de la mirada. "
+        "CÓMO: revisá check_graphic_scenes en verification/layout_checks.py.")
+    assert any(moment.frame == 15 and "614 px/cuadro" in moment.reason for moment in moments), (
+        "ERROR: la tira perdió el salto. POR QUÉ: se necesita verlo junto al aviso. "
+        "CÓMO: revisá layout_moments en verification/review_sheets.py.")
+
+
+def test_scene_check_respects_separate_icons_appearances_and_intentional_motion():
+    left, right = (130, 695, 328, 868), (744, 695, 942, 868)
+    smooth = {frame: (130 + 25 * frame, 695, 328 + 25 * frame, 868) for frame in range(25)}
+    graphics = [
+        _element("floating-icon-0001", "graphic", "a", [(range(25), right)], scene="primero"),
+        _element("floating-icon-0002", "graphic", "b", [(range(25, 50), left)], scene="segundo"),
+        _element("floating-icon-0003", "graphic", "c", [(range(20), left), (range(21, 45), right)], scene="dos entradas"),
+        _element("floating-icon-0004", "graphic", "d", smooth, scene="viaje"),
+        _element("actor-0005", "graphic", "e", [(range(20), left), (range(20, 45), right)], scene="otra animación"),
+    ]
+    with tempfile.TemporaryDirectory() as folder:
+        result = _layout_results(folder, graphics)["Escenas"]
+    assert result.status == OK, (
+        f"ERROR: se marcó un salto que no corresponde ({result}). POR QUÉ: solo importa una aparición continua del ícono. "
+        "CÓMO: revisá check_graphic_scenes en verification/layout_checks.py.")
+
+
 def test_a_scene_that_flashes_twice_close_together_counts_only_the_frames_it_is_seen():
     # Cuadros 0–4 y 40–44 a 25 fps: se juntan en una aparición, pero se ve 0,40 s, no los 1,8 s de punta a punta.
     flashes = [_element("clock", "graphic", "cronómetro", [(range(0, 5), (700, 400, 900, 600)),

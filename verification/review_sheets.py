@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from layout_checks import visibility_runs
+from layout_checks import graphic_steps, visibility_runs
 from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY,
                             MANIFEST_SEGMENTS_KEY, MANIFEST_UNVERIFIABLE_KEY, cut_times_in_video,
                             is_multi_source_manifest, text_block_of)
@@ -162,10 +162,6 @@ def make_phone_sheet(reel_path, frames, fps, folder=None):
 
 
 # ---------------------------------------------------------------- momentos de movimiento
-def _center(box):
-    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-
-
 def layout_moments(layout):
     """Los momentos de movimiento rápido que dice el layout: cuando entra cada bloque de texto y cada gráfico, cuando
     un gráfico se mueve más de FAST_MOTION_PX_PER_FRAME por cuadro (el cuadro más rápido de cada tramo) y cuando
@@ -185,9 +181,7 @@ def layout_moments(layout):
         for first, last in runs:
             moments.append(Moment(first, f"entra {_short(element.label)}", WEIGHT_GRAPHIC_ENTRANCE, (element,)))
             fastest, speed = None, 0.0
-            for frame in range(first + 1, last + 1):
-                before, after = _center(element.boxes[frame - 1]), _center(element.boxes[frame])
-                step = float(np.hypot(after[0] - before[0], after[1] - before[1]))
+            for frame, _, step in graphic_steps(element.boxes, first, last):
                 if step >= FAST_MOTION_PX_PER_FRAME and step > speed:
                     fastest, speed = frame, step
                 elif step < FAST_MOTION_PX_PER_FRAME and fastest is not None:
