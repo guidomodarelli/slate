@@ -43,7 +43,7 @@ from dataclasses import dataclass
 
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
                              FRAME_SIZE, cautions, intrusions, stands_out)
-from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_LETTERS_KEY,
+from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_LETTERS_KEY,
                             LAYOUT_SCHEMA, LAYOUT_SCHEMAS, LAYOUT_SUFFIX, LAYOUT_WEIGHTS, LEGACY_LAYOUT_SCHEMAS,
                             companion_path, text_block_of)
 from results import ERROR, INFO, OK, WARNING, CheckResult
@@ -85,6 +85,7 @@ class Layout:
     frame_count: int
     elements: tuple
     schema: str = LAYOUT_SCHEMA   # el de un layout leído; uno de LEGACY_LAYOUT_SCHEMAS no trae las escenas
+    camera_motion: bool = None
 
 
 def layout_path_for(reel_path):
@@ -162,7 +163,10 @@ def load_layout(path):
     if not isinstance(data.get("elements"), list):
         raise ValueError(f"en «{name}», «elements» tiene que ser una lista")
     elements = tuple(_parse_element(index, item, name) for index, item in enumerate(data["elements"]))
-    return Layout(tuple(size), float(fps), frame_count, elements, data["schema"])
+    camera_motion = data.get(LAYOUT_CAMERA_KEY)
+    if LAYOUT_CAMERA_KEY in data and not isinstance(camera_motion, bool):
+        raise ValueError(f"En «{name}», {LAYOUT_CAMERA_KEY} debe ser true o false.")
+    return Layout(tuple(size), float(fps), frame_count, elements, camera_motion=camera_motion, schema=data["schema"])
 
 
 def visibility_runs(frames):

@@ -222,7 +222,11 @@ def pause_id(raw_name, before_index, before_text, after_text):
     return "p" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:PAUSE_ID_HASH_CHARACTERS]
 
 # ── Layout del reel (<reel>.layout.json) ──
+EDITORIAL_SUFFIX = ".editorial.json"
+JOINED_PIECES_KEY = "piezas_unidas"
+JOINED_EDITORIAL_KEY = "editorial"
 LAYOUT_SUFFIX = ".layout.json"
+LAYOUT_CAMERA_KEY = "camera_motion"
 LAYOUT_SCHEMA = "slate.reel_layout/2"
 # Layouts del motor anterior al 27/11/2026: misma forma, pero sin los gráficos de las escenas (se siguen leyendo)
 LEGACY_LAYOUT_SCHEMAS = ("slate.reel_layout/1",)

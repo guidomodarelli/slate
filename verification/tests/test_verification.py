@@ -750,6 +750,69 @@ def test_the_motion_strips_also_stop_at_every_join_between_pieces():
         assert cut_moments(cuts, 25) == [], "una lista rota no tiene tiras de cortes (el chequeo «Cortes» lo dice)"
 
 
+
+def test_a_legacy_reel_needs_an_explicit_manual_layer_review():
+    with tempfile.TemporaryDirectory() as folder:
+        video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(video, video, GOOD_REEL_WORDS, [[0.0, 2.0]])
+        results, _ = verify_reel(video, director_sheets=False)
+        assert any(result.name == "Capas" and result.status == WARNING for result in results), (
+            "ERROR: sin informes no se solicita revisar las capas. POR QUÉ: se puede entregar una versión incompleta. "
+            "CÓMO: avisá en verification/checks.py cuando no haya informes del video ni de las piezas.")
+
+
+def test_kinetic_layers_are_checked_on_the_finished_reel():
+    with tempfile.TemporaryDirectory() as folder:
+        video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        layout_path = os.path.join(folder, "reel.layout.json")
+        text = _element("text-0001", "text", "Hola", {0: (340, 400, 540, 490), 1: (342, 400, 542, 490)})
+        graphic = _element("prop-0002", "graphic", "Icono", {4: (210, 700, 300, 810), 5: (210, 710, 300, 820)})
+        layout = {"schema": LAYOUT_SCHEMA, "size": [1080, 1920], "fps": 25, "frame_count": 50,
+                  "elements": [text, graphic], "camera_motion": True}
+        for missing in ("cámara", "texto", "gráfico", "sonido", None):
+            current = json.loads(json.dumps(layout))
+            current["camera_motion"] = missing != "cámara"
+            if missing in ("texto", "gráfico"):
+                boxes = current["elements"][int(missing == "gráfico")]["boxes"]
+                boxes[1][1:] = boxes[0][1:]
+            _write_json(layout_path, current)
+            _sound_record(folder, [] if missing == "sonido" else [(0.2, "pop", "interface", "subtle", -18)])
+            results, _ = verify_reel(video, director_sheets=False)
+            expected = ERROR if missing else OK
+            assert any(result.name == "Capas" and result.status == expected and (missing or "") in result.detail
+                       for result in results), (
+                f"ERROR: falta el control de capas para el caso {missing}. POR QUÉ: puede pasar una versión incompleta. "
+                "CÓMO: revisá la evidencia en verification/checks.py.")
+
+
+def test_horizontal_hook_rechecks_the_public_render_and_keeps_issues():
+    with tempfile.TemporaryDirectory() as folder:
+        source = _synthetic_video(folder, "source.mp4", GOOD_REEL_SPANS, size=(640, 360))
+        output = os.path.join(folder, "edited.mp4")
+        words = os.path.join(folder, "source.words.json")
+        _write_json(words, [dict(word=word, start=start, end=end) for word, start, end in GOOD_REEL_WORDS])
+        config = os.path.join(folder, "config.json")
+        _write_json(config, dict(input=source, output=output, format="horizontal", words=words))
+        subprocess.run([sys.executable, os.path.expanduser("~/ekia/tools/reel.py"), config], check=True)
+        path = os.path.join(folder, "edited.editorial.json")
+        with open(path, encoding="utf-8") as report_file:
+            report = json.load(report_file)
+        command = f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{output}" --title horizontal'
+        for severity, expected in (("error", EXIT_BLOCK), ("warning", EXIT_ALLOW)):
+            issue = dict(code="sync", severity=severity, message="Desfase en la primera palabra")
+            _write_json(path, dict(report, issues=[issue]))
+            status, message = _hook(command, folder)
+            assert status == expected and (status == EXIT_ALLOW or issue["message"] in message), (
+                f"ERROR: {severity} sin atender ({message}). POR QUÉ: el horizontal también se revisa. "
+                "CÓMO: conectá el informe al hook en verification/pre_upload_hook.py.")
+        report["events"] = [event for event in report["events"] if event["layer"] != "camera"]
+        _write_json(path, report)
+        status, message = _hook(command, folder)
+        assert status == EXIT_BLOCK and "cámara" in message, (
+            f"ERROR: no se detectó la capa ausente ({message}). POR QUÉ: el informe pudo quedar viejo. "
+            "CÓMO: ejecutá el control editorial del kit antes de entregar.")
+
+
 def test_hook_process_blocks_with_exit_code_2_and_explains_on_stderr():
     with _home_temporary_folder() as folder:
         cut = _synthetic_video(folder, "cortado.mp4", CUT_REEL_SPANS)

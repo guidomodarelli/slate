@@ -94,6 +94,75 @@ def test_renumber_id_keeps_text_blocks_apart():
     assert renumber_id("weird", 2) == "p2-weird"
 
 
+def test_public_piece_findings_block_join_and_delivery():
+    from checks import verify_reel
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder, with_layout=False)
+        output = os.path.join(folder, "joined.mp4")
+        config = os.path.join(folder, "config.json")
+        videos = []
+        for name in ("hook", "body"):
+            path = os.path.join(folder, name + ".mp4")
+            videos.append(path)
+            _write(config, dict(input=paths[name], output=path, words=os.path.join(folder, name + "_cut.words.json")))
+            subprocess.run([sys.executable, os.path.expanduser("~/ekia/tools/reel.py"), config], check=True)
+            _write(os.path.splitext(path)[0] + ".cuts.json", {MANIFEST_UNVERIFIABLE_KEY: "Prueba de unión"})
+        report_path = os.path.join(folder, "body.editorial.json")
+        with open(report_path, encoding="utf-8") as report_file:
+            report = json.load(report_file)
+        broken = dict(report, events=[event for event in report["events"] if event["layer"] != "graphic"])
+        _write(report_path, broken)
+        try:
+            join_pieces(videos, output)
+        except JoinError as error:
+            assert "gráfico" in str(error) and not os.path.exists(output), str(error)
+        else:
+            raise AssertionError("ERROR: pasó un cuerpo sin gráfico. POR QUÉ: sus errores se pierden al unir. "
+                                 "CÓMO: verificá la pieza antes de escribir el video en cutting/piece_join.py.")
+        _write(report_path, report)
+        join_pieces(videos, output)
+        for current, expected in ((report, "ok"), (broken, "error")):
+            _write(report_path, current)
+            results, _ = verify_reel(output, director_sheets=False)
+            assert any(result.name == "Capas" and result.status == expected and "body.mp4" in result.detail
+                       for result in results), (
+                "ERROR: faltó el resultado de la pieza. POR QUÉ: deben verificarse los tiempos locales. "
+                "CÓMO: leé los informes desde la lista de cortes en verification/checks.py.")
+
+
+
+def test_non_reel_hook_blocks_a_missing_piece_report():
+    with tempfile.TemporaryDirectory() as folder:
+        from pre_upload_hook import EXIT_BLOCK, run
+        paths = _make_project(folder, with_layout=False)
+        output = os.path.join(folder, "joined.mp4")
+        join_pieces(list(paths.values()), output)
+        cuts_path = os.path.join(folder, "joined.cuts.json")
+        with open(cuts_path, encoding="utf-8") as cuts_file:
+            cuts = json.load(cuts_file)
+        cuts["piezas_unidas"][0]["editorial"] = True
+        _write(cuts_path, cuts)
+        status, message = run({"tool_name": "Bash", "cwd": folder,
+                               "tool_input": {"command": f'python ~/ekia/tools/reloop.py upload "{output}"'}})
+        assert status == EXIT_BLOCK and "hook_v1" in message, (
+            "ERROR: la subida omitió la pieza sin informe. POR QUÉ: también se unen videos de otros formatos. "
+            "CÓMO: revisá la lista de piezas en verification/pre_upload_hook.py.")
+
+
+def test_camera_in_one_piece_counts_for_the_final_cut():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        for name, frames in (("hook", HOOK_FRAMES), ("body", BODY_FRAMES)):
+            layout = dict(_layout(frames, 1), camera_motion=name == "body")
+            _write(os.path.splitext(paths[name])[0] + ".layout.json", layout)
+        output = os.path.join(folder, "final.mp4")
+        result = join_pieces([paths["hook"], paths["body"]], output)
+        with open(result.layout, encoding="utf-8") as layout_file:
+            assert json.load(layout_file).get("camera_motion") is True, (
+                "ERROR: la unión perdió la cámara del cuerpo. POR QUÉ: el gancho puede ir quieto. "
+                "CÓMO: conservá el movimiento al unir layouts en cutting/piece_join.py.")
+
+
 def test_joins_video_cuts_layout_and_words():
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder)
@@ -259,6 +328,18 @@ def test_does_not_overwrite_a_version_without_force():
             assert "--force" in str(error)
         assert os.path.getmtime(reel) == before
         join_pieces([paths["hook"], paths["body"]], reel, force=True)
+
+
+def test_force_does_not_keep_an_editorial_report_from_a_previous_version():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        output = os.path.join(folder, "joined.mp4")
+        report_path = os.path.join(folder, "joined.editorial.json")
+        _write(report_path, {"issues": []})
+        join_pieces(list(paths.values()), output, force=True)
+        assert not os.path.exists(report_path), (
+            "ERROR: quedó el informe de otra versión. POR QUÉ: se verificaría el video contra el plan anterior. "
+            "CÓMO: incluí el informe en la publicación atómica de cutting/piece_join.py.")
 
 
 def _bundle(reel):

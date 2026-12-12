@@ -463,7 +463,7 @@ def _draw_in_worker(frame_index, display, analysis, eye_center):
     with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
         recorder.begin_frame(frame_index)
         frame = _compose(_worker_plan, context, recorder)
-        return frame, recorder.as_dict(frame_index + 1)["elements"]
+        return frame, recorder.as_dict(frame_index + 1)["elements"], recorder.first_camera
 
 
 @contextmanager
@@ -539,7 +539,8 @@ def _draw_in_parallel(plan_bytes, workers, plan, frame_count, eye_track, writer,
 
 def _write_next(pending, writer, recorder, frame_count, started):
     frame_index, result = pending.popleft()
-    frame, elements = result.get()
+    frame, elements, camera = result.get()
+    recorder.record_camera(camera)
     writer.write(frame)
     recorder.merge(elements)
     _progress(frame_index, frame_count, started)

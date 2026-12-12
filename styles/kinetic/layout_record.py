@@ -38,7 +38,7 @@ import numpy as np
 
 import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato del layout)
 # Los tipos de elemento se re-exportan: render.py, scenes.py y overlays.py los toman de acá (KIND_FACE no se usa acá)
-from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_EYES_KEY, LAYOUT_LETTERS_KEY,  # noqa: F401
+from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_LETTERS_KEY,  # noqa: F401
                             LAYOUT_SCHEMA, LAYOUT_SUFFIX, companion_path)
 
 INK_ALPHA_THRESHOLD = 128
@@ -155,6 +155,17 @@ class LayoutRecorder:
         self._pending_eyes = {}
         self._occluder = None
         self._collectors = []
+        self.first_camera = None
+        self.camera_motion = False
+
+    def record_camera(self, coefficients):
+        """Compare actual display transforms. A fixed crop or the mask alone cannot establish movement."""
+        if coefficients is None or self.camera_motion:
+            return
+        if self.first_camera is None:
+            self.first_camera = coefficients
+        else:
+            self.camera_motion = coefficients != self.first_camera
 
     def __enter__(self):
         global _active
@@ -340,7 +351,7 @@ class LayoutRecorder:
             element.get("visible", []).sort()
             element.get(LAYOUT_EYES_KEY, []).sort()
         return {"schema": LAYOUT_SCHEMA, "size": list(self.size), "fps": self.fps, "frame_count": frame_count,
-                "elements": elements}
+                LAYOUT_CAMERA_KEY: self.camera_motion, "elements": elements}
 
     def write(self, reel_path, frame_count):
         """Escribe <reel>.layout.json al lado del reel (a un temporal y después lo renombra)."""

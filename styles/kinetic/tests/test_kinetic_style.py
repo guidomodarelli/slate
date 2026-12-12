@@ -1477,6 +1477,9 @@ def test_the_render_writes_where_each_text_graphic_and_the_face_went():
         render.render(plan)
         with open(os.path.join(folder, "reel.layout.json"), encoding="utf-8") as layout_file:
             layout = json.load(layout_file)
+        assert layout.get("camera_motion") is True, (
+            "ERROR: no quedó registrado el acercamiento. POR QUÉ: la entrega no puede comprobar la cámara. "
+            "CÓMO: registrá el encuadre aplicado en styles/kinetic/framing.py.")
         frame_count, eye_track = render._prepare(plan)
         frame = int(0.5 * FRAMES_PER_SECOND)
         context = next(context for index, context in render._frames(plan, frame + 1, eye_track) if index == frame)
