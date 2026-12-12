@@ -155,17 +155,14 @@ class LayoutRecorder:
         self._pending_eyes = {}
         self._occluder = None
         self._collectors = []
-        self.first_camera = None
+        self.first_transforms = {}
         self.camera_motion = False
 
-    def record_camera(self, coefficients):
-        """Compare actual display transforms. A fixed crop or the mask alone cannot establish movement."""
-        if coefficients is None or self.camera_motion:
-            return
-        if self.first_camera is None:
-            self.first_camera = coefficients
-        else:
-            self.camera_motion = coefficients != self.first_camera
+    def record_camera(self, transform, track="footage"):
+        """Compare transforms in the same coordinate system. A cut to a static map is not a pan."""
+        first = self.first_transforms.setdefault(track, transform)
+        if transform != first:
+            self.camera_motion = True
 
     def __enter__(self):
         global _active

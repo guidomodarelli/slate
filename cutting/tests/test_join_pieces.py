@@ -107,28 +107,58 @@ def test_public_piece_findings_block_join_and_delivery():
             _write(config, dict(input=paths[name], output=path, words=os.path.join(folder, name + "_cut.words.json")))
             subprocess.run([sys.executable, os.path.expanduser("~/ekia/tools/reel.py"), config], check=True)
             _write(os.path.splitext(path)[0] + ".cuts.json", {MANIFEST_UNVERIFIABLE_KEY: "Prueba de unión"})
-        report_path = os.path.join(folder, "body.editorial.json")
-        with open(report_path, encoding="utf-8") as report_file:
-            report = json.load(report_file)
-        broken = dict(report, events=[event for event in report["events"] if event["layer"] != "graphic"])
-        _write(report_path, broken)
-        try:
-            join_pieces(videos, output)
-        except JoinError as error:
-            assert "gráfico" in str(error) and not os.path.exists(output), str(error)
-        else:
-            raise AssertionError("ERROR: pasó un cuerpo sin gráfico. POR QUÉ: sus errores se pierden al unir. "
-                                 "CÓMO: verificá la pieza antes de escribir el video en cutting/piece_join.py.")
-        _write(report_path, report)
-        join_pieces(videos, output)
-        for current, expected in ((report, "ok"), (broken, "error")):
-            _write(report_path, current)
-            results, _ = verify_reel(output, director_sheets=False)
-            assert any(result.name == "Capas" and result.status == expected and "body.mp4" in result.detail
-                       for result in results), (
-                "ERROR: faltó el resultado de la pieza. POR QUÉ: deben verificarse los tiempos locales. "
-                "CÓMO: leé los informes desde la lista de cortes en verification/checks.py.")
+        def read_report(name):
+            with open(os.path.join(folder, name + ".editorial.json"), encoding="utf-8") as report_file:
+                return json.load(report_file)
 
+        def without_layer(report, layer):
+            reduced = dict(report, events=[event for event in report["events"] if event["layer"] != layer],
+                           boxes=[box for box in report["boxes"] if box["layer"] != layer])
+            if layer == "camera":
+                reduced.pop("camera_motion")
+            reduced["issues"] = [{"code": "missing_layer", "severity": "error", "message": f"Falta {layer}"}]
+            return reduced
+
+        hook_path = os.path.join(folder, "hook.editorial.json")
+        body_path = os.path.join(folder, "body.editorial.json")
+        hook = without_layer(read_report("hook"), "camera")
+        body = without_layer(read_report("body"), "graphic")
+        _write(hook_path, hook)
+        _write(body_path, body)
+        join_pieces(videos, output)
+        results, _ = verify_reel(output, director_sheets=False)
+        checks = [result for result in results if result.name == "Capas"]
+        assert checks and all(result.status == "ok" for result in checks), (
+            f"ERROR: se rechazaron capas repartidas ({checks}). POR QUÉ: el gancho tiene el gráfico y el cuerpo "
+            "la cámara. CÓMO: revisá la unión en verification/editorial_checks.py.")
+
+        def assert_blocked(name, message):
+            rejected = os.path.join(folder, "rejected.mp4")
+            try:
+                join_pieces(videos, rejected)
+            except JoinError as error:
+                assert message in str(error) and not os.path.exists(rejected), str(error)
+            else:
+                raise AssertionError(f"ERROR: se aceptó {name}. POR QUÉ: falta evidencia de la entrega. "
+                                     "CÓMO: revisá las capas y los errores locales en verification/editorial_checks.py.")
+            results, _ = verify_reel(output, director_sheets=False)
+            assert any(result.name == "Capas" and result.status == "error" and message in result.detail
+                       for result in results), (
+                f"ERROR: pasó la entrega con {name}. POR QUÉ: el informe puede cambiar después de unir. "
+                "CÓMO: verificá las piezas al entregar en verification/checks.py.")
+
+        _write(hook_path, without_layer(hook, "graphic"))
+        assert_blocked("gráfico ausente de la unión", "gráfico")
+        _write(hook_path, hook)
+        _write(body_path, dict(body, camera_motion=False))
+        assert_blocked("cámara anunciada sin movimiento", "cámara")
+        _write(body_path, dict(body, audio=dict(body["audio"], sfx_over_voice_db=1)))
+        assert_blocked("mezcla por encima de la voz", "voz")
+        _write(body_path, without_layer(body, "text"))
+        assert_blocked("diálogo sin subtítulos", "palabras")
+        _write(body_path, body)
+        _write(hook_path, dict(hook, boxes=[box for box in hook["boxes"] if box["layer"] != "graphic"]))
+        assert_blocked("gráfico previsto sin dibujo", "dibujo")
 
 
 def test_non_reel_hook_blocks_a_missing_piece_report():

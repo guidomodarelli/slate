@@ -1959,7 +1959,7 @@
       "source": "Pedido del 12/12/2026 para todo EKIA",
       "date": "2026-12-12",
       "commit": null,
-      "evidence": "El motor kinético registra los cambios de cámara y el verificador cruza movimiento de textos y gráficos con los efectos de sonido. Las piezas se controlan al unirlas. Para el motor del kit se vuelven a revisar el informe y el MP4, también al subir en horizontal.",
+      "evidence": "El motor kinético registra la cámara, incluido el paneo del mapa. Al unir piezas se comprueban las cuatro capas en conjunto y cada informe local contra su MP4. Al copiar la lista de cortes se conservan las referencias originales. Los informes de EKIA se verifican también al subir en horizontal.",
       "verified_by": "Pruebas de render, unión de piezas, verificación y bloqueo de subida. Validación con un reel kinético completo y un video real editado con el motor de EKIA."
     },
     {

@@ -18,36 +18,55 @@ def has_editorial_report(video_path):
     return os.path.isfile(companion_path(video_path, EDITORIAL_SUFFIX))
 
 
-def check_editorial_report(video_path, transcription_path=None):
+def _review_report(video_path, transcription_path=None, *, partial=False):
     """Reuse the kit checks against the current MP4 and preserve any findings from the render."""
     tools = os.path.join(KIT_FOLDER, "tools")
     if tools not in sys.path:
         sys.path.append(tools)
     path = companion_path(video_path, EDITORIAL_SUFFIX)
     try:
-        from editorial.quality import review
+        from editorial.quality import REQUIRED, review
         with open(path, encoding="utf-8") as report_file:
             report = json.load(report_file)
         with open(transcription_path or companion_path(video_path, WORDS_SUFFIX), encoding="utf-8") as words_file:
             words = json.load(words_file)
         issues = report["issues"] + review(video_path, report, words)
-        findings = dict.fromkeys((SEVERITIES[issue["severity"]], issue["message"]) for issue in issues)
+        # A planned layer without actual ink, movement or sound still fails locally.
+        layers = {event["layer"] for event in report["events"]}
+        missing = {label for layer, label in REQUIRED.items() if layer not in layers}
+        findings = dict.fromkeys((SEVERITIES[issue["severity"]], issue["message"]) for issue in issues
+                                 if not (partial and issue["code"] == "missing_layer"))
         results = [CheckResult(CHECK_NAME, status, message) for status, message in findings]
     except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError, ZeroDivisionError) as error:
         return [CheckResult(CHECK_NAME, ERROR, f"ERROR: no pude verificar «{path}» ({error}). POR QUÉ: falta "
                             "confirmar las capas del video. CÓMO: revisá la instalación de EKIA y conservá los "
-                            "archivos .words.json y .editorial.json que genera tools/reel.py junto a la versión.")]
+                            "archivos .words.json y .editorial.json que genera tools/reel.py junto a la versión.")], set()
+    return results, missing
+
+
+def check_editorial_report(video_path, transcription_path=None):
+    results, _ = _review_report(video_path, transcription_path)
     return results or [CheckResult(CHECK_NAME, OK, LAYER_SUMMARY)]
 
 
 def check_joined_editorial(manifest, cuts_path):
     """Check each public render on its own timeline. Its first camera cue starts at the piece boundary."""
     findings = []
+    missing_in_all = None
     for piece in manifest.get(JOINED_PIECES_KEY, []):
-        if isinstance(piece, dict) and piece.get(JOINED_EDITORIAL_KEY):
-            video = os.path.join(os.path.dirname(cuts_path), piece["video"])
-            for result in check_editorial_report(video):
-                findings.append(CheckResult(result.name, result.status, f"{os.path.basename(video)} · {result.detail}"))
+        if not isinstance(piece, dict) or not piece.get(JOINED_EDITORIAL_KEY):
+            continue
+        video = os.path.join(os.path.dirname(cuts_path), piece["video"])
+        results, missing = _review_report(video, partial=True)
+        missing_in_all = missing if missing_in_all is None else missing_in_all & missing
+        for result in results:
+            findings.append(CheckResult(result.name, result.status, f"{os.path.basename(video)} · {result.detail}"))
+    if missing_in_all:
+        findings.append(CheckResult(CHECK_NAME, ERROR, f"ERROR: falta {', '.join(sorted(missing_in_all))} en la unión. "
+                                    "POR QUÉ: la entrega completa necesita las cuatro capas. CÓMO: incorporá lo que "
+                                    "falta en el plan de una pieza, renderizala de nuevo y volvé a unir."))
+    if missing_in_all is not None and not findings:
+        findings.append(CheckResult(CHECK_NAME, OK, LAYER_SUMMARY))
     return findings
 
 

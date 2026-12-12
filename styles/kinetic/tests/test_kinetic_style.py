@@ -3789,6 +3789,56 @@ def test_the_system_scene_keeps_its_background():
     assert tuple(background[step // 2 + 6, step // 2]) != GRID_DOT
 
 
+def test_copying_a_joined_manifest_preserves_the_original_piece_locations():
+    import render
+    with tempfile.TemporaryDirectory() as folder:
+        versions = os.path.join(folder, "versions")
+        os.mkdir(versions)
+        joined = os.path.join(folder, "joined.mp4")
+        target = os.path.join(versions, "edited.mp4")
+        piece = {"video": "pieces/hook.mp4", "lista": "pieces/hook.cuts.json", "editorial": True}
+        with open(os.path.join(folder, "joined.cuts.json"), "w", encoding="utf-8") as cuts_file:
+            json.dump({"sin_cortes_verificables": "Prueba de unión", "piezas_unidas": [piece]}, cuts_file)
+        render._copy_cuts_manifest(joined, target)
+        with open(os.path.join(versions, "edited.cuts.json"), encoding="utf-8") as cuts_file:
+            moved = json.load(cuts_file)["piezas_unidas"][0]
+        assert moved == dict(piece, video="../pieces/hook.mp4", lista="../pieces/hook.cuts.json"), (
+            "ERROR: al copiar la lista se perdieron las rutas de las piezas. POR QUÉ: no se encuentran los informes. "
+            "CÓMO: reescribí video y lista en verification/reel_contracts.py.")
+
+
+def test_map_pan_is_camera_motion_in_serial_and_parallel_renders():
+    import render
+    from scenes import MapScene, TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
+        source = os.path.join(folder, "raw.mp4")
+        _synthetic_raw_video(source, SHORT_VIDEO_SECONDS)
+        fixed = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT, push_per_second=0))])
+        recorded = {}
+        previous = os.environ.get(render.RENDER_WORKERS_VARIABLE)
+        try:
+            for workers, distance in ((1, 150), (2, 150), (1, 0)):
+                os.environ[render.RENDER_WORKERS_VARIABLE] = str(workers)
+                scene = MapScene(0.4, SHORT_VIDEO_SECONDS, (1300, 1920), 4, [], [(0.4, 0, 0), (0.9, distance, 0)],
+                                 [(100, 100)], [])
+                name = os.path.join(folder, f"map-{workers}-{distance}")
+                plan = render.ReelPlan(video_path=source, output_path=name + ".mp4",
+                                       scenes=[TalkingScene(0.0, 0.4, fixed), scene], text_blocks=[],
+                                       framing_timeline=fixed, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                                       defocus_intro=False)
+                render.render(plan)
+                with open(name + ".layout.json", encoding="utf-8") as layout_file:
+                    recorded[workers, distance] = json.load(layout_file)["camera_motion"]
+        finally:
+            if previous is None:
+                os.environ.pop(render.RENDER_WORKERS_VARIABLE, None)
+            else:
+                os.environ[render.RENDER_WORKERS_VARIABLE] = previous
+        assert recorded == {(1, 150): True, (2, 150): True, (1, 0): False}, (
+            f"ERROR: paneo registrado como {recorded}. POR QUÉ: la cámara puede moverse solo sobre el mapa. "
+            "CÓMO: registrá el recorte de MapScene en styles/kinetic/scenes.py.")
+
+
 def run_all():
     tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
     failures = 0

@@ -570,6 +570,9 @@ class MapScene(Scene):
         height, width = self.parchment.shape[:2]
         left = int(np.clip(camera_x, 0, width - CANVAS_WIDTH))
         top = int(np.clip(camera_y, 0, height - CANVAS_HEIGHT))
+        recorder = active_recorder()
+        if recorder is not None:
+            recorder.record_camera((left, top), self._part_id("camera"))
         crop = Image.fromarray(self.parchment[top:top + CANVAS_HEIGHT, left:left + CANVAS_WIDTH])
         return ImageChops.multiply(crop, vignette_image()).convert("RGBA")
 
