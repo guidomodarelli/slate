@@ -177,6 +177,48 @@ def test_native_typography_marks_the_opening_and_the_spoken_accent(tmp_path):
     )
 
 
+@pytest.mark.parametrize(
+    "lead,focus",
+    [
+        ("No sos", "desorganizado."),
+        ("Ideas", "para crecer"),
+        ("Hoy", "no funciona"),
+        ("Esto es", "un problema"),
+    ],
+)
+def test_small_opening_gives_a_full_line_to_the_meaningful_phrase(lead, focus):
+    from auto_plan import _title
+    from constants import WHITE, YELLOW
+    from safe_layout import block_box, intrusions
+
+    quote = f"{lead} {focus}"
+    title = _title([quote], 5)
+    lead_words = title.words[: len(lead.split())]
+    focus_words = title.words[len(lead_words) :]
+    assert " ".join(word.text for word in title.words) == quote, diagnosis(
+        f"cambió la cita «{quote}»", "se debe conservar cada palabra", "auto_plan.py"
+    )
+    assert all(word.color == WHITE and word.weight == "regular" for word in lead_words) and all(
+        word.color == YELLOW and word.weight == "heavy" for word in focus_words
+    ), diagnosis(f"«{quote}» perdió la jerarquía del título", "el remate necesita peso propio", "auto_plan.py")
+    assert lead_words[-1].center_y < focus_words[0].center_y and not intrusions(block_box(title)), diagnosis(
+        "el título salió de la zona segura o quedó en un renglón", "se achica en el teléfono", "auto_plan.py"
+    )
+    assert sum(word.width for word in focus_words) >= 0.85 * (block_box(title)[2] - block_box(title)[0]), diagnosis(
+        "el remate no aprovecha el ancho del título", "la palabra principal se pierde", "auto_plan.py"
+    )
+
+
+@pytest.mark.parametrize("quote", ["Desorganización", "¿No funciona?", "Nunca abandones", "La organización", "No sos vos"])
+def test_opening_keeps_short_text_and_inseparable_phrases_on_one_line(quote):
+    from auto_plan import _title
+
+    words = _title([quote], 5).words
+    assert [word.text for word in words] == quote.split() and len({word.center_y for word in words}) == 1, diagnosis(
+        f"«{quote}» se partió o repitió", "un renglón no debe dejar suelta una negación o un artículo", "auto_plan.py"
+    )
+
+
 def test_motion_and_music_preferences_remain_independent(tmp_path):
     full = native_plan(tmp_path)
     softer = native_plan(tmp_path, zoom=0.3, music_level=-31)
