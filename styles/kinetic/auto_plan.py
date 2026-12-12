@@ -16,13 +16,14 @@ from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENT
 from sound import MUSIC_DEFAULT_LEVEL_DB, peak_sound
 from text_layers import TitleLine, WordBlock, WordSpec, build_stack, build_title
 from thresholds import KIT_FOLDER
-from transcript import DISPLAY_TRIMMED_PUNCTUATION, Transcript
-from typography import GROTESK, SERIF, fit_size
+from transcript import COMPARISON_PUNCTUATION, DISPLAY_TRIMMED_PUNCTUATION, Transcript
+from typography import GROTESK, HEAVY, SERIF, fit_size
 
 sys.path.append(str(Path(KIT_FOLDER) / "tools"))
+from director.beats import CONNECTORS
 from director.direction import CLOSING_REQUESTS
 from director.profile_data import validate_preferences
-from editorial.anchors import phrases
+from editorial.anchors import NEGATIONS, phrases
 from editorial.plan import DEFAULT_STRENGTH
 from auto_inserts import build_scenes
 
@@ -33,6 +34,8 @@ HEAVY_MAX = 132
 SERIF_MAX = 80
 KEYWORD_SCALE = 1.22
 TITLE_WIDTH = UPPER_RIGHT - SAFE_LEFT - 50
+TITLE_LINKING_VERBS = frozenset("es son ser sea esté está estoy sos era soy is".split())
+KEEP_WITH_NEXT = (CONNECTORS - TITLE_LINKING_VERBS) | NEGATIONS | {"not", "never"}
 MAX_STACK_WIDTH = SAFE_RIGHT - SAFE_LEFT - 70
 CAPTION_BASE = SAFE_BOTTOM - 70
 MARK_HEIGHT = 11
@@ -64,8 +67,33 @@ class Accent(Overlay):
             paste_rgba(canvas, mark, self.center - width / 2, self.baseline + MARK_HEIGHT)
 
 
-def _title(lines, duration):
+def _title_lines(lines):
+    """Keep directed breaks. Reflow a cramped single quote only at a meaningful boundary."""
     lines = [line.replace("*", "").strip() for line in lines]
+    if len(lines) != 1:
+        return lines
+    words = lines[0].split()
+    size = fit_size(lines, HEAVY, TITLE_WIDTH, HEAVY_MAX)
+    if len(words) < 2 or size >= MAX_STACK_SIZE:
+        return lines
+    tokens = [word.strip(COMPARISON_PUNCTUATION).casefold() for word in words]
+    if tokens[-1] in KEEP_WITH_NEXT or tokens[-1] in TITLE_LINKING_VERBS:
+        return lines
+    best = (0, size)
+    for split in range(1, len(words)):
+        if not tokens[split - 1] or tokens[split - 1] in KEEP_WITH_NEXT or not tokens[split]:
+            continue
+        lead, focus = " ".join(words[:split]), " ".join(words[split:])
+        lead_size = fit_size([lead], SERIF, TITLE_WIDTH, SERIF_MAX)
+        focus_size = fit_size([focus], HEAVY, TITLE_WIDTH, HEAVY_MAX)
+        score = (min(lead_size, focus_size), focus_size)
+        if focus_size > size and score > best:
+            lines, best = [lead, focus], score
+    return lines
+
+
+def _title(lines, duration):
+    lines = _title_lines(lines)
     specs = []
     for index, line in enumerate(lines):
         heavy = index == len(lines) - 1
