@@ -3,16 +3,22 @@
 Correr con el Python del kit:  python assets/tests/test_export_assets.py
 """
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import traceback
+from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
 ASSETS_FOLDER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ASSETS_FOLDER)
 
-from export_assets import EXPORT_GROUPS, PIXEL_ROBOT_POSES, export_all  # noqa: E402
+from export_assets import EXPORT_GROUPS, PIXEL_ROBOT_POSES, export_all, export_objects, png_content  # noqa: E402
+from thresholds import KIT_FOLDER  # noqa: E402
+from typography import load_font  # noqa: E402
+from ui_elements import make_follow_button  # noqa: E402
 import pixel_robot  # noqa: E402  (export_assets ya dejó importable styles/kinetic)
 
 # Lo que no sale del exportador: los datos reales de Instagram de Guido
@@ -56,6 +62,99 @@ def test_export_writes_every_group_as_transparent_pngs():
                 assert min(alpha.getpixel((0, 0)), alpha.getpixel((image.width - 1, 0))) < 255, f"{path} sin fondo transparente"
 
 
+def test_document_and_button_labels_are_identical_across_personal_font_choices():
+    # Each interpreter has a separate font cache. Only change the configured system font.
+    with tempfile.TemporaryDirectory() as folder:
+        workspace = Path(folder)
+        default = workspace / "default"
+        custom = workspace / "custom"
+        fonts = workspace / "fonts"
+        fonts.mkdir()
+        for name in ("segoeuib.ttf", "seguisb.ttf"):
+            shutil.copyfile(Path(KIT_FOLDER) / "fonts" / "Poppins-Thin.ttf", fonts / name)
+        paths = export_objects(default)
+        subprocess.run([sys.executable, "-c", "import sys; from export_assets import export_objects; "
+                        "export_objects(sys.argv[1])", str(custom)], cwd=ASSETS_FOLDER,
+                       env={**os.environ, "KINETIC_FONTS_DIR": str(fonts)}, check=True)
+        different = [Path(path).name for path in paths
+                     if Path(path).read_bytes() != (custom / Path(path).relative_to(default)).read_bytes()]
+        assert not different, (f"ERROR: cambiaron los rótulos de {different}. POR QUÉ: la biblioteca debe coincidir "
+                               "con el video en todas las computadoras. CÓMO: usá la fuente del kit para los objetos "
+                               "en styles/kinetic/ui_elements.py.")
+
+
+def test_follow_label_matches_the_same_glyphs_without_optional_layout_libraries():
+    filename = str(Path(KIT_FOLDER) / "fonts" / "Poppins-SemiBold.ttf")
+    font = ImageFont.FreeTypeFont(filename, 58, layout_engine=ImageFont.Layout.BASIC)
+    expected = Image.new("L", (560, 140))
+    ImageDraw.Draw(expected).text((0, 0), "Seguir", font=font, fill=255)
+    # The blue background and shadow contain no red. Red measures the white label's coverage.
+    actual = make_follow_button(560, 140).getchannel("R")
+    assert actual.crop(actual.getbbox()) == expected.crop(expected.getbbox()), (
+        "ERROR: cambió el espaciado de Seguir. POR QUÉ: el compositor opcional de cada sistema cambia los píxeles. "
+        "CÓMO: usá el trazado básico en styles/kinetic/ui_elements.py.")
+
+
+def test_catalog_font_selection_does_not_change_the_layout_of_other_text():
+    filename = str(Path(KIT_FOLDER) / "fonts" / "Poppins-SemiBold.ttf")
+    default = ImageFont.FreeTypeFont(filename, 58)
+    previous = load_font(filename, 58)
+    fixed = load_font(filename, 58, layout_engine=ImageFont.Layout.BASIC)
+    following = load_font(filename, 58)
+    assert (fixed.layout_engine == ImageFont.Layout.BASIC and
+            previous.layout_engine == following.layout_engine == default.layout_engine), (
+        "ERROR: el trazado de una fuente cambió al cargar un rótulo. POR QUÉ: otros textos deben conservar su estilo. "
+        "CÓMO: separá la caché por motor de trazado en styles/kinetic/typography.py.")
+
+
+def test_regeneration_preserves_an_intact_file_at_another_compression_level():
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(export_objects(folder)[0])
+        with Image.open(path) as png:
+            image = png.copy()
+        image.save(path, compress_level=0)
+        existing = path.read_bytes()
+        export_objects(folder)
+        assert path.read_bytes() == existing, (
+            "ERROR: se reescribió un PNG sin cambios en sus píxeles ni sus metadatos. "
+            "POR QUÉ: cada sistema comprime distinto y ensucia el catálogo. "
+            "CÓMO: compará el contenido antes de escribir en assets/export_assets.py.")
+
+
+def test_regeneration_repairs_a_changed_channel_or_metadata_and_replaces_damaged_files():
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(export_objects(folder)[0])
+        original = path.read_bytes()
+        with Image.open(path) as png:
+            image = png.copy()
+        for channel in range(4):
+            modified = image.copy()
+            pixel = list(image.getpixel((0, 0)))
+            pixel[channel] ^= 1
+            modified.putpixel((0, 0), tuple(pixel))
+            modified.save(path)
+            _check_regeneration(folder, path, original, f"canal {channel}")
+        metadata = PngImagePlugin.PngInfo()
+        metadata.add_text("Description", "Datos ajenos al dibujo")
+        image.save(path, pnginfo=metadata)
+        _check_regeneration(folder, path, original, "metadatos")
+        image.convert("RGB").save(path)
+        _check_regeneration(folder, path, original, "formato de píxel")
+        # Flip a bit in the final IDAT checksum and then in the IEND checksum.
+        for position in (-13, -1):
+            damaged = bytearray(original)
+            damaged[position] ^= 1
+            path.write_bytes(damaged)
+            _check_regeneration(folder, path, original, "PNG dañado")
+
+
+def _check_regeneration(folder, path, original, detail):
+    export_objects(folder)
+    assert path.read_bytes() == original, (
+        f"ERROR: quedó un recurso incorrecto en {path.name} ({detail}). POR QUÉ: el dibujo dejaría de coincidir "
+        "con el motor. CÓMO: verificá la comparación de PNG en assets/export_assets.py.")
+
+
 def _versioned_pngs():
     """Los PNG que están en assets/ (sin los datos de Instagram), como rutas relativas."""
     found = set()
@@ -68,7 +167,7 @@ def _versioned_pngs():
 
 
 def test_the_exporter_writes_exactly_the_versioned_pngs_byte_by_byte():
-    # Si un dibujo cambia sin regenerar, o queda un PNG que ya no sale del motor (un asset viejo), falla.
+    # Require exact metadata and all RGBA bytes, including RGB values beneath fully transparent pixels.
     with tempfile.TemporaryDirectory() as folder:
         written = {os.path.relpath(path, folder): path for paths in export_all(folder).values() for path in paths}
         versioned = _versioned_pngs()
@@ -77,9 +176,10 @@ def test_the_exporter_writes_exactly_the_versioned_pngs_byte_by_byte():
         different = []
         for relative, path in written.items():
             with open(path, "rb") as exported, open(os.path.join(ASSETS_FOLDER, relative), "rb") as kept:
-                if exported.read() != kept.read():
+                if png_content(exported.read()) != png_content(kept.read()):
                     different.append(relative)
-    assert not different, f"distintos de lo que exporta el motor (corré python assets/export_assets.py): {different}"
+    assert not different, (f"ERROR: no coinciden los PNG {different}. POR QUÉ: la biblioteca debe reproducir "
+                           "la imagen del motor. CÓMO: ejecutá python assets/export_assets.py con el Python del kit.")
 
 
 def _colors_in(grid, box=None):

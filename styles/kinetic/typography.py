@@ -45,12 +45,12 @@ class TextSprite:
 
 
 @lru_cache(maxsize=None)
-def load_font(font, size):
-    """La fuente de un papel (FONT_GROTESK…, que fonts.py busca en el sistema) o de un archivo, a ese tamaño."""
+def load_font(font, size, *, layout_engine=None):
+    """Cache by role or path, size and optional layout. Other text keeps Pillow's default shaping."""
     # ImageFont.truetype tries other system files with the same basename on any failure, even an invalid size.
     path = resolve_font(font)
     try:
-        return ImageFont.FreeTypeFont(path, size)
+        return ImageFont.FreeTypeFont(path, size, layout_engine=layout_engine)
     except OSError as error:
         raise RuntimeError(f"typography.load_font: no se pudo abrir la fuente «{path}» ({size}px)") from error
 
