@@ -363,7 +363,7 @@ def pause_options(options, paths):
     return PauseOptions(bool(getattr(options, "keep_pauses", False)), keep_pairs, emphasis, resolve_marks(marks)), marks
 
 
-def measure_pauses(plan, paths, options, analysis, samples, masks, placed, probe):
+def measure_pauses(plan, paths, options, analysis, samples, masks, placed, probe, review_pauses=None):
     """Classifies the pauses between words of the segments and splits the segments where they must be shortened.
     Motion is measured on the voice's raw file (paths.raw), never on an edited video (it may have text or another
     image on top)."""
@@ -377,6 +377,8 @@ def measure_pauses(plan, paths, options, analysis, samples, masks, placed, probe
             plan.pause_warnings.append(f"no pude medir el movimiento del crudo ({error}): las pausas se clasifican sin "
                                        "esa señal")
     plan.pauses = find_pauses(plan.words, placed, masks, os.path.basename(paths.raw), analysis, samples, motion, settings)
+    if review_pauses is not None:
+        review_pauses(plan, analysis)
     for mark in orphan_marks(marks, plan.pauses):
         plan.pause_warnings.append(f"la marca de la pausa {mark['id']} ({mark.get('author')}) no encuentra su pausa en "
                                    "este corte (cambió el corte o la transcripción): la ignoro")
@@ -389,7 +391,7 @@ def measure_pauses(plan, paths, options, analysis, samples, masks, placed, probe
                           plan.pauses, probe)
 
 
-def build_plan(paths, options, reporter):
+def build_plan(paths, options, reporter, *, review_pauses=None):
     reporter.step("Leyendo el crudo y su transcripción")
     plan = Plan()
     plan.media = probe(paths.raw)
@@ -403,7 +405,8 @@ def build_plan(paths, options, reporter):
     verifier_probe = VerifierProbe(analysis, plan.words)
     placed = place_segments(plan.words, resolved, masks, float(plan.media.frames_per_second), plan.media.duration,
                             plan.air, verifier_probe)
-    plan.placed = measure_pauses(plan, paths, options, analysis, samples, masks, join_adjacent(placed), verifier_probe)
+    plan.placed = measure_pauses(plan, paths, options, analysis, samples, masks, join_adjacent(placed), verifier_probe,
+                                 review_pauses)
     check_with_verifier(analysis, plan.words, plan.placed)
     segments = [[segment.start, segment.end] for segment in plan.placed]
     plan.cut_words = remap_words(plan.words, segments)

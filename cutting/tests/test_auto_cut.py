@@ -1,4 +1,5 @@
 """Exercise the autonomous take selection and the real cut, with no external models in CI."""
+import io
 import json
 import os
 import subprocess
@@ -16,7 +17,13 @@ sys.path.insert(0, str(CUTTING_FOLDER))
 from cut_words import Word, plain_text
 from media_probe import stream_durations
 from take_selection import choose_takes
-from cutting.auto_cut import NoSpeechError, prepare_cut
+from cutting import cut
+from cutting.auto_cut import NoSpeechError, _requests, prepare_cut
+from cutting.action_review import review_action_pauses
+from inner_pauses import write_mark
+from reel_contracts import pause_id
+from segment_requests import resolve_all
+from terminal_report import Reporter
 from checks import OK, check_cuts, check_ending, probe_video
 from thresholds import ANALYSIS_SAMPLE_RATE, FFMPEG
 from voice_analysis import load_mono
@@ -164,6 +171,144 @@ class TestTakeSelection(unittest.TestCase):
         self.assertEqual(selected, 'Hoy fui a la tienda para encontrar mi cuaderno de notas.',
                          'ERROR: se eligió un fragmento intermedio. POR QUÉ: falta el comienzo de la historia. '
                          'CÓMO: ofrecé solo los intentos completos en cutting/take_selection.py.')
+
+
+class TestActionBetweenTakes(unittest.TestCase):
+    def _cut_for_pause(self, root, moving, *, short_voice=False, keep=False):
+        """Build a take with a real three-second break between voiced words."""
+        source = root / "demo.mp4"
+        output = root / "cut"
+        output.mkdir()
+        audio_path = root / "words.raw"
+        samples = np.arange(6 * ANALYSIS_SAMPLE_RATE) / ANALYSIS_SAMPLE_RATE
+        audio = np.random.default_rng(1).normal(0, 0.0002, len(samples))
+        # Leave the word tails aligned with the measured 10 ms voice mask after AAC.
+        speech = ((samples > 0.5) & (samples < 1.16)) | ((samples > 4.24) & (samples < 4.66))
+        if short_voice:
+            # A single brief syllable missed by the recognizer should not become an edit point.
+            speech |= (samples > 2.2) & (samples < 2.28)
+        audio[speech] += 0.1 * np.sin(2 * np.pi * 260 * samples[speech])
+        audio.astype("float32").tofile(audio_path)
+        motion = "x='20+60*(t-1.2)':y=42:enable='between(t,1.2,4.2)'" if moving else "x=20:y=42"
+        subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=gray:s=256x144:r=25:d=6",
+                        "-f", "lavfi", "-i", "color=white:s=52x52:r=25:d=6",
+                        "-f", "f32le", "-ar", str(ANALYSIS_SAMPLE_RATE), "-ac", "1", "-i", str(audio_path),
+                        "-filter_complex", f"[0:v][1:v]overlay={motion}[picture]",
+                        "-map", "[picture]", "-map", "2:a", "-c:v", "libx264", "-preset", "ultrafast",
+                        "-pix_fmt", "yuv420p", "-c:a", "aac", str(source)], check=True)
+        words = [Word("Ahora", 0.45, 0.9, 1.0), Word("sirvo.", 0.9, 1.2, 1.0), Word("Listo.", 4.15, 4.7, 1.0)]
+        (output / "demo.words.json").write_text(json.dumps(cut.to_json_items(words)), encoding="utf-8")
+        options = cut.build_parser().parse_args([str(source), "--salida", str(output)])
+        spans, _ = choose_takes(words, None)
+        options.requests = _requests(words, spans)
+        reporter = Reporter(io.StringIO(), force_plain=True)
+        paths = cut.resolve_paths(options)
+        if keep:
+            write_mark(str(output / "demo.pause_marks.json"), source.name,
+                       pause_id(source.name, 1, words[1].text, words[2].text), "keep", "persona",
+                       "2026-12-10T13:15:00Z")
+
+        def review(plan, analysis):
+            if keep or short_voice:
+                review_action_pauses(self, plan, analysis, None, [])
+
+        plan = cut.build_plan(paths, options, reporter, review_pauses=review)
+        cut.render_plan(plan, paths, options, reporter, plain_progress=False)
+        return plan
+
+    def ask(self, *args, **kwargs):
+        self.fail("ERROR: se pidió recortar voz o una pausa marcada. POR QUÉ: la revisión visual no debe borrar "
+                  "ninguna de las dos. CÓMO: revisá los candidatos en cutting/action_review.py.")
+
+    def test_a_real_syllable_or_manual_mark_preserves_the_whole_pause(self):
+        for marked in (True, False):
+            with self.subTest(marked=marked), tempfile.TemporaryDirectory() as temporary:
+                plan = self._cut_for_pause(Path(temporary), moving=True, short_voice=not marked, keep=marked)
+                self.assertGreater(plan.cut_words[-1].start - plan.cut_words[-2].end, 2.8,
+                                   "ERROR: se acortó un intervalo protegido. POR QUÉ: se pierde voz o una decisión. "
+                                   "CÓMO: revisá la prioridad en cutting/action_review.py.")
+
+    def test_only_confirmed_preparation_shortens_an_ambiguous_visual_pause(self):
+        speech = Path(ff.MODEL_DIR) / "test_wavs"
+        if not all((speech / name).is_file() for name in ("es.wav", "en.wav")):
+            self.skipTest("La distribución de Parakeet no incluye las muestras de audio.")
+
+        class Review:
+            def __init__(self, answer):
+                self.answer = answer
+                self.requests = []
+
+            def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+                self.requests.append((prompt, images))
+                if images:
+                    return {key: {"subject": "person", "change": "offscreen"}
+                            for key in schema["properties"]}
+                return {"demonstration": self.answer}
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "movement.mp4"
+            subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=s=256x144:c=gray:r=25:d=18",
+                            "-f", "lavfi", "-i", "color=s=52x52:c=white:r=25:d=18", "-i", str(speech / "es.wav"),
+                            "-i", str(speech / "en.wav"), "-filter_complex",
+                            "[0:v][1:v]overlay=x='20+60*(t-6)':y=42:enable='between(t,6,9)'[image];"
+                            "[2:a]adelay=600:all=1[before];[3:a]adelay=9100:all=1,apad=pad_dur=1[after];"
+                            "[before][after]amix=inputs=2:duration=longest:normalize=0[sound]",
+                            "-map", "[image]", "-map", "[sound]", "-shortest", "-c:v", "libx264", "-preset",
+                            "ultrafast", "-c:a", "aac", str(source)], check=True)
+            for answer in ("no", "yes", "unsure"):
+                with self.subTest(answer=answer):
+                    reviewer = Review(answer)
+                    result = prepare_cut(reviewer, source, root / answer)
+                    trimmed = json.loads(Path(result["words"]).read_text(encoding="utf-8"))
+                    gaps = [after["start"] - before["end"] for before, after in zip(trimmed, trimmed[1:])]
+                    self.assertEqual(max(gaps) > 2, answer != "no",
+                                     "ERROR: se confundió preparación con acción. POR QUÉ: queda tiempo muerto o "
+                                     "falta la demostración. CÓMO: revisá el análisis visual de cutting/auto_cut.py.")
+                    self.assertTrue(len(reviewer.requests) == 2 and reviewer.requests[0][1][0] and
+                                    not reviewer.requests[1][1] and result["decisions"],
+                                    "ERROR: faltan fotogramas, contexto o motivo de la decisión. POR QUÉ: el movimiento "
+                                    "solo no distingue una espera. CÓMO: revisá el análisis en cutting/auto_cut.py.")
+                    raw = json.loads((root / answer / "movement.words.json").read_text(encoding="utf-8"))
+                    phrase = raw[len(raw) // 2 - 1]["word"]
+                    self.assertTrue(phrase not in reviewer.requests[0][0] and phrase in reviewer.requests[1][0],
+                                    "ERROR: se indujo el resultado de la observación con texto. POR QUÉ: el modelo "
+                                    "puede imaginar lo narrado. CÓMO: separá las consultas en cutting/action_review.py.")
+                    self.assertEqual(check_cuts(result["cuts"]).status, OK,
+                                     "ERROR: la decisión afectó la voz. POR QUÉ: se perdió una palabra. "
+                                     "CÓMO: controlá los bordes en cutting/cut.py.")
+
+
+    def test_movement_between_consecutive_utterances_survives_the_cut(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            plan = self._cut_for_pause(Path(temporary), moving=True)
+            self.assertTrue(any(pause.kind == "action" and not pause.shortened for pause in plan.pauses),
+                            "ERROR: falta clasificar la acción entre frases conservadas. POR QUÉ: se pierde la "
+                            "demostración. CÓMO: agrupá índices contiguos en cutting/auto_cut.py.")
+            self.assertGreater(plan.cut_words[-1].start - plan.cut_words[-2].end, 2.8,
+                               "ERROR: se recortó la acción. POR QUÉ: no se ve el paso. "
+                               "CÓMO: aplicá el clasificador de cutting/inner_pauses.py antes de cortar.")
+            frame = subprocess.check_output([FFMPEG, "-v", "error", "-ss", "2", "-i", plan.written["video"],
+                                             "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"])
+            self.assertGreater(np.frombuffer(frame, np.uint8).max(), 200,
+                               "ERROR: falta la figura en movimiento. POR QUÉ: el corte pierde la demostración. "
+                               "CÓMO: verificá cutting/auto_cut.py con el video de salida.")
+
+    def test_stationary_pause_between_consecutive_utterances_can_be_shortened(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            plan = self._cut_for_pause(Path(temporary), moving=False)
+            self.assertTrue(any(pause.kind == "sentence" and pause.shortened for pause in plan.pauses),
+                            "ERROR: se omitió medir una pausa sin acción. POR QUÉ: se pierde su duración natural. "
+                            "CÓMO: dejá que cutting/inner_pauses.py clasifique los tramos conservados.")
+
+    def test_a_discarded_take_breaks_the_request_between_adjacent_ranges(self):
+        words = takes("Abrimos.", "Primera frase útil.", "Tengo una idea genial.",
+                      "Tengo una idea nueva.", "Cerramos.")
+        spans, _ = choose_takes(words, RecordingModel("2"))
+        resolved = resolve_all(words, _requests(words, spans))
+        self.assertEqual([(part.first_index, part.last_index) for part in resolved], [(0, 3), (8, 12)],
+                         "ERROR: se fragmentó el diálogo o se reinsertó un descarte. POR QUÉ: cada bloque continuo "
+                         "necesita su propio control de pausas. CÓMO: revisá los pedidos de cutting/auto_cut.py.")
 
 
 class TestAutomaticCut(unittest.TestCase):

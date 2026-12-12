@@ -10,6 +10,7 @@ _caller_paths = sys.path.copy()
 try:
     from . import cutting_paths  # noqa: F401 - the engine's shared voice, verification and kit modules.
     from . import cut
+    from .action_review import review_action_pauses
     from .take_selection import choose_takes
     from checks import ERROR, check_ending, probe_video
     from cli_common import UsageError
@@ -49,8 +50,19 @@ def _transcribe(source, folder, profile, reporter):
     return transcript, run.glossary_problems
 
 
+def _continuous_ranges(spans):
+    """Only a discarded word separates requests. A pause alone still needs the motion and voice checks."""
+    ranges = []
+    for first, last in spans:
+        if ranges and ranges[-1][1] + 1 == first:
+            ranges[-1] = ranges[-1][0], last
+        else:
+            ranges.append((first, last))
+    return ranges
+
+
 def _requests(words, spans):
-    """Address each take by the occurrence of its first and last token, including glossary merges."""
+    """Address each kept range by the occurrence of its first and last token, including glossary merges."""
     tokens, owners = tokenize(words)
     starts = {}
     for position, owner in enumerate(owners):
@@ -58,7 +70,7 @@ def _requests(words, spans):
     occurrences = Counter()
     requests = []
     offset = 0
-    for first, last in spans:
+    for first, last in _continuous_ranges(spans):
         if first not in starts or last not in starts:
             raise ValueError(f"El tramo de la palabra {first} a {last} empieza o termina sin texto legible.")
         start, end = starts[first], starts[last]
@@ -105,7 +117,10 @@ def prepare_cut(model, source, folder, *, profile=None, progress=None, continues
         paths = cut.resolve_paths(options)
         if progress:
             progress(reason if keep_mix else "Ajustando cortes en silencio y respetando pausas de acción")
-        plan = cut.build_plan(paths, options, reporter)
+        def review_pauses(plan, analysis):
+            review_action_pauses(model, plan, analysis, progress, decisions)
+
+        plan = cut.build_plan(paths, options, reporter, review_pauses=review_pauses)
         if progress:
             progress("Preparando la toma con su mezcla original" if keep_mix else
                      "Preparando una sola toma" if len(plan.placed) == 1 else
