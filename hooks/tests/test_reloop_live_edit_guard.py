@@ -114,6 +114,28 @@ class ShellCommandsTest(GuardTestCase):
             with self.subTest(command=command):
                 self.assert_blocked("PowerShell", {"command": command}, cwd=self.reloop)
 
+    def test_powershell_resolves_mixed_separators_after_variables_and_directory_changes(self):
+        for command in (r"$target = 'web\..\dist/app.js'; Set-Content -Path $target hola",
+                        r"Set-Location '.\dist'; Set-Content app.js hola",
+                        r"Copy-Item x.js -Destination '.\dist\app.js'",
+                        r"copy x.js 'dist\app.js'",
+                        r"move x.js 'dist\app.js'",
+                        r"erase 'dist\app.js'",
+                        r"echo hola > 'dist\app.js'"):
+            with self.subTest(command=command):
+                message = self.assert_blocked("PowerShell", {"command": command}, cwd=self.reloop)
+                source = os.path.join(self.web, "public", "app.js")
+                self.assertIn(guard.TARGET_LINE.format(path=source), message.splitlines(),
+                              "ERROR: el aviso no identifica el archivo de origen tras resolver la ruta. "
+                              + EXPLANATION)
+        self.assert_allowed("PowerShell", {"command": r"Set-Content 'dist/..\web\app.js' hola"}, cwd=self.reloop)
+
+    def test_quoted_backslash_remains_literal_for_posix_commands(self):
+        if os.name == "posix":
+            self.assert_allowed("Bash", {"command": r"echo hola > 'dist\app.js'"}, cwd=self.reloop)
+            self.assert_allowed("PowerShell", {"command": r"touch 'dist\app.js'"}, cwd=self.reloop)
+            self.assert_allowed("Write", {"file_path": r"dist\app.js"}, cwd=self.reloop)
+
     def test_commands_that_only_read_or_write_the_sources_are_allowed(self):
         web = self.web.replace("\\", "/")
         dist = self.dist.replace("\\", "/")
