@@ -23,16 +23,23 @@ Las skills están escritas para Mac. **En Windows,** el Python del kit es `~/eki
 
 ## Cómo encarar un pedido de edición
 
-Elegí el recorrido según el pedido. Todos los videos anteriores de esta carpeta también se editaron con IA. Al comparar versiones, distinguí qué decisiones tomó EKIA a partir del crudo y cuáles recibió en el pedido.
+Leé el mensaje completo y aplicá estos pasos en orden antes de elegir el recorrido.
 
-- **Autónomo.** Ante «editá este crudo en automático», «sin preguntarme», «decidí vos» o una delegación equivalente, resolvé la edición completa, incluso para alguien nuevo. Pasá directo a «Edición autónoma». La entrevista inicial, las preguntas sobre perfil, estilo, ganchos o pausas y la aprobación del borrador pertenecen al recorrido participativo.
-- **Participativo.** Si quiere intervenir o no delegó las decisiones, seguí «Antes de editar un video». Para un reel, proponé tres textos de gancho con la palabra resaltada y esperá su elección. Mostrá en el borrador la transcripción, los cortes y los textos propuestos. Renderizá el final tras la aprobación. Si ya eligió algo o solo quiere decidir un punto concreto, respetá lo que indicó y resolvé el resto.
-- Si un saludo viene con un pedido de edición, empezá por ese pedido. Las reglas del recorrido elegido prevalecen sobre las instrucciones de una skill o ficha que pidan elecciones intermedias. Conservá la estética elegida y todos los controles de entrega.
+1. **Intención.** Si consulta cómo pedir una edición o plantea una hipótesis, como «¿Qué pasa si te digo “editar este video”?», respondé sin editar y terminá ahí, aunque haya un archivo disponible. «¿Me editás este video?» es un encargo para actuar ahora.
+2. **Alcance.** Si solo pide transcribir, cortar o corregir una versión, hacé únicamente esa tarea.
+3. **Material.** Usá directamente las grabaciones identificadas por el adjunto o el chat. Si el pedido deja abierto qué video usar y solo uno corresponde en `2 Crudos/`, usalo. Si falta el archivo o hay varios proyectos posibles sin una selección clara, preguntá solo qué material usar y esperá la respuesta.
+
+**«Editá este video» alcanza para una edición completa en automático.** También vale «editar este video» o cualquier pedido equivalente, incluso con un saludo. La persona puede omitir «en automático» y «con mi perfil».
+
+- **Autónomo por defecto.** Pasá directo a [Edición autónoma](#edición-autónoma), incluso en el primer video. Respetá las indicaciones de formato, estilo, música o gancho y resolvé el resto sin entrevista, preguntas editoriales ni aprobación intermedia.
+- **Participativo a pedido.** Si quiere decidir solo un punto, consultale únicamente eso y resolvé el resto. Si pide revisar o aprobar antes de exportar, [mostrale el borrador](#si-quiere-participar-antes-de-exportar) con la transcripción, los cortes y los textos propuestos. Esperá su aprobación para renderizar el final. Si quiere participar en todo el proceso, seguí [Antes de editar un video](#antes-de-editar-un-video). Ofrecé tres textos de gancho con la palabra resaltada solo cuando le toque elegir el gancho de un reel. Respetá lo que ya eligió.
+
+Las reglas del recorrido elegido prevalecen sobre las instrucciones de una skill o ficha que pidan elecciones intermedias. Conservá la estética elegida y todos los controles de entrega. Todos los videos anteriores de esta carpeta también se editaron con IA. Al comparar versiones, distinguí qué decisiones tomó EKIA a partir del crudo y cuáles recibió en el pedido.
 
 ## Edición autónoma
 
-1. Identificá las grabaciones del pedido en `2 Crudos/` o en las rutas que te pasaron. Para varios clips usá el orden indicado, el del guion o la secuencia de grabación si es inequívoca. Si falta la grabación o no se puede saber cuál de varios proyectos hay que procesar, pedí solo ese dato.
-2. Tomá la persona y el estilo del pedido o del `project.txt` del proyecto de destino. Leé las fichas y el estudio correspondientes si existen. Mantené cada proyecto separado, incluso si dos personas grabaron archivos con el mismo nombre. Ante una colisión usá `--output` con una ruta libre en una carpeta nueva. Sin identidad conocida usá la base de EKIA, sin recursos personales. Nunca deduzcas la identidad por el rostro o por quién instaló el kit.
+1. Para varios clips usá el orden indicado, el del guion o la secuencia de grabación si es inequívoca.
+2. Tomá la persona y el estilo del pedido, de lo que se haya indicado en el chat para esta pieza o del `project.txt` del proyecto de destino, en ese orden. Leé las fichas y el estudio correspondientes si existen. Mantené cada proyecto separado, incluso si dos personas grabaron archivos con el mismo nombre. Ante una colisión usá `--output` con una ruta libre en una carpeta nueva. Sin identidad conocida, omití los recursos personales y usá el estilo indicado o, si falta, la base de EKIA. Nunca deduzcas la identidad por el rostro o por quién instaló el kit.
 3. Desde esta carpeta, usá el Python del kit. Para una grabación alcanza con la primera orden. La segunda muestra cómo orientar un trabajo con varias tomas y apoyos propios.
 
    ```bash
@@ -97,7 +104,7 @@ Si el kit está instalado y la persona saluda sin hacer un pedido o no sabe qué
 5. **Cerrá con una línea:** «Cuando tengas una duda, escribime ayuda.»
 
 ## La primera vez que editamos juntos
-En el recorrido participativo, si «Mi estilo» está vacío, conocé a la persona antes del primer video con tres preguntas, una por vez y con botones.
+Si la persona quiere participar en todo el proceso y «Mi estilo» está vacío, conocela antes del primer video con tres preguntas, una por vez y con botones.
 - qué contenido hace y para qué redes;
 - a quién le habla;
 - qué le gusta y qué no de cómo se ve hoy.
@@ -111,7 +118,7 @@ Anotá las respuestas en «Mi estilo» y mirá lo que haya en `1 Referencias/`.
 
 El dueño de esta carpeta es Guido, pero los videos pueden ser para cualquier persona: él, su familia, amigos o clientes. Cada una tiene su ficha en `profiles/<nombre>.md` (la de Guido es `profiles/guido.md`), y lo de una persona vale solo para sus videos, nunca para los de otra.
 - **Su estudio, siempre:** si tiene `profiles/<nombre>.study.md` (el de Guido es `profiles/guido.study.md`: quién es, a quién le habla, qué ejemplos sirven y cuáles no, cómo habla), leelo entero junto con su ficha antes de escribir un guion, proponer una idea o editar un video suyo. Lo que la persona cuente de sí o de su público se suma ahí, con la fecha.
-- **Persona nueva.** En el recorrido participativo, si el video es para alguien sin ficha, antes de su primer video hacé «La primera vez que editamos juntos» sobre esa persona (las preguntas se las hacés a quien está en Claude, que puede ser ella o quien le edita) y creá su ficha con las mismas partes que `profiles/guido.md`: quién es, redes, contenido, a quién le habla, estilo de siempre, lo que le gusta y lo que no, su marca y reglas aprendidas. Su estilo de siempre es el que elija para ese primer video; si después elige otro varias veces seguidas, preguntá con un botón si lo cambiamos.
+- **Persona nueva.** Si quien hace el pedido quiere participar en todo el proceso y el video es para alguien sin ficha, antes de su primer video hacé «La primera vez que editamos juntos» sobre esa persona (las preguntas se las hacés a quien está en Claude, que puede ser ella o quien le edita) y creá su ficha con las mismas partes que `profiles/guido.md`: quién es, redes, contenido, a quién le habla, estilo de siempre, lo que le gusta y lo que no, su marca y reglas aprendidas. Su estilo de siempre es el que elija para ese primer video; si después elige otro varias veces seguidas, preguntá con un botón si lo cambiamos.
 - **En la ficha va solo lo que sirve para editar:** nada de teléfonos, mails, precios ni datos de contratos (el repo se sube a GitHub).
 - **En Reloop,** las versiones de cada persona que no sea Guido van en una carpeta con su nombre (por ejemplo «Juan · Reels»), así su feedback queda junto.
 
@@ -128,7 +135,7 @@ Cada estilo es una carpeta en `styles/` con su ficha `STYLE.md`: en una línea, 
 - Antes de entregar, revisá la versión completa sin sonido a tamaño de celular y con sonido a pantalla completa. Anotá problemas, segundos y correcciones. Si falta una capa, corregí la versión. Para una animación interna con caja fija, revisá que el movimiento se perciba y sumá un gesto con cambio de posición o tamaño que el verificador pueda medir.
 
 ## Antes de editar un video
-En una edición autónoma aplicá los pasos de [Edición autónoma](#edición-autónoma). Para preparar el proyecto en forma participativa usá las indicaciones que siguen.
+En una edición autónoma aplicá los pasos de [Edición autónoma](#edición-autónoma). Usá las preguntas que siguen cuando la persona quiera participar en todo el proceso. Si solo pidió revisar el borrador, preparalo con `--draft` y esperá su aprobación.
 
 - **Preguntá con botones** en una sola ventana lo que falte para editar.
   - «¿Para quién es este video?»: una opción por ficha de `profiles/` (si hay más de tres, las tres con las que trabajaste más hace poco; las demás se eligen escribiendo en «Otro») y «Alguien nuevo».
@@ -172,9 +179,9 @@ En automático, `cutting/auto_cut.py` llama al motor de corte. Si el diálogo es
 
 ## Videos con varios ganchos: un reel por gancho, el cuerpo una sola vez
 Pedido de Guido (27/11/2026, con #4): a veces graba varios ganchos seguidos al principio («las primeras tres frases son ganchos») y después el contenido, que es el mismo para todos. Se arma un reel por gancho, y el cuerpo se edita y se renderiza una sola vez.
-- **En el recorrido participativo**, preguntá si hay varios ganchos grabados en «Antes de editar un video» y confirmá en el borrador dónde empieza cada pieza. En una edición autónoma de una sola versión, el director elige entre las tomas alternativas. Si se encargaron expresamente varias versiones del mismo cuerpo, aplicá la separación y unión de piezas de esta sección y resolvé los ganchos delegados sin pedir elección.
+- **Si quiere participar en todo el proceso**, preguntá si hay varios ganchos grabados en «Antes de editar un video» y confirmá en el borrador dónde empieza cada pieza. En una edición autónoma de una sola versión, el director elige entre las tomas alternativas. Si se encargaron expresamente varias versiones del mismo cuerpo, aplicá la separación y unión de piezas de esta sección y resolvé los ganchos delegados sin pedir elección.
 - **Cortá cada pieza por separado** con `cutting/cut.py`: cada gancho con su `--nombre <crudo>_hook1_cut`, `<crudo>_hook2_cut`…, y el cuerpo con `--nombre <crudo>_body_cut` (con los tramos que hagan falta para sacar pausas). Cada pieza tiene su lista de cortes, su transcripción y, en el kinético, sus ojos.
-- **El borrador participativo** muestra cada gancho, el cuerpo (con sus cortes) y **3 textos de arriba para cada gancho**, en una sola ventana: una pregunta por gancho.
+- **El borrador** muestra cada gancho y el cuerpo con sus cortes. Si la persona va a elegir los textos de arriba, ofrecé tres opciones por gancho en una sola ventana. Si solo pidió revisar, mostrá el texto elegido por el director para cada gancho.
 - **Renderizá cada pieza una sola vez** en `3 Editados/<proyecto>/pieces/<pieza>_v<N>.mp4` (`hook1_v1.mp4`, `body_v1.mp4`). En el kinético, la unión va sin destello (siguen afuera desde el 30/11/2026), y el cuerpo arranca sin el desenfoque del arranque (`defocus_intro=False`); si querés marcarla, el pixelado se pide en el plan del cuerpo, en su segundo 0 (`pixelates=[Pixelate(0.0)]`; ver la regla del 03/12/2026 en `styles/kinetic/STYLE.md`). Los sonidos van como en cualquier reel kinético: un efecto en cada corte y en cada aparición, ninguno más fuerte que la voz; si el gancho cierra con un «boom», el cuerpo no arranca con otro en su primer medio segundo, porque se pisan y el verificador revisa las dos piezas juntas (`join_pieces.py` une sus `<pieza>.sound.json`). La música de fondo, si va, la trae cada pieza en su plan (el mismo tema y el mismo `music_level_db`), así que vuelve a empezar en la unión con su fundido. El ejemplo de cómo se arman las piezas es `3 Editados/#4/` (`plan_common.py`, `plan_hooks.py`, `plan_body.py`), pero sus destellos son los de antes: no los copies.
 - **Uní cada gancho con el cuerpo** con `cutting/join_pieces.py`: `~/ekia/python/Scripts/python.exe cutting/join_pieces.py "<pieces/hook1_v1.mp4>" "<pieces/body_v1.mp4>" --salida "<proyecto>/reel_h1_v1.mp4" --transcripcion "<crudo>_hook1_cut.words.json" "<crudo>_body_cut.words.json"`. Une video y sonido (cada pieza con su sonido justo al largo de su video, y el reel entero a -14 LUFS en dos pasadas: una ganancia fija, sin bombeo) y deja al lado la lista de cortes (los tramos de las dos piezas), el layout (los elementos de cada pieza corridos a su lugar) y la transcripción del reel. No pisa un reel que ya existe (`--force` para reemplazarlo).
 - **Los reels se llaman `reel_h1_v1.mp4`, `reel_h2_v1.mp4`…** (gancho y versión). Cada uno se verifica y se sube a Reloop como cualquier reel, todos en la misma carpeta y con el gancho en el título («#4 · gancho 1 · v1»).
