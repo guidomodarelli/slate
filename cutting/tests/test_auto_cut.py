@@ -143,6 +143,20 @@ class TestTakeSelection(unittest.TestCase):
                          'ERROR: se perdió la frase intermedia. POR QUÉ: también se repite por énfasis. '
                          'CÓMO: limitá los descartes a bloques contiguos en cutting/take_selection.py.')
 
+    def test_retake_cannot_bridge_a_phrase_with_the_opposite_meaning(self):
+        for negative, affirmative in (
+                ('No tenés que guardar este documento.', 'Tenés que guardar este documento.'),
+                ('Ahora no tenés que guardar este documento.', 'Ahora tenés que guardar este documento.')):
+            with self.subTest(negative=negative):
+                words = takes(negative, affirmative, negative)
+                model = RecordingModel('1')
+                self.assertEqual(montage(words, model)[0], plain_text(words),
+                                 'ERROR: desapareció la afirmación intermedia. POR QUÉ: cambia el sentido. '
+                                 'CÓMO: protegé las negaciones de los fragmentos en cutting/take_selection.py.')
+                self.assertFalse(model.prompts,
+                                 'ERROR: se ofrecieron dos tomas separadas por una afirmación opuesta. '
+                                 'POR QUÉ: elegir una borra el contraste. CÓMO: revisá cutting/take_selection.py.')
+
     def test_only_unfinished_prefix_is_dropped(self):
         words = takes('Arrancamos con el', 'Arrancamos con el material que ya tenés.')
         self.assertEqual(montage(words, RecordingModel('1'))[0], 'Arrancamos con el material que ya tenés.',
