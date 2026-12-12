@@ -22,7 +22,8 @@ from ui_elements import make_follow_button  # noqa: E402
 import pixel_robot  # noqa: E402  (export_assets ya dejó importable styles/kinetic)
 
 # Lo que no sale del exportador: los datos reales de Instagram de Guido
-NOT_EXPORTED_FOLDERS = (os.path.join("guido", "instagram"),)
+# Brand logos are built by their own script (assets/multitas/build_logos.py), not by the engine exporter.
+NOT_EXPORTED_FOLDERS = (os.path.join("guido", "instagram"), "multitas")
 DATE_OUTFITS = ("navidad", "san_valentin", "pascuas")
 
 # Sin esto, con la salida por un pipe (cp1252 en Windows, como la lee Claude) el ✔ rompe la suite aunque las
