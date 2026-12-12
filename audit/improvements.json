@@ -2329,6 +2329,22 @@
         "cutting/cut.py",
         "cutting/tests/test_auto_cut.py"
       ]
+    },
+    {
+      "id": "C15",
+      "title": "Conservación de una afirmación entre dos negaciones al elegir tomas",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión P2 del PR #63 de Slate",
+      "date": "2026-12-12",
+      "commit": "8fc74e6",
+      "evidence": "El selector trataba una afirmación como un fragmento incompleto de la frase negativa siguiente y podía borrarla al agrupar retomas. Ahora compara las negaciones, los nombres y las cantidades hasta el final de la parte pronunciada antes de ofrecer alternativas al modelo.",
+      "verified_by": "Las dos variantes de `TestTakeSelection.test_retake_cannot_bridge_a_phrase_with_the_opposite_meaning` fallaban con la negación al principio o dentro de la frase. Pasaron las 27 pruebas de montaje y 29 subpruebas. Al repetir las seis decisiones guardadas sobre la transcripción real coincidieron los grupos, los índices, los tiempos y las 122 palabras elegidas de 262.",
+      "files": [
+        "cutting/take_selection.py",
+        "cutting/tests/test_auto_cut.py"
+      ]
     }
   ],
   "renamed_paths": [
