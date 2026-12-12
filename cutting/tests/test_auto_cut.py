@@ -1,0 +1,284 @@
+"""Exercise the autonomous take selection and the real cut, with no external models in CI."""
+import json
+import os
+import subprocess
+import tempfile
+import sys
+import unittest
+from pathlib import Path
+
+CUTTING_FOLDER = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CUTTING_FOLDER.parent))
+sys.path.insert(0, str(CUTTING_FOLDER))
+
+from cut_words import Word, plain_text
+from take_selection import choose_takes
+from cutting.auto_cut import NoSpeechError, prepare_cut
+from checks import OK, check_cuts, check_ending, probe_video
+from thresholds import FFMPEG
+import ff
+
+
+class RecordingModel:
+    """Record the requests at the local inference boundary."""
+
+    def __init__(self, choice):
+        self.choice = choice
+        self.prompts = []
+
+    def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+        self.prompts.append(prompt)
+        return {"choice": self.choice}
+
+
+def takes(*sentences, gap=2.0):
+    words = []
+    start = 0.5
+    for sentence in sentences:
+        for text in sentence.split():
+            words.append(Word(text, start, start + 0.2, 0.95))
+            start += 0.23
+        start += gap
+    return words
+
+
+def montage(words, model=None):
+    spans, decisions = choose_takes(words, model)
+    selected = [word for first, last in spans for word in words[first:last + 1]]
+    return plain_text(selected), decisions
+
+
+class TestTakeSelection(unittest.TestCase):
+    def test_semantic_choice_preserves_opening_and_end(self):
+        words = takes('Te cuento una historia.', 'El lunes busqué la llave.', 'El lunes busqué las llaves.',
+                      'Al final volví.')
+        for choice, expected in [('1', 'El lunes busqué la llave.'), ('2', 'El lunes busqué las llaves.')]:
+            with self.subTest(choice=choice):
+                model = RecordingModel(choice)
+                selected, decisions = montage(words, model)
+                self.assertEqual(selected, f'Te cuento una historia. {expected} Al final volví.',
+                                 'ERROR: quedan dos tomas o se perdió contenido único. POR QUÉ: la historia cambia. '
+                                 'CÓMO: revisá la selección de tomas en cutting/take_selection.py.')
+                self.assertEqual(len(model.prompts), 1,
+                                 'ERROR: la pareja de alternativas no tuvo una única consulta. POR QUÉ: el modelo '
+                                 'solo decide entre tomas. CÓMO: revisá cutting/take_selection.py.')
+                self.assertTrue(decisions and decisions[0]['reason'],
+                                'ERROR: falta justificar el corte. POR QUÉ: no se puede auditar la versión. '
+                                'CÓMO: conservá el motivo en cutting/take_selection.py.')
+
+    def test_no_model_call_for_distinct_or_emphatic_speech(self):
+        model = RecordingModel('1')
+        for words in (takes('Pinté los bordes.', 'Miré la hora.'),
+                      takes('Bajá la voz.', 'Bajá la voz.', gap=0.3)):
+            with self.subTest(words=words):
+                self.assertEqual(montage(words, model)[0], plain_text(words),
+                                 'ERROR: se perdió una frase. POR QUÉ: no había tomas alternativas. '
+                                 'CÓMO: revisá las pausas en cutting/take_selection.py.')
+        self.assertFalse(model.prompts,
+                         'ERROR: se pidió elegir sin alternativas. POR QUÉ: se arriesga un corte sin evidencia. '
+                         'CÓMO: revisá la agrupación en cutting/take_selection.py.')
+
+
+    def test_conflicts_are_not_alternatives(self):
+        model = RecordingModel('1')
+        for words in (takes('El tiempo de entrega es de 5 días.', 'El tiempo de entrega es de 10 días.'),
+                      takes('Te puedo ayudar con esto.', 'No te puedo ayudar con esto.'),
+                      takes('Al terminar bajá la palanca.', 'Al terminar bajá la palanca. Después salí.')):
+            with self.subTest(words=words):
+                self.assertEqual(montage(words, model)[0], plain_text(words),
+                                 'ERROR: se descartó parte del relato. POR QUÉ: no son intentos equivalentes. '
+                                 'CÓMO: protegé cifras, negaciones e ideas nuevas en cutting/take_selection.py.')
+        self.assertFalse(model.prompts,
+                         'ERROR: se pidió al modelo elegir entre frases incompatibles. POR QUÉ: podría '
+                         'perderse un dato. CÓMO: filtrá las alternativas en cutting/take_selection.py.')
+
+    def test_model_cannot_invent_an_index(self):
+        words = takes('La mesa está lista.', 'La mesa está lista.')
+        for bad in ('0', '-1', '3', True, None):
+            with self.subTest(choice=bad):
+                with self.assertRaisesRegex(ValueError, 'toma', msg='ERROR: la respuesta inválida se aceptó. '
+                                            'POR QUÉ: podría cortarse otra toma. CÓMO: validá la opción en '
+                                            'cutting/take_selection.py.'):
+                    choose_takes(words, RecordingModel(bad))
+
+
+    def test_only_complete_takes_compete_even_after_a_restart(self):
+        words = takes('Es la misma historia de ayer.', 'De vuelta.', 'Es la misma', 'Es la misma historia de ayer.')
+        model = RecordingModel('2')
+        self.assertEqual(montage(words, model)[0], 'Es la misma historia de ayer.',
+                         'ERROR: queda el aviso de retoma o una frase interrumpida. POR QUÉ: el video pierde fluidez. '
+                         'CÓMO: agrupá los intentos en cutting/take_selection.py.')
+        self.assertEqual(len(model.prompts), 1,
+                         'ERROR: se separó una retoma en varias consultas. POR QUÉ: puede sobrevivir media frase. '
+                         'CÓMO: unificá los intentos en cutting/take_selection.py.')
+
+    def test_one_take_starts_with_an_isolated_cue(self):
+        words = takes('Tengo una idea nueva.', 'Última.', 'Tengo una gran idea.')
+        self.assertEqual(montage(words, RecordingModel('2'))[0], 'Tengo una gran idea.',
+                         'ERROR: quedó la indicación de grabación. POR QUÉ: no es contenido. '
+                         'CÓMO: reconocé las indicaciones en cutting/take_selection.py.')
+
+    def test_contextual_restart_discards_fragments_and_keeps_significant_de_nuevo(self):
+        words = takes('Agarrás la tabla, la mirás de nuevo y no gira.', 'De nuevo, agarrá la tabla.',
+                      'La mirás de nuevo.', 'Agarrás la tabla, la mirás de nuevo y no entra.', 'Fin.')
+        self.assertEqual(montage(words, RecordingModel('2'))[0], 'Agarrás la tabla, la mirás de nuevo y no entra. Fin.',
+                         'ERROR: se perdió «de nuevo» o quedó una prueba. POR QUÉ: puede ser parte del relato. '
+                         'CÓMO: distinguí las indicaciones del contenido en cutting/take_selection.py.')
+
+    def test_retake_does_not_discard_a_unique_intermediate_idea(self):
+        words = takes('Acá llega el tren.', 'Mañana salimos temprano.', 'Acá llega el tren.')
+        model = RecordingModel('2')
+        self.assertEqual(montage(words, model)[0], plain_text(words),
+                         'ERROR: se perdió la frase intermedia. POR QUÉ: también se repite por énfasis. '
+                         'CÓMO: limitá los descartes a bloques contiguos en cutting/take_selection.py.')
+
+    def test_only_unfinished_prefix_is_dropped(self):
+        words = takes('Arrancamos con el', 'Arrancamos con el material que ya tenés.')
+        self.assertEqual(montage(words, RecordingModel('1'))[0], 'Arrancamos con el material que ya tenés.',
+                         'ERROR: persiste un comienzo inconcluso. POR QUÉ: repite el inicio de la frase. '
+                         'CÓMO: revisá los prefijos en cutting/take_selection.py.')
+
+    def test_alternative_hooks_are_only_selected_when_labelled(self):
+        words = takes('Gancho 1.', '¿Cansado de mover papeles?', 'Gancho 2.', 'Ordená tu día.', 'Empecemos.')
+        self.assertEqual(montage(words, RecordingModel('2'))[0], 'Ordená tu día. Empecemos.',
+                         'ERROR: se usaron varios ganchos explícitos. POR QUÉ: la entrega debe tener una apertura. '
+                         'CÓMO: elegí entre las tomas rotuladas en cutting/take_selection.py.')
+
+
+    def test_back_to_back_corrections_keep_the_complete_explanation(self):
+        words = takes('Los mismos gastos, el mismo plazo.', 'De vuelta.', 'Los mismos gastos en menos días.',
+                      'De nuevo.', 'El mismo gasto en menos días.')
+        self.assertEqual(montage(words, RecordingModel('2'))[0], 'Los mismos gastos en menos días.',
+                         'ERROR: quedó un intento anterior a una corrección. POR QUÉ: contradice el resultado. '
+                         'CÓMO: compará las tomas consecutivas en cutting/take_selection.py.')
+
+    def test_single_sentence_inside_longer_attempt_cannot_replace_the_full_message(self):
+        words = takes('Hoy fui a la tienda para encontrar mi cuaderno de notas.',
+                      'Encontrar mi cuaderno de notas.',
+                      'Hoy fui a la tienda para encontrar mi cuaderno de notas.')
+        selected, _ = montage(words, RecordingModel('2'))
+        self.assertEqual(selected, 'Hoy fui a la tienda para encontrar mi cuaderno de notas.',
+                         'ERROR: se eligió un fragmento intermedio. POR QUÉ: falta el comienzo de la historia. '
+                         'CÓMO: ofrecé solo los intentos completos en cutting/take_selection.py.')
+
+
+class TestAutomaticCut(unittest.TestCase):
+    def test_source_folder_and_previous_exports_are_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / 'nueva toma.mp4'
+            source.write_bytes(b'raw')
+            output = root / 'version'
+            output.mkdir()
+            previous = output / 'nueva toma.words.json'
+            previous.write_bytes(b'conservar')
+            for folder in (root, output):
+                with self.subTest(folder=folder):
+                    with self.assertRaisesRegex(ValueError, 'carpeta', msg='ERROR: no se rechazó la carpeta ocupada. '
+                                                'POR QUÉ: se puede pisar material. CÓMO: controlá las salidas en '
+                                                'cutting/auto_cut.py antes de transcribir.'):
+                        prepare_cut(None, source, folder)
+            self.assertEqual((source.read_bytes(), previous.read_bytes()), (b'raw', b'conservar'),
+                             'ERROR: se pisaron archivos. POR QUÉ: se pierde material. CÓMO: revisá las rutas '
+                             'en cutting/auto_cut.py.')
+
+    def _media(self, root, audio):
+        video = root / 'toma de prueba.mp4'
+        subprocess.run([FFMPEG, '-v', 'error', '-f', 'lavfi', '-i', 'color=blue:s=160x240:r=25',
+                        *audio, '-af', 'adelay=700:all=1,apad=pad_dur=1', '-shortest', '-c:v', 'libx264',
+                        '-preset', 'ultrafast', '-c:a', 'aac', str(video)], check=True)
+        return video
+
+    def test_no_words_is_distinct_from_transcription_failure(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = self._media(root, ['-f', 'lavfi', '-i', 'anullsrc=d=1.5'])
+            with self.assertRaises(NoSpeechError, msg='ERROR: no se identificó el silencio. POR QUÉ: requiere '
+                                   'un montaje visual. CÓMO: distinguí el resultado vacío en cutting/auto_cut.py.'):
+                prepare_cut(None, source, root / 'version')
+
+    def test_spanish_recording_produces_a_verifiable_cut_with_original_timing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            speech = Path(ff.MODEL_DIR) / 'test_wavs' / 'es.wav'
+            if not speech.is_file():
+                self.skipTest('La distribución local de Parakeet no incluye test_wavs/es.wav.')
+            source = self._media(root, ['-i', str(speech)])
+            progress = []
+            output = root / 'version'
+            result = prepare_cut(None, source, output, progress=progress.append)
+            self.assertNotEqual(Path(result['video']), source,
+                                'ERROR: se devolvió el crudo. POR QUÉ: faltan cortes y verificación. '
+                                'CÓMO: dirigí el flujo de cutting/auto_cut.py a cutting/cut.py.')
+            for key in ('video', 'words', 'cuts'):
+                self.assertTrue(Path(result[key]).is_file() and Path(result[key]).is_absolute(),
+                                f'ERROR: falta {key}. POR QUÉ: se rompe la edición. CÓMO: revisá cutting/auto_cut.py.')
+            cut_info = probe_video(result['video'])
+            self.assertLess(cut_info['duration'], probe_video(str(source))['duration'] - 0.5,
+                            'ERROR: no se acortó el silencio. POR QUÉ: hay aire en exceso. '
+                            'CÓMO: revisá los márgenes de cutting/auto_cut.py.')
+            self.assertEqual(check_cuts(result['cuts']).status, OK,
+                             'ERROR: no se verificaron los bordes del corte. POR QUÉ: podría comerse una palabra. '
+                             'CÓMO: comprobá cutting/cut_points.py.')
+            self.assertEqual(check_ending(result['video'], cut_info['duration'], result['words']).status, OK,
+                             'ERROR: se perdió el final. POR QUÉ: la última palabra queda incompleta. '
+                             'CÓMO: revisá el aire del último tramo en cutting/cut.py.')
+            raw_words = json.loads((output / (source.stem + '.words.json')).read_text(encoding='utf-8'))
+            cut_words = json.loads(Path(result['words']).read_text(encoding='utf-8'))
+            self.assertEqual([item['word'] for item in cut_words], [item['word'] for item in raw_words],
+                             'ERROR: cambió la transcripción. POR QUÉ: el discurso es único. '
+                             'CÓMO: mantené la secuencia original en cutting/auto_cut.py.')
+            self.assertTrue(progress and all('conf' in word for word in cut_words),
+                            'ERROR: falta progreso o confianza por palabra. POR QUÉ: el director usa esos datos. '
+                            'CÓMO: revisá el contrato de cutting/auto_cut.py.')
+
+
+class TestPreserveMeaning(unittest.TestCase):
+    def test_protected_facts_cannot_be_eliminated_by_an_alternative_or_its_fragments(self):
+        for sentences in (
+                ('Tenés que guardar este documento.', 'No guardar este documento.', 'Tenés que guardar este documento.'),
+                ('No te lo dije ayer.', 'Hoy te lo dije.', 'No te lo dije ayer.'),
+                ('La cuota de enero sale diez pesos.', 'La cuota de enero sale treinta pesos.'),
+                ('Mi nombre es Ramón Pérez.', 'Mi nombre es Elena Díaz.')):
+            words = takes(*sentences)
+            with self.subTest(sentences=sentences):
+                self.assertEqual(montage(words, RecordingModel('1'))[0], plain_text(words),
+                                 'ERROR: se descartó un nombre, una cifra o un contraste. POR QUÉ: cambia el '
+                                 'sentido de lo dicho. CÓMO: revisá las alternativas y los fragmentos en '
+                                 'cutting/take_selection.py.')
+
+
+class TestRetakeFragments(unittest.TestCase):
+    def test_malformed_partial_takes_between_complete_versions_do_not_survive(self):
+        words = takes('Armé la carta y puse el despertador una hora antes.',
+                      'Armé la carta y puse el desper.',
+                      'Puse el despertador una hora antes.',
+                      'Armé la carta y puse el despertador una hora antes.')
+        self.assertEqual(montage(words, RecordingModel('2'))[0], 'Armé la carta y puse el despertador una hora antes.',
+                         'ERROR: persistió el intento inconcluso. POR QUÉ: corta y repite el relato. '
+                         'CÓMO: verificá los fragmentos de cutting/take_selection.py.')
+
+    def test_indefinite_article_can_vary_across_takes(self):
+        words = takes('Te voy a mostrar cómo hacer cada receta.', 'Cómo hacer esa receta.',
+                      'Te voy a mostrar cómo hacer una receta.')
+        self.assertEqual(montage(words, RecordingModel('2'))[0], 'Te voy a mostrar cómo hacer una receta.',
+                         'ERROR: se confundió el artículo con una cantidad. POR QUÉ: quedó el reinicio incompleto. '
+                         'CÓMO: revisá las alternativas en cutting/take_selection.py.')
+
+
+class TestModuleBoundary(unittest.TestCase):
+    def test_import_preserves_kit_transcriber_lookup(self):
+        invocation = subprocess.run(
+            [sys.executable, '-c',
+             'import importlib.util; before=importlib.util.find_spec("transcribe").origin; '
+             'import cutting.auto_cut; print(before); print(importlib.util.find_spec("transcribe").origin)'],
+            cwd=CUTTING_FOLDER.parent, env={**os.environ, 'PYTHONPATH': str(Path(ff.__file__).parent)},
+            capture_output=True, check=True, text=True)
+        before, after = invocation.stdout.splitlines()
+        self.assertEqual(before, after,
+                         'ERROR: cambió la herramienta de transcripción al importar el corte. POR QUÉ: el kit y '
+                         'Slate incluyen transcribe.py. CÓMO: conservá la prioridad del kit en cutting/auto_cut.py.')
+
+
+if __name__ == '__main__':
+    unittest.main()
