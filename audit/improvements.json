@@ -1978,6 +1978,303 @@
         "styles/kinetic/tests/rocket.bdf"
       ],
       "verified_by": "Cinco pruebas en Linux con Pillow real, incluidas la fuente propia de tamaño fijo, la ruta dañada con homónimo, las carpetas de las tres plataformas, la prioridad de la carpeta elegida y el avatar independiente del emoji de la biografía."
+    },
+    {
+      "id": "C9",
+      "title": "Elección de tomas y montaje desde la grabación original",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de dirección autónoma del 12/12/2026. Criterios y límites en cutting/auto_cut.md. EKIA 30c794c",
+      "date": "2026-12-12",
+      "commit": "454685b",
+      "evidence": "El selector reúne retomas, le pide al modelo local elegir solo entre opciones del crudo y conserva las frases independientes. El motor usa la transcripción precisa y el glosario de la persona, ajusta los bordes y verifica el final.",
+      "files": [
+        "cutting/auto_cut.md",
+        "cutting/auto_cut.py",
+        "cutting/take_selection.py",
+        "cutting/tests/test_auto_cut.py",
+        "profiles/guido.glossary.txt"
+      ],
+      "verified_by": "En 277,55 s de crudo, la selección de seis grupos produjo los mismos 22 tramos y 122 palabras que el corte anterior con IA. Los MP4 de ambos cortes coincidieron byte a byte sin darle el plan previo. Las pruebas también cubren negaciones, cantidades y tomas incompletas."
+    },
+    {
+      "id": "B9",
+      "title": "Biblioteca, subtítulos y preferencias separados por persona y estilo",
+      "area": "styles",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de mantener la identidad de cada persona. Guía de perfiles en tools/director/profiles.md de EKIA. EKIA e2e1700, de43112",
+      "date": "2026-12-12",
+      "commit": "80b1e05",
+      "evidence": "La ficha de Guido autoriza sus 46 dibujos, su estilo kinético y sus variantes de voseo. El director aplica las sustituciones en una copia con los tiempos originales. Los ajustes de futuras ediciones se guardan en el historial local del perfil y estilo.",
+      "files": [
+        "profiles/guido.director.json",
+        "assets/props/director.json",
+        ".gitignore"
+      ],
+      "verified_by": "La versión de prueba conservó las 122 palabras de presentación y sus tiempos. Con dos perfiles de ensayo, bajar zoom y música cambió solo el elegido a 0,8 y −23 dB. Una comparación con una base de retención desactualizada dejó intacta la preferencia."
+    },
+    {
+      "id": "M35",
+      "title": "El plan automático usa la composición kinética y mide el rostro en la toma",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Dirección automática y fuentes de YuNet en styles/kinetic/STYLE.md. EKIA d763458, da46d60, d676975, fbef7c6",
+      "date": "2026-12-12",
+      "commit": "667b30b",
+      "evidence": "El adaptador traduce las palabras y acentos del director en títulos, pilas de texto, cámara, gráficos y sonido. Mide localmente el punto entre los ojos y comprueba que cada subtítulo aparezca mientras se habla. Ante una toma incompatible distingue un estilo pedido de una preferencia implícita.",
+      "files": [
+        "styles/kinetic/automatic.py",
+        "styles/kinetic/auto_eyes.py",
+        "styles/kinetic/auto_inserts.py",
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/tests/test_automatic.py",
+        "styles/kinetic/STYLE.md"
+      ],
+      "verified_by": "La reproducción en Chrome a 390 × 844 sin audio y a 1920 × 1080 con audio recorrió los 1037 cuadros de una edición de 41,48 s sin descartes. Se verificaron las 122 palabras, las cuatro capas, los márgenes, la cara y los textos superpuestos."
+    },
+    {
+      "id": "C10",
+      "title": "Conservación de la voz en los límites exactos de la grabación",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Ensayo con la apertura de [la referencia de edición](https://www.instagram.com/p/Dgno27LhR5h/)",
+      "date": "2026-12-12",
+      "commit": "83fe972",
+      "evidence": "La voz puede empezar en el primer cuadro y una sílaba final puede reaparecer tras un silencio breve. El corte conserva el comienzo original sin fundido. Solo admite prolongar la última salida al límite del crudo cuando el control de voz confirma una cola silenciosa.",
+      "files": [
+        "cutting/auto_cut.py",
+        "cutting/cut_points.py",
+        "cutting/cut_render.py",
+        "cutting/tests/test_auto_cut.py",
+        "cutting/tests/test_cutting.py",
+        "verification/checks.py",
+        "verification/tests/test_verification.py"
+      ],
+      "verified_by": "En la muestra de 2,4 s se preservaron las ocho palabras. La verificación distingue un comienzo en cero de un corte posterior dentro de la voz. Se probaron el último pulso de voz y el aviso por falta de aire en la fuente."
+    },
+    {
+      "id": "C11",
+      "title": "Unión de tomas con distintas orientaciones y proporciones",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Ensayos de cámara vertical y horizontal en una misma edición",
+      "date": "2026-12-12",
+      "commit": "71f756c",
+      "evidence": "El tamaño de exhibición depende de la rotación y de la relación de aspecto del píxel. El compositor ajusta cada imagen al formato del proyecto y conserva la voz de cada clip.",
+      "files": [
+        "cutting/clip_join.py",
+        "cutting/tests/test_join_clips.py"
+      ],
+      "verified_by": "Las dos orientaciones de salida conservaron la imagen completa, las 18 palabras y 14,48 s en una prueba mixta. Pasaron 17 pruebas de unión de clips, incluidas la rotación, la imagen de reemplazo y las dimensiones inválidas."
+    },
+    {
+      "id": "S4",
+      "title": "Acentos de sonido según la voz, la acción y el espacio entre cortes",
+      "area": "sound",
+      "impact": "high",
+      "status": "done",
+      "source": "Mezcla por voz y acompañamiento descritos en tools/director/soundtrack.md de EKIA. EKIA f2849b3",
+      "date": "2026-12-12",
+      "commit": "3beb9e0",
+      "evidence": "Repetir el mismo barrido en cada unión volvía monótona la edición. El plan reserva los énfasis de voz, sincroniza las apariciones y elige sonidos más breves para cortes cercanos. La música adicional se decide según el audio de origen y el perfil.",
+      "files": [
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/tests/test_automatic.py"
+      ],
+      "verified_by": "Pruebas de cortes consecutivos, entradas cercanas y acentos de palabra. En una versión de 41,48 s se midieron 29 efectos, una base a −20 dB respecto de la voz, −14 LUFS integrados y −1,9 dBTP de pico verdadero."
+    },
+    {
+      "id": "C12",
+      "title": "Continuidad de la música ya mezclada con la voz",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Prueba con el [video educativo del W3C](https://www.w3.org/WAI/videos/standards-and-benefits/)",
+      "date": "2026-12-12",
+      "commit": "d9d4e0a",
+      "evidence": "Acortar las pausas de la voz reducía la muestra de 9,16 a 8,32 s y cortaba la música. Cuando se conserva todo el diálogo y se detecta acompañamiento, el corte mantiene la toma completa. Si la imagen arranca más tarde que el sonido, se sostiene el primer cuadro desde cero.",
+      "files": [
+        "cutting/auto_cut.py",
+        "cutting/cut_render.py",
+        "cutting/tests/test_auto_cut.py",
+        "cutting/auto_cut.md"
+      ],
+      "verified_by": "Con FFmpeg se recuperaron los 229 cuadros y las 20 palabras con sus tiempos. A los 3,92 s el nivel varió solo 0,01 dB. La unión mixta conservó las 38 palabras en 14,52 s. El corte sin música de 22 tramos mantuvo su huella."
+    },
+    {
+      "id": "M36",
+      "title": "Íconos junto a la persona y continuidad entre estados de un objeto",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Comparación de ediciones con IA y control de movimiento en el motor kinético. EKIA 352cf0d, 95f6825, 9e7568b, af15365, c7863bf, 319aeda, ea60294",
+      "date": "2026-12-12",
+      "commit": "9f09439",
+      "evidence": "Mostrar cada dibujo a pantalla completa ocultaba expresiones. Los íconos aparecen con resorte al costado libre y las secuencias relacionadas comparten un plano. El catálogo identifica cada familia para que los estados 2D y 3D conserven posición, escala y orden.",
+      "files": [
+        "styles/kinetic/auto_inserts.py",
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/tests/test_automatic.py",
+        "styles/kinetic/STYLE.md"
+      ],
+      "verified_by": "El ensayo registró seis escenas y un cierre legible hasta el cuadro 1036. En los tres empalmes 3D el mayor salto bajó de 79 a 2 px. En 30 cuadros del reloj la diferencia máxima del fondo bajó de 13 a 3 niveles en este motor y a 2 en EKIA."
+    },
+    {
+      "id": "M37",
+      "title": "Conversión a Rec. 709 de rango limitado antes de comprimir",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Comparación de parches RGB y MP4 con las referencias de FFmpeg y YouTube en styles/kinetic/STYLE.md. EKIA 75778ad",
+      "date": "2026-12-12",
+      "commit": "a3c20b5",
+      "evidence": "El escritor convertía de RGB a YUV sin definir la matriz y perdía las etiquetas de color. Señalar el formato sin cambiar los píxeles conservaba el desvío. Ahora convierte antes de añadir grano y señala matriz, primarias, transferencia y rango.",
+      "files": [
+        "styles/kinetic/video_io.py",
+        "styles/kinetic/tests/test_video_color.py",
+        "styles/kinetic/STYLE.md"
+      ],
+      "verified_by": "En seis parches el desvío máximo pasó de 21 a 2 niveles sobre 255. Se decodificaron ocho parches con grano y una pista de control de audio. El informe de ambos motores distingue una etiqueta ausente de una incompatible."
+    },
+    {
+      "id": "C13",
+      "title": "El progreso distingue una toma de una unión de tramos",
+      "area": "cutting",
+      "impact": "low",
+      "status": "done",
+      "source": "Lectura de los avances de la primera edición. EKIA 20b1b3b",
+      "date": "2026-12-12",
+      "commit": "44429ad",
+      "evidence": "Una sola toma se anunciaba como una unión de varios tramos. El avance separa toma única, montaje de varias partes y conservación de la mezcla original.",
+      "files": [
+        "cutting/auto_cut.py"
+      ],
+      "verified_by": "Se repitieron las pruebas de montaje desde un crudo y se comprobó la salida del comando al generar un único plano 3D."
+    },
+    {
+      "id": "B10",
+      "title": "Exportación reproducible de los PNG del catálogo",
+      "area": "styles",
+      "impact": "medium",
+      "status": "done",
+      "source": "Validación de recursos en Linux al incorporar el director",
+      "date": "2026-12-12",
+      "commit": "9d89cea",
+      "evidence": "De 112 imágenes, 93 diferían solo en la compresión y seis rótulos dependían de las fuentes y el trazado del sistema. Los documentos y botones usan la tipografía del kit. El exportador compara dimensiones, canales, transparencia y metadatos y conserva intactos los archivos equivalentes.",
+      "files": [
+        "assets/README.md",
+        "assets/export_assets.py",
+        "assets/tests/test_export_assets.py",
+        "styles/kinetic/typography.py",
+        "styles/kinetic/ui_elements.py"
+      ],
+      "verified_by": "Pasaron 12 pruebas del catálogo y 10 de sus consumidores, incluidos cambios de un canal, metadatos o archivos dañados. La segunda exportación conservó las 112 huellas y fechas de modificación. Los 46 apoyos personales quedaron intactos."
+    },
+    {
+      "id": "V16",
+      "title": "Protección de Reloop al combinar separadores de ruta en PowerShell",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Prueba de los controles anteriores a la entrega y [comportamiento del proveedor de archivos](https://learn.microsoft.com/en-us/powershell/scripting/whats-new/unix-support)",
+      "date": "2026-12-12",
+      "commit": "0da2900",
+      "evidence": "El guardián en Linux interpretaba una barra invertida de PowerShell como parte del nombre de archivo. El análisis distingue las rutas de sus cmdlets, alias y redirecciones de los argumentos literales de Bash y de ejecutables nativos.",
+      "files": [
+        "hooks/reloop_live_edit_guard.py",
+        "hooks/tests/test_reloop_live_edit_guard.py",
+        "verification/pre_upload_hook.py",
+        "verification/tests/test_verification.py"
+      ],
+      "verified_by": "El fallo también se reprodujo en la versión de partida. Se comprobó la resolución de rutas en una carpeta temporal con PowerShell 7.7.1. Pasaron las 24 pruebas del guardián y las 99 del verificador."
+    },
+    {
+      "id": "M38",
+      "title": "Apertura legible con jerarquía entre la introducción y la palabra fuerte",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Revisión de la apertura a tamaño de celular. EKIA ef4a3cc",
+      "date": "2026-12-12",
+      "commit": "4c4ebb6",
+      "evidence": "Una cita en un renglón podía quedar más chica que el subtítulo. El motor mide las letras y busca un quiebre natural en dos líneas sin dejar una negación suelta. Conserva los saltos que ya definió la dirección.",
+      "files": [
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/tests/test_automatic.py"
+      ],
+      "verified_by": "Trece pruebas del gancho y una captura en Chrome a 390 px de ancho. La palabra principal pasó de ocupar 521 a 763 px en el archivo vertical de 1080 px de ancho."
+    },
+    {
+      "id": "M39",
+      "title": "Tiempo de lectura de los íconos aislados sin mover el sonido de entrada",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "El verificador de escenas detectó un dibujo visible solo 0,84 s",
+      "date": "2026-12-12",
+      "commit": "8907b69",
+      "evidence": "El primer cuadro del resorte puede estar vacío. Si hay margen, el motor completa un segundo de tinta visible antes del recurso siguiente. Cuando la extensión llega a un corte, conserva un costado libre para impedir que el último cuadro salte al otro lado.",
+      "files": [
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/auto_inserts.py",
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/tests/test_automatic.py"
+      ],
+      "verified_by": "En la ventana de prueba el ícono pasó de 21 a 25 cuadros visibles sin mover las 122 palabras ni los 29 efectos. Se comprobaron los límites de la cara y del texto, el siguiente apoyo y el final del video."
+    },
+    {
+      "id": "R9",
+      "title": "Edición autónoma o participativa desde el chat para cualquier perfil",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de edición sin intervención editorial del 12/12/2026 y guía tools/director/usage.md del kit. EKIA fd8d6a2, 923f96e, bd1ee80, 23e6ddd",
+      "date": "2026-12-12",
+      "commit": "203a2cd",
+      "evidence": "La entrevista y la aprobación del borrador bloqueaban un encargo delegado. La ruta autónoma toma los crudos, el contexto y los recursos autorizados. Si la persona quiere elegir, el borrador permite revisar el gancho y retomar el trabajo. Ambas rutas conservan los controles de entrega.",
+      "files": [
+        "AGENTS.md",
+        "skill-rules/editar-reels.md",
+        "styles/ekia/STYLE.md"
+      ],
+      "verified_by": "Se validaron los ejemplos con el analizador de argumentos, los enlaces locales y las reglas de skills. En un Reloop aislado se recuperaron sin cambios los dos MP4 y sus transcripciones, una de 122 y otra de 20 palabras. El control de entrega bloqueó un archivo inexistente."
+    },
+    {
+      "id": "V17",
+      "title": "Selección y revisión de apoyos por su función en la frase",
+      "area": "visual_review",
+      "impact": "high",
+      "status": "done",
+      "source": "Recursos de un proyecto y explicación de una secuencia en tools/director/direction.md del kit. EKIA de5d12d, 8df8861, d77cd1f, 0d9c650, 8311128, 10a2314, 27a849b",
+      "date": "2026-12-12",
+      "commit": "203a2cd",
+      "evidence": "El nombre de un archivo no indica qué se ve ni cuándo mostrarlo. El modelo describe el material autorizado, contrasta los objetos con el relato y distingue una posibilidad de un resultado. La cámara respeta los rótulos persistentes en una esquina. La comprobación de voz y los controles técnicos complementan la muestra visual.",
+      "files": [
+        "AGENTS.md",
+        "skill-rules/editar-reels.md",
+        "styles/ekia/STYLE.md"
+      ],
+      "verified_by": "Se probaron archivos sin etiquetas, imágenes parecidas, sinónimos, negaciones y cambios de estado de una familia. En la muestra horizontal del W3C, el logo pasó de tocar el borde en 18 de 229 cuadros a mantenerse completo en los 229."
+    },
+    {
+      "id": "M40",
+      "title": "Instalación del seguimiento de ojos en Mac con Apple Silicon",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Compatibilidad de los paquetes de [ONNX Runtime 1.31.1](https://pypi.org/project/onnxruntime/1.31.1/#files). EKIA d854f1a",
+      "date": "2026-12-12",
+      "commit": "c330f85",
+      "evidence": "El kit excluía la dependencia de detección de rostro en todas las Mac. El instalador ahora la incluye con Python 3.11 nativo ARM64 en macOS 14 o posterior y mantiene el motor base disponible en los demás equipos.",
+      "files": [
+        "styles/kinetic/STYLE.md"
+      ],
+      "verified_by": "Se comprobó la resolución de dependencias en una matriz de ocho plataformas. El recorrido audiovisual completo se probó en Linux x64. La ejecución nativa en Mac queda sin comprobar."
     }
   ],
   "renamed_paths": [
