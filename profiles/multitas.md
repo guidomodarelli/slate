@@ -24,7 +24,7 @@
 - Nombre: **Multitas**, siempre así (en el logo va en minúscula: «multitas»).
 - **Logo** (lo eligió Guido el 12/12/2026, en `assets/multitas/`): un solo bloque sobre un cuadrado amarillo con las puntas redondeadas. Arriba va «multitas», inclinado hacia arriba. Abajo, una hoja de multa blanca un poco inclinada, con el tilde verde abajo a la derecha y un reloj en la esquina de arriba. El reloj tiene líneas de velocidad y una estela amarilla detrás de las agujas, para decir «rápido» sin prometer un tiempo. Los dibujos llevan una sombra corrida en amarillo oscuro (`#C98F00`). Es 2D plano con contorno oscuro.
   - Descartados: «1H» o cualquier tiempo en el logo (lo descartó Guido porque promete un tiempo fijo) y «descargos de tránsito» como frase del logo.
-  - Versiones: `logo_icon` (cuadrado, para la foto de perfil, entra entero en el círculo de Instagram, y para el cierre de los videos) y `logo_horizontal` (el nombre a la izquierda y el dibujo a la derecha, para la landing).
+  - Versiones: `logo_icon` (cuadrado con fondo amarillo y el nombre en diagonal, para la foto de perfil, entra entero en el círculo de Instagram, y para el cierre de los videos), `logo_horizontal` (sin fondo y con el nombre recto y negro, para fondos claros como la landing) y `logo_horizontal_dark` (fondo negro asfalto, con el nombre, las líneas de velocidad y el arco del reloj en blanco). En horizontal, el nombre va recto y sin el fondo amarillo entero (Guido, 12/12/2026).
   - Se editan los `.svg`, que usan Arial Black instalada. Los `.png` se regeneran con `rsvg-convert -w 1080 logo_icon.svg -o logo_icon.png` (1500 para el horizontal).
 - **Colores:**
   - amarillo señal `#FFC629`, el de los carteles de tránsito; también es el amarillo del remate del `kinetic`;
