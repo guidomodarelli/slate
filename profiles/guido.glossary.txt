@@ -1,2 +1,3 @@
 teología => tecnología
 la ella => la IA
+varija => valija
