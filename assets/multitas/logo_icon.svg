@@ -1,14 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500">
+<defs><filter id="hardShadow" x="-10%" y="-10%" width="130%" height="130%"><feFlood flood-color="#C98F00" result="tone"/><feComposite in="tone" in2="SourceAlpha" operator="in" result="shape"/><feOffset dx="9" dy="9" result="shadow"/><feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
 <rect width="500" height="500" rx="110" fill="#FFC629"/>
-<g stroke="#141414" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
-  <g transform="rotate(-8 250 250)">
-    <path d="M150 90 H300 L360 150 V410 H150 Z" fill="#FFFFFF"/>
-    <path d="M300 90 V150 H360" fill="#E6E6E6"/>
-    <line x1="190" y1="200" x2="300" y2="200" stroke="#141414"/>
-    <line x1="190" y1="250" x2="320" y2="250" stroke="#141414"/>
-    <line x1="190" y1="300" x2="260" y2="300" stroke="#141414"/>
-  </g>
-  <circle cx="345" cy="350" r="78" fill="#22C55E"/>
-  <path d="M305 352 L335 382 L388 322" fill="none" stroke="#FFFFFF" stroke-width="22"/>
-</g>
+<text x="250" y="140" text-anchor="middle" font-family="Arial Black" font-size="74" fill="#141414" transform="rotate(-6 250 100)">multitas</text>
+<g transform="translate(92 140) scale(0.70)" filter="url(#hardShadow)"><g stroke="#141414" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-8 250 250)"><path d="M150 90 H300 L360 150 V410 H150 Z" fill="#FFFFFF"/><path d="M300 90 V150 H360" fill="#E6E6E6"/>
+<line x1="190" y1="200" x2="300" y2="200"/><line x1="190" y1="250" x2="320" y2="250"/><line x1="190" y1="300" x2="260" y2="300"/></g>
+<circle cx="345" cy="350" r="78" fill="#22C55E"/><path d="M305 352 L335 382 L388 322" fill="none" stroke="#FFFFFF" stroke-width="22"/>
+<g transform="rotate(14 118 150)"><line x1="-52" y1="119" x2="4" y2="119" stroke="#141414" stroke-width="14"/><line x1="-81" y1="156" x2="-1" y2="156" stroke="#141414" stroke-width="14"/><line x1="-44" y1="193" x2="4" y2="193" stroke="#141414" stroke-width="14"/><circle cx="118" cy="150" r="88" fill="#FFFFFF" stroke="#141414" stroke-width="14"/><path d="M66.7 131.3 A54.56 54.56 0 0 1 132.1 97.3" fill="none" stroke="#FFC629" stroke-width="14.193548387096776" stroke-linecap="round"/><path d="M145.4 134.2 A31.68 31.68 0 0 1 146.7 163.4" fill="none" stroke="#FFC629" stroke-width="12.774193548387098" stroke-linecap="round"/><line x1="118" y1="150" x2="149.7" y2="95.1" stroke="#141414" stroke-width="16"/><line x1="118" y1="150" x2="151.7" y2="178.3" stroke="#141414" stroke-width="18"/><circle cx="118" cy="150" r="11" fill="#141414" stroke="none"/><path d="M77.2 38.0 A119.2258064516129 119.2258064516129 0 0 1 194.6 58.7" fill="none" stroke="#141414" stroke-width="12.774193548387098" stroke-linecap="round"/></g>
+</g></g>
 </svg>

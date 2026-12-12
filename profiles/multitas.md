@@ -22,7 +22,10 @@
 
 ## Su marca
 - Nombre: **Multitas**, siempre así (en el logo va en minúscula: «multitas»).
-- **Logo** (propuesta del 12/12/2026, en `assets/multitas/`): una hoja de multa blanca, un poco inclinada, con un tilde verde encima, sobre un cuadrado amarillo con las puntas redondeadas. Va en 2D plano con contorno oscuro, como los assets del kit. Hay dos versiones: `logo_icon` (cuadrado, para la foto de perfil o el cierre) y `logo_horizontal` (el ícono con «multitas» y «Descargos de tránsito en una hora»). Se editan los `.svg`; los `.png` se regeneran con `rsvg-convert`.
+- **Logo** (lo eligió Guido el 12/12/2026, en `assets/multitas/`): un solo bloque sobre un cuadrado amarillo con las puntas redondeadas. Arriba va «multitas», inclinado hacia arriba. Abajo, una hoja de multa blanca un poco inclinada, con el tilde verde abajo a la derecha y un reloj en la esquina de arriba. El reloj tiene líneas de velocidad y una estela amarilla detrás de las agujas, para decir «rápido» sin prometer un tiempo. Los dibujos llevan una sombra corrida en amarillo oscuro (`#C98F00`). Es 2D plano con contorno oscuro.
+  - Descartados: «1H» o cualquier tiempo en el logo (lo descartó Guido porque promete un tiempo fijo) y «descargos de tránsito» como frase del logo.
+  - Versiones: `logo_icon` (cuadrado, para la foto de perfil, entra entero en el círculo de Instagram, y para el cierre de los videos) y `logo_horizontal` (el nombre a la izquierda y el dibujo a la derecha, para la landing).
+  - Se editan los `.svg`, que usan Arial Black instalada. Los `.png` se regeneran con `rsvg-convert -w 1080 logo_icon.svg -o logo_icon.png` (1500 para el horizontal).
 - **Colores:**
   - amarillo señal `#FFC629`, el de los carteles de tránsito; también es el amarillo del remate del `kinetic`;
   - negro asfalto `#141414`, para el fondo y los contornos;
