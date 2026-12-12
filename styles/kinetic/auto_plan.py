@@ -1,0 +1,194 @@
+"""Translate the director's anchor indices and timings to a native ReelPlan."""
+
+from pathlib import Path
+import sys
+
+from PIL import Image
+
+from constants import FRAMES_PER_SECOND, RED, TEXT_LEAD_SECONDS, WHITE, YELLOW
+from framing import Framing, FramingTimeline
+from motion import paste_rgba
+from overlays import Overlay
+from reel_contracts import SOUND_LEVEL_MEDIUM, SOUND_LEVEL_SUBTLE
+from render import ReelPlan
+from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X, UPPER_RIGHT, pin
+
+from sound import MUSIC_DEFAULT_LEVEL_DB, peak_sound
+from text_layers import TitleLine, WordBlock, WordSpec, build_stack, build_title
+from thresholds import KIT_FOLDER
+from transcript import DISPLAY_TRIMMED_PUNCTUATION, Transcript
+from typography import GROTESK, SERIF, fit_size
+
+sys.path.append(str(Path(KIT_FOLDER) / "tools"))
+from director.profile_data import validate_preferences
+from editorial.anchors import phrases
+from auto_inserts import build_scenes
+
+MAX_TITLE_SECONDS = 3.2
+TITLE_WIDTH = UPPER_RIGHT - SAFE_LEFT - 50
+MAX_STACK_WIDTH = SAFE_RIGHT - SAFE_LEFT - 70
+CAPTION_BASE = SAFE_BOTTOM - 70
+MARK_HEIGHT = 11
+MIN_AUDIO_GAP = 0.12
+MAX_STACK_WORDS = 4
+MIN_READING_SECONDS = 0.20
+MAX_STACK_SIZE = 106
+ZOOM_PUSH = 0.26
+ZOOM_PULL = 0.08
+ZOOM_DRIFT = 0.04
+
+
+class Accent(Overlay):
+    """A short kinetic stroke below the spoken emphasis, independent of any person's artwork."""
+
+    layout_label = "trazo de énfasis"
+
+    def __init__(self, event, end, center, width, color):
+        super().__init__(event["start"], end)
+        self.center = center
+        self.width = width
+        self.color = color
+
+    def _draw(self, canvas, time):
+        width = round(self.width * self._presence(time))
+        if width > 0:
+            mark = Image.new("RGBA", (width, MARK_HEIGHT), self.color)
+            paste_rgba(canvas, mark, self.center - width / 2, CAPTION_BASE + MARK_HEIGHT)
+
+
+def _title(lines, duration):
+    lines = [line.replace("*", "").strip() for line in lines]
+    specs = []
+    for index, line in enumerate(lines):
+        heavy = index == len(lines) - 1
+        words = [WordSpec(text, 0, YELLOW if heavy else WHITE) for text in line.split()]
+        specs.append(TitleLine("heavy" if heavy else "serif", words))
+    serif = fit_size(lines[:-1], SERIF, TITLE_WIDTH, 80) if len(lines) > 1 else 80
+    placed = build_title(specs, TITLE_WIDTH, heavy_max_size=132, serif_size=serif)
+    block = WordBlock(placed, (0, 0), min(duration, MAX_TITLE_SECONDS), exit_style="fade")
+    return pin(block, top=SAFE_TOP + 24, center_x=UPPER_CENTER_X)
+
+
+def _chunks(words, highlights, duration):
+    """Optimize each phrase, first for readable last words, then for stacks instead of orphans."""
+    for group in phrases(words):
+        # Every possible break has at most four successors. Save the best continuation per word.
+        costs = {group.stop: (0, 0, 0)}
+        breaks = {}
+        for start in reversed(group):
+            limit = min(group.stop, start + MAX_STACK_WORDS)
+            if start in highlights:
+                limit = min(limit, start + 2)
+            elif start + 1 in highlights:
+                limit = min(limit, start + 3)
+            options = []
+            for stop in range(start + 1, limit + 1):
+                next_start = words[stop]["start"] if stop < len(words) else duration
+                available = next_start - words[stop - 1]["start"]
+                deficit = round(max(0, MIN_READING_SECONDS - available) * FRAMES_PER_SECOND)
+                missing, orphans, stacks = costs[stop]
+                cost = (missing + deficit, orphans + int(stop - start == 1), stacks + 1)
+                options.append((cost, stop))
+            costs[start], breaks[start] = min(options)
+        start = group.start
+        while start < group.stop:
+            yield range(start, breaks[start])
+            start = breaks[start]
+
+
+def _captions(words, duration, events):
+    spoken = Transcript(words).words
+    highlights = {event["word_index"]: event for event in events if event["layer"] == "graphic"}
+    accents = {event["word_index"] for event in events if event["kind"] == "emphasis"}
+    lead = TEXT_LEAD_SECONDS
+    for number, group in enumerate(_chunks(words, highlights, duration)):
+        specs = []
+        for index in group:
+            word = spoken[index]
+            color = YELLOW if index in accents else WHITE
+            if index in highlights and highlights[index]["kind"] == "cross":
+                color = RED
+            text = (
+                word.text.strip(DISPLAY_TRIMMED_PUNCTUATION)
+                if len(word.key) > 1 and word.text.isupper()
+                else word.display_text()
+            )
+            text = text.replace("*", "")
+            specs.append(WordSpec(text, word.start, color))
+        split = 1 if group.start + 1 in highlights else 2
+        rows = [specs[:split], specs[split:]] if len(specs) > 2 else [specs]
+        size = fit_size([" ".join(word.text for word in row) for row in rows], GROTESK, MAX_STACK_WIDTH, MAX_STACK_SIZE)
+        align = "right" if number % 2 else "left"
+        placed = build_stack(rows, size=size, align=align, line_advance_em=1.0, entrances=("from_below", "fade"))
+        next_word = spoken[group.stop].start if group.stop < len(spoken) else duration
+        # Keep the last word at full opacity even when the next stack has to enter a frame later.
+        entrance = max(lead, 1 / FRAMES_PER_SECOND)
+        readable_until = spoken[group.stop - 1].start + entrance - lead + MIN_READING_SECONDS
+        next_lead = min(TEXT_LEAD_SECONDS, next_word - readable_until) if group.stop < len(spoken) else 0
+        end = next_word - next_lead + lead
+        block = WordBlock(placed, (0, 0), end, exit_style="cut", lead_seconds=lead, entrance_seconds=entrance)
+        lead = next_lead
+        side = {align: (SAFE_LEFT + 30 if align == "left" else SAFE_RIGHT - 30)}
+        pin(block, bottom=CAPTION_BASE, **side)
+        yield block
+        for index, word in zip(group, placed):
+            if index in highlights:
+                event = highlights[index]
+                yield Accent(
+                    event,
+                    min(event["end"], block.video_time_of(end)),
+                    block.anchor[0] + word.center_x,
+                    word.width,
+                    word.color,
+                )
+
+
+def _timeline(events, centers, duration, zoom):
+    angles = {0: 0.0}
+    for event in events:
+        if event["layer"] == "camera":
+            scale = ZOOM_PUSH if event["kind"] == "push" else ZOOM_PULL
+            angles[event["start"]] = event["strength"] * scale
+    keyframes = []
+    starts = sorted(angles)
+    for moment, stop in zip(starts, [*starts[1:], duration]):
+        point = tuple(centers[min(len(centers) - 1, round(moment * FRAMES_PER_SECOND))])
+        drift = zoom * ZOOM_DRIFT / max(stop - moment, 1)
+        framing = Framing(1 + zoom * angles[moment], *point, source_point=point, push_per_second=drift)
+        keyframes.append((moment, framing))
+    return FramingTimeline(keyframes)
+
+
+def _sounds(events, cuts, inserts):
+    effects = [
+        peak_sound(event["start"], event["kind"], SOUND_LEVEL_MEDIUM if event["strength"] >= 0.65 else SOUND_LEVEL_SUBTLE)
+        for event in events
+        if event["layer"] == "sfx"
+    ]
+    marks = [(item["start"], "pop") for item in inserts] + [(time, "soft_whoosh") for time in cuts]
+    for time, kind in marks:
+        if all(abs(sound.time - time) >= MIN_AUDIO_GAP for sound in effects):
+            effects.append(peak_sound(time, kind))
+    return sorted(effects, key=lambda sound: sound.time)
+
+
+def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
+    """Use one set of times for the image, the stack and the mix."""
+    zoom = job["editorial"].get("zoom", 1.0)
+    level = job.get("music_level_db", MUSIC_DEFAULT_LEVEL_DB)
+    validate_preferences({"music_level_db": level, "zoom": zoom})
+    timeline = _timeline(events, centers, duration, zoom)
+    blocks = [_title(job["hook"], duration), *_captions(words, duration, events)]
+    return ReelPlan(
+        video_path=job["input"],
+        output_path=job["output"],
+        scenes=build_scenes(job.get("b_roll", []), timeline, duration, folder),
+        text_blocks=blocks,
+        framing_timeline=timeline,
+        eye_tracking_start=(0, tuple(centers[0])),
+        eye_span_px=span,
+        defocus_intro=False,
+        sound_events=_sounds(events, cuts, job.get("b_roll", [])),
+        music_path=job.get("music"),
+        music_level_db=level,
+    )
