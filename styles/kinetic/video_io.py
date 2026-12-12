@@ -13,6 +13,8 @@ FFPROBE = os.path.join(KIT_BIN, "ffprobe.exe" if os.name == "nt" else "ffprobe")
 # tiempos distinto): esos se completan repitiendo el último. Si faltan más, el video se cortó antes de tiempo.
 TRAILING_REPEAT_LIMIT = 2
 ERROR_TAIL_CHARACTERS = 400
+SDR_COLOR_SPACE = "bt709"
+OUTPUT_PIXEL_FORMAT = "yuv420p"
 
 
 class VideoReadError(RuntimeError):
@@ -117,16 +119,20 @@ class FrameReader:
 
 
 class FrameWriter:
-    """Escribe cuadros RGB a un mp4 (H.264 + AAC) con grano de película sutil y el volumen normalizado."""
+    """Encode composited RGB frames as SDR BT.709 H.264 with grain and normalized AAC audio."""
 
     def __init__(self, output_path, size, fps, audio_path, crf, grain_strength, audio_filter):
         width, height = size
         self.output_path = output_path
+        # Convert RGB to limited-range BT.709 before adding grain. Tagging alone leaves BT.601 samples.
+        video_filter = (f"scale=out_color_matrix={SDR_COLOR_SPACE}:out_range=tv,format={OUTPUT_PIXEL_FORMAT},"
+                        f"noise=alls={grain_strength}:allf=t,setparams=colorspace={SDR_COLOR_SPACE}:"
+                        f"color_primaries={SDR_COLOR_SPACE}:color_trc={SDR_COLOR_SPACE}")
         self.process = subprocess.Popen(
             [FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
              "-r", str(fps), "-i", "-", "-i", audio_path, "-map", "0:v", "-map", "1:a",
-             "-vf", f"format=yuv420p,noise=alls={grain_strength}:allf=t", "-af", audio_filter,
-             "-c:v", "libx264", "-crf", str(crf), "-preset", "medium", "-pix_fmt", "yuv420p",
+             "-vf", video_filter, "-af", audio_filter,
+             "-c:v", "libx264", "-crf", str(crf), "-preset", "medium", "-pix_fmt", OUTPUT_PIXEL_FORMAT,
              "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", output_path],
             stdin=subprocess.PIPE)
 
