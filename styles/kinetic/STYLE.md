@@ -18,7 +18,7 @@ El MP4 se entrega en SDR BT.709 de rango limitado, como [recomienda YouTube para
 
 ## Dirección automática
 
-Cuando se pide la edición autónoma, `~/ekia/tools/auto_edit.py` dirige al motor mediante `styles/kinetic/automatic.py trabajo.json`. Se mantiene el flujo participativo para quien quiera elegir sus propios ganchos y ajustar la edición. Los videos anteriores también se editaron con IA.
+Para una edición completa seguí el [recorrido del pedido](../../AGENTS.md#cómo-encarar-un-pedido-de-edición). Por defecto, `~/ekia/tools/auto_edit.py` dirige al motor mediante `styles/kinetic/automatic.py trabajo.json`. Se mantiene el flujo participativo para quien quiera elegir sus propios ganchos y ajustar la edición. Los videos anteriores también se editaron con IA.
 
 - El trabajo lleva el corte vertical en `input`, su lista de cortes al lado, una lista de palabras sincronizadas en `words`, una ruta nueva en `output`, una o dos líneas en `hook` y las indicaciones de `editorial`. La transcripción del corte queda intacta. La copia de subtítulos de la persona conserva los tiempos, las mayúsculas de sus palabras clave y el voseo que se haya configurado.
 - El motor mide el gancho con la tipografía pesada y el ancho seguro. Si en un solo renglón queda más chico que el tamaño base de los subtítulos, busca una división que permita agrandar el remate amarillo. La primera línea usa la serif blanca. Se conservan las palabras, la puntuación y los saltos que ya indicó la dirección. Si el corte dejaría suelta una negación, un artículo o una preposición, elige otra división o mantiene la frase entera.

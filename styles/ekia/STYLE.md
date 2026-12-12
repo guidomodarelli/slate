@@ -14,7 +14,7 @@
 
 ### Desde las grabaciones
 
-Ante un pedido de [edición autónoma](../../AGENTS.md#edición-autónoma), ejecutá `~/ekia/tools/auto_edit.py` con el Python del kit. El director usa este estilo por defecto en un proyecto sin perfil ni estilo indicado. Para pedirlo expresamente, agregá `--style ekia`. Las tomas de voz se transcriben y se cortan en el mismo recorrido. Elegí solo recursos autorizados según el perfil y las indicaciones del proyecto. La opción de gráficos `auto` puede sumar una plantilla 3D si ayuda a explicar la frase y el equipo la admite.
+Para una edición completa seguí el [recorrido del pedido](../../AGENTS.md#cómo-encarar-un-pedido-de-edición). Por defecto, ejecutá `~/ekia/tools/auto_edit.py` con el Python del kit. El director usa este estilo en un proyecto sin perfil ni estilo indicado. Para pedirlo expresamente, agregá `--style ekia`. Las tomas de voz se transcriben y se cortan en el mismo recorrido. Elegí solo recursos autorizados según el perfil y las indicaciones del proyecto. La opción de gráficos `auto` puede sumar una plantilla 3D si ayuda a explicar la frase y el equipo la admite.
 
 El comando ya guarda `.director.json`, `.editorial.json`, `.words.json` y `.cuts.json` junto al MP4. Conservá también la carpeta `.work/`. Revisá la versión completa y los avisos de la entrega. Cuando la persona quiera intervenir antes de exportar, usá `--draft` y retomá con `finish` al aprobar el borrador.
 
