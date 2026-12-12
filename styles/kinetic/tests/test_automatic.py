@@ -457,3 +457,52 @@ def test_invalid_render_data_is_rejected_before_opening_the_video(tmp_path, fiel
     assert result.returncode == 2 and field in result.stderr, diagnosis(
         f"falta diagnóstico del campo {field}", "el error termina en otro paso", "automatic.py"
     )
+
+
+def test_cut_sound_follows_the_change_of_scene_and_leaves_room_for_spoken_emphasis(tmp_path):
+    from PIL import Image
+    from auto_plan import build_job_plan
+    from editorial.plan import build_plan
+
+    graphic = tmp_path / "illustration.png"
+    Image.new("RGB", (200, 150), "yellow").save(graphic)
+    words = [{"word": token, "start": index * .4, "end": index * .4 + .37}
+             for index, token in enumerate("Un error. Tres formas de arreglarlo. Primero revisá el archivo.".split())]
+    job = {"input": "clip.mp4", "output": "result.mp4", "hook": ["Un error"],
+           "editorial": {"gap": 2.0, "cues": [{"word_index": 1, "intent": "warning", "strength": .85},
+                                  {"word_index": 7, "intent": "action"}]},
+           "b_roll": [{"start": 1.2, "end": 1.6, "path": str(graphic)},
+                      {"start": 1.6, "end": 2, "path": str(graphic)}]}
+    cuts = [.45, .8, 1.2, 1.6, 2.0, 2.4, 2.8, 3.2, 3.6]
+    events = build_plan(words, 4, job)
+    plan = build_job_plan(job, words, events, 4, cuts, np.tile([500., 750.], (100, 1)), 130, tmp_path)
+    effects = {round(sound.time, 2): sound.kind for sound in plan.sound_events}
+    assert effects[.4] == "impact" and len(effects) == len(plan.sound_events) == len(cuts), diagnosis(
+        f"se perdió el acento o se superponen sonidos ({effects})", "el énfasis de voz se tapa", "auto_plan.py")
+    assert effects[1.2] != effects[1.6], diagnosis(
+        "los dos apoyos usan el mismo sonido", "no se distingue la entrada del siguiente paso", "auto_plan.py")
+    assert len({effects[.8], effects[2.0], effects[2.4]}) > 1, diagnosis(
+        "un único barrido cubre la secuencia", "el montaje se vuelve mecánico", "auto_plan.py")
+    assert all(sound.level in ("subtle", "medium") for sound in plan.sound_events), diagnosis(
+        "un efecto automático usa intensidad alta", "la voz debe quedar adelante", "auto_plan.py")
+
+
+def test_short_cuts_do_not_repeat_the_same_whoosh():
+    from auto_plan import _sounds
+
+    cuts = [.3, .8, 1.2, 1.6, 2.0, 3.5, 5.0]
+    effects = _sounds([], cuts, [])
+    assert [event.time for event in effects] == cuts and len({event.kind for event in effects}) >= 2, diagnosis(
+        "los cortes rápidos repiten el barrido", "distraen en vez de acompañar la voz", "auto_plan.py")
+
+
+@pytest.mark.parametrize("accent", [32.36, 32.355])
+def test_a_cut_before_an_insert_always_has_sound_even_near_a_following_beat(accent):
+    from auto_plan import _sounds
+
+    events = [{"layer": "sfx", "kind": "click", "start": accent, "strength": .5}]
+    effects = _sounds(events, [32.2331], [{"start": 32.24, "end": 33.09}])
+    assert len(effects) == 2 and abs(effects[0].time - 32.2331) < .01, diagnosis(
+        "se perdió el sonido del corte anterior a la palabra", "la entrada de apoyo quedó muda", "auto_plan.py")
+    assert effects[-1].time == accent and effects[-1].kind == "click", diagnosis(
+        "se perdió el acento de voz solicitado", "los sonidos de corte tienen menor prioridad", "auto_plan.py")
