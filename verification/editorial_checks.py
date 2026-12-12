@@ -3,7 +3,8 @@ import json
 import os
 import sys
 
-from reel_contracts import (EDITORIAL_SUFFIX, JOINED_EDITORIAL_KEY, JOINED_PIECES_KEY, KIND_GRAPHIC, KIND_TEXT,
+from reel_contracts import (EDITORIAL_SUFFIX, JOINED_EDITORIAL_KEY, JOINED_PATH_KEYS, JOINED_PIECES_KEY,
+                            KIND_GRAPHIC, KIND_TEXT,
                             SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, WORDS_SUFFIX, companion_path)
 from results import CheckResult, ERROR, OK, WARNING
 from sound_checks import load_sound_record
@@ -49,14 +50,49 @@ def check_editorial_report(video_path, transcription_path=None):
     return results or [CheckResult(CHECK_NAME, OK, LAYER_SUMMARY)]
 
 
+def _editorial_videos(manifest, cuts_path):
+    """Walk nested joins relative to their own manifests, reviewing reused pieces only once."""
+    from checks import load_cuts_manifest
+
+    video_key, list_key = JOINED_PATH_KEYS
+    active = set()
+    visited = set()
+    videos = {}
+
+    def visit(path, current=None):
+        identity = os.path.normcase(os.path.realpath(path))
+        if identity in active:
+            raise ValueError(f"ciclo entre listas de piezas en «{path}»")
+        if identity in visited:
+            return
+        active.add(identity)
+        if current is None:
+            current = load_cuts_manifest(path)
+        folder = os.path.dirname(path)
+        for piece in current.get(JOINED_PIECES_KEY, []):
+            if piece.get(JOINED_EDITORIAL_KEY):
+                video = os.path.abspath(os.path.join(folder, piece[video_key]))
+                videos[video] = None
+            else:
+                visit(os.path.abspath(os.path.join(folder, piece[list_key])))
+        active.remove(identity)
+        visited.add(identity)
+
+    visit(cuts_path, manifest)
+    return videos
+
+
 def check_joined_editorial(manifest, cuts_path):
     """Check each public render on its own timeline. Its first camera cue starts at the piece boundary."""
     findings = []
     missing_in_all = None
-    for piece in manifest.get(JOINED_PIECES_KEY, []):
-        if not isinstance(piece, dict) or not piece.get(JOINED_EDITORIAL_KEY):
-            continue
-        video = os.path.join(os.path.dirname(cuts_path), piece["video"])
+    try:
+        videos = _editorial_videos(manifest, cuts_path)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        return [CheckResult(CHECK_NAME, ERROR, f"ERROR: no pude recorrer las piezas de «{cuts_path}» ({error}). "
+                            "POR QUÉ: no se pueden verificar los informes originales. CÓMO: restaurá las listas "
+                            "de cortes de las piezas y revisá sus rutas antes de volver a unir.")]
+    for video in videos:
         results, missing = _review_report(video, partial=True)
         missing_in_all = missing if missing_in_all is None else missing_in_all & missing
         for result in results:
