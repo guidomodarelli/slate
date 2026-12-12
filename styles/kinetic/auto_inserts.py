@@ -1,7 +1,10 @@
 """Timed cutaways for external images or clips, including pre-rendered 3D graphics."""
 
 from contextlib import nullcontext
+from copy import copy
+from dataclasses import replace
 from functools import lru_cache
+import logging
 import math
 from pathlib import Path
 import subprocess
@@ -10,12 +13,13 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
-from face_avoidance import ink_boxes
+from face_avoidance import face_boxes, ink_boxes, keep_off_face
 from layout_record import KIND_GRAPHIC, active_recorder
 from motion import ease_out_cubic, paste_rgba
 from overlays import POP_SECONDS, Overlay
 from pixel_morph import MORPH_SECONDS, switch_order
 from pixel_stage import BOB_PERIOD_SECONDS, BOB_PX, DEFAULT_BACKGROUND_PIXEL, pixel_grid_background
+from render import _scene_at
 from safe_layout import ICONS_TOP, SAFE_CENTER_X, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X, UPPER_RIGHT
 from scenes import Scene, ScenePart, TalkingScene
 from text_layers import WordBlock
@@ -67,7 +71,7 @@ class FloatingIcon(Overlay):
         self.x += delta_x
         self.y += delta_y
 
-    def allow_reading_time(self, limit, cuts, blocks):
+    def allow_reading_time(self, limit):
         """Allow up to one spring's duration for a shortfall, without moving the entry or its sound."""
         length = self.end - self.start
         if (
@@ -84,21 +88,26 @@ class FloatingIcon(Overlay):
         stop = min(boxes) + minimum
         end = stop / FRAMES_PER_SECOND
         if self.end < end <= min(limit, self.end + POP_SECONDS):
-            crosses_cut = any(self.end <= cut < end for cut in cuts)
             self.end = end
-            # Reserve the upper corner below the title for the whole appearance. Otherwise
-            # the new face position can send just the last frame to the opposite side.
-            if crosses_cut:
-                self._lift_below_title(blocks, range(first, stop))
 
-    def _lift_below_title(self, blocks, frames):
+    def lift_below_title(self, blocks, faces):
+        """Leave clearance for the whole spring and bob between the title and the highest face."""
+        frames = list(faces)
         titles = (block for block in blocks if isinstance(block, WordBlock) and block.anchor[1] < ICON_Y)
         title_bottom = max(
             (box[3] for title in titles for box in ink_boxes(title, frames).values()),
             default=SAFE_TOP,
         )
-        top = min(box[1] for box in ink_boxes(self, frames).values())
-        self.y += max(SAFE_TOP + ICON_SIDE / 2, title_bottom + ICON_MARGIN) - top
+        target = max(SAFE_TOP + ICON_SIDE / 2, title_bottom + ICON_MARGIN)
+        height = min(face[1] for face in faces.values()) - target - ICON_MARGIN - 2 * BOB_PX
+        if height <= 0:
+            return
+        boxes = ink_boxes(self, frames)
+        peak = max(box[3] - box[1] for box in boxes.values())
+        if height < peak:
+            self.size = tuple(max(1, math.floor(side * height / peak)) for side in self.size)
+            boxes = ink_boxes(self, frames)
+        self.y += target - min(box[1] for box in boxes.values())
 
     def _draw(self, canvas, time):
         presence = self._presence(time)
@@ -255,12 +264,44 @@ def _sequences(entries, descriptions):
         yield sequence
 
 
-def build_scenes(job, timeline, duration, folder, centers, cuts, blocks):
+def stabilize_icons(plan, centers, cuts):
+    """Rehearse native avoidance before committing an icon to opposite sides of a cut."""
+    changes = [*cuts, *plan.framing_timeline.cut_times()]
+    icons = [
+        block
+        for block in plan.text_blocks
+        if isinstance(block, FloatingIcon) and any(block.start < cut < block.end for cut in changes)
+    ]
+    if not icons:
+        return
+    # Approved inserts never overlap. Only the text layers can compete with these copies.
+    text = [block for block in plan.text_blocks if not isinstance(block, FloatingIcon)]
+    probes = [copy(icon) for icon in icons]
+    preview = replace(plan, text_blocks=[*text, *probes])
+    keep_off_face(
+        preview,
+        len(centers),
+        centers,
+        plan.eye_span_px,
+        _scene_at,
+        report=logging.getLogger(__name__).debug,
+        video_cut_times=cuts,
+    )
+    for icon, probe in zip(icons, probes):
+        if probe.face_shift is None:
+            continue
+        sides = {probe.x + shift < UPPER_CENTER_X for _, shift in probe.face_shift.points}
+        if len(sides) > 1:
+            first, stop = frame_range(icon.start, icon.end, len(centers) / FRAMES_PER_SECOND, FRAMES_PER_SECOND)
+            faces = face_boxes(plan.scenes, range(first, stop), centers, plan.eye_span_px, _scene_at)
+            icon.lift_below_title(text, faces)
+
+
+def build_scenes(job, timeline, duration, folder, centers):
     """Keep independent illustrations beside the speaker, and use the stage for explanations."""
     entries = job.get("b_roll", [])
     validate(entries, duration, FRAMES_PER_SECOND)
     descriptions = {(item["start"], item["end"]): item for item in job.get("inserts", [])}
-    changes = [*cuts, *timeline.cut_times()]
     scenes, overlays = [], []
     previous = 0.0
     following = 0
@@ -270,7 +311,7 @@ def build_scenes(job, timeline, duration, folder, centers, cuts, blocks):
         if len(states) == 1 and first["placement"] == "icon":
             icon = FloatingIcon(first, centers)
             limit = entries[following]["start"] if following < len(entries) else duration
-            icon.allow_reading_time(limit, changes, blocks)
+            icon.allow_reading_time(limit)
             overlays.append(icon)
             continue
         if first["start"] > previous:
