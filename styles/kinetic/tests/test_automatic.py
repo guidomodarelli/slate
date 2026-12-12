@@ -10,6 +10,7 @@ import pytest
 
 ENGINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ENGINE))
+sys.path.append(str(Path.home() / "ekia" / "tools"))
 from auto_eyes import MissingSubject, complete_track, detect_landmarks
 
 
@@ -122,7 +123,7 @@ def test_no_dialogue_is_distinct_from_an_invalid_job(tmp_path):
     )
 
 
-def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=()):
+def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=()):
     from auto_plan import build_job_plan
     from thresholds import KIT_FOLDER
 
@@ -138,6 +139,7 @@ def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=()):
         output=str(folder / "salida.mp4"),
         hook=["Antes de", "empezar"],
         b_roll=list(inserts),
+        inserts=list(descriptions),
         music="tema.wav",
         music_level_db=music_level,
         editorial={
@@ -506,3 +508,270 @@ def test_a_cut_before_an_insert_always_has_sound_even_near_a_following_beat(acce
         "se perdió el sonido del corte anterior a la palabra", "la entrada de apoyo quedó muda", "auto_plan.py")
     assert effects[-1].time == accent and effects[-1].kind == "click", diagnosis(
         "se perdió el acento de voz solicitado", "los sonidos de corte tienen menor prioridad", "auto_plan.py")
+
+
+def _illustration(folder, name, color, start, end):
+    from PIL import Image, ImageDraw
+
+    path = folder / f"{name}.png"
+    image = Image.new("RGBA", (80, 80))
+    ImageDraw.Draw(image).rectangle((10, 10, 69, 69), fill=color)
+    image.save(path)
+    return {"path": str(path), "start": start, "end": end}
+
+
+def test_single_transparent_icon_springs_in_beside_the_moving_face(tmp_path):
+    from constants import CANVAS_SIZE, FRAMES_PER_SECOND
+    from face_avoidance import keep_off_face
+    from layout_record import LayoutRecorder
+    from PIL import Image
+    from render import _scene_at, _compose
+    from scenes import FrameContext
+    from safe_layout import intrusions
+
+    shot = _illustration(tmp_path, "state", "#00ff24", 0.28, 2.68)
+    plan = native_plan(tmp_path, inserts=[shot])
+    track = np.array([(380.0, 740.0)] * 32 + [(700.0, 740.0)] * 49)
+    keep_off_face(plan, 81, track, 130, _scene_at, video_cut_times=[1.28])
+    canvas = Image.new("RGB", CANVAS_SIZE, "#305679")
+    sampled = [8, 14, 22, 41, 50]
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        for frame in sampled:
+            recorder.begin_frame(frame)
+            output = _compose(plan, FrameContext(frame / 25, canvas, None, tuple(track[frame]), eye_span=130), recorder)
+            assert max(output[500, 30]) > 100, diagnosis(
+                "el ícono reemplazó el plano de la persona", "se pierde la expresión", "auto_inserts.py"
+            )
+            assert np.count_nonzero(output[:, :, 1] == 255) > 100, diagnosis(
+                "no se dibujó la ilustración entregada", "el ícono debe respetar el catálogo", "auto_inserts.py"
+            )
+        layout = recorder.as_dict(81)
+    face = next(item for item in layout["elements"] if item["kind"] == "face")
+    icon = next(item for item in layout["elements"] if item["kind"] == "graphic" and len(item["boxes"]) == len(sampled))
+    for (frame, left, top, right, bottom), (_, face_left, _, face_right, _) in zip(icon["boxes"], face["boxes"]):
+        assert not intrusions((left, top, right, bottom)) and (right <= face_left or left >= face_right), diagnosis(
+            f"el ícono tapa la cara o la interfaz en el cuadro {frame}",
+            "el movimiento debe liberar la cara",
+            "auto_inserts.py",
+        )
+    sizes = [right - left for _, left, _, right, _ in icon["boxes"]]
+    assert sizes[0] < sizes[1] and len(set(sizes)) >= 3, diagnosis(
+        "el ícono quedó estático", "debe crecer con resorte", "auto_inserts.py"
+    )
+
+
+def test_related_states_share_one_stage_with_no_flash_between_frames(tmp_path):
+    from render import _scene_at
+    from scenes import FrameContext, TalkingScene
+
+    inserts = [_illustration(tmp_path, "left", "blue", 0.24, 1.2), _illustration(tmp_path, "right", "red", 1.36, 2.6)]
+    descriptions = [
+        dict(id=name, family="transfer", start=item["start"], end=item["end"])
+        for name, item in zip(["initial", "ready"], inserts)
+    ]
+    plan = native_plan(tmp_path, inserts=inserts, descriptions=descriptions)
+    stage = _scene_at(plan.scenes, 1.12)
+    assert all(
+        _scene_at(plan.scenes, frame / 25) is stage and not isinstance(stage, TalkingScene) for frame in range(6, 65)
+    ), diagnosis(
+        "hubo un destello de cámara entre dos estados",
+        "se cortó la continuidad de una misma transformación",
+        "auto_inserts.py",
+    )
+    start, middle, finish = [
+        np.asarray(stage.render(FrameContext(time, None, None, (430, 700)))) for time in (1.26, 1.56, 2.31)
+    ]
+    assert start[810, 480, 2] == 255 and finish[810, 480, 0] == 255, diagnosis(
+        "se reordenaron los gráficos", "se perdió el cambio original", "auto_inserts.py"
+    )
+    assert np.count_nonzero(middle[:, :, 0] == 255) > 1000 and np.count_nonzero(middle[:, :, 2] == 255) > 1000, diagnosis(
+        "el segundo estado reemplazó al primero de golpe", "debe verse la transformación", "auto_inserts.py"
+    )
+
+
+def test_merely_adjacent_icons_from_different_families_do_not_hide_the_speaker(tmp_path):
+    from render import _scene_at
+    from scenes import TalkingScene
+
+    inserts = [_illustration(tmp_path, "first", "blue", 0.24, 1.2), _illustration(tmp_path, "second", "red", 1.2, 2.62)]
+    descriptions = [
+        dict(id=name, family=name, start=item["start"], end=item["end"])
+        for name, item in zip(["first", "second"], inserts)
+    ]
+    plan = native_plan(tmp_path, inserts=inserts, descriptions=descriptions)
+    assert all(isinstance(_scene_at(plan.scenes, time), TalkingScene) for time in (0.6, 1.2, 1.6)), diagnosis(
+        "dos iconos independientes ocultaron la cara",
+        "la proximidad no los convierte en una secuencia de estados",
+        "auto_inserts.py",
+    )
+
+
+def test_spoken_closing_keyword_stays_above_the_face_without_duplication():
+    from auto_plan import _captions
+    from safe_layout import block_box, intrusions
+    from text_layers import WordBlock
+    from constants import YELLOW
+
+    sentence = "Este es el primer paso. Comentá PLAN y te lo mando. Usalo mañana."
+    words = [
+        {"word": text, "start": index * 0.85, "end": index * 0.85 + 0.8} for index, text in enumerate(sentence.split())
+    ]
+    events = [
+        dict(layer="graphic", kind="arrow", start=words[6]["start"], end=words[6]["end"], word_index=6),
+        dict(layer="text", kind="emphasis", start=words[6]["start"], end=words[6]["end"], word_index=6),
+    ]
+    duration = words[-1]["end"] + 0.3
+    captions = [block for block in _captions(words, duration, events) if isinstance(block, WordBlock)]
+    assert [word.text for block in captions for word in block.words] == sentence.lower().replace("plan", "PLAN").replace(
+        ".", ""
+    ).split(), diagnosis("el cierre duplica o pierde texto", "la palabra autorizada aparece una vez", "auto_plan.py")
+    title = next(block for block in captions if "PLAN" in block.layout_label())
+    assert block_box(title)[3] < 520 and not intrusions(block_box(title)) and title.words[-1].color == YELLOW, diagnosis(
+        "falta destacar el pedido sobre el rostro", "el cierre compite con los subtítulos", "auto_plan.py"
+    )
+    assert title.is_visible(title.moment_at(duration - 0.12)) and title.words[-1].start == words[6]["start"], diagnosis(
+        "el pedido no quedó visible hasta el cierre", "se debe poder leer el llamado al final", "auto_plan.py"
+    )
+
+
+def test_neighboring_rendered_states_keep_the_same_projection(tmp_path):
+    from video_io import FFMPEG
+    from render import _scene_at
+    from scenes import FrameContext
+
+    entries = []
+    metadata = []
+    for number, color in enumerate(("blue", "green")):
+        clip = tmp_path / f"{number}.mp4"
+        subprocess.run(
+            [
+                FFMPEG,
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                f"color={color}:s=320x240:r=25:d=1",
+                "-an",
+                "-c:v",
+                "libx264",
+                str(clip),
+            ],
+            check=True,
+        )
+        start = 0.24 + number
+        entries.append(dict(start=start, end=start + 1, path=str(clip)))
+        metadata.append(dict(start=start, end=start + 1, id=f"state{number}", family="paper"))
+    plan = native_plan(tmp_path, inserts=entries, descriptions=metadata)
+    widths = []
+    for time, channel in [(1.2, 2), (1.24, 1)]:
+        scene = _scene_at(plan.scenes, time)
+        box = scene.layout_parts(time)[0].box
+        widths.append(box[2] - box[0])
+        frame = scene.render(FrameContext(time, None, None, (450, 810)))
+        assert frame.getpixel((480, 810))[channel] > 90 and abs(widths[-1] / (box[3] - box[1]) - 4 / 3) < 0.01, diagnosis(
+            "cambió la proporción del apoyo o se perdió un estado", "la animación 3D se deforma", "auto_inserts.py"
+        )
+    assert abs(widths[0] - widths[1]) <= 3, diagnosis(
+        f"el apoyo salta de {widths[0]} a {widths[1]} píxeles", "se reinició el zoom entre dos estados", "auto_inserts.py"
+    )
+
+
+def test_voice_emphasis_uses_larger_lettering_and_adapts_the_camera_to_face_size(tmp_path):
+    from auto_plan import build_job_plan
+    from text_layers import WordBlock
+    from safe_layout import block_box, intrusions
+    from editorial.plan import build_plan
+
+    words = [
+        dict(word=text, start=i * 0.5, end=i * 0.5 + 0.4) for i, text in enumerate("Otro mundo. Otro mundo.".split())
+    ]
+    job = dict(
+        input="source.mp4",
+        output="out.mp4",
+        hook=["Un mundo", "nuevo"],
+        editorial={"cues": [{"word_index": 1, "intent": "focus", "strength": 0.6}]},
+    )
+    events = build_plan(words, 2.4, job)
+    centers = np.tile([490.0, 730.0], (60, 1))
+    small, close = [build_job_plan(job, words, events, 2.4, [], centers, span, tmp_path) for span in (120, 180)]
+    regular, accented = [block for block in small.text_blocks if isinstance(block, WordBlock)][1:][::-1]
+    assert accented.words[1].width > regular.words[1].width and not intrusions(block_box(accented)), diagnosis(
+        "el foco del relato quedó igual que una palabra de paso",
+        "el énfasis debe distinguirse por tamaño",
+        "auto_plan.py",
+    )
+    assert small.framing_timeline.at(0.6)[1] > close.framing_timeline.at(0.6)[1], diagnosis(
+        "un primer plano y una toma lejana reciben el mismo zoom",
+        "el ojo debe guiar la escala del encuadre",
+        "auto_plan.py",
+    )
+
+
+def test_rendered_scene_continues_the_kit_background(tmp_path):
+    from video_io import FFMPEG
+    from render import _scene_at
+    from scenes import FrameContext
+    from editorial.b_roll import MATTE
+
+    clip = tmp_path / "scene.mp4"
+    tone = "0x" + bytes(MATTE).hex()
+    subprocess.run(
+        [
+            FFMPEG,
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color={tone}:s=320x240:r=25:d=1",
+            "-an",
+            "-c:v",
+            "libx264",
+            str(clip),
+        ],
+        check=True,
+    )
+    plan = native_plan(tmp_path, inserts=[dict(start=0.24, end=1.24, path=str(clip))])
+    scene = _scene_at(plan.scenes, 0.8)
+    frame = np.asarray(scene.render(FrameContext(0.8, None, None, (380, 770))))[:, :, :3].astype(int)
+    assert np.max(np.abs(frame - MATTE)) < 5, diagnosis(
+        "aparece un marco alrededor del apoyo generado", "el fondo tiene que continuar hasta el borde", "auto_inserts.py"
+    )
+
+
+def test_reviewer_recognizes_repeated_icons_and_the_whole_transition(tmp_path):
+    from constants import CANVAS_SIZE, FRAMES_PER_SECOND
+    from layout_record import LayoutRecorder
+    from layout_checks import load_layout, check_graphic_scenes
+    from results import WARNING
+    from PIL import Image
+    from render import _compose
+    from scenes import FrameContext
+
+    inserts = [
+        _illustration(tmp_path, "first", "blue", 0.04, 0.40),
+        _illustration(tmp_path, "second", "green", 0.64, 0.89),
+        _illustration(tmp_path, "third", "red", 0.89, 1.25),
+        _illustration(tmp_path, "again", "blue", 2.55, 3.1),
+    ]
+    descriptions = [
+        dict(id=name, family=family, start=item["start"], end=item["end"])
+        for name, family, item in zip(["icon", "one", "two", "icon"], ["icon", "set", "set", "icon"], inserts)
+    ]
+    plan = native_plan(tmp_path, inserts=inserts, descriptions=descriptions)
+    frame = Image.new("RGB", CANVAS_SIZE, "#484854")
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        for index in range(81):
+            recorder.begin_frame(index)
+            _compose(plan, FrameContext(index / 25, frame, None, (450, 820)), recorder)
+        layout = load_layout(recorder.write(plan.output_path, 81))
+    report = check_graphic_scenes(layout)
+    assert report.status == WARNING and "se repite" in report.detail and "icon" in report.detail, diagnosis(
+        f"no se detectó el gráfico repetido ({report.detail})",
+        "se debe revisar la repetición incluso entre archivos distintos",
+        "auto_inserts.py",
+    )
+    assert "one" in report.detail and "two" in report.detail and "menos" in report.detail, diagnosis(
+        f"no se detectó la secuencia fugaz ({report.detail})", "cada secuencia cuenta como una escena", "auto_inserts.py"
+    )

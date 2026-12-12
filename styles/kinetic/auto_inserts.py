@@ -1,24 +1,34 @@
 """Timed cutaways for external images or clips, including pre-rendered 3D graphics."""
 
+from contextlib import nullcontext
 from functools import lru_cache
+import math
 from pathlib import Path
 import subprocess
 
+import numpy as np
 from PIL import Image, ImageOps
 
-from constants import FRAMES_PER_SECOND
-from layout_record import active_recorder
-from motion import ease_out_cubic
-from pixel_stage import DEFAULT_BACKGROUND_PIXEL, pixel_grid_background
-from safe_layout import SAFE_CENTER_X, SAFE_LEFT, SAFE_RIGHT
+from constants import CANVAS_SIZE, FRAMES_PER_SECOND
+from layout_record import KIND_GRAPHIC, active_recorder
+from motion import ease_out_cubic, paste_rgba
+from overlays import Overlay
+from pixel_morph import MORPH_SECONDS, switch_order
+from pixel_stage import BOB_PERIOD_SECONDS, BOB_PX, DEFAULT_BACKGROUND_PIXEL, pixel_grid_background
+from safe_layout import ICONS_TOP, SAFE_CENTER_X, SAFE_LEFT, SAFE_RIGHT, UPPER_CENTER_X, UPPER_RIGHT
 from scenes import Scene, ScenePart, TalkingScene
 from video_io import FFMPEG
-from editorial.b_roll import STILL_IMAGES, frame_range, validate
+from editorial.b_roll import MATTE, STILL_IMAGES, frame_range, validate
+from editorial.plan import MIN_GRAPHIC_SECONDS
 
 # Leave space between the title at the top and two lines of captions at the bottom.
 CONTENT_SIZE = (SAFE_RIGHT - SAFE_LEFT - 56, 570)
 CONTENT_CENTER_Y = 810
 INTRO_SCALE = 0.88
+ICON_SIDE = 210
+ICON_MARGIN = 20
+ICON_Y = ICONS_TOP - ICON_SIDE / 2 - ICON_MARGIN - BOB_PX
+TRANSITION_CELL = 12
 
 
 @lru_cache(maxsize=1)
@@ -32,23 +42,59 @@ def _image(path):
         return ImageOps.exif_transpose(source).convert("RGBA")
 
 
+class FloatingIcon(Overlay):
+    """The approved raster floats on the free side of the frame and follows the native face avoidance."""
+
+    avoids_face = True
+
+    def __init__(self, entry, centers):
+        super().__init__(entry["start"], entry["end"])
+        self.path = Path(entry["path"])
+        self.layout_scene = entry["id"]
+        self.layout_label = f"ícono «{self.layout_scene}»"
+        first = min(len(centers) - 1, round(self.start * FRAMES_PER_SECOND))
+        stop = max(first + 1, round(self.end * FRAMES_PER_SECOND))
+        right = np.median(centers[first:stop, 0]) < UPPER_CENTER_X
+        offset = ICON_SIDE / 2 + ICON_MARGIN
+        self.x = UPPER_RIGHT - offset if right else SAFE_LEFT + offset
+        self.y = ICON_Y
+        self.size = ImageOps.contain(_image(self.path), (ICON_SIDE, ICON_SIDE)).size
+
+    def translate(self, delta_x, delta_y):
+        self.x += delta_x
+        self.y += delta_y
+
+    def _draw(self, canvas, time):
+        presence = self._presence(time)
+        width, height = (round(dimension * presence) for dimension in self.size)
+        if min(width, height) > 0:
+            sprite = _image(self.path).resize((width, height), Image.Resampling.NEAREST)
+            bob = BOB_PX * math.sin(2 * math.pi * (time - self.start) / BOB_PERIOD_SECONDS)
+            paste_rgba(canvas, sprite, self.x - width / 2, self.y + bob - height / 2)
+
+
 class InsertScene(Scene):
     """Fit the whole frame into the free space, without compositing the source audio."""
 
-    def __init__(self, entry, folder, index, duration):
-        super().__init__(entry["start"], entry["end"])
-        self.start_frame = round(self.start * FRAMES_PER_SECOND)
+    def __init__(self, entries, folder, index, duration):
+        entry = entries[0]
+        super().__init__(entry["start"], entries[-1]["end"])
+        self.states = entries
+        self.layout_scene = " → ".join(item["id"] for item in entries)
         self.path = Path(entry["path"])
         self.still = self.path.suffix.casefold() in STILL_IMAGES
-        if not self.still:
-            self._extract(folder / f"clip-{index}", duration)
-        image = _image(self._frame(self.start))
-        self.size = ImageOps.contain(image, CONTENT_SIZE).size
+        if self.still:
+            self.size = CONTENT_SIZE if len(entries) > 1 else ImageOps.contain(_image(self.path), CONTENT_SIZE).size
+        else:
+            self.clips = [
+                self._extract(item, folder / f"clip-{index}-{step}", duration) for step, item in enumerate(entries)
+            ]
 
-    def _extract(self, target, duration):
+    @staticmethod
+    def _extract(entry, target, duration):
         # Decode once to temporary files. Workers draw frames out of order.
-        self.start_frame, stop = frame_range(self.start, self.end, duration, FRAMES_PER_SECOND)
-        count = stop - self.start_frame
+        first, stop = frame_range(entry["start"], entry["end"], duration, FRAMES_PER_SECOND)
+        count = stop - first
         target.mkdir()
         width, height = CONTENT_SIZE
         filters = (
@@ -61,7 +107,7 @@ class InsertScene(Scene):
             "-xerror",
             "-nostdin",
             "-i",
-            str(self.path),
+            entry["path"],
             "-map",
             "0:v:0",
             "-an",
@@ -77,44 +123,118 @@ class InsertScene(Scene):
         ]
         subprocess.run(command, check=True)
         if not (target / f"{count - 1}.png").is_file():
-            raise ValueError(f"Faltan cuadros en «{self.path}». Acortá su tramo de b_roll.")
-        self.path = target
+            raise ValueError(f"Faltan cuadros en «{entry['path']}». Acortá su tramo de b_roll.")
+        return first, stop, target, _image(target / "0.png").size
 
-    def _frame(self, time):
-        index = max(0, round(time * FRAMES_PER_SECOND) - self.start_frame)
-        return self.path if self.still else self.path / f"{index}.png"
+    def _clip(self, time):
+        # A template can be split across several files. Keep its camera and hold its
+        # last actual frame in a short pause, without stretching or looping the clip.
+        index = round(time * FRAMES_PER_SECOND)
+        first, stop, target, size = next((clip for clip in reversed(self.clips) if clip[0] <= index), self.clips[0])
+        frame = max(0, min(index, stop - 1) - first)
+        return target / f"{frame}.png", size
 
     def _box(self, time):
         scale = INTRO_SCALE + (1 - INTRO_SCALE) * ease_out_cubic(self.progress(time))
-        width, height = (max(1, round(value * scale)) for value in self.size)
+        size = self.size if self.still else self._clip(time)[1]
+        width, height = (max(1, round(value * scale)) for value in size)
         left = round(SAFE_CENTER_X - width / 2)
         top = round(CONTENT_CENTER_Y - height / 2)
         return left, top, left + width, top + height
 
+    def _draw_at(self, time, size):
+        if not self.still or len(self.states) == 1:
+            image = _image(self.path if self.still else self._clip(time)[0])
+            resample = Image.Resampling.NEAREST if self.still and image.width < self.size[0] else Image.Resampling.LANCZOS
+            return image.resize(size, resample)
+        # Reuse the native pixel transition for any approved file. Share the camera and hold
+        # the previous state through short pauses, never switching back to the speaker between poses.
+        current = max(index for index, entry in enumerate(self.states) if entry["start"] <= time)
+        entry = self.states[current]
+        target = ImageOps.pad(_image(Path(entry["path"])), size, method=Image.Resampling.NEAREST)
+        elapsed = time - entry["start"]
+        transition = min(MORPH_SECONDS, (entry["end"] - entry["start"]) / 2)
+        if not current or elapsed >= transition:
+            return target
+        source = ImageOps.pad(_image(Path(self.states[current - 1]["path"])), size, method=Image.Resampling.NEAREST)
+        grid = switch_order(*(max(1, dimension // TRANSITION_CELL) for dimension in size))
+        mask = Image.fromarray((grid < elapsed / transition).astype("uint8") * 255).resize(size, Image.Resampling.NEAREST)
+        return Image.composite(target, source, mask)
+
     def render(self, context):
         left, top, right, bottom = self._box(context.time)
-        image = _image(self._frame(context.time))
-        resample = Image.Resampling.NEAREST if self.still and image.width < self.size[0] else Image.Resampling.LANCZOS
-        canvas = _backdrop().copy()
-        canvas.alpha_composite(image.resize((right - left, bottom - top), resample), (left, top))
+        canvas = _backdrop().copy() if self.still else Image.new("RGBA", CANVAS_SIZE, MATTE)
         recorder = active_recorder()
+        drawing = nullcontext()
         if recorder is not None:
             recorder.record_camera((left, top, right, bottom), self._part_id("camera"))
+            drawing = recorder.element(
+                self._part_id("insert"), KIND_GRAPHIC, "plano de apoyo", canvas, scene=self.layout_scene
+            )
+        with drawing:
+            paste_rgba(canvas, self._draw_at(context.time, (right - left, bottom - top)), left, top)
         return canvas
 
     def layout_parts(self, time):
         return [ScenePart(self._part_id("insert"), "plano de apoyo", self._box(time))]
 
 
-def build_scenes(entries, timeline, duration, folder):
+def _placement(entry):
+    path = Path(entry["path"])
+    if path.suffix.casefold() not in STILL_IMAGES:
+        return "clip"
+    alpha = _image(path).getchannel("A")
+    low, high = alpha.getextrema()
+    if not high:
+        raise ValueError(f"«{path.name}» es transparente por completo. Revisá la ilustración del catálogo.")
+    return "icon" if low == 0 else "photo"
+
+
+def _sequences(entries, descriptions):
+    """Link consecutive states, but never substitute an asset just because its id matches."""
+    sequence = []
+    for entry in entries:
+        info = descriptions.get((entry["start"], entry["end"]), {})
+        item = {
+            **entry,
+            "placement": _placement(entry),
+            "family": info.get("family"),
+            "id": info.get("id") or Path(entry["path"]).stem,
+        }
+        if sequence:
+            previous = sequence[-1]
+            together = (
+                item["placement"] != "photo"
+                and item["placement"] == previous["placement"]
+                and item["family"]
+                and item["family"] == previous["family"]
+                and item["id"] != previous["id"]
+                and item["start"] - previous["end"] < MIN_GRAPHIC_SECONDS
+            )
+            if not together:
+                yield sequence
+                sequence = []
+        sequence.append(item)
+    if sequence:
+        yield sequence
+
+
+def build_scenes(job, timeline, duration, folder, centers):
+    """Keep independent illustrations beside the speaker, and use the stage for explanations."""
+    entries = job.get("b_roll", [])
     validate(entries, duration, FRAMES_PER_SECOND)
-    scenes = []
+    descriptions = {(item["start"], item["end"]): item for item in job.get("inserts", [])}
+    scenes, overlays = [], []
     previous = 0.0
-    for index, entry in enumerate(entries):
-        if entry["start"] > previous:
-            scenes.append(TalkingScene(previous, entry["start"], timeline))
-        scenes.append(InsertScene(entry, folder, index, duration))
-        previous = entry["end"]
+    for index, states in enumerate(_sequences(entries, descriptions)):
+        first = states[0]
+        if len(states) == 1 and first["placement"] == "icon":
+            overlays.append(FloatingIcon(first, centers))
+            continue
+        if first["start"] > previous:
+            scenes.append(TalkingScene(previous, first["start"], timeline))
+        scenes.append(InsertScene(states, folder, index, duration))
+        previous = states[-1]["end"]
     if previous < duration:
         scenes.append(TalkingScene(previous, duration, timeline))
-    return scenes
+    return scenes, overlays
