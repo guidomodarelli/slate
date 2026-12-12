@@ -58,12 +58,14 @@ SHELL_TOOLS = {"Bash": False, "PowerShell": True}   # tool name -> uses the Powe
 # ---------------------------------------------------------------- command vocabulary
 EXECUTABLE_SUFFIXES = (".exe", ".cmd", ".bat", ".ps1", ".js")
 COMMAND_WRAPPERS = {"sudo", "command", "builtin", "exec", "nohup", "time", "env", "xargs", "nice"}
-DESTINATION_COMMANDS = {"cp", "copy", "copy-item", "cpi", "install", "rsync", "scp", "ln", "xcopy", "robocopy",
-                        "expand-archive"}
-REMOVING_COMMANDS = {"mv", "move", "move-item", "mi", "rename-item", "ren", "rni", "rename", "rm", "rmdir", "unlink",
-                     "del", "erase", "rd", "remove-item", "ri", "shred"}
-WRITING_COMMANDS = {"touch", "truncate", "mkdir", "md", "new-item", "ni", "tee", "tee-object", "set-content", "sc",
-                    "add-content", "ac", "out-file", "clear-content", "clc", "chmod", "chown", "patch", "dd"}
+# PowerShell's filesystem provider accepts both separators even on POSIX. Native executables keep literal paths.
+POWERSHELL_DESTINATIONS = {"copy", "copy-item", "cpi", "expand-archive"}
+POWERSHELL_REMOVALS = {"move", "move-item", "mi", "rename-item", "ren", "rni", "del", "erase", "rd", "remove-item", "ri"}
+POWERSHELL_WRITES = {"new-item", "ni", "tee-object", "set-content", "sc", "add-content", "ac", "out-file",
+                     "clear-content", "clc"}
+DESTINATION_COMMANDS = POWERSHELL_DESTINATIONS | {"cp", "install", "rsync", "scp", "ln", "xcopy", "robocopy"}
+REMOVING_COMMANDS = POWERSHELL_REMOVALS | {"mv", "rename", "rm", "rmdir", "unlink", "shred"}
+WRITING_COMMANDS = POWERSHELL_WRITES | {"touch", "truncate", "mkdir", "md", "tee", "chmod", "chown", "patch", "dd"}
 IN_PLACE_COMMANDS = {"sed", "perl", "ruby"}
 IN_PLACE_FLAG = re.compile(r"^(-[A-Za-z]*i.*|--in-place.*)$")
 DESTINATION_PARAMETERS = ("-destination", "-destinationpath")
@@ -165,7 +167,7 @@ def is_related(path, root):
     return is_inside(path, root) or is_inside(root, path)
 
 
-def resolve(text, folder, variables=None):
+def resolve(text, folder, variables=None, *, powershell=False):
     """Absolute native path of a word as the shell would see it: variables ($HOME, $env:X, %X%), ~ and /c/...; None
     when it cannot be known (an unknown variable, or a relative path with an unknown folder)."""
     if not text:
@@ -174,7 +176,7 @@ def resolve(text, folder, variables=None):
     expanded, unresolved = expand_variables(text, variables or {})
     if unresolved:
         return None
-    return to_native_path(expanded, folder)
+    return to_native_path(expanded, folder, powershell=powershell)
 
 
 def file_path_of(text, folder):
@@ -396,7 +398,7 @@ class CommandScanner:
         findings = []
         words, redirections = _split_redirections(words, self.redirection_targets)
         for target in redirections:
-            self._add_write(findings, target, folder, variables, "redirección >")
+            self._add_write(findings, target, folder, variables, "redirección >", provider_path=True)
         words = _unwrap(words)
         if not words:
             return findings
@@ -405,17 +407,19 @@ class CommandScanner:
             return findings
         findings += self._wrangler(words, name, arguments, folder, variables)
         if name in DESTINATION_COMMANDS:
-            self._add_write(findings, _destination_of(name, arguments), folder, variables, words[0])
+            self._add_write(findings, _destination_of(name, arguments), folder, variables, words[0],
+                            provider_path=name in POWERSHELL_DESTINATIONS)
         elif name in REMOVING_COMMANDS:
             for argument in _path_arguments(arguments):
-                self._add_write(findings, argument, folder, variables, words[0], related=True)
+                self._add_write(findings, argument, folder, variables, words[0], related=True,
+                                provider_path=name in POWERSHELL_REMOVALS)
         elif name in WRITING_COMMANDS:
             for argument in _path_arguments(arguments):
                 if name == "dd":
                     if not argument.startswith(DD_OUTPUT_PREFIX):
                         continue
                     argument = argument[len(DD_OUTPUT_PREFIX):]
-                self._add_write(findings, argument, folder, variables, words[0])
+                self._add_write(findings, argument, folder, variables, words[0], provider_path=name in POWERSHELL_WRITES)
         elif name in IN_PLACE_COMMANDS and any(IN_PLACE_FLAG.match(argument) for argument in arguments):
             for argument in _path_arguments(arguments):
                 self._add_write(findings, argument, folder, variables, f"{words[0]} -i")
@@ -441,8 +445,8 @@ class CommandScanner:
         return findings
 
     # -- helpers
-    def _add_write(self, findings, text, folder, variables, origin, related=False):
-        path = resolve(text, folder, variables)
+    def _add_write(self, findings, text, folder, variables, origin, *, related=False, provider_path=False):
+        path = resolve(text, folder, variables, powershell=self.powershell and provider_path)
         if path is None:
             return
         touches = is_related(path, self.paths.live) if related else is_inside(path, self.paths.live)

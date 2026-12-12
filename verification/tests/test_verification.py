@@ -549,6 +549,19 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
             assert found.problem is None and os.path.samefile(found.video, expected), f"{shell}: {command!r} → {found}"
 
 
+def test_powershell_location_accepts_both_path_separators_before_upload():
+    with tempfile.TemporaryDirectory() as folder:
+        target = os.path.join(folder, "3 Editados", "X", "reel.mp4")
+        os.makedirs(os.path.dirname(target))
+        open(target, "wb").close()
+        command = r"Set-Location '.\3 Editados/X'; python reloop.py upload reel.mp4"
+        uploads = find_uploads(command, folder, powershell=True)
+        assert len(uploads) == 1 and uploads[0].problem is None and os.path.samefile(uploads[0].video, target), (
+            "ERROR: el verificador perdió la carpeta de PowerShell al mezclar separadores. "
+            "POR QUÉ: impediría verificar el video desde su carpeta de trabajo. "
+            "CÓMO: revisá _change_directory en verification/pre_upload_hook.py.")
+
+
 def test_blocks_uploads_whose_video_it_cannot_find():
     with tempfile.TemporaryDirectory() as folder:
         open(os.path.join(folder, "reel.mp4"), "wb").close()

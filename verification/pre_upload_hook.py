@@ -115,9 +115,12 @@ def _scale_parser():
     return parser
 
 
-def to_native_path(path, base_folder):
-    """Ruta absoluta del sistema: ~, rutas de Git Bash (/c/Users/...) y relativas a base_folder (None si no se sabe)."""
+def to_native_path(path, base_folder, *, powershell=False):
+    """Resolve native, Git Bash and home paths. Pass powershell only for paths handled by its filesystem provider."""
     path = path.strip()
+    if powershell and os.name == "posix":
+        # Only provider paths use both separators. Normalize before expanding ~ or resolving .. components.
+        path = PATH_SEPARATORS.sub("/", path)
     if path.startswith("~"):
         path = os.path.expanduser(path)
     drive_match = GIT_BASH_DRIVE_PATH.match(path)
@@ -279,7 +282,7 @@ def _change_directory(arguments, folder, variables, powershell):
     target, unresolved = _expand(arguments[0], variables)
     if unresolved or target == "-":
         return None
-    return to_native_path(target, folder)
+    return to_native_path(target, folder, powershell=powershell)
 
 
 def expand_variables(text, variables):
