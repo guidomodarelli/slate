@@ -15,7 +15,8 @@
 - **Nada de jerga técnica de IA:** no se habla de skills, reglas ni zip. Se dice «la herramienta» o «Multitas».
 - **Nada inventado:** ni porcentajes de multas anuladas, ni testimonios, ni cifras de clientes. Lo único comprobable es el caso del amigo y los tiempos que contó Guido.
 - **No promete ganar:** ayuda a escribir un descargo sólido y verificado; el resultado lo decide el juzgado.
-- **Cierre de un anuncio:** lleva a la landing («Link en el perfil» o el botón del anuncio), no a comentar una palabra clave.
+- **El pedido de un anuncio:** lleva a la landing con el botón del anuncio, no a comentar una palabra clave (Guido, 13/12/2026: «Tocar el botón»). Se dice una vez a mitad del video («el botón de abajo te lleva a Multitas»), se recuerda en pantalla con el botón dibujado y una flecha dos veces más, y se repite en el cierre.
+- **Largo de un anuncio:** unos 55 s, y de la misma grabación una versión de 20 a 25 s, para probar las dos (Guido, 13/12/2026).
 
 ## Lo que le gusta y lo que no
 (A completar con el feedback de los primeros videos.)
