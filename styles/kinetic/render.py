@@ -31,7 +31,7 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, 
 from reel_contracts import (SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_END_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
                             SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY)
 from safe_layout import warn_about_scenes
-from scenes import FrameContext
+from scenes import FrameContext, TalkingScene
 from segmentation import wall_foreground_share
 from sound import MUSIC_DEFAULT_LEVEL_DB, BackgroundMusic, build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
@@ -593,7 +593,10 @@ def render(plan):
                 _draw_sequentially(plan, frame_count, eye_track, writer, recorder, started)
         finally:
             writer.close()
-        layout_path = recorder.write(plan.output_path, frame_count)
+        transitions = [effect.peak_time for effect in plan.pixelates]
+        transitions.extend(moment for scene in plan.scenes if isinstance(scene, TalkingScene)
+                           for moment in scene.timeline.cut_times() if scene.start <= moment < scene.end)
+        layout_path = recorder.write(plan.output_path, frame_count, transitions=transitions)
     os.remove(audio_path)
     _copy_input_companions(plan.video_path, plan.output_path)
     sound_path = write_sound_record(plan.output_path, plan.light_leaks, soundtrack)

@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 121 hechas (2 sin commit todavía) · 1 en curso · 6 pendientes (alto 1, medio 2, bajo 4).
+**Resumen:** 122 hechas (3 sin commit todavía) · 1 en curso · 6 pendientes (alto 1, medio 2, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (121)
+## Hecho (122)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -131,6 +131,7 @@
 | 2026-12-12 | `0da2900` | V16 | **Protección de Reloop al combinar separadores de ruta en PowerShell.** El guardián en Linux interpretaba una barra invertida de PowerShell como parte del nombre de archivo. El análisis distingue las rutas de sus cmdlets, alias y redirecciones de los argumentos literales de Bash y de ejecutables nativos. | El fallo también se reprodujo en la versión de partida. Se comprobó la resolución de rutas en una carpeta temporal con PowerShell 7.7.1. Pasaron las 24 pruebas del guardián y las 99 del verificador. |
 | 2026-12-12 | `203a2cd` | V17 | **Selección y revisión de apoyos por su función en la frase.** El nombre de un archivo no indica qué se ve ni cuándo mostrarlo. El modelo describe el material autorizado, contrasta los objetos con el relato y distingue una posibilidad de un resultado. La cámara respeta los rótulos persistentes en una esquina. La comprobación de voz y los controles técnicos complementan la muestra visual. En [EKIA #17](https://github.com/guidomodarelli/ekia/pull/17), `3c40321` conserva el orden y las descripciones del perfil al ofrecer nuevas plantillas. | Se probaron archivos sin etiquetas, imágenes parecidas, sinónimos, negaciones y cambios de estado de una familia. En la muestra horizontal del W3C, el logo pasó de tocar el borde en 18 de 229 cuadros a mantenerse completo en los 229. Los planes 2D y 3D recuperaron diez apoyos en los mismos intervalos. En otra prueba se ofrecieron cuatro archivos sin etiquetas y 16 plantillas. El director eligió la lista y el reloj del proyecto. |
 | 2026-12-12 | `6cbe872` | V18 | **Aviso cuando un ícono salta de lado durante su aparición.** El control de escenas y las tiras comparten la medición entre cuadros consecutivos de un mismo ícono visible. Si el salto supera media pantalla y alcanza el umbral de movimiento rápido, el informe indica el objeto, la distancia y los dos instantes. | En la primera versión se informó el salto de 614 px entre 34,72 y 34,76 s, coincidente con la tira del cuadro 869. En la muestra corregida no hubo aviso. Se probaron apariciones separadas, objetos distintos y movimiento intencional. |
+| 2026-12-14 | *sin commit todavía* | R11 | **Bloquear entregas kinéticas incompletas.** Los tres anuncios pasaban con subrayados como único gráfico registrado y con informes copiados antes del último cambio del MP4. Ahora se comprueban ilustraciones, recursos pedidos, transiciones, efectos en cortes y la huella del video. | Pruebas de verificación y render kinético. El verificador rechazó las tres copias de los anuncios anteriores. |
 
 ## En curso (1)
 

@@ -6,6 +6,7 @@ import sys
 from reel_contracts import (EDITORIAL_SUFFIX, JOINED_EDITORIAL_KEY, JOINED_PATH_KEYS, JOINED_PIECES_KEY,
                             KIND_GRAPHIC, KIND_TEXT,
                             SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, WORDS_SUFFIX, companion_path)
+from kinetic_delivery import is_illustration
 from results import CheckResult, ERROR, OK, WARNING
 from sound_checks import load_sound_record
 from thresholds import KIT_FOLDER
@@ -118,7 +119,7 @@ def check_kinetic_layers(video_path, layout):
         return CheckResult(CHECK_NAME, WARNING, "El layout anterior no registra la cámara. Revisá las cuatro "
                            "capas a mano o volvé a renderizar con el motor kinético actual.")
     animated = {element.kind for element in layout.elements
-                if element.kind in (KIND_GRAPHIC, KIND_TEXT) and _has_motion(element, layout.frame_count)}
+                if (element.kind == KIND_TEXT or is_illustration(element)) and _has_motion(element, layout.frame_count)}
     sound, _ = load_sound_record(video_path)
     duration = layout.frame_count / layout.fps
     evidence = {
@@ -130,7 +131,9 @@ def check_kinetic_layers(video_path, layout):
     }
     missing = [label for label, found in evidence.items() if not found]
     if missing:
-        return CheckResult(CHECK_NAME, ERROR, f"ERROR: falta evidencia de {', '.join(missing)}. POR QUÉ: la "
-                           "versión completa necesita las cuatro capas. CÓMO: revisá reel_plan.py, las cajas en "
-                           ".layout.json y los efectos en .sound.json. Renderizá de nuevo y verificá la versión unida.")
+        reason = ("Un trazo de énfasis no reemplaza una ilustración animada." if "gráfico animado" in missing
+                  else "La versión completa necesita las cuatro capas.")
+        return CheckResult(CHECK_NAME, ERROR, f"ERROR: falta evidencia de {', '.join(missing)}. POR QUÉ: {reason} "
+                           "CÓMO: revisá los gráficos y textos en .layout.json y los efectos en .sound.json. "
+                           "Renderizá de nuevo y verificá la versión unida.")
     return CheckResult(CHECK_NAME, OK, LAYER_SUMMARY)

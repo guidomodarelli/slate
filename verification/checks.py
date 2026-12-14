@@ -12,6 +12,7 @@ from closing_question import check_closing_question
 from contact_sheet import make_contact_sheet
 from editorial_checks import (CHECK_NAME as LAYERS_CHECK_NAME, check_editorial_report, check_joined_editorial,
                               check_kinetic_layers, has_editorial_report)
+from kinetic_delivery import check_delivery, project_requirements
 from join_silences import CutSide, check_join_silences
 from layout_checks import check_layout, layout_path_for, load_layout
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY,
@@ -528,14 +529,19 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     cut_results = check_cuts_and_room(cuts_path)
     results += cut_results
     piece_checks = []
+    manifest = None
     if cut_results[0].status != ERROR:
-        piece_checks = check_joined_editorial(load_cuts_manifest(cuts_path), cuts_path)
+        manifest = load_cuts_manifest(cuts_path)
+        piece_checks = check_joined_editorial(manifest, cuts_path)
         results += piece_checks
     notify("Textos y zonas de Instagram")
     layout_path = layout_path_for(reel_path)
-    if not public_render:
+    kinetic, required = project_requirements(reel_path)
+    if kinetic or not public_render:
         results += check_layout(reel_path, layout_path, (info["width"], info["height"]))
         layout = _readable_layout(layout_path)
+        if kinetic or (layout and layout.video_digest):
+            results += check_delivery(reel_path, layout, manifest, required)
         if layout is not None:
             results.append(check_kinetic_layers(reel_path, layout))
         elif not piece_checks:

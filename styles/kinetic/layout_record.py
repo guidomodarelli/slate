@@ -38,6 +38,8 @@ import numpy as np
 
 import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato del layout)
 # Los tipos de elemento se re-exportan: render.py, scenes.py y overlays.py los toman de acá (KIND_FACE no se usa acá)
+from kinetic_delivery import video_digest
+from reel_contracts import TRANSITIONS, VIDEO_DIGEST
 from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_LETTERS_KEY,  # noqa: F401
                             LAYOUT_SCHEMA, LAYOUT_SUFFIX, companion_path)
 
@@ -350,12 +352,16 @@ class LayoutRecorder:
         return {"schema": LAYOUT_SCHEMA, "size": list(self.size), "fps": self.fps, "frame_count": frame_count,
                 LAYOUT_CAMERA_KEY: self.camera_motion, "elements": elements}
 
-    def write(self, reel_path, frame_count):
+    def write(self, reel_path, frame_count, *, transitions=None):
         """Escribe <reel>.layout.json al lado del reel (a un temporal y después lo renombra)."""
         path = companion_path(reel_path, LAYOUT_SUFFIX)
         temporary = path + TEMPORARY_SUFFIX
         with open(temporary, "w", encoding="utf-8") as layout_file:
-            json.dump(self.as_dict(frame_count), layout_file, ensure_ascii=False, separators=(",", ":"))
+            data = self.as_dict(frame_count)
+            if transitions is not None:
+                data[VIDEO_DIGEST] = video_digest(reel_path)
+                data[TRANSITIONS] = sorted(set(transitions))
+            json.dump(data, layout_file, ensure_ascii=False, separators=(",", ":"))
         os.replace(temporary, path)
         return path
 

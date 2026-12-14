@@ -607,6 +607,11 @@ def test_a_reel_rendered_with_music_and_a_pixelate_records_its_music_next_to_the
                                music_level_db=-22.0)
         with contextlib.redirect_stdout(io.StringIO()) as output:
             render.render(plan)
+        from kinetic_delivery import video_digest
+        from layout_checks import load_layout, layout_path_for
+        layout = load_layout(layout_path_for(reel))
+        assert layout.transitions == (1.0,)
+        assert layout.video_digest == video_digest(reel)
         with open(companion_path(reel, SOUND_SUFFIX), encoding="utf-8") as record_file:
             record = json.load(record_file)
     [track] = record[SOUND_MUSIC_KEY]

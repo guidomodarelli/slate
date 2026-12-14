@@ -134,6 +134,12 @@ Cada estilo es una carpeta en `styles/` con su ficha `STYLE.md`: en una línea, 
 - Usá la guía de `~/ekia/tools/editorial/README.md` y las indicaciones por frase de `~/ekia/tools/editorial/plan.md`. El estilo decide cómo se ve y suena cada recurso. La ficha de la persona ajusta sus preferencias. Guardá la dirección concreta en el proyecto. Cada estilo nuevo debe explicar en su ficha cómo cumple las cuatro capas y cómo comprobarlas.
 - Antes de entregar, revisá la versión completa sin sonido a tamaño de celular y con sonido a pantalla completa. Anotá problemas, segundos y correcciones. Si falta una capa, corregí la versión. Para una animación interna con caja fija, revisá que el movimiento se perciba y sumá un gesto con cambio de posición o tamaño que el verificador pueda medir.
 
+### Control obligatorio de la edición completa
+
+- Antes de renderizar guardá la persona y el estilo en el proyecto, también en automático. Contrastá el pedido, la ficha de la persona y el estilo. Anotá en la dirección de cada versión qué imágenes explican el relato, dónde cambia el plano y qué sonidos acompañan los gestos. Si el plan automático omite recursos necesarios, completalo antes de exportar. Aplicá las excepciones del pedido solo a esa pieza.
+- Para cada reel kinético seguí el [control de entrega del estilo](styles/kinetic/STYLE.md#control-de-entrega). Los subrayados solos no alcanzan. No entregues ni subas un MP4 que falle en `verification/verify_reel.py`. Si cambia la imagen o la mezcla, regenerá los informes desde el render y repetí la revisión. Nunca copies mediciones de otro MP4.
+- Antes de entregar, resolvé los avisos con el guion y la revisión como director. Dejá por escrito los segundos revisados y el motivo de cada excepción. Si no pudiste ver y escuchar la versión completa, dejala pendiente de revisión y explicá qué faltó.
+
 ## Antes de editar un video
 En una edición autónoma aplicá los pasos de [Edición autónoma](#edición-autónoma). Usá las preguntas que siguen cuando la persona quiera participar en todo el proceso. Si solo pidió revisar el borrador, preparalo con `--draft` y esperá su aprobación.
 

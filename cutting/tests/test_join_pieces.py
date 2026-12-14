@@ -256,6 +256,42 @@ def test_non_reel_hook_blocks_a_missing_piece_report():
             "CÓMO: revisá la lista de piezas en verification/pre_upload_hook.py.")
 
 
+def test_same_source_rounding_never_moves_the_effects_away_from_the_cuts():
+    from piece_join import merge_cuts
+    from reel_contracts import cut_times_in_video
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        piece = paths["hook"]
+        _write(os.path.splitext(piece)[0] + ".cuts.json",
+               {MANIFEST_SOURCE_KEY: "../raw.mp4", MANIFEST_TRANSCRIPTION_KEY: "../raw.words.json",
+                MANIFEST_SEGMENTS_KEY: [[0, 62 / 60]]})
+        manifest, _ = merge_cuts([piece] * 7, os.path.join(folder, "final.mp4"), [1.0] * 7)
+        assert cut_times_in_video(manifest) == [1, 2, 3, 4, 5, 6]
+
+
+def test_join_verifies_each_piece_and_rebases_transition_times():
+    from kinetic_delivery import video_digest
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        for name, frames in (("hook", HOOK_FRAMES), ("body", BODY_FRAMES)):
+            layout = dict(_layout(frames, 1), camera_motion=True, transition_times=[0.25],
+                          video_sha256=video_digest(paths[name]))
+            _write(os.path.splitext(paths[name])[0] + ".layout.json", layout)
+        output = os.path.join(folder, "final.mp4")
+        pieces = [paths["hook"], paths["body"]]
+        joined = load_layout(join_pieces(pieces, output).layout)
+        assert joined.video_digest == video_digest(output)
+        assert joined.transitions == (0.25, HOOK_FRAMES / FPS + 0.25)
+        layout["video_sha256"] = video_digest(output)
+        _write(os.path.splitext(paths["body"])[0] + ".layout.json", layout)
+        try:
+            join_pieces(pieces, os.path.join(folder, "rejected.mp4"))
+        except JoinError as error:
+            assert "otra exportación" in str(error)
+        else:
+            raise AssertionError("Una pieza con informes ajenos no debe producir un MP4 con huella válida.")
+
+
 def test_camera_in_one_piece_counts_for_the_final_cut():
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder)
