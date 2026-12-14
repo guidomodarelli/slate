@@ -15,7 +15,7 @@
 - **Nada de jerga técnica de IA:** no se habla de skills, reglas ni zip. Se dice «la herramienta» o «Multitas».
 - **Nada inventado:** ni porcentajes de multas anuladas, ni testimonios, ni cifras de clientes. Lo único comprobable es el caso del amigo y los tiempos que contó Guido.
 - **No promete ganar:** ayuda a escribir un descargo sólido y verificado; el resultado lo decide el juzgado.
-- **El pedido de un anuncio:** lleva a la landing con el botón del anuncio, no a comentar una palabra clave (Guido, 13/12/2026: «Tocar el botón»). Se dice una vez a mitad del video («el botón de abajo te lleva a Multitas»), se recuerda una vez más solo en pantalla, con el botón dibujado y una flecha, y se repite en el cierre.
+- **El pedido de un anuncio:** lleva a la landing con el botón del anuncio, no a comentar una palabra clave (Guido, 13/12/2026: «Tocar el botón»). Se dice una vez a mitad del video («el botón de abajo te lleva a Multitas»), se recuerda una vez más solo en pantalla con una flecha que baja hacia el botón del anuncio, y se repite en el cierre. **No se dibuja un botón** (Guido, 14/12/2026: «tiene que apretar el botón del anuncio, o sea, no es parte del video»): el que se toca es el que Instagram pone debajo del anuncio, así que en el video va solo la flecha (`arrow_down`) señalando hacia abajo.
 - **Largo de un anuncio:** de 20 a 40 s; los primeros cuatro quedaron en 31 a 33 s (Guido, 13/12/2026: «Volver a 20 a 40 s», después de probar con 55 s).
 
 ## Lo que le gusta y lo que no

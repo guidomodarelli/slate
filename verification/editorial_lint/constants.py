@@ -1,0 +1,83 @@
+"""Thresholds of the kinetic reel editorial linter. Change them here, not in the rules.
+
+Each threshold says where it comes from. The measurements are from the reels in "3 Editados" (2026-12-14):
+  - POOR (rejected by Guido: "be more creative, more dynamism, more life"): Multitas-descargo/gancho-1 reel_v6 (22.8 s:
+    only 4 emphasis strokes as graphics, no pixelate, every sound effect subtle) and reel_v8 (10 icons of 130 to 237 px,
+    no big scene, no strong sound).
+  - RICH (the style Guido approved, the one from #4): IMG_5167 reel_v2 (41.5 s: pixel objects of 260 to 370 px, two
+    pixel scenes of 14 % of the frame, 3 strong sounds, 29 colored words).
+  - IN BETWEEN: Edición autónoma/Entrega/auto-2d (icons of 150 to 210 px, one scene of 18 %, every sound subtle).
+"""
+
+from reel_contracts import REEL_HEIGHT, REEL_WIDTH
+
+# ── Format ──
+FRAME_AREA_PX = REEL_WIDTH * REEL_HEIGHT
+MIN_LINT_SECONDS = 8.0          # a reel shorter than this has no rhythm to measure (the verifier's test reels)
+
+# ── Rhythm: stretches without any illustration, scene or pixelate ──
+# v6 went 22.8 s straight without any; IMG_5167 (rich) has its longest bare stretch at 4.0 s (the opening); auto-2d has
+# one of 10.3 s. From 5 s the face with subtitles already feels static; from 8 s, abandoned.
+BARE_STRETCH_WARN_SECONDS = 5.0
+BARE_STRETCH_ERROR_SECONDS = 8.0
+
+# ── Graphics ──
+# Longest side of an illustration at its best frame. In IMG_5167 the illustrations measure 264 to 370 px (the smallest
+# is the 264 px clock); in v8, 130 to 237 px (at phone size, a third: 43 to 79 px: "tiny").
+MIN_ILLUSTRATION_SIDE_PX = 250
+# If at least this share of the illustrations is small, it is an error; if fewer, a warning.
+SMALL_ILLUSTRATION_ERROR_SHARE = 0.5
+# A big scene covers at least this share of the frame at its best frame: IMG_5167 14 % and auto-2d 18 %; the biggest
+# graphic in v8, 2.5 %.
+BIG_SCENE_MIN_AREA_SHARE = 0.10
+# From this duration the lack of a big scene is an error; between the two, a warning.
+BIG_SCENE_ERROR_MIN_SECONDS = 15.0
+BIG_SCENE_WARN_MIN_SECONDS = 10.0
+# An "...-actor-N" element is part of a pixel scene (pixel_stage.py): they are merged into a single illustration
+ACTOR_SUFFIX_PATTERN = r"^(?P<scene>.+)-actor-\d+$"
+
+# ── Camera ──
+# A jump in the face width of at least this fraction between two consecutive frames is an angle change (in v6 the cuts
+# give 1.43 to 1.55; the smooth camera drift, under 1 % per frame).
+ANGLE_CUT_MIN_CHANGE = 0.12
+# How many distinct zoom levels there must be (grouped with the same tolerance). v6, v8 and auto-2d use 2 (wide and
+# tight); IMG_5167 uses 3 or more (370, 430 and 550 px of face).
+MIN_ZOOM_LEVELS = 3
+
+# ── Text ──
+# Colored (accent) words per 10 s: IMG_5167 7.0; v6 3.5; auto-2d 2.7.
+MIN_ACCENT_WORDS_PER_10_SECONDS = 4.0
+# A big title: the ink of the tallest word in the first seconds measures at least this (the v6 title, 81 px)
+HOOK_TITLE_MIN_HEIGHT_PX = 60
+HOOK_TITLE_SECONDS = 1.0
+
+# ── Opening ──
+# In the first seconds something visible or audible has to happen (an illustration, a pixelate, an angle change or a
+# medium or strong sound). v6: nothing until 2.9 s; v8: the hammer enters at 1.7 s.
+HOOK_SECONDS = 2.0
+# An angle jump in the first 0.3 s is the engine's blurred start, not a shot change
+HOOK_INTRO_IGNORED_SECONDS = 0.3
+
+# ── Sound ──
+# A long reel without a single strong sound (IMG_5167 has 3; v6 and v8, none)
+STRONG_SOUND_MIN_REEL_SECONDS = 15.0
+
+# ── Transitions: pixelate measured in the video ──
+# A pixelate empties the fine detail for ~5 frames: the horizontal edge energy of a frame (scaled to 270x480) drops to
+# 0.31-0.49 of the median of the neighboring frames (v8, 7.24 s and 9.40 s). The blurred zoom of a cut gives 0.59-0.65
+# (v6, 13.68 s) and does not count. A pixelate returns to normal after 3 frames.
+PIXELATE_ANALYSIS_SIZE = (270, 480)
+PIXELATE_MAX_RATIO = 0.55
+PIXELATE_RECOVERED_MIN_RATIO = 0.8
+PIXELATE_RECOVERY_FRAMES = 3
+PIXELATE_NEIGHBOR_FRAMES = 8
+PIXELATE_IGNORED_START_SECONDS = 0.2     # the engine's blurred start
+PIXELATE_MIN_REEL_SECONDS = 15.0
+
+# ── Per-piece exceptions: "excepcion: <rule id> | <reason>" in project.txt (values are in Spanish: they are the file's contract) ──
+EXCEPTION_KEY = "excepcion"
+EXCEPTION_SEPARATOR = "|"
+PROJECT_FILES = ("project.txt", "proyecto.txt")
+PROJECT_SEARCH_LEVELS = 3                # the reel folder and two above it (gancho-1 -> Multitas-descargo)
+STYLE_KEY = "estilo"
+KINETIC_STYLE = "kinetic"

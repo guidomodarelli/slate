@@ -1,0 +1,386 @@
+"""Tests for the kinetic reel editorial linter (verification/editorial_lint/ and lint_reel.py).
+
+Run with the kit Python (no pytest needed):  python verification/tests/test_editorial_lint.py
+The example reels are built from the real measurements of the ones in "3 Editados" (a poor reel like reel_v6 from
+Multitas-descargo and a rich one like IMG_5167 reel_v2); if those files are in the project folder, the tests also run
+against them.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import traceback
+from dataclasses import replace
+
+import numpy as np
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from editorial_lint import REGISTRY, check_editorial_lint, lint_reel  # noqa: E402
+from editorial_lint.context import parse_exceptions  # noqa: E402
+from editorial_lint.model import LintContext  # noqa: E402
+from editorial_lint.runner import lint_context  # noqa: E402
+from editorial_lint.constants import PIXELATE_ANALYSIS_SIZE  # noqa: E402
+from editorial_lint.video_measure import (edge_energy_per_frame, measure_pixelates,  # noqa: E402
+                                          pixelate_times_from_energy)
+from layout_checks import Element  # noqa: E402
+from lint_reel import main as lint_main  # noqa: E402
+from reel_contracts import KIND_FACE, KIND_GRAPHIC, KIND_TEXT  # noqa: E402
+from results import ERROR, INFO, WARNING  # noqa: E402
+from thresholds import FFMPEG  # noqa: E402
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+FPS = 25
+FRAME_SIZE = (1080, 1920)
+POOR_SECONDS = 22.8
+RICH_SECONDS = 41.5
+REAL_REELS_RELATIVE = os.path.join("3 Editados", "Multitas-descargo", "gancho-1")
+ALL_RULE_IDS = {"rhythm.bare-stretch", "graphics.too-small",
+                "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
+                "text.few-highlights", "sound.no-strong-accent", "transitions.no-pixelate", "hook.weak-first-seconds"}
+
+
+def _frames(start, end):
+    return range(round(start * FPS), round(end * FPS))
+
+
+def _face(duration, shots):
+    """The face with one width per shot: shots = [(from, to, width)]."""
+    boxes = {}
+    for start, end, width in shots:
+        for frame in _frames(start, min(end, duration)):
+            boxes[frame] = (540 - width // 2, 600, 540 + width // 2, 600 + width)
+    return Element("face", KIND_FACE, "cara", boxes)
+
+
+def _word(index, start, label="palabra", accent=False, weight="bold", height=90, seconds=0.5):
+    boxes = {frame: (160, 1200, 460, 1200 + height) for frame in _frames(start, start + seconds)}
+    return Element(f"text-{index:04d}-01", KIND_TEXT, label, boxes, accent=accent, weight=weight)
+
+
+def _illustration(name, start, end, width, height, label="objeto"):
+    boxes = {frame: (100, 600, 100 + width, 600 + height) for frame in _frames(start, end)}
+    return Element(name, KIND_GRAPHIC, label, boxes)
+
+
+def _stroke(index, start):
+    boxes = {frame: (230, 1401, 370, 1412) for frame in _frames(start, start + 0.2)}
+    return Element(f"accent-{index:04d}", KIND_GRAPHIC, "trazo de énfasis", boxes)
+
+
+def _sound(levels):
+    return {"schema": "slate.reel_sound/1", "effects": [{"time": 0.3 + index * 2.0, "kind": "click", "family": "interface",
+                                                          "level": level, "above_voice_db": -12.0}
+                                                         for index, level in enumerate(levels)]}
+
+
+def poor_context(**changes):
+    """A reel like reel_v6: face with subtitles, 4 emphasis strokes, 8 colored words, subtle effects, no pixelate."""
+    words = [_word(index, 0.4 + index * 0.26, accent=index % 11 == 0, weight="heavy" if index < 2 else "bold")
+             for index in range(87)]
+    shots = [(0, 3.4, 245), (3.4, 9.1, 360), (9.1, 13.7, 245), (13.7, 16.4, 360), (16.4, 20.3, 245), (20.3, 23, 360)]
+    elements = tuple([_face(POOR_SECONDS, shots)] + words + [_stroke(index, 0.4 + index * 6) for index in range(4)])
+    context = LintContext(POOR_SECONDS, FPS, FRAME_SIZE, elements, _sound(["subtle"] * 9), [])
+    return replace(context, **changes)
+
+
+def rich_context(**changes):
+    """A reel like IMG_5167 reel_v2: objects of 300 to 370 px every few seconds, 14 % scenes, three zoom levels,
+    29 colored words, strong sounds and pixelates."""
+    words = [_word(index, 0.2 + index * 0.33, accent=index % 4 == 0, weight="heavy" if index < 2 else "bold")
+             for index in range(125)]
+    shots = [(0, 3.2, 370), (3.2, 13.7, 430), (13.7, 23.5, 380), (23.5, 30, 550), (30, 42, 400)]
+    props = [_illustration(f"pixel-prop-{index:04d}", 1.5 + index * 3.6, 3.6 + index * 3.6, 300, 336)
+             for index in range(11)]
+    scene_actors = [_illustration("pixel-stage-scene-01770-actor-1", 17.7, 22.1, 576, 504),
+                    _illustration("pixel-stage-scene-01770-actor-2", 17.7, 20.1, 140, 280)]
+    elements = tuple([_face(RICH_SECONDS, shots)] + words + props + scene_actors)
+    sound = _sound(["subtle", "medium", "strong", "medium", "subtle", "strong"] * 3)
+    sound["effects"][2]["time"] = 1.2
+    context = LintContext(RICH_SECONDS, FPS, FRAME_SIZE, elements, sound, [0.9, 7.2, 9.4, 17.7, 29.8])
+    return replace(context, **changes)
+
+
+def _found(context):
+    return {finding.rule_id: finding.severity for finding in lint_context(context)}
+
+
+def test_every_rule_has_a_stable_documented_id_and_the_set_is_the_agreed_one():
+    assert {registered.id for registered in REGISTRY} == ALL_RULE_IDS
+    for registered in REGISTRY:
+        family, _, name = registered.id.partition(".")
+        assert family and name and registered.summary, registered.id
+
+
+def test_a_poor_reel_like_reel_v6_fails_with_the_expected_rules():
+    found = _found(poor_context())
+    assert found["graphics.no-full-screen-scene"] == ERROR
+    assert found["rhythm.bare-stretch"] == ERROR
+    for warned in ("camera.few-zoom-levels", "text.few-highlights", "sound.no-strong-accent", "transitions.no-pixelate",
+                   "hook.weak-first-seconds"):
+        assert found[warned] == WARNING, (warned, found)
+
+
+def test_a_rich_reel_like_img_5167_passes_without_findings():
+    findings = lint_context(rich_context())
+    assert findings == [], [(finding.rule_id, finding.message) for finding in findings]
+
+
+def test_small_icons_are_an_error_when_most_are_small_and_a_warning_when_few_are():
+    rich = rich_context()
+    big_only = tuple(element for element in rich.elements if element.kind != KIND_GRAPHIC)
+    scene = _illustration("pixel-stage-scene-1-actor-1", 17.7, 22.1, 576, 504)
+    small = tuple(_illustration(f"floating-icon-{index:04d}", 1.5 + index * 3.6, 3.6 + index * 3.6, 150, 209)
+                  for index in range(10))
+    mostly_small = replace(rich, elements=big_only + small + (scene,))          # 10 of 11 are small
+    assert _found(mostly_small)["graphics.too-small"] == ERROR
+    few = replace(rich, elements=rich.elements + (_illustration("floating-icon-0099", 40, 41, 150, 200),))
+    assert _found(few)["graphics.too-small"] == WARNING                         # 1 of 14
+
+
+def test_the_actors_of_a_pixel_scene_count_as_one_big_illustration():
+    context = rich_context()
+    scene_only = replace(context, elements=tuple(element for element in context.elements
+                                                 if element.kind != KIND_GRAPHIC or "stage-scene" in element.id))
+    assert "graphics.no-full-screen-scene" not in _found(scene_only)
+    assert "graphics.too-small" not in _found(scene_only)      # the 140x280 actor is not judged on its own
+
+
+def test_a_stretch_without_graphics_is_a_warning_from_5_seconds_and_an_error_from_8():
+    context = rich_context()
+    no_scene = [element for element in context.elements if "stage-scene" not in element.id]
+    props = {element.id: element for element in no_scene if element.id.startswith("pixel-prop-")}
+
+    def without(*numbers):
+        removed = {props[f"pixel-prop-{number:04d}"] for number in numbers}
+        return replace(context, elements=tuple(element for element in no_scene if element not in removed), pixelate_times=[])
+
+    assert "rhythm.bare-stretch" not in _found(without())          # props every 3.6 s: gaps of 1.5 s
+    assert _found(without(4))["rhythm.bare-stretch"] == WARNING     # a 5.1 s gap
+    assert _found(without(4, 5))["rhythm.bare-stretch"] == ERROR    # an 8.7 s gap
+
+
+def test_a_pixelate_cuts_a_bare_stretch():
+    context = poor_context()
+    assert _found(context)["rhythm.bare-stretch"] == ERROR
+    pixelated = replace(context, pixelate_times=[4.0, 8.0, 12.0, 16.0, 20.0])
+    assert "rhythm.bare-stretch" not in _found(pixelated)
+    assert "transitions.no-pixelate" not in _found(pixelated)
+
+
+def test_the_opening_needs_a_big_title_and_something_that_moves():
+    context = rich_context()
+    quiet = replace(context, pixelate_times=[7.2], sound=_sound(["subtle"] * 6),
+                    elements=tuple(element for element in context.elements if not element.id.startswith("pixel-prop-0000")))
+    # the first illustration enters at 1.5 s: without it, and without a pixelate or strong sound, the opening stays static
+    first_prop = [element for element in context.elements if element.id == "pixel-prop-0000"]
+    assert first_prop
+    assert _found(quiet)["hook.weak-first-seconds"] == WARNING
+    assert "hook.weak-first-seconds" not in _found(context)
+
+
+def test_the_opening_ignores_the_engine_blurred_start_as_an_angle_change():
+    context = poor_context()
+    face = [element for element in context.elements if element.kind == KIND_FACE][0]
+    widths = {frame: (540 - 90, 0, 540 + 90, 180) for frame in range(0, 2)}
+    widths.update({frame: (540 - 180, 0, 540 + 180, 360) for frame in range(2, 40)})
+    opening = replace(context, elements=tuple(element for element in context.elements if element is not face)
+                      + (Element("face", KIND_FACE, "cara", widths),))
+    assert _found(opening)["hook.weak-first-seconds"] == WARNING        # the jump at 0.08 s is the engine's start
+
+
+def test_no_strong_sound_matters_only_in_long_reels():
+    short = poor_context(duration=12.0, sound=_sound(["subtle"] * 4))
+    assert "sound.no-strong-accent" not in _found(short)
+    assert _found(poor_context())["sound.no-strong-accent"] == WARNING
+
+
+def test_a_reel_without_any_colored_word_is_an_error():
+    context = poor_context()
+    plain = replace(context, elements=tuple(replace(element, accent=False) for element in context.elements))
+    assert _found(plain)["text.no-highlight-word"] == ERROR
+
+
+def test_a_word_drawn_only_on_top_of_an_unmasked_scene_still_counts():
+    """A colored title over a pixel stage only exists as an on-top copy (unmasked_of points to a behind version that
+    was never drawn): it is a real word, not a duplicate."""
+    context = poor_context()
+    plain = tuple(replace(element, accent=False) for element in context.elements)
+    title = _word(9001, 10.0, label="LISTO", accent=True)
+    only_on_top = replace(context, elements=plain + (replace(title, unmasked_of="text-9001-behind-01"),))
+    assert "text.no-highlight-word" not in _found(only_on_top)
+    behind = replace(title, id="text-9001-behind-01", accent=False)
+    duplicated = replace(context, elements=plain + (behind, replace(title, unmasked_of=behind.id)))
+    assert _found(duplicated)["text.no-highlight-word"] == ERROR
+
+
+def test_a_project_exception_with_a_reason_turns_a_finding_into_information():
+    context = poor_context(exceptions=parse_exceptions([("excepcion", "transitions.no-pixelate | el cliente no quiere pixelados"),
+                                                        ("excepcion", "sound.no-strong-accent")]))
+    found = _found(context)
+    assert found["transitions.no-pixelate"] == INFO
+    assert found["sound.no-strong-accent"] == WARNING                 # without a reason it does not count
+    message = [finding.message for finding in lint_context(context) if finding.rule_id == "transitions.no-pixelate"][0]
+    assert "el cliente no quiere pixelados" in message
+
+
+def _noise_video(path, pixelated_frames, count=75):
+    """A textured video (like a face with a background) where certain frames are pixelated in large blocks."""
+    width, height = 540, 960
+    rng = np.random.default_rng(7)
+    base = rng.integers(0, 255, (height // 6, width // 6), np.uint8).repeat(6, 0).repeat(6, 1)
+    process = subprocess.Popen([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{width}x{height}",
+                                "-r", str(FPS), "-i", "-", "-pix_fmt", "yuv420p", "-crf", "12", path], stdin=subprocess.PIPE)
+    for index in range(count):
+        frame = np.roll(base, index, axis=1)
+        if index in pixelated_frames:
+            block = 60
+            frame = frame[:height // block * block, :width // block * block]
+            frame = frame.reshape(height // block, block, width // block, block).mean(axis=(1, 3)).astype(np.uint8)
+            frame = np.pad(frame.repeat(block, 0).repeat(block, 1), ((0, height - frame.shape[0] * block),
+                                                                      (0, width - frame.shape[1] * block)), mode="edge")
+        process.stdin.write(frame.tobytes())
+    process.stdin.close()
+    assert process.wait() == 0
+
+
+def test_the_pixelate_is_measured_in_the_image_and_a_plain_video_has_none():
+    with tempfile.TemporaryDirectory() as folder:
+        pixelated, plain = os.path.join(folder, "pixelated.mp4"), os.path.join(folder, "plain.mp4")
+        _noise_video(pixelated, {38, 39, 40})
+        _noise_video(plain, set())
+        times = measure_pixelates(pixelated, FPS)
+        assert len(times) == 1 and abs(times[0] - 39 / FPS) <= 0.1, times
+        assert measure_pixelates(plain, FPS) == []
+        assert measure_pixelates(os.path.join(folder, "missing.mp4"), FPS) is None
+
+
+def test_streamed_edge_energy_matches_the_in_memory_reference():
+    width, height = PIXELATE_ANALYSIS_SIZE
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "short.mp4")
+        _noise_video(video, {10, 11}, count=30)
+        raw = subprocess.run([FFMPEG, "-v", "error", "-i", video, "-vf", f"scale={width}:{height}:flags=area,format=gray",
+                              "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+        count = len(raw) // (width * height)
+        frames = np.frombuffer(raw[:count * width * height], np.uint8).reshape(count, height, width).astype(np.float32)
+        reference = np.abs(np.diff(frames, axis=2)).mean(axis=(1, 2))
+        streamed = edge_energy_per_frame(video)
+        assert streamed is not None and len(streamed) == count == 30
+        assert np.allclose(streamed, reference, rtol=1e-4), (streamed, reference)
+        assert edge_energy_per_frame(os.path.join(folder, "missing.mp4")) is None
+
+
+def test_a_scene_change_that_does_not_come_back_is_not_a_pixelate():
+    energy = np.array([10.0] * 30 + [2.0] * 30)
+    assert pixelate_times_from_energy(energy, FPS) == []
+
+
+def _write_reel_files(folder, context, name="reel.mp4"):
+    reel = os.path.join(folder, name)
+    open(reel, "wb").close()
+    elements = []
+    for element in context.elements:
+        item = {"id": element.id, "kind": element.kind, "label": element.label,
+                "boxes": [[frame, *box] for frame, box in sorted(element.boxes.items())]}
+        if element.accent:
+            item["accent"] = True
+        if element.weight:
+            item["weight"] = element.weight
+        elements.append(item)
+    layout = {"schema": "slate.reel_layout/2", "size": list(context.size), "fps": context.fps,
+              "frame_count": round(context.duration * context.fps), "camera_motion": True, "elements": elements}
+    with open(os.path.join(folder, "reel.layout.json"), "w", encoding="utf-8") as layout_file:
+        json.dump(layout, layout_file)
+    with open(os.path.join(folder, "reel.sound.json"), "w", encoding="utf-8") as sound_file:
+        json.dump(context.sound, sound_file)
+    return reel
+
+
+def test_the_cli_exits_with_1_on_errors_and_0_on_a_rich_reel_and_speaks_json_for_agents():
+    with tempfile.TemporaryDirectory() as poor_folder, tempfile.TemporaryDirectory() as rich_folder:
+        poor = _write_reel_files(poor_folder, poor_context())
+        rich = _write_reel_files(rich_folder, rich_context())
+        assert lint_main([poor, "--no-video"]) == 1
+        assert lint_main([rich, "--no-video"]) == 0
+        completed = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "lint_reel.py"), poor,
+                                    "--json", "--no-video"], capture_output=True, text=True, encoding="utf-8")
+        assert completed.returncode == 1
+        report = json.loads(completed.stdout)
+        assert report["ok"] is False and report["errors"] >= 2
+        rules = {finding["rule"] for finding in report["findings"]}
+        assert {"rhythm.bare-stretch"} <= rules
+        assert all(finding["fix"] for finding in report["findings"] if finding["severity"] == ERROR)
+
+
+def test_the_plain_output_has_no_color_codes_and_names_the_rule_and_how_to_fix_it():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _write_reel_files(folder, poor_context())
+        completed = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "lint_reel.py"), reel,
+                                    "--no-video"], capture_output=True, text=True, encoding="utf-8",
+                                   env={**os.environ, "NO_COLOR": "1"})
+        assert "\x1b" not in completed.stdout
+        assert "[rhythm.bare-stretch]" in completed.stdout and "Cómo arreglarlo" in completed.stdout
+
+
+def test_a_kinetic_reel_without_layout_is_an_error_and_another_format_is_only_information():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = os.path.join(folder, "reel.mp4")
+        open(reel, "wb").close()
+        assert [result.status for result in check_editorial_lint(reel, measure_video=False)] == [INFO]
+        with open(os.path.join(folder, "reel.sound.json"), "w", encoding="utf-8") as sound_file:
+            json.dump(_sound(["subtle"]), sound_file)
+        assert [result.status for result in check_editorial_lint(reel, measure_video=False)] == [ERROR]
+        with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project_file:
+            project_file.write("estilo: kinetic\n")
+        os.remove(os.path.join(folder, "reel.sound.json"))
+        assert [result.status for result in check_editorial_lint(reel, measure_video=False)] == [ERROR]
+
+
+def _real_reels_folder():
+    """The folder of the real reels: "3 Editados" is not in git, it lives in the repo main copy."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        common = subprocess.run(["git", "-C", here, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                                capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    candidate = os.path.join(os.path.dirname(common), REAL_REELS_RELATIVE)
+    return candidate if os.path.isdir(candidate) else None
+
+
+def test_the_real_multitas_reels_v6_and_v8_fail():
+    folder = _real_reels_folder()
+    if folder is None or not os.path.isfile(os.path.join(folder, "reel_v6.mp4")):
+        print("    (omitida: no está «3 Editados/Multitas-descargo» en esta copia)")
+        return
+    v6 = {finding.rule_id: finding.severity for finding in lint_reel(os.path.join(folder, "reel_v6.mp4"))}
+    assert v6["graphics.no-full-screen-scene"] == ERROR and v6["rhythm.bare-stretch"] == ERROR, v6
+    assert v6["transitions.no-pixelate"] == WARNING
+    v8 = {finding.rule_id: finding.severity for finding in lint_reel(os.path.join(folder, "reel_v8.mp4"))}
+    assert v8["graphics.too-small"] == ERROR and v8["graphics.no-full-screen-scene"] == ERROR, v8
+    assert "transitions.no-pixelate" not in v8
+
+
+def run_all():
+    tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
+    failures = 0
+    for name, function in tests:
+        try:
+            function()
+            print(f"  ✔ {name}")
+        except Exception:
+            failures += 1
+            print(f"  ✘ {name}\n{traceback.format_exc()}")
+    print(f"{len(tests) - failures}/{len(tests)} pruebas pasaron")
+    return failures
+
+
+if __name__ == "__main__":
+    sys.exit(1 if run_all() else 0)

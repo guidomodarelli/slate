@@ -46,6 +46,10 @@
     {"id": "suitcase_room", "description": "Valija con las mismas cinco carpetas, finitas, con lugar libre.", "family": "suitcase", "kind": "image", "path": "suitcase_room.png"},
     {"id": "suitcase_squeezed", "description": "Valija con carpetas apretadas, intentan cerrarla a la fuerza.", "family": "suitcase", "kind": "image", "path": "suitcase_squeezed.png"},
     {"id": "target", "description": "Diana con la flecha en el centro.", "family": "target", "kind": "image", "path": "target.png"},
-    {"id": "warning", "description": "Triángulo de advertencia.", "family": "warning", "kind": "image", "path": "warning.png"}
+    {"id": "warning", "description": "Triángulo de advertencia.", "family": "warning", "kind": "image", "path": "warning.png"},
+    {"id": "traffic_ticket", "description": "Acta de infracción de tránsito: boleta con franja roja, un auto y código de barras.", "family": "ticket", "kind": "image", "path": "traffic_ticket.png"},
+    {"id": "pdf_file", "description": "Archivo PDF con su etiqueta roja.", "family": "pdf", "kind": "image", "path": "pdf_file.png"},
+    {"id": "pdf_ready", "description": "El mismo PDF con el sello verde de listo para presentar.", "family": "pdf", "kind": "image", "path": "pdf_ready.png"},
+    {"id": "arrow_down", "description": "Flecha amarilla que baja hacia el botón del anuncio de Instagram.", "family": "arrow", "kind": "image", "path": "arrow_down.png"}
   ]
 }

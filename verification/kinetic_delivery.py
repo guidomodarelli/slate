@@ -2,10 +2,9 @@
 import hashlib
 from pathlib import Path
 
-from reel_contracts import (ACCENT_LABEL, EFFECT_WINDOW_SECONDS, KIND_GRAPHIC, SCENE_LINK, SOUND_EFFECT_LEVEL_KEY,
-                            SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
-                            SOUND_LEVEL_SUBTLE, cut_times_in_video)
-from results import CheckResult, ERROR, WARNING
+from reel_contracts import (ACCENT_LABEL, EFFECT_WINDOW_SECONDS, KIND_GRAPHIC, SCENE_LINK, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
+                            cut_times_in_video)
+from results import CheckResult, ERROR
 from sound_checks import load_sound_record
 
 PROJECT_FILES = ("project.txt", "proyecto.txt")
@@ -68,7 +67,4 @@ def check_delivery(video, layout, manifest, required):
     for cut in cuts:
         if not any(abs(peak - cut) <= EFFECT_WINDOW_SECONDS + 1 / layout.fps for peak in peaks):
             results.append(_error(f"Corte sin efecto sincronizado a los {cut:.2f} s. Alineá el pico con el corte."))
-    if effects and all(effect.get(SOUND_EFFECT_LEVEL_KEY) == SOUND_LEVEL_SUBTLE for effect in effects):
-        results.append(CheckResult("Dinámica", WARNING, "Todos los efectos son sutiles. Escuchá si los acentos "
-                                   "se distinguen de los cortes de rutina sin tapar la voz."))
     return results

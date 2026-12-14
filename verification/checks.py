@@ -12,6 +12,7 @@ from closing_question import check_closing_question
 from contact_sheet import make_contact_sheet
 from editorial_checks import (CHECK_NAME as LAYERS_CHECK_NAME, check_editorial_report, check_joined_editorial,
                               check_kinetic_layers, has_editorial_report)
+from editorial_lint import check_editorial_lint
 from kinetic_delivery import check_delivery, project_requirements
 from join_silences import CutSide, check_join_silences
 from layout_checks import check_layout, layout_path_for, load_layout
@@ -548,6 +549,10 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
             results.append(CheckResult(LAYERS_CHECK_NAME, WARNING,
                                        "No hay informes que permitan comprobar las cuatro capas. Revisá a mano el "
                                        "texto animado, la cámara, los gráficos animados y el sonido antes de entregar."))
+    notify("Linter editorial")
+    if (kinetic or not public_render) and _readable_layout(layout_path) is not None:
+        # Sin layout legible, «Dirección kinética» y «Layout» ya dan el error: no se repite
+        results += check_editorial_lint(reel_path)
     notify("Hoja de cuadros")
     sheet = _contact_sheet(reel_path, info, layout_path, words)
     pages = ", ".join(sheet.pages)
