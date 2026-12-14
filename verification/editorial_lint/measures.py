@@ -4,9 +4,10 @@ import re
 from dataclasses import dataclass
 from statistics import median
 
-from reel_contracts import KIND_FACE, KIND_GRAPHIC, KIND_TEXT
+from kinetic_delivery import is_illustration   # lo que es una ilustración lo define el control de entrega kinética
+from reel_contracts import KIND_FACE, KIND_TEXT
 
-from .constants import (ACCENT_STROKE_ID_PREFIX, ACTOR_SUFFIX_PATTERN, ANGLE_CUT_MIN_CHANGE, FRAME_AREA_PX)
+from .constants import ACTOR_SUFFIX_PATTERN, ANGLE_CUT_MIN_CHANGE, FRAME_AREA_PX
 
 ACTOR_SUFFIX = re.compile(ACTOR_SUFFIX_PATTERN)
 ZOOM_LEVEL_TOLERANCE = 1 + ANGLE_CUT_MIN_CHANGE
@@ -28,11 +29,6 @@ class Illustration:
     @property
     def longest_side(self):
         return max(self.peak_width, self.peak_height)
-
-
-def is_illustration(element):
-    """Un gráfico que no es un trazo de énfasis ni las letras de un gráfico (esas se juzgan como texto)."""
-    return (element.kind == KIND_GRAPHIC and not element.letters and not element.id.startswith(ACCENT_STROKE_ID_PREFIX))
 
 
 def illustrations_of(elements):

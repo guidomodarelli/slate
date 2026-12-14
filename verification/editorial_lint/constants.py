@@ -33,7 +33,6 @@ BIG_SCENE_ERROR_MIN_SECONDS = 15.0
 BIG_SCENE_WARN_MIN_SECONDS = 10.0
 # Un elemento «…-actor-N» es parte de una escena pixel (pixel_stage.py): se juntan en una sola ilustración
 ACTOR_SUFFIX_PATTERN = r"^(?P<scene>.+)-actor-\d+$"
-ACCENT_STROKE_ID_PREFIX = "accent-"
 
 # ── Cámara ──
 # Un salto del ancho de la cara de al menos esta fracción entre dos cuadros seguidos es un cambio de ángulo (en v6, los

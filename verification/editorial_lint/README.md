@@ -33,7 +33,6 @@ Multitas-descargo (los que rechazó Guido), `IMG_5167` `reel_v2` (el estilo de #
 | Id | Severidad | Falla cuando | Cómo se arregla con el motor |
 |---|---|---|---|
 | `rhythm.bare-stretch` | aviso desde 5 s, error desde 8 s | hay un tramo seguido sin ilustración, escena ni pixelado (solo cara y subtítulos) | `PixelProp`, `PixelPropSequence`, íconos de `auto_inserts.py`, `PixelStageScene` o `Pixelate` en cada idea nueva |
-| `graphics.no-illustrations` | error | los únicos gráficos son trazos de énfasis | objetos de lo que se dice (`PixelProp`), íconos o una escena; el trazo no cuenta |
 | `graphics.too-small` | error si la mitad o más mide menos de 250 px de lado mayor, si no aviso | ilustraciones chicas para el celu (a 360 px de ancho, 250 px son 83) | `PixelProp(…, pixel_size=…)` más grande o `PixelStageScene`; los íconos de `auto_inserts.py` están topados por `ICON_SIDE` (210 px) |
 | `graphics.no-full-screen-scene` | error desde 15 s de reel, aviso desde 10 s | ningún gráfico (o escena pixel, con sus actores juntos) ocupa el 10 % del cuadro | `PixelStageScene` con `StageActor`, o `InsertScene` a pantalla completa en la frase clave |
 | `camera.few-zoom-levels` | aviso | la cara usa menos de 3 planos de zoom distintos (ancho y cerrado solos) | un tercer encuadre en `FramingTimeline` (`framing.py`): muy cerrado en el énfasis o un acercamiento lento |
@@ -50,12 +49,20 @@ Multitas-descargo (los que rechazó Guido), `IMG_5167` `reel_v2` (el estilo de #
 - El pixelado se mide por la caída de detalle fino del cuadro (cae a 0,31–0,49 de lo normal; el zoom con desenfoque de un
   corte da 0,59–0,65, y no cuenta). Un cambio brusco de imagen que vuelve a los 3 cuadros se contaría como pixelado.
 
-## Cómo se combina con los otros controles
+## Cómo se combina con el control de entrega kinética
 
-- `verify_reel.py` conserva sus chequeos (cortes, volumen, zonas, «Capas»). El linter agrega lo editorial y no repite
-  la evidencia mínima de las cuatro capas: si «Capas» y `graphics.no-illustrations` fallan juntos, es el mismo problema.
-- Los recursos obligatorios del proyecto (`recurso:` en `project.txt`), la identidad del MP4 y el sonido en cada corte son del
-  control de entrega kinética (`kinetic_delivery.py`), no de este linter.
+Un solo punto de entrada: `verify_reel.py` (y por eso el hook de subida de Slate y el `reloop.py upload` del kit, que lo corre).
+Cada cosa se controla en un solo lugar:
+
+- **Control de entrega (`kinetic_delivery.py`, «Dirección kinética» y «Capas»):** recursos pedidos con `recurso:` en
+  `project.txt`, que el layout identifique el MP4, transiciones registradas, un efecto de sonido en cada corte y que haya al
+  menos una ilustración (el trazo de énfasis no cuenta). El linter reusa su definición de ilustración (`is_illustration`) y no
+  repite esos controles.
+- **Linter (este paquete):** lo que mide cuánto y cómo, no solo si existe: ritmo, tamaño de las ilustraciones, escena grande,
+  variedad de zoom, palabras de color, sonidos fuertes, pixelado y arranque. Reemplaza al aviso «Dinámica» (todos los efectos
+  sutiles), que era el caso más flojo de `sound.no-strong-accent`.
+- Si falta el layout, el error lo da «Dirección kinética»; el linter solo corre con un layout legible (`lint_reel.py` solo, en
+  cambio, da `lint.cannot-measure`).
 
 ## Agregar una regla
 

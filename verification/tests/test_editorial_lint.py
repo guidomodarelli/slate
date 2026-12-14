@@ -39,7 +39,7 @@ FRAME_SIZE = (1080, 1920)
 POOR_SECONDS = 22.8
 RICH_SECONDS = 41.5
 REAL_REELS_RELATIVE = os.path.join("3 Editados", "Multitas-descargo", "gancho-1")
-ALL_RULE_IDS = {"rhythm.bare-stretch", "graphics.no-illustrations", "graphics.too-small",
+ALL_RULE_IDS = {"rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "sound.no-strong-accent", "transitions.no-pixelate", "hook.weak-first-seconds"}
 
@@ -118,7 +118,6 @@ def test_every_rule_has_a_stable_documented_id_and_the_set_is_the_agreed_one():
 
 def test_a_poor_reel_like_reel_v6_fails_with_the_expected_rules():
     found = _found(poor_context())
-    assert found["graphics.no-illustrations"] == ERROR
     assert found["graphics.no-full-screen-scene"] == ERROR
     assert found["rhythm.bare-stretch"] == ERROR
     for warned in ("camera.few-zoom-levels", "text.few-highlights", "sound.no-strong-accent", "transitions.no-pixelate",
@@ -283,9 +282,9 @@ def test_the_cli_exits_with_1_on_errors_and_0_on_a_rich_reel_and_speaks_json_for
                                     "--json", "--no-video"], capture_output=True, text=True, encoding="utf-8")
         assert completed.returncode == 1
         report = json.loads(completed.stdout)
-        assert report["ok"] is False and report["errors"] >= 3
+        assert report["ok"] is False and report["errors"] >= 2
         rules = {finding["rule"] for finding in report["findings"]}
-        assert {"graphics.no-illustrations", "rhythm.bare-stretch"} <= rules
+        assert {"rhythm.bare-stretch"} <= rules
         assert all(finding["fix"] for finding in report["findings"] if finding["severity"] == ERROR)
 
 
@@ -331,7 +330,7 @@ def test_the_real_multitas_reels_v6_and_v8_fail():
         print("    (omitida: no está «3 Editados/Multitas-descargo» en esta copia)")
         return
     v6 = {finding.rule_id: finding.severity for finding in lint_reel(os.path.join(folder, "reel_v6.mp4"))}
-    assert v6["graphics.no-illustrations"] == ERROR and v6["rhythm.bare-stretch"] == ERROR, v6
+    assert v6["graphics.no-full-screen-scene"] == ERROR and v6["rhythm.bare-stretch"] == ERROR, v6
     assert v6["transitions.no-pixelate"] == WARNING
     v8 = {finding.rule_id: finding.severity for finding in lint_reel(os.path.join(folder, "reel_v8.mp4"))}
     assert v8["graphics.too-small"] == ERROR and v8["graphics.no-full-screen-scene"] == ERROR, v8

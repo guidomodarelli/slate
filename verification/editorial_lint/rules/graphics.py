@@ -1,18 +1,9 @@
-"""Gráficos: que haya ilustraciones, que se lean en el celu y que alguna sea una escena grande."""
+"""Gráficos: que se lean en el celu y que alguna sea una escena grande. Que haya ilustraciones lo controla «Capas»
+(editorial_checks.check_kinetic_layers), con la misma definición de ilustración."""
 from ..constants import (BIG_SCENE_ERROR_MIN_SECONDS, BIG_SCENE_MIN_AREA_SHARE, BIG_SCENE_WARN_MIN_SECONDS,
                          MIN_ILLUSTRATION_SIDE_PX, SMALL_ILLUSTRATION_ERROR_SHARE)
 from ..measures import illustrations_of
 from ..model import ERROR, WARNING, Finding, rule, span_text
-
-
-@rule("graphics.no-illustrations", "ninguna ilustración: solo trazos de énfasis")
-def check_no_illustrations(context):
-    if illustrations_of(context.elements):
-        return []
-    return [Finding("graphics.no-illustrations", ERROR,
-                    "el reel no tiene ninguna ilustración ni escena: los únicos gráficos son trazos de énfasis (o no hay)",
-                    "agregá objetos de lo que se dice con PixelProp o PixelPropSequence (styles/kinetic/prop_overlays.py), "
-                    "íconos con auto_inserts.py o una PixelStageScene; el trazo de énfasis no cuenta como imagen")]
 
 
 @rule("graphics.too-small", "ilustraciones demasiado chicas para el celu")
