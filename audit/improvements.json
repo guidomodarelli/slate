@@ -2363,6 +2363,25 @@
         "styles/ekia/STYLE.md",
         "styles/kinetic/STYLE.md"
       ]
+    },
+    {
+      "id": "R11",
+      "title": "Bloquear entregas kinéticas incompletas",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión de los tres anuncios de Multitas y reglas del estilo kinético.",
+      "date": "2026-12-14",
+      "commit": null,
+      "evidence": "Los tres anuncios pasaban con subrayados como único gráfico registrado y con informes copiados antes del último cambio del MP4. Ahora se comprueban ilustraciones, recursos pedidos, transiciones, efectos en cortes y la huella del video.",
+      "verified_by": "Pruebas de verificación y render kinético. El verificador rechazó las tres copias de los anuncios anteriores.",
+      "files": [
+        "verification/kinetic_delivery.py",
+        "verification/checks.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/STYLE.md",
+        "AGENTS.md"
+      ]
     }
   ],
   "renamed_paths": [

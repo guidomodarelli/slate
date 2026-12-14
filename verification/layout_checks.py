@@ -41,6 +41,7 @@ import os
 from collections import defaultdict
 from dataclasses import dataclass
 
+from reel_contracts import TRANSITIONS, VIDEO_DIGEST
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
                              FRAME_SIZE, cautions, intrusions, stands_out)
 from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_LETTERS_KEY,
@@ -86,6 +87,8 @@ class Layout:
     elements: tuple
     schema: str = LAYOUT_SCHEMA   # el de un layout leído; uno de LEGACY_LAYOUT_SCHEMAS no trae las escenas
     camera_motion: bool = None
+    video_digest: str = ""
+    transitions: tuple = ()
 
 
 def layout_path_for(reel_path):
@@ -166,7 +169,12 @@ def load_layout(path):
     camera_motion = data.get(LAYOUT_CAMERA_KEY)
     if LAYOUT_CAMERA_KEY in data and not isinstance(camera_motion, bool):
         raise ValueError(f"En «{name}», {LAYOUT_CAMERA_KEY} debe ser true o false.")
-    return Layout(tuple(size), float(fps), frame_count, elements, camera_motion=camera_motion, schema=data["schema"])
+    transitions = data.get(TRANSITIONS, [])
+    if not isinstance(transitions, list) or any(type(time) not in (int, float) or not math.isfinite(time)
+                                                for time in transitions):
+        raise ValueError(f"Transiciones inválidas en {path}. Regenerá el layout.")
+    return Layout(tuple(size), float(fps), frame_count, elements, camera_motion=camera_motion, schema=data["schema"],
+                  video_digest=data.get(VIDEO_DIGEST, ""), transitions=tuple(transitions))
 
 
 def visibility_runs(frames):

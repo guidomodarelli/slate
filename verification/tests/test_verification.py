@@ -785,6 +785,47 @@ def test_a_legacy_reel_needs_an_explicit_manual_layer_review():
             "CÓMO: avisá en verification/checks.py cuando no haya informes del video ni de las piezas.")
 
 
+def test_kinetic_delivery_checks_actual_export_cuts_and_requested_artwork():
+    from kinetic_delivery import check_delivery, project_requirements, video_digest
+    from layout_checks import load_layout
+
+    with tempfile.TemporaryDirectory() as folder:
+        video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        with open(os.path.join(folder, "proyecto.txt"), "w", encoding="utf-8") as project:
+            project.write("estilo: kinetic\nrecurso: Contrato\n")
+        kinetic, required = project_requirements(video)
+        assert kinetic and required == ["contrato"]
+        path = os.path.join(folder, "reel.layout.json")
+        graphic = _element("prop-0001", "graphic", "Contrato", {25: (200, 500, 270, 620), 26: (204, 500, 274, 620)})
+        _write_json(path, {"schema": LAYOUT_SCHEMA, "size": [1080, 1920], "fps": 25, "frame_count": 50,
+                           "elements": [graphic], "camera_motion": True, "transition_times": [1.0],
+                           "video_sha256": video_digest(video)})
+        layout = load_layout(path)
+        manifest = {"segmentos": [[0, 1], [2, 3]]}
+        _sound_record(folder, [(1, "pop", "interface", "medium", -6)])
+
+        def errors(record, artwork=required):
+            return [item.detail for item in check_delivery(video, record, manifest, artwork) if item.status == ERROR]
+
+        assert not errors(layout)
+        assert errors(None)
+        assert errors(replace(layout, transitions=()))
+        assert errors(layout, ["robotito que saluda"])
+        _sound_record(folder, [(0.2, "click", "interface", "subtle", -12)])
+        assert any("1.00 s" in detail for detail in errors(layout))
+        _synthetic_video(folder, "reel.mp4")
+        assert any("MP4" in detail for detail in errors(layout))
+
+
+def test_kinetic_project_cannot_drop_its_layout():
+    with tempfile.TemporaryDirectory() as folder:
+        video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project:
+            project.write("estilo: kinetic\n")
+        results, _ = verify_reel(video, director_sheets=False)
+        assert any(item.status == ERROR and ".layout.json" in item.detail for item in results)
+
+
 def test_kinetic_layers_are_checked_on_the_finished_reel():
     with tempfile.TemporaryDirectory() as folder:
         video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
@@ -793,9 +834,12 @@ def test_kinetic_layers_are_checked_on_the_finished_reel():
         graphic = _element("prop-0002", "graphic", "Icono", {4: (210, 700, 300, 810), 5: (210, 710, 300, 820)})
         layout = {"schema": LAYOUT_SCHEMA, "size": [1080, 1920], "fps": 25, "frame_count": 50,
                   "elements": [text, graphic], "camera_motion": True}
-        for missing in ("cámara", "texto", "gráfico", "sonido", None):
+        for missing in ("cámara", "texto", "gráfico", "solo trazos", "sonido", None):
             current = json.loads(json.dumps(layout))
             current["camera_motion"] = missing != "cámara"
+            if missing == "solo trazos":
+                current["elements"][1].update(id="accent-0002", label="trazo de énfasis")
+                missing = "gráfico animado"
             if missing in ("texto", "gráfico"):
                 boxes = current["elements"][int(missing == "gráfico")]["boxes"]
                 boxes[1][1:] = boxes[0][1:]

@@ -9,7 +9,7 @@ from constants import EYE_SPAN_SOURCE_PX, FRAMES_PER_SECOND, RED, TEXT_LEAD_SECO
 from framing import Framing, FramingTimeline
 from motion import paste_rgba
 from overlays import Overlay
-from reel_contracts import SOUND_LEVEL_MEDIUM, SOUND_LEVEL_SUBTLE
+from reel_contracts import ACCENT_LABEL, EFFECT_WINDOW_SECONDS, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_SUBTLE
 from render import ReelPlan
 from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X, UPPER_RIGHT, block_box, pin
 
@@ -39,7 +39,7 @@ KEEP_WITH_NEXT = (CONNECTORS - TITLE_LINKING_VERBS) | NEGATIONS | {"not", "never
 MAX_STACK_WIDTH = SAFE_RIGHT - SAFE_LEFT - 70
 CAPTION_BASE = SAFE_BOTTOM - 70
 MARK_HEIGHT = 11
-MIN_AUDIO_GAP = 0.12
+MIN_AUDIO_GAP = EFFECT_WINDOW_SECONDS
 MAX_STACK_WORDS = 4
 MIN_READING_SECONDS = 0.20
 MAX_STACK_SIZE = 106
@@ -51,7 +51,7 @@ ZOOM_DRIFT = 0.04
 class Accent(Overlay):
     """A short kinetic stroke below the spoken emphasis, independent of any person's artwork."""
 
-    layout_label = "trazo de énfasis"
+    layout_label = ACCENT_LABEL
 
     def __init__(self, event, end, center, width, color, baseline):
         super().__init__(event["start"], end)

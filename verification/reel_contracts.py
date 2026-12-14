@@ -226,6 +226,11 @@ EDITORIAL_SUFFIX = ".editorial.json"
 JOINED_PIECES_KEY = "piezas_unidas"
 JOINED_PATH_KEYS = ("video", "lista")
 JOINED_EDITORIAL_KEY = "editorial"
+# La misma ventana que reserva el mezclador para no superponer dos golpes.
+EFFECT_WINDOW_SECONDS = 0.12
+ACCENT_LABEL = "trazo de énfasis"
+VIDEO_DIGEST = "video_sha256"
+TRANSITIONS = "transition_times"
 LAYOUT_SUFFIX = ".layout.json"
 LAYOUT_CAMERA_KEY = "camera_motion"
 LAYOUT_SCHEMA = "slate.reel_layout/2"
