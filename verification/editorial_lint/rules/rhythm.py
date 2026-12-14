@@ -1,4 +1,4 @@
-"""Ritmo: que la cara con subtítulos no quede sola demasiado tiempo."""
+"""Rhythm: the face with subtitles must not stay alone for too long."""
 from ..constants import BARE_STRETCH_ERROR_SECONDS, BARE_STRETCH_WARN_SECONDS
 from ..measures import illustrations_of
 from ..model import ERROR, WARNING, Finding, rule, span_text
@@ -9,7 +9,7 @@ BARE_STRETCH_FIX = ("sumá una ilustración (PixelProp, PixelPropSequence, un í
 
 
 def bare_stretches(context):
-    """Los tramos (desde, hasta) sin ninguna ilustración, escena ni pixelado."""
+    """The (from, to) stretches without any illustration, scene or pixelate."""
     covered = sorted(illustration.seconds(context.fps) for illustration in illustrations_of(context.elements))
     covered += [(time, time) for time in context.pixelate_times or []]
     covered.sort()

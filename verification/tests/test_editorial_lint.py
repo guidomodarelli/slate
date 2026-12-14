@@ -1,9 +1,9 @@
-"""Pruebas del linter editorial de reels kinéticos (verification/editorial_lint/ y lint_reel.py).
+"""Tests for the kinetic reel editorial linter (verification/editorial_lint/ and lint_reel.py).
 
-Correr con el Python del kit (no necesita pytest):  python verification/tests/test_editorial_lint.py
-Los reels de ejemplo se arman con las medidas reales de los de «3 Editados» (un reel pobre como reel_v6 de
-Multitas-descargo y uno rico como IMG_5167 reel_v2); si esos archivos están en la carpeta del proyecto, además se
-prueba contra ellos.
+Run with the kit Python (no pytest needed):  python verification/tests/test_editorial_lint.py
+The example reels are built from the real measurements of the ones in "3 Editados" (a poor reel like reel_v6 from
+Multitas-descargo and a rich one like IMG_5167 reel_v2); if those files are in the project folder, the tests also run
+against them.
 """
 import json
 import os
@@ -21,7 +21,9 @@ from editorial_lint import REGISTRY, check_editorial_lint, lint_reel  # noqa: E4
 from editorial_lint.context import parse_exceptions  # noqa: E402
 from editorial_lint.model import LintContext  # noqa: E402
 from editorial_lint.runner import lint_context  # noqa: E402
-from editorial_lint.video_measure import measure_pixelates, pixelate_times_from_energy  # noqa: E402
+from editorial_lint.constants import PIXELATE_ANALYSIS_SIZE  # noqa: E402
+from editorial_lint.video_measure import (edge_energy_per_frame, measure_pixelates,  # noqa: E402
+                                          pixelate_times_from_energy)
 from layout_checks import Element  # noqa: E402
 from lint_reel import main as lint_main  # noqa: E402
 from reel_contracts import KIND_FACE, KIND_GRAPHIC, KIND_TEXT  # noqa: E402
@@ -49,7 +51,7 @@ def _frames(start, end):
 
 
 def _face(duration, shots):
-    """La cara con un ancho por toma: shots = [(desde, hasta, ancho)]."""
+    """The face with one width per shot: shots = [(from, to, width)]."""
     boxes = {}
     for start, end, width in shots:
         for frame in _frames(start, min(end, duration)):
@@ -79,7 +81,7 @@ def _sound(levels):
 
 
 def poor_context(**changes):
-    """Un reel como reel_v6: cara con subtítulos, 4 trazos de énfasis, 8 palabras de color, efectos sutiles, sin pixelado."""
+    """A reel like reel_v6: face with subtitles, 4 emphasis strokes, 8 colored words, subtle effects, no pixelate."""
     words = [_word(index, 0.4 + index * 0.26, accent=index % 11 == 0, weight="heavy" if index < 2 else "bold")
              for index in range(87)]
     shots = [(0, 3.4, 245), (3.4, 9.1, 360), (9.1, 13.7, 245), (13.7, 16.4, 360), (16.4, 20.3, 245), (20.3, 23, 360)]
@@ -89,8 +91,8 @@ def poor_context(**changes):
 
 
 def rich_context(**changes):
-    """Un reel como IMG_5167 reel_v2: objetos de 300 a 370 px cada pocos segundos, escenas de 14 %, tres planos de zoom,
-    29 palabras de color, sonidos fuertes y pixelados."""
+    """A reel like IMG_5167 reel_v2: objects of 300 to 370 px every few seconds, 14 % scenes, three zoom levels,
+    29 colored words, strong sounds and pixelates."""
     words = [_word(index, 0.2 + index * 0.33, accent=index % 4 == 0, weight="heavy" if index < 2 else "bold")
              for index in range(125)]
     shots = [(0, 3.2, 370), (3.2, 13.7, 430), (13.7, 23.5, 380), (23.5, 30, 550), (30, 42, 400)]
@@ -136,10 +138,10 @@ def test_small_icons_are_an_error_when_most_are_small_and_a_warning_when_few_are
     scene = _illustration("pixel-stage-scene-1-actor-1", 17.7, 22.1, 576, 504)
     small = tuple(_illustration(f"floating-icon-{index:04d}", 1.5 + index * 3.6, 3.6 + index * 3.6, 150, 209)
                   for index in range(10))
-    mostly_small = replace(rich, elements=big_only + small + (scene,))          # 10 de 11 son chicas
+    mostly_small = replace(rich, elements=big_only + small + (scene,))          # 10 of 11 are small
     assert _found(mostly_small)["graphics.too-small"] == ERROR
     few = replace(rich, elements=rich.elements + (_illustration("floating-icon-0099", 40, 41, 150, 200),))
-    assert _found(few)["graphics.too-small"] == WARNING                         # 1 de 14
+    assert _found(few)["graphics.too-small"] == WARNING                         # 1 of 14
 
 
 def test_the_actors_of_a_pixel_scene_count_as_one_big_illustration():
@@ -147,7 +149,7 @@ def test_the_actors_of_a_pixel_scene_count_as_one_big_illustration():
     scene_only = replace(context, elements=tuple(element for element in context.elements
                                                  if element.kind != KIND_GRAPHIC or "stage-scene" in element.id))
     assert "graphics.no-full-screen-scene" not in _found(scene_only)
-    assert "graphics.too-small" not in _found(scene_only)      # el actor de 140×280 no se juzga solo
+    assert "graphics.too-small" not in _found(scene_only)      # the 140x280 actor is not judged on its own
 
 
 def test_a_stretch_without_graphics_is_a_warning_from_5_seconds_and_an_error_from_8():
@@ -159,9 +161,9 @@ def test_a_stretch_without_graphics_is_a_warning_from_5_seconds_and_an_error_fro
         removed = {props[f"pixel-prop-{number:04d}"] for number in numbers}
         return replace(context, elements=tuple(element for element in no_scene if element not in removed), pixelate_times=[])
 
-    assert "rhythm.bare-stretch" not in _found(without())          # props cada 3,6 s: huecos de 1,5 s
-    assert _found(without(4))["rhythm.bare-stretch"] == WARNING     # un hueco de 5,1 s
-    assert _found(without(4, 5))["rhythm.bare-stretch"] == ERROR    # un hueco de 8,7 s
+    assert "rhythm.bare-stretch" not in _found(without())          # props every 3.6 s: gaps of 1.5 s
+    assert _found(without(4))["rhythm.bare-stretch"] == WARNING     # a 5.1 s gap
+    assert _found(without(4, 5))["rhythm.bare-stretch"] == ERROR    # an 8.7 s gap
 
 
 def test_a_pixelate_cuts_a_bare_stretch():
@@ -176,7 +178,7 @@ def test_the_opening_needs_a_big_title_and_something_that_moves():
     context = rich_context()
     quiet = replace(context, pixelate_times=[7.2], sound=_sound(["subtle"] * 6),
                     elements=tuple(element for element in context.elements if not element.id.startswith("pixel-prop-0000")))
-    # la primera ilustración entra a 1,5 s: sin ella y sin pixelado ni sonido fuerte, el arranque queda quieto
+    # the first illustration enters at 1.5 s: without it, and without a pixelate or strong sound, the opening stays static
     first_prop = [element for element in context.elements if element.id == "pixel-prop-0000"]
     assert first_prop
     assert _found(quiet)["hook.weak-first-seconds"] == WARNING
@@ -190,7 +192,7 @@ def test_the_opening_ignores_the_engine_blurred_start_as_an_angle_change():
     widths.update({frame: (540 - 180, 0, 540 + 180, 360) for frame in range(2, 40)})
     opening = replace(context, elements=tuple(element for element in context.elements if element is not face)
                       + (Element("face", KIND_FACE, "cara", widths),))
-    assert _found(opening)["hook.weak-first-seconds"] == WARNING        # el salto a 0,08 s es el arranque
+    assert _found(opening)["hook.weak-first-seconds"] == WARNING        # the jump at 0.08 s is the engine's start
 
 
 def test_no_strong_sound_matters_only_in_long_reels():
@@ -210,13 +212,13 @@ def test_a_project_exception_with_a_reason_turns_a_finding_into_information():
                                                         ("excepcion", "sound.no-strong-accent")]))
     found = _found(context)
     assert found["transitions.no-pixelate"] == INFO
-    assert found["sound.no-strong-accent"] == WARNING                 # sin motivo no vale
+    assert found["sound.no-strong-accent"] == WARNING                 # without a reason it does not count
     message = [finding.message for finding in lint_context(context) if finding.rule_id == "transitions.no-pixelate"][0]
     assert "el cliente no quiere pixelados" in message
 
 
 def _noise_video(path, pixelated_frames, count=75):
-    """Un video con textura (como una cara con fondo) donde ciertos cuadros están pixelados en bloques grandes."""
+    """A textured video (like a face with a background) where certain frames are pixelated in large blocks."""
     width, height = 540, 960
     rng = np.random.default_rng(7)
     base = rng.integers(0, 255, (height // 6, width // 6), np.uint8).repeat(6, 0).repeat(6, 1)
@@ -244,6 +246,22 @@ def test_the_pixelate_is_measured_in_the_image_and_a_plain_video_has_none():
         assert len(times) == 1 and abs(times[0] - 39 / FPS) <= 0.1, times
         assert measure_pixelates(plain, FPS) == []
         assert measure_pixelates(os.path.join(folder, "missing.mp4"), FPS) is None
+
+
+def test_streamed_edge_energy_matches_the_in_memory_reference():
+    width, height = PIXELATE_ANALYSIS_SIZE
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "short.mp4")
+        _noise_video(video, {10, 11}, count=30)
+        raw = subprocess.run([FFMPEG, "-v", "error", "-i", video, "-vf", f"scale={width}:{height}:flags=area,format=gray",
+                              "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+        count = len(raw) // (width * height)
+        frames = np.frombuffer(raw[:count * width * height], np.uint8).reshape(count, height, width).astype(np.float32)
+        reference = np.abs(np.diff(frames, axis=2)).mean(axis=(1, 2))
+        streamed = edge_energy_per_frame(video)
+        assert streamed is not None and len(streamed) == count == 30
+        assert np.allclose(streamed, reference, rtol=1e-4), (streamed, reference)
+        assert edge_energy_per_frame(os.path.join(folder, "missing.mp4")) is None
 
 
 def test_a_scene_change_that_does_not_come_back_is_not_a_pixelate():
@@ -313,7 +331,7 @@ def test_a_kinetic_reel_without_layout_is_an_error_and_another_format_is_only_in
 
 
 def _real_reels_folder():
-    """La carpeta de los reels reales: «3 Editados» no está en git, vive en la copia principal del repo."""
+    """The folder of the real reels: "3 Editados" is not in git, it lives in the repo main copy."""
     here = os.path.dirname(os.path.abspath(__file__))
     try:
         common = subprocess.run(["git", "-C", here, "rev-parse", "--path-format=absolute", "--git-common-dir"],

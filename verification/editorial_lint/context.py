@@ -1,4 +1,4 @@
-"""Lee lo que miden las reglas: layout, sonido, video y las excepciones del proyecto."""
+"""Reads what the rules measure: layout, sound, video and the project exceptions."""
 import os
 
 from layout_checks import layout_path_for, load_layout
@@ -12,12 +12,12 @@ from .video_measure import measure_pixelates
 
 
 class LintInputError(Exception):
-    """Falta o está roto un archivo que el linter necesita para medir."""
+    """A file the linter needs to measure is missing or broken."""
 
 
 def project_fields(reel_path):
-    """Las líneas «clave: valor» del project.txt de la carpeta del reel o de las de arriba (a lo sumo
-    PROJECT_SEARCH_LEVELS), o [] si no hay."""
+    """The "key: value" lines of the project.txt in the reel folder or the ones above it (at most
+    PROJECT_SEARCH_LEVELS), or [] if there is none."""
     folder = os.path.dirname(os.path.abspath(reel_path))
     for _ in range(PROJECT_SEARCH_LEVELS):
         for name in PROJECT_FILES:
@@ -31,7 +31,7 @@ def project_fields(reel_path):
 
 
 def parse_exceptions(fields):
-    """{id de regla: motivo} de las líneas «excepcion: <id> | <motivo>». Sin motivo no vale: se ignora."""
+    """{rule id: reason} from the "excepcion: <id> | <reason>" lines. Without a reason it does not count: it is ignored."""
     exceptions = {}
     for key, value in fields:
         if key != EXCEPTION_KEY:
@@ -43,13 +43,13 @@ def parse_exceptions(fields):
 
 
 def is_kinetic_project(reel_path, fields):
-    """¿Es un reel del motor kinético? Lo dice el project.txt o el registro de sonido que deja el motor."""
+    """Is it a kinetic-engine reel? The project.txt or the sound record the engine leaves says so."""
     return ((STYLE_KEY, KINETIC_STYLE) in [(key, value.casefold()) for key, value in fields]
             or os.path.isfile(companion_path(reel_path, SOUND_SUFFIX)))
 
 
 def load_context(reel_path, measure_video=True):
-    """El LintContext del reel. LintInputError si falta o está roto el layout."""
+    """The reel's LintContext. LintInputError if the layout is missing or broken."""
     layout_path = layout_path_for(reel_path)
     if not os.path.isfile(layout_path):
         raise LintInputError(f"falta «{os.path.basename(layout_path)}»: el linter mide el layout que escribe el motor "

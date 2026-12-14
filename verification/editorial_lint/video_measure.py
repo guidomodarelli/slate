@@ -1,6 +1,7 @@
-"""Lo que se mide mirando el video: los pixelados. El motor no los anota en el layout (los pide el plan), así que se
-miden en la imagen, y vale para cualquier reel."""
+"""What is measured by looking at the video: the pixelates. The engine does not record them in the layout (the plan
+requests them), so they are measured in the image, and this works for any reel."""
 import subprocess
+import threading
 
 import numpy as np
 
@@ -12,25 +13,61 @@ from .constants import (PIXELATE_ANALYSIS_SIZE, PIXELATE_IGNORED_START_SECONDS, 
 DECODE_TIMEOUT_SECONDS = 180
 
 
+def _read_exactly(stream, size):
+    """Reads exactly `size` bytes completing partial reads; returns fewer only at end of stream."""
+    chunks, remaining = [], size
+    while remaining > 0:
+        chunk = stream.read(remaining)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
 def edge_energy_per_frame(video_path):
-    """Energía de los bordes horizontales de cada cuadro (gris, reducido), o None si ffmpeg no pudo leer el video."""
+    """Horizontal edge energy of each frame (gray, downscaled), or None if ffmpeg could not read the video.
+    Streams one frame at a time so memory does not grow with the video length."""
     width, height = PIXELATE_ANALYSIS_SIZE
+    frame_bytes = width * height
     command = [FFMPEG, "-v", "error", "-i", video_path, "-vf", f"scale={width}:{height}:flags=area,format=gray",
                "-f", "rawvideo", "-"]
     try:
-        raw = subprocess.run(command, capture_output=True, timeout=DECODE_TIMEOUT_SECONDS, check=True).stdout
-    except (OSError, subprocess.SubprocessError):
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
         return None
-    count = len(raw) // (width * height)
-    if count == 0:
+    timed_out = threading.Event()
+
+    def kill_on_timeout():
+        timed_out.set()
+        process.kill()
+
+    watchdog = threading.Timer(DECODE_TIMEOUT_SECONDS, kill_on_timeout)
+    watchdog.start()
+    energies = []
+    try:
+        while True:
+            raw = _read_exactly(process.stdout, frame_bytes)
+            if len(raw) < frame_bytes:
+                break
+            frame = np.frombuffer(raw, np.uint8).reshape(height, width).astype(np.float32)
+            energies.append(float(np.abs(np.diff(frame, axis=1)).mean()))
+    except (OSError, ValueError):
         return None
-    frames = np.frombuffer(raw[:count * width * height], np.uint8).reshape(count, height, width).astype(np.float32)
-    return np.abs(np.diff(frames, axis=2)).mean(axis=(1, 2))
+    finally:
+        watchdog.cancel()
+        if process.poll() is None:
+            process.kill()
+        process.stdout.close()
+        process.wait()
+    if timed_out.is_set() or (process.returncode != 0 and not energies):
+        return None
+    return np.array(energies) if energies else None
 
 
 def pixelate_times_from_energy(energy, fps):
-    """Segundos de cada pixelado: un cuadro cuya energía cae por debajo de PIXELATE_MAX_RATIO de la de sus vecinos y que
-    vuelve a la normalidad a los PIXELATE_RECOVERY_FRAMES cuadros (un cambio de escena no vuelve)."""
+    """Seconds of each pixelate: a frame whose energy falls below PIXELATE_MAX_RATIO of its neighbors' and that returns to
+    normal after PIXELATE_RECOVERY_FRAMES frames (a scene change does not return)."""
     count = len(energy)
     times, last_frame = [], -PIXELATE_RECOVERY_FRAMES * 2
     for index in range(count):
@@ -52,6 +89,6 @@ def pixelate_times_from_energy(energy, fps):
 
 
 def measure_pixelates(video_path, fps):
-    """Segundos con pixelado en el video, o None si no se pudo leer."""
+    """Seconds with a pixelate in the video, or None if it could not be read."""
     energy = edge_energy_per_frame(video_path)
     return None if energy is None else pixelate_times_from_energy(energy, fps)

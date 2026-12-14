@@ -1,11 +1,11 @@
-"""Linter editorial: dice qué le falta a un reel kinético para estar terminado (ritmo, zoom, gráficos, sonido…).
+"""Editorial linter: says what a kinetic reel still lacks to be finished (rhythm, zoom, graphics, sound...).
 
-Uso:
+Usage:
   python lint_reel.py <reel.mp4> [--json] [--no-video]
 
-Código de salida: 0 si no hay errores (puede haber avisos), 1 si hay errores o no se pudo medir.
-Las reglas y cómo arreglarlas: verification/editorial_lint/README.md. Una excepción justificada de una pieza se escribe en
-su project.txt: «excepcion: <id de la regla> | <motivo>».
+Exit code: 0 if there are no errors (warnings are possible), 1 if there are errors or it could not measure.
+The rules and how to fix them: verification/editorial_lint/README.md. A justified exception for a piece is written in
+its project.txt: "excepcion: <rule id> | <reason>".
 """
 import argparse
 import json
@@ -30,7 +30,7 @@ for _stream in (sys.stdout, sys.stderr):
 
 
 def findings_as_json(reel_path, findings):
-    """El resultado para una IA: lista de hallazgos con su id, severidad, mensaje y arreglo."""
+    """The result for an AI: list of findings with their id, severity, message and fix."""
     return {"reel": reel_path, "ok": not any(finding.severity == ERROR for finding in findings),
             "errors": sum(finding.severity == ERROR for finding in findings),
             "warnings": sum(finding.severity == WARNING for finding in findings),

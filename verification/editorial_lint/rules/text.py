@@ -1,4 +1,4 @@
-"""Texto: palabras de color y títulos que se destaquen."""
+"""Text: colored words and titles that stand out."""
 from ..constants import MIN_ACCENT_WORDS_PER_10_SECONDS, MIN_LINT_SECONDS
 from ..measures import text_words
 from ..model import ERROR, WARNING, Finding, rule

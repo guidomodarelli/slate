@@ -1,5 +1,5 @@
-"""Gráficos: que se lean en el celu y que alguna sea una escena grande. Que haya ilustraciones lo controla «Capas»
-(editorial_checks.check_kinetic_layers), con la misma definición de ilustración."""
+"""Graphics: they must read on a phone and at least one must be a big scene. Whether illustrations exist at all is
+checked by "Capas" (editorial_checks.check_kinetic_layers), with the same definition of illustration."""
 from ..constants import (BIG_SCENE_ERROR_MIN_SECONDS, BIG_SCENE_MIN_AREA_SHARE, BIG_SCENE_WARN_MIN_SECONDS,
                          MIN_ILLUSTRATION_SIDE_PX, SMALL_ILLUSTRATION_ERROR_SHARE)
 from ..measures import illustrations_of

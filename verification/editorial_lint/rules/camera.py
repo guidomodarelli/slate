@@ -1,4 +1,4 @@
-"""Cámara: variedad de planos de zoom."""
+"""Camera: variety of zoom levels."""
 from ..constants import MIN_LINT_SECONDS, MIN_ZOOM_LEVELS
 from ..measures import zoom_levels
 from ..model import INFO, WARNING, Finding, rule

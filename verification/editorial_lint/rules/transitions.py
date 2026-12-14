@@ -1,4 +1,4 @@
-"""Transiciones: el pixelado medido en el video."""
+"""Transitions: the pixelate measured in the video."""
 from ..constants import PIXELATE_MIN_REEL_SECONDS
 from ..model import INFO, WARNING, Finding, rule
 

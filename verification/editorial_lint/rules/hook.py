@@ -1,4 +1,4 @@
-"""Arranque: los primeros segundos tienen que enganchar."""
+"""Opening: the first seconds have to hook the viewer."""
 from reel_contracts import SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, SOUND_LEVEL_SUBTLE
 
 from ..constants import (HOOK_INTRO_IGNORED_SECONDS, HOOK_SECONDS, HOOK_TITLE_MIN_HEIGHT_PX, HOOK_TITLE_SECONDS,
@@ -11,7 +11,7 @@ HOOK_FIX = ("en los primeros 2 s poné un título grande (heavy, de color) y un 
 
 
 def opening_events(context):
-    """Qué pasa en los primeros HOOK_SECONDS: lista de textos cortos."""
+    """What happens in the first HOOK_SECONDS: a list of short texts."""
     events = []
     for illustration in illustrations_of(context.elements):
         if illustration.seconds(context.fps)[0] <= HOOK_SECONDS:

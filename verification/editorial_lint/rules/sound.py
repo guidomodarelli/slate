@@ -1,4 +1,4 @@
-"""Sonido: que haya al menos un acento fuerte en los reels largos."""
+"""Sound: long reels must have at least one strong accent."""
 from reel_contracts import (SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECTS_KEY, SOUND_LEVEL_STRONG)
 
 from ..constants import STRONG_SOUND_MIN_REEL_SECONDS

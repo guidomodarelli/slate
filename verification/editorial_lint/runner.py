@@ -1,9 +1,9 @@
-"""Corre las reglas y arma el resultado: hallazgos, excepciones del proyecto y resumen."""
+"""Runs the rules and builds the result: findings, project exceptions and summary."""
 from dataclasses import replace
 
 from results import ERROR, INFO, OK, WARNING, CheckResult
 
-from . import rules  # noqa: F401  (registra las reglas)
+from . import rules  # noqa: F401  (registers the rules)
 from .constants import MIN_LINT_SECONDS
 from .context import LintInputError, is_kinetic_project, load_context, project_fields
 from .model import REGISTRY, Finding
@@ -13,8 +13,8 @@ EXCEPTION_PREFIX = "excepción de la pieza: "
 
 
 def lint_context(context):
-    """Todos los hallazgos de las reglas. Un hallazgo cuya regla tiene una excepción escrita en el project.txt pasa a ser
-    informativo y lleva el motivo."""
+    """All the findings of the rules. A finding whose rule has an exception written in project.txt becomes
+    informational and carries the reason."""
     findings = []
     for registered in REGISTRY:
         for finding in registered.check(context):
@@ -26,7 +26,7 @@ def lint_context(context):
 
 
 def lint_reel(reel_path, measure_video=True):
-    """Hallazgos del reel (lista de Finding). Sin layout: un error si el reel es del motor kinético, si no, informativo."""
+    """Findings of the reel (list of Finding). Without a layout: an error if the reel is from the kinetic engine, otherwise informational."""
     try:
         context = load_context(reel_path, measure_video)
     except LintInputError as error:
@@ -41,7 +41,7 @@ def lint_reel(reel_path, measure_video=True):
 
 
 def as_check_results(findings):
-    """Los hallazgos como CheckResult del verificador (uno por hallazgo; uno OK si no hay problemas)."""
+    """The findings as verifier CheckResults (one per finding; one OK if there are no problems)."""
     problems = [finding for finding in findings if finding.severity in (ERROR, WARNING)]
     results = [CheckResult(CHECK_NAME, finding.severity,
                            f"[{finding.rule_id}] {finding.message}\nCómo arreglarlo: {finding.fix}" if finding.fix
@@ -53,5 +53,5 @@ def as_check_results(findings):
 
 
 def check_editorial_lint(reel_path, measure_video=True):
-    """Lo que usa verify_reel: los CheckResult del linter."""
+    """What verify_reel uses: the linter CheckResults."""
     return as_check_results(lint_reel(reel_path, measure_video))

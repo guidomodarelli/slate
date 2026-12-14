@@ -1,10 +1,10 @@
-"""Medidas del layout que usan varias reglas: ilustraciones (con las escenas pixel juntas), cambios de ángulo y niveles
-de zoom."""
+"""Layout measurements shared by several rules: illustrations (with pixel scenes merged), angle changes and zoom
+levels."""
 import re
 from dataclasses import dataclass
 from statistics import median
 
-from kinetic_delivery import is_illustration   # lo que es una ilustración lo define el control de entrega kinética
+from kinetic_delivery import is_illustration   # what counts as an illustration is defined by the kinetic delivery check
 from reel_contracts import KIND_FACE, KIND_TEXT
 
 from .constants import ACTOR_SUFFIX_PATTERN, ANGLE_CUT_MIN_CHANGE, FRAME_AREA_PX
@@ -15,7 +15,7 @@ ZOOM_LEVEL_TOLERANCE = 1 + ANGLE_CUT_MIN_CHANGE
 
 @dataclass(frozen=True)
 class Illustration:
-    """Una ilustración, un objeto pixel o una escena (los actores de una escena pixel van juntos)."""
+    """An illustration, a pixel object or a scene (the actors of a pixel scene are grouped)."""
     name: str
     first_frame: int
     last_frame: int
@@ -32,7 +32,7 @@ class Illustration:
 
 
 def illustrations_of(elements):
-    """Las ilustraciones del layout. Los «…-actor-N» de una escena pixel forman una sola, con la caja que los junta."""
+    """The layout illustrations. The "...-actor-N" elements of a pixel scene form a single one, with the box that joins them."""
     groups = {}
     for element in elements:
         if not is_illustration(element):
@@ -54,7 +54,7 @@ def illustrations_of(elements):
 
 
 def face_widths(elements):
-    """{cuadro: ancho de la caja de la cara}, o {} si el layout no tiene cara."""
+    """{frame: face box width}, or {} if the layout has no face."""
     for element in elements:
         if element.kind == KIND_FACE:
             return {frame: box[2] - box[0] for frame, box in element.boxes.items()}
@@ -62,15 +62,15 @@ def face_widths(elements):
 
 
 def angle_cuts(elements, fps):
-    """Segundos de los cambios de ángulo: saltos del ancho de la cara entre dos cuadros seguidos."""
+    """Seconds of the angle changes: jumps in the face width between two consecutive frames."""
     widths = face_widths(elements)
     return [frame / fps for frame in sorted(widths)
             if frame - 1 in widths and abs(widths[frame] / widths[frame - 1] - 1) >= ANGLE_CUT_MIN_CHANGE]
 
 
 def zoom_levels(elements, fps):
-    """Cuántos planos de zoom distintos hay: el ancho típico de la cara en cada toma (entre dos cambios de ángulo),
-    agrupado con la tolerancia de un cambio de ángulo. None si el layout no tiene cara."""
+    """How many distinct zoom levels there are: the typical face width in each shot (between two angle changes),
+    grouped with the angle-change tolerance. None if the layout has no face."""
     widths = face_widths(elements)
     if not widths:
         return None
@@ -91,7 +91,7 @@ def zoom_levels(elements, fps):
 
 
 def text_words(elements):
-    """Las palabras de texto del layout, sin las copias que van encima de la persona en una escena sin máscara."""
+    """The layout text words, without the copies drawn over the person in an unmasked scene."""
     return [element for element in elements if element.kind == KIND_TEXT and not element.unmasked_of]
 
 
