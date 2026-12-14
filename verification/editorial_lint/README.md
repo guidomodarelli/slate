@@ -1,0 +1,64 @@
+# Linter editorial de reels kinéticos
+
+Un reel puede pasar todos los controles técnicos (`verify_reel.py`: formato, volumen, cortes, zonas de Instagram) y estar
+pobre: cara con subtítulos todo el tiempo, objetos chiquitos, sonidos que no se distinguen. Este linter falla cuando eso
+pasa, para que ninguna versión se dé por terminada hasta que pase.
+
+```bash
+~/ekia/python/bin/python verification/lint_reel.py "<reel.mp4>"          # salida para personas (color o texto plano)
+~/ekia/python/bin/python verification/lint_reel.py "<reel.mp4>" --json   # para otra IA: regla, severidad, mensaje, arreglo
+```
+
+Código de salida 1 si hay errores. Los avisos no frenan, pero se resuelven o se justifican. También corre solo adentro de
+`verify_reel.py` (paso «Linter editorial») y, por lo tanto, del hook que bloquea la subida a Reloop.
+
+**De dónde lee:** `<reel>.layout.json` (cajas de cada texto, gráfico y la cara), `<reel>.sound.json` (efectos con su nivel) y
+el propio video (los pixelados no los anota el motor: se miden en la imagen). Sin layout, un reel del motor kinético da
+error (`lint.cannot-measure`): el linter no deja pasar lo que no puede medir. Los reels de menos de 8 s no se juzgan.
+
+**Excepciones de una pieza:** una regla que no corresponde a este video se justifica por escrito en su `project.txt`
+(en la carpeta del reel o hasta dos más arriba), con el motivo:
+
+```
+excepcion: transitions.no-pixelate | el cliente pidió cortes secos
+```
+
+La regla pasa a informativa y el motivo queda en la salida. Sin motivo no vale.
+
+## Reglas
+
+Todos los umbrales están en `constants.py`, cada uno con las mediciones de las que sale: `reel_v6` y `reel_v8` de
+Multitas-descargo (los que rechazó Guido), `IMG_5167` `reel_v2` (el estilo de #4 que aprobó) y `auto-2d` (intermedio).
+
+| Id | Severidad | Falla cuando | Cómo se arregla con el motor |
+|---|---|---|---|
+| `rhythm.bare-stretch` | aviso desde 5 s, error desde 8 s | hay un tramo seguido sin ilustración, escena ni pixelado (solo cara y subtítulos) | `PixelProp`, `PixelPropSequence`, íconos de `auto_inserts.py`, `PixelStageScene` o `Pixelate` en cada idea nueva |
+| `graphics.no-illustrations` | error | los únicos gráficos son trazos de énfasis | objetos de lo que se dice (`PixelProp`), íconos o una escena; el trazo no cuenta |
+| `graphics.too-small` | error si la mitad o más mide menos de 250 px de lado mayor, si no aviso | ilustraciones chicas para el celu (a 360 px de ancho, 250 px son 83) | `PixelProp(…, pixel_size=…)` más grande o `PixelStageScene`; los íconos de `auto_inserts.py` están topados por `ICON_SIDE` (210 px) |
+| `graphics.no-full-screen-scene` | error desde 15 s de reel, aviso desde 10 s | ningún gráfico (o escena pixel, con sus actores juntos) ocupa el 10 % del cuadro | `PixelStageScene` con `StageActor`, o `InsertScene` a pantalla completa en la frase clave |
+| `camera.few-zoom-levels` | aviso | la cara usa menos de 3 planos de zoom distintos (ancho y cerrado solos) | un tercer encuadre en `FramingTimeline` (`framing.py`): muy cerrado en el énfasis o un acercamiento lento |
+| `text.no-highlight-word` | error | ninguna palabra va en color | color (amarillo o rojo) a la palabra clave de cada idea; título con líneas `heavy` (`build_title`) |
+| `text.few-highlights` | aviso | menos de 4 palabras de color cada 10 s | pintar la cifra, el verbo de acción o la palabra que cambia el sentido |
+| `sound.no-strong-accent` | aviso (reels de 15 s o más) | ningún efecto es `strong` | `peak_sound(segundo, "impact", "strong")` en la palabra o el corte más importante |
+| `transitions.no-pixelate` | aviso (reels de 15 s o más) | no hay ningún pixelado en la imagen | `ReelPlan(…, pixelates=[Pixelate(segundo_del_corte)])` en uniones o cambios de idea |
+| `hook.weak-first-seconds` | aviso | en el primer segundo no hay un texto de 60 px de alto o más, o en los primeros 2 s no entra ilustración, pixelado, cambio de ángulo ni sonido medio o fuerte | título `heavy` de color y un objeto pixel, un cambio de ángulo con zoom, un pixelado o un `peak_sound(…, level)` |
+
+## Qué no se mide
+
+- Si la persona está de perfil o mirando a otro lado en los primeros segundos (el layout solo trae la caja de la cara).
+- Si lo que muestra una ilustración es cierto o suena a lo que se dice (eso es de la revisión como director).
+- El pixelado se mide por la caída de detalle fino del cuadro (cae a 0,31–0,49 de lo normal; el zoom con desenfoque de un
+  corte da 0,59–0,65, y no cuenta). Un cambio brusco de imagen que vuelve a los 3 cuadros se contaría como pixelado.
+
+## Cómo se combina con los otros controles
+
+- `verify_reel.py` conserva sus chequeos (cortes, volumen, zonas, «Capas»). El linter agrega lo editorial y no repite
+  la evidencia mínima de las cuatro capas: si «Capas» y `graphics.no-illustrations` fallan juntos, es el mismo problema.
+- Los recursos obligatorios del proyecto (`recurso:` en `project.txt`), la identidad del MP4 y el sonido en cada corte son del
+  control de entrega kinética (`kinetic_delivery.py`), no de este linter.
+
+## Agregar una regla
+
+Un archivo en `rules/` (o una función en el de su familia) con `@rule("familia.nombre", "resumen")` que recibe un
+`LintContext` y devuelve `Finding`s (id, severidad, mensaje con segundos, cómo arreglarlo). El umbral va en `constants.py` con la
+medición de la que sale, y la prueba en `verification/tests/test_editorial_lint.py`.

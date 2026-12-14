@@ -1,0 +1,32 @@
+"""Texto: palabras de color y títulos que se destaquen."""
+from ..constants import MIN_ACCENT_WORDS_PER_10_SECONDS, MIN_LINT_SECONDS
+from ..measures import text_words
+from ..model import ERROR, WARNING, Finding, rule
+
+
+@rule("text.no-highlight-word", "ninguna palabra resaltada con color")
+def check_highlight_word(context):
+    if context.duration < MIN_LINT_SECONDS or not text_words(context.elements):
+        return []
+    if any(word.accent for word in text_words(context.elements)):
+        return []
+    return [Finding("text.no-highlight-word", ERROR, "ninguna palabra del reel va en color: todo el texto es blanco",
+                    "dale color (amarillo o rojo, el color de la palabra en styles/kinetic/text_layers.py) a la palabra "
+                    "clave de cada idea y armá el título con líneas «heavy» (build_title)")]
+
+
+@rule("text.few-highlights", "pocas palabras llamativas para la duración")
+def check_few_highlights(context):
+    words = text_words(context.elements)
+    if context.duration < MIN_LINT_SECONDS or not words or not any(word.accent for word in words):
+        return []
+    accents = sum(1 for word in words if word.accent)
+    rate = accents * 10 / context.duration
+    if rate >= MIN_ACCENT_WORDS_PER_10_SECONDS:
+        return []
+    needed = int(MIN_ACCENT_WORDS_PER_10_SECONDS * context.duration / 10 + 0.999)
+    return [Finding("text.few-highlights", WARNING,
+                    f"solo {accents} palabras de color en {context.duration:.0f} s ({rate:.1f} cada 10 s; se piden "
+                    f"{MIN_ACCENT_WORDS_PER_10_SECONDS:g} o más, unas {needed} en este reel)",
+                    "pintá de color (amarillo o rojo) la cifra, el verbo de acción o la palabra que cambia el sentido de "
+                    "cada frase, sin pintar frases enteras")]

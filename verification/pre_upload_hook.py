@@ -65,7 +65,7 @@ HOME_VARIABLE = "home"
 EXIT_ALLOW = 0
 EXIT_BLOCK = 2
 BLOCK_HEADER = "Subida a Reloop bloqueada por la verificación automática (verification/pre_upload_hook.py)."
-FIX_ADVICE = "Corregí el problema en una versión nueva del video, verificala con verification/verify_reel.py y volvé a subirla."
+FIX_ADVICE = "Corregí el problema en una versión nueva del video, verificala con verification/verify_reel.py (incluye el linter editorial: verification/lint_reel.py) y volvé a subirla."
 PATH_ADVICE = "Escribí la ruta del video entera y entre comillas (por ejemplo \"$HOME/Documents/…/reel_v2.mp4\")."
 SCALE_WITHOUT_VIDEO_ADVICE = (
     "«scale.py make» sin --video arma el video y lo sube sin que nadie lo verifique. Armalo primero con "
