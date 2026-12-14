@@ -256,6 +256,29 @@ def test_non_reel_hook_blocks_a_missing_piece_report():
             "CÓMO: revisá la lista de piezas en verification/pre_upload_hook.py.")
 
 
+def test_join_verifies_each_piece_and_rebases_transition_times():
+    from kinetic_delivery import video_digest
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        for name, frames in (("hook", HOOK_FRAMES), ("body", BODY_FRAMES)):
+            layout = dict(_layout(frames, 1), camera_motion=True, transition_times=[0.25],
+                          video_sha256=video_digest(paths[name]))
+            _write(os.path.splitext(paths[name])[0] + ".layout.json", layout)
+        output = os.path.join(folder, "final.mp4")
+        pieces = [paths["hook"], paths["body"]]
+        joined = load_layout(join_pieces(pieces, output).layout)
+        assert joined.video_digest == video_digest(output)
+        assert joined.transitions == (0.25, HOOK_FRAMES / FPS + 0.25)
+        layout["video_sha256"] = video_digest(output)
+        _write(os.path.splitext(paths["body"])[0] + ".layout.json", layout)
+        try:
+            join_pieces(pieces, os.path.join(folder, "rejected.mp4"))
+        except JoinError as error:
+            assert "otra exportación" in str(error)
+        else:
+            raise AssertionError("Una pieza con informes ajenos no debe producir un MP4 con huella válida.")
+
+
 def test_camera_in_one_piece_counts_for_the_final_cut():
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder)

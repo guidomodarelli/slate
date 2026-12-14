@@ -1,4 +1,4 @@
-"""Controles de entrega específicos del estilo kinético sobre el montaje terminado."""
+"""Check the final export against the kinetic style requirements."""
 import hashlib
 from pathlib import Path
 
@@ -11,7 +11,7 @@ PROJECT_FILES = ("project.txt", "proyecto.txt")
 
 
 def video_digest(path):
-    """Identifica la exportación exacta incluso si otra versión dura lo mismo."""
+    """Identify the exact export even when two versions have the same duration."""
     digest = hashlib.sha256()
     with open(path, "rb") as video:
         for chunk in iter(lambda: video.read(1024 * 1024), b""):
@@ -20,7 +20,7 @@ def video_digest(path):
 
 
 def project_requirements(video):
-    """Los recursos se declaran por identificador de escena o nombre del gráfico."""
+    """Read required scene identifiers and graphic labels from the project."""
     folder = Path(video).parent
     for name in PROJECT_FILES:
         path = folder / name
@@ -33,7 +33,7 @@ def project_requirements(video):
 
 
 def is_illustration(element):
-    """El énfasis tipográfico se registra como gráfico para comprobar su posición."""
+    """Typographic accents have graphic bounds for placement checks only."""
     return (element.kind == KIND_GRAPHIC and not element.letters
             and not element.id.startswith("accent-") and element.label != ACCENT_LABEL)
 
@@ -43,7 +43,7 @@ def _error(detail):
 
 
 def check_delivery(video, layout, manifest, required):
-    """Cruza el render con los recursos solicitados, las uniones y la mezcla."""
+    """Compare the export with requested artwork, cuts and mix timestamps."""
     if not layout or layout.camera_motion is None:
         return [_error("Falta el registro kinético de cámara y gráficos. Renderizá el MP4 con su .layout.json.")]
     results = []

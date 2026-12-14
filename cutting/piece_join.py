@@ -39,6 +39,8 @@ from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JO
                           JOIN_FRAME_TOLERANCE, JOIN_ID_PREFIX, JOIN_TOOL_VERSION, JOIN_VIDEO_CRF, OUTPUT_PIXEL_FORMAT,
                           PIECE_DURATION_DECIMALS,
                           SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TIME_DECIMALS, VIDEO_CODEC, VIDEO_PRESET)
+from kinetic_delivery import video_digest
+from reel_contracts import TRANSITIONS, VIDEO_DIGEST
 from loudness_normalization import MODE_ONE_PASS, LoudnessError, plan_normalization, run_measurement  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_SCHEMAS, LAYOUT_SUFFIX,  # noqa: E402
                             MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,
@@ -292,6 +294,7 @@ def merge_layouts(pieces):
         raise JoinError(f"los layouts de las piezas tienen esquemas distintos o desconocidos ({sorted(map(str, schemas))}):"
                         " renderizalas con el mismo motor")
     warnings, elements, face, offset = [], [], None, 0
+    transitions = []
     for index, (piece, layout) in enumerate(zip(pieces, layouts), 1):
         name = os.path.basename(piece.path)
         if list(layout.get("size", [])) != [piece.width, piece.height] or float(layout.get("fps", 0)) != float(piece.fps):
@@ -299,6 +302,10 @@ def merge_layouts(pieces):
         if abs(int(layout.get("frame_count", 0)) - piece.frames) > JOIN_FRAME_TOLERANCE:
             raise JoinError(f"el layout de «{name}» tiene {layout.get('frame_count')} cuadros y el video {piece.frames}: "
                             "no es de ese render")
+        if VIDEO_DIGEST in layout:
+            if layout[VIDEO_DIGEST] != video_digest(piece.path):
+                raise JoinError(f"El layout de «{name}» pertenece a otra exportación. Renderizá la pieza de nuevo.")
+            transitions.extend(offset / float(piece.fps) + time for time in layout.get(TRANSITIONS, []))
         for element in layout.get("elements", []):
             moved = dict(element)
             for key in FRAME_KEYS:
@@ -321,6 +328,9 @@ def merge_layouts(pieces):
     first = layouts[0]
     result = {"schema": first["schema"], "size": first["size"], "fps": first["fps"], "frame_count": offset,
               "elements": elements}
+    # Never attest to an old piece whose recording cannot be checked.
+    if all(VIDEO_DIGEST in layout for layout in layouts):
+        result[TRANSITIONS] = transitions
     if any(LAYOUT_CAMERA_KEY in layout for layout in layouts):
         result[LAYOUT_CAMERA_KEY] = any(layout.get(LAYOUT_CAMERA_KEY) is True for layout in layouts)
     return result, warnings
@@ -493,6 +503,8 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
         step("Guardando la lista de cortes, el layout y la transcripción")
         staged["cuts"] = _write_json(targets["cuts"], cuts)
         if layout is not None:
+            if TRANSITIONS in layout:
+                layout[VIDEO_DIGEST] = video_digest(staged_video)
             staged["layout"] = _write_json(targets["layout"], layout, compact=True)
         if words is not None:
             staged["words"] = _write_json(targets["words"], words)
