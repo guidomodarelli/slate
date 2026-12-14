@@ -228,6 +228,65 @@ def _report_checked(draw):
         draw.rectangle((8, y, 17 - (index % 2) * 4, y), fill=LINE_GREY)
 
 
+PIXEL_GLYPHS = {   # 3×5 cells per letter, for the few labels a prop carries («PDF»)
+    "P": ("111", "101", "111", "100", "100"),
+    "D": ("110", "101", "101", "101", "110"),
+    "F": ("111", "100", "110", "100", "100"),
+}
+
+
+def _pixel_label(draw, text, left, top, color):
+    """Write text with PIXEL_GLYPHS: one cell per lit square and one empty column between letters."""
+    for index, letter in enumerate(text):
+        for row, bits in enumerate(PIXEL_GLYPHS[letter]):
+            for column, bit in enumerate(bits):
+                if bit == "1":
+                    draw.point((left + index * 4 + column, top + row), fill=color)
+
+
+def _traffic_ticket(draw):
+    """Un acta de infracción de tránsito (Multitas, 14/12/2026): la boleta con la franja roja, un autito y el código
+    de barras; lo que se recibe antes de hacer el descargo."""
+    draw.rectangle((0, 0, 19, 29), fill=PAPER)
+    draw.rectangle((0, 0, 19, 5), fill=PIXEL_RED)                        # la franja de la multa
+    draw.rectangle((3, 2, 12, 3), fill=PIXEL_WHITE)                      # el título
+    draw.rectangle((4, 10, 15, 12), fill=PIXEL_INK)                      # el auto: carrocería
+    draw.rectangle((6, 8, 13, 9), fill=PIXEL_INK)                        # el techo
+    draw.rectangle((7, 9, 12, 9), fill=GLASS)                            # la ventanilla
+    draw.rectangle((5, 13, 6, 14), fill=STEEL_DARK)                      # las ruedas
+    draw.rectangle((13, 13, 14, 14), fill=STEEL_DARK)
+    for index in range(3):
+        y = 17 + 3 * index
+        draw.rectangle((3, y, 16 - (index % 2) * 4, y), fill=LINE_GREY)
+    for column in range(3, 17, 2):                                       # el código de barras
+        draw.rectangle((column, 26, column, 28 - (column // 2) % 2), fill=PIXEL_INK)
+
+
+def _pdf_file(draw, checked=False):
+    """Un PDF (Multitas, 14/12/2026): la hoja con la esquina doblada, la etiqueta roja «PDF» y renglones; checked le
+    suma el sello verde de listo para presentar."""
+    draw.rectangle((0, 0, 21, 29), fill=PAPER)
+    draw.polygon([(16, 0), (21, 5), (16, 5)], fill=PAPER_SHADE)          # la esquina doblada
+    draw.rectangle((2, 3, 14, 9), fill=PIXEL_RED)                        # la etiqueta
+    _pixel_label(draw, "PDF", 3, 4, PIXEL_WHITE)
+    for index in range(4):
+        y = 13 + 3 * index
+        draw.rectangle((3, y, 18 - (index % 2) * 5, y), fill=LINE_GREY)
+    if checked:
+        draw.ellipse((11, 19, 21, 29), fill=GREEN)                       # el sello de listo
+        draw.line([(13, 24), (15, 26), (19, 21)], fill=PIXEL_WHITE, width=2)
+
+
+def _cta_button(draw):
+    """El botón del anuncio (Multitas, 14/12/2026): una pastilla amarilla con su sombra y una flecha que baja hacia el
+    botón de Instagram. Sin letras: lo que dice va en el texto del plan."""
+    draw.rounded_rectangle((1, 1, 33, 12), radius=4, fill=FOLDER_BACK)   # la sombra corrida
+    draw.rounded_rectangle((0, 0, 32, 11), radius=4, fill=PIXEL_YELLOW)
+    draw.rectangle((4, 2, 28, 2), fill=PIXEL_YELLOW_LIGHT)               # el brillo de arriba
+    draw.rectangle((14, 15, 18, 21), fill=PIXEL_YELLOW)                  # el palo de la flecha
+    draw.polygon([(9, 21), (23, 21), (16, 28)], fill=PIXEL_YELLOW)       # la punta
+
+
 def _check(draw):
     """Un tilde verde grueso: lo que está bien o es fácil (con la X roja, para contraponer)."""
     draw.line([(1, 8), (6, 13), (16, 2)], fill=GREEN_DARK, width=4)
@@ -802,6 +861,10 @@ PROPS = {
     "folder_client": PropDrawing((SUITCASE_THIN_WIDTH + 2, 26),
                                  lambda draw: _loose_folder(draw, SUITCASE_THIN_WIDTH + 2, GREEN, GREEN_DARK, PAPER)),
     "hours_table": PropDrawing((31, 29), _hours_table),
+    "traffic_ticket": PropDrawing((20, 30), _traffic_ticket),
+    "pdf_file": PropDrawing((22, 30), _pdf_file),
+    "pdf_ready": PropDrawing((22, 30), lambda draw: _pdf_file(draw, checked=True)),
+    "cta_button": PropDrawing((34, 29), _cta_button),
 }
 
 

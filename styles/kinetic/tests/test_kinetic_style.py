@@ -2536,6 +2536,30 @@ def test_pixel_props_are_whole_pixels_with_a_dark_outline_and_unknown_names_fail
         raise AssertionError("un objeto que no existe tiene que fallar")
 
 
+def test_the_multitas_props_show_what_is_said():
+    """Multitas (14/12/2026): the PDF carries a readable «PDF» label, the ready PDF adds the green seal, the ticket has
+    its red band and the ad button points down, toward the button Instagram draws under the ad."""
+    from pixel_assets import PIXEL_RED, PIXEL_WHITE, PIXEL_YELLOW
+    from pixel_props import GREEN, MARGIN_CELLS, PIXEL_GLYPHS, make_prop
+
+    pdf = make_prop("pdf_file", 1).convert("RGBA")
+    label_left, label_top = MARGIN_CELLS + 3, MARGIN_CELLS + 4
+    for index, letter in enumerate("PDF"):
+        for row, bits in enumerate(PIXEL_GLYPHS[letter]):
+            for column, bit in enumerate(bits):
+                expected = PIXEL_WHITE if bit == "1" else PIXEL_RED
+                assert pdf.getpixel((label_left + index * 4 + column, label_top + row)) == expected, (letter, row, column)
+    ready = make_prop("pdf_ready", 1).convert("RGBA")
+    assert GREEN in {color for _, color in ready.getcolors(ready.width * ready.height)}
+    assert GREEN not in {color for _, color in pdf.getcolors(pdf.width * pdf.height)}
+    ticket = make_prop("traffic_ticket", 1).convert("RGBA")
+    assert ticket.getpixel((MARGIN_CELLS + 1, MARGIN_CELLS + 1)) == PIXEL_RED
+    button = make_prop("cta_button", 1).convert("RGBA")
+    pill_row = [button.getpixel((x, MARGIN_CELLS + 6)) for x in range(button.width)]
+    tip_row = [button.getpixel((x, MARGIN_CELLS + 26)) for x in range(button.width)]
+    assert pill_row.count(PIXEL_YELLOW) > 4 * tip_row.count(PIXEL_YELLOW) > 0, "la flecha tiene que terminar en punta"
+
+
 def test_the_official_building_has_its_columns_centered_and_evenly_spaced():
     """Feedback on #4 · gancho 3 · v9 (misaligned columns): in the official building, the columns have the same width,
     the same gap between them all and stay centered under the pediment (no wide gap on one side)."""

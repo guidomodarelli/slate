@@ -78,6 +78,9 @@ está en `styles/kinetic/pixel_props.py` (`PROPS`, `make_prop`, y `make_gear` pa
   `props/folder_client.png` (la verde, del cliente nuevo).
 - Del mismo reel: `props/agenda.png`, `props/alarm_clock.png` (despertador), `props/phone_unread.png` (celu con mensajes
   sin contestar) y `props/hours_table.png` (la tabla de HORAS).
+- De Multitas (14/12/2026): `props/traffic_ticket.png` (acta de infracción de tránsito), `props/pdf_file.png` y
+  `props/pdf_ready.png` (el PDF y el mismo con el sello verde de listo) y `props/cta_button.png` (botón amarillo del
+  anuncio con una flecha hacia abajo).
 
 En el estilo kinético se animan con `styles/kinetic/prop_overlays.py`: `PixelProp` (aparece creciendo de a
 píxeles enteros, flota y se va; con `move_to` se desliza, como la lupa sobre el contrato), `PixelPropSequence`
