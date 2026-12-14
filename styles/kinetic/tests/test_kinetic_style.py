@@ -2538,7 +2538,8 @@ def test_pixel_props_are_whole_pixels_with_a_dark_outline_and_unknown_names_fail
 
 def test_the_multitas_props_show_what_is_said():
     """Multitas (14/12/2026): the PDF carries a readable «PDF» label, the ready PDF adds the green seal, the ticket has
-    its red band and the ad button points down, toward the button Instagram draws under the ad."""
+    its red band and the arrow points down, to the button Instagram draws under the ad (no button is drawn: it is not
+    part of the video)."""
     from pixel_assets import PIXEL_RED, PIXEL_WHITE, PIXEL_YELLOW
     from pixel_props import GREEN, MARGIN_CELLS, PIXEL_GLYPHS, make_prop
 
@@ -2554,10 +2555,10 @@ def test_the_multitas_props_show_what_is_said():
     assert GREEN not in {color for _, color in pdf.getcolors(pdf.width * pdf.height)}
     ticket = make_prop("traffic_ticket", 1).convert("RGBA")
     assert ticket.getpixel((MARGIN_CELLS + 1, MARGIN_CELLS + 1)) == PIXEL_RED
-    button = make_prop("cta_button", 1).convert("RGBA")
-    pill_row = [button.getpixel((x, MARGIN_CELLS + 6)) for x in range(button.width)]
-    tip_row = [button.getpixel((x, MARGIN_CELLS + 26)) for x in range(button.width)]
-    assert pill_row.count(PIXEL_YELLOW) > 4 * tip_row.count(PIXEL_YELLOW) > 0, "la flecha tiene que terminar en punta"
+    arrow = make_prop("arrow_down", 1).convert("RGBA")
+    head_row = [arrow.getpixel((x, MARGIN_CELLS + 13)) for x in range(arrow.width)]
+    tip_row = [arrow.getpixel((x, MARGIN_CELLS + 21)) for x in range(arrow.width)]
+    assert head_row.count(PIXEL_YELLOW) > 4 * tip_row.count(PIXEL_YELLOW) > 0, "la flecha tiene que bajar en punta"
 
 
 def test_the_official_building_has_its_columns_centered_and_evenly_spaced():

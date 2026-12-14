@@ -277,14 +277,13 @@ def _pdf_file(draw, checked=False):
         draw.line([(13, 24), (15, 26), (19, 21)], fill=PIXEL_WHITE, width=2)
 
 
-def _cta_button(draw):
-    """El botón del anuncio (Multitas, 14/12/2026): una pastilla amarilla con su sombra y una flecha que baja hacia el
-    botón de Instagram. Sin letras: lo que dice va en el texto del plan."""
-    draw.rounded_rectangle((1, 1, 33, 12), radius=4, fill=FOLDER_BACK)   # la sombra corrida
-    draw.rounded_rectangle((0, 0, 32, 11), radius=4, fill=PIXEL_YELLOW)
-    draw.rectangle((4, 2, 28, 2), fill=PIXEL_YELLOW_LIGHT)               # el brillo de arriba
-    draw.rectangle((14, 15, 18, 21), fill=PIXEL_YELLOW)                  # el palo de la flecha
-    draw.polygon([(9, 21), (23, 21), (16, 28)], fill=PIXEL_YELLOW)       # la punta
+def _arrow_down(draw):
+    """Una flecha amarilla gruesa que baja (Multitas, 14/12/2026): señala el botón que Instagram pone debajo de un
+    anuncio. Sin botón dibujado: el que se toca es el del anuncio, no es parte del video (Guido)."""
+    draw.rectangle((6, 0, 13, 12), fill=PIXEL_YELLOW)                    # el palo
+    draw.rectangle((7, 0, 8, 11), fill=PIXEL_YELLOW_LIGHT)               # el brillo
+    draw.polygon([(0, 12), (19, 12), (10, 22)], fill=PIXEL_YELLOW)       # la punta
+    draw.line([(11, 21), (19, 13)], fill=FOLDER_BACK)                    # la sombra de la punta
 
 
 def _check(draw):
@@ -864,7 +863,7 @@ PROPS = {
     "traffic_ticket": PropDrawing((20, 30), _traffic_ticket),
     "pdf_file": PropDrawing((22, 30), _pdf_file),
     "pdf_ready": PropDrawing((22, 30), lambda draw: _pdf_file(draw, checked=True)),
-    "cta_button": PropDrawing((34, 29), _cta_button),
+    "arrow_down": PropDrawing((20, 23), _arrow_down),
 }
 
 

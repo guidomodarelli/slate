@@ -2385,20 +2385,21 @@
     },
     {
       "id": "M42",
-      "title": "Objetos pixel de Multitas: acta, PDF y botón del anuncio",
+      "title": "Objetos pixel de Multitas: acta, PDF y flecha hacia el botón del anuncio",
       "area": "kinetic_engine",
       "impact": "medium",
       "status": "done",
       "source": "Guido, 14/12/2026, con la v8 de Multitas-descargo: «Sé más creativo, agregarle más dinamismo, más vida, más emoción».",
       "date": "2026-12-14",
       "commit": "e0908e6",
-      "evidence": "La v8 solo tenía íconos chicos de otros temas (contrato, martillo) porque el motor no tenía cómo dibujar un acta de tránsito, un PDF ni el botón del anuncio. Se suman traffic_ticket, pdf_file, pdf_ready (con el sello verde, para transformarse desde pdf_file) y cta_button (pastilla amarilla con flecha hacia abajo, sin letras).",
-      "verified_by": "test_the_multitas_props_show_what_is_said (la etiqueta «PDF» se lee celda por celda, el sello verde solo en pdf_ready, la franja roja del acta y la punta de la flecha) y la prueba general de objetos pixel (celdas enteras y contorno oscuro). Se miró la muestra a tamaño real.",
+      "evidence": "La v8 solo tenía íconos chicos de otros temas (contrato, martillo) porque el motor no tenía cómo dibujar un acta de tránsito, un PDF ni el botón del anuncio. Se suman traffic_ticket, pdf_file, pdf_ready (con el sello verde, para transformarse desde pdf_file) y arrow_down: una flecha que baja hacia el botón que Instagram pone debajo del anuncio. Primero se dibujó un botón amarillo, pero Guido lo corrigió: «tiene que apretar el botón del anuncio, o sea, no es parte del video».",
+      "verified_by": "test_the_multitas_props_show_what_is_said (la etiqueta «PDF» se lee celda por celda, el sello verde solo en pdf_ready, la franja roja del acta y que la flecha baje en punta) y la prueba general de objetos pixel (celdas enteras y contorno oscuro). Se miró la muestra a tamaño real.",
       "files": [
-        "styles/kinetic/pixel_props.py",
-        "styles/kinetic/tests/test_kinetic_style.py",
+        "assets/README.md",
         "assets/props/director.json",
-        "assets/README.md"
+        "profiles/multitas.md",
+        "styles/kinetic/pixel_props.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
       ]
     },
     {
