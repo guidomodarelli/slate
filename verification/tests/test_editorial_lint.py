@@ -207,6 +207,19 @@ def test_a_reel_without_any_colored_word_is_an_error():
     assert _found(plain)["text.no-highlight-word"] == ERROR
 
 
+def test_a_word_drawn_only_on_top_of_an_unmasked_scene_still_counts():
+    """A colored title over a pixel stage only exists as an on-top copy (unmasked_of points to a behind version that
+    was never drawn): it is a real word, not a duplicate."""
+    context = poor_context()
+    plain = tuple(replace(element, accent=False) for element in context.elements)
+    title = _word(9001, 10.0, label="LISTO", accent=True)
+    only_on_top = replace(context, elements=plain + (replace(title, unmasked_of="text-9001-behind-01"),))
+    assert "text.no-highlight-word" not in _found(only_on_top)
+    behind = replace(title, id="text-9001-behind-01", accent=False)
+    duplicated = replace(context, elements=plain + (behind, replace(title, unmasked_of=behind.id)))
+    assert _found(duplicated)["text.no-highlight-word"] == ERROR
+
+
 def test_a_project_exception_with_a_reason_turns_a_finding_into_information():
     context = poor_context(exceptions=parse_exceptions([("excepcion", "transitions.no-pixelate | el cliente no quiere pixelados"),
                                                         ("excepcion", "sound.no-strong-accent")]))

@@ -91,8 +91,12 @@ def zoom_levels(elements, fps):
 
 
 def text_words(elements):
-    """The layout text words, without the copies drawn over the person in an unmasked scene."""
-    return [element for element in elements if element.kind == KIND_TEXT and not element.unmasked_of]
+    """The layout text words, each one once: an on-top copy drawn in an unmasked scene is dropped only when its
+    behind-the-person version is also in the layout; a word that only exists on top (a title over a pixel stage or an
+    insert) is kept."""
+    present = {element.id for element in elements}
+    return [element for element in elements
+            if element.kind == KIND_TEXT and not (element.unmasked_of and element.unmasked_of in present)]
 
 
 def text_height(element):

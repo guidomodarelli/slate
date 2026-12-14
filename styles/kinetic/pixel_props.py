@@ -69,7 +69,7 @@ def outline_cells(small):
 
 def _contract(draw, lines=4, signed=True):
     draw.rectangle((0, 0, 21, 29), fill=PAPER)
-    draw.polygon([(16, 0), (21, 5), (16, 5)], fill=PAPER_SHADE)        # la esquina doblada
+    draw.polygon([(16, 0), (21, 5), (16, 5)], fill=PAPER_SHADE)        # the folded corner
     draw.rectangle((3, 3, 13, 4), fill=PIXEL_INK)                       # el título
     for index in range(lines):
         y = 8 + 3 * index
@@ -114,7 +114,7 @@ def _padlock(draw):
 def _magnifier(draw):
     draw.ellipse((0, 0, 17, 17), fill=STEEL_DARK)                       # el aro
     draw.ellipse((2, 2, 15, 15), fill=GLASS)
-    draw.rectangle((4, 4, 6, 6), fill=GLASS_LIGHT)                      # el brillo
+    draw.rectangle((4, 4, 6, 6), fill=GLASS_LIGHT)                      # the highlight
     draw.line([(15, 15), (24, 24)], fill=PIXEL_WOOD_DARK, width=4)     # el mango
 
 
@@ -161,7 +161,7 @@ def _book(draw):
     draw.rectangle((2, 0, 21, 25), fill=BLUE)                           # la tapa
     draw.rectangle((2, 0, 4, 25), fill=BLUE_DARK)                       # el lomo
     draw.rectangle((5, 22, 21, 25), fill=PAPER)                         # las hojas
-    draw.rectangle((8, 5, 18, 7), fill=PIXEL_YELLOW)                    # la etiqueta
+    draw.rectangle((8, 5, 18, 7), fill=PIXEL_YELLOW)                    # the label
 
 
 def _checklist(draw):
@@ -245,26 +245,26 @@ def _pixel_label(draw, text, left, top, color):
 
 
 def _traffic_ticket(draw):
-    """Un acta de infracción de tránsito (Multitas, 14/12/2026): la boleta con la franja roja, un autito y el código
-    de barras; lo que se recibe antes de hacer el descargo."""
+    """A traffic ticket (Multitas, 2026-12-14): the slip with a red band, a small car and a barcode; what arrives
+    before the appeal is written."""
     draw.rectangle((0, 0, 19, 29), fill=PAPER)
-    draw.rectangle((0, 0, 19, 5), fill=PIXEL_RED)                        # la franja de la multa
-    draw.rectangle((3, 2, 12, 3), fill=PIXEL_WHITE)                      # el título
-    draw.rectangle((4, 10, 15, 12), fill=PIXEL_INK)                      # el auto: carrocería
-    draw.rectangle((6, 8, 13, 9), fill=PIXEL_INK)                        # el techo
-    draw.rectangle((7, 9, 12, 9), fill=GLASS)                            # la ventanilla
-    draw.rectangle((5, 13, 6, 14), fill=STEEL_DARK)                      # las ruedas
+    draw.rectangle((0, 0, 19, 5), fill=PIXEL_RED)                        # the ticket band
+    draw.rectangle((3, 2, 12, 3), fill=PIXEL_WHITE)                      # the heading
+    draw.rectangle((4, 10, 15, 12), fill=PIXEL_INK)                      # the car body
+    draw.rectangle((6, 8, 13, 9), fill=PIXEL_INK)                        # the roof
+    draw.rectangle((7, 9, 12, 9), fill=GLASS)                            # the window
+    draw.rectangle((5, 13, 6, 14), fill=STEEL_DARK)                      # the wheels
     draw.rectangle((13, 13, 14, 14), fill=STEEL_DARK)
     for index in range(3):
         y = 17 + 3 * index
         draw.rectangle((3, y, 16 - (index % 2) * 4, y), fill=LINE_GREY)
-    for column in range(3, 17, 2):                                       # el código de barras
+    for column in range(3, 17, 2):                                       # the barcode
         draw.rectangle((column, 26, column, 28 - (column // 2) % 2), fill=PIXEL_INK)
 
 
 def _pdf_file(draw, checked=False):
-    """Un PDF (Multitas, 14/12/2026): la hoja con la esquina doblada, la etiqueta roja «PDF» y renglones; checked le
-    suma el sello verde de listo para presentar."""
+    """A PDF (Multitas, 2026-12-14): a sheet with a folded corner, a red «PDF» label and lines; checked adds the green
+    ready-to-file seal."""
     draw.rectangle((0, 0, 21, 29), fill=PAPER)
     draw.polygon([(16, 0), (21, 5), (16, 5)], fill=PAPER_SHADE)          # la esquina doblada
     draw.rectangle((2, 3, 14, 9), fill=PIXEL_RED)                        # la etiqueta
@@ -273,17 +273,17 @@ def _pdf_file(draw, checked=False):
         y = 13 + 3 * index
         draw.rectangle((3, y, 18 - (index % 2) * 5, y), fill=LINE_GREY)
     if checked:
-        draw.ellipse((11, 19, 21, 29), fill=GREEN)                       # el sello de listo
+        draw.ellipse((11, 19, 21, 29), fill=GREEN)                       # the ready seal
         draw.line([(13, 24), (15, 26), (19, 21)], fill=PIXEL_WHITE, width=2)
 
 
 def _arrow_down(draw):
-    """Una flecha amarilla gruesa que baja (Multitas, 14/12/2026): señala el botón que Instagram pone debajo de un
-    anuncio. Sin botón dibujado: el que se toca es el del anuncio, no es parte del video (Guido)."""
-    draw.rectangle((6, 0, 13, 12), fill=PIXEL_YELLOW)                    # el palo
+    """A thick yellow arrow pointing down (Multitas, 2026-12-14): it points to the button Instagram shows under an
+    ad. No button is drawn: the one to tap is the ad's own, not part of the video (Guido)."""
+    draw.rectangle((6, 0, 13, 12), fill=PIXEL_YELLOW)                    # the shaft
     draw.rectangle((7, 0, 8, 11), fill=PIXEL_YELLOW_LIGHT)               # el brillo
-    draw.polygon([(0, 12), (19, 12), (10, 22)], fill=PIXEL_YELLOW)       # la punta
-    draw.line([(11, 21), (19, 13)], fill=FOLDER_BACK)                    # la sombra de la punta
+    draw.polygon([(0, 12), (19, 12), (10, 22)], fill=PIXEL_YELLOW)       # the tip
+    draw.line([(11, 21), (19, 13)], fill=FOLDER_BACK)                    # the tip shadow
 
 
 def _check(draw):
