@@ -2382,6 +2382,45 @@
         "styles/kinetic/STYLE.md",
         "AGENTS.md"
       ]
+    },
+    {
+      "id": "M42",
+      "title": "Objetos pixel de Multitas: acta, PDF y botón del anuncio",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Guido, 14/12/2026, con la v8 de Multitas-descargo: «Sé más creativo, agregarle más dinamismo, más vida, más emoción».",
+      "date": "2026-12-14",
+      "commit": "e0908e6",
+      "evidence": "La v8 solo tenía íconos chicos de otros temas (contrato, martillo) porque el motor no tenía cómo dibujar un acta de tránsito, un PDF ni el botón del anuncio. Se suman traffic_ticket, pdf_file, pdf_ready (con el sello verde, para transformarse desde pdf_file) y cta_button (pastilla amarilla con flecha hacia abajo, sin letras).",
+      "verified_by": "test_the_multitas_props_show_what_is_said (la etiqueta «PDF» se lee celda por celda, el sello verde solo en pdf_ready, la franja roja del acta y la punta de la flecha) y la prueba general de objetos pixel (celdas enteras y contorno oscuro). Se miró la muestra a tamaño real.",
+      "files": [
+        "styles/kinetic/pixel_props.py",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "assets/props/director.json",
+        "assets/README.md"
+      ]
+    },
+    {
+      "id": "V19",
+      "title": "Linter editorial de reels kinéticos: falla si el video está pobre aunque pase los controles técnicos",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido (14/12/2026): «quiero tipo un linter que se ejecute y que diga, che, el video le falta tal cosa o tal otra y como que no lo dé por terminado el trabajo hasta que no pase todo… si falta ritmo, si falta zoom, si falta texto llamativo». Las reglas están en [verification/editorial_lint/README.md](../verification/editorial_lint/README.md).",
+      "date": "2026-12-14",
+      "commit": "69cdebf",
+      "evidence": "Los reels v6 y v8 de Multitas-descargo pasaron «Capas» con 4 trazos de énfasis como únicos gráficos, sin pixelado, sin escena grande, con íconos de 130 a 237 px y todos los efectos sutiles, y Guido los rechazó. verification/lint_reel.py (y el paso «Linter editorial» de verify_reel.py y del hook de subida) mide ritmo (tramos sin ilustración), tamaño y presencia de ilustraciones y escenas grandes, variedad de zoom, palabras de color, sonidos fuertes, pixelado (medido en la imagen) y arranque, con umbrales sacados de reels pobres y del reel rico de #4 (IMG_5167). Dice qué falta, en qué segundos y cómo arreglarlo con el motor; --json para otra IA; excepciones por pieza con motivo en project.txt. Queda sin medir: si la persona está de perfil en los primeros segundos. Se combinó con el control de entrega de #66: el linter reusa su definición de ilustración y reemplaza su aviso «Dinámica».",
+      "verified_by": "verification/tests/test_editorial_lint.py: un reel pobre como v6 falla con las reglas esperadas, uno rico como IMG_5167 pasa sin hallazgos, el pixelado se mide en un video sintético y el linter da error (exit 1) sobre los reel_v6 y reel_v8 reales de Multitas-descargo y 0 errores sobre IMG_5167 reel_v2. Pruebas de verification y cutting corridas con el Python del kit.",
+      "files": [
+        "verification/editorial_lint/README.md",
+        "verification/lint_reel.py",
+        "verification/checks.py",
+        "verification/verify_reel.py",
+        "verification/pre_upload_hook.py",
+        "verification/tests/test_editorial_lint.py",
+        "AGENTS.md"
+      ]
     }
   ],
   "renamed_paths": [
