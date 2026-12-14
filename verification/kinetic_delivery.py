@@ -2,7 +2,8 @@
 import hashlib
 from pathlib import Path
 
-from reel_contracts import (ACCENT_LABEL, EFFECT_WINDOW_SECONDS, KIND_GRAPHIC, SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
+from reel_contracts import (ACCENT_LABEL, EFFECT_WINDOW_SECONDS, KIND_GRAPHIC, SCENE_LINK, SOUND_EFFECT_LEVEL_KEY,
+                            SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
                             SOUND_LEVEL_SUBTLE, cut_times_in_video)
 from results import CheckResult, ERROR, WARNING
 from sound_checks import load_sound_record
@@ -52,7 +53,7 @@ def check_delivery(video, layout, manifest, required):
                               "regenerá los informes junto con el video final."))
     visible = {value.casefold() for element in layout.elements if is_illustration(element)
                and any(0 <= frame < layout.frame_count for frame in element.boxes)
-               for value in (element.label, element.scene) if value}
+               for value in (element.label, element.scene, *(element.scene or '').split(SCENE_LINK)) if value}
     for resource in required:
         if resource not in visible:
             results.append(_error(f"Falta el recurso pedido «{resource}». Incorporalo a la escena y volvé a exportar."))

@@ -209,7 +209,7 @@ def absolute_manifest_pieces(manifest, manifest_folder, duration):
 def merge_cuts(piece_paths, reel_path, durations=None):
     """(cuts list of the reel, warnings). The segments of every piece in order, with paths relative to the reel.
 
-    If they all come from the same raw file, the single-source form (as always); otherwise the multi-source form, with
+    If they share a raw file and the source durations are exact, the single-source form (as always); otherwise the multi-source form, with
     how long each piece lasts in the reel (durations, in seconds, one per piece; without them, the sum of its
     segments)."""
     reel_folder = os.path.dirname(os.path.abspath(reel_path))
@@ -238,9 +238,13 @@ def merge_cuts(piece_paths, reel_path, durations=None):
         return {MANIFEST_UNVERIFIABLE_KEY: reason, JOINED_PIECES_KEY: described, TOOL_KEY: TOOL_LABEL}, [reason]
     sources = {os.path.normcase(piece[MANIFEST_SOURCE_KEY]) for piece in pieces}
     transcriptions = {os.path.normcase(piece[MANIFEST_TRANSCRIPTION_KEY]) for piece in pieces}
-    if multi_source or len(sources) > 1 or len(transcriptions) > 1:
+    # Flatten only when source spans preserve every rendered boundary.
+    needs_offsets = any(round(sum(end - start for start, end in piece[MANIFEST_SEGMENTS_KEY]),
+                              PIECE_DURATION_DECIMALS) != round(piece[MANIFEST_PIECE_DURATION_KEY], PIECE_DURATION_DECIMALS)
+                        for piece in pieces)
+    if multi_source or needs_offsets or len(sources) > 1 or len(transcriptions) > 1:
         names = ", ".join(sorted({os.path.basename(piece[MANIFEST_SOURCE_KEY]) for piece in pieces}))
-        return ({DESCRIPTION_KEY: f"Piezas que forman {os.path.basename(reel_path)}, en orden, de crudos distintos "
+        return ({DESCRIPTION_KEY: f"Piezas que forman {os.path.basename(reel_path)}, en orden, con sus duraciones "
                                   f"({names}): cada una con los tramos de su crudo y los segundos que ocupa en el reel.",
                  MANIFEST_PIECES_KEY: [{MANIFEST_SOURCE_KEY: relative_path(piece[MANIFEST_SOURCE_KEY], reel_folder),
                                         MANIFEST_TRANSCRIPTION_KEY: relative_path(piece[MANIFEST_TRANSCRIPTION_KEY], reel_folder),

@@ -808,6 +808,9 @@ def test_kinetic_delivery_checks_actual_export_cuts_and_requested_artwork():
             return [item.detail for item in check_delivery(video, record, manifest, artwork) if item.status == ERROR]
 
         assert not errors(layout)
+        linked = replace(layout, elements=(replace(layout.elements[0], scene="acta → ley → pdf"),))
+        assert not errors(linked, ["acta", "ley", "pdf"])
+        assert errors(linked, ["leyes"])
         assert errors(None)
         assert errors(replace(layout, transitions=()))
         assert errors(layout, ["robotito que saluda"])

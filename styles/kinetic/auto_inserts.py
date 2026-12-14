@@ -14,6 +14,7 @@ from PIL import Image, ImageOps
 
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
 from face_avoidance import face_boxes, ink_boxes, keep_off_face
+from reel_contracts import SCENE_LINK
 from layout_record import KIND_GRAPHIC, active_recorder
 from motion import ease_out_cubic, paste_rgba
 from overlays import POP_SECONDS, Overlay
@@ -125,7 +126,7 @@ class InsertScene(Scene):
         entry = entries[0]
         super().__init__(entry["start"], entries[-1]["end"])
         self.states = entries
-        self.layout_scene = " → ".join(item["id"] for item in entries)
+        self.layout_scene = SCENE_LINK.join(item["id"] for item in entries)
         self.path = Path(entry["path"])
         self.still = self.path.suffix.casefold() in STILL_IMAGES
         if self.still:
