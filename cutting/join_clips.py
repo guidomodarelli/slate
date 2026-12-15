@@ -24,9 +24,9 @@ PROGRAM = "join_clips.py"
 DESCRIPTION = "Une clips ya cortados con cutting/cut.py en un solo video, en el orden que pasás, con su lista de cortes."
 TOTAL_STEPS = 3
 EPILOG = f"""ejemplos:
-  python cutting/{PROGRAM} "3 Editados/skill/cortes/IMG_5028_cut.mp4" "3 Editados/skill/cortes/IMG_5022_cut.mp4" \\
-      "3 Editados/skill/cortes/IMG_5052_cut.mp4" "3 Editados/skill/cortes/IMG_5053_cut.mp4" \\
-      --output "3 Editados/skill/cortes/skill_cut.mp4" --picture 3 "2 Crudos/skill/IMG_5050.MOV" {PICTURE_FROM_END}
+  python cutting/{PROGRAM} "3 Edited/skill/cuts/IMG_5028_cut.mp4" "3 Edited/skill/cuts/IMG_5022_cut.mp4" \\
+      "3 Edited/skill/cuts/IMG_5052_cut.mp4" "3 Edited/skill/cuts/IMG_5053_cut.mp4" \\
+      --output "3 Edited/skill/cuts/skill_cut.mp4" --picture 3 "2 Raw/skill/IMG_5050.MOV" {PICTURE_FROM_END}
 
   La pieza 3 muestra la imagen de IMG_5050.MOV (una toma sin voz) con la voz de IMG_5052_cut.mp4.
 

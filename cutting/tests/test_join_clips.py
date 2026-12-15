@@ -6,7 +6,7 @@ They build real synthetic raw footage and clips with ffmpeg in a temporary folde
 «word», with silence around it), with the cuts list and the transcript that cut.py leaves next to each clip, join them
 with the real tool and inspect the result: the video (frames, frame rate, sound), the picture of the swapped piece,
 the shifted transcript and the cuts list, which is checked with the verifier's «Cortes» check.
-Nothing is written to «2 Crudos» or «3 Editados».
+Nothing is written to «2 Raw» or «3 Edited».
 """
 import json
 import os
@@ -70,10 +70,10 @@ def _write(path, data):
 
 
 def _make_project(folder, rates=("60", "60000/1001"), same_raw=False):
-    """Clips in «3 Editados/X», each from its raw file in «2 Crudos/X» (or all from the same one), with what cut.py
+    """Clips in «3 Edited/X», each from its raw file in «2 Raw/X» (or all from the same one), with what cut.py
     leaves next to them."""
-    raws = os.path.join(folder, "2 Crudos", "X")
-    project = os.path.join(folder, "3 Editados", "X")
+    raws = os.path.join(folder, "2 Raw", "X")
+    project = os.path.join(folder, "3 Edited", "X")
     os.makedirs(raws)
     os.makedirs(project)
     clips = []
@@ -87,7 +87,7 @@ def _make_project(folder, rates=("60", "60000/1001"), same_raw=False):
         clip = os.path.join(project, f"CLIP_{number}_cut.mp4")
         _make_clip(clip, rate, tone=VOICE_HZ * number)
         _write(os.path.join(project, f"CLIP_{number}_cut.cuts.json"),
-               {"fuente": f"../../2 Crudos/X/{raw_name}.MOV", "transcripcion_fuente": f"{raw_name}.words.json",
+               {"fuente": f"../../2 Raw/X/{raw_name}.MOV", "transcripcion_fuente": f"{raw_name}.words.json",
                 "segmentos": [SEGMENT]})
         _write(os.path.join(project, f"CLIP_{number}_cut.words.json"),
                [{"word": f"clip{number}", "start": WORD_SPAN[0] - SEGMENT[0], "end": WORD_SPAN[1] - SEGMENT[0], "conf": 0.9}])
@@ -251,7 +251,7 @@ def test_joins_clips_of_different_raws_and_frame_rates_with_a_verifiable_cuts_li
         manifest = load_cuts_manifest(result.outputs["cuts"])
         assert is_multi_source_manifest(manifest), manifest
         first, second = manifest[MANIFEST_PIECES_KEY]
-        assert first[MANIFEST_SOURCE_KEY] == "../../2 Crudos/X/RAW_1.MOV" and second[MANIFEST_TRANSCRIPTION_KEY] == "RAW_2.words.json"
+        assert first[MANIFEST_SOURCE_KEY] == "../../2 Raw/X/RAW_1.MOV" and second[MANIFEST_TRANSCRIPTION_KEY] == "RAW_2.words.json"
         assert first[MANIFEST_SEGMENTS_KEY] == [SEGMENT] and first[MANIFEST_PIECE_DURATION_KEY] == 1.0
         assert abs(second[MANIFEST_PIECE_DURATION_KEY] - (expected_frames - 60) / 60) < 1e-6, "lo que ocupa en el video"
         assert cut_times_in_video(manifest) == [1.0], "la unión entre los clips es un corte"
@@ -280,7 +280,7 @@ def test_the_verifier_names_the_piece_and_the_second_of_a_cut_that_eats_a_word()
 def test_a_piece_can_show_the_picture_of_an_hdr_take_with_the_voice_of_a_clip():
     with tempfile.TemporaryDirectory() as folder:
         project, clips = _make_project(folder, rates=("60", "60"))
-        take = os.path.join(folder, "2 Crudos", "X", "TAKE.MOV")
+        take = os.path.join(folder, "2 Raw", "X", "TAKE.MOV")
         # A 3 s «iPhone HDR» take: red, without useful voice (a 1 kHz tone), tagged as HLG
         _run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=red:s={SIZE[0]}x{SIZE[1]}:d=3:r=60",
               "-f", "lavfi", "-i", "sine=frequency=1000:duration=3",
@@ -308,7 +308,7 @@ def test_a_piece_can_show_the_picture_of_an_hdr_take_with_the_voice_of_a_clip():
 def test_the_picture_of_a_variable_frame_rate_take_is_measured_on_its_timestamps():
     with tempfile.TemporaryDirectory() as folder:
         project, clips = _make_project(folder, rates=("60", "60"))
-        take = os.path.join(folder, "2 Crudos", "X", "TAKE_VFR.MOV")
+        take = os.path.join(folder, "2 Raw", "X", "TAKE_VFR.MOV")
         # A 3 s take with a variable frame rate, like an iPhone's: 1 s red at 60 and 2 s blue at 15, so 90 frames
         # with a 60 base rate (frames / r_frame_rate would say 1.5 s)
         _run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=red:s={SIZE[0]}x{SIZE[1]}:d=1:r=60",
@@ -360,8 +360,8 @@ def test_clips_of_the_same_raw_a_frame_conversion_lengthens_keep_their_real_join
 
 def test_a_piece_shortened_by_the_frame_conversion_lists_the_cut_that_was_really_made():
     with tempfile.TemporaryDirectory() as folder:
-        raws = os.path.join(folder, "2 Crudos", "X")
-        project = os.path.join(folder, "3 Editados", "X")
+        raws = os.path.join(folder, "2 Raw", "X")
+        project = os.path.join(folder, "3 Edited", "X")
         os.makedirs(raws)
         os.makedirs(project)
         clip_seconds = 86 / 60   # 86 frames at 60
@@ -372,7 +372,7 @@ def test_a_piece_shortened_by_the_frame_conversion_lists_the_cut_that_was_really
         clip = os.path.join(project, "CLIP_1_cut.mp4")
         _make_clip(clip, "60", seconds=clip_seconds + 0.005)   # a hair longer, so ffmpeg keeps the 86th frame
         _write(os.path.join(project, "CLIP_1_cut.cuts.json"),
-               {"fuente": "../../2 Crudos/X/RAW_1.MOV", "transcripcion_fuente": "RAW_1.words.json",
+               {"fuente": "../../2 Raw/X/RAW_1.MOV", "transcripcion_fuente": "RAW_1.words.json",
                 "segmentos": [[SEGMENT[0], segment_end]]})
         _write(os.path.join(project, "CLIP_1_cut.words.json"), [{"word": "palabra", "start": 0.2, "end": 1.425}])
         # At 24 frames per second the 1.4333 s clip becomes a 34-frame piece (1.4167 s): its sound is trimmed one

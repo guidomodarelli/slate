@@ -22,9 +22,9 @@ use_utf8_output()
 PROGRAM = "join_pieces.py"
 TOTAL_STEPS = 3
 EPILOG = f"""ejemplos:
-  python cutting/{PROGRAM} "3 Editados/clip/pieces/v1/hook1_v1.mp4" "3 Editados/clip/pieces/v1/body_v1.mp4" \\
-      --salida "3 Editados/clip/h1/v1/reel_h1_v1.mp4" \\
-      --transcripcion "3 Editados/clip/cortes/clip_hook1_cut.words.json" "3 Editados/clip/cortes/clip_body_cut.words.json"
+  python cutting/{PROGRAM} "3 Edited/clip/pieces/v1/hook1_v1.mp4" "3 Edited/clip/pieces/v1/body_v1.mp4" \\
+      --salida "3 Edited/clip/h1/v1/reel_h1_v1.mp4" \\
+      --transcripcion "3 Edited/clip/cuts/clip_hook1_cut.words.json" "3 Edited/clip/cuts/clip_body_cut.words.json"
 
 qué deja al lado del reel:
   <reel>.cuts.json     los tramos del crudo de todas las piezas, en orden (lo pide el verificador y el hook de subida)

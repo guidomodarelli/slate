@@ -1,7 +1,7 @@
 """Thresholds of the kinetic reel editorial linter. Change them here, not in the rules.
 
-Each threshold says where it comes from. The measurements are from the reels in "3 Editados" (2026-12-14):
-  - POOR (rejected by Guido: "be more creative, more dynamism, more life"): Multitas-descargo/gancho-1 reel_v6 (22.8 s:
+Each threshold says where it comes from. The measurements are from the reels in "3 Edited" (2026-12-14):
+  - POOR (rejected by Guido: "be more creative, more dynamism, more life"): Multitas-descargo/hook-1 reel_v6 (22.8 s:
     only 4 emphasis strokes as graphics, no pixelate, every sound effect subtle) and reel_v8 (10 icons of 130 to 237 px,
     no big scene, no strong sound).
   - RICH (the style Guido approved, the one from #4): IMG_5167 reel_v2 (41.5 s: pixel objects of 260 to 370 px, two
@@ -78,6 +78,6 @@ PIXELATE_MIN_REEL_SECONDS = 15.0
 EXCEPTION_KEY = "excepcion"
 EXCEPTION_SEPARATOR = "|"
 PROJECT_FILES = ("project.txt", "proyecto.txt")
-PROJECT_SEARCH_LEVELS = 3                # the reel folder and two above it (gancho-1 -> Multitas-descargo)
+PROJECT_SEARCH_LEVELS = 3                # the reel folder and two above it (hook-1 -> Multitas-descargo)
 STYLE_KEY = "estilo"
 KINETIC_STYLE = "kinetic"

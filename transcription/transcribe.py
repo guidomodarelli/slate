@@ -43,8 +43,8 @@ STATUS_ORDER = (("error", "Con errores"), ("aviso", "Con avisos"), ("ok", "Hecho
 ERROR_CODES = {"usage": "uso", "failed": "fallo_transcripcion", "cancelled": "cancelado", "model": "modelo"}
 FILE_PROMPT = "¿Qué video o audio transcribo? (arrastralo acá o escribí la ruta): "
 EPILOG = f"""ejemplos:
-  python transcription/{PROGRAM} "2 Crudos/clip.mp4" --salida "3 Editados/clip/cortes"
-  python transcription/{PROGRAM} "3 Editados/clip/cortes/clip_cut.mp4" --persona guido --json
+  python transcription/{PROGRAM} "2 Raw/clip.mp4" --salida "3 Edited/clip/cuts"
+  python transcription/{PROGRAM} "3 Edited/clip/cuts/clip_cut.mp4" --persona guido --json
 
 sin archivos:
   Con una persona en la terminal, pregunta cuál transcribir. Sin terminal, con --no-input o bajo un agente,
@@ -124,7 +124,7 @@ def ask_for_files(reporter, input_stream=None, prompt_stream=None):
 
 def project_file_in(folder):
     """El archivo del proyecto en esa carpeta: project.txt o, en proyectos anteriores, proyecto.txt (o None). Si la
-    carpeta es la de los cortes del proyecto (<proyecto>/cortes), también busca en el proyecto."""
+    carpeta es la de los cortes del proyecto (<proyecto>/cuts), también busca en el proyecto."""
     folders = [folder]
     if os.path.basename(os.path.abspath(folder)) == CUTS_FOLDER:
         folders.append(os.path.dirname(os.path.abspath(folder)))
@@ -137,7 +137,7 @@ def project_file_in(folder):
 
 
 def read_project_person(folder):
-    """El «para:» del archivo del proyecto en esa carpeta (el de cada proyecto de «3 Editados») y el nombre de ese
+    """El «para:» del archivo del proyecto en esa carpeta (el de cada proyecto de «3 Edited») y el nombre de ese
     archivo, o (None, None)."""
     path = project_file_in(folder)
     if path is None:

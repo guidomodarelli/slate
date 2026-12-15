@@ -5,8 +5,8 @@ más ajustado que haría un editor confiando en la transcripción: CUT_AIR_SECON
 pregunta al verificador (verification/checks.py, calibrado con los cortes reales de EXEN6302) si ese corte se come el
 final de la palabra. También cuenta los bordes de tramo que caen adentro de una palabra y las palabras que cambian.
 
-Uso, desde la raíz del repo, con el Python del kit (lee el crudo; no escribe en «2 Crudos» ni en «3 Editados»):
-  python audit/benchmarks/transcription_vs_kit.py ["2 Crudos/EXEN6302.MP4"]
+Uso, desde la raíz del repo, con el Python del kit (lee el crudo; no escribe en «2 Raw» ni en «3 Edited»):
+  python audit/benchmarks/transcription_vs_kit.py ["2 Raw/EXEN6302.MP4"]
 """
 import json
 import os
@@ -29,7 +29,7 @@ for _stream in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):
         pass
 
-DEFAULT_RAW = os.path.join(REPO_FOLDER, "2 Crudos", "EXEN6302.MP4")
+DEFAULT_RAW = os.path.join(REPO_FOLDER, "2 Raw", "EXEN6302.MP4")
 KIT_TRANSCRIBER = os.path.join(repo_paths.KIT_TOOLS_FOLDER, "transcribe.py")
 MIN_PAUSE_SECONDS = 0.30
 CUT_AIR_SECONDS = 0.05

@@ -179,7 +179,7 @@ FIX_MUTATIONS = [
 
 def _copy_repository(target):
     """El árbol del commit exportado (no el de trabajo, que otra sesión puede estar cambiando): ba018ef o, con
-    AUDITORIA_COMMIT=despues, 59aa08a, que ya trae los arreglos. Nunca los videos de 2 Crudos ni de 3 Editados."""
+    AUDITORIA_COMMIT=despues, 59aa08a, que ya trae los arreglos. Nunca los videos de 2 Raw ni de 3 Edited."""
     shutil.copytree(common.SNAPSHOT, target)
 
 

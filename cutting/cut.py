@@ -54,10 +54,10 @@ PREVIEW_WORDS = 5
 ERROR_CODES = {"usage": "uso", "request": "tramo", "placement": "corte", "media": "crudo", "render": "render",
                "cancelled": "cancelado"}
 EPILOG = f"""ejemplos:
-  python cutting/{PROGRAM} "2 Crudos/clip.MP4" --salida "3 Editados/clip/cortes" \\
+  python cutting/{PROGRAM} "2 Raw/clip.MP4" --salida "3 Edited/clip/cuts" \\
       --tramo "¿Te imaginas" "artificial?" --tramo "Hola, soy" "tu trabajo." --plan
-  python cutting/{PROGRAM} "2 Crudos/clip.MP4" --salida "3 Editados/clip/cortes" --tramo "Vamos a ver [2]" "trabajar."
-  python cutting/{PROGRAM} "2 Crudos/clip.MP4" --salida "3 Editados/clip/cortes" --tiempos 25,7 29,9
+  python cutting/{PROGRAM} "2 Raw/clip.MP4" --salida "3 Edited/clip/cuts" --tramo "Vamos a ver [2]" "trabajar."
+  python cutting/{PROGRAM} "2 Raw/clip.MP4" --salida "3 Edited/clip/cuts" --tiempos 25,7 29,9
 
 tramos:
   --tramo DESDE HASTA   desde esas palabras hasta esas otras (las dos incluidas). Mayúsculas, tildes y signos no
@@ -248,7 +248,7 @@ def ask_for_missing(options, reporter, input_stream=None, prompt_stream=None):
         else:
             reporter.line(f"✘ no encuentro «{path}»: probá de nuevo (o Ctrl+C para salir)", "error")
     if not options.salida and not options.transcripcion:
-        options.salida = _ask("¿En qué carpeta lo dejo? (la de cortes del proyecto, «3 Editados/<proyecto>/cortes»): ", input_stream, prompt_stream)
+        options.salida = _ask("¿En qué carpeta lo dejo? (la de cortes del proyecto, «3 Edited/<proyecto>/cuts»): ", input_stream, prompt_stream)
         reporter.line(f"✓ salida › {options.salida}", "ok")
     if options.requests:
         return
@@ -300,7 +300,7 @@ def resolve_paths(options):
         raise UsageError(f"--salida «{folder}» existe y no es una carpeta")
     if os.path.normcase(os.path.abspath(folder)) == os.path.normcase(os.path.dirname(os.path.abspath(options.crudo))):
         raise UsageError("la salida es la carpeta del crudo, y los crudos no se tocan: pasá --salida "
-                         "\"3 Editados/<proyecto>/cortes\"")
+                         "\"3 Edited/<proyecto>/cuts\"")
     outputs = output_paths(folder, options.nombre or default_base(options.crudo))
     inputs = {"el crudo": options.crudo, "la transcripción del crudo": raw_words}
     for label, source in inputs.items():

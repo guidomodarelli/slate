@@ -35,10 +35,10 @@ DESCRIPTION = ("Lista las pausas entre palabras de un crudo para que Claude las 
 CONTEXT_WORDS = 8
 EXIT_MARK_REFUSED = 1
 EPILOG = f"""ejemplos:
-  python cutting/{PROGRAM} "2 Crudos/skill/IMG_5064.MOV" --transcripcion "3 Editados/skill/IMG_5064.words.json"
-  python cutting/{PROGRAM} "2 Crudos/skill/IMG_5064.MOV" --transcripcion "3 Editados/skill/IMG_5064.words.json" \\
+  python cutting/{PROGRAM} "2 Raw/skill/IMG_5064.MOV" --transcripcion "3 Edited/skill/IMG_5064.words.json"
+  python cutting/{PROGRAM} "2 Raw/skill/IMG_5064.MOV" --transcripcion "3 Edited/skill/IMG_5064.words.json" \\
       --mark p8e9e40 shorten --author claude
-  python cutting/{PROGRAM} "2 Crudos/skill/IMG_5082.MOV" --transcripcion "3 Editados/skill/IMG_5082.words.json" \\
+  python cutting/{PROGRAM} "2 Raw/skill/IMG_5082.MOV" --transcripcion "3 Edited/skill/IMG_5082.words.json" \\
       --mark p145405 keep --author claude --needs-review --note "¿ceba el mate o piensa?"
 
 marcas (en <carpeta de la transcripción>/<crudo>{PAUSE_MARKS_SUFFIX}, o en --salida):

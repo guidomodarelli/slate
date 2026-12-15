@@ -1,6 +1,6 @@
 """Ayudas compartidas por las reproducciones de la auditoría: rutas, videos sintéticos y salida con color.
 
-Ninguna reproducción escribe en «2 Crudos», «3 Editados», Estilos/ ni Verificacion/: todo lo que generan va a una
+Ninguna reproducción escribe en «2 Raw», «3 Edited», Estilos/ ni Verificacion/: todo lo que generan va a una
 carpeta temporal nueva (la imprimen al final). Se corren desde la raíz del repo con el Python del kit, por ejemplo:
   ~/ekia/python/Scripts/python.exe audit/repro/hook_cases.py          (Windows, Git Bash)
   & "$HOME\\ekia\\python\\Scripts\\python.exe" audit\\repro\\hook_cases.py   (PowerShell)
@@ -49,9 +49,9 @@ SNAPSHOT = _export_commit(SNAPSHOT_COMMIT)
 VERIFICATION_FOLDER = SNAPSHOT / "Verificacion"
 ENGINE_FOLDER = SNAPSHOT / "Estilos" / "estilo_kinetico"
 ENGINE_MODULES = sorted(path.stem for path in ENGINE_FOLDER.glob("*.py"))
-PROJECT_FOLDER = REPO / "3 Editados" / "EXEN6302"
+PROJECT_FOLDER = REPO / "3 Edited" / "EXEN6302"
 FROZEN_PLAN = Path(__file__).resolve().parent / "data" / "reel_plan_v5.py"
-RAW_VIDEO = REPO / "2 Crudos" / "EXEN6302.MP4"
+RAW_VIDEO = REPO / "2 Raw" / "EXEN6302.MP4"
 RAW_WORDS = PROJECT_FOLDER / "EXEN6302.words.json"
 KIT_FOLDER = Path.home() / "ekia"
 KIT_TOOLS_FOLDER = KIT_FOLDER / "tools"

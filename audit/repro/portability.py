@@ -19,7 +19,7 @@ import common
 PORTABILITY_PATTERN = r"C:/|C:\\\\|WINDIR|Users/guido|python\.exe|ffmpeg\.exe|Windows/Fonts"
 FONT_CONSTANTS = ("FONT_GROTESK", "FONT_HEAVY", "FONT_SERIF", "FONT_UI", "FONT_UI_SEMIBOLD")
 MISSING_WINDOWS_FOLDER = "C:/carpeta-que-no-existe"
-MAC_PROJECT_FOLDER = "/Users/persona/Documents/Editar con IA/3 Editados/EXEN6302"
+MAC_PROJECT_FOLDER = "/Users/persona/Documents/Editar con IA/3 Edited/EXEN6302"
 MANIFEST = common.PROJECT_FOLDER / "reel_v5.cortes.json"
 HAND_WRITTEN_MANIFEST = common.PROJECT_FOLDER / "EXEN6302_corte_v3.cortes.json"
 RENDER_SPRITE_PROBE = ("import sys; sys.path.insert(0, sys.argv[1]); import typography; "
@@ -57,7 +57,7 @@ def manifest_section():
         manifest = json.loads(path.read_text(encoding="utf-8"))
         source = manifest["fuente"]
         resolved = posixpath.normpath(posixpath.join(MAC_PROJECT_FOLDER, source))
-        reaches_raw = resolved.endswith("/2 Crudos/EXEN6302.MP4") and ".." not in resolved
+        reaches_raw = resolved.endswith("/2 Raw/EXEN6302.MP4") and ".." not in resolved
         outcome = "apunta al crudo" if reaches_raw else "no existe: las barras invertidas quedan como parte del nombre"
         print(f"  {path.name}: «fuente» = {source!r}")
         print(f"      en Mac/Linux se resuelve a {resolved!r} → {outcome}")

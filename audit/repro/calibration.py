@@ -5,7 +5,7 @@ alineando el audio del corte con el del crudo (correlación por FFT, sin librer�
 contra el manifiesto real de la v3 (EXEN6302_corte_v3.cortes.json). Después:
   1. find_cut_problems con los tramos de v2, v3 y v5 (lo que mira el chequeo «Cortes»);
   2. qué tan cerca del umbral quedan los cortes buenos (margen de la calibración);
-  3. verificar_reel.py de punta a punta sobre copias en una carpeta temporal (nada se escribe en «3 Editados»);
+  3. verificar_reel.py de punta a punta sobre copias en una carpeta temporal (nada se escribe en «3 Edited»);
   4. el hook con la v2 real: sin .cortes.json al lado (como la dejó reel.py) y con el manifiesto reconstruido.
 
 Uso, desde la raíz del repo:  ~/ekia/python/Scripts/python.exe audit/repro/calibration.py

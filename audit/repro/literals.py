@@ -3,7 +3,7 @@
   1. Números con significado escritos en el cuerpo de las funciones (sin nombre), por módulo.
   2. Contratos que cruzan de un módulo a otro escritos dos veces (sufijos de archivos, claves del manifiesto, rutas del
      kit, colores, volumen objetivo).
-  3. Cuánto se escribe a mano en 3 Editados/EXEN6302/reel_plan.py: líneas, números, coordenadas y referencias por índice.
+  3. Cuánto se escribe a mano en 3 Edited/EXEN6302/reel_plan.py: líneas, números, coordenadas y referencias por índice.
 
 Criterio de «trivial» (no cuenta): 0, 1, -1 y 2 (mitades y dobles), como dice la regla de literales del CLAUDE.md global.
 Uso, desde la raíz del repo:  ~/ekia/python/Scripts/python.exe audit/repro/literals.py

@@ -1,7 +1,7 @@
 """Tests for the kinetic reel editorial linter (verification/editorial_lint/ and lint_reel.py).
 
 Run with the kit Python (no pytest needed):  python verification/tests/test_editorial_lint.py
-The example reels are built from the real measurements of the ones in "3 Editados" (a poor reel like reel_v6 from
+The example reels are built from the real measurements of the ones in "3 Edited" (a poor reel like reel_v6 from
 Multitas-descargo and a rich one like IMG_5167 reel_v2); if those files are in the project folder, the tests also run
 against them.
 """
@@ -40,7 +40,7 @@ FPS = 25
 FRAME_SIZE = (1080, 1920)
 POOR_SECONDS = 22.8
 RICH_SECONDS = 41.5
-REAL_REELS_RELATIVE = os.path.join("3 Editados", "Multitas-descargo", "gancho-1")
+REAL_REELS_RELATIVE = os.path.join("3 Edited", "Multitas-descargo", "hook-1")
 ALL_RULE_IDS = {"rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "transitions.no-pixelate", "hook.weak-first-seconds"}
@@ -362,7 +362,7 @@ def test_a_kinetic_reel_without_layout_is_an_error_and_another_format_is_only_in
 
 
 def _real_reels_folder():
-    """The folder of the real reels: "3 Editados" is not in git, it lives in the repo main copy."""
+    """The folder of the real reels: "3 Edited" is not in git, it lives in the repo main copy."""
     here = os.path.dirname(os.path.abspath(__file__))
     try:
         common = subprocess.run(["git", "-C", here, "rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -374,7 +374,7 @@ def _real_reels_folder():
 
 
 def _real_reel(folder, name):
-    """A real reel in the one-folder-per-version layout (gancho-1/v6/reel_v6.mp4) or in the old loose one."""
+    """A real reel in the one-folder-per-version layout (hook-1/v6/reel_v6.mp4) or in the old loose one."""
     for candidate in (os.path.join(folder, name), os.path.join(folder, name[len("reel_"):-len(".mp4")], name)):
         if os.path.isfile(candidate):
             return candidate
@@ -384,7 +384,7 @@ def _real_reel(folder, name):
 def test_the_real_multitas_reels_v6_and_v8_fail():
     folder = _real_reels_folder()
     if folder is None or _real_reel(folder, "reel_v6.mp4") is None:
-        print("    (omitida: no está «3 Editados/Multitas-descargo» en esta copia)")
+        print("    (omitida: no está «3 Edited/Multitas-descargo» en esta copia)")
         return
     v6 = {finding.rule_id: finding.severity for finding in lint_reel(_real_reel(folder, "reel_v6.mp4"))}
     assert v6["graphics.no-full-screen-scene"] == ERROR and v6["rhythm.bare-stretch"] == ERROR, v6

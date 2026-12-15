@@ -2,7 +2,7 @@
 find_project_file, is_version_folder_name) and for the readers that depend on it (kinetic_delivery.project_requirements).
 
 Run with the kit Python (no pytest needed):  python verification/tests/test_project_layout.py
-They use real files in a temporary folder; nothing is written to «2 Crudos» or «3 Editados».
+They use real files in a temporary folder; nothing is written to «2 Raw» or «3 Edited».
 """
 import os
 import shutil
@@ -51,7 +51,7 @@ def test_version_folders_count_and_a_letter_variant_is_its_number():
 
 def test_what_is_not_a_version_does_not_count():
     with Folder() as folder:
-        for name in ("cortes", "pieces", "review", "valores", "v", "version2"):
+        for name in ("cuts", "pieces", "review", "valores", "v", "version2"):
             os.makedirs(folder.path("proy", name))
         touch(folder.path("proy", "vx"))
         touch(folder.path("proy", "v50"))            # a file named like a version folder is not a folder
@@ -61,20 +61,20 @@ def test_what_is_not_a_version_does_not_count():
 
 def test_version_folder_names():
     assert all(is_version_folder_name(name) for name in ("v1", "v12", "v10b"))
-    assert not any(is_version_folder_name(name) for name in ("cortes", "v", "vx", "v1.mp4", "reel_v1", "pieces"))
+    assert not any(is_version_folder_name(name) for name in ("cuts", "v", "vx", "v1.mp4", "reel_v1", "pieces"))
 
 
 def test_the_project_file_is_the_one_of_the_version_folder_or_the_ones_above_it():
     with Folder() as folder:
-        touch(folder.path(EDITED_FOLDER, "multitas", "gancho-1", "project.txt"), "estilo: kinetic\n")
-        touch(folder.path(EDITED_FOLDER, "multitas", "gancho-1", "v12", "reel_v12.mp4"))
+        touch(folder.path(EDITED_FOLDER, "multitas", "hook-1", "project.txt"), "estilo: kinetic\n")
+        touch(folder.path(EDITED_FOLDER, "multitas", "hook-1", "v12", "reel_v12.mp4"))
         touch(folder.path(EDITED_FOLDER, "otro", "project.txt"), "para: x\n")
-        os.makedirs(folder.path(EDITED_FOLDER, "otro", "cortes"))
+        os.makedirs(folder.path(EDITED_FOLDER, "otro", "cuts"))
         os.makedirs(folder.path(EDITED_FOLDER, "otro", "v1"))
-        assert find_project_file(folder.path(EDITED_FOLDER, "multitas", "gancho-1", "v12")) == \
-            folder.path(EDITED_FOLDER, "multitas", "gancho-1", "project.txt")
+        assert find_project_file(folder.path(EDITED_FOLDER, "multitas", "hook-1", "v12")) == \
+            folder.path(EDITED_FOLDER, "multitas", "hook-1", "project.txt")
         assert find_project_file(folder.path(EDITED_FOLDER, "otro", "v1")) == folder.path(EDITED_FOLDER, "otro", "project.txt")
-        assert find_project_file(folder.path(EDITED_FOLDER, "otro", "cortes")) == folder.path(EDITED_FOLDER, "otro", "project.txt")
+        assert find_project_file(folder.path(EDITED_FOLDER, "otro", "cuts")) == folder.path(EDITED_FOLDER, "otro", "project.txt")
         assert find_project_file(folder.path(EDITED_FOLDER, "multitas", "pieces", "v1")) is None, \
             "pieces/ no tiene project.txt y «multitas» tampoco: no se sube más"
 

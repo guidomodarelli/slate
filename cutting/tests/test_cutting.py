@@ -3,8 +3,8 @@
 Correr con el Python del kit (no necesita pytest):  python cutting/tests/test_cutting.py
 
 La mayoría usa un crudo sintético que se arma en una carpeta temporal (tonos en la banda de la voz como «palabras», con
-ruido de habitación entre medio), así corren en cualquier compu. Las que usan los crudos reales («2 Crudos/EXEN6302.MP4»
-e «IMG_4554.MOV», que no están en git) se omiten si no están. Nada se escribe en «2 Crudos» ni en «3 Editados».
+ruido de habitación entre medio), así corren en cualquier compu. Las que usan los crudos reales («2 Raw/EXEN6302.MP4»
+e «IMG_4554.MOV», que no están en git) se omiten si no están. Nada se escribe en «2 Raw» ni en «3 Edited».
 """
 import json
 import math
@@ -46,7 +46,7 @@ PROGRAM = os.path.join(CUTTING_FOLDER, "cut.py")
 ATTACH_PROGRAM = os.path.join(CUTTING_FOLDER, "attach_cuts.py")
 FILLERS_PROGRAM = os.path.join(CUTTING_FOLDER, "find_fillers.py")
 ENGINE_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "styles", "kinetic")
-RAW_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "2 Crudos")
+RAW_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "2 Raw")
 RAW_EXEN6302 = os.path.join(RAW_FOLDER, "EXEN6302.MP4")
 RAW_IMG_4554 = os.path.join(RAW_FOLDER, "IMG_4554.MOV")
 WINDOW = 0.01
@@ -459,12 +459,12 @@ def test_the_probe_skips_the_spatial_audio_track_and_detects_hdr():
 
 def test_paths_in_the_list_are_relative_with_forward_slashes():
     base = os.path.abspath(os.sep)
-    target = os.path.join(base, "repo", "2 Crudos", "clip.MP4")
-    folder = os.path.join(base, "repo", "3 Editados", "clip")
-    assert relative_path(target, folder) == "../../2 Crudos/clip.MP4"
-    rebased = rebase_cuts_manifest({"fuente": "../../2 Crudos/clip.MP4", "transcripcion_fuente": "clip.words.json"},
+    target = os.path.join(base, "repo", "2 Raw", "clip.MP4")
+    folder = os.path.join(base, "repo", "3 Edited", "clip")
+    assert relative_path(target, folder) == "../../2 Raw/clip.MP4"
+    rebased = rebase_cuts_manifest({"fuente": "../../2 Raw/clip.MP4", "transcripcion_fuente": "clip.words.json"},
                                    folder, os.path.join(folder, "versiones"))
-    assert rebased == {"fuente": "../../../2 Crudos/clip.MP4", "transcripcion_fuente": "../clip.words.json"}
+    assert rebased == {"fuente": "../../../2 Raw/clip.MP4", "transcripcion_fuente": "../clip.words.json"}
 
 
 def test_a_reel_on_another_windows_drive_keeps_the_whole_path_to_the_raw():
@@ -472,10 +472,10 @@ def test_a_reel_on_another_windows_drive_keeps_the_whole_path_to_the_raw():
     # con un ValueError de os.path.relpath si el reel quedaba en otra unidad
     if os.name != "nt":
         raise Skipped("las unidades de disco son de Windows")
-    rebased = rebase_cuts_manifest({"fuente": "../../2 Crudos/clip.MP4", "transcripcion_fuente": "clip.words.json"},
-                                   "C:\\repo\\3 Editados\\clip", "D:\\entregas")
-    assert rebased == {"fuente": "C:/repo/2 Crudos/clip.MP4",
-                       "transcripcion_fuente": "C:/repo/3 Editados/clip/clip.words.json"}, rebased
+    rebased = rebase_cuts_manifest({"fuente": "../../2 Raw/clip.MP4", "transcripcion_fuente": "clip.words.json"},
+                                   "C:\\repo\\3 Edited\\clip", "D:\\entregas")
+    assert rebased == {"fuente": "C:/repo/2 Raw/clip.MP4",
+                       "transcripcion_fuente": "C:/repo/3 Edited/clip/clip.words.json"}, rebased
 
 
 # ── Lo que marcó la revisión del PR #5 ─────────────────────────────────────────
@@ -633,17 +633,17 @@ def test_with_a_person_at_the_terminal_it_asks_for_the_raw_and_the_tramos_and_pr
         raw = os.path.join(folder, "clip.MP4")
         open(raw, "wb").close()
         options = cut.build_parser().parse_args([])
-        answers = io.StringIO(f"no-existe.mp4\n{raw}\n3 Editados/clip\n¿Te imaginas\nartificial?\nHola\ntrabajo.\n\n")
+        answers = io.StringIO(f"no-existe.mp4\n{raw}\n3 Edited/clip\n¿Te imaginas\nartificial?\nHola\ntrabajo.\n\n")
         prompts = io.StringIO()
         cut.ask_for_missing(options, Reporter(io.StringIO(), force_plain=True), answers, prompts)
         command = cut.equivalent_command(options)
-    assert options.crudo == raw and options.salida == "3 Editados/clip"
+    assert options.crudo == raw and options.salida == "3 Edited/clip"
     assert options.requests == [TextRequest("¿Te imaginas", "artificial?"), TextRequest("Hola", "trabajo.")]
     assert "Tramo 3, desde qué palabras" in prompts.getvalue(), "pregunta hasta que se deja vacío"
     # POSIX shlex.quote leaves ordinary words bare. Both shells must preserve
     # the exact arguments, including paths with spaces and all requested spans.
     assert shlex.split(command) == ["python", "cutting/cut.py", raw, "--tramo", "¿Te imaginas", "artificial?",
-                                    "--tramo", "Hola", "trabajo.", "--salida", "3 Editados/clip"], (
+                                    "--tramo", "Hola", "trabajo.", "--salida", "3 Edited/clip"], (
         f"ERROR: el comando no conserva los argumentos ({command}). POR QUÉ: no reproduce el corte. "
         "CÓMO: revisá equivalent_command en cutting/cut.py.")
 

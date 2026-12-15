@@ -19,12 +19,12 @@ SEGMENT_DECIMALS = 4         # los tramos de la lista de cortes, como las listas
 # word, ~0.4 s of air per join (almost 9 s out of 81 in a reel of 23 clips).
 # Before the voice: the air is measured from where the voice starts (the voice mask of the precise transcription, the
 # same one that places the words), not from the start of the word, which already carries ONSET_LEAD_SECONDS (0.05 s)
-# of margin. Measured on «2 Crudos/skill» (28 words after a pause): the voice starts 0.05 s after the start of the
+# of margin. Measured on «2 Raw/skill» (28 words after a pause): the voice starts 0.05 s after the start of the
 # word (median and p90). 0.05 s is the transcription's margin so a soft consonant is not cut, and it stays above the
 # minimum the verifier asks for (MIN_LEAD_BEFORE_WORD_SECONDS = 0.04).
 TIGHT_LEAD_BEFORE_VOICE_SECONDS = 0.05
 # After the last word: with the precise transcription the end of the word is where the voice fades out (Q2 of the
-# improvements log: 28 of 29 pauses, at most 0.06 s later). On «2 Crudos/skill» whatever sounds after the end (the tail
+# improvements log: 28 of 29 pauses, at most 0.06 s later). On «2 Raw/skill» whatever sounds after the end (the tail
 # of an «s», a remnant of voice) fades out at most 0.07 s later in the 28 pauses: 0.10 s always lands in silence.
 TIGHT_TAIL_AFTER_WORD_SECONDS = 0.10
 # --loose: the air used before 03/12/2026, for a podcast or a slower video. 0.10 s before the voice is what 0.05 s
@@ -72,7 +72,7 @@ PITCH_MAX_HZ = 400.0
 PITCH_MIN_CORRELATION = 0.5
 PROSODY_ONSET_SECONDS = 0.15
 # Pauses between words inside a segment (cutting/inner_pauses.py; Guido, 03/12/2026: «hay que distinguir bien las
-# pausas no intencionales de las pausas intencionales»). Measured on the 26 takes of «2 Crudos/skill» with the new
+# pausas no intencionales de las pausas intencionales»). Measured on the 26 takes of «2 Raw/skill» with the new
 # transcription (each word's voice, without mouth noises): between words of a phrase said in one go the silence is
 # 0.01–0.11 s; hesitations in the middle of a phrase, 0.18 to 0.33 s («los pasos | y las reglas» 0.23 and
 # «a la IA | que escriba» 0.25 in IMG_5064, «armé | una» 0.31 in IMG_5022); after a comma, 0.16–0.34 s; between

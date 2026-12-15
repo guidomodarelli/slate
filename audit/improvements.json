@@ -2453,6 +2453,27 @@
         "transcription/transcribe.py",
         "AGENTS.md"
       ]
+    },
+    {
+      "id": "C17",
+      "title": "Todas las carpetas del flujo con nombre en inglés",
+      "area": "cutting",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido (15/12/2026): «quiero que todos los nombres de carpetas estén en inglés», incluidas las del kit.",
+      "date": "2026-12-15",
+      "commit": null,
+      "evidence": "Las carpetas del kit pasan a «1 References», «2 Raw» y «3 Edited», y dentro de cada proyecto «cortes/» pasa a «cuts/» y «gancho-N/» a «hook-N/» (EDITED_FOLDER y CUTS_FOLDER de verification/reel_contracts.py, los comandos y la ayuda de cutting/ y transcription/, los hooks, .gitignore, AGENTS.md y las reglas). No queda lectura de los nombres viejos: para llevar una carpeta de trabajo existente se usó una vez un script aparte (fuera del repo) que renombra las carpetas y reescribe las rutas de los JSON y de los planes de cada proyecto.",
+      "verified_by": "Las pruebas del repo pasan con los nombres nuevos. El script de renombrado se probó sobre una copia con hardlinks de la carpeta real: 150 archivos reescritos (149 JSON y un plan), 9 carpetas renombradas y ningún nombre viejo quedó en esos JSON ni planes; verify_reel.py sobre «3 Edited/Multitas-descargo/hook-2/v12/reel_v12.mp4» resolvió los crudos y los cortes sin errores.",
+      "files": [
+        "verification/reel_contracts.py",
+        "cutting/cut.py",
+        "cutting/join_pieces.py",
+        "cutting/join_clips.py",
+        "transcription/transcribe.py",
+        "AGENTS.md",
+        ".gitignore"
+      ]
     }
   ],
   "renamed_paths": [
@@ -2687,6 +2708,18 @@
     [
       "3 Editados/<proyecto>/pieces/<pieza>_v<N>.mp4",
       "3 Editados/<proyecto>/pieces/v<N>/<pieza>_v<N>.mp4"
+    ],
+    [
+      "3 Editados/<proyecto>/",
+      "3 Edited/<proyecto>/"
+    ],
+    [
+      "3 Edited/<proyecto>/cortes/",
+      "3 Edited/<proyecto>/cuts/"
+    ],
+    [
+      "3 Edited/<proyecto>/gancho-<N>/",
+      "3 Edited/<proyecto>/hook-<N>/"
     ]
   ]
 }

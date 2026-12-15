@@ -4,7 +4,7 @@ Uso, desde la raíz del repo (tarda unos 7 minutos; --rapido saltea mutaciones, 
   ~/ekia/python/Scripts/python.exe audit/repro/run_all.py [--rapido]
 
 Las dos suites se corren dos veces: sobre el commit auditado (copia exportada, ver common.py) y sobre el árbol de trabajo.
-Nada escribe en «2 Crudos», «3 Editados», Estilos/ ni Verificacion/.
+Nada escribe en «2 Raw», «3 Edited», Estilos/ ni Verificacion/.
 """
 import os
 import subprocess
