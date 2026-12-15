@@ -28,9 +28,9 @@ Qué se controla (un problema cuenta si dura al menos MIN_LAYOUT_ISSUE_SECONDS):
     primer reel), un texto que se distingue de la interfaz (grande y grueso, o de color y no chico) es información;
     uno chico o fino, o un gráfico, es aviso: se confunde con los botones de Instagram. Las letras que un gráfico
     dibuja («letters») se juzgan como un texto; arriba de la zona de precaución, nada.
-  · Cara (error si un texto de adelante pasa por encima de los ojos; si no, aviso): un texto que cruza la franja de los
-    ojos (reel_contracts.eye_band_box), aunque sea una línea finita; un texto que tapa buena parte de la cara, o un gráfico (objeto pixel, robotito) que tapa su óvalo en cualquier
-    cuadro (aunque dure uno solo), en los cuadros que la tienen.
+  · Cara (aviso): un texto que tapa la cara, o un gráfico (objeto pixel, robotito) que tapa su óvalo en cualquier
+    cuadro (aunque dure uno solo), en los cuadros que la tienen. Error (15/12/2026): a front text
+    crossing the eye band (reel_contracts.eye_band_box), even a thin line.
   · Legible (aviso): un texto detrás de la persona que no se lee nunca (regla de Guido, 26/11/2026): ninguna racha de
     MIN_READABLE_SECONDS con al menos READABLE_VISIBLE_FRACTION de su tinta a la vista.
   · Escenas y huecos (aviso, reglas del estilo kinético): una escena gráfica corta o repetida, un ícono flotante
@@ -370,17 +370,16 @@ def _text_covers(box, face):
 
 
 def _eye_band_share(box, face):
-    """Qué parte de la franja de los ojos de esa cara (eye_band_box) cruza la caja de un texto: la parte de su área que
-    queda tapada por la caja del texto (0 si no la cruza)."""
+    """The share of that face's eye band (eye_band_box) covered by a text box, by area (0 if it does not cross it)."""
     band = eye_band_box(face)
     return _area(_intersection(box, band)) / _area(band) if _area(band) else 0.0
 
 
 def eye_cover_runs(elements, fps):
-    """[(texto, (primer cuadro, último cuadro)), …]: los textos de adelante (no detrás de la persona) que pasan por
-    encima de los ojos (cubren al menos EYE_BAND_MIN_OVERLAP_RATIO de la franja eye_band_box) durante al menos
-    MIN_LAYOUT_ISSUE_SECONDS. Una sola implementación: la usan el chequeo «Cara» y la regla text.covers-eyes del
-    linter editorial. Sin la cara en el layout, no hay nada que medir ([])."""
+    """[(text, (first frame, last frame)), …]: front texts (not behind the person) that cross the eyes (cover at least
+    EYE_BAND_MIN_OVERLAP_RATIO of the eye_band_box strip) for at least MIN_LAYOUT_ISSUE_SECONDS. One implementation,
+    shared by the «Cara» check and the editorial linter rule text.covers-eyes. Without a face in the layout there is
+    nothing to measure ([])."""
     faces = {frame: box for element in elements if element.kind == KIND_FACE for frame, box in element.boxes.items()}
     found = []
     for element in elements:
@@ -393,16 +392,15 @@ def eye_cover_runs(elements, fps):
 
 
 def check_face_cover(layout):
-    """Textos y gráficos que tapan la cara. Un texto de adelante que pasa por encima de los ojos (su caja cubre al menos
-    EYE_BAND_MIN_OVERLAP_RATIO de la franja de reel_contracts.eye_band_box) durante MIN_LAYOUT_ISSUE_SECONDS es un
-    error, aunque sea una línea finita que no llegue al FACE_COVER_RATIO de la cara (15/12/2026, descargo de Multitas:
-    dos líneas finas sobre los ojos pasaron). El resto es aviso: un texto de adelante, si cubre al menos FACE_COVER_RATIO
-    de la caja de la cara durante MIN_LAYOUT_ISSUE_SECONDS (detrás de la persona, nunca). Un gráfico (objeto pixel, robotito,
-    letras pixel), si cubre al menos GRAPHIC_FACE_COVER_RATIO del óvalo de la cara en cualquier cuadro, aunque sea uno
-    solo: Guido (27/11/2026): «hay ciertos pixel art que me tapan la cara», y el motor puede mover un gráfico con la cara
-    (en un corte o deslizándose), así que un cuadro suelto cuenta. El motor los corre solo (face_avoidance.py); esto
-    avisa si igual quedó alguno. Solo cuenta en los cuadros con la cara: la escena «sistema» o la carpeta, sin la
-    persona, no la tienen en el layout."""
+    """Texts and graphics that cover the face. A front text crossing the eyes (its box covers at least
+    EYE_BAND_MIN_OVERLAP_RATIO of reel_contracts.eye_band_box) for MIN_LAYOUT_ISSUE_SECONDS is an error, even a thin
+    line below FACE_COVER_RATIO (15/12/2026, Multitas descargo: two thin lines over the eyes passed). The rest is a
+    warning: a front text covering at least FACE_COVER_RATIO of the face box for MIN_LAYOUT_ISSUE_SECONDS (never one
+    behind the person); a graphic (pixel prop, robot, pixel letters) covering at least GRAPHIC_FACE_COVER_RATIO of the
+    face oval in any frame, even a single one: Guido (27/11/2026): «hay ciertos pixel art que me tapan la cara», and the
+    engine may move a graphic with the face (at a cut or sliding), so one frame counts. The engine moves them itself
+    (face_avoidance.py); this warns if one still covers it. Only frames with the face count: the «sistema» scene or the
+    folder, without the person, have no face in the layout."""
     faces = {frame: box for element in layout.elements if element.kind == KIND_FACE for frame, box in element.boxes.items()}
     if not faces:
         return CheckResult("Cara", INFO, "el layout no trae la cara: no se controló si un texto o un gráfico la tapa")
@@ -423,7 +421,7 @@ def check_face_cover(layout):
         for run in runs:
             worst = max(covering[frame] for frame in range(run[0], run[1] + 1) if frame in covering)
             problems.append(f"{_quoted(element)} tapa el {worst * 100:.0f} % de la cara {_span(run, layout.fps)}{what}")
-    if eye_problems:   # tapar los ojos bloquea la entrega; lo demás de la cara sigue siendo un aviso
+    if eye_problems:   # covering the eyes blocks delivery; the rest of the face check stays a warning
         return _result("Cara", ERROR, eye_problems + problems, "")
     return _result("Cara", WARNING, problems, "ningún texto ni gráfico tapa la cara")
 

@@ -15,8 +15,9 @@ Para el plan:
     CAUTION_TOP, CAUTION_BOTTOM                      la zona de precaución de arriba (CAUTION_TOP: lo más alto)
     pin(block, left=…, bottom=…)                     mueve un bloque de texto para que su tinta toque esos bordes
     keep_inside(blocks)                              lo que quedó en una zona se corre lo mínimo para salir; lo que
-                                                     no entra (más grande que lo libre, o que solo entra corriéndolo
-                                                     más de MAX_FIT_VERTICAL_SHIFT_PX) se avisa y no se toca
+                                                     no entra (más grande que lo libre) se avisa y no se toca
+                                                     (also left in place, with a warning, when it would only fit
+                                                     after moving more than MAX_FIT_VERTICAL_SHIFT_PX vertically)
     warn_about_scenes(scenes, frame_count, scene_at) avisa qué gráfico de una escena (el robotito y los objetos de la
                                                      escena «sistema», una tarjeta, el celular, la carpeta) cae en una
                                                      zona, con el mismo chequeo del verificador; lo corre el render
@@ -43,12 +44,11 @@ RESTING_EPSILON_SECONDS = 0.01
 GRAPHIC_SAMPLES = 24
 MAX_MEASURE_SECONDS = 4.0
 FIT_ATTEMPTS = 4
-# Lo más que keep_inside sube o baja un elemento para acomodarlo. Los corrimientos verticales de verdad son chicos
-# (un texto bajo la descripción sube unas decenas de px; unas letras pixel, ~65; el robotito que corre pegado al piso, 312). Los horizontales sí pueden ser
-# grandes (un cronómetro pegado al borde derecho se corre 330 px) y no cruzan la cara, así que no se acotan. Si hace
-# falta subir o bajar mucho más, lo único que entra es otro rectángulo de la L, a media pantalla: en el descargo de Multitas un bloque de
-# 721 px (6 px más ancho que lo seguro de abajo) saltó 560 px hacia arriba, encima de los ojos (Guido, 15/12/2026).
-# Eso no es acomodar: se avisa y no se mueve.
+# The furthest keep_inside moves an element up or down to fit it. Real vertical fits are small (a text under the caption
+# moves a few dozen px; pixel letters, ~65; the running robot along the floor, 312). Horizontal ones can be large (a
+# stopwatch against the right edge moves 330 px) and never cross the face, so they are not bounded. A larger vertical
+# move only fits the other rectangle of the L, mid-screen: in the Multitas descargo a 721 px block (6 px wider than the
+# lower safe area) jumped 560 px up, over the eyes (Guido, 15/12/2026). That is not fitting: warn and leave it.
 MAX_FIT_VERTICAL_SHIFT_PX = 400
 GRID_NUDGE_PX = 8   # el píxel más grande del pixel art (cronómetro, «level up»)
 SCENE_FIX_HINT = " (corregilo en el plan: las escenas no se corren solas)"
@@ -309,12 +309,12 @@ def _fitting_shift(element):
 
 
 def keep_inside(blocks, report=print):
-    """Corre lo mínimo cada texto y cada gráfico que toque una zona de Instagram o el aire del borde. Lo que no entra
-    en lo libre (más ancho o más alto), o que para entrar tendría que correrse más de MAX_FIT_VERTICAL_SHIFT_PX en vertical (salta
-    a otro lugar, como los 560 px que subió el bloque de Multitas sobre los ojos), no se toca: se avisa, para elegir qué hacer (achicar la letra, partir la frase o
-    sacarlo). Un gráfico que cruza el cuadro de un costado al otro (el robotito que corre) solo se acomoda a lo alto.
-    Los gráficos en pixel art se acomodan a la grilla de sus píxeles: si al correrlos quedan un píxel afuera, se
-    vuelven a medir y se corren otra vez. Devuelve la misma lista."""
+    """Moves each text and graphic that touches an Instagram zone or the edge margin as little as needed. What does
+    not fit the free area (too wide or too tall), or would only fit after moving more than MAX_FIT_VERTICAL_SHIFT_PX
+    vertically (a jump to another place, like the 560 px the Multitas block went up over the eyes), is left alone with
+    a warning, so the plan can decide (smaller font, split phrase or remove it). A graphic crossing the frame from side
+    to side (the running robot) is only fitted vertically. Pixel-art graphics snap to their pixel grid: if a move
+    leaves them one pixel out, they are measured again and moved again. Returns the same list."""
     for block in blocks:
         label = block.layout_label() if callable(block.layout_label) else block.layout_label
         total_x = total_y = 0

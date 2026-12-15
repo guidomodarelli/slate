@@ -55,8 +55,8 @@ DOCUMENT_FALL_SECONDS = 0.34
 DOCUMENT_FALL_DISTANCE_PX = 1000
 FOLDER_BOUNCE_SECONDS = 0.16
 FOLDER_BOUNCE_AMOUNT = 0.04
-# La caja aproximada de la cara del layout va en distancias entre los ojos (FACE_*_EYE_SPANS): son un contrato con el
-# verificador, que ubica los ojos adentro de la caja con las mismas (reel_contracts.py).
+# The layout's approximate face box is measured in eye spans (FACE_*_EYE_SPANS): a contract with the verifier, which
+# finds the eyes inside the box with the same numbers (reel_contracts.py).
 # Cómo se llaman en el layout los gráficos de las escenas (el verificador los nombra así al avisar)
 PHONE_PART_LABEL = "celular"
 FOLDER_PART_LABEL = "carpeta «{caption}»"

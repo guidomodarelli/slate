@@ -1051,9 +1051,9 @@ def test_layout_warns_when_a_text_covers_the_face_unless_it_goes_behind_the_pers
 
 
 def test_layout_fails_when_a_thin_front_text_crosses_the_eyes_even_if_it_covers_little_of_the_face():
-    """Guido (15/12/2026): «hay una parte del texto que me tapa la cara». Dos líneas finas sobre los ojos tapaban el
-    10 al 18 % de la caja de la cara, menos del FACE_COVER_RATIO, y el verificador las dejaba pasar."""
-    face = _element("face", "face", "cara", [(_seconds(0, 2), (300, 500, 780, 1000))])   # ojos en y 680, entre ellos x 540
+    """Guido (15/12/2026): «hay una parte del texto que me tapa la cara». Two thin lines over the eyes covered 10 to
+    18 % of the face box, below FACE_COVER_RATIO, and the verifier let them pass."""
+    face = _element("face", "face", "cara", [(_seconds(0, 2), (300, 500, 780, 1000))])   # eyes at y 680, centered at x 540
     on_eyes = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (130, 650, 850, 710))])
     brief = _element("text-1", "text", "HOLA", [(_seconds(0.5, 0.6), (130, 650, 850, 710))])
     on_the_mouth = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (130, 800, 850, 860))])

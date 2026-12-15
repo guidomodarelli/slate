@@ -202,8 +202,8 @@ def test_no_strong_sound_matters_only_in_long_reels():
 
 
 def test_a_front_text_across_the_eyes_is_an_error_with_seconds_and_a_fix():
-    """Guido (15/12/2026): «hay una parte del texto que me tapa la cara». Líneas finas sobre los ojos: la cara de
-    rich_context a 3,2-13,7 s mide 430 px de ancho, y sus ojos quedan a 0,36 de su alto desde arriba."""
+    """Guido (15/12/2026): «hay una parte del texto que me tapa la cara». Thin lines over the eyes: the face is 420 px
+    wide and its eyes sit 0.36 of its height from the top."""
     face = Element("face", KIND_FACE, "cara", {frame: (330, 600, 750, 1020) for frame in _frames(2, 5)})
     on_eyes = Element("text-0001-01", KIND_TEXT, "descargo", {frame: (130, 740, 850, 790) for frame in _frames(2, 4)},
                       weight="bold")
