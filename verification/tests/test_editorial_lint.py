@@ -22,6 +22,7 @@ from editorial_lint.context import parse_exceptions  # noqa: E402
 from editorial_lint.model import LintContext  # noqa: E402
 from editorial_lint.runner import lint_context  # noqa: E402
 from editorial_lint.constants import PIXELATE_ANALYSIS_SIZE  # noqa: E402
+from editorial_lint.breath_measure import measure_kept_breaths  # noqa: E402
 from editorial_lint.video_measure import (edge_energy_per_frame, measure_pixelates,  # noqa: E402
                                           pixelate_times_from_energy)
 from layout_checks import Element  # noqa: E402
@@ -43,7 +44,7 @@ RICH_SECONDS = 41.5
 REAL_REELS_RELATIVE = os.path.join("3 Edited", "Multitas-descargo", "hook-1")
 ALL_RULE_IDS = {"rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
-                "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "transitions.no-pixelate", "hook.weak-first-seconds"}
+                "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "transitions.no-pixelate", "hook.weak-first-seconds"}
 
 
 def _frames(start, end):
@@ -392,6 +393,129 @@ def test_the_real_multitas_reels_v6_and_v8_fail():
     v8 = {finding.rule_id: finding.severity for finding in lint_reel(_real_reel(folder, "reel_v8.mp4"))}
     assert v8["graphics.too-small"] == ERROR and v8["graphics.no-full-screen-scene"] == ERROR, v8
     assert "transitions.no-pixelate" not in v8
+
+
+# ── Breaths kept at full volume (IMG_5304 v1, 15/12/2026) ──
+BREATH_SAMPLE_RATE = 16000
+
+
+def test_a_long_kept_breath_is_an_error_a_short_one_a_warning_and_none_passes():
+    long_breath = _found(rich_context(kept_breaths=[(9.1, 9.4, "IMG.MOV"), (12.8, 13.3, "IMG.MOV")]))
+    assert long_breath["sound.breath-kept"] == ERROR
+    short_breath = _found(rich_context(kept_breaths=[(22.2, 22.4, "IMG.MOV")]))
+    assert short_breath["sound.breath-kept"] == WARNING
+    exact = _found(rich_context(kept_breaths=[(12.8, 13.1, "IMG.MOV")]))   # 0.2999… in floating point
+    assert exact["sound.breath-kept"] == ERROR
+    assert "sound.breath-kept" not in _found(rich_context(kept_breaths=[]))
+    assert "sound.breath-kept" not in _found(rich_context(kept_breaths=None))
+
+
+def _write_raw_take(path, silence_before_voice=0.0, breath_band_hz=(1000, 2500)):
+    """A raw take like IMG_5304 around «Y cada ley»: room tone, an inhalation (noise in breath_band_hz, 35 dB under
+    the voice) glued to a voiced word (200 Hz with harmonics) that fades out at the end, or separated from it by
+    silence_before_voice seconds of room. Returns the seconds of each part."""
+    rng = np.random.default_rng(7)
+    rate = BREATH_SAMPLE_RATE
+    total = 3.0
+    audio = rng.normal(0, 10 ** (-75 / 20), int(total * rate))
+    breath_start, voice_start, voice_end = 0.6, 1.1, 2.1
+    breath = rng.normal(0, 1, int((voice_start - silence_before_voice - breath_start) * rate))
+    spectrum = np.fft.rfft(breath)
+    frequencies = np.fft.rfftfreq(len(breath), 1 / rate)
+    spectrum[(frequencies < breath_band_hz[0]) | (frequencies > breath_band_hz[1])] = 0
+    breath = np.fft.irfft(spectrum, len(breath))
+    breath *= 10 ** (-50 / 20) / np.sqrt(np.mean(breath ** 2))
+    audio[int(breath_start * rate):int(breath_start * rate) + len(breath)] += breath
+    time = np.arange(int((voice_end - voice_start) * rate)) / rate
+    voice = sum(np.sin(2 * np.pi * 200 * harmonic * time) / harmonic for harmonic in range(1, 6))
+    voice *= 10 ** (-15 / 20) / np.sqrt(np.mean(voice ** 2))
+    fade = np.clip((voice_end - voice_start - time) / 0.25, 0, 1) ** 2   # the last vowel fading out
+    audio[int(voice_start * rate):int(voice_end * rate)] += voice * np.maximum(fade, 0.0)
+    pcm = (np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes()
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1", "-i", "-", path],
+                   input=pcm, check=True)
+    return breath_start, voice_start, voice_end
+
+
+def _breaths_with_segment(folder, segment, word_start, **take):
+    raw = os.path.join(folder, "raw.wav")
+    _, voice_start, voice_end = _write_raw_take(raw, **take)
+    with open(os.path.join(folder, "raw.words.json"), "w", encoding="utf-8") as words_file:
+        json.dump([{"word": "cada", "start": word_start, "end": voice_end}], words_file)
+    with open(os.path.join(folder, "reel.cuts.json"), "w", encoding="utf-8") as cuts_file:
+        json.dump({"fuente": "raw.wav", "transcripcion_fuente": "raw.words.json", "segmentos": [segment]}, cuts_file)
+    return measure_kept_breaths(os.path.join(folder, "reel.mp4")), voice_start, voice_end
+
+
+def test_a_segment_that_opens_on_a_glued_inhalation_keeps_it_and_one_that_opens_on_the_voice_does_not():
+    with tempfile.TemporaryDirectory() as folder:
+        breaths, voice_start, voice_end = _breaths_with_segment(folder, [0.55, 2.4], 0.6)
+        assert len(breaths) == 1, breaths
+        start, end, raw_name = breaths[0]
+        assert raw_name == "raw.wav"
+        assert 0.0 <= start <= 0.15 and voice_start - 0.55 - 0.1 <= end <= voice_start - 0.55 + 0.05, breaths
+    with tempfile.TemporaryDirectory() as folder:
+        breaths, voice_start, _ = _breaths_with_segment(folder, [1.05, 2.4], 1.1)
+        assert breaths == [], breaths   # the fading vowel at the end is the word, not a breath
+
+
+def test_a_breath_the_cut_already_lowers_is_not_kept_even_inside_a_transcript_word():
+    """An inhalation separated from the voice by silence: cut.py's pause plan lowers it, also when the transcript starts
+    the word on it, so the linter must not report it (Codex, PR #70)."""
+    take = {"silence_before_voice": 0.2, "breath_band_hz": (1000, 7000)}
+    with tempfile.TemporaryDirectory() as folder:
+        breaths, _, _ = _breaths_with_segment(folder, [0.55, 2.4], 0.6, **take)
+        assert breaths == [], breaths
+    with tempfile.TemporaryDirectory() as folder:
+        cuts = os.path.join(folder, "reel.cuts.json")
+        breaths, _, _ = _breaths_with_segment(folder, [0.55, 2.4], 0.6, **take)
+        with open(cuts, encoding="utf-8") as cuts_file:
+            manifest = json.load(cuts_file)
+        manifest["opciones"] = {"bajar_respiraciones": False}   # cut with --dejar-respiraciones: it stays
+        with open(cuts, "w", encoding="utf-8") as cuts_file:
+            json.dump(manifest, cuts_file)
+        assert len(measure_kept_breaths(os.path.join(folder, "reel.mp4"))) == 1
+
+
+def _write_two_words_with_a_breath_between(path):
+    """Two voiced words with a separated inhalation (1 to 7 kHz, 35 dB under the voice) in the pause between them."""
+    rng = np.random.default_rng(11)
+    rate = BREATH_SAMPLE_RATE
+    audio = rng.normal(0, 10 ** (-75 / 20), int(3.2 * rate))
+    for voice_start, voice_end in ((0.3, 1.0), (1.9, 2.7)):
+        time = np.arange(int((voice_end - voice_start) * rate)) / rate
+        voice = sum(np.sin(2 * np.pi * 200 * harmonic * time) / harmonic for harmonic in range(1, 6))
+        audio[int(voice_start * rate):int(voice_start * rate) + len(time)] += voice * 10 ** (-15 / 20) / np.sqrt(
+            np.mean(voice ** 2))
+    breath = rng.normal(0, 1, int(0.4 * rate))
+    spectrum = np.fft.rfft(breath)
+    frequencies = np.fft.rfftfreq(len(breath), 1 / rate)
+    spectrum[(frequencies < 1000) | (frequencies > 7000)] = 0
+    breath = np.fft.irfft(spectrum, len(breath))
+    audio[int(1.25 * rate):int(1.25 * rate) + len(breath)] += breath * 10 ** (-50 / 20) / np.sqrt(np.mean(breath ** 2))
+    pcm = (np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes()
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1", "-i", "-", path],
+                   input=pcm, check=True)
+
+
+def test_a_breath_between_two_words_counts_only_if_the_cut_did_not_lower_it():
+    """Codex, PR #70: with bajar_respiraciones false the breath in a pause inside a segment stays at full volume."""
+    for lower, expected in ((True, 0), (False, 1)):
+        with tempfile.TemporaryDirectory() as folder:
+            _write_two_words_with_a_breath_between(os.path.join(folder, "raw.wav"))
+            with open(os.path.join(folder, "raw.words.json"), "w", encoding="utf-8") as words_file:
+                json.dump([{"word": "uno", "start": 0.3, "end": 1.0}, {"word": "dos", "start": 1.9, "end": 2.7}],
+                          words_file)
+            with open(os.path.join(folder, "reel.cuts.json"), "w", encoding="utf-8") as cuts_file:
+                json.dump({"fuente": "raw.wav", "transcripcion_fuente": "raw.words.json", "segmentos": [[0.25, 2.9]],
+                           "opciones": {"bajar_respiraciones": lower}}, cuts_file)
+            breaths = measure_kept_breaths(os.path.join(folder, "reel.mp4"))
+            assert len(breaths) == expected, (lower, breaths)
+
+
+def test_without_a_cuts_list_the_breaths_cannot_be_measured():
+    with tempfile.TemporaryDirectory() as folder:
+        assert measure_kept_breaths(os.path.join(folder, "reel.mp4")) is None
 
 
 def run_all():

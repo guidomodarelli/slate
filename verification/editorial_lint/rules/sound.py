@@ -1,8 +1,9 @@
-"""Sound: long reels must have at least one strong accent."""
+"""Sound: long reels must have at least one strong accent, and no breath may stay at full volume."""
 from reel_contracts import (SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECTS_KEY, SOUND_LEVEL_STRONG)
+from thresholds import ENERGY_WINDOW_SECONDS
 
-from ..constants import STRONG_SOUND_MIN_REEL_SECONDS
-from ..model import INFO, WARNING, Finding, rule
+from ..constants import KEPT_BREATH_ERROR_SECONDS, STRONG_SOUND_MIN_REEL_SECONDS
+from ..model import ERROR, INFO, WARNING, Finding, rule, span_text
 
 
 @rule("sound.no-strong-accent", "ningún sonido fuerte en todo el reel")
@@ -20,3 +21,22 @@ def check_strong_accent(context):
                     "el momento clave",
                     "elegí la palabra o el corte más importante y pedí peak_sound(segundo, \"impact\", \"strong\") "
                     "(styles/kinetic/sound.py); el motor lo deja a 0 dB de la voz, nunca por encima")]
+
+
+@rule("sound.breath-kept", "una respiración quedó a todo volumen en el reel")
+def check_kept_breaths(context):
+    if not context.kept_breaths:
+        return []
+    spans = [(start, end) for start, end, _ in context.kept_breaths]
+    longest = max(end - start for start, end in spans)
+    # in whole 10 ms windows: 13.1 - 12.8 is 0.29999… in floating point, and the same breath must not change severity
+    severity = (ERROR if round(longest / ENERGY_WINDOW_SECONDS) >= round(KEPT_BREATH_ERROR_SECONDS / ENERGY_WINDOW_SECONDS)
+                else WARNING)
+    return [Finding("sound.breath-kept", severity,
+                    f"{len(spans)} respiración(es) quedaron a todo volumen (la más larga, {longest:.2f} s): {span_text(spans)}. "
+                    "El corte baja las de las pausas, pero no la que abre un tramo antes de la voz ni la que la "
+                    "transcripción tomó como parte de una palabra",
+                    "corregí en el .words.json del crudo el inicio (o el fin) de esa palabra donde arranca su voz y "
+                    "volvé a cortar con cutting/cut.py; si el corte igual arranca en la respiración, fijá ese borde con "
+                    "--tiempos INICIO FIN en el segundo donde empieza la voz",
+                    tuple(spans))]

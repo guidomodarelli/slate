@@ -27,6 +27,7 @@ class LintContext:
     sound: dict = None                   # <reel>.sound.json
     pixelate_times: list = None          # seconds with a pixelate measured in the video, or None if not measured
     exceptions: dict = field(default_factory=dict)   # rule id -> reason, from project.txt
+    kept_breaths: list = None            # [(video start, video end, raw name)] measured in the raw files, or None
 
     def of_kind(self, kind):
         return [element for element in self.elements if element.kind == kind]

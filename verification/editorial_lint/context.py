@@ -8,6 +8,7 @@ from sound_checks import load_sound_record
 from .constants import (EXCEPTION_KEY, EXCEPTION_SEPARATOR, KINETIC_STYLE, PROJECT_FILES, PROJECT_SEARCH_LEVELS,
                         STYLE_KEY)
 from .model import LintContext
+from .breath_measure import measure_kept_breaths
 from .video_measure import measure_pixelates
 
 
@@ -61,5 +62,6 @@ def load_context(reel_path, measure_video=True):
     sound, _ = load_sound_record(reel_path)
     duration = layout.frame_count / layout.fps
     pixelates = measure_pixelates(reel_path, layout.fps) if measure_video else None
+    breaths = measure_kept_breaths(reel_path) if measure_video else None
     return LintContext(duration, layout.fps, layout.size, layout.elements, sound, pixelates,
-                       parse_exceptions(project_fields(reel_path)))
+                       parse_exceptions(project_fields(reel_path)), breaths)

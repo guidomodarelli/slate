@@ -12,8 +12,8 @@ pasa, para que ninguna versión se dé por terminada hasta que pase.
 Código de salida 1 si hay errores. Los avisos no frenan, pero se resuelven o se justifican. También corre solo adentro de
 `verify_reel.py` (paso «Linter editorial») y, por lo tanto, del hook que bloquea la subida a Reloop.
 
-**De dónde lee:** `<reel>.layout.json` (cajas de cada texto, gráfico y la cara), `<reel>.sound.json` (efectos con su nivel) y
-el propio video (los pixelados no los anota el motor: se miden en la imagen). Sin layout, un reel del motor kinético da
+**De dónde lee:** `<reel>.layout.json` (cajas de cada texto, gráfico y la cara), `<reel>.sound.json` (efectos con su nivel),
+los crudos de `<reel>.cuts.json` (la voz, para las respiraciones) y el propio video (los pixelados no los anota el motor: se miden en la imagen). Sin layout, un reel del motor kinético da
 error (`lint.cannot-measure`): el linter no deja pasar lo que no puede medir. Los reels de menos de 8 s no se juzgan.
 
 **Excepciones de una pieza:** una regla que no corresponde a este video se justifica por escrito en su `project.txt`
@@ -40,6 +40,7 @@ Multitas-descargo (los que rechazó Guido), `IMG_5167` `reel_v2` (el estilo de #
 | `text.few-highlights` | aviso | menos de 4 palabras de color cada 10 s | pintar la cifra, el verbo de acción o la palabra que cambia el sentido |
 | `text.covers-eyes` | error | un texto de adelante cubre la franja de los ojos (`reel_contracts.eye_band_box`) 0,3 s o más, aunque sea una línea fina | achicar la letra, partir la frase, correr el bloque al costado de la cara o mandarlo detrás de la persona (la misma medida que el chequeo «Cara» del verificador) |
 | `sound.no-strong-accent` | aviso (reels de 15 s o más) | ningún efecto es `strong` | `peak_sound(segundo, "impact", "strong")` en la palabra o el corte más importante |
+| `sound.breath-kept` | aviso desde 0,15 s, error desde 0,30 s | una respiración quedó a todo volumen: abre un tramo antes de la voz, la transcripción la tomó como parte de una palabra o va pegada a la palabra que sigue (más de 25 dB debajo de la voz fuerte). Se mide en los crudos de la lista de cortes, porque el audio del reel trae música y efectos | corregir en el `.words.json` del crudo el inicio de esa palabra donde arranca su voz y volver a cortar con `cutting/cut.py`; si el corte igual arranca en la respiración, fijar ese borde con `--tiempos` |
 | `transitions.no-pixelate` | aviso (reels de 15 s o más) | no hay ningún pixelado en la imagen | `ReelPlan(…, pixelates=[Pixelate(segundo_del_corte)])` en uniones o cambios de idea |
 | `hook.weak-first-seconds` | aviso | en el primer segundo no hay un texto de 60 px de alto o más, o en los primeros 2 s no entra ilustración, pixelado, cambio de ángulo ni sonido medio o fuerte | título `heavy` de color y un objeto pixel, un cambio de ángulo con zoom, un pixelado o un `peak_sound(…, level)` |
 
