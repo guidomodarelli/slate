@@ -2,13 +2,16 @@
 
 The reel's own audio carries music and effects, so the voice is measured in each raw file of the cuts list, segment by
 segment, with the same voice analysis as the verifier. Only the stretches cut.py does not lower count: from the start
-of a segment to its first voice, from its last voice to its end, and the parts of a transcript word without voice."""
+of a segment to its first voice, from its last voice to its end, and the parts of a transcript word without voice,
+minus the breaths cut.py's own pause plan lowers (cutting/quiet_pauses.py, the same plan the cut applied)."""
 import os
+import sys
 
 import numpy as np
 
-from reel_contracts import (MANIFEST_PIECE_DURATION_KEY, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,
-                            MANIFEST_TRANSCRIPTION_KEY, find_cuts_manifest, manifest_pieces)
+from reel_contracts import (MANIFEST_LOWER_BREATHS_KEY, MANIFEST_OPTIONS_KEY, MANIFEST_PIECE_DURATION_KEY,
+                            MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, find_cuts_manifest,
+                            manifest_pieces)
 from thresholds import BREATH_MIN_TIMBRE_SECONDS, ENERGY_WINDOW_SECONDS, SIBILANT_EXCESS_DB
 from voice_analysis import analyze, anchored_speech, load_mono, speech_windows
 
@@ -40,9 +43,25 @@ def loud_voice(analysis, voice):
     return kept
 
 
-def kept_breaths_in_segment(analysis, voice, words, start, end):
+CUTTING_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "cutting")
+
+
+def lowered_breaths(analysis, words, lower_breaths=True):
+    """Per 10 ms window of the raw file: True where cut.py lowers a breath (its own pause plan, plan_pauses, with the
+    same words). Those are not kept at full volume, wherever they fall."""
+    if not lower_breaths:
+        return np.zeros(len(analysis.energy), bool)
+    if CUTTING_FOLDER not in sys.path:
+        sys.path.insert(0, CUTTING_FOLDER)
+    from quiet_pauses import plan_pauses   # cutting/ imports verification/: import it when measuring
+
+    return np.asarray(plan_pauses(analysis, words, lower_breaths=True).breath_weight) > 0
+
+
+def kept_breaths_in_segment(analysis, voice, words, start, end, lowered=None):
     """[(raw start, raw end), …] of the sound without voice the segment [start, end) keeps where cut.py does not lower
-    it, each of at least KEPT_BREATH_WARN_SECONDS. voice is the loud_voice mask of the raw file."""
+    it, each of at least KEPT_BREATH_WARN_SECONDS. voice is the loud_voice mask of the raw file and lowered, the
+    lowered_breaths mask (None: nothing lowered)."""
     first, last = _window(start), min(_window(end), len(voice))
     if last <= first:
         return []
@@ -58,6 +77,8 @@ def kept_breaths_in_segment(analysis, voice, words, start, end):
     for word in words:                                # the transcript took it for a word: cut.py guards it
         if word.end > start and word.start < end:
             unlowered[max(0, _window(word.start) - first):max(0, _window(word.end) - first)] = True
+    if lowered is not None:
+        unlowered &= ~lowered[first:last]
     candidate = audible & ~spoken & unlowered
     minimum = _window(KEPT_BREATH_WARN_SECONDS)
     return [((first + run_first) * ENERGY_WINDOW_SECONDS, (first + run_end) * ENERGY_WINDOW_SECONDS)
@@ -73,7 +94,8 @@ def measure_kept_breaths(reel_path):
     if manifest_path is None:
         return None
     try:
-        pieces = manifest_pieces(load_cuts_manifest(manifest_path))
+        manifest = load_cuts_manifest(manifest_path)
+        pieces = manifest_pieces(manifest)
     except (OSError, ValueError):
         return None
     if not pieces:
@@ -87,13 +109,15 @@ def measure_kept_breaths(reel_path):
             if source not in cache:
                 analysis = analyze(load_mono(source))
                 speech = speech_windows(analysis, SIBILANT_EXCESS_DB, BREATH_MIN_TIMBRE_SECONDS)
-                cache[source] = (analysis, loud_voice(analysis, anchored_speech(analysis, speech)))
+                options = piece.get(MANIFEST_OPTIONS_KEY) or manifest.get(MANIFEST_OPTIONS_KEY) or {}
+                cache[source] = (analysis, loud_voice(analysis, anchored_speech(analysis, speech)),
+                                 lowered_breaths(analysis, words, bool(options.get(MANIFEST_LOWER_BREATHS_KEY, True))))
         except (OSError, ValueError, RuntimeError):
             return None
-        analysis, voice = cache[source]
+        analysis, voice, lowered = cache[source]
         elapsed = offset
         for start, end in piece[MANIFEST_SEGMENTS_KEY]:
-            for breath_start, breath_end in kept_breaths_in_segment(analysis, voice, words, start, end):
+            for breath_start, breath_end in kept_breaths_in_segment(analysis, voice, words, start, end, lowered):
                 found.append((elapsed + breath_start - start, elapsed + breath_end - start, os.path.basename(source)))
             elapsed += end - start
         offset += float(piece[MANIFEST_PIECE_DURATION_KEY])

@@ -110,6 +110,10 @@ MANIFEST_PATH_KEYS = (MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY)
 # those are still read as before.
 MANIFEST_PIECES_KEY = "piezas"
 MANIFEST_PIECE_DURATION_KEY = "duracion"
+# What cut.py did to the audio (cutting/cut_manifest.py and cutting/cleanup.py write them): the editorial linter reads
+# whether the breaths were lowered, to count only the ones the cut left at full volume. Missing means cut.py's default.
+MANIFEST_OPTIONS_KEY = "opciones"
+MANIFEST_LOWER_BREATHS_KEY = "bajar_respiraciones"
 
 # ── Project folder layout (15/12/2026): one folder per version ──
 # 3 Edited/<project>/
