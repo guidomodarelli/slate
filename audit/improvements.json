@@ -2474,6 +2474,44 @@
         "AGENTS.md",
         ".gitignore"
       ]
+    },
+    {
+      "id": "V21",
+      "title": "El linter marca las respiraciones que quedan a todo volumen",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido sobre IMG_5304 (15/12/2026): «siento como que hay mucha respiración que se podría eliminar», y pidió que quede como regla del linter.",
+      "date": "2026-12-15",
+      "commit": null,
+      "evidence": "En IMG_5304 v1 quedaron tres inhalaciones a todo volumen: 0,51 s antes de «Arma», 0,50 s bajo «Y» y 0,18 s bajo «le», de 29 a 38 dB debajo de la voz fuerte. cut.py baja las respiraciones de las pausas, pero no la que abre un tramo antes de la voz ni la que la transcripción tomó como parte de una palabra. La regla nueva sound.breath-kept (verification/editorial_lint/breath_measure.py) mide en cada crudo de la lista de cortes el sonido sin voz que queda en esos lugares, incluida la inhalación que anchored_speech pega a la palabra siguiente cuando no hay silencio entre las dos (se separa por nivel: más de 25 dB debajo de la voz fuerte y antes de ella; lo que sigue a la voz es la palabra apagándose).",
+      "verified_by": "verification/tests/test_editorial_lint.py (24/24, con un crudo sintético: inhalación pegada a la voz y vocal que se apaga). Sobre los reels reales: IMG_5304 v1 da error con las dos respiraciones de 9,1 y 12,8 s; IMG_5304 v6, IMG_5167 v2 y los tres ganchos v12 de Multitas-descargo no dan ningún hallazgo.",
+      "files": [
+        "verification/editorial_lint/breath_measure.py",
+        "verification/editorial_lint/rules/sound.py",
+        "verification/editorial_lint/constants.py",
+        "verification/editorial_lint/context.py",
+        "verification/editorial_lint/model.py",
+        "verification/editorial_lint/README.md",
+        "verification/tests/test_editorial_lint.py",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "C18",
+      "title": "El corte puede arrancar un tramo en una inhalación pegada a la voz",
+      "area": "cutting",
+      "impact": "medium",
+      "status": "pending",
+      "source": "IMG_5304 (15/12/2026), al sacar las respiraciones que marcó Guido.",
+      "date": "2026-12-15",
+      "commit": null,
+      "evidence": "La transcripción ubicó «Y» (28,62 s) y «le» (14,57 s) sobre inhalaciones. Aun con el inicio de la palabra corregido a donde arranca la voz (29,12 s), cut.py siguió arrancando el tramo en 28,52 s: el detector de voz de los bordes toma la inhalación, pegada a la voz sin silencio, como parte de ella. Hubo que fijar esos bordes con --tiempos. El linter (V21) ahora lo detecta; falta que el corte no lo produzca.",
+      "verified_by": null,
+      "files": [
+        "cutting/cut_points.py",
+        "verification/voice_analysis.py"
+      ]
     }
   ],
   "renamed_paths": [

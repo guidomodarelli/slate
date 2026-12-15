@@ -81,3 +81,19 @@ PROJECT_FILES = ("project.txt", "proyecto.txt")
 PROJECT_SEARCH_LEVELS = 3                # the reel folder and two above it (hook-1 -> Multitas-descargo)
 STYLE_KEY = "estilo"
 KINETIC_STYLE = "kinetic"
+
+# ── Sound: breaths kept at full volume ──
+# cut.py lowers the breaths of the pauses between words, but not one the transcript took for part of a word or that
+# opens a segment before the voice: those stay at full volume. In IMG_5304 v1 (15/12/2026, Guido: «siento como que hay
+# mucha respiración») three inhalations were kept like that: 0.51 s before «Arma», 0.50 s under «Y» and 0.18 s under
+# «le», 37 to 42 dB under the voice and 20 to 25 dB over the room (silence measures under 10 dB over the room). The
+# voice tails a word leaves (a soft «s» glued to it) are voice for anchored_speech and do not count.
+KEPT_SOUND_ABOVE_ROOM_DB = 15.0
+# anchored_speech glues an inhalation to the word that follows when no silence separates them (IMG_5304, «Y cada»:
+# 0.50 s marked as voice). By level they part: the inhalations sit 29 to 38 dB under the strong voice (the 90th
+# percentile of the voiced windows), the softest real word measured there («Y», 29.15 s) 17 dB under. Glued sound more
+# than this under the strong voice counts as a breath.
+KEPT_BREATH_UNDER_VOICE_DB = 25.0
+STRONG_VOICE_LEVEL_PERCENTILE = 90
+KEPT_BREATH_WARN_SECONDS = 0.15
+KEPT_BREATH_ERROR_SECONDS = 0.30
