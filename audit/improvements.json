@@ -2434,6 +2434,28 @@
       "commit": null,
       "evidence": "En el reel_v12 un bloque de dos líneas abajo (721 px) era 6 px más ancho que lo seguro de abajo (x 130–845): safe_layout.shift_into_free solo encontró lugar en el rectángulo de arriba (hasta x 950) y keep_inside lo subió 560 px, encima de los ojos (pasó en 3 piezas). El verificador no lo vio: un texto solo cuenta si cubre el 25 % de la caja de la cara y las líneas finas cubrían del 10 al 18 %.",
       "verified_by": "keep_inside no mueve un bloque que tendría que subir o bajar más de MAX_FIT_VERTICAL_SHIFT_PX (400 px) y avisa que se achique la letra o se parta la frase (los corrimientos verticales de verdad son de decenas de px y hasta 312 el robotito que corre pegado al piso; los horizontales de hasta 330 px, como el cronómetro pegado al borde, siguen igual). check_face_cover da error si un texto de adelante cubre al menos el 25 % de la franja de los ojos (reel_contracts.eye_band_box: ±0,3 distancias entre ojos de alto y ±0,75 de ancho; las proporciones de la caja de la cara pasaron a reel_contracts.py, que usan el motor y el verificador) durante 0,3 s; la regla text.covers-eyes del linter editorial usa la misma función (layout_checks.eye_cover_runs). Pruebas nuevas en test_kinetic_style.py, test_verification.py y test_editorial_lint.py. Con el reel_v12 de gancho-1: verify_reel.py y lint_reel.py --json fallan por «serie» (2,72 a 3,80 s) y «donde» (3,52 a 3,88 s)."
+    },
+    {
+      "id": "C16",
+      "title": "«3 Editados» ordenado en una carpeta por versión, con un comando que migra los proyectos existentes",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido (15/12/2026): cada versión dejaba unos seis archivos sueltos (reel_vN.mp4, .cuts.json, .words.json, .layout.json, .sound.json, .eyes.json, .director.json, .job.json, .work/, review/) mezclados con los cortes y las transcripciones de los crudos en la raíz del proyecto. Eligió una carpeta por versión y migrar todo lo existente.",
+      "date": "2026-12-15",
+      "commit": "e97fb3c",
+      "evidence": "Cada versión vive en <proyecto>/vN/ con todo lo suyo, los cortes y las transcripciones en cortes/ y las piezas en pieces/vN/ (verification/reel_contracts.py). cutting/organize_projects.py muestra el plan (por defecto) o lo aplica con --apply: mueve sin borrar ni pisar, reescribe las rutas relativas y absolutas de las listas de cortes, pausas, informes y .work/, lista lo que no sabe clasificar y no hace nada si ya está ordenado; las carpetas check-XXXXXX solo se borran con --delete-check-folders. En el kit (repo ekia), auto_edit.py reserva vN/reel_vN.mp4 y la numeración sigue entre carpetas y archivos sueltos. Sobre una copia con hardlinks del «3 Editados» real (4 proyectos, 887 elementos, 108 JSON con rutas), verify_reel.py dio el mismo resultado antes y después en tres reels, y las rutas relativas de las listas de cortes que resolvían siguen resolviendo.",
+      "verified_by": "cutting/tests/test_organize_projects.py (16 pruebas: plan sin tocar el disco, cada archivo en su carpeta, rutas de los JSON, idempotencia, nada se pisa, lo que no se clasifica queda y se lista, check-* y «2 Crudos») y verification/tests/test_project_layout.py (10: numeración con formatos mezclados y búsqueda de project.txt). Suites de verification, cutting, kinético, transcripción, audit y los pytest de la edición autónoma pasan.",
+      "files": [
+        "cutting/organize_projects.py",
+        "cutting/project_migration.py",
+        "cutting/tests/test_organize_projects.py",
+        "verification/reel_contracts.py",
+        "verification/kinetic_delivery.py",
+        "verification/tests/test_project_layout.py",
+        "transcription/transcribe.py",
+        "AGENTS.md"
+      ]
     }
   ],
   "renamed_paths": [
@@ -2652,6 +2674,22 @@
     [
       "3 Editados/<proyecto>/<crudo>_corte.mp4",
       "3 Editados/<proyecto>/<crudo>_cut.mp4"
+    ],
+    [
+      "3 Editados/<proyecto>/reel_v<N>.mp4",
+      "3 Editados/<proyecto>/v<N>/reel_v<N>.mp4"
+    ],
+    [
+      "3 Editados/<proyecto>/<crudo>_cut.mp4",
+      "3 Editados/<proyecto>/cortes/<crudo>_cut.mp4"
+    ],
+    [
+      "3 Editados/<proyecto>/<crudo>.words.json",
+      "3 Editados/<proyecto>/cortes/<crudo>.words.json"
+    ],
+    [
+      "3 Editados/<proyecto>/pieces/<pieza>_v<N>.mp4",
+      "3 Editados/<proyecto>/pieces/v<N>/<pieza>_v<N>.mp4"
     ]
   ]
 }
