@@ -46,22 +46,24 @@ def loud_voice(analysis, voice):
 CUTTING_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "cutting")
 
 
-def lowered_breaths(analysis, words, lower_breaths=True):
-    """Per 10 ms window of the raw file: True where cut.py lowers a breath (its own pause plan, plan_pauses, with the
-    same words). Those are not kept at full volume, wherever they fall."""
-    if not lower_breaths:
-        return np.zeros(len(analysis.energy), bool)
+def cut_breaths(analysis, words, lower_breaths=True):
+    """(lowered, left) per 10 ms window of the raw file, from cut.py's own pause plan (plan_pauses, with the same
+    words): lowered, where the cut lowers a breath, which is not kept at full volume wherever it falls; left, the
+    breaths the plan finds in the pauses but does not lower (cut with bajar_respiraciones false), kept at full volume
+    even between two words of a segment."""
     if CUTTING_FOLDER not in sys.path:
         sys.path.insert(0, CUTTING_FOLDER)
     from quiet_pauses import plan_pauses   # cutting/ imports verification/: import it when measuring
 
-    return np.asarray(plan_pauses(analysis, words, lower_breaths=True).breath_weight) > 0
+    plan = plan_pauses(analysis, words, lower_breaths=lower_breaths)
+    lowered = np.asarray(plan.breath_weight) > 0
+    return lowered, np.asarray(plan.breath_mask, bool) & ~lowered
 
 
-def kept_breaths_in_segment(analysis, voice, words, start, end, lowered=None):
+def kept_breaths_in_segment(analysis, voice, words, start, end, lowered=None, left=None):
     """[(raw start, raw end), …] of the sound without voice the segment [start, end) keeps where cut.py does not lower
-    it, each of at least KEPT_BREATH_WARN_SECONDS. voice is the loud_voice mask of the raw file and lowered, the
-    lowered_breaths mask (None: nothing lowered)."""
+    it, each of at least KEPT_BREATH_WARN_SECONDS. voice is the loud_voice mask of the raw file; lowered and left, the
+    cut_breaths masks (None: nothing lowered, nothing left in the pauses)."""
     first, last = _window(start), min(_window(end), len(voice))
     if last <= first:
         return []
@@ -77,6 +79,8 @@ def kept_breaths_in_segment(analysis, voice, words, start, end, lowered=None):
     for word in words:                                # the transcript took it for a word: cut.py guards it
         if word.end > start and word.start < end:
             unlowered[max(0, _window(word.start) - first):max(0, _window(word.end) - first)] = True
+    if left is not None:
+        unlowered |= left[first:last]                 # a breath between two words the cut did not lower
     if lowered is not None:
         unlowered &= ~lowered[first:last]
     candidate = audible & ~spoken & unlowered
@@ -111,13 +115,14 @@ def measure_kept_breaths(reel_path):
                 speech = speech_windows(analysis, SIBILANT_EXCESS_DB, BREATH_MIN_TIMBRE_SECONDS)
                 options = piece.get(MANIFEST_OPTIONS_KEY) or manifest.get(MANIFEST_OPTIONS_KEY) or {}
                 cache[source] = (analysis, loud_voice(analysis, anchored_speech(analysis, speech)),
-                                 lowered_breaths(analysis, words, bool(options.get(MANIFEST_LOWER_BREATHS_KEY, True))))
+                                 *cut_breaths(analysis, words, bool(options.get(MANIFEST_LOWER_BREATHS_KEY, True))))
         except (OSError, ValueError, RuntimeError):
             return None
-        analysis, voice, lowered = cache[source]
+        analysis, voice, lowered, left = cache[source]
         elapsed = offset
         for start, end in piece[MANIFEST_SEGMENTS_KEY]:
-            for breath_start, breath_end in kept_breaths_in_segment(analysis, voice, words, start, end, lowered):
+            for breath_start, breath_end in kept_breaths_in_segment(analysis, voice, words, start, end, lowered,
+                                                                      left):
                 found.append((elapsed + breath_start - start, elapsed + breath_end - start, os.path.basename(source)))
             elapsed += end - start
         offset += float(piece[MANIFEST_PIECE_DURATION_KEY])

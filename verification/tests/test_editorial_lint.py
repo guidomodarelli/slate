@@ -404,6 +404,8 @@ def test_a_long_kept_breath_is_an_error_a_short_one_a_warning_and_none_passes():
     assert long_breath["sound.breath-kept"] == ERROR
     short_breath = _found(rich_context(kept_breaths=[(22.2, 22.4, "IMG.MOV")]))
     assert short_breath["sound.breath-kept"] == WARNING
+    exact = _found(rich_context(kept_breaths=[(12.8, 13.1, "IMG.MOV")]))   # 0.2999… in floating point
+    assert exact["sound.breath-kept"] == ERROR
     assert "sound.breath-kept" not in _found(rich_context(kept_breaths=[]))
     assert "sound.breath-kept" not in _found(rich_context(kept_breaths=None))
 
@@ -473,6 +475,42 @@ def test_a_breath_the_cut_already_lowers_is_not_kept_even_inside_a_transcript_wo
         with open(cuts, "w", encoding="utf-8") as cuts_file:
             json.dump(manifest, cuts_file)
         assert len(measure_kept_breaths(os.path.join(folder, "reel.mp4"))) == 1
+
+
+def _write_two_words_with_a_breath_between(path):
+    """Two voiced words with a separated inhalation (1 to 7 kHz, 35 dB under the voice) in the pause between them."""
+    rng = np.random.default_rng(11)
+    rate = BREATH_SAMPLE_RATE
+    audio = rng.normal(0, 10 ** (-75 / 20), int(3.2 * rate))
+    for voice_start, voice_end in ((0.3, 1.0), (1.9, 2.7)):
+        time = np.arange(int((voice_end - voice_start) * rate)) / rate
+        voice = sum(np.sin(2 * np.pi * 200 * harmonic * time) / harmonic for harmonic in range(1, 6))
+        audio[int(voice_start * rate):int(voice_start * rate) + len(time)] += voice * 10 ** (-15 / 20) / np.sqrt(
+            np.mean(voice ** 2))
+    breath = rng.normal(0, 1, int(0.4 * rate))
+    spectrum = np.fft.rfft(breath)
+    frequencies = np.fft.rfftfreq(len(breath), 1 / rate)
+    spectrum[(frequencies < 1000) | (frequencies > 7000)] = 0
+    breath = np.fft.irfft(spectrum, len(breath))
+    audio[int(1.25 * rate):int(1.25 * rate) + len(breath)] += breath * 10 ** (-50 / 20) / np.sqrt(np.mean(breath ** 2))
+    pcm = (np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes()
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1", "-i", "-", path],
+                   input=pcm, check=True)
+
+
+def test_a_breath_between_two_words_counts_only_if_the_cut_did_not_lower_it():
+    """Codex, PR #70: with bajar_respiraciones false the breath in a pause inside a segment stays at full volume."""
+    for lower, expected in ((True, 0), (False, 1)):
+        with tempfile.TemporaryDirectory() as folder:
+            _write_two_words_with_a_breath_between(os.path.join(folder, "raw.wav"))
+            with open(os.path.join(folder, "raw.words.json"), "w", encoding="utf-8") as words_file:
+                json.dump([{"word": "uno", "start": 0.3, "end": 1.0}, {"word": "dos", "start": 1.9, "end": 2.7}],
+                          words_file)
+            with open(os.path.join(folder, "reel.cuts.json"), "w", encoding="utf-8") as cuts_file:
+                json.dump({"fuente": "raw.wav", "transcripcion_fuente": "raw.words.json", "segmentos": [[0.25, 2.9]],
+                           "opciones": {"bajar_respiraciones": lower}}, cuts_file)
+            breaths = measure_kept_breaths(os.path.join(folder, "reel.mp4"))
+            assert len(breaths) == expected, (lower, breaths)
 
 
 def test_without_a_cuts_list_the_breaths_cannot_be_measured():

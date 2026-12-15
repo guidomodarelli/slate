@@ -1,5 +1,6 @@
 """Sound: long reels must have at least one strong accent, and no breath may stay at full volume."""
 from reel_contracts import (SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECTS_KEY, SOUND_LEVEL_STRONG)
+from thresholds import ENERGY_WINDOW_SECONDS
 
 from ..constants import KEPT_BREATH_ERROR_SECONDS, STRONG_SOUND_MIN_REEL_SECONDS
 from ..model import ERROR, INFO, WARNING, Finding, rule, span_text
@@ -28,7 +29,9 @@ def check_kept_breaths(context):
         return []
     spans = [(start, end) for start, end, _ in context.kept_breaths]
     longest = max(end - start for start, end in spans)
-    severity = ERROR if longest >= KEPT_BREATH_ERROR_SECONDS else WARNING
+    # in whole 10 ms windows: 13.1 - 12.8 is 0.29999… in floating point, and the same breath must not change severity
+    severity = (ERROR if round(longest / ENERGY_WINDOW_SECONDS) >= round(KEPT_BREATH_ERROR_SECONDS / ENERGY_WINDOW_SECONDS)
+                else WARNING)
     return [Finding("sound.breath-kept", severity,
                     f"{len(spans)} respiración(es) quedaron a todo volumen (la más larga, {longest:.2f} s): {span_text(spans)}. "
                     "El corte baja las de las pausas, pero no la que abre un tramo antes de la voz ni la que la "
