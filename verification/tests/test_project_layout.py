@@ -42,26 +42,11 @@ def test_a_folder_with_no_versions_starts_at_one_even_if_it_does_not_exist():
         assert next_version_number(folder.path("vacio")) == 1
 
 
-def test_loose_files_of_the_old_layout_count():
-    with Folder() as folder:
-        for name in ("reel_v1.mp4", "reel_v2.cuts.json", "reel_v12.work"):
-            touch(folder.path("proy", name)) if not name.endswith(".work") else os.makedirs(folder.path("proy", name))
-        assert next_version_number(folder.path("proy")) == 13
-
-
 def test_version_folders_count_and_a_letter_variant_is_its_number():
     with Folder() as folder:
         for name in ("v1", "v9", "v10b"):
             os.makedirs(folder.path("proy", name))
         assert next_version_number(folder.path("proy")) == 11
-
-
-def test_numbering_continues_across_both_layouts_at_once():
-    with Folder() as folder:
-        touch(folder.path("proy", "reel_v7.mp4"))
-        os.makedirs(folder.path("proy", "v12"))
-        os.makedirs(folder.path("proy", "v3"))
-        assert next_version_number(folder.path("proy")) == 13
 
 
 def test_what_is_not_a_version_does_not_count():
@@ -70,8 +55,7 @@ def test_what_is_not_a_version_does_not_count():
             os.makedirs(folder.path("proy", name))
         touch(folder.path("proy", "vx"))
         touch(folder.path("proy", "v50"))            # a file named like a version folder is not a folder
-        touch(folder.path("proy", "reel_vfinal.mp4"))
-        touch(folder.path("proy", "hook1_v40.mp4"))   # only reel_v<N> files are versions of the project
+        touch(folder.path("proy", "reel_v40.mp4"))   # only version folders count, not loose files
         assert next_version_number(folder.path("proy")) == 1
 
 
