@@ -111,6 +111,71 @@ MANIFEST_PATH_KEYS = (MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY)
 MANIFEST_PIECES_KEY = "piezas"
 MANIFEST_PIECE_DURATION_KEY = "duracion"
 
+# ── Project folder layout (15/12/2026): one folder per version ──
+# 3 Editados/<project>/
+#   project.txt, plan scripts (*.py)     what the project is and how it is edited
+#   cortes/                              transcripts and cuts of the raw files (<raw>.words.json, <raw>_cut.mp4 and their
+#                                        .cuts.json/.pauses.json/.eyes.json, <raw>.pause_marks.json)
+#   v<N>/                                one version: reel_v<N>.mp4 with ALL its companions (.cuts.json, .words.json,
+#                                        .layout.json, .sound.json, .eyes.json, .director.json, .job.json, reel_v<N>.work/)
+#                                        and its review/ folder (contact sheets)
+#   <piece>/v<N>/                        the same for a project with several pieces (gancho-1/v12/reel_v12.mp4)
+#   pieces/v<N>/                         hook1_v<N>.mp4, body_v<N>.mp4… of version N, with their companions
+# The file keeps the name reel_v<N>.mp4 (it is unique when shared or uploaded). A version folder can also be named
+# v10b (a variant of 10): it counts as number 10. Projects from before 15/12/2026 have every file loose in the project
+# folder (reel_v<N>.* and review/): every reader still accepts that layout and the numbering continues across both.
+EDITED_FOLDER = "3 Editados"
+CUTS_FOLDER = "cortes"
+PIECES_FOLDER = "pieces"
+ARCHIVE_FOLDER = "old"          # inside pieces/ (pieces/old/body_v10.mp4): in the new layout it is <version folder>/old/
+WORK_SUFFIX = ".work"           # the private folder of a version rendered by auto_edit.py (reel_v3.work)
+VERSION_FOLDER_PATTERN = re.compile(r"v(\d+)[a-z]*")
+# A loose file of a version from before the folders: reel_v12.mp4, reel_v12.cuts.json, reel_v12.work
+LEGACY_VERSION_FILE_PATTERN = re.compile(r"reel_v(\d+)[a-z]*\.")
+# A contact sheet in review/ (<reel>_frames.jpg, <reel>_frames_2.jpg, <reel>_phone.jpg, <reel>_motion_3.jpg…)
+REVIEW_SHEET_PATTERN = re.compile(r"(?P<stem>.+?)_(?:frames|phone|motion)(?:_\d+)?\.jpg")
+PROJECT_FILE_NAMES = ("project.txt", "proyecto.txt")
+PROJECT_SEARCH_LEVELS = 3       # the version folder and two above it (gancho-1/v12 -> gancho-1 -> Multitas-descargo)
+
+
+def is_version_folder_name(name):
+    """Whether a folder is named like a version: v12, v3, v10b."""
+    return VERSION_FOLDER_PATTERN.fullmatch(name) is not None
+
+
+def next_version_number(project_folder):
+    """The next free version of a project folder: one more than the highest taken, either by a version folder (v12, v10b)
+    or by a loose file of the old layout (reel_v12.mp4, reel_v12.work), so the numbering continues across both. 1 for a
+    folder with no versions or that does not exist."""
+    taken = [0]
+    if os.path.isdir(project_folder):
+        for entry in os.scandir(project_folder):
+            match = VERSION_FOLDER_PATTERN.fullmatch(entry.name) if entry.is_dir() else None
+            match = match or LEGACY_VERSION_FILE_PATTERN.match(entry.name)
+            if match:
+                taken.append(int(match.group(1)))
+    return max(taken) + 1
+
+
+def find_project_file(folder):
+    """The project.txt (or proyecto.txt of older projects) that applies to a folder: its own or, going up at most
+    PROJECT_SEARCH_LEVELS levels, the one of its project (v12 -> gancho-1, cortes -> the project). Never the folders
+    above «3 Editados». None if there is none."""
+    folder = os.path.abspath(folder)
+    for _ in range(PROJECT_SEARCH_LEVELS):
+        if os.path.basename(folder) == EDITED_FOLDER:
+            break
+        for name in PROJECT_FILE_NAMES:
+            path = os.path.join(folder, name)
+            if os.path.isfile(path):
+                return path
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            break
+        folder = parent
+    return None
+
+
 # ── Transcripción (<video>.words.json) ──
 WORDS_SUFFIX = ".words.json"
 WORD_TEXT_KEY, WORD_START_KEY, WORD_END_KEY = "word", "start", "end"

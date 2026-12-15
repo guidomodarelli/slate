@@ -184,6 +184,11 @@ ARNNDN_MODEL_URL = ("https://raw.githubusercontent.com/richardpl/arnndn-models/"
 ARNNDN_MODEL_BYTES = 302903
 MODEL_DOWNLOAD_TIMEOUT_SECONDS = 60
 
+# Ordenar los proyectos de «3 Editados» en una carpeta por versión (cutting/organize_projects.py, 15/12/2026)
+ORGANIZE_TOOL_NAME = "Ordenar proyectos"
+ORGANIZE_TOOL_VERSION = "1.0.0"
+ORGANIZE_LISTED_PER_FOLDER = 6     # archivos sin clasificar que se nombran por carpeta (el resto, contado)
+
 # Unir piezas ya renderizadas (cutting/join_pieces.py): un gancho y el cuerpo de un video con varios ganchos grabados
 # (AGENTS.md, «Videos con varios ganchos»). El cuerpo se renderiza una vez y se une a cada gancho.
 JOIN_TOOL_NAME = "Unir piezas"

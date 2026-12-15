@@ -3,11 +3,9 @@ import hashlib
 from pathlib import Path
 
 from reel_contracts import (ACCENT_LABEL, EFFECT_WINDOW_SECONDS, KIND_GRAPHIC, SCENE_LINK, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
-                            cut_times_in_video)
+                            cut_times_in_video, find_project_file)
 from results import CheckResult, ERROR
 from sound_checks import load_sound_record
-
-PROJECT_FILES = ("project.txt", "proyecto.txt")
 
 
 def video_digest(path):
@@ -20,16 +18,14 @@ def video_digest(path):
 
 
 def project_requirements(video):
-    """Read required scene identifiers and graphic labels from the project."""
-    folder = Path(video).parent
-    for name in PROJECT_FILES:
-        path = folder / name
-        if path.is_file():
-            fields = [line.partition(":") for line in path.read_text(encoding="utf-8-sig").splitlines()]
-            values = [(key.strip().casefold(), value.strip().casefold())
-                      for key, _, value in fields if value.strip()]
-            return ("estilo", "kinetic") in values, [value for key, value in values if key == "recurso"]
-    return False, []
+    """Read required scene identifiers and graphic labels from the project (the project.txt in the version folder or
+    in the ones above it)."""
+    path = find_project_file(Path(video).parent)
+    if path is None:
+        return False, []
+    fields = [line.partition(":") for line in Path(path).read_text(encoding="utf-8-sig").splitlines()]
+    values = [(key.strip().casefold(), value.strip().casefold()) for key, _, value in fields if value.strip()]
+    return ("estilo", "kinetic") in values, [value for key, value in values if key == "recurso"]
 
 
 def is_illustration(element):

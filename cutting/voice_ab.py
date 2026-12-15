@@ -49,7 +49,7 @@ VARIANTS = {
 }
 DEFAULT_VARIANTS = ("tal_cual", "respiraciones")
 EPILOG = f"""ejemplos:
-  python cutting/{PROGRAM} "2 Crudos/clip.MP4" --transcripcion "3 Editados/clip/clip.words.json" --salida "<temporal>"
+  python cutting/{PROGRAM} "2 Crudos/clip.MP4" --transcripcion "3 Editados/clip/cortes/clip.words.json" --salida "<temporal>"
   python cutting/{PROGRAM} "2 Crudos/clip.MP4" --transcripcion … --salida … --desde 12,5 --hasta 30 \\
       --variantes tal_cual,pausas,pausas_afftdn,pausas_arnndn_70
 

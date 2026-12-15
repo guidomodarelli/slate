@@ -32,6 +32,7 @@ from settings import (AGENT_ENVIRONMENT_SIGNALS, AGENT_OVERRIDE_VARIABLE, DOUBTF
                       PROFILES_FOLDER, PROJECT_FILENAME, PROJECT_PERSON_KEY, REPO_GLOSSARY, TIME_DECIMALS, TOOL_NAME,
                       TOOL_VERSION)
 from repo_paths import KIT_TOOLS_FOLDER, REPO_FOLDER  # noqa: E402
+from reel_contracts import CUTS_FOLDER  # noqa: E402
 from transcriber import transcribe_file, write_outputs  # noqa: E402
 
 use_utf8_output()
@@ -42,8 +43,8 @@ STATUS_ORDER = (("error", "Con errores"), ("aviso", "Con avisos"), ("ok", "Hecho
 ERROR_CODES = {"usage": "uso", "failed": "fallo_transcripcion", "cancelled": "cancelado", "model": "modelo"}
 FILE_PROMPT = "¿Qué video o audio transcribo? (arrastralo acá o escribí la ruta): "
 EPILOG = f"""ejemplos:
-  python transcription/{PROGRAM} "2 Crudos/clip.mp4" --salida "3 Editados/clip"
-  python transcription/{PROGRAM} "3 Editados/clip/clip_corte.mp4" --persona guido --json
+  python transcription/{PROGRAM} "2 Crudos/clip.mp4" --salida "3 Editados/clip/cortes"
+  python transcription/{PROGRAM} "3 Editados/clip/cortes/clip_cut.mp4" --persona guido --json
 
 sin archivos:
   Con una persona en la terminal, pregunta cuál transcribir. Sin terminal, con --no-input o bajo un agente,
@@ -122,11 +123,16 @@ def ask_for_files(reporter, input_stream=None, prompt_stream=None):
 
 
 def project_file_in(folder):
-    """El archivo del proyecto en esa carpeta: project.txt o, en proyectos anteriores, proyecto.txt (o None)."""
-    for name in (PROJECT_FILENAME, LEGACY_PROJECT_FILENAME):
-        path = os.path.join(folder, name)
-        if os.path.exists(path):
-            return path
+    """El archivo del proyecto en esa carpeta: project.txt o, en proyectos anteriores, proyecto.txt (o None). Si la
+    carpeta es la de los cortes del proyecto (<proyecto>/cortes), también busca en el proyecto."""
+    folders = [folder]
+    if os.path.basename(os.path.abspath(folder)) == CUTS_FOLDER:
+        folders.append(os.path.dirname(os.path.abspath(folder)))
+    for candidate in folders:
+        for name in (PROJECT_FILENAME, LEGACY_PROJECT_FILENAME):
+            path = os.path.join(candidate, name)
+            if os.path.exists(path):
+                return path
     return None
 
 

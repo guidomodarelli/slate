@@ -23,8 +23,8 @@ CONFIG_INPUT_KEY = "input"
 # reel.py dibuja int(duración × 25) cuadros: el reel puede quedar hasta un cuadro más corto que el corte
 MAX_DURATION_DIFFERENCE_SECONDS = 0.1
 EPILOG = f"""ejemplos:
-  python cutting/{PROGRAM} "3 Editados/clip/reel_v1.mp4" --corte "3 Editados/clip/clip_cut.mp4"
-  python cutting/{PROGRAM} "3 Editados/clip/reel_v1.mp4"     (toma el «input» de reel_v1.config.json)
+  python cutting/{PROGRAM} "3 Editados/clip/v1/reel_v1.mp4" --corte "3 Editados/clip/cortes/clip_cut.mp4"
+  python cutting/{PROGRAM} "3 Editados/clip/v1/reel_v1.mp4"     (toma el «input» de reel_v1.config.json)
 
 códigos de salida:
   0    lista escrita (o ya estaba igual)

@@ -61,7 +61,7 @@ def build_parser():
     parser.add_argument("--transcripcion", metavar="WORDS", required=True,
                         help="su transcripción precisa (transcription/transcribe.py)")
     parser.add_argument("--salida", metavar="CARPETA",
-                        help="la carpeta del proyecto, donde van las marcas (por defecto, la de la transcripción)")
+                        help="la carpeta de cortes del proyecto, donde van las marcas (por defecto, la de la transcripción)")
     parser.add_argument("--emphasis", action="append", default=[], metavar="PALABRA",
                         help="palabra clave, como en cut.py (repetible)")
     parser.add_argument("--mark", nargs=2, metavar=("ID", "DECISION"),

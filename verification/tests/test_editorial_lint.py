@@ -373,15 +373,23 @@ def _real_reels_folder():
     return candidate if os.path.isdir(candidate) else None
 
 
+def _real_reel(folder, name):
+    """A real reel in the one-folder-per-version layout (gancho-1/v6/reel_v6.mp4) or in the old loose one."""
+    for candidate in (os.path.join(folder, name), os.path.join(folder, name[len("reel_"):-len(".mp4")], name)):
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
 def test_the_real_multitas_reels_v6_and_v8_fail():
     folder = _real_reels_folder()
-    if folder is None or not os.path.isfile(os.path.join(folder, "reel_v6.mp4")):
+    if folder is None or _real_reel(folder, "reel_v6.mp4") is None:
         print("    (omitida: no está «3 Editados/Multitas-descargo» en esta copia)")
         return
-    v6 = {finding.rule_id: finding.severity for finding in lint_reel(os.path.join(folder, "reel_v6.mp4"))}
+    v6 = {finding.rule_id: finding.severity for finding in lint_reel(_real_reel(folder, "reel_v6.mp4"))}
     assert v6["graphics.no-full-screen-scene"] == ERROR and v6["rhythm.bare-stretch"] == ERROR, v6
     assert v6["transitions.no-pixelate"] == WARNING
-    v8 = {finding.rule_id: finding.severity for finding in lint_reel(os.path.join(folder, "reel_v8.mp4"))}
+    v8 = {finding.rule_id: finding.severity for finding in lint_reel(_real_reel(folder, "reel_v8.mp4"))}
     assert v8["graphics.too-small"] == ERROR and v8["graphics.no-full-screen-scene"] == ERROR, v8
     assert "transitions.no-pixelate" not in v8
 
