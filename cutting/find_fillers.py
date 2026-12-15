@@ -21,7 +21,7 @@ use_utf8_output()
 
 PROGRAM = "find_fillers.py"
 EPILOG = f"""ejemplos:
-  python cutting/{PROGRAM} "2 Crudos/clip.MP4" --transcripcion "3 Editados/clip/clip.words.json"
+  python cutting/{PROGRAM} "2 Raw/clip.MP4" --transcripcion "3 Edited/clip/cuts/clip.words.json"
 
 códigos de salida:
   0    listado (aunque no haya ninguna)

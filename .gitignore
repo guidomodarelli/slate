@@ -11,9 +11,9 @@
 *.aac
 
 # Tus grabaciones, los videos de otros (referencias) y los proyectos editados
-2 Crudos/
-1 Referencias/
-3 Editados/
+2 Raw/
+1 References/
+3 Edited/
 
 # Se regeneran solos: hojas de cuadros y cuadros de prueba (review/ y frames_vN/; revision/ y cuadros_vN/ son los
 # nombres de antes, que siguen en los proyectos anteriores)

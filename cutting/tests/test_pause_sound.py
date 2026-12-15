@@ -4,7 +4,7 @@ Correr con el Python del kit (no necesita pytest):  python cutting/tests/test_pa
 
 Se arman crudos sintéticos en carpetas temporales: «palabras» con tonos en la banda de la voz, una respiración (ruido
 de agudos, sin voz, separada de la voz por un silencio), una «s» pegada al final de una palabra y el ruido suave de una
-habitación. Las pruebas con los crudos reales se omiten si no están. Nada se escribe en «2 Crudos» ni en «3 Editados».
+habitación. Las pruebas con los crudos reales se omiten si no están. Nada se escribe en «2 Raw» ni en «3 Edited».
 """
 import json
 import os
@@ -35,7 +35,7 @@ use_utf8_output()
 PROGRAM = os.path.join(CUTTING_FOLDER, "cut.py")
 INSTALL_PROGRAM = os.path.join(CUTTING_FOLDER, "install_models.py")
 AB_PROGRAM = os.path.join(CUTTING_FOLDER, "voice_ab.py")
-RAW_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "2 Crudos")
+RAW_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "2 Raw")
 SAMPLE_RATE = 48000
 SECONDS = 6.0
 WINDOW = 0.01

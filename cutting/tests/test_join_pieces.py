@@ -4,7 +4,7 @@ Correr con el Python del kit (no necesita pytest):  python cutting/tests/test_jo
 
 Arman dos piezas sintéticas reales con ffmpeg (video de prueba y un tono, con su lista de cortes, su layout y su
 transcripción) en una carpeta temporal, las unen con la herramienta de verdad y miran lo que quedó escrito: el video,
-la lista de cortes, el layout y la transcripción del reel. Nada se escribe en «2 Crudos» ni en «3 Editados».
+la lista de cortes, el layout y la transcripción del reel. Nada se escribe en «2 Raw» ni en «3 Edited».
 """
 import json
 import os

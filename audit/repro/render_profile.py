@@ -4,7 +4,7 @@ Uso, desde la raíz del repo y con el Python del kit:
   python audit/repro/render_profile.py cuadros 1.0 8.4 14.5 22.5 29.5    cuadros sueltos del plan de EXEN6302
   python audit/repro/render_profile.py completo                         el reel entero (unos 4 minutos)
 
-Los PNG, el mp4 y el .prof van a una carpeta temporal: en «3 Editados» no se escribe nada (el plan escribiría
+Los PNG, el mp4 y el .prof van a una carpeta temporal: en «3 Edited» no se escribe nada (el plan escribiría
 reel_v5.mp4 encima del existente, por eso acá se le cambia la salida antes de renderizar).
 """
 import cProfile

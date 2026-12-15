@@ -2,7 +2,7 @@
 
 Es el plan real de ese reel escrito en el formato nuevo: las palabras se eligen por texto (no por número) y los cortes
 salen de la lista de cortes. Sirve de molde para el plan de un reel nuevo:
-  1. Copialo a la carpeta del proyecto («3 Editados/<proyecto>/reel_plan.py»).
+  1. Copialo a la carpeta del proyecto («3 Edited/<proyecto>/reel_plan.py»).
   2. En «Archivos del reel» apuntá a tu video cortado, su transcripción y la ficha de Instagram de la persona.
   3. Escribí las frases tal como se dicen en tu video (SCRIPT.phrase) y elegí las palabras dentro de cada frase.
 Si una frase no aparece, aparece dos veces o una palabra no está en su frase, el plan falla enseguida y dice qué hay.
@@ -14,7 +14,7 @@ más fuerte que la voz (ver «Sonido», abajo). La música de fondo es opcional:
 
 La transcripción y la lista de cortes de este ejemplo están versionadas al lado (account_intro.words.json y
 account_intro.cuts.json): el plan se puede armar y probar sin el video. Para renderizarlo hace falta el video cortado
-de EXEN6302 (KINETIC_EXAMPLE_VIDEO, o «3 Editados/EXEN6302/EXEN6302_corte_v3.mp4» dentro del repo).
+de EXEN6302 (KINETIC_EXAMPLE_VIDEO, o «3 Edited/EXEN6302/EXEN6302_corte_v3.mp4» dentro del repo).
 
 Uso:
   python account_intro_plan.py                      renderiza el reel (KINETIC_EXAMPLE_OUTPUT o reel_ejemplo.mp4)
@@ -30,7 +30,7 @@ ENGINE_FROM_ROOT = os.path.join("styles", "kinetic")
 
 def find_repo_root(start):
     """La carpeta del repo (la que tiene styles/kinetic), buscando hacia arriba desde start: anda igual con el plan en
-    styles/kinetic/examples/ que copiado a «3 Editados/<proyecto>/reel_plan.py»."""
+    styles/kinetic/examples/ que copiado a «3 Edited/<proyecto>/reel_plan.py»."""
     folder = start
     while not os.path.isdir(os.path.join(folder, ENGINE_FROM_ROOT)):
         parent = os.path.dirname(folder)
@@ -64,7 +64,7 @@ from typography import GROTESK_ON_LIGHT, SERIF  # noqa: E402
 from ui_elements import ProfileFlowScreen, ProfileFlowTimes, load_instagram_profile  # noqa: E402
 
 # ---------------------------------------------------------------- archivos del reel
-PROJECT = os.path.join(ROOT, "3 Editados", "EXEN6302")
+PROJECT = os.path.join(ROOT, "3 Edited", "EXEN6302")
 VIDEO_PATH = os.environ.get("KINETIC_EXAMPLE_VIDEO", os.path.join(PROJECT, "EXEN6302_corte_v3.mp4"))
 WORDS_PATH = os.path.join(EXAMPLES, "account_intro.words.json")        # en un proyecto: <crudo>_cut.words.json
 CUTS = CutList.load(os.path.join(EXAMPLES, "account_intro.cuts.json"))  # en un proyecto: CutList.load_for(VIDEO_PATH)

@@ -2,8 +2,8 @@
 
 Correr con el Python del kit (no necesita pytest):  python transcription/tests/test_transcription.py
 
-Las pruebas con el modelo real usan los crudos de EXEN6302 e IMG_4554 («2 Crudos/», que no está en git): si no están
-en esta compu, o falta el modelo del kit, se omiten y lo dicen. Nada se escribe en «2 Crudos» ni en «3 Editados».
+Las pruebas con el modelo real usan los crudos de EXEN6302 e IMG_4554 («2 Raw/», que no está en git): si no están
+en esta compu, o falta el modelo del kit, se omiten y lo dicen. Nada se escribe en «2 Raw» ni en «3 Edited».
 """
 import io
 import json
@@ -29,8 +29,8 @@ use_utf8_output()
 
 PROGRAM = os.path.join(repo_paths.TRANSCRIPTION_FOLDER, "transcribe.py")
 GLOSSARY_PROGRAM = os.path.join(repo_paths.TRANSCRIPTION_FOLDER, "add_glossary_rule.py")
-RAW_EXEN6302 = os.path.join(repo_paths.REPO_FOLDER, "2 Crudos", "EXEN6302.MP4")
-RAW_IMG4554 = os.path.join(repo_paths.REPO_FOLDER, "2 Crudos", "IMG_4554.MOV")
+RAW_EXEN6302 = os.path.join(repo_paths.REPO_FOLDER, "2 Raw", "EXEN6302.MP4")
+RAW_IMG4554 = os.path.join(repo_paths.REPO_FOLDER, "2 Raw", "IMG_4554.MOV")
 WINDOW = 0.01
 TIMING = VoiceTiming(window_seconds=WINDOW, max_end_extension=0.5, max_onset_delay=0.45, min_onset_run=0.03,
                      onset_lead=0.05, min_word=0.08)

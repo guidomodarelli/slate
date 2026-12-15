@@ -505,7 +505,7 @@ def _hook(command, folder, shell="Bash"):
 def test_finds_the_video_in_every_way_of_writing_the_upload():
     with _home_temporary_folder() as root:
         project = os.path.join(root, "proyecto")
-        reels = os.path.join(project, "3 Editados", "X")
+        reels = os.path.join(project, "3 Edited", "X")
         plain = os.path.join(root, "videos")
         for folder in (reels, plain):
             os.makedirs(folder)
@@ -518,7 +518,7 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
         upload = f"{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload"
         cases = [
             ("Bash", f'cd "{bash_reels}" && {upload} reel.mp4 --title v1', target),
-            ("Bash", f'PY={KIT_PYTHON}; H={KIT_TOOLS}; $PY $H/reloop.py upload "3 Editados/X/reel.mp4" --title v1', target),
+            ("Bash", f'PY={KIT_PYTHON}; H={KIT_TOOLS}; $PY $H/reloop.py upload "3 Edited/X/reel.mp4" --title v1', target),
             ("Bash", f'cd "{bash_reels}" && {upload} 2026_reel.mp4 --title v1', os.path.join(reels, "2026_reel.mp4")),
             ("Bash", f'cd "{bash_reels}" && {upload} --title=v1 reel.mp4', target),
             ("Bash", f'cd "{bash_reels}" && {upload} --transcript=reel.words.json reel.mp4 --title v1', target),
@@ -539,7 +539,7 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
                 ("PowerShell", f'Set-Location -Path "{reels}"; {powershell_upload} reel.mp4', target),
                 ("PowerShell", f'Push-Location "{reels}"; {powershell_upload} reel.mp4', target),
                 ("PowerShell", f'{powershell_upload} "$env:USERPROFILE\\{under_home}\\reel.mp4"', target),
-                ("PowerShell", f'{powershell_upload} "3 Editados\\X\\reel.mp4"', target),
+                ("PowerShell", f'{powershell_upload} "3 Edited\\X\\reel.mp4"', target),
                 ("PowerShell", f'$reloop = "{POWERSHELL_TOOLS}\\reloop.py"; & {POWERSHELL_PYTHON} $reloop upload "{target}"', target),
             ]
         for shell, command, expected in cases:
@@ -551,10 +551,10 @@ def test_finds_the_video_in_every_way_of_writing_the_upload():
 
 def test_powershell_location_accepts_both_path_separators_before_upload():
     with tempfile.TemporaryDirectory() as folder:
-        target = os.path.join(folder, "3 Editados", "X", "reel.mp4")
+        target = os.path.join(folder, "3 Edited", "X", "reel.mp4")
         os.makedirs(os.path.dirname(target))
         open(target, "wb").close()
-        command = r"Set-Location '.\3 Editados/X'; python reloop.py upload reel.mp4"
+        command = r"Set-Location '.\3 Edited/X'; python reloop.py upload reel.mp4"
         uploads = find_uploads(command, folder, powershell=True)
         assert len(uploads) == 1 and uploads[0].problem is None and os.path.samefile(uploads[0].video, target), (
             "ERROR: el verificador perdió la carpeta de PowerShell al mezclar separadores. "
@@ -644,8 +644,8 @@ def test_blocks_a_reel_that_cannot_be_verified():
 
 def test_verify_reel_reads_the_cuts_list_next_to_the_reel_with_paths_relative_to_it():
     with tempfile.TemporaryDirectory() as folder:
-        raw_folder = os.path.join(folder, "2 Crudos")
-        reel_folder = os.path.join(folder, "3 Editados", "X")
+        raw_folder = os.path.join(folder, "2 Raw")
+        reel_folder = os.path.join(folder, "3 Edited", "X")
         os.makedirs(raw_folder)
         os.makedirs(reel_folder)
         raw = _synthetic_video(raw_folder, "crudo.mp4", [(1.0, 1.62)], duration=4.0)
@@ -690,7 +690,7 @@ def test_the_cuts_list_of_several_sources_is_read_one_piece_per_raw_and_older_li
     old_assemble = {MANIFEST_UNVERIFIABLE_KEY: "unido de 23 clips", "piezas": ["IMG_5028_cut", "IMG_5022_cut"]}
     assert not is_multi_source_manifest(old_join) and not is_multi_source_manifest(old_assemble)
     assert cut_times_in_video(old_join) == [2, 3.5] and manifest_pieces(old_assemble) == []
-    rebased = rebase_cuts_manifest(several, os.path.join("p", "3 Editados", "X"), os.path.join("p", "3 Editados", "X", "v"))
+    rebased = rebase_cuts_manifest(several, os.path.join("p", "3 Edited", "X"), os.path.join("p", "3 Edited", "X", "v"))
     assert [piece["fuente"] for piece in rebased["piezas"]] == ["../a.MOV", "../b.MOV"], rebased
     assert several["piezas"][0]["fuente"] == "a.MOV", "no toca la lista original"
 

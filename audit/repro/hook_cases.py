@@ -66,7 +66,7 @@ def silent_video(path, size=(1080, 1920), duration=2.0):
 
 def build_videos(root):
     project = root / "proyecto"
-    reels = project / "3 Editados" / "X"
+    reels = project / "3 Edited" / "X"
     plain = root / "videos"   # carpeta sin espacios, para los casos con la ruta sin comillas
     reels.mkdir(parents=True)
     plain.mkdir()
@@ -93,8 +93,8 @@ def build_cases(project, reels, plain):
              f'{upload_skill_form} "{reels_bash}/cortado.mp4" {TITLE}', project, BLOCKS),
         Case("Bash · ruta con $HOME (control)", "Bash",
              f'{upload_bash} "$HOME/{home_relative.as_posix()}/cortado.mp4" {TITLE}', project, BLOCKS),
-        Case("Bash · forma de las skills con la ruta relativa «3 Editados/…»", "Bash",
-             f'{upload_skill_form} "3 Editados/X/cortado.mp4" {TITLE}', project, BLOCKS),
+        Case("Bash · forma de las skills con la ruta relativa «3 Edited/…»", "Bash",
+             f'{upload_skill_form} "3 Edited/X/cortado.mp4" {TITLE}', project, BLOCKS),
         Case("Bash · nombre de archivo que empieza con un número", "Bash",
              f'cd "{reels_bash}" && {upload_bash} 2026_cortado.mp4 {TITLE}', project, BLOCKS),
         Case("Bash · --title=… antes del video", "Bash",
@@ -129,8 +129,8 @@ def build_cases(project, reels, plain):
              f'Push-Location "{reels}"; {upload_powershell} cortado.mp4 {TITLE}', project, BLOCKS),
         Case("PowerShell · ruta con $env:USERPROFILE", "PowerShell",
              f'{upload_powershell} "$env:USERPROFILE\\{home_relative}\\cortado.mp4" {TITLE}', project, BLOCKS),
-        Case("PowerShell · ruta relativa «3 Editados\\…»", "PowerShell",
-             f'{upload_powershell} "3 Editados\\X\\cortado.mp4" {TITLE}', project, BLOCKS),
+        Case("PowerShell · ruta relativa «3 Edited\\…»", "PowerShell",
+             f'{upload_powershell} "3 Edited\\X\\cortado.mp4" {TITLE}', project, BLOCKS),
         Case("PowerShell · reloop.py guardado en una variable", "PowerShell",
              f'$reloop = "{POWERSHELL_TOOLS}\\{UPLOAD_SCRIPT}"; & {POWERSHELL_PYTHON} $reloop upload "{reels}\\cortado.mp4" {TITLE}',
              project, BLOCKS),

@@ -3,7 +3,7 @@
 Run with the kit's Python (no pytest needed):  python cutting/tests/test_inner_pauses.py
 
 They use synthetic audio and video built in a temporary folder: 150 Hz vowels as «words» and, in the video, a square
-that moves during a pause (an «action», like preparing the mate). Nothing is written to «2 Crudos» or «3 Editados».
+that moves during a pause (an «action», like preparing the mate). Nothing is written to «2 Raw» or «3 Edited».
 """
 import json
 import os

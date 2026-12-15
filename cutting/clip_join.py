@@ -183,7 +183,7 @@ def frame_boundaries(durations, fps):
 
 
 def output_target(output):
-    """(folder, name without extension) of --output: «3 Editados/skill/skill_cut.mp4» or without «.mp4»."""
+    """(folder, name without extension) of --output: «3 Edited/skill/skill_cut.mp4» or without «.mp4»."""
     base, extension = os.path.splitext(os.path.abspath(output))
     if extension and extension.lower() != VIDEO_EXTENSION:
         raise ClipJoinError(f"--output tiene que ser un {VIDEO_EXTENSION} (vino «{os.path.basename(output)}»)", usage=True)

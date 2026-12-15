@@ -3,7 +3,7 @@
 **Commit auditado:** `ba018ef` (Crear slate: motor kinético, verificador y reglas de edición) · **Fecha:** 26/11/2026
 **Alcance:** `Estilos/estilo_kinetico/`, `Verificacion/`, `.claude/settings.json`, `CLAUDE.md`; el contrato con el kit
 (`reloop.py`, `escala.py`, `estudio.py`, `placas.py`, `reel.py`, `instalar.py` en `~/ekia/`) y el único consumidor del
-motor, `3 Editados/EXEN6302/reel_plan.py` en su versión 5 (la que renderizó `reel_v5.mp4`).
+motor, `3 Edited/EXEN6302/reel_plan.py` en su versión 5 (la que renderizó `reel_v5.mp4`).
 La auditoría no cambió código: todo lo de esta carpeta es nuevo (se commiteó después, en `ea6c298`).
 
 > El árbol de trabajo cambió durante la auditoría (otra sesión sumó `robot.py`, tocó `constants.py`, `graphics.py` y
@@ -45,7 +45,7 @@ Desde la raíz del repo, con el Python del kit (`~/ekia/python/Scripts/python.ex
 | `performance_prototypes.py` | Cada arreglo de rendimiento medido antes/después con cuadros reales | 3 min |
 | `render_profile.py cuadros 1.0 8.4 14.5 22.5 29.5` / `completo` | cProfile del render (el completo escribe el mp4 en una carpeta temporal) | 30 s / 3,5 min |
 
-Ninguno escribe en `2 Crudos`, `3 Editados`, `Estilos/` ni `Verificacion/`: todo va a carpetas temporales nuevas.
+Ninguno escribe en `2 Raw`, `3 Edited`, `Estilos/` ni `Verificacion/`: todo va a carpetas temporales nuevas.
 Ninguno sube nada: el hook se prueba llamando a `run(payload)` o pasándole el JSON por stdin.
 
 ---
@@ -56,7 +56,7 @@ Ninguno sube nada: el hook se prueba llamando a `run(payload)` o pasándole el J
 
 **Dónde:** `Verificacion/hook_antes_de_subir.py`
 - `:73` `if video is None and not argument[:1].isdigit()`: un video cuya ruta empieza con un número se ignora. Eso
-  incluye la ruta relativa natural desde la raíz del proyecto, `"3 Editados/<proyecto>/reel_v1.mp4"` (las tres carpetas
+  incluye la ruta relativa natural desde la raíz del proyecto, `"3 Edited/<proyecto>/reel_v1.mp4"` (las tres carpetas
   del proyecto empiezan con un número). El filtro existe para saltear el `2>` de `2>&1`.
 - `:68-72` toda opción que empieza con `--` se salta junto con el token siguiente: `--titulo=v1 reel.mp4` se come el video.
 - `:29-31` solo entiende `$HOME`; `${HOME}`, `$env:USERPROFILE` y cualquier variable (`"$V"`, `"$f"` de un `for`) quedan como texto.
@@ -70,7 +70,7 @@ antes del video y abreviaturas (`--trans`).
 
 **Reproducción:** `python audit/repro/hook_cases.py`
 ```
- 4. FUGA  Bash · forma de las skills con la ruta relativa «3 Editados/…»     (deja pasar, código 0)
+ 4. FUGA  Bash · forma de las skills con la ruta relativa «3 Edited/…»     (deja pasar, código 0)
  5. FUGA  Bash · nombre de archivo que empieza con un número
  6. FUGA  Bash · --titulo=… antes del video
  8. FUGA  Bash · ruta con ${HOME} (con llaves)
@@ -85,7 +85,7 @@ antes del video y abreviaturas (`--trans`).
 Subidas malas que pasan sin verificar: 20  (17 de 22 formas de escribir el comando + 3 caídas del hook, hallazgo 7)
 ```
 Confirmado también **con el hook real de Claude Code** (sin subir nada, con `echo`): la ruta absoluta del reel cortado quedó
-bloqueada (`PreToolUse:Bash hook error: … 1 problema(s)`), y el mismo comando con `"3 Editados/X/cortado.mp4"` corrió.
+bloqueada (`PreToolUse:Bash hook error: … 1 problema(s)`), y el mismo comando con `"3 Edited/X/cortado.mp4"` corrió.
 
 **Por qué importa:** la forma que indican las skills y el `LEEME.md` del kit (`$PY $H/reloop.py subir "<video>"`) con la
 ruta relativa que Claude escribe desde la raíz del proyecto es justamente una de las que se escapan.
@@ -282,7 +282,7 @@ del hueco entre palabras en em; `_compose` con una máscara.
   los archivos se llaman distinto; en Linux, con las fuentes de Microsoft instaladas, podría encontrar Arial y Times pero
   no Segoe UI. El kit trae Poppins, Apfel Grotezk y Plus Jakarta Sans, ninguna de esas.
 - `Estilos/estilo_kinetico/render.py:112`: `os.path.relpath` escribe el manifiesto con `\` en Windows
-  (`reel_v5.cortes.json`: `"..\\..\\2 Crudos\\EXEN6302.MP4"`); en Mac/Linux esa ruta no existe y la verificación falla.
+  (`reel_v5.cortes.json`: `"..\\..\\2 Raw\\EXEN6302.MP4"`); en Mac/Linux esa ruta no existe y la verificación falla.
 - `CLAUDE.md:48` da solo la ruta de Python de Windows, aunque `CLAUDE.md:17` dice que las skills son para Mac.
 - No es problema: `ffmpeg` (`video_io.py:7-9`, `umbrales.py:4-7`) apunta a `~/ekia/bin`, y el instalador
   lo crea en los tres sistemas (`instalador/instalar.py:300-317`).
@@ -365,7 +365,7 @@ de una vez; lo que se repite muchas veces son los cuadros sueltos (hallazgo 12).
   (`línea 92: word(78) «lo» → «aplicar»`).
 - **Los 7 cortes del `.cortes.json` están copiados a mano** como números (6.18, 12.91, 18.85…: 25 apariciones en 19
   líneas distintas): si se recorta un tramo, escenas, destellos y sonidos quedan corridos.
-- El único ejemplo de uso del motor vive en `3 Editados/`, que git ignora (`.gitignore:16`), aunque `CLAUDE.md:104` lo
+- El único ejemplo de uso del motor vive en `3 Edited/`, que git ignora (`.gitignore:16`), aunque `CLAUDE.md:104` lo
   señala: un clon de slate tiene el motor pero ningún ejemplo de cómo usarlo.
 
 **Arreglo mínimo:** elegir palabras por texto (o validar el texto esperado: `word(9, esperado="inteligencia")` que falle
@@ -452,7 +452,7 @@ carpeta (hallazgo 5), los videos sin audio (hallazgo 3), `Push-Location`, el vid
 - **Mac y Linux no se ejecutaron:** las fallas de fuentes y del manifiesto se simularon (`WINDIR` inexistente, `posixpath`).
 - **El comportamiento de Claude Code** ante el código 2 de un script que no existe, el timeout, un comando que no arranca y
   `onFailure` sale de la documentación de hooks; en vivo solo se probaron el bloqueo con código 2, el paso con la ruta
-  «3 Editados/…» y el paso con el hook caído.
+  «3 Edited/…» y el paso con el hook caído.
 - **Nada se miró ni se escuchó:** las diferencias de imagen de los prototipos se midieron por píxel; el audio, por energía.
 - **Los ahorros del render** se proyectan desde el perfil (tiempo acumulado × ahorro medido por llamada); no se
   renderizó el reel entero con todos los arreglos juntos. El uso de memoria con videos de una hora es una estimación.
@@ -487,7 +487,7 @@ Así quedó cada hallazgo:
 - `AUDITORIA_COMMIT=arbol python audit/repro/mutations.py`: **0 de 18** mutaciones sobre los arreglos sobreviven.
 - `AUDITORIA_COMMIT=arbol python audit/repro/hook_cases.py`: 0 subidas malas sin verificar, 0 bloqueos falsos, la carpeta movida no traba nada.
 - `AUDITORIA_COMMIT=arbol python audit/repro/calibration.py`: v2 falla, v3 y v5 pasan (1/0/0 de punta a punta).
-- En vivo: con el lanzador nuevo, el hook de esta sesión bloqueó la subida escrita como `"3 Editados/X/cortado.mp4"`; una
+- En vivo: con el lanzador nuevo, el hook de esta sesión bloqueó la subida escrita como `"3 Edited/X/cortado.mp4"`; una
   marca temporal en `settings.json` confirmó que Claude Code cargó la configuración nueva sin reiniciar.
 - Suite del motor: antes del arreglo, con la salida redirigida y sin `PYTHONIOENCODING`, se caía en la primera prueba
   (`UnicodeEncodeError` en el ✘, código 1); después, 36/36 con código 0. `pytest` no está en el Python del kit, así que
@@ -496,7 +496,7 @@ Así quedó cada hallazgo:
   1 s (el reel entero y un cuadro suelto) en un proceso aparte, con la salida por un pipe y sin `PYTHONIOENCODING`. Sin
   el arreglo falla: `reel.mp4` queda escrito y el render sale con código 1 (`UnicodeEncodeError` en `render.py:136`).
   Con el arreglo, 37/37. En una copia del motor, sacar la llamada de `render()` o la de `render_stills()` la hace
-  fallar (2 de 2 mutaciones detectadas). No se corrió el plan real de un proyecto, para no escribir en «3 Editados».
+  fallar (2 de 2 mutaciones detectadas). No se corrió el plan real de un proyecto, para no escribir en «3 Edited».
 - Salidas en `audit/outputs/despues/`.
 
 **Queda pendiente (no entraba en esta tanda):** las fuentes y el manifiesto con `\` de `render.py` (hallazgo 10), los supuestos del crudo (11), el rendimiento (12 y 13),

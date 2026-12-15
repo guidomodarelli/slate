@@ -109,7 +109,7 @@ su tipografía y su trazado habituales.
   `seguidores`, `seguidos`) y, si cambió, la bio o la foto.
 - `guido/instagram/profile_photo.png`: su foto de perfil (la nombra `"foto"` en `profile.json`).
 
-El celular lo muestra con `ProfileFlowScreen` y `load_instagram_profile` (ejemplo: `3 Editados/EXEN6302/reel_plan.py`).
+El celular lo muestra con `ProfileFlowScreen` y `load_instagram_profile` (ejemplo: `3 Edited/EXEN6302/reel_plan.py`).
 
 ## Pruebas
 

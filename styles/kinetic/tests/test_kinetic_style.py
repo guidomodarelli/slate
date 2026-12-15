@@ -1400,20 +1400,20 @@ def test_a_video_joined_from_clips_of_several_raws_has_its_inner_cuts_and_every_
 def test_the_reel_of_a_video_joined_from_clips_keeps_the_raw_of_every_piece():
     import render
     with tempfile.TemporaryDirectory() as folder:
-        project = os.path.join(folder, "3 Editados", "skill")
+        project = os.path.join(folder, "3 Edited", "skill")
         os.makedirs(project)
         cut_video = os.path.join(project, "skill_cut.mp4")
         output = os.path.join(project, "v", "reel_v1.mp4")
         os.makedirs(os.path.dirname(output))
-        pieces = [{"fuente": f"../../2 Crudos/skill/IMG_{number}.MOV", "transcripcion_fuente": f"IMG_{number}.words.json",
+        pieces = [{"fuente": f"../../2 Raw/skill/IMG_{number}.MOV", "transcripcion_fuente": f"IMG_{number}.words.json",
                    "segmentos": [[0.5, 1.5]], "duracion": 1.0} for number in (5028, 5022)]
         with open(os.path.join(project, "skill_cut" + CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as current:
             json.dump({"piezas": pieces}, current)
         render._copy_cuts_manifest(cut_video, output)
         with open(os.path.join(project, "v", "reel_v1" + CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
             manifest = json.load(copied)
-    assert [piece["fuente"] for piece in manifest["piezas"]] == ["../../../2 Crudos/skill/IMG_5028.MOV",
-                                                                 "../../../2 Crudos/skill/IMG_5022.MOV"], manifest
+    assert [piece["fuente"] for piece in manifest["piezas"]] == ["../../../2 Raw/skill/IMG_5028.MOV",
+                                                                 "../../../2 Raw/skill/IMG_5022.MOV"], manifest
     assert [piece["transcripcion_fuente"] for piece in manifest["piezas"]] == ["../IMG_5028.words.json",
                                                                                "../IMG_5022.words.json"]
     assert [piece["duracion"] for piece in manifest["piezas"]] == [1.0, 1.0]
@@ -2223,7 +2223,7 @@ print(len(module["PLAN"].text_blocks))
 
 
 def test_the_example_plan_still_works_when_copied_into_a_project_folder():
-    """Sus instrucciones dicen copiarlo a «3 Editados/<proyecto>/reel_plan.py»: desde ahí tiene que encontrar el motor
+    """Sus instrucciones dicen copiarlo a «3 Edited/<proyecto>/reel_plan.py»: desde ahí tiene que encontrar el motor
     de esa misma carpeta de trabajo (antes buscaba styles/kinetic dos carpetas arriba y fallaba al importar)."""
     repo = os.path.abspath(os.path.join(ENGINE_FOLDER, "..", ".."))
     with tempfile.TemporaryDirectory() as folder:
@@ -2233,7 +2233,7 @@ def test_the_example_plan_still_works_when_copied_into_a_project_folder():
             if os.path.isdir(os.path.join(repo, needed)):
                 shutil.copytree(os.path.join(repo, needed), os.path.join(work, needed),
                                 ignore=shutil.ignore_patterns("__pycache__", "tests"))
-        project = os.path.join(work, "3 Editados", "PROYECTO")
+        project = os.path.join(work, "3 Edited", "PROYECTO")
         os.makedirs(project)
         copied = os.path.join(project, "reel_plan.py")
         shutil.copy(EXAMPLE_PLAN, copied)
@@ -2340,20 +2340,20 @@ def test_frames_without_a_person_mask_count_as_uncovered_for_the_behind_text():
 def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():
     import render
     with tempfile.TemporaryDirectory() as folder:
-        project = os.path.join(folder, "3 Editados", "X")
+        project = os.path.join(folder, "3 Edited", "X")
         os.makedirs(project)
         cut_video = os.path.join(project, "x_cut.mp4")
         output = os.path.join(project, "reel_v1.mp4")
         with open(os.path.join(project, "x_cut" + LEGACY_CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as legacy:
-            json.dump({"fuente": "..\\..\\2 Crudos\\crudo.mp4" if os.sep == "\\" else "../../2 Crudos/crudo.mp4",
+            json.dump({"fuente": "..\\..\\2 Raw\\crudo.mp4" if os.sep == "\\" else "../../2 Raw/crudo.mp4",
                        "transcripcion_fuente": "crudo.words.json", "segmentos": [[0.0, 1.0]]}, legacy)
         render._copy_cuts_manifest(cut_video, output)
         with open(os.path.join(project, "reel_v1" + CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
             manifest = json.load(copied)
-        assert manifest["fuente"] == "../../2 Crudos/crudo.mp4", manifest["fuente"]
+        assert manifest["fuente"] == "../../2 Raw/crudo.mp4", manifest["fuente"]
         assert not os.path.exists(os.path.join(project, "reel_v1" + LEGACY_CUTS_MANIFEST_SUFFIX))
         with open(os.path.join(project, "x_cut" + CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as current:
-            json.dump({"fuente": "../../2 Crudos/crudo.mp4", "transcripcion_fuente": "crudo.words.json",
+            json.dump({"fuente": "../../2 Raw/crudo.mp4", "transcripcion_fuente": "crudo.words.json",
                        "segmentos": [[0.0, 2.0]]}, current)
         render._copy_cuts_manifest(cut_video, output)
         with open(os.path.join(project, "reel_v1" + CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
