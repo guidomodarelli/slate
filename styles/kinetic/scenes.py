@@ -31,6 +31,7 @@ from graphics import (CARD_RADIUS_PX, CARD_ROTATION_EPSILON_DEG, FOLDER_BODY_BOX
                       make_cursor, make_parchment, make_pill, ui_background, vignette_image, vignette_mask)
 from motion import (clamp01, ease_in_cubic, ease_in_out_cubic, ease_out_back, ease_out_cubic, gaussian_blur_rgba,
                     lerp, multiply_alpha, paste_rgba)
+from reel_contracts import FACE_ABOVE_EYES_EYE_SPANS, FACE_BELOW_EYES_EYE_SPANS, FACE_HALF_WIDTH_EYE_SPANS
 from segmentation import person_mask
 from typography import load_font
 from ui_elements import DOCUMENT_HEIGHT_RATIO, DOCUMENT_WIDTH_PX, make_document
@@ -54,11 +55,8 @@ DOCUMENT_FALL_SECONDS = 0.34
 DOCUMENT_FALL_DISTANCE_PX = 1000
 FOLDER_BOUNCE_SECONDS = 0.16
 FOLDER_BOUNCE_AMOUNT = 0.04
-# Caja aproximada de la cara para el layout, en distancias entre los ojos: media cara a cada lado, la frente arriba y
-# el mentón abajo (medido a ojo en EXEN6302; alcanza para saber si un texto le pasa por encima).
-FACE_HALF_WIDTH_EYE_SPANS = 1.1
-FACE_ABOVE_EYES_EYE_SPANS = 0.9
-FACE_BELOW_EYES_EYE_SPANS = 1.6
+# The layout's approximate face box is measured in eye spans (FACE_*_EYE_SPANS): a contract with the verifier, which
+# finds the eyes inside the box with the same numbers (reel_contracts.py).
 # Cómo se llaman en el layout los gráficos de las escenas (el verificador los nombra así al avisar)
 PHONE_PART_LABEL = "celular"
 FOLDER_PART_LABEL = "carpeta «{caption}»"

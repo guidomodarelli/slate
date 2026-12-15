@@ -175,6 +175,11 @@ ZONE_TOLERANCE_PX = 4
 TEXT_OVERLAP_RATIO = 0.50
 # Un texto tapa la cara si cubre al menos esta fracción de la caja de la cara (salvo que vaya detrás de la persona)
 FACE_COVER_RATIO = 0.25
+# A front text crossing the eye band (reel_contracts.eye_band_box) covers the face even as a thin line below
+# FACE_COVER_RATIO: it is an error. Guido (15/12/2026): «hay una parte del texto que me tapa la cara» (the Multitas
+# descargo: two thin lines over the eyes, 10 to 18 % of the box). A few-pixel graze does not count: the text box must
+# cover at least this share of the band.
+EYE_BAND_MIN_OVERLAP_RATIO = 0.25
 # Un gráfico (un objeto pixel, el robotito) tapa la cara si cubre al menos esta fracción del óvalo de la cara (la
 # elipse adentro de su caja: las esquinas de la caja no son cara), en cualquier cuadro (Guido, 27/11/2026: «hay ciertos
 # pixel art que me tapan la cara»). Con el 2 % no cuenta un roce de unos píxeles en el borde del óvalo; en el gancho 3

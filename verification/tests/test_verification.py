@@ -1040,14 +1040,36 @@ def test_a_scene_graphic_under_the_icons_is_a_warning_and_an_old_layout_says_sce
 
 def test_layout_warns_when_a_text_covers_the_face_unless_it_goes_behind_the_person():
     face = _element("face", "face", "cara", [(_seconds(0, 2), (300, 500, 780, 1000))])
-    over = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (250, 600, 830, 800))])
-    behind = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (250, 600, 830, 800))], behind_person=True)
+    over = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (250, 800, 830, 1000))])
+    behind = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (250, 800, 830, 1000))], behind_person=True)
     with tempfile.TemporaryDirectory() as folder:
         covering = _layout_results(folder, [face, over])["Cara"]
         hidden = _layout_results(folder, [face, behind])["Cara"]
         without_face = _layout_results(folder, [over])["Cara"]
     assert covering.status == WARNING and "HOLA" in covering.detail, covering
     assert hidden.status == OK and without_face.status == INFO, (hidden, without_face)
+
+
+def test_layout_fails_when_a_thin_front_text_crosses_the_eyes_even_if_it_covers_little_of_the_face():
+    """Guido (15/12/2026): «hay una parte del texto que me tapa la cara». Two thin lines over the eyes covered 10 to
+    18 % of the face box, below FACE_COVER_RATIO, and the verifier let them pass."""
+    face = _element("face", "face", "cara", [(_seconds(0, 2), (300, 500, 780, 1000))])   # eyes at y 680, centered at x 540
+    on_eyes = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (130, 650, 850, 710))])
+    brief = _element("text-1", "text", "HOLA", [(_seconds(0.5, 0.6), (130, 650, 850, 710))])
+    on_the_mouth = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (130, 800, 850, 860))])
+    sliver = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (130, 735, 850, 800))])
+    behind = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (130, 650, 850, 710))], behind_person=True)
+    side = _element("text-1", "text", "HOLA", [(_seconds(0.5, 1.5), (130, 650, 380, 710))])
+    with tempfile.TemporaryDirectory() as folder:
+        crossing = _layout_results(folder, [face, on_eyes])["Cara"]
+        flash = _layout_results(folder, [face, brief])["Cara"]
+        mouth = _layout_results(folder, [face, on_the_mouth])["Cara"]
+        grazing = _layout_results(folder, [face, sliver])["Cara"]
+        hidden = _layout_results(folder, [face, behind])["Cara"]
+        at_the_side = _layout_results(folder, [face, side])["Cara"]
+    assert crossing.status == ERROR and "HOLA" in crossing.detail and "ojos" in crossing.detail, crossing
+    assert mouth.status == OK and grazing.status == OK and hidden.status == OK, (mouth, grazing, hidden)
+    assert flash.status == OK and at_the_side.status == OK, (flash, at_the_side)
 
 
 def test_layout_warns_when_a_pixel_graphic_covers_the_face_in_any_frame_but_not_in_scenes_without_the_person():

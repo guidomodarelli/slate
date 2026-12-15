@@ -1,4 +1,6 @@
 """Text: colored words and titles that stand out."""
+from layout_checks import eye_cover_runs   # the same eye-band measure as the verifier
+
 from ..constants import MIN_ACCENT_WORDS_PER_10_SECONDS, MIN_LINT_SECONDS
 from ..measures import text_words
 from ..model import ERROR, WARNING, Finding, rule
@@ -30,3 +32,20 @@ def check_few_highlights(context):
                     f"{MIN_ACCENT_WORDS_PER_10_SECONDS:g} o más, unas {needed} en este reel)",
                     "pintá de color (amarillo o rojo) la cifra, el verbo de acción o la palabra que cambia el sentido de "
                     "cada frase, sin pintar frases enteras")]
+
+
+MAX_LISTED_EYE_COVERS = 4
+
+
+@rule("text.covers-eyes", "un texto de adelante pasa por encima de los ojos")
+def check_covers_eyes(context):
+    runs = eye_cover_runs(context.elements, context.fps)
+    if not runs:
+        return []
+    listed = [f"«{element.label or element.id}» de {first / context.fps:.2f} a {(last + 1) / context.fps:.2f} s"
+              for element, (first, last) in runs[:MAX_LISTED_EYE_COVERS]]
+    more = len(runs) - len(listed)
+    return [Finding("text.covers-eyes", ERROR,
+                    "un texto pasa por encima de los ojos: " + "; ".join(listed) + (f"; y {more} más" if more else ""),
+                    "achicá la letra o partí la frase para que no llegue a la altura de los ojos, corré el bloque a un "
+                    "costado de la cara o mandalo detrás de la persona (nada tapa la cara)")]
