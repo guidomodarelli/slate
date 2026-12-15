@@ -85,6 +85,12 @@ def test_the_legacy_project_file_name_is_found_too():
         assert find_project_file(folder.path(EDITED_FOLDER, "viejo", "v2")) == folder.path(EDITED_FOLDER, "viejo", "proyecto.txt")
 
 
+def test_a_video_straight_in_the_edited_folder_reads_the_file_next_to_it():
+    with Folder() as folder:
+        touch(folder.path(EDITED_FOLDER, "project.txt"))
+        assert find_project_file(folder.path(EDITED_FOLDER)) == folder.path(EDITED_FOLDER, "project.txt")
+
+
 def test_the_search_never_goes_above_the_edited_folder():
     with Folder() as folder:
         touch(folder.path("project.txt"), "estilo: kinetic\n")

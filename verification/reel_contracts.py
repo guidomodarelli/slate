@@ -154,8 +154,8 @@ def find_project_file(folder):
     PROJECT_SEARCH_LEVELS levels, the one of its project (v12 -> hook-1, cuts -> the project). Never the folders
     above «3 Edited». None if there is none."""
     folder = os.path.abspath(folder)
-    for _ in range(PROJECT_SEARCH_LEVELS):
-        if os.path.basename(folder) == EDITED_FOLDER:
+    for level in range(PROJECT_SEARCH_LEVELS):
+        if level and os.path.basename(folder) == EDITED_FOLDER:   # a video saved straight in it reads its own file
             break
         for name in PROJECT_FILE_NAMES:
             path = os.path.join(folder, name)
