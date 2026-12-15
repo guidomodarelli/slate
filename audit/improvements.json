@@ -2422,6 +2422,18 @@
         "verification/tests/test_editorial_lint.py",
         "AGENTS.md"
       ]
+    },
+    {
+      "id": "V20",
+      "title": "Un texto de adelante sobre los ojos es un error: el verificador mide la franja de los ojos, el linter lo reporta y el motor no teletransporta un bloque a media pantalla",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido (15/12/2026): «Hay una parte del texto que me tapa la cara» (Multitas-descargo, gancho 1, reel_v12).",
+      "date": "2026-12-15",
+      "commit": null,
+      "evidence": "En el reel_v12 un bloque de dos líneas abajo (721 px) era 6 px más ancho que lo seguro de abajo (x 130–845): safe_layout.shift_into_free solo encontró lugar en el rectángulo de arriba (hasta x 950) y keep_inside lo subió 560 px, encima de los ojos (pasó en 3 piezas). El verificador no lo vio: un texto solo cuenta si cubre el 25 % de la caja de la cara y las líneas finas cubrían del 10 al 18 %.",
+      "verified_by": "keep_inside no mueve un bloque que tendría que subir o bajar más de MAX_FIT_VERTICAL_SHIFT_PX (400 px) y avisa que se achique la letra o se parta la frase (los corrimientos verticales de verdad son de decenas de px y hasta 312 el robotito que corre pegado al piso; los horizontales de hasta 330 px, como el cronómetro pegado al borde, siguen igual). check_face_cover da error si un texto de adelante cubre al menos el 25 % de la franja de los ojos (reel_contracts.eye_band_box: ±0,3 distancias entre ojos de alto y ±0,75 de ancho; las proporciones de la caja de la cara pasaron a reel_contracts.py, que usan el motor y el verificador) durante 0,3 s; la regla text.covers-eyes del linter editorial usa la misma función (layout_checks.eye_cover_runs). Pruebas nuevas en test_kinetic_style.py, test_verification.py y test_editorial_lint.py. Con el reel_v12 de gancho-1: verify_reel.py y lint_reel.py --json fallan por «serie» (2,72 a 3,80 s) y «donde» (3,52 a 3,88 s)."
     }
   ],
   "renamed_paths": [

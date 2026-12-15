@@ -175,6 +175,11 @@ ZONE_TOLERANCE_PX = 4
 TEXT_OVERLAP_RATIO = 0.50
 # Un texto tapa la cara si cubre al menos esta fracción de la caja de la cara (salvo que vaya detrás de la persona)
 FACE_COVER_RATIO = 0.25
+# Un texto de adelante que cruza la franja de los ojos (reel_contracts.eye_band_box) tapa la cara aunque sea una línea
+# finita que no llegue al FACE_COVER_RATIO: es un error. Guido (15/12/2026): «hay una parte del texto que me tapa la
+# cara» (el descargo de Multitas: dos líneas finas sobre los ojos, del 10 al 18 % de la caja). Un roce de unos píxeles
+# no cuenta: la caja del texto tiene que meterse al menos esta parte de la altura de la franja.
+EYE_BAND_MIN_OVERLAP_RATIO = 0.25
 # Un gráfico (un objeto pixel, el robotito) tapa la cara si cubre al menos esta fracción del óvalo de la cara (la
 # elipse adentro de su caja: las esquinas de la caja no son cara), en cualquier cuadro (Guido, 27/11/2026: «hay ciertos
 # pixel art que me tapan la cara»). Con el 2 % no cuenta un roce de unos píxeles en el borde del óvalo; en el gancho 3

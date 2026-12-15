@@ -43,7 +43,7 @@ RICH_SECONDS = 41.5
 REAL_REELS_RELATIVE = os.path.join("3 Editados", "Multitas-descargo", "gancho-1")
 ALL_RULE_IDS = {"rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
-                "text.few-highlights", "sound.no-strong-accent", "transitions.no-pixelate", "hook.weak-first-seconds"}
+                "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "transitions.no-pixelate", "hook.weak-first-seconds"}
 
 
 def _frames(start, end):
@@ -199,6 +199,24 @@ def test_no_strong_sound_matters_only_in_long_reels():
     short = poor_context(duration=12.0, sound=_sound(["subtle"] * 4))
     assert "sound.no-strong-accent" not in _found(short)
     assert _found(poor_context())["sound.no-strong-accent"] == WARNING
+
+
+def test_a_front_text_across_the_eyes_is_an_error_with_seconds_and_a_fix():
+    """Guido (15/12/2026): «hay una parte del texto que me tapa la cara». Líneas finas sobre los ojos: la cara de
+    rich_context a 3,2-13,7 s mide 430 px de ancho, y sus ojos quedan a 0,36 de su alto desde arriba."""
+    face = Element("face", KIND_FACE, "cara", {frame: (330, 600, 750, 1020) for frame in _frames(2, 5)})
+    on_eyes = Element("text-0001-01", KIND_TEXT, "descargo", {frame: (130, 740, 850, 790) for frame in _frames(2, 4)},
+                      weight="bold")
+    below = Element("text-0002-01", KIND_TEXT, "abajo", {frame: (130, 1100, 850, 1150) for frame in _frames(2, 4)})
+    behind = Element("text-0003-01", KIND_TEXT, "detras", {frame: (130, 740, 850, 790) for frame in _frames(2, 4)},
+                     behind_person=True)
+    base = rich_context()
+    clean = [finding for finding in lint_context(replace(base, elements=(face, below, behind)))
+             if finding.rule_id == "text.covers-eyes"]
+    caught = [finding for finding in lint_context(replace(base, elements=(face, on_eyes)))
+              if finding.rule_id == "text.covers-eyes"]
+    assert clean == [] and len(caught) == 1 and caught[0].severity == ERROR, (clean, caught)
+    assert "descargo" in caught[0].message and "2.00" in caught[0].message and "detrás de la persona" in caught[0].fix
 
 
 def test_a_reel_without_any_colored_word_is_an_error():

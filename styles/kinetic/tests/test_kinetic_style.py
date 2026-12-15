@@ -1939,6 +1939,33 @@ def test_the_safe_area_keeps_a_receding_block_inside_also_once_it_has_receded():
     assert receded[0] - safe_layout.SAFE_LEFT <= safe_layout.GRID_NUDGE_PX, "lo justo, no más"
 
 
+def _wide_bottom_stack(size):
+    """Dos líneas apiladas abajo a la izquierda, como el bloque del descargo de Multitas (15/12/2026)."""
+    block = WordBlock(build_stack([[WordSpec("DESCARGO", 0.0)], [WordSpec("IMPORTANTE", 0.1)]], size=size),
+                      anchor=(60, 1290), end=3.0)
+    return safe_layout.pin(block, left=safe_layout.SAFE_LEFT, bottom=safe_layout.SAFE_BOTTOM)
+
+
+def test_keep_inside_does_not_teleport_a_block_that_only_fits_in_the_upper_rectangle():
+    """Guido (15/12/2026): «hay una parte del texto que me tapa la cara». Un bloque de abajo 6 px más ancho que lo
+    seguro de abajo (845) solo entraba en el rectángulo de arriba, más ancho (950): keep_inside lo subió 560 px, encima
+    de los ojos. Un corrimiento tan grande no es acomodar: no se mueve y se avisa."""
+    safe_width = safe_layout.SAFE_RIGHT - safe_layout.SAFE_LEFT
+    size = next(size for size in range(60, 400)
+                if safe_layout.block_box(_wide_bottom_stack(size))[2] - safe_layout.SAFE_LEFT > safe_width)
+    block = _wide_bottom_stack(size)
+    before = safe_layout.block_box(block)
+    messages = []
+    safe_layout.keep_inside([block], report=messages.append)
+    assert safe_layout.block_box(block) == before, "no se corrió"
+    assert len(messages) == 1 and "achicá la letra o partí la frase" in messages[0], messages
+    assert str(safe_layout.MAX_FIT_VERTICAL_SHIFT_PX) in messages[0], messages
+    # un bloque que entra con un corrimiento chico sí se acomoda
+    low = _bottom_stack((60, 1440))
+    safe_layout.keep_inside([low], report=lambda message: None)
+    assert not safe_layout.intrusions(safe_layout.block_box(low))
+
+
 def test_keep_inside_takes_ordinary_content_out_of_the_caution_zone():
     """Codex (PR #10): una palabra blanca chica que arranca adentro de la zona de precaución, sin tocar lo que Instagram
     tapa siempre, quedaba ahí (el ajuste no contaba esa zona) y el verificador avisaba que se confunde con los botones.

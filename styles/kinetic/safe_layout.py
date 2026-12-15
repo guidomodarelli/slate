@@ -15,7 +15,8 @@ Para el plan:
     CAUTION_TOP, CAUTION_BOTTOM                      la zona de precaución de arriba (CAUTION_TOP: lo más alto)
     pin(block, left=…, bottom=…)                     mueve un bloque de texto para que su tinta toque esos bordes
     keep_inside(blocks)                              lo que quedó en una zona se corre lo mínimo para salir; lo que
-                                                     no entra (más grande que lo libre) se avisa y no se toca
+                                                     no entra (más grande que lo libre, o que solo entra corriéndolo
+                                                     más de MAX_FIT_VERTICAL_SHIFT_PX) se avisa y no se toca
     warn_about_scenes(scenes, frame_count, scene_at) avisa qué gráfico de una escena (el robotito y los objetos de la
                                                      escena «sistema», una tarjeta, el celular, la carpeta) cae en una
                                                      zona, con el mismo chequeo del verificador; lo corre el render
@@ -42,6 +43,13 @@ RESTING_EPSILON_SECONDS = 0.01
 GRAPHIC_SAMPLES = 24
 MAX_MEASURE_SECONDS = 4.0
 FIT_ATTEMPTS = 4
+# Lo más que keep_inside sube o baja un elemento para acomodarlo. Los corrimientos verticales de verdad son chicos
+# (un texto bajo la descripción sube unas decenas de px; unas letras pixel, ~65; el robotito que corre pegado al piso, 312). Los horizontales sí pueden ser
+# grandes (un cronómetro pegado al borde derecho se corre 330 px) y no cruzan la cara, así que no se acotan. Si hace
+# falta subir o bajar mucho más, lo único que entra es otro rectángulo de la L, a media pantalla: en el descargo de Multitas un bloque de
+# 721 px (6 px más ancho que lo seguro de abajo) saltó 560 px hacia arriba, encima de los ojos (Guido, 15/12/2026).
+# Eso no es acomodar: se avisa y no se mueve.
+MAX_FIT_VERTICAL_SHIFT_PX = 400
 GRID_NUDGE_PX = 8   # el píxel más grande del pixel art (cronómetro, «level up»)
 SCENE_FIX_HINT = " (corregilo en el plan: las escenas no se corren solas)"
 MEASURE_ELEMENT_ID = "measure"   # el gráfico que se mide, en el registrador de graphic_parts
@@ -302,7 +310,8 @@ def _fitting_shift(element):
 
 def keep_inside(blocks, report=print):
     """Corre lo mínimo cada texto y cada gráfico que toque una zona de Instagram o el aire del borde. Lo que no entra
-    en lo libre (más ancho o más alto) no se toca: se avisa, para elegir qué hacer (achicar la letra, partir la frase o
+    en lo libre (más ancho o más alto), o que para entrar tendría que correrse más de MAX_FIT_VERTICAL_SHIFT_PX en vertical (salta
+    a otro lugar, como los 560 px que subió el bloque de Multitas sobre los ojos), no se toca: se avisa, para elegir qué hacer (achicar la letra, partir la frase o
     sacarlo). Un gráfico que cruza el cuadro de un costado al otro (el robotito que corre) solo se acomoda a lo alto.
     Los gráficos en pixel art se acomodan a la grilla de sus píxeles: si al correrlos quedan un píxel afuera, se
     vuelven a medir y se corren otra vez. Devuelve la misma lista."""
@@ -317,6 +326,13 @@ def keep_inside(blocks, report=print):
                        f"({SAFE_RIGHT - SAFE_LEFT}×{SAFE_BOTTOM - SAFE_TOP} px): achicá la letra o partí la frase")
                 break
             if shift == (0, 0):
+                break
+            if not attempt and abs(shift[1]) > MAX_FIT_VERTICAL_SHIFT_PX:
+                box = element_box(block)
+                report(f"  · aviso: «{label}» ({box[2] - box[0]}×{box[3] - box[1]} px) solo entra en la zona segura "
+                       f"corriéndolo {shift[0]:+d} px a lo ancho y {shift[1]:+d} px a lo alto (más de "
+                       f"{MAX_FIT_VERTICAL_SHIFT_PX} px a lo alto: iría a otro lugar de la pantalla, quizás encima de la cara) y no se "
+                       "corre: achicá la letra o partí la frase")
                 break
             if attempt:   # ya se corrió y la grilla de píxeles lo dejó afuera: un paso de grilla más
                 shift = tuple(value + (GRID_NUDGE_PX * attempt if value > 0 else -GRID_NUDGE_PX * attempt if value < 0 else 0)

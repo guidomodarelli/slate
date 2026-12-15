@@ -238,6 +238,30 @@ LAYOUT_SCHEMA = "slate.reel_layout/2"
 # Layouts del motor anterior al 27/11/2026: misma forma, pero sin los gráficos de las escenas (se siguen leyendo)
 LEGACY_LAYOUT_SCHEMAS = ("slate.reel_layout/1",)
 LAYOUT_SCHEMAS = (LAYOUT_SCHEMA,) + LEGACY_LAYOUT_SCHEMAS
+# The face box the engine writes in the layout (scenes._face_box_around) and the eye band the verifier derives from it
+# (eye_band_box), both in eye spans (the distance between the eyes): the box goes half a face to each side, the forehead
+# above and the chin below (measured by eye on EXEN6302). Written once: the engine draws the box with these numbers and
+# the verifier finds the eyes inside it with the same ones.
+FACE_HALF_WIDTH_EYE_SPANS = 1.1
+FACE_ABOVE_EYES_EYE_SPANS = 0.9
+FACE_BELOW_EYES_EYE_SPANS = 1.6
+# The eye band: a strip across both eyes, half a span above and below the eye line is too wide (it reaches the brows
+# and the nose), so it is EYE_BAND_HALF_HEIGHT_EYE_SPANS each way, and EYE_BAND_HALF_WIDTH_EYE_SPANS to each side of
+# the center (the eyes sit at 0,5 spans from it, so 0,75 covers both eyes with their outer corners).
+EYE_BAND_HALF_HEIGHT_EYE_SPANS = 0.30
+EYE_BAND_HALF_WIDTH_EYE_SPANS = 0.75
+
+
+def eye_band_box(face):
+    """The strip over the eyes (x0, y0, x1, y1) inside a layout face box (x0, y0, x1, y1): the eye span is the box's
+    height over FACE_ABOVE + FACE_BELOW, the eyes are at the box's center x and FACE_ABOVE spans under its top."""
+    span = (face[3] - face[1]) / (FACE_ABOVE_EYES_EYE_SPANS + FACE_BELOW_EYES_EYE_SPANS)
+    center_x = (face[0] + face[2]) / 2
+    eye_y = face[1] + FACE_ABOVE_EYES_EYE_SPANS * span
+    return (center_x - EYE_BAND_HALF_WIDTH_EYE_SPANS * span, eye_y - EYE_BAND_HALF_HEIGHT_EYE_SPANS * span,
+            center_x + EYE_BAND_HALF_WIDTH_EYE_SPANS * span, eye_y + EYE_BAND_HALF_HEIGHT_EYE_SPANS * span)
+
+
 KIND_TEXT, KIND_GRAPHIC, KIND_FACE = "text", "graphic", "face"
 LAYOUT_KINDS = (KIND_TEXT, KIND_GRAPHIC, KIND_FACE)
 # La cara puede traer, además de su caja, el punto de los ojos que usó el motor en cada cuadro ([[cuadro, x, y], …]):
