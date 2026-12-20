@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw
 
 from constants import FONT_GROTESK, INK
 from motion import paste_rgba, spring_path
-from overlays import Overlay
+from overlays import Overlay, POP_SECONDS
 from pixel_props import CHAT_BLUE, MARGIN_CELLS, outline_cells, gear_angle_step, make_gear, make_prop
 from pixel_assets import _with_hard_shadow
 from pixel_morph import Drawing, morph_frame, reference_size
@@ -65,6 +65,9 @@ class PixelProp(Overlay):
         self.avoids_face = bool(avoid_face)
         self.layout_label = f"objeto pixel «{prop}»"
 
+    def entrance_sprite(self):
+        return make_prop(self.prop, self.pixel_size), POP_SECONDS
+
     def _position(self, time):
         if self.move_to is None:
             return self.center
@@ -74,7 +77,13 @@ class PixelProp(Overlay):
         size = round(self.pixel_size * self._presence(time))
         if size <= 0:
             return
-        image = make_prop(self.prop, size)
+        from kinetic_graphics import sprite_at
+        image = sprite_at(getattr(self, "motion_frames", {}), time)
+        if image is None:
+            image = make_prop(self.prop, size)
+        else:
+            image = image.resize(tuple(max(1, round(side * size / self.pixel_size)) for side in image.size),
+                                 Image.Resampling.NEAREST)
         center_x, center_y = self._position(time)
         bob = _bob(time, self.start, size) if self.bob else 0
         paste_rgba(canvas, image, _snap(center_x - image.width / 2, size), _snap(center_y - image.height / 2, size) + bob)

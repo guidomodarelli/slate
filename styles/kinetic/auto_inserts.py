@@ -110,11 +110,16 @@ class FloatingIcon(Overlay):
             boxes = ink_boxes(self, frames)
         self.y += target - min(box[1] for box in boxes.values())
 
+    def entrance_sprite(self):
+        return _image(self.path).resize(self.size, Image.Resampling.NEAREST), POP_SECONDS
+
     def _draw(self, canvas, time):
+        from kinetic_graphics import sprite_at
+        animated = sprite_at(getattr(self, "motion_frames", {}), time)
         presence = self._presence(time)
-        width, height = (round(dimension * presence) for dimension in self.size)
+        width, height = (round(dimension * presence) for dimension in (animated.size if animated else self.size))
         if min(width, height) > 0:
-            sprite = _image(self.path).resize((width, height), Image.Resampling.NEAREST)
+            sprite = (animated or _image(self.path)).resize((width, height), Image.Resampling.NEAREST)
             bob = BOB_PX * math.sin(2 * math.pi * (time - self.start) / BOB_PERIOD_SECONDS)
             paste_rgba(canvas, sprite, self.x - width / 2, self.y + bob - height / 2)
 

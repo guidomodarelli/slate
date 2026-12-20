@@ -294,6 +294,8 @@ def _prepare(plan):
     se mueve, los mueve con ella: saltan en los cortes del plan y del video, y en una misma toma se deslizan)."""
     duration = probe_duration(plan.video_path)
     frame_count = int(duration * FRAMES_PER_SECOND)
+    from kinetic_graphics import prepare_graphics
+    prepare_graphics(plan.text_blocks)
     warn_about_scenes(plan.scenes, frame_count, _scene_at)
     _warn_if_the_wall_breaks_the_mask(plan, frame_count)
     print("[1/3] Siguiendo tus ojos cuadro a cuadro…", flush=True)
