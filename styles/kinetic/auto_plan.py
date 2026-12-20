@@ -27,6 +27,10 @@ from director.profile_data import validate_preferences
 from editorial.anchors import NEGATIONS, phrases
 from editorial.plan import DEFAULT_STRENGTH
 from auto_inserts import build_scenes, stabilize_icons
+from composition import compose_explanation
+from split_stage import SplitStage
+from brand import project_fonts
+from fonts import use_brand_fonts
 
 MAX_TITLE_SECONDS = 3.2
 CLOSING_WINDOW_SECONDS = 7
@@ -124,11 +128,16 @@ def _closing_start(spoken, highlights, duration):
     return None
 
 
+def _links_forward(word):
+    token = word["word"]
+    return token.casefold().strip(COMPARISON_PUNCTUATION) in KEEP_WITH_NEXT and not token.endswith((",", ".", ":", "?", "!"))
+
+
 def _chunks(words, highlights, duration, closing):
-    """Optimize each phrase, first for readable last words, then for stacks instead of orphans."""
+    """Preserve reading time, then keep connectors with their phrase and avoid orphans."""
     for group in phrases(words):
         # Every possible break has at most four successors. Save the best continuation per word.
-        costs = {group.stop: (0, 0, 0)}
+        costs = {group.stop: (0, 0, 0, 0)}
         breaks = {}
         for start in reversed(group):
             limit = min(group.stop, start + MAX_STACK_WORDS)
@@ -143,8 +152,9 @@ def _chunks(words, highlights, duration, closing):
                 next_start = words[stop]["start"] if stop < len(words) else duration
                 available = next_start - words[stop - 1]["start"]
                 deficit = round(max(0, MIN_READING_SECONDS - available) * FRAMES_PER_SECOND)
-                missing, orphans, stacks = costs[stop]
-                cost = (missing + deficit, orphans + int(stop - start == 1), stacks + 1)
+                missing, broken_links, orphans, stacks = costs[stop]
+                broken = stop < group.stop and _links_forward(words[stop - 1])
+                cost = (missing + deficit, broken_links + int(broken), orphans + int(stop - start == 1), stacks + 1)
                 options.append((cost, stop))
             costs[start], breaks[start] = min(options)
         start = group.start
@@ -153,7 +163,7 @@ def _chunks(words, highlights, duration, closing):
             start = breaks[start]
 
 
-def _captions(words, duration, events):
+def _captions(words, duration, events, scenes=()):
     spoken = Transcript(words).words
     highlights = {event["word_index"]: event for event in events if event["layer"] == "graphic"}
     accents = {event["word_index"] for event in events if event["kind"] == "emphasis"}
@@ -182,6 +192,11 @@ def _captions(words, duration, events):
             placed = build_title(lines, TITLE_WIDTH, heavy_max_size=HEAVY_MAX, serif_size=SERIF_MAX)
         else:
             split = 1 if group.start + 1 in highlights else 2
+            if len(specs) > 2 and _links_forward(words[group.start + split - 1]):
+                choices = [index for index in range(1, len(specs))
+                           if not _links_forward(words[group.start + index - 1])]
+                if choices:
+                    split = min(choices, key=lambda index: abs(index - split))
             rows = [specs[:split], specs[split:]] if len(specs) > 2 else [specs]
             width = MAX_STACK_WIDTH / max(spec.scale for spec in specs)
             size = fit_size([" ".join(word.text for word in row) for row in rows], GROTESK, width, MAX_STACK_SIZE)
@@ -194,8 +209,13 @@ def _captions(words, duration, events):
         end = next_word - next_lead + lead
         block = WordBlock(placed, (0, 0), end, exit_style="cut", lead_seconds=lead, entrance_seconds=entrance)
         lead = next_lead
+        over_stage = any(isinstance(scene, SplitStage) and block.video_time_of(block.start) < scene.end
+                         and block.video_time_of(block.end) > scene.start for scene in scenes)
         if group.start == closing:
             block.end = duration + block.lead_seconds
+            pin(block, top=SAFE_TOP + TITLE_INSET, center_x=UPPER_CENTER_X)
+            baseline = block_box(block)[3]
+        elif over_stage:
             pin(block, top=SAFE_TOP + TITLE_INSET, center_x=UPPER_CENTER_X)
             baseline = block_box(block)[3]
         else:
@@ -262,12 +282,19 @@ def _sounds(events, cuts, inserts, duration):
 
 def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
     """Use one set of times for the image, the stack and the mix."""
+    with use_brand_fonts(project_fonts(job["output"], job["input"])):
+        return _build(job, words, events, duration, cuts, centers, span, folder)
+
+
+def _build(job, words, events, duration, cuts, centers, span, folder):
     zoom = job["editorial"].get("zoom", 1.0)
     level = job.get("music_level_db", MUSIC_DEFAULT_LEVEL_DB)
     validate_preferences({"music_level_db": level, "zoom": zoom})
     timeline = _timeline(events, centers, duration, zoom, span)
-    blocks = [_title(job["hook"], duration), *_captions(words, duration, events)]
     scenes, icons = build_scenes(job, timeline, duration, folder, centers)
+    title = _title(job["hook"], duration)
+    compose_explanation(scenes, words, MAX_TITLE_SECONDS + TEXT_LEAD_SECONDS, job.get("composition", "auto"))
+    blocks = [title, *_captions(words, duration, events, scenes)]
     plan = ReelPlan(
         video_path=job["input"],
         output_path=job["output"],
