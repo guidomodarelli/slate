@@ -25,7 +25,7 @@ from director.beats import CONNECTORS
 from director.direction import CLOSING_REQUESTS
 from director.profile_data import validate_preferences
 from editorial.anchors import NEGATIONS, phrases
-from editorial.plan import DEFAULT_STRENGTH
+from editorial.plan import DEFAULT_STRENGTH, render_preferences
 from auto_inserts import build_scenes, stabilize_icons
 from composition import compose_explanation
 from split_stage import SplitStage
@@ -314,17 +314,25 @@ def _build(job, words, events, duration, cuts, centers, span, folder):
     scenes, icons = build_scenes(job, timeline, duration, folder, centers)
     title = _title(job["hook"], duration)
     compose_explanation(scenes, words, MAX_TITLE_SECONDS + TEXT_LEAD_SECONDS, job.get("composition", "full"))
+    if render_preferences(job).get("identity") == "pixel":
+        from pixel_direction import direct
+        sounds = direct(job, words, events, scenes, icons, duration, MAX_TITLE_SECONDS + TEXT_LEAD_SECONDS,
+                        SECONDS_PER_ACCENT)
+    else:
+        sounds = _sounds(events, cuts, job.get("b_roll", []), duration)
     blocks = [title, *_captions(words, duration, events, scenes)]
     plan = ReelPlan(
         video_path=job["input"],
         output_path=job["output"],
+        transcript_path=job.get("words"),
+        opening_text=title.layout_label(),
         scenes=scenes,
         text_blocks=[*blocks, *icons],
         framing_timeline=timeline,
         eye_tracking_start=(0, tuple(centers[0])),
         eye_span_px=span,
         defocus_intro=False,
-        sound_events=_sounds(events, cuts, job.get("b_roll", []), duration),
+        sound_events=sounds,
         music_path=job.get("music"),
         music_level_db=level,
         premium=job.get("premium") is True,

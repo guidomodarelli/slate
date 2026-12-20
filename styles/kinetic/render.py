@@ -18,6 +18,7 @@ import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
                        FRAMES_PER_SECOND, GRAIN_STRENGTH, TRACKING_SIZE, VIDEO_CRF)
 from audio_preflight import warn_before_mix
+from editorial_lint.rules.story import review_words
 from brand import with_plan_fonts
 from fonts import current_brand_fonts, set_brand_fonts
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
@@ -105,6 +106,8 @@ class ReelPlan:
     speaker_window: bool = True
     idea_glitch: bool = True
     brand_fonts: dict = field(default_factory=current_brand_fonts, repr=False)
+    transcript_path: str = None
+    opening_text: str = ""
     glitch_start: float = field(default=None, init=False, repr=False)
     eye_span_in_use: float = field(default=None, init=False, repr=False)
 
@@ -645,10 +648,18 @@ def _export_video(plan, frame_count, encode):
                                 video_filter=output_filter(GRAIN_STRENGTH), output=plan.output_path, render=attempt)
 
 
+def review_plan(plan):
+    """Check the approved caption file and the actual headline, independently of the source sidecar."""
+    words = plan.transcript_path or companion_path(plan.video_path, WORDS_SUFFIX)
+    return review_words(plan.output_path, words, plan.opening_text)
+
+
 @with_plan_fonts
 def render(plan):
     _use_utf8_output()
     started = clock.time()
+    for issue in review_plan(plan):
+        print(f"  · {issue['code']} en {issue['time']:.2f} s · {issue['advice']}", flush=True)
     warn_before_mix(plan.video_path, _video_cut_times(plan.video_path), plan.sound_events)
     frame_count, eye_track = _prepare(plan)
     _prime_scenes(plan, frame_count, eye_track)

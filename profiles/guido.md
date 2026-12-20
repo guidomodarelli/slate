@@ -10,6 +10,10 @@
 **Clientes atendidos:** uno, un estudiante de abogacía que hace informes, con una solución de IA a medida para sus informes (Guido, 08/12/2026). Es el mismo amigo de «El caso de un amigo» (`guido.study.md`): es un solo caso, no dos, y en el testimonio se dice que es su amigo. Todavía no se recibió (Guido, 08/12/2026): se dice «estudia abogacía y hace informes», nunca «abogado». Sus resultados se usan recién cuando los cuente en el testimonio y autorice publicarlos. Cuando atienda a más, se actualiza acá el número con la fecha (`skill-rules/preproduccion.md`, «Números en los ganchos»).
 **Estilo de siempre:** `kinetic` (copia de zache.fs).
 
+## Identidad del 20/12/2026
+
+El pixel art 2D identifica a Guido. Usalo para contar lo que cambia, con voz y tipografía claras, sonidos cortos y espacios de silencio. Para vender servicios, partí del trabajo que el profesional deja pendiente y mostrá una solución real. Un caso de construcción de un producto puede atraer clientes de servicios, con su propio pedido. Separá esa pieza del anuncio para quien compra el producto.
+
 ## Lo que le gusta y lo que no
 - No le gusta: palabras separadas con huecos grandes (líneas repartidas a lo ancho). Siempre espacio normal entre palabras. Tampoco su cara en elementos gráficos (documentos, papeles).
 - **Le gusta mucho el pixel art:** los gráficos de sus videos (robotito, manitos, íconos, cosas de juego) van en pixel art.
