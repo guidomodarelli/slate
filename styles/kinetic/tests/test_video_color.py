@@ -74,5 +74,97 @@ class VideoColorTest(unittest.TestCase):
                            diagnosis("la pista cambió o quedó desfasada", "el sonido no sigue la imagen"))
 
 
+def test_invalid_codec_reaps_process_and_keeps_drawing_error(tmp_path):
+    import pytest
+    from video_io import FrameEncodingError
+
+    sound = tmp_path / "tone.wav"
+    subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", sound], check=True)
+    for drawing_error in (False, True):
+        with pytest.raises(ValueError if drawing_error else FrameEncodingError):
+            with FrameWriter(tmp_path / "invalid.mp4", (64, 64), FRAMES_PER_SECOND, sound, 18,
+                             GRAIN_STRENGTH, "anull", video_args=["-c:v", "invalid-encoder"]) as writer:
+                if drawing_error:
+                    raise ValueError("El plano no entra en el cuadro.")
+                writer.write(np.zeros((64, 64, 3), np.uint8))
+        assert writer.process.returncode != 0
+
+
+def test_export_preserves_previous_video_on_drawing_failure(tmp_path, monkeypatch):
+    import pytest
+    from render import ReelPlan, _export_video
+
+    monkeypatch.setenv("EKIA_VIDEO_ENCODER", "cpu")
+    source = tmp_path / "source.mp4"
+    output = tmp_path / "video.mp4"
+    subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:d=1", source], check=True)
+    plan = ReelPlan(str(source), str(output), [], [], None, (0, (0, 0)))
+    previous = source.read_bytes()
+    output.write_bytes(previous)
+    attempts = []
+
+    def abort(device_args, video_args, destination):
+        attempts.append(destination)
+        Path(destination).write_bytes(b"partial")
+        raise ValueError("El plano no entra en el cuadro.")
+
+    with pytest.raises(ValueError, match="plano"):
+        _export_video(plan, FRAMES_PER_SECOND, abort)
+    assert len(attempts) == 1
+    assert output.read_bytes() == previous
+    assert not Path(attempts[0]).exists()
+
+
+def test_export_cpu_preserves_real_audio_and_color(tmp_path, monkeypatch):
+    from constants import CANVAS_SIZE, VIDEO_CRF
+    from render import ReelPlan, _export_video
+
+    monkeypatch.setenv("EKIA_VIDEO_ENCODER", "cpu")
+    source = tmp_path / "source.mp4"
+    output = tmp_path / "video.mp4"
+    subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:d=1",
+                    "-f", "lavfi", "-i", "sine=duration=1", source], check=True)
+    plan = ReelPlan(str(source), str(output), [], [], None, (0, (0, 0)))
+    frame_count = 4
+
+    def encode(device_args, video_args, destination):
+        with FrameWriter(destination, CANVAS_SIZE, FRAMES_PER_SECOND, source, VIDEO_CRF, GRAIN_STRENGTH,
+                         "anull", device_args=device_args, video_args=video_args) as writer:
+            for index in range(frame_count):
+                writer.write(np.full((*CANVAS_SIZE[::-1], 3), index * 50, np.uint8))
+
+    assert _export_video(plan, frame_count, encode) == "libx264"
+    video, audio = json.loads(subprocess.check_output(
+        [FFPROBE, "-v", "error", "-show_streams", "-of", "json", output]))["streams"]
+    assert (video["color_space"], video["color_range"], audio["codec_name"]) == ("bt709", "tv", "aac")
+    assert int(video["nb_frames"]) == frame_count
+
+
+def test_redraw_after_encoder_failure_has_one_face_per_frame(tmp_path):
+    import pytest
+    import time
+    from constants import FACE_SOURCE_POINT
+    from framing import Framing, FramingTimeline
+    from render import ReelPlan, _draw_attempt
+    from scenes import TalkingScene
+    from video_io import FrameEncodingError
+
+    source = tmp_path / "source.mp4"
+    output = tmp_path / "video.mp4"
+    subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:d=1",
+                    "-f", "lavfi", "-i", "sine=duration=1", source], check=True)
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    plan = ReelPlan(str(source), str(output), [TalkingScene(0, 1, timeline)], [], timeline,
+                    (0, FACE_SOURCE_POINT), defocus_intro=False)
+    eyes = [FACE_SOURCE_POINT] * 3
+    args = (plan, len(eyes), eyes, source, "anull", 1, None, time.time(), [])
+    with pytest.raises(FrameEncodingError):
+        _draw_attempt(*args, ["-c:v", "invalid-encoder"], tmp_path / "failed.mp4")
+    recorder = _draw_attempt(*args, None, output)
+    face = next(item for item in recorder.as_dict(len(eyes))["elements"] if item["id"] == "face")
+    assert [box[0] for box in face["boxes"]] == list(range(len(eyes)))
+    assert [point[0] for point in face["eyes"]] == list(range(len(eyes)))
+
+
 if __name__ == "__main__":
     unittest.main()
