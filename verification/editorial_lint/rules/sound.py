@@ -1,12 +1,12 @@
-"""Sound: long reels must have at least one strong accent, and no breath may stay at full volume."""
-from reel_contracts import (SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECTS_KEY, SOUND_LEVEL_STRONG)
+"""Sound: review emphasis, clustered accents and breaths at full volume."""
+from reel_contracts import (SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECTS_KEY, SOUND_EFFECT_TIME_KEY, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG)
 from thresholds import ENERGY_WINDOW_SECONDS
 
-from ..constants import KEPT_BREATH_ERROR_SECONDS, STRONG_SOUND_MIN_REEL_SECONDS
+from ..constants import BURST_SECONDS, KEPT_BREATH_ERROR_SECONDS, STRONG_SOUND_MIN_REEL_SECONDS
 from ..model import ERROR, INFO, WARNING, Finding, rule, span_text
 
 
-@rule("sound.no-strong-accent", "ningún sonido fuerte en todo el reel")
+@rule("sound.no-strong-accent", "faltan acentos de intensidad media o fuerte")
 def check_strong_accent(context):
     if context.duration < STRONG_SOUND_MIN_REEL_SECONDS:
         return []
@@ -14,13 +14,26 @@ def check_strong_accent(context):
         return [Finding("sound.no-strong-accent", INFO, "sin <reel>.sound.json: no pude medir los sonidos",
                         "renderizá con el motor kinético actual")]
     effects = context.sound.get(SOUND_EFFECTS_KEY, [])
-    if any(effect.get(SOUND_EFFECT_LEVEL_KEY) == SOUND_LEVEL_STRONG for effect in effects):
+    if any(effect.get(SOUND_EFFECT_LEVEL_KEY) in (SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG) for effect in effects):
         return []
     return [Finding("sound.no-strong-accent", WARNING,
-                    f"ninguno de los {len(effects)} efectos es fuerte: todo suena igual de bajo, sin un golpe que marque "
+                    f"ninguno de los {len(effects)} efectos se destaca. Revisá si conviene marcar "
                     "el momento clave",
-                    "elegí la palabra o el corte más importante y pedí peak_sound(segundo, \"impact\", \"strong\") "
-                    "(styles/kinetic/sound.py); el motor lo deja a 0 dB de la voz, nunca por encima")]
+                    "probá un impacto medio en la palabra clave y compará con la voz")]
+
+
+@rule("sound.burst", "tres o más efectos en un segundo")
+def check_burst(context):
+    """Catch clustered peaks, even when each individual effect is quiet."""
+    if not context.sound:
+        return []
+    times = sorted(float(event[SOUND_EFFECT_TIME_KEY]) for event in context.sound.get(SOUND_EFFECTS_KEY, [])
+                   if SOUND_EFFECT_TIME_KEY in event and 0 <= float(event[SOUND_EFFECT_TIME_KEY]) < context.duration)
+    bursts = [(first, third) for first, third in zip(times, times[2:]) if third - first <= BURST_SECONDS]
+    if not bursts:
+        return []
+    return [Finding("sound.burst", WARNING, f"Tres efectos en un segundo desde {bursts[0][0]:.2f} s.",
+                    "Conservá el gesto principal y dejá en silencio las entradas secundarias.", tuple(bursts))]
 
 
 @rule("sound.breath-kept", "una respiración quedó a todo volumen en el reel")

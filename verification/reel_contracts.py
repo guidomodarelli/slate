@@ -287,8 +287,8 @@ EDITORIAL_SUFFIX = ".editorial.json"
 JOINED_PIECES_KEY = "piezas_unidas"
 JOINED_PATH_KEYS = ("video", "lista")
 JOINED_EDITORIAL_KEY = "editorial"
-# Match the window used by the mixer to avoid overlapping hits.
-EFFECT_WINDOW_SECONDS = 0.12
+# Leave space between spoken beats, graphic entrances and transition effects.
+KINETIC_SOUND_GAP_SECONDS = 1.5
 ACCENT_LABEL = "trazo de énfasis"
 VIDEO_DIGEST = "video_sha256"
 TRANSITIONS = "transition_times"

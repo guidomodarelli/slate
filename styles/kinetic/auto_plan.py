@@ -1,5 +1,6 @@
 """Translate the director's anchor indices and timings to a native ReelPlan."""
 
+from math import ceil
 from pathlib import Path
 import sys
 
@@ -9,7 +10,7 @@ from constants import EYE_SPAN_SOURCE_PX, FRAMES_PER_SECOND, RED, TEXT_LEAD_SECO
 from framing import Framing, FramingTimeline
 from motion import paste_rgba
 from overlays import Overlay
-from reel_contracts import ACCENT_LABEL, EFFECT_WINDOW_SECONDS, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_SUBTLE
+from reel_contracts import ACCENT_LABEL, KINETIC_SOUND_GAP_SECONDS, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_SUBTLE
 from render import ReelPlan
 from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X, UPPER_RIGHT, block_box, pin
 
@@ -39,7 +40,8 @@ KEEP_WITH_NEXT = (CONNECTORS - TITLE_LINKING_VERBS) | NEGATIONS | {"not", "never
 MAX_STACK_WIDTH = SAFE_RIGHT - SAFE_LEFT - 70
 CAPTION_BASE = SAFE_BOTTOM - 70
 MARK_HEIGHT = 11
-MIN_AUDIO_GAP = EFFECT_WINDOW_SECONDS
+SECONDS_PER_ACCENT = 2.0
+MEDIUM_ACCENT_STRENGTH = 0.65
 MAX_STACK_WORDS = 4
 MIN_READING_SECONDS = 0.20
 MAX_STACK_SIZE = 106
@@ -232,48 +234,29 @@ def _timeline(events, centers, duration, zoom, span):
     return FramingTimeline(keyframes)
 
 
-def _sounds(events, cuts, inserts):
-    """Reserve spoken accents first. Use shorter sounds when the cuts are close together."""
-    from bisect import bisect_left
+def _sounds(events, cuts, inserts, duration):
+    """Keep the strongest spoken cues on their original beats, then consider insert entrances."""
+    limit = max(1, ceil(duration / SECONDS_PER_ACCENT))
+    effects = []
 
-    quick_cut_seconds = 1.0
-    effects = [
-        peak_sound(event["start"], event["kind"], SOUND_LEVEL_MEDIUM if event["strength"] >= 0.65 else SOUND_LEVEL_SUBTLE)
-        for event in events
-        if event["layer"] == "sfx"
-    ]
-    # Mark only actual sounds as occupied. An insert displaced by a spoken
-    # accent must not suppress a neighboring cut that the accent cannot cover.
-    occupied = sorted(round(sound.time, 8) for sound in effects)
-    marks = []
+    def reserve(time, kind, level):
+        if len(effects) < limit and 0 <= time < duration and all(
+            round(abs(sound.time - time), 8) >= KINETIC_SOUND_GAP_SECONDS for sound in effects
+        ):
+            effects.append(peak_sound(time, kind, level))
 
-    def reserve(time, role):
-        instant = round(time, 8)
-        index = bisect_left(occupied, instant)
-        neighbors = occupied[max(0, index - 1):index + 1]
-        if all(round(abs(neighbor - instant), 8) >= MIN_AUDIO_GAP for neighbor in neighbors):
-            occupied.insert(index, instant)
-            marks.append((time, role))
-
-    previous_end = None
-    for item in inserts:
-        linked = previous_end is not None and item["start"] - previous_end < MIN_AUDIO_GAP
-        reserve(item["start"], "change" if linked else "enter")
-        previous_end = item["end"]
-    for time in cuts:
-        reserve(time, "cut")
-
-    previous = None
-    for time, role in sorted(marks):
-        if role == "enter":
-            choices = ("pop", "tick")
-        elif role == "change" or previous is not None and time - previous.time < quick_cut_seconds:
-            choices = ("tick", "click")
-        else:
-            choices = ("soft_whoosh", "click")
-        kind = choices[1] if previous and previous.kind == choices[0] else choices[0]
-        previous = peak_sound(time, kind, SOUND_LEVEL_SUBTLE)
-        effects.append(previous)
+    accents = [event for event in events if event["layer"] == "sfx"]
+    for event in sorted(accents, key=lambda cue: (-cue["strength"], cue["start"])):
+        level = SOUND_LEVEL_MEDIUM if event["strength"] >= MEDIUM_ACCENT_STRENGTH else SOUND_LEVEL_SUBTLE
+        reserve(event["start"], event["kind"], level)
+    for insert in inserts:
+        reserve(insert["start"], "pop", SOUND_LEVEL_SUBTLE)
+    # A routine cut need not sound. Use a single cut only if no other gesture was available.
+    if not effects:
+        for time in cuts:
+            reserve(time, "click", SOUND_LEVEL_SUBTLE)
+            if effects:
+                break
     return sorted(effects, key=lambda sound: sound.time)
 
 
@@ -294,7 +277,7 @@ def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
         eye_tracking_start=(0, tuple(centers[0])),
         eye_span_px=span,
         defocus_intro=False,
-        sound_events=_sounds(events, cuts, job.get("b_roll", [])),
+        sound_events=_sounds(events, cuts, job.get("b_roll", []), duration),
         music_path=job.get("music"),
         music_level_db=level,
         premium=job.get("premium") is True,
