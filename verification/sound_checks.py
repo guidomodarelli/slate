@@ -105,9 +105,8 @@ def check_booms(record):
     if not problems:
         return CheckResult(BOOMS_CHECK_NAME, OK, f"{len(booms)}, ninguno más fuerte que la voz ni pisado con otro")
     return CheckResult(BOOMS_CHECK_NAME, ERROR,
-                       f"ERROR: de los «boom» (golpes y whoosh), {'; '.join(problems)}. POR QUÉ: Guido (03/12/2026) "
-                       f"eligió «Muchos, sin tapar la voz»: puede haber uno en cada corte y en cada palabra fuerte, pero "
-                       f"ninguno por encima de la voz, y dos pegados se ensucian. CÓMO: en el reel_plan.py, un «boom» "
+                       f"ERROR: de los «boom» (golpes y whoosh), {'; '.join(problems)}. POR QUÉ: la voz debe quedar "
+                       f"adelante y dos golpes pegados se ensucian. CÓMO: en el reel_plan.py, un «boom» "
                        f"va como mucho \"strong\" (0 dB, tan fuerte como la voz; {ENGINE_LEVELS}) y a "
                        f"{BOOM_MIN_GAP_SECONDS:g} s o más del anterior (si dos caen juntos, dejá el que pide la "
                        f"palabra); {PLAN_FIX}.")

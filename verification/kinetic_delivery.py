@@ -2,9 +2,9 @@
 import hashlib
 from pathlib import Path
 
-from reel_contracts import (ACCENT_LABEL, EFFECT_WINDOW_SECONDS, KIND_GRAPHIC, SCENE_LINK, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
+from reel_contracts import (ACCENT_LABEL, KINETIC_SOUND_GAP_SECONDS, KIND_GRAPHIC, SCENE_LINK, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
                             cut_times_in_video, find_project_file)
-from results import CheckResult, ERROR
+from results import CheckResult, ERROR, WARNING
 from sound_checks import load_sound_record
 
 
@@ -60,7 +60,13 @@ def check_delivery(video, layout, manifest, required):
     if cuts and not any(0 < time < duration for time in layout.transitions):
         results.append(_error("El montaje tiene cortes pero no registra transiciones. Dirigí un cambio de ángulo "
                               "con zoom o un pixelado donde acompañe el relato."))
-    for cut in cuts:
-        if not any(abs(peak - cut) <= EFFECT_WINDOW_SECONDS + 1 / layout.fps for peak in peaks):
-            results.append(_error(f"Corte sin efecto sincronizado a los {cut:.2f} s. Alineá el pico con el corte."))
+    if not peaks:
+        results.append(_error("Falta un efecto audible dentro del reel. Elegí un gesto importante para acompañar."))
+    ordered = sorted(peaks)
+    for first, second in zip(ordered, ordered[1:]):
+        if round(second - first, 8) < KINETIC_SOUND_GAP_SECONDS:
+            results.append(CheckResult("Dirección kinética", WARNING,
+                                       f"Efectos muy juntos en {first:.2f} y {second:.2f} s. "
+                                       "Revisá si alcanza con el acento principal."))
+            break
     return results

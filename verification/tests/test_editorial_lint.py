@@ -44,7 +44,7 @@ RICH_SECONDS = 41.5
 REAL_REELS_RELATIVE = os.path.join("3 Edited", "Multitas-descargo", "hook-1")
 ALL_RULE_IDS = {"rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
-                "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "transitions.no-pixelate", "hook.weak-first-seconds"}
+                "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds"}
 
 
 def _frames(start, end):
@@ -194,6 +194,16 @@ def test_the_opening_ignores_the_engine_blurred_start_as_an_angle_change():
     opening = replace(context, elements=tuple(element for element in context.elements if element is not face)
                       + (Element("face", KIND_FACE, "cara", widths),))
     assert _found(opening)["hook.weak-first-seconds"] == WARNING        # the jump at 0.08 s is the engine's start
+
+
+def test_pdf_confirmation_is_distinct_from_a_burst():
+    sound = _sound(["subtle", "medium", "subtle", "subtle"])
+    for effect, time in zip(sound["effects"], [18.1, 18.3, 18.42, 18.9]):
+        effect["time"] = time
+    assert _found(rich_context(sound=sound))["sound.burst"] == WARNING
+    sound["effects"] = [sound["effects"][-1]]
+    assert "sound.burst" not in _found(rich_context(sound=sound))
+    assert "sound.no-strong-accent" not in _found(rich_context(sound=_sound(["medium", "subtle"])))
 
 
 def test_no_strong_sound_matters_only_in_long_reels():

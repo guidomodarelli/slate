@@ -17,6 +17,7 @@ from PIL import Image
 import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato de la lista de cortes)
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
                        FRAMES_PER_SECOND, GRAIN_STRENGTH, TRACKING_SIZE, VIDEO_CRF)
+from audio_preflight import warn_before_mix
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from effects import defocus, idea_glitch
 from face_avoidance import keep_off_face
@@ -641,6 +642,7 @@ def _export_video(plan, frame_count, encode):
 def render(plan):
     _use_utf8_output()
     started = clock.time()
+    warn_before_mix(plan.video_path, _video_cut_times(plan.video_path), plan.sound_events)
     frame_count, eye_track = _prepare(plan)
     _prime_scenes(plan, frame_count, eye_track)
     music = BackgroundMusic(plan.music_path, plan.music_level_db) if plan.music_path else None

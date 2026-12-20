@@ -39,7 +39,8 @@ Multitas-descargo (los que rechazó Guido), `IMG_5167` `reel_v2` (el estilo de #
 | `text.no-highlight-word` | error | ninguna palabra va en color | color (amarillo o rojo) a la palabra clave de cada idea; título con líneas `heavy` (`build_title`) |
 | `text.few-highlights` | aviso | menos de 4 palabras de color cada 10 s | pintar la cifra, el verbo de acción o la palabra que cambia el sentido |
 | `text.covers-eyes` | error | un texto de adelante cubre la franja de los ojos (`reel_contracts.eye_band_box`) 0,3 s o más, aunque sea una línea fina | achicar la letra, partir la frase, correr el bloque al costado de la cara o mandarlo detrás de la persona (la misma medida que el chequeo «Cara» del verificador) |
-| `sound.no-strong-accent` | aviso (reels de 15 s o más) | ningún efecto es `strong` | `peak_sound(segundo, "impact", "strong")` en la palabra o el corte más importante |
+| `sound.no-strong-accent` | aviso (reels de 15 s o más) | ningún efecto es `medium` ni `strong` | `peak_sound(segundo, "impact", "medium")` en la palabra o el corte más importante |
+| `sound.burst` | aviso | tres efectos en un segundo | conservá solo el gesto principal |
 | `sound.breath-kept` | aviso desde 0,15 s, error desde 0,30 s | una respiración quedó a todo volumen: abre un tramo antes de la voz, la transcripción la tomó como parte de una palabra o va pegada a la palabra que sigue (más de 25 dB debajo de la voz fuerte). Se mide en los crudos de la lista de cortes, porque el audio del reel trae música y efectos | corregir en el `.words.json` del crudo el inicio de esa palabra donde arranca su voz y volver a cortar con `cutting/cut.py`; si el corte igual arranca en la respiración, fijar ese borde con `--tiempos` |
 | `transitions.no-pixelate` | aviso (reels de 15 s o más) | no hay ningún pixelado en la imagen | `ReelPlan(…, pixelates=[Pixelate(segundo_del_corte)])` en uniones o cambios de idea |
 | `hook.weak-first-seconds` | aviso | en el primer segundo no hay un texto de 60 px de alto o más, o en los primeros 2 s no entra ilustración, pixelado, cambio de ángulo ni sonido medio o fuerte | título `heavy` de color y un objeto pixel, un cambio de ángulo con zoom, un pixelado o un `peak_sound(…, level)` |
@@ -57,7 +58,7 @@ Un solo punto de entrada: `verify_reel.py` (y por eso el hook de subida de Slate
 Cada cosa se controla en un solo lugar:
 
 - **Control de entrega (`kinetic_delivery.py`, «Dirección kinética» y «Capas»):** recursos pedidos con `recurso:` en
-  `project.txt`, que el layout identifique el MP4, transiciones registradas, un efecto de sonido en cada corte y que haya al
+  `project.txt`, que el layout identifique el MP4, transiciones registradas, espaciado de efectos y que haya al
   menos una ilustración (el trazo de énfasis no cuenta). El linter reusa su definición de ilustración (`is_illustration`) y no
   repite esos controles.
 - **Linter (este paquete):** lo que mide cuánto y cómo, no solo si existe: ritmo, tamaño de las ilustraciones, escena grande,

@@ -2568,6 +2568,26 @@
         "styles/kinetic/tests/test_video_color.py",
         "styles/kinetic/STYLE.md"
       ]
+    },
+    {
+      "id": "M46",
+      "title": "Control temprano de pausas y selección de efectos en reels kinéticos",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido, correcciones de IMG_5304 y pedido de shift left.",
+      "date": "2026-12-20",
+      "commit": null,
+      "evidence": "La v9 tenía 34 sonidos en 22,68 s. La v10 conservó la imagen con 10 sonidos. El análisis previo a la mezcla midió 130 ms de pausa entre herramienta y para. La v11 dejó 60 ms y las ocho uniones quedaron entre 60 y 110 ms.",
+      "verified_by": "Pruebas de audio real, planificación y linter. La regla sound.burst detecta la v9 y acepta v10 y v11. El verificador no detectó palabras cortadas.",
+      "files": [
+        "AGENTS.md",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/audio_preflight.py",
+        "styles/kinetic/tests/test_audio_preflight.py",
+        "verification/editorial_lint/rules/sound.py"
+      ]
     }
   ],
   "renamed_paths": [

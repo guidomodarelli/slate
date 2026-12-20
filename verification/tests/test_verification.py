@@ -815,7 +815,11 @@ def test_kinetic_delivery_checks_actual_export_cuts_and_requested_artwork():
         assert errors(replace(layout, transitions=()))
         assert errors(layout, ["robotito que saluda"])
         _sound_record(folder, [(0.2, "click", "interface", "subtle", -12)])
-        assert any("1.00 s" in detail for detail in errors(layout))
+        assert not errors(layout)  # Speech can carry a cut without a second sound.
+        _sound_record(folder, [(0.2, "click", "interface", "subtle", -12), (0.3, "pop", "interface", "subtle", -12)])
+        assert any(item.status == WARNING for item in check_delivery(video, layout, manifest, required))
+        _sound_record(folder, [])
+        assert errors(layout)
         _synthetic_video(folder, "reel.mp4")
         assert any("MP4" in detail for detail in errors(layout))
 

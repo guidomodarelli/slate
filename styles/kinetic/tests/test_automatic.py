@@ -367,7 +367,7 @@ def test_accent_sits_at_the_spoken_word_without_underlining_the_next_row():
             )
 
 
-def test_inserts_get_a_sound_and_do_not_double_existing_accents(tmp_path):
+def test_inserts_leave_space_for_spoken_accents(tmp_path):
     from PIL import Image
 
     asset = tmp_path / "insert.png"
@@ -377,8 +377,8 @@ def test_inserts_get_a_sound_and_do_not_double_existing_accents(tmp_path):
         inserts=[{"start": 0.56, "end": 1.8, "path": str(asset)}, {"start": 1.8, "end": 2.48, "path": str(asset)}],
     )
     times = [round(event.time, 2) for event in plan.sound_events]
-    assert times.count(0.56) == times.count(1.8) == 1, diagnosis(
-        f"apoyos mudos o con efectos duplicados ({times})", "la aparición no se oye", "auto_plan.py"
+    assert times == [0.56, 2.52], diagnosis(
+        f"acentos desplazados ({times})", "se acumulan sonidos", "auto_plan.py"
     )
 
 
@@ -524,35 +524,26 @@ def test_cut_sound_follows_the_change_of_scene_and_leaves_room_for_spoken_emphas
     events = build_plan(words, 4, job)
     plan = build_job_plan(job, words, events, 4, cuts, np.tile([500., 750.], (100, 1)), 130, tmp_path)
     effects = {round(sound.time, 2): sound.kind for sound in plan.sound_events}
-    assert effects[.4] == "impact" and len(effects) == len(plan.sound_events) == len(cuts), diagnosis(
-        f"se perdió el acento o se superponen sonidos ({effects})", "el énfasis de voz se tapa", "auto_plan.py")
-    assert effects[1.2] != effects[1.6], diagnosis(
-        "los dos apoyos usan el mismo sonido", "no se distingue la entrada del siguiente paso", "auto_plan.py")
-    assert len({effects[.8], effects[2.0], effects[2.4]}) > 1, diagnosis(
-        "un único barrido cubre la secuencia", "el montaje se vuelve mecánico", "auto_plan.py")
-    assert all(sound.level in ("subtle", "medium") for sound in plan.sound_events), diagnosis(
-        "un efecto automático usa intensidad alta", "la voz debe quedar adelante", "auto_plan.py")
+    assert effects[.4] == "impact" and len(plan.sound_events) == 2
+    assert min(time for time in effects if time > .4) >= 1.9
+    assert all(sound.level in ("subtle", "medium") for sound in plan.sound_events)
 
 
-def test_short_cuts_do_not_repeat_the_same_whoosh():
+def test_only_one_fallback_click_for_a_series_of_routine_cuts():
     from auto_plan import _sounds
 
-    cuts = [.3, .8, 1.2, 1.6, 2.0, 3.5, 5.0]
-    effects = _sounds([], cuts, [])
-    assert [event.time for event in effects] == cuts and len({event.kind for event in effects}) >= 2, diagnosis(
-        "los cortes rápidos repiten el barrido", "distraen en vez de acompañar la voz", "auto_plan.py")
+    effects = _sounds([], [.3, .8, 1.2, 1.6, 2.0, 3.5, 5.0], [], 6)
+    assert [(event.time, event.kind) for event in effects] == [(.3, "click")]
 
 
-@pytest.mark.parametrize("accent", [32.36, 32.355])
-def test_a_cut_before_an_insert_always_has_sound_even_near_a_following_beat(accent):
+def test_priority_gap_and_budget_preserve_the_selected_beats():
     from auto_plan import _sounds
 
-    events = [{"layer": "sfx", "kind": "click", "start": accent, "strength": .5}]
-    effects = _sounds(events, [32.2331], [{"start": 32.24, "end": 33.09}])
-    assert len(effects) == 2 and abs(effects[0].time - 32.2331) < .01, diagnosis(
-        "se perdió el sonido del corte anterior a la palabra", "la entrada de apoyo quedó muda", "auto_plan.py")
-    assert effects[-1].time == accent and effects[-1].kind == "click", diagnosis(
-        "se perdió el acento de voz solicitado", "los sonidos de corte tienen menor prioridad", "auto_plan.py")
+    events = [{"layer": "sfx", "kind": kind, "start": time, "strength": strength}
+              for time, kind, strength in [(.2, "click", .4), (.5, "impact", .9),
+                                           (2, "chime", .8), (3.5, "pop", .5)]]
+    effects = _sounds(events, [.45], [{"start": .6}], 4)
+    assert [(event.time, event.kind) for event in effects] == [(.5, "impact"), (2, "chime")]
 
 
 def _illustration(folder, name, color, start, end):
@@ -579,8 +570,8 @@ def test_isolated_icon_stays_for_one_second_of_visible_frames_without_moving_sou
         "la entrada con resorte puede empezar con un cuadro vacío",
         "auto_inserts.py",
     )
-    assert icon.start == start and [effect.time for effect in plan.sound_events].count(start) == 1, diagnosis(
-        "la entrada del ícono perdió su sonido", "la espera se suma al final", "auto_inserts.py"
+    assert icon.start == start and [effect.time for effect in plan.sound_events] == pytest.approx([.56, 2.52], abs=1e-8), diagnosis(
+        "el ícono desplazó el acento de voz", "la espera se suma al final", "auto_inserts.py"
     )
     assert (shot["start"], shot["end"]) == (start, end), diagnosis(
         "cambió la indicación del director", "la permanencia es propia del estilo", "auto_inserts.py"
@@ -650,7 +641,7 @@ def test_long_icon_holds_its_side_across_a_cut_and_only_lifts_when_needed(tmp_pa
     boxes = ink_boxes(icon, range(81))
     faces = face_boxes(plan.scenes, boxes, track, 130, _scene_at)
     title = ink_boxes(plan.text_blocks[0], boxes)
-    assert list(boxes) == list(range(8, 67)) and [sound.time for sound in plan.sound_events].count(0.28) == 1, diagnosis(
+    assert list(boxes) == list(range(8, 67)) and [sound.time for sound in plan.sound_events] == pytest.approx([.56, 2.52], abs=1e-8), diagnosis(
         "el ajuste cambió la duración o el sonido del apoyo", "el gesto nace en la palabra original", "auto_inserts.py"
     )
     centers = [(left + right) / 2 for left, _, right, _ in boxes.values()]
