@@ -2513,6 +2513,43 @@
         "cutting/cut_points.py",
         "verification/voice_analysis.py"
       ]
+    },
+    {
+      "id": "M43",
+      "title": "Composición híbrida con HyperFrames y GSAP",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido, 20/12/2026, al pedir conservar el análisis en Python y migrar las animaciones a HyperFrames.",
+      "date": "2026-12-20",
+      "commit": "b42db96",
+      "evidence": "Las entradas de palabras e ilustraciones dependían del dibujo cuadro a cuadro en Python. El motor comparte con EKIA la generación de capas transparentes, conserva las máscaras y el seguimiento de ojos en Python y permite editar en 2D sin navegador.",
+      "verified_by": "styles/kinetic/tests/test_kinetic_graphics.py compara el modo local sin navegador con entradas animadas, texto SVG y un objeto pixelado en Chromium. La suite de EKIA comprueba la transparencia y el movimiento a 25 cuadros por segundo.",
+      "files": [
+        "styles/kinetic/kinetic_graphics.py",
+        "styles/kinetic/web_type.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/tests/test_kinetic_graphics.py"
+      ]
+    },
+    {
+      "id": "M44",
+      "title": "Orador visible en apoyos, transición puntual y acabado de cristal opcional",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido, 20/12/2026, al separar las pautas generales de reels del acabado de cristal y aportar referencias de movimiento.",
+      "date": "2026-12-20",
+      "commit": null,
+      "evidence": "Las escenas gráficas ocultaban al orador. El recorte sigue los ojos en una esquina libre. Un cambio de idea puede llevar dos cuadros de glitch con sonido. Las palabras clave SVG reciben un reflejo y la variante de cristal agrega metal y naranja.",
+      "verified_by": "test_speaker_window.py comprueba el recorte con movimiento, la exclusión de zonas ocupadas y los dos cuadros de transición. test_kinetic_graphics.py verifica el amarillo clásico y el naranja con cristal en un render real.",
+      "files": [
+        "styles/kinetic/speaker_window.py",
+        "styles/kinetic/web_type.py",
+        "styles/kinetic/references.md",
+        "styles/kinetic/tests/test_speaker_window.py",
+        "styles/kinetic/tests/test_kinetic_graphics.py"
+      ]
     }
   ],
   "renamed_paths": [

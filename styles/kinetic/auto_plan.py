@@ -297,6 +297,7 @@ def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
         sound_events=_sounds(events, cuts, job.get("b_roll", [])),
         music_path=job.get("music"),
         music_level_db=level,
+        premium=job.get("premium") is True,
     )
     stabilize_icons(plan, centers, cuts)
     return plan

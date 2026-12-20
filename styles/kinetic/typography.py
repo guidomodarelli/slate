@@ -42,6 +42,7 @@ class TextSprite:
     image: Image.Image
     width: float
     height: float
+    size: int = None
 
 
 @lru_cache(maxsize=None)
@@ -129,7 +130,7 @@ def render_sprite(text, style, size, color, glow=False, marker=None):
     fill = Image.new("RGBA", (width, height), color + (255,))
     fill.putalpha(mask)
     sprite.alpha_composite(fill)
-    return TextSprite(sprite, advance, box_height)
+    return TextSprite(sprite, advance, box_height, size)
 
 
 def is_glowing(color):

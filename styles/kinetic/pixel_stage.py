@@ -30,7 +30,7 @@ from pixel_morph import MORPH_SECONDS, ROBOT, Drawing, morph_frame, reference_si
 from pixel_props import make_prop
 from pixel_robot import DEFAULT_LOOK, DEFAULT_OUTFIT, PIXEL_LOOKS, pixel_size_for, render_pixel_robot
 from robot import RobotPose
-from scenes import Scene, ScenePart, visible_parts
+from scenes import GraphicCutaway, ScenePart, visible_parts
 
 # ROBOT (de pixel_morph) es el actor que es el robotito; los demás son claves de pixel_props.PROPS
 POP_SECONDS = 0.25              # lo que tarda un actor en aparecer (crece con un resorte) o en irse (se achica)
@@ -137,7 +137,7 @@ def _drawing_label(kind):
     return "robotito" if kind == ROBOT else f"objeto pixel «{kind}»"
 
 
-class PixelStageScene(Scene):
+class PixelStageScene(GraphicCutaway):
     """Actores pixel (objetos y el robotito) que entran, se mueven y se van a pantalla completa, sin la persona."""
 
     def __init__(self, start, end, actors, background_pixel_size=DEFAULT_BACKGROUND_PIXEL):

@@ -202,6 +202,23 @@ def _face_box_around(eye_x, eye_y, source_to_canvas, eye_span=EYE_SPAN_SOURCE_PX
             eye_x + FACE_HALF_WIDTH_EYE_SPANS * span, eye_y + FACE_BELOW_EYES_EYE_SPANS * span)
 
 
+class GraphicCutaway(Scene):
+    """Opt into an optional eye-tracked inset without changing other scene types."""
+    speaker_cutaway = True
+    speaker_corner = None
+
+    def eye_point(self, context):
+        if self.speaker_corner is not None:
+            from speaker_window import geometry
+            return geometry(context, self.speaker_corner)[1]
+
+    def face_box(self, context):
+        if self.speaker_corner is not None:
+            from speaker_window import geometry
+            _, eyes, scale = geometry(context, self.speaker_corner)
+            return _face_box_around(*eyes, scale, context.eye_span)
+
+
 class TalkingScene(Scene):
     """You talking, with cuts between "angles" (zoom, position and rotation) and a zoom blur on the ZOOM_BLUR_FRAMES
     frames on each side of every cut (Guido, 03/12/2026: the transitions come back)."""

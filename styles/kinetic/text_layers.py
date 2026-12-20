@@ -70,6 +70,8 @@ class PlacedWord:
     text: str = ""
     color: tuple = None
     weight: str = None
+    web_type: tuple = None
+    motion_frames: dict = field(default_factory=dict, repr=False, compare=False)
 
 
 @dataclass
@@ -191,14 +193,25 @@ class WordBlock:
                                 recede_blur)
 
     def _draw_word(self, canvas, word_index, word, time, anchor_x, anchor_y, block_scale, exit_progress, recede_blur):
-        image = self._scaled(word_index, word.image, block_scale)
+        from kinetic_graphics import sprite_at
+        sprite = sprite_at(word.motion_frames, self.video_time_of(time))
+        if sprite is None:
+            resting = word.motion_frames.get("rest", word.image)
+            image = self._scaled(word_index, resting, block_scale)
+        else:
+            image = sprite if block_scale == 1 else sprite.resize(
+                tuple(max(1, round(side * block_scale)) for side in sprite.size), Image.Resampling.BICUBIC)
         offset_x = offset_y = 0.0
         blur_x, blur_y = recede_blur
         gaussian_radius = 0.0
         opacity = 1.0
         animation_scale = 1.0
         progress = clamp01((time - word.start) / self.entrance_seconds)
-        if progress < 1:
+        if sprite is not None:
+            direction_x, direction_y = ENTRANCE_DIRECTIONS.get(word.entrance, (0, 0))
+            remaining = (1 - ease_out_cubic(progress)) * ENTRANCE_DISTANCE_PX * block_scale
+            offset_x, offset_y = direction_x * remaining, direction_y * remaining
+        elif progress < 1:
             eased = ease_out_cubic(progress)
             if word.entrance in ENTRANCE_DIRECTIONS:
                 direction_x, direction_y = ENTRANCE_DIRECTIONS[word.entrance]
@@ -257,7 +270,8 @@ def _place(sprite, center_x, center_y, start, entrance, tilt_deg, behind_subject
     image = sprite.image if abs(tilt_deg) < 0.05 else sprite.image.rotate(tilt_deg, Image.Resampling.BICUBIC, expand=True)
     rotated_x, rotated_y = _rotate_point(center_x, center_y, tilt_deg)
     return PlacedWord(image, rotated_x, rotated_y, start, entrance, sprite.width, behind_subject,
-                      word.text if word else "", word.color if word else None, _weight(style))
+                      word.text if word else "", word.color if word else None, _weight(style),
+                      (style, sprite.size) if word and not word.marker and not tilt_deg and sprite.size else None)
 
 
 def _weight(style):
@@ -341,7 +355,7 @@ def build_karaoke(words, anchor, size, end, style=GROTESK, entrance="pop"):
         word_end = words[index + 1].start if index + 1 < len(words) else end
         sprite = _sprite(word, style, size)
         placed = [PlacedWord(sprite.image, 0.0, 0.0, word.start, entrance, sprite.width, text=word.text, color=word.color,
-                             weight=_weight(style))]
+                             weight=_weight(style), web_type=None if word.marker else (style, sprite.size))]
         # Sin adelanto: cada palabra dura hasta que entra la siguiente, y adelantada se iría antes de sonar (en
         # IMG_4554, «que» y «y» desaparecían antes de decirlas). Con el «pop» se lee casi al instante (opacidad plena
         # en un tercio de la entrada).
