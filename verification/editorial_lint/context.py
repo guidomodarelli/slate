@@ -9,6 +9,7 @@ from .constants import (EXCEPTION_KEY, EXCEPTION_SEPARATOR, KINETIC_STYLE, PROJE
                         STYLE_KEY)
 from .model import LintContext
 from .breath_measure import measure_kept_breaths
+from .continuity_measure import measure_continuity
 from .video_measure import measure_pixelates
 
 
@@ -64,4 +65,5 @@ def load_context(reel_path, measure_video=True):
     pixelates = measure_pixelates(reel_path, layout.fps) if measure_video else None
     breaths = measure_kept_breaths(reel_path) if measure_video else None
     return LintContext(duration, layout.fps, layout.size, layout.elements, sound, pixelates,
-                       parse_exceptions(project_fields(reel_path)), breaths)
+                       parse_exceptions(project_fields(reel_path)), breaths,
+                       measure_continuity(reel_path, duration, layout.fps) if measure_video else None)
