@@ -54,23 +54,43 @@ ZOOM_PULL = 0.08
 ZOOM_DRIFT = 0.04
 
 
+class StageCaption(WordBlock):
+    """Move a continuous caption and its accent only on split-screen frames."""
+
+    intervals = ()
+    offset = (0, 0)
+
+    def stage_offset(self, moment):
+        for start, end in self.intervals:
+            if self.moment_at(start) <= moment < self.moment_at(end):
+                return self.offset
+        return 0, 0
+
+    def _block_transform(self, time):
+        anchor_x, anchor_y, scale, blur = super()._block_transform(time)
+        delta_x, delta_y = self.stage_offset(time)
+        return anchor_x + delta_x, anchor_y + delta_y, scale, blur
+
+
 class Accent(Overlay):
     """A short kinetic stroke below the spoken emphasis, independent of any person's artwork."""
 
     layout_label = ACCENT_LABEL
 
-    def __init__(self, event, end, center, width, color, baseline):
+    def __init__(self, event, end, center, width, color, baseline, caption=None):
         super().__init__(event["start"], end)
         self.center = center
         self.width = width
         self.color = color
         self.baseline = baseline
+        self.caption = caption
 
     def _draw(self, canvas, time):
         width = round(self.width * self._presence(time))
         if width > 0:
             mark = Image.new("RGBA", (width, MARK_HEIGHT), self.color)
-            paste_rgba(canvas, mark, self.center - width / 2, self.baseline + MARK_HEIGHT)
+            delta_x, delta_y = self.caption.stage_offset(self.caption.moment_at(time)) if self.caption else (0, 0)
+            paste_rgba(canvas, mark, self.center + delta_x - width / 2, self.baseline + delta_y + MARK_HEIGHT)
 
 
 def _title_lines(lines):
@@ -207,21 +227,20 @@ def _captions(words, duration, events, scenes=()):
         readable_until = spoken[group.stop - 1].start + entrance - lead + MIN_READING_SECONDS
         next_lead = min(TEXT_LEAD_SECONDS, next_word - readable_until) if group.stop < len(spoken) else 0
         end = next_word - next_lead + lead
-        block = WordBlock(placed, (0, 0), end, exit_style="cut", lead_seconds=lead, entrance_seconds=entrance)
+        block = StageCaption(placed, (0, 0), end, exit_style="cut", lead_seconds=lead, entrance_seconds=entrance)
         lead = next_lead
-        over_stage = any(isinstance(scene, SplitStage) and block.video_time_of(block.start) < scene.end
-                         and block.video_time_of(block.end) > scene.start for scene in scenes)
         if group.start == closing:
             block.end = duration + block.lead_seconds
-            pin(block, top=SAFE_TOP + TITLE_INSET, center_x=UPPER_CENTER_X)
-            baseline = block_box(block)[3]
-        elif over_stage:
             pin(block, top=SAFE_TOP + TITLE_INSET, center_x=UPPER_CENTER_X)
             baseline = block_box(block)[3]
         else:
             side = {align: (SAFE_LEFT + 30 if align == "left" else SAFE_RIGHT - 30)}
             pin(block, bottom=CAPTION_BASE, **side)
             baseline = CAPTION_BASE
+            block.intervals = tuple((scene.start, scene.end) for scene in scenes if isinstance(scene, SplitStage))
+            if block.intervals:
+                left, top, right, _ = block_box(block)
+                block.offset = (round(UPPER_CENTER_X - (left + right) / 2), round(SAFE_TOP + TITLE_INSET - top))
         yield block
         for index, word in zip(group, placed):
             if index in highlights:
@@ -233,6 +252,7 @@ def _captions(words, duration, events, scenes=()):
                     word.width,
                     word.color,
                     baseline,
+                    block,
                 )
 
 

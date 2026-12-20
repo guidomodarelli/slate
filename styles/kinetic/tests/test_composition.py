@@ -12,13 +12,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import kinetic_paths  # noqa: F401
 from auto_plan import _captions, build_job_plan
 from composition import check_split_layout
+from face_avoidance import ink_boxes
 from fonts import current_brand_fonts, find_font
 from render import _scene_at
 from split_stage import SplitStage
 from text_layers import WordBlock
 
 
-def _plan(folder, mode=None, comparison=True):
+def _plan(folder, mode=None, comparison=True, stage_start=4.):
     source = folder / "corte.mp4"
     asset = folder / "imagen.png"
     Image.new("RGB", (500, 300), "orange").save(asset)
@@ -27,13 +28,23 @@ def _plan(folder, mode=None, comparison=True):
         tokens[9] = "ejemplo"
     words = [dict(word=word, start=index*.5, end=index*.5+.45) for index, word in enumerate(tokens)]
     job = dict(input=str(source), output=str(folder / "v1/reel.mp4"), editorial={}, hook=["Mirá esto"],
-               b_roll=[dict(path=str(asset), start=4., end=6.)])
+               b_roll=[dict(path=str(asset), start=stage_start, end=6.)])
     if mode is not None:
         job["composition"] = mode
     track = np.tile([540., 850.], (200, 1))
     plan = build_job_plan(job, words, [], 8., [], track, 122, folder)
     plan.eye_span_in_use = 122
     return plan, track
+
+
+def test_caption_moves_only_when_split_begins(tmp_path):
+    plan, _ = _plan(tmp_path, "split", stage_start=3.4)
+    caption = next(block for block in plan.text_blocks if isinstance(block, WordBlock)
+                   and block.is_visible(block.moment_at(3.4)))
+    boxes = ink_boxes(caption, [75, 84, 85])
+    assert boxes[75][1] > 900
+    assert boxes[84][1] > 900
+    assert boxes[85][3] < 510
 
 
 def test_comparison_reserves_caption_space_and_blocks_collisions(tmp_path):
