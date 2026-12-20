@@ -122,6 +122,10 @@ class SoundEvent:
             raise ValueError(f"SoundEvent: un «{self.kind}» ({family}) en {self.time:.2f} s no puede ir «{self.level}»; "
                              f"usá uno de {tuple(SOUND_LEVEL_DB[family])} (los de interfaz van por debajo de la voz)")
 
+    def synthesize(self, seed):
+        """Return the stereo waveform before peak alignment and voice normalization."""
+        return SYNTHESIZERS[self.kind](seed)
+
     @property
     def family(self):
         return sound_family(self.kind)
@@ -468,7 +472,7 @@ def build_soundtrack(video_path, events, output_wav, music=None):
         report.music = MixedMusic(os.path.basename(music.path), round(len(voice) / SAMPLE_RATE, 3), music.level_db,
                                   above, in_pauses)
     for seed, event in enumerate(events):
-        raw = SYNTHESIZERS[event.kind](seed)
+        raw = event.synthesize(seed)
         target_dbfs = reference + SOUND_LEVEL_DB[event.family][event.level]
         effect = raw * 10 ** ((target_dbfs - levels_db(raw).max()) / 20)
         mixed = mix_effect(mix, effect, effect_start_sample(event, effect))

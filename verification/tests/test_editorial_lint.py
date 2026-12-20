@@ -42,7 +42,7 @@ FRAME_SIZE = (1080, 1920)
 POOR_SECONDS = 22.8
 RICH_SECONDS = 41.5
 REAL_REELS_RELATIVE = os.path.join("3 Edited", "Multitas-descargo", "hook-1")
-ALL_RULE_IDS = {"rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
+ALL_RULE_IDS = {"story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds"}
 
@@ -330,6 +330,28 @@ def _write_reel_files(folder, context, name="reel.mp4"):
     with open(os.path.join(folder, "reel.sound.json"), "w", encoding="utf-8") as sound_file:
         json.dump(context.sound, sound_file)
     return reel
+
+
+def test_story_uses_the_actual_viewer_and_word_time_and_respects_exceptions():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _write_reel_files(folder, rich_context())
+        def write(name, contents):
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as stream:
+                stream.write(contents)
+        write("project.txt", "estilo: kinetic")
+        write("audience.json", json.dumps({"intent": "vender", "jargon": {"copago": "parte que pagás vos"}}))
+        tokens = "La mejor herramienta para calcular el copago. Si tenés dudas, mirá esta factura.".split()
+        words = [{"word": word, "start": index*.8, "end": index*.8+.6} for index, word in enumerate(tokens)]
+        write("reel.words.json", json.dumps(words))
+        def narrative():
+            return [item for item in lint_reel(reel, measure_video=False) if item.rule_id == "story.audience"]
+        findings = narrative()
+        assert any("parte que pagás vos" in item.fix and item.seconds[0][0] == 4.8 for item in findings), findings
+        assert any("5.60 s" in item.message for item in findings), findings
+        write("project.txt", "estilo: kinetic\nexcepcion: story.audience | cita textual explicada en pantalla")
+        assert {item.severity for item in narrative()} == {INFO}
+        write("audience.json", json.dumps({"viewer": "Especialistas", "intent": "educar"}))
+        assert not narrative()
 
 
 def test_the_cli_exits_with_1_on_errors_and_0_on_a_rich_reel_and_speaks_json_for_agents():

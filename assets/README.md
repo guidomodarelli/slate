@@ -118,3 +118,7 @@ las dimensiones, los metadatos y cada byte de los canales rojo, verde, azul y al
 La [compresión PNG](https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html#png) puede cambiar
 entre equipos. Si solo varía la compresión, el exportador conserva el archivo existente. Si cambia el dibujo o
 está dañado un bloque del PNG, lo vuelve a generar desde el motor.
+
+## Objetos para la identidad pixel
+
+La carpeta `props/` incluye ocho PNG transparentes para componer pares animados. `wallet` y `wallet_cash` muestran la billetera vacía y con billete. `client` y `queue` pasan de una persona a una fila. `processor` y `processor_active` muestran el circuito apagado y encendido. `worried` y `relieved` expresan preocupación y alivio. El motor también reutiliza el reloj, el maletín, la carpeta, la alerta y los informes de la biblioteca. Estos objetos se pueden usar sin mascota.

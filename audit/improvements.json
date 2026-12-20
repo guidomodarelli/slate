@@ -2633,6 +2633,51 @@
         "styles/kinetic/speaker_window.py",
         "styles/kinetic/tests/test_speaker_window.py"
       ]
+    },
+    {
+      "id": "M49",
+      "title": "Revisión del guion según el público antes de grabar, renderizar y entregar",
+      "area": "verification",
+      "source": "Guido, al revisar el lenguaje y la intención de los anuncios.",
+      "impact": "high",
+      "status": "done",
+      "date": "2026-12-20",
+      "commit": null,
+      "evidence": "En la voz de IMG_5304 la primera mención de un tecnicismo quedó a los 3,38 s y la situación de la persona a los 14,07 s. El análisis de EKIA y Slate ubica ambos momentos. Cada audiencia puede definir sus palabras simples. Una pieza puede cambiar el público del perfil.",
+      "verified_by": "Probé un guion comercial, un video educativo, un público profesional y una transcripción con tiempos reales. Los avisos orientan la revisión, conservan la voz y no infieren conversiones.",
+      "files": [
+        "AGENTS.md",
+        "profiles/guido.director.json",
+        "profiles/multitas.director.json",
+        "skill-rules/audience.md",
+        "skill-rules/preproduccion.md",
+        "styles/kinetic/render.py",
+        "verification/editorial_lint/rules/story.py",
+        "verification/tests/test_editorial_lint.py"
+      ]
+    },
+    {
+      "id": "M50",
+      "title": "Ilustraciones y sonidos pixel según la idea narrada",
+      "area": "kinetic_engine",
+      "source": "Guido, identidad visual para explicar una idea sin recargar la edición.",
+      "impact": "high",
+      "status": "done",
+      "date": "2026-12-20",
+      "commit": null,
+      "evidence": "La identidad pixel traduce conceptos de dinero, tiempo, trabajo, clientes, documentos, tecnología y emociones en escenas 2D. Evita ilustrar un resultado dudoso, deja lugar a la demostración y conserva los descansos.",
+      "verified_by": "Probé cobros frente a pagos, negaciones, pausas, prioridad de imágenes, límites de sonido y aislamiento por perfil. En una copia de 542 cuadros el motor eligió tres escenas y cinco acentos sin errores del verificador.",
+      "files": [
+        "assets/README.md",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/composition.py",
+        "styles/kinetic/pixel_audio.py",
+        "styles/kinetic/pixel_direction.py",
+        "styles/kinetic/pixel_props.py",
+        "styles/kinetic/sound.py",
+        "styles/kinetic/tests/test_pixel_direction.py"
+      ]
     }
   ],
   "renamed_paths": [

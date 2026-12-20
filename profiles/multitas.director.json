@@ -2,8 +2,28 @@
   "style": "kinetic",
   "graphics": "2d",
   "preferences": {
-    "brief": "Anuncio de Multitas para Meta Ads, en español rioplatense: redactar el descargo de un acta de infracción de tránsito mucho más rápido (sin prometer un tiempo fijo), verificado y con el PDF listo. Gráficos 2D de documentos, leyes y relojes; la voz siempre en primer plano. Cierra llevando a la landing.",
-    "music": "auto"
+    "brief": "Anuncio para conductores de la provincia de Buenos Aires. Abrí por la multa y el bolsillo, en palabras de quien la recibe. Mostrá cómo revisar una foto o un dato. Presentá el reclamo escrito al final. Evitá garantías de ahorro o anulación. Voz clara y pixel art 2D.",
+    "music": "auto",
+    "identity": "pixel",
+    "audience": {
+      "intent": "vender",
+      "viewer": "Persona que recibió una multa de tránsito en la provincia de Buenos Aires y quiere entender qué puede hacer.",
+      "problem": "La multa le parece incorrecta o le preocupa cuánto tendrá que pagar.",
+      "stakes": "Le preocupa pagar de más. Quiere revisar qué le reclaman y por qué antes de decidir.",
+      "fear": "Puede temer que no la escuchen o que preparar un reclamo sea complicado.",
+      "objection": "¿Me va a servir si no entiendo de leyes?",
+      "benefit": "Puede revisar la multa y las fotos y, si decide reclamar, preparar un escrito a su nombre.",
+      "proof": "Mostrar con un ejemplo identificado cómo se comparan la foto y la multa. No afirmar que hay un error sin comprobarlo.",
+      "action": "Invitar una vez a tocar el botón del anuncio y ver cómo funciona.",
+      "jargon": {
+        "descargo": "reclamo por escrito",
+        "descargos": "reclamos por escrito",
+        "acta": "multa",
+        "actas": "multas",
+        "infracción": "lo que te reclaman",
+        "juzgado de faltas": "quien revisa tu reclamo"
+      }
+    }
   },
   "captions": {
     "eres": "sos",

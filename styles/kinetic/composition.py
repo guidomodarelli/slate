@@ -40,7 +40,7 @@ def _overlap(first, second):
 def check_split_layout(plan, frame_count, eye_track, scene_at):
     """Reject real collisions before mixing. Include the first and last animated frames."""
     for scene in plan.scenes:
-        if not isinstance(scene, SplitStage):
+        if not isinstance(scene, SplitStage) and not getattr(scene, "check_artwork", False):
             continue
         frames = range(max(0, ceil(scene.start * FRAMES_PER_SECOND)),
                        min(frame_count, ceil(scene.end * FRAMES_PER_SECOND)))

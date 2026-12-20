@@ -131,6 +131,10 @@ Cada estilo es una carpeta en `styles/` con su ficha `STYLE.md`: en una línea, 
 - **Aplicar un estilo:** leé su ficha entera antes de empezar y seguí su «Cómo se aplica». La ficha define la estética de la skill (tipografías, gancho, subtítulos, colores y transiciones). Seguí el recorrido elegido en «Cómo encarar un pedido de edición» y verificá siempre la entrega.
 - **Guardar un estilo nuevo** (copiar un video de referencia, «como el de X», o uno que armaron y les gustó): creá `styles/<nombre>/STYLE.md` con las mismas partes que las otras fichas, y pedí con un botón el nombre que quieren verle. Si se aplica con `reel.py` del kit, guardá en esa carpeta un `reel_config.json` solo con los valores que cambia (por ejemplo `hook_color`, `boxed`, `sub_size`), y en cada video sumale `input`, `words`, `output` y `hook`. Si necesita un motor propio, va en esa misma carpeta, como `kinetic`.
 
+## Público y propósito
+
+Antes de guionar, grabar o editar, aplicá [Público, guion y resultados](skill-rules/audience.md). Usá el lenguaje de quien mira. Revisá los avisos del guion, del corte y del render en contexto. En ventas, separá el deseo del cliente del resultado que se puede demostrar. La voz grabada se conserva.
+
 ## Cuatro capas para todos los videos
 
 - En cada entrega completa, con cualquier persona, formato o estilo actual o futuro, incluí **texto animado, movimiento de cámara, gráficos animados y efectos de sonido**. Pueden estar en momentos diferentes. Si el gancho y el cuerpo se renderizan aparte, revisá la versión unida.

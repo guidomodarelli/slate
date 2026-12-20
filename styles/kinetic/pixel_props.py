@@ -811,7 +811,88 @@ def _hours_table(draw):
     draw.rectangle((23, 17, 27, 18), fill=PIXEL_INK)
 
 
+def _wallet(draw, funded=False):
+    """Stitched leather with a partial banknote and a brass snap."""
+    draw.rounded_rectangle((1, 6, 29, 23), 3, fill=PIXEL_WOOD_DARK)
+    draw.rectangle((3, 8, 28, 14), fill=PIXEL_INK)
+    if funded:
+        draw.polygon([(4, 12), (6, 0), (26, 3), (24, 14)], fill=GREEN)
+        draw.polygon([(6, 11), (8, 2), (24, 5), (22, 13)], fill=GREEN_DARK)
+        draw.ellipse((11, 3, 18, 10), fill=GREEN)
+        draw.line((14, 5, 14, 8), fill=PIXEL_YELLOW_LIGHT, width=2)
+    draw.rounded_rectangle((0, 10, 29, 26), 2, fill=LEATHER_LIGHT)
+    draw.rectangle((2, 24, 27, 26), fill=PIXEL_WOOD_DARK)
+    draw.line((1, 11, 27, 11), fill=PIXEL_YELLOW_LIGHT)
+    for column in range(3, 28, 4):
+        draw.line((column, 22, column+1, 22), fill=PIXEL_YELLOW_LIGHT)
+    draw.rounded_rectangle((18, 14, 31, 21), 2, fill=PIXEL_WOOD_DARK)
+    draw.rectangle((19, 15, 31, 19), fill=PIXEL_WOOD)
+    draw.ellipse((20, 15, 24, 19), fill=PIXEL_YELLOW)
+    draw.point((21, 16), fill=PIXEL_WHITE)
+
+
+def _queue(draw, count):
+    """A queue with distinct silhouettes and a ticket counter."""
+    draw.rectangle((31, 1, 40, 22), fill=BLUE_DARK)
+    draw.rectangle((32, 2, 39, 10), fill=GLASS)
+    draw.line((32, 8, 38, 2), fill=GLASS_LIGHT, width=2)
+    draw.rectangle((29, 11, 41, 13), fill=LEATHER_LIGHT)
+    draw.rectangle((33, 16, 38, 17), fill=BLUE)
+    for index, (skin, coat, hair) in enumerate(((PAPER, CARROT_ORANGE, PIXEL_WOOD_DARK),
+                                                (LEATHER_LIGHT, GREEN, PIXEL_INK), (PAPER, BLUE, PIXEL_WOOD))[:count]):
+        left = 20 - 10*index
+        draw.rectangle((left+1, 15, left+7, 22), fill=STEEL_DARK)
+        draw.rectangle((left+3, 19, left+5, 22), fill=TRANSPARENT)
+        draw.rounded_rectangle((left, 10, left+8, 17), 2, fill=coat)
+        draw.rounded_rectangle((left+1, 3, left+8, 10), 2, fill=skin)
+        draw.rectangle((left+1, 3, left+7, 5), fill=hair)
+        draw.rectangle((left, 5, left+2, 8+index), fill=hair)
+        draw.point((left+6, 7), fill=PIXEL_INK)
+        draw.line((left+4, 13, left+4, 16), fill=PIXEL_WHITE)
+
+
+def _processor(draw, active=False):
+    for pin in range(6, 24, 4):
+        for start, stop in ((0, 4), (23, 27)):
+            draw.rectangle((start, pin, stop, pin+1), fill=STEEL)
+            draw.rectangle((pin, start, pin+1, stop), fill=STEEL)
+    draw.rounded_rectangle((3, 3, 24, 24), 2, fill=BLUE)
+    draw.rectangle((5, 5, 22, 22), fill=BLUE_DARK)
+    draw.rectangle((7, 7, 20, 20), fill=PIXEL_INK)
+    for x, y in ((10, 10), (17, 10), (10, 17), (17, 17)):
+        draw.line((x, y, 14, 14), fill=GLASS, width=2)
+        draw.rectangle((x-1, y-1, x+1, y+1), fill=PIXEL_YELLOW if active else STEEL_DARK)
+    draw.rectangle((12, 12, 15, 15), fill=PIXEL_WHITE if active else BLUE)
+    if active:
+        draw.polygon([(23, 0), (24, 4), (28, 5), (24, 6), (23, 10), (22, 6), (18, 5), (22, 4)], fill=PIXEL_YELLOW)
+
+
+def _mood(draw, calm=False):
+    draw.ellipse((0, 0, 25, 25), fill=CARROT_ORANGE)
+    draw.ellipse((1, 0, 24, 22), fill=PIXEL_YELLOW)
+    draw.arc((3, 2, 21, 18), 210, 275, fill=PIXEL_YELLOW_LIGHT, width=2)
+    for left in (5, 15):
+        if calm:
+            draw.arc((left, 6, left+5, 11), 0, 180, fill=PIXEL_INK, width=2)
+        else:
+            draw.rectangle((left+1, 8, left+3, 12), fill=PIXEL_INK)
+        draw.line((left, 14, left+3, 14), fill=CARROT_ORANGE)
+    if calm:
+        draw.arc((8, 12, 17, 18), 0, 180, fill=PIXEL_INK, width=2)
+    else:
+        draw.arc((8, 15, 17, 21), 180, 360, fill=PIXEL_INK, width=2)
+        draw.polygon([(23, 2), (20, 8), (21, 10), (25, 10), (26, 8)], fill=GLASS)
+
+
 PROPS = {
+    "wallet": PropDrawing((32, 27), _wallet),
+    "wallet_cash": PropDrawing((32, 27), lambda draw: _wallet(draw, True)),
+    "client": PropDrawing((42, 23), lambda draw: _queue(draw, 1)),
+    "queue": PropDrawing((42, 23), lambda draw: _queue(draw, 3)),
+    "processor": PropDrawing((29, 28), _processor),
+    "processor_active": PropDrawing((29, 28), lambda draw: _processor(draw, True)),
+    "worried": PropDrawing((27, 26), _mood),
+    "relieved": PropDrawing((27, 26), lambda draw: _mood(draw, True)),
     "contract": PropDrawing((22, 30), _contract),
     "contract_blank": PropDrawing((22, 30), lambda draw: _contract(draw, lines=4, signed=False)),
     "scales": PropDrawing((32, 29), _scales),
