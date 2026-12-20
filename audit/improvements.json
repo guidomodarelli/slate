@@ -2588,6 +2588,23 @@
         "styles/kinetic/tests/test_audio_preflight.py",
         "verification/editorial_lint/rules/sound.py"
       ]
+    },
+    {
+      "id": "M47",
+      "title": "Avisos de continuidad según la puntuación",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido, edición de IMG_5304 y referencias de edición premium.",
+      "date": "2026-12-20",
+      "commit": null,
+      "evidence": "Los 60 ms dentro de una frase y 110 ms tras una coma de IMG_5304 v11 pasaban el control fijo de 120 ms. Ahora se distinguen frases, comas y oraciones sin recortar automáticamente.",
+      "verified_by": "La v11 dispara dos avisos y la v12 ninguno, con 30 y 80 ms. Pruebas de audio con pausas protegidas y transcripciones incompletas.",
+      "files": [
+        "styles/kinetic/audio_preflight.py",
+        "styles/kinetic/tests/test_audio_preflight.py",
+        "styles/kinetic/STYLE.md"
+      ]
     }
   ],
   "renamed_paths": [
