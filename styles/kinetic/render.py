@@ -40,7 +40,7 @@ from tracking import doubtful_stretches, load_eye_track, track_eye_band_with_sim
 from transcript import CutList, Transcript, TranscriptError
 from thresholds import KIT_FOLDER
 from video_io import (FFMPEG, TRAILING_REPEAT_LIMIT, FrameEncodingError, FrameReader, FrameWriter, VideoReadError,
-                      output_filter, probe_duration, read_frame_at)
+                      frame_filters, output_filter, probe_duration, read_frame_at)
 
 PROGRESS_EVERY_FRAMES = 50
 # Cada cuadro se dibuja aparte del anterior, así que el render reparte los cuadros entre varios procesos.
@@ -634,6 +634,7 @@ def _export_video(plan, frame_count, encode):
 
     return video_encoder.export(ffmpeg=FFMPEG, source=plan.video_path, size=CANVAS_SIZE,
                                 fps=FRAMES_PER_SECOND, frame_count=frame_count, crf=VIDEO_CRF,
+                                decode_filter=frame_filters(CANVAS_SIZE, FRAMES_PER_SECOND, COLOR_GRADE_FILTER),
                                 video_filter=output_filter(GRAIN_STRENGTH), output=plan.output_path, render=attempt)
 
 

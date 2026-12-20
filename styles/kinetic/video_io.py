@@ -30,7 +30,7 @@ def probe_duration(path):
     return float(result.stdout.strip())
 
 
-def _frame_filters(size, fps, extra_filter):
+def frame_filters(size, fps, extra_filter):
     """fps, tamaño y filtros extra. Un video que no es vertical 9:16 se agranda hasta cubrir el cuadro y se recorta al
     centro (como reel.py del kit), en vez de estirarlo: un círculo de una grabación horizontal llegaba 3,16 veces más
     alto que ancho. Con un crudo vertical, el recorte no saca nada y el cuadro es el mismo de siempre."""
@@ -46,7 +46,7 @@ def read_frame_at(path, frame_index, size, fps, extra_filter=None):
     width, height = size
     seconds = frame_index / fps
     result = subprocess.run([FFMPEG, "-v", "error", "-ss", f"{seconds:.6f}", "-i", path, "-vf",
-                             _frame_filters(size, fps, extra_filter), "-frames:v", "1", "-f", "rawvideo",
+                             frame_filters(size, fps, extra_filter), "-frames:v", "1", "-f", "rawvideo",
                              "-pix_fmt", "rgb24", "-"], capture_output=True)
     if result.returncode != 0 or len(result.stdout) != width * height * 3:
         messages = result.stderr.decode("utf-8", errors="replace").strip()[-ERROR_TAIL_CHARACTERS:]
@@ -79,7 +79,7 @@ class FrameReader:
         # acá es esperable y no se muestra.
         self._messages = tempfile.TemporaryFile()
         self.process = subprocess.Popen(
-            [FFMPEG, "-v", "error", "-i", path, "-vf", _frame_filters(size, fps, extra_filter), "-f", "rawvideo",
+            [FFMPEG, "-v", "error", "-i", path, "-vf", frame_filters(size, fps, extra_filter), "-f", "rawvideo",
              "-pix_fmt", "gray" if gray else "rgb24", "-"],
             stdout=subprocess.PIPE, stderr=self._messages)
 
