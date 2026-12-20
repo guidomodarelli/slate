@@ -11,9 +11,15 @@ En Windows sale exactamente lo de siempre (C:/Windows/Fonts). En Mac y Linux la 
 prueba, no renderizando un reel entero: mirá los cuadros la primera vez (Segoe UI y los emojis a color no vienen en
 Mac; se usan Arial y Apple Color Emoji).
 """
+from contextlib import contextmanager
+from contextvars import ContextVar
+import json
 import os
+from pathlib import Path, PureWindowsPath
 import sys
 from functools import lru_cache
+
+from PIL import ImageFont
 
 FONTS_FOLDER_VARIABLE = "KINETIC_FONTS_DIR"
 
@@ -63,12 +69,13 @@ def _find_in(folder, filename, recursive):
         return None
     wanted = filename.casefold()
     if not recursive:
-        for name in os.listdir(folder):
+        for name in sorted(os.listdir(folder)):
             if name.casefold() == wanted:
                 return os.path.join(folder, name)
         return None
-    for current, _, names in os.walk(folder):
-        for name in names:
+    for current, folders, names in os.walk(folder):
+        folders.sort()
+        for name in sorted(names):
             if name.casefold() == wanted:
                 return os.path.join(current, name)
     return None
@@ -99,10 +106,92 @@ def find_font(role, extra_folders=(), platform=None):
         f"{FONTS_FOLDER_VARIABLE}.")
 
 
+BRAND_ROLES = {"heavy", "grotesk", "serif"}
+REQUIRED_ROLES = {"heavy", "grotesk"}
+BRAND_MANIFEST = "fonts.json"
+_brand = ContextVar("kinetic_brand_fonts", default={})
+
+
+def _brand_file(folder, role, name):
+    """Only a bare filename may fall back to the configured system font search."""
+    if not isinstance(name, str) or not name.strip() or "\0" in name:
+        raise ValueError(f"fonts.json: indicá un archivo de fuente para «{role}».")
+    relative = PureWindowsPath(name)
+    if relative.anchor or ".." in relative.parts or relative.suffix.lower() not in {".ttf", ".otf"}:
+        raise ValueError(f"fonts.json: «{role}» necesita un nombre o una ruta relativa .ttf o .otf dentro de la marca.")
+    path = folder.joinpath(*relative.parts).resolve()
+    if not path.is_relative_to(folder):
+        raise ValueError(f"fonts.json: la fuente «{role}» debe estar dentro de la carpeta de la marca.")
+    if not path.exists() and name == relative.name:
+        for directory, recursive in _configured_folders(()) + system_font_folders():
+            found = _find_in(directory, name, recursive)
+            if found:
+                path = Path(found).resolve()
+                break
+    try:
+        ImageFont.FreeTypeFont(str(path), 48)
+    except (OSError, ValueError) as error:
+        raise ValueError(f"fonts.json: no pude abrir «{name}» para «{role}». Revisá el archivo o instalá la fuente.") from error
+    return str(path)
+
+
+def load_brand_fonts(folder):
+    """Resolve a brand's optional manifest once, before sizing any of its words."""
+    if folder is None:
+        return {}
+    folder = Path(folder).resolve()
+    manifest = folder / BRAND_MANIFEST
+    try:
+        mapping = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as error:
+        raise ValueError(f"No pude leer {manifest}. Revisá los permisos y el formato JSON.") from error
+    if not isinstance(mapping, dict) or not REQUIRED_ROLES <= mapping.keys() <= BRAND_ROLES:
+        raise ValueError("fonts.json: indicá heavy y grotesk. El único papel opcional es serif.")
+    return {role: _brand_file(folder, role, name) for role, name in mapping.items()}
+
+
+def current_brand_fonts():
+    """Return a picklable snapshot for spawned rendering processes."""
+    return {role: path for role, (path, _) in _brand.get().items()}
+
+
+def _selection(mapping):
+    # User-supplied files can change between edits without changing their name.
+    return {role: (path, object()) for role, path in (mapping or {}).items()}
+
+
+def set_brand_fonts(mapping):
+    """Install the parent process's resolved paths in a fresh rendering worker."""
+    _brand.set(_selection(mapping))
+
+
+@contextmanager
+def use_brand_fonts(mapping):
+    """Scope one resolved font selection to an edit, including nested previews."""
+    token = _brand.set(_selection(mapping))
+    try:
+        yield
+    finally:
+        _brand.reset(token)
+
+
 @lru_cache(maxsize=None)
+def _default_font(role):
+    return find_font(role)
+
+
 def resolve(font):
-    """Lo que usa typography.load_font: un papel (FONT_GROTESK = "grotesk"…) se busca en el sistema; una ruta a un
-    archivo se usa tal cual."""
-    if font in FONT_ROLES:
-        return find_font(font)
-    return font
+    """Resolve role names in the active edit while preserving explicit paths."""
+    return font_identity(font)[0]
+
+
+def font_identity(font):
+    """Scope each brand file to one render, keeping the system font cache shared."""
+    if font not in FONT_ROLES:
+        return font, None
+    return _brand.get().get(font) or (_default_font(font), None)
+
+
+resolve.cache_clear = _default_font.cache_clear

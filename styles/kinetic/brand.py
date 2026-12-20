@@ -1,0 +1,38 @@
+"""Resolve typography for one project without changing the machine's default fonts."""
+from functools import wraps
+from pathlib import Path
+import re
+
+import kinetic_paths
+from fonts import current_brand_fonts, load_brand_fonts, use_brand_fonts
+from reel_contracts import find_project_file
+
+
+def project_fonts(output, source):
+    """Prefer the version, then the project, then its named profile."""
+    version = Path(output).parent
+    selected = load_brand_fonts(version)
+    if selected:
+        return selected
+    project = find_project_file(version) or find_project_file(Path(source).parent)
+    if not project:
+        return current_brand_fonts()
+    project = Path(project)
+    selected = load_brand_fonts(project.parent)
+    if selected:
+        return selected
+    for line in project.read_text(encoding="utf-8-sig").splitlines():
+        key, _, name = line.partition(":")
+        name = name.strip()
+        if key.strip().casefold() == "para" and re.fullmatch(r"[\w-]+", name):
+            return load_brand_fonts(Path(kinetic_paths.REPO_FOLDER) / "profiles" / name) or current_brand_fonts()
+    return current_brand_fonts()
+
+
+def with_plan_fonts(function):
+    """Render stills and exports in the same font context in which text was measured."""
+    @wraps(function)
+    def scoped(plan, *args, **kwargs):
+        with use_brand_fonts(plan.brand_fonts):
+            return function(plan, *args, **kwargs)
+    return scoped

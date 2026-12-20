@@ -10,7 +10,8 @@ from constants import CANVAS_SIZE, FRAMES_PER_SECOND
 from face_avoidance import ink_boxes
 from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP
 
-DIAMETER = 236
+DIAMETER = 310
+FEATHER_PX = 12
 GUTTER = 24
 CROP_SPANS = 4.6
 EYE_LINE = .42
@@ -39,17 +40,21 @@ def _free_corner(scene, blocks, frame_count):
 
 
 def place_windows(plan, frame_count):
+    """Reserve a single portrait for the last eligible full-screen explanation."""
+    eligible = [scene for scene in plan.scenes if getattr(scene, "speaker_cutaway", False)]
     for scene in plan.scenes:
-        if getattr(scene, "speaker_cutaway", False):
-            scene.speaker_corner = (_free_corner(scene, plan.text_blocks, frame_count)
-                                    if plan.speaker_window else None)
+        if hasattr(scene, "speaker_corner"):
+            scene.speaker_corner = None
+    if plan.speaker_window and eligible:
+        scene = eligible[-1]
+        scene.speaker_corner = _free_corner(scene, plan.text_blocks, frame_count)
 
 
 @lru_cache(maxsize=1)
 def _mask():
     y, x = np.ogrid[:DIAMETER, :DIAMETER]
-    radius = np.hypot(x + .5 - DIAMETER/2, y + .5 - DIAMETER/2) / (DIAMETER/2)
-    fade = np.clip((1 - radius) / .22, 0, 1)
+    radius = np.hypot(x + .5 - DIAMETER/2, y + .5 - DIAMETER/2)
+    fade = np.clip((DIAMETER/2 - radius) / FEATHER_PX, 0, 1)
     return Image.fromarray((255 * fade**2 * (3 - 2 * fade)).astype(np.uint8))
 
 

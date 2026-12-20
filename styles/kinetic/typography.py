@@ -1,5 +1,7 @@
 """Tipografía: carga de fuentes, medidas con tracking y sprites de palabras con sombra y brillo."""
+from io import BytesIO
 import itertools
+from pathlib import Path
 import math
 from dataclasses import dataclass
 from functools import lru_cache
@@ -11,7 +13,7 @@ from constants import (FONT_EMOJI, FONT_GROTESK, FONT_HEAVY, FONT_SERIF, FONT_UI
                        SERIF_TRACKING_EM, SPRITE_PADDING_EM, TEXT_GLOW_CORE_OPACITY, TEXT_GLOW_CORE_RADIUS_EM,
                        TEXT_GLOW_OPACITY, TEXT_GLOW_RADIUS_EM, TEXT_SHADOW_OPACITY, TEXT_SHADOW_RADIUS_EM, UI_TRACKING_EM,
                        YELLOW)
-from fonts import resolve as resolve_font
+from fonts import font_identity, resolve as resolve_font
 
 
 @dataclass(frozen=True)
@@ -45,13 +47,19 @@ class TextSprite:
     size: int = None
 
 
-@lru_cache(maxsize=None)
 def load_font(font, size, *, layout_engine=None):
-    """Cache by role or path, size and optional layout. Other text keeps Pillow's default shaping."""
+    """Resolve roles before caching so the same role can serve different brands."""
+    return _load_font(font_identity(font), size, layout_engine)
+
+
+@lru_cache(maxsize=256)
+def _load_font(identity, size, layout_engine):
     # ImageFont.truetype tries other system files with the same basename on any failure, even an invalid size.
-    path = resolve_font(font)
+    path, custom = identity
     try:
-        return ImageFont.FreeTypeFont(path, size, layout_engine=layout_engine)
+        # FreeType can lock files on Windows until the cached face is evicted.
+        source = BytesIO(Path(path).read_bytes()) if custom is not None else path
+        return ImageFont.FreeTypeFont(source, size, layout_engine=layout_engine)
     except OSError as error:
         raise RuntimeError(f"typography.load_font: no se pudo abrir la fuente «{path}» ({size}px)") from error
 
@@ -88,15 +96,20 @@ def fit_size(texts, style, max_width, max_size, min_size=24):
     return int(max(min_size, min(max_size, reference * max_width / widest)))
 
 
-@lru_cache(maxsize=512)
 def render_sprite(text, style, size, color, glow=False, marker=None):
+    """Keep the public style role for layout, but cache pixel data by actual font."""
+    return _render_sprite(text, style, size, color, glow, marker, font_identity(style.font_path))
+
+
+@lru_cache(maxsize=512)
+def _render_sprite(text, style, size, color, glow, marker, identity):
     """Dibuja una palabra con sombra suave y, si se pide, brillo de su color (cacheado).
 
     marker: color de un resaltador detrás de la mitad de abajo de la palabra, centrado en la línea de base (como
     la línea de color de los ganchos del estilo ekia). Sirve para destacar palabras sobre fondos claros.
     """
     text = display_text(text, style)
-    font = load_font(style.font_path, size)
+    font = _load_font(identity, size, None)
     advance = text_advance(text, font, style.tracking_em)
     ascent, descent = font.getmetrics()
     box_height = ascent + descent

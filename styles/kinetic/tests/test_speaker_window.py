@@ -66,3 +66,21 @@ def test_glitch_only_affects_first_two_frames():
         assert idea_glitch(image, time, .19).tobytes() != image.tobytes()
     for time in (.16, .28):
         assert idea_glitch(image, time, .19) is image
+
+
+def test_last_explanation_gets_one_large_soft_portrait():
+    scenes = [PixelStageScene(start, start + .8, [
+        StageActor(next(iter(PROPS)), ((start, (520, 800)),), start, pixel_size=4)
+    ]) for start in (.2, 1.2)]
+    plan = ReelPlan("", "", scenes, [], None, (0, (540, 800)), defocus_intro=False)
+    _prepare_cutaways(plan, 50)
+    assert scenes[0].speaker_corner is None
+    left, top = scenes[-1].speaker_corner
+    footage = Image.new("RGB", CANVAS_SIZE, "lime")
+    frame = _compose(plan, FrameContext(1.6, footage, None, (540, 800)))
+    assert tuple(frame[top+155, left+297]) == (0, 255, 0)
+    assert 0 < frame[top+155, left+304, 1] < 255
+    assert frame[top+155, left+310, 1] < 100
+    scenes[-1].speaker_cutaway = False
+    _prepare_cutaways(plan, 50)
+    assert scenes[-1].speaker_corner is None and scenes[0].speaker_corner is not None

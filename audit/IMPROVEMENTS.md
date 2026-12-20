@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 133 hechas (9 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 134 hechas (10 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (133)
+## Hecho (134)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -143,6 +143,7 @@
 | 2026-12-20 | *sin commit todavía* | M45 | **Selección de codificador H.264 según tiempo y fidelidad.** La exportación usaba siempre libx264. En el reel de 567 cuadros, VAAPI codificó en 2,36 s frente a 7,56 s en CPU (medianas de tres pasadas). El selector compartido con EKIA mide una muestra local y descarta los candidatos que no compensen el costo, pierdan calidad o aumenten demasiado el peso. En caso de fallo del codificador acelerado repite el dibujo desde cero con CPU. | test_video_color.py comprueba color, audio, estado del registro tras reintento y conservación del archivo anterior. La prueba de EKIA test_video_encoder.py controla selección por plataforma, velocidad, SSIM, tamaño y salida parcial. |
 | 2026-12-20 | *sin commit todavía* | M46 | **Control temprano de pausas y selección de efectos en reels kinéticos.** La v9 tenía 34 sonidos en 22,68 s. La v10 conservó la imagen con 10 sonidos. El análisis previo a la mezcla midió 130 ms de pausa entre herramienta y para. La v11 dejó 60 ms y las ocho uniones quedaron entre 60 y 110 ms. | Pruebas de audio real, planificación y linter. La regla sound.burst detecta la v9 y acepta v10 y v11. El verificador no detectó palabras cortadas. |
 | 2026-12-20 | *sin commit todavía* | M47 | **Avisos de continuidad según la puntuación.** Los 60 ms dentro de una frase y 110 ms tras una coma de IMG_5304 v11 pasaban el control fijo de 120 ms. Ahora se distinguen frases, comas y oraciones sin recortar automáticamente. | La v11 dispara dos avisos y la v12 ninguno, con 30 y 80 ms. Pruebas de audio con pausas protegidas y transcripciones incompletas. El linter repite el control con audio sin mezclar y prioriza las marcas explícitas de acortar sobre la clasificación automática. |
+| 2026-12-20 | *sin commit todavía* | M48 | **Plano dividido con tipografía de marca y subtítulos por sentido.** Los gráficos a pantalla completa reemplazaban al orador. En IMG_5304 v13 el acta y el descargo aparecen arriba, con el orador en la mitad inferior y espacio sobre la cabeza. Se pueden usar fuentes por perfil, proyecto y versión. La v12 es la base predeterminada. El plano dividido se activa por pedido y el retrato de 310 px queda reservado para la última escena apta. | Se verificaron los 542 cuadros, la mezcla y el recorrido del texto. Pruebas de colisiones, seguimiento de ojos, lectura de fuentes, agrupación de palabras y aislamiento entre procesos. |
 
 ## En curso (1)
 

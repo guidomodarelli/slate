@@ -18,6 +18,8 @@ import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
                        FRAMES_PER_SECOND, GRAIN_STRENGTH, TRACKING_SIZE, VIDEO_CRF)
 from audio_preflight import warn_before_mix
+from brand import with_plan_fonts
+from fonts import current_brand_fonts, set_brand_fonts
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from effects import defocus, idea_glitch
 from face_avoidance import keep_off_face
@@ -102,6 +104,7 @@ class ReelPlan:
     premium: bool = False
     speaker_window: bool = True
     idea_glitch: bool = True
+    brand_fonts: dict = field(default_factory=current_brand_fonts, repr=False)
     glitch_start: float = field(default=None, init=False, repr=False)
     eye_span_in_use: float = field(default=None, init=False, repr=False)
 
@@ -321,6 +324,8 @@ def _prepare(plan):
     keep_off_face(plan, frame_count, eye_track, plan.eye_span_in_use, _scene_at,
                   video_cut_times=_video_cut_times(plan.video_path))
     _prepare_cutaways(plan, frame_count)
+    from composition import check_split_layout
+    check_split_layout(plan, frame_count, eye_track, _scene_at)
     return frame_count, eye_track
 
 
@@ -491,6 +496,7 @@ def _start_worker(plan_bytes):
     global _worker_plan
     _use_utf8_output()
     _worker_plan = pickle.loads(plan_bytes)
+    set_brand_fonts(_worker_plan.brand_fonts)
 
 
 def _draw_in_worker(frame_index, display, analysis, eye_center):
@@ -639,6 +645,7 @@ def _export_video(plan, frame_count, encode):
                                 video_filter=output_filter(GRAIN_STRENGTH), output=plan.output_path, render=attempt)
 
 
+@with_plan_fonts
 def render(plan):
     _use_utf8_output()
     started = clock.time()
@@ -696,6 +703,7 @@ def _read_still(video_path, frame_index, size, extra_filter=None):
     raise first_error
 
 
+@with_plan_fonts
 def render_stills(plan, times, output_folder):
     """Cuadros sueltos en PNG para revisar el diseño sin renderizar todo el video.
 
