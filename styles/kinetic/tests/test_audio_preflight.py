@@ -69,6 +69,13 @@ def test_targets_follow_the_previous_word_even_at_rounded_joins(tmp_path, capsys
                    {"mark": {"decision": "keep"}, "start": 12.95, "end": 14.05}]}))
     warn_before_mix(path, cuts, [])
     assert not capsys.readouterr().out
+    for kind in ("action", "emphasis"):
+        path.with_suffix(".pauses.json").write_text(json.dumps({
+            "pauses": [{"kind": kind, "mark": {"decision": "shorten"}, "start": 10.95, "end": 12.05},
+                       {"mark": {"decision": "keep"}, "start": 12.95, "end": 14.05}]}))
+        warn_before_mix(path, cuts, [])
+        warning = capsys.readouterr().out
+        assert warning.count("Unión") == 1 and "1.000 s" in warning
     path.with_suffix(".words.json").write_text("{")
     warn_before_mix(path, cuts, [])
     assert "120 ms" in capsys.readouterr().out

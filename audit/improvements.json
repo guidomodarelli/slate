@@ -2599,11 +2599,14 @@
       "date": "2026-12-20",
       "commit": null,
       "evidence": "Los 60 ms dentro de una frase y 110 ms tras una coma de IMG_5304 v11 pasaban el control fijo de 120 ms. Ahora se distinguen frases, comas y oraciones sin recortar automáticamente.",
-      "verified_by": "La v11 dispara dos avisos y la v12 ninguno, con 30 y 80 ms. Pruebas de audio con pausas protegidas y transcripciones incompletas.",
+      "verified_by": "La v11 dispara dos avisos y la v12 ninguno, con 30 y 80 ms. Pruebas de audio con pausas protegidas y transcripciones incompletas. El linter repite el control con audio sin mezclar y prioriza las marcas explícitas de acortar sobre la clasificación automática.",
       "files": [
         "styles/kinetic/audio_preflight.py",
         "styles/kinetic/tests/test_audio_preflight.py",
-        "styles/kinetic/STYLE.md"
+        "styles/kinetic/STYLE.md",
+        "verification/phrase_continuity.py",
+        "verification/editorial_lint/continuity_measure.py",
+        "verification/tests/test_phrase_continuity.py"
       ]
     }
   ],
