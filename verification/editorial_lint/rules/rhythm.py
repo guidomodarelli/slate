@@ -1,7 +1,7 @@
 """Rhythm: the face with subtitles must not stay alone for too long."""
 from ..constants import BARE_STRETCH_ERROR_SECONDS, BARE_STRETCH_WARN_SECONDS
 from ..measures import illustrations_of
-from ..model import ERROR, WARNING, Finding, rule, span_text
+from ..model import ERROR, INFO, WARNING, Finding, rule, span_text
 
 BARE_STRETCH_FIX = ("sumá una ilustración (PixelProp, PixelPropSequence, un ícono de auto_inserts), una escena a pantalla "
                     "completa (PixelStageScene) o un pixelado (Pixelate) en cada idea nueva del relato, o dividí el "
@@ -35,3 +35,15 @@ def check_bare_stretch(context):
                     f"hay {longest:.1f} s seguidos con solo la cara y los subtítulos, sin ilustración, escena ni "
                     f"pixelado (límite: aviso desde {BARE_STRETCH_WARN_SECONDS:g} s, error desde "
                     f"{BARE_STRETCH_ERROR_SECONDS:g} s): {span_text(long_ones)}", BARE_STRETCH_FIX, tuple(long_ones))]
+
+
+@rule("rhythm.phrase-continuity", "silencio excesivo según la puntuación en una unión")
+def check_continuity(context):
+    rule_id = "rhythm.phrase-continuity"
+    if context.continuity is None:
+        return [Finding(rule_id, INFO, "No se pudo medir la continuidad con audio sin mezclar.",
+                        "Verificá el corte, el crudo y su lista de cortes, y ejecutá el control con video.")]
+    return [Finding(rule_id, WARNING if cut is not None else INFO, message,
+                    "Revisá la unión en el corte sin música y conservá las pausas intencionales.",
+                    ((cut, cut),) if cut is not None else ())
+            for cut, message in context.continuity]

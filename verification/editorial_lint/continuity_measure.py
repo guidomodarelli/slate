@@ -1,0 +1,126 @@
+"""Use the unmixed cut only with a matching rebased manifest, never the soundtrack of the reel."""
+from pathlib import Path
+
+import numpy as np
+
+from phrase_continuity import intentional_cuts, join_warnings
+from reel_contracts import (JOINED_PATH_KEYS, JOINED_PIECES_KEY, PAUSES_SUFFIX, CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY, MANIFEST_SEGMENTS_KEY,
+                            MANIFEST_SOURCE_KEY, SOUND_SUFFIX, companion_path, cut_times_in_video, find_cuts_manifest,
+                            manifest_pieces, rebase_cuts_manifest)
+from thresholds import ANALYSIS_SAMPLE_RATE
+from voice_analysis import load_mono
+
+
+def _cut_for(reel, manifest):
+    from checks import load_cuts_manifest
+
+    matches = []
+    folders = {reel.parent, reel.parent.parent / "cuts", reel.parent / "cuts"}
+    if reel.parent.parent.name == "pieces":
+        folders.add(reel.parent.parent.parent / "cuts")
+    for folder in folders:
+        for sibling in folder.glob(f"*{CUTS_MANIFEST_SUFFIX}"):
+            cut = sibling.with_name(sibling.name[:-len(CUTS_MANIFEST_SUFFIX)] + ".mp4")
+            if folder.name != "cuts" and not cut.stem.endswith(("_cut", "_corte")):
+                continue
+            if cut.resolve() == reel or Path(companion_path(cut, SOUND_SUFFIX)).exists():
+                continue
+            try:
+                candidate = load_cuts_manifest(sibling)
+            except (OSError, ValueError):
+                continue
+            if rebase_cuts_manifest(candidate, str(folder), str(reel.parent)) == manifest:
+                matches.append(cut)
+    return matches[0] if len(matches) == 1 else None
+
+
+def _segments(folder, manifest):
+    """Mirror the four decimal places used by piece_join when flattening segments."""
+    return [((folder / piece[MANIFEST_SOURCE_KEY]).resolve(), round(start, 4), round(end, 4))
+            for piece in manifest_pieces(manifest) for start, end in piece[MANIFEST_SEGMENTS_KEY]]
+
+
+def _protected_indices(path, manifest, active=frozenset()):
+    """Map internal boundaries by segment index, preserving rendered offsets and repeated pieces."""
+    from checks import load_cuts_manifest
+
+    if path in active:
+        raise ValueError("Hay un ciclo en las listas de piezas.")
+    expected = _segments(path.parent, manifest)
+    protected = set()
+    offset = 0
+    video_key, list_key = JOINED_PATH_KEYS
+    for piece in manifest[JOINED_PIECES_KEY]:
+        child = (path.parent / piece[list_key]).resolve()
+        original = load_cuts_manifest(child)
+        segments = _segments(child.parent, original)
+        if not segments or expected[offset:offset + len(segments)] != segments:
+            raise ValueError("Los segmentos de la pieza ya no coinciden con el reel.")
+        if original.get(JOINED_PIECES_KEY):
+            indices = _protected_indices(child, original, active | {path})
+        else:
+            video = (path.parent / piece[video_key]).resolve()
+            source = video if Path(companion_path(video, PAUSES_SUFFIX)).exists() else _cut_for(video, original)
+            kept = intentional_cuts(source or video, original)
+            indices = [index for index, time in enumerate(cut_times_in_video(original)) if round(time, 6) in kept]
+        protected.update(offset + index for index in indices)
+        offset += len(segments)
+    if offset != len(expected):
+        raise ValueError("La lista de piezas no cubre el reel.")
+    return protected
+
+
+def _raw_audio(reel, pieces, tolerance):
+    segments = []
+    for piece in pieces:
+        source = (reel.parent / piece[MANIFEST_SOURCE_KEY]).resolve()
+        if not source.is_file() or source == reel or Path(companion_path(source, SOUND_SUFFIX)).exists():
+            return None
+        audio = load_mono(source)
+        length = 0
+        for start, end in piece[MANIFEST_SEGMENTS_KEY]:
+            first, stop = round(start * ANALYSIS_SAMPLE_RATE), round(end * ANALYSIS_SAMPLE_RATE)
+            if first < 0 or stop > len(audio) or first >= stop:
+                return None
+            segments.append(audio[first:stop])
+            length += stop - first
+        if abs(length / ANALYSIS_SAMPLE_RATE - piece[MANIFEST_PIECE_DURATION_KEY]) > tolerance:
+            return None
+    return np.concatenate(segments)
+
+
+def measure_continuity(reel_path, duration, fps):
+    """None means the evidence is missing. An empty list is a measured pass."""
+    from checks import load_cuts_manifest
+
+    reel = Path(reel_path).resolve()
+    path = find_cuts_manifest(reel)
+    if not path:
+        return None
+    try:
+        manifest = load_cuts_manifest(path)
+        pieces = manifest_pieces(manifest)
+        tolerance = 2 / fps
+        if not pieces or abs(sum(piece[MANIFEST_PIECE_DURATION_KEY] for piece in pieces) - duration) > tolerance:
+            return None
+        cuts = [round(time, 6) for time in cut_times_in_video(manifest)]
+        if not cuts:
+            return []
+        cut = _cut_for(reel, manifest)
+        samples = None
+        if cut and cut.is_file():
+            try:
+                samples = load_mono(cut)
+            except (OSError, RuntimeError):
+                samples = None
+        if samples is None or abs(len(samples) / ANALYSIS_SAMPLE_RATE - duration) > tolerance:
+            samples = _raw_audio(reel, pieces, tolerance)
+        if samples is None or abs(len(samples) / ANALYSIS_SAMPLE_RATE - duration) > tolerance:
+            return None
+        protected = set()
+        if manifest.get(JOINED_PIECES_KEY):
+            indices = _protected_indices(Path(path).resolve(), manifest)
+            protected = {cuts[index] for index in indices}
+        return list(join_warnings(reel, cuts, samples=samples, pause_source=cut, protected=protected))
+    except (OSError, RuntimeError, ValueError, TypeError, KeyError):
+        return None

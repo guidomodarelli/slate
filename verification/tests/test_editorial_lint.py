@@ -42,7 +42,7 @@ FRAME_SIZE = (1080, 1920)
 POOR_SECONDS = 22.8
 RICH_SECONDS = 41.5
 REAL_REELS_RELATIVE = os.path.join("3 Edited", "Multitas-descargo", "hook-1")
-ALL_RULE_IDS = {"rhythm.bare-stretch", "graphics.too-small",
+ALL_RULE_IDS = {"rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds"}
 
