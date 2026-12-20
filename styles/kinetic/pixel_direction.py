@@ -6,7 +6,8 @@ from editorial.anchors import UNCERTAIN, phrases
 from editorial.plan import render_preferences
 from pixel_audio import gesture
 from pixel_props import PROPS
-from pixel_stage import PixelStageScene, StageActor
+from constants import FRAMES_PER_SECOND
+from pixel_stage import POP_SECONDS, PixelStageScene, StageActor
 from reel_contracts import KINETIC_SOUND_GAP_SECONDS
 from scenes import TalkingScene
 from thresholds import MIN_GRAPHIC_SECONDS
@@ -66,7 +67,7 @@ class ConceptStage(PixelStageScene):
         size = max(max(PROPS[name].cells) for name in artwork)
         changes = ((start + (end-start)*.38, artwork[1]),) if len(artwork) > 1 else ()
         actor = StageActor(artwork[0], ((start, CENTER),), start, pixel_size=MAX_ART_SIZE//size,
-                           leave=end-.18, changes=changes)
+                           leave=end-POP_SECONDS-1/FRAMES_PER_SECOND, changes=changes)
         super().__init__(start, end, [actor])
 
 

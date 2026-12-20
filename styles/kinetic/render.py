@@ -648,13 +648,13 @@ def _export_video(plan, frame_count, encode):
                                 video_filter=output_filter(GRAIN_STRENGTH), output=plan.output_path, render=attempt)
 
 
-@with_plan_fonts
 def review_plan(plan):
     """Check the approved caption file and the actual headline, independently of the source sidecar."""
     words = plan.transcript_path or companion_path(plan.video_path, WORDS_SUFFIX)
     return review_words(plan.output_path, words, plan.opening_text)
 
 
+@with_plan_fonts
 def render(plan):
     _use_utf8_output()
     started = clock.time()

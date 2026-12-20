@@ -158,3 +158,11 @@ def test_preflight_reads_the_approved_transcript_and_the_actual_opening(tmp_path
     issues = review_plan(plan)
     assert any(item["time"] == 0 and "agenda" in item["advice"] for item in issues)
     assert any(item["time"] == .2 and "cita" in item["advice"] for item in issues)
+
+
+@pytest.mark.parametrize("start, end", [(0., 1.8), (2.021, 3.523)])
+def test_art_finishes_its_exit_before_the_last_frame(start, end):
+    stage = ConceptStage("payment", start, end)
+    last = (np.ceil(end * FRAMES_PER_SECOND) - 1) / FRAMES_PER_SECOND
+    assert stage.layout_parts(end - .21)
+    assert not stage.layout_parts(last)

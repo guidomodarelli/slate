@@ -1614,6 +1614,14 @@ def test_the_engine_loudness_filter_leaves_the_audio_where_the_verifier_wants_it
     assert abs(after - TARGET_LOUDNESS_LUFS) <= 0.5, f"quedó en {after:.1f} LUFS"
 
 
+class BrandCaption(Overlay):
+    """Use the project's live typeface when a custom plan draws a caption during export."""
+    def _draw(self, canvas, time):
+        from typography import GROTESK, load_font
+        font = load_font(GROTESK.font_path, 64)
+        ImageDraw.Draw(canvas).text((100, 1300), "Más tiempo", fill=WHITE, font=font)
+
+
 def test_drawing_in_several_processes_gives_the_same_reel_and_layout_as_in_one():
     """M3: el render reparte los cuadros entre procesos; el video y el layout tienen que salir iguales que en uno solo."""
     import render
@@ -1628,9 +1636,10 @@ def test_drawing_in_several_processes_gives_the_same_reel_and_layout_as_in_one()
                                    scenes=[TalkingScene(0.0, SHORT_VIDEO_SECONDS, timeline)],
                                    text_blocks=[WordBlock(build_stack([[WordSpec("hola", 0.0), WordSpec("vos", 0.3)]],
                                                                       size=120), anchor=(100, 300), end=0.9),
-                                                StopwatchSpin(0.2, 0.8, center=(700, 600), pixel_size=6)],
+                                                StopwatchSpin(0.2, 0.8, center=(700, 600), pixel_size=6),
+                                                BrandCaption(0.0, 0.8)],
                                    framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
-                                   defocus_intro=False)
+                                   defocus_intro=False, brand_fonts={"grotesk": fonts.find_font("serif")})
             previous = os.environ.get(render.RENDER_WORKERS_VARIABLE)
             os.environ[render.RENDER_WORKERS_VARIABLE] = workers
             try:
