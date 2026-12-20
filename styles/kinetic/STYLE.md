@@ -108,3 +108,15 @@ Para una edición completa seguí el [recorrido del pedido](../../AGENTS.md#cóm
 Tanto los planes manuales como los automáticos usan HyperFrames y GSAP para animar las entradas de las palabras y los íconos flotantes. Los títulos, las pilas y el karaoke usan texto SVG con las fuentes locales. Para palabras inclinadas, con resaltador o sin datos tipográficos se anima la imagen transparente de Pillow. En cada lote anima la escala, la perspectiva, el desenfoque y la opacidad. Solo procesa los cuadros de entrada. Después, Python mide la tinta real, ubica cada capa según la cara, aplica la máscara de la persona y compone el video. En los planes manuales, HyperFrames anima la entrada de los objetos PixelProp y Python conserva el movimiento en pasos enteros.
 
 Con el kit instalado, el modo predeterminado `EKIA_HYPERFRAMES=auto` usa el navegador local si está disponible. Para exigir HyperFrames usá `EKIA_HYPERFRAMES=on`. Con `EKIA_HYPERFRAMES=off` se conservan las entradas originales de Pillow sin navegador. Un error durante el render interrumpe la exportación. La prueba `tests/test_kinetic_graphics.py` comprueba la transparencia, la animación y el cambio de palabra en los fotogramas de la línea de tiempo.
+
+### El orador en las escenas gráficas
+
+En el estilo clásico y con el acabado premium, las escenas de objetos pixelados y los planos de apoyo mantienen al orador en una ventana circular con borde difuminado. El recorte sigue los ojos. La ventana conserva una esquina segura durante toda la escena y se omite si ninguna queda libre de textos y gráficos. Usá `speaker_window=False` en `ReelPlan` si la ilustración debe quedar sola.
+
+Al pasar por primera vez a una de estas escenas con un efecto de sonido sincronizado y sin un pixelado cercano, un glitch de dos cuadros desplaza franjas de color en el fondo. El texto y la ventana quedan nítidos. Se conservan los pixelados del plan. Para desactivar el glitch usá `idea_glitch=False`.
+
+### Composición y acabado de cristal
+
+Consultá las [referencias de movimiento](references.md) para elegir una animación que explique cada idea. En una demo, hacé que el mismo objeto se abra, despliegue sus partes y se cierre. Reservá un golpe sonoro para la acción importante. Cuando haya varios pasos, mostrá el estado en curso antes de marcarlo como completo.
+
+El kinético clásico conserva el amarillo y suma un reflejo de entrada en las palabras SVG destacadas. Si piden cristal, metal y brillo naranja, iniciá el argumento `--brief` con `[cristal]` y usá `--style kinetic` con `EKIA_HYPERFRAMES=on`. En un plan manual usá `premium=True`. El acabado usa una placa translúcida con borde metálico y acento naranja en las palabras clave compatibles. Los textos con resaltador o inclinados conservan el dibujo de Pillow.

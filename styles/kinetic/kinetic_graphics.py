@@ -44,7 +44,7 @@ def _entrances(blocks, enabled):
             yield block.motion_frames, image, block.start, duration, "icon", None
 
 
-def _bake(batch, renderer):
+def _bake(batch, renderer, premium):
     markup, shots, targets = [], [], []
     fonts = {}
     width = height = 0
@@ -57,7 +57,7 @@ def _bake(batch, renderer):
         zoom = SLAM_START_SCALE if entrance == "slam" else 0.55 if entrance == "pop" else 1
         width = max(width, image.width)
         height = max(height, image.height)
-        markup.append(svg_word(word, fonts) if word else f'<img class="kinetic-sprite" src="{_png_url(image)}">')
+        markup.append(svg_word(word, fonts, len(shots), premium) if word else f'<img class="kinetic-sprite" src="{_png_url(image)}">')
         shots.append(dict(index=len(targets), count=stop-first+int(bool(word)), delay=first / FRAMES_PER_SECOND - start,
                           duration=duration, horizontal=horizontal, vertical=vertical, zoom=zoom,
                           icon=entrance == "icon", fade=entrance == "fade"))
@@ -82,6 +82,10 @@ def _bake(batch, renderer):
             filter: 'blur(' + (shot.icon ? 0 : 6 * remaining ** 2) + 'px)'
         }, {scale: 1, rotationY: 0, rotationX: 0, rotationZ: 0, filter: 'blur(0px)',
             duration, ease: 'power2.out', immediateRender: false}, start);
+        const shine = sprite.querySelector('.shine');
+        if (shine) {
+            timeline.to(shine, {attr: {x1: 1.05, x2: 1.45}, duration, ease:'none'}, start);
+        }
         const opacity = Math.min(1, (1 - remaining) * (shot.fade ? 1 : 3));
         timeline.fromTo(sprite, {opacity}, {opacity: 1, duration: duration * (shot.fade ? 1 : 0.4),
             ease: 'none', immediateRender: false}, start);
@@ -108,7 +112,7 @@ def _bake(batch, renderer):
                 destination[index] = path.read_bytes()
 
 
-def prepare_graphics(blocks):
+def prepare_graphics(blocks, *, premium=False):
     """Only the kit owns the browser runtime. Older kits keep their native renderer."""
     if str(KIT_TOOLS) not in sys.path:
         sys.path.append(str(KIT_TOOLS))
@@ -120,7 +124,7 @@ def prepare_graphics(blocks):
         hyperframes = None
     entrances = list(_entrances(blocks, hyperframes is not None and hyperframes.available()))
     for index in range(0, len(entrances), BATCH_SIZE):
-        _bake(entrances[index:index+BATCH_SIZE], hyperframes)
+        _bake(entrances[index:index+BATCH_SIZE], hyperframes, premium)
 
 
 def sprite_at(frames, video_time):

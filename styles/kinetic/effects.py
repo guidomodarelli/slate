@@ -6,7 +6,7 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from constants import (CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, DEFOCUS_MAX_RADIUS_PX, DEFOCUS_SECONDS,
+from constants import (FRAMES_PER_SECOND, CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, DEFOCUS_MAX_RADIUS_PX, DEFOCUS_SECONDS,
                        LEAK_HIGHLIGHT, LEAK_ORANGE, LEAK_STROKE, LEAK_YELLOW, LIGHT_LEAK_FALL_SECONDS,
                        LIGHT_LEAK_RISE_SECONDS, PIXELATE_HALF_SECONDS, PIXELATE_MAX_BLOCK_PX, ZOOM_BLUR_SAMPLES)
 from motion import clamp01, ease_in_cubic, ease_out_cubic
@@ -175,3 +175,18 @@ def directional_blur_frame(frame, delta_x, delta_y):
         offset_y = int(round(pad_y + fraction * delta_y))
         accumulator += padded[offset_y:offset_y + height, offset_x:offset_x + width]
     return (accumulator / samples).astype(np.uint8)
+
+
+def idea_glitch(frame, time, start):
+    """Two localized channel offsets on the incoming cutaway, before the captions."""
+    step = math.floor((time - start) * FRAMES_PER_SECOND + 1e-8)
+    if step not in (0, 1):
+        return frame
+    shifted = np.array(frame)
+    for top, height, direction in ((.24, .025, 1), (.42, .05, -1), (.72, .018, 1)):
+        row = round(frame.height * top)
+        band = shifted[row:row + round(frame.height * height)]
+        offset = direction * (14 if step == 0 else -5)
+        for channel, distance in enumerate((offset, offset//2, -offset)):
+            band[:, :, channel] = np.roll(band[:, :, channel], distance, axis=1)
+    return Image.fromarray(shifted)

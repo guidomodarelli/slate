@@ -10,11 +10,12 @@ from pathlib import Path
 import subprocess
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageOps
 
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
 from face_avoidance import face_boxes, ink_boxes, keep_off_face
 from reel_contracts import SCENE_LINK
+from graphics import vignette_image
 from layout_record import KIND_GRAPHIC, active_recorder
 from motion import ease_out_cubic, paste_rgba
 from overlays import POP_SECONDS, Overlay
@@ -22,7 +23,7 @@ from pixel_morph import MORPH_SECONDS, switch_order
 from pixel_stage import BOB_PERIOD_SECONDS, BOB_PX, DEFAULT_BACKGROUND_PIXEL, pixel_grid_background
 from render import _scene_at
 from safe_layout import ICONS_TOP, SAFE_CENTER_X, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X, UPPER_RIGHT
-from scenes import Scene, ScenePart, TalkingScene
+from scenes import GraphicCutaway, ScenePart, TalkingScene
 from text_layers import WordBlock
 from thresholds import MIN_GRAPHIC_SECONDS as MIN_SCENE_SECONDS
 from video_io import FFMPEG
@@ -124,7 +125,7 @@ class FloatingIcon(Overlay):
             paste_rgba(canvas, sprite, self.x - width / 2, self.y + bob - height / 2)
 
 
-class InsertScene(Scene):
+class InsertScene(GraphicCutaway):
     """Fit the whole frame into the free space, without compositing the source audio."""
 
     def __init__(self, entries, folder, index, duration):
@@ -224,6 +225,8 @@ class InsertScene(Scene):
             )
         with drawing:
             paste_rgba(canvas, self._draw_at(context.time, (right - left, bottom - top)), left, top)
+        if self.speaker_corner is not None:
+            return ImageChops.multiply(canvas.convert("RGB"), vignette_image(.24)).convert("RGBA")
         return canvas
 
     def layout_parts(self, time):

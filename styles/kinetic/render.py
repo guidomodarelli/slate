@@ -17,7 +17,7 @@ import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
                        FRAMES_PER_SECOND, GRAIN_STRENGTH, TRACKING_SIZE, VIDEO_CRF)
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
-from effects import defocus
+from effects import defocus, idea_glitch
 from face_avoidance import keep_off_face
 from face_size import EyeSpan, estimate_eye_span, sample_frames
 from layout_record import KIND_FACE, KIND_GRAPHIC, LayoutRecorder, element_identity
@@ -31,7 +31,7 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, 
 from reel_contracts import (SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_END_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
                             SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY)
 from safe_layout import warn_about_scenes
-from scenes import FrameContext, TalkingScene
+from scenes import FrameContext, GraphicCutaway, TalkingScene
 from segmentation import wall_foreground_share
 from sound import MUSIC_DEFAULT_LEVEL_DB, BackgroundMusic, build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
@@ -96,6 +96,10 @@ class ReelPlan:
     eye_span_px: float = None
     music_path: str = None
     music_level_db: float = MUSIC_DEFAULT_LEVEL_DB
+    premium: bool = False
+    speaker_window: bool = True
+    idea_glitch: bool = True
+    glitch_start: float = field(default=None, init=False, repr=False)
     eye_span_in_use: float = field(default=None, init=False, repr=False)
 
 
@@ -151,6 +155,11 @@ def _compose(plan, context, recorder=None):
     time = context.time
     scene = _scene_at(plan.scenes, time)
     canvas = scene.render(context).convert("RGBA")
+    if plan.glitch_start is not None and scene.start == plan.glitch_start:
+        canvas = idea_glitch(canvas, time, scene.start)
+    if isinstance(scene, GraphicCutaway) and scene.speaker_corner is not None:
+        from speaker_window import draw_window
+        draw_window(canvas, context, scene.speaker_corner)
     visible = [(index, block) for index, block in enumerate(plan.text_blocks, 1)
                if block.is_visible(_element_time(block, time))]
     behind = [(index, block) for index, block in visible if block.has_words_behind()]
@@ -295,7 +304,10 @@ def _prepare(plan):
     duration = probe_duration(plan.video_path)
     frame_count = int(duration * FRAMES_PER_SECOND)
     from kinetic_graphics import prepare_graphics
-    prepare_graphics(plan.text_blocks)
+    for scene in plan.scenes:
+        if isinstance(scene, GraphicCutaway):
+            scene.speaker_corner = None
+    prepare_graphics(plan.text_blocks, premium=plan.premium)
     warn_about_scenes(plan.scenes, frame_count, _scene_at)
     _warn_if_the_wall_breaks_the_mask(plan, frame_count)
     print("[1/3] Siguiendo tus ojos cuadro a cuadro…", flush=True)
@@ -305,7 +317,27 @@ def _prepare(plan):
                   lambda frame_index: _read_still(plan.video_path, frame_index, ANALYSIS_SIZE), _scene_at)
     keep_off_face(plan, frame_count, eye_track, plan.eye_span_in_use, _scene_at,
                   video_cut_times=_video_cut_times(plan.video_path))
+    _prepare_cutaways(plan, frame_count)
     return frame_count, eye_track
+
+
+def _prepare_cutaways(plan, frame_count):
+    from constants import PIXELATE_HALF_SECONDS
+    from speaker_window import place_windows
+    place_windows(plan, frame_count)
+    plan.glitch_start = None
+    if plan.idea_glitch:
+        for scene in plan.scenes:
+            if not isinstance(scene, GraphicCutaway) or scene.start <= 0:
+                continue
+            if not any(abs(event.time - scene.start) <= 1 / FRAMES_PER_SECOND for event in plan.sound_events):
+                continue
+            if all(
+                abs(effect.peak_time - scene.start) > PIXELATE_HALF_SECONDS + 2 / FRAMES_PER_SECOND
+                for effect in plan.pixelates
+            ):
+                plan.glitch_start = scene.start
+                break
 
 
 def _frames(plan, frame_count, eye_track):
@@ -596,6 +628,8 @@ def render(plan):
         finally:
             writer.close()
         transitions = [effect.peak_time for effect in plan.pixelates]
+        if plan.glitch_start is not None:
+            transitions.append(plan.glitch_start)
         transitions.extend(moment for scene in plan.scenes if isinstance(scene, TalkingScene)
                            for moment in scene.timeline.cut_times() if scene.start <= moment < scene.end)
         layout_path = recorder.write(plan.output_path, frame_count, transitions=transitions)

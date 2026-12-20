@@ -53,3 +53,21 @@ def test_svg_hold(monkeypatch):
     assert word.motion_frames["rest"].getbbox()
     assert word.motion_frames["rest"].size == word.image.size
     assert sprite_at(icon.motion_frames, .08).getbbox()
+
+
+def test_optional_glass_finish_uses_orange_and_keeps_the_default_yellow(monkeypatch):
+    from constants import YELLOW
+    from text_layers import build_karaoke, WordSpec
+    blocks = build_karaoke([WordSpec("Acción", 0, YELLOW)], (360, 200), 92, 1)
+    monkeypatch.delenv("EKIA_HYPERFRAMES", raising=False)
+    prepare_graphics(blocks)
+    word = blocks[0].words[0]
+    if not word.motion_frames:
+        pytest.skip("Falta HyperFrames")
+    def bright_green(image):
+        return max(green for red, green, blue, alpha in image.get_flattened_data()
+                   if red > 240 and blue < 35 and alpha > 245)
+    assert bright_green(word.motion_frames["rest"]) > 190
+    prepare_graphics(blocks, premium=True)
+    assert bright_green(word.motion_frames["rest"]) < 170
+    assert word.color == YELLOW
