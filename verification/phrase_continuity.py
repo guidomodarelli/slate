@@ -44,7 +44,7 @@ def _keep(pause):
             or pause.get(PAUSE_KIND_KEY) in (PAUSE_KIND_ACTION, PAUSE_KIND_EMPHASIS))
 
 
-def _intentional_cuts(path):
+def intentional_cuts(path, manifest=None):
     """Pause timestamps describe the raw source, whereas joins refer to the assembled cut."""
     sidecar = Path(companion_path(path, PAUSES_SUFFIX))
     if not sidecar.exists():
@@ -54,7 +54,8 @@ def _intentional_cuts(path):
                  if _keep(pause)]
     if not protected:
         return set()
-    manifest = json.loads(Path(find_cuts_manifest(path)).read_text(encoding="utf-8"))
+    if manifest is None:
+        manifest = json.loads(Path(find_cuts_manifest(path)).read_text(encoding="utf-8"))
     pieces = manifest_pieces(manifest)
     if len(pieces) != 1:
         raise ValueError("No se puede atribuir la pausa a una única fuente.")
@@ -63,7 +64,7 @@ def _intentional_cuts(path):
             if any(left <= end <= start <= right for left, right in protected)}
 
 
-def join_warnings(path, cuts, *, samples=None, pause_source=None):
+def join_warnings(path, cuts, *, samples=None, pause_source=None, protected=()):
     """Return (cut time, warning), using None for a limitation of the evidence."""
     if not cuts:
         return
@@ -81,10 +82,11 @@ def join_warnings(path, cuts, *, samples=None, pause_source=None):
         pause_path = pause_source or path
         if not Path(companion_path(pause_path, PAUSES_SUFFIX)).exists():
             pause_path = path
-        intentional = _intentional_cuts(pause_path)
+        intentional = intentional_cuts(pause_path)
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         yield None, f"No pude comprobar las pausas intencionales. Revisá los avisos con el guion. {error}"
         intentional = set()
+    intentional.update(protected)
     if samples is None:
         samples = load_mono(path)
     duration = len(samples) / ANALYSIS_SAMPLE_RATE

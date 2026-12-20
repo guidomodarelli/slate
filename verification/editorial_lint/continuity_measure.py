@@ -3,8 +3,8 @@ from pathlib import Path
 
 import numpy as np
 
-from phrase_continuity import join_warnings
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY, MANIFEST_SEGMENTS_KEY,
+from phrase_continuity import intentional_cuts, join_warnings
+from reel_contracts import (JOINED_PATH_KEYS, JOINED_PIECES_KEY, PAUSES_SUFFIX, CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY, MANIFEST_SEGMENTS_KEY,
                             MANIFEST_SOURCE_KEY, SOUND_SUFFIX, companion_path, cut_times_in_video, find_cuts_manifest,
                             manifest_pieces, rebase_cuts_manifest)
 from thresholds import ANALYSIS_SAMPLE_RATE
@@ -15,7 +15,10 @@ def _cut_for(reel, manifest):
     from checks import load_cuts_manifest
 
     matches = []
-    for folder in {reel.parent, reel.parent.parent / "cuts", reel.parent / "cuts"}:
+    folders = {reel.parent, reel.parent.parent / "cuts", reel.parent / "cuts"}
+    if reel.parent.parent.name == "pieces":
+        folders.add(reel.parent.parent.parent / "cuts")
+    for folder in folders:
         for sibling in folder.glob(f"*{CUTS_MANIFEST_SUFFIX}"):
             cut = sibling.with_name(sibling.name[:-len(CUTS_MANIFEST_SUFFIX)] + ".mp4")
             if folder.name != "cuts" and not cut.stem.endswith(("_cut", "_corte")):
@@ -29,6 +32,42 @@ def _cut_for(reel, manifest):
             if rebase_cuts_manifest(candidate, str(folder), str(reel.parent)) == manifest:
                 matches.append(cut)
     return matches[0] if len(matches) == 1 else None
+
+
+def _segments(folder, manifest):
+    """Mirror the four decimal places used by piece_join when flattening segments."""
+    return [((folder / piece[MANIFEST_SOURCE_KEY]).resolve(), round(start, 4), round(end, 4))
+            for piece in manifest_pieces(manifest) for start, end in piece[MANIFEST_SEGMENTS_KEY]]
+
+
+def _protected_indices(path, manifest, active=frozenset()):
+    """Map internal boundaries by segment index, preserving rendered offsets and repeated pieces."""
+    from checks import load_cuts_manifest
+
+    if path in active:
+        raise ValueError("Hay un ciclo en las listas de piezas.")
+    expected = _segments(path.parent, manifest)
+    protected = set()
+    offset = 0
+    video_key, list_key = JOINED_PATH_KEYS
+    for piece in manifest[JOINED_PIECES_KEY]:
+        child = (path.parent / piece[list_key]).resolve()
+        original = load_cuts_manifest(child)
+        segments = _segments(child.parent, original)
+        if not segments or expected[offset:offset + len(segments)] != segments:
+            raise ValueError("Los segmentos de la pieza ya no coinciden con el reel.")
+        if original.get(JOINED_PIECES_KEY):
+            indices = _protected_indices(child, original, active | {path})
+        else:
+            video = (path.parent / piece[video_key]).resolve()
+            source = video if Path(companion_path(video, PAUSES_SUFFIX)).exists() else _cut_for(video, original)
+            kept = intentional_cuts(source or video, original)
+            indices = [index for index, time in enumerate(cut_times_in_video(original)) if round(time, 6) in kept]
+        protected.update(offset + index for index in indices)
+        offset += len(segments)
+    if offset != len(expected):
+        raise ValueError("La lista de piezas no cubre el reel.")
+    return protected
 
 
 def _raw_audio(reel, pieces, tolerance):
@@ -78,6 +117,10 @@ def measure_continuity(reel_path, duration, fps):
             samples = _raw_audio(reel, pieces, tolerance)
         if samples is None or abs(len(samples) / ANALYSIS_SAMPLE_RATE - duration) > tolerance:
             return None
-        return list(join_warnings(reel, cuts, samples=samples, pause_source=cut))
+        protected = set()
+        if manifest.get(JOINED_PIECES_KEY):
+            indices = _protected_indices(Path(path).resolve(), manifest)
+            protected = {cuts[index] for index in indices}
+        return list(join_warnings(reel, cuts, samples=samples, pause_source=cut, protected=protected))
     except (OSError, RuntimeError, ValueError, TypeError, KeyError):
         return None

@@ -61,3 +61,32 @@ def test_clean_cut_then_raw_then_unavailable(tmp_path):
     assert findings()[0].severity == INFO
     _tone(tmp_path / "take.wav")
     assert findings()[0].severity == WARNING
+
+
+def test_joined_pieces_map_internal_marks_but_not_the_seam(tmp_path):
+    """Both the flattened and the multi-source list retain the same local decisions."""
+    _tone(tmp_path / "take.wav")
+    reel = tmp_path / "reel.mp4"
+    reel.with_suffix(".words.json").write_text(json.dumps([
+        dict(word="otra", start=.6, end=.96), dict(word="más", start=1.6, end=1.96)]))
+    cuts = tmp_path / "cuts"
+    cuts.mkdir()
+    pieces = tmp_path / "pieces" / "v1"
+    pieces.mkdir(parents=True)
+    joined, sources = [], []
+    for name, segments in (("hook", [[0, 1]]), ("body", [[1, 2], [2, 4]])):
+        source = dict(fuente="take.wav", transcripcion_fuente="take.words.json", segmentos=segments)
+        sources.append(source)
+        joined.append(dict(video=f"pieces/v1/{name}.mp4", lista=f"pieces/v1/{name}.cuts.json"))
+        for folder, prefix in ((pieces, "../../"), (cuts, "../")):
+            manifest = dict(source, fuente=prefix+"take.wav", transcripcion_fuente=prefix+"take.words.json")
+            (folder / f"{name}.cuts.json").write_text(json.dumps(manifest))
+    pauses = cuts / "body.pauses.json"
+    final = reel.with_suffix(".cuts.json")
+    for data in (dict(sources[0], segmentos=[[0, 1], [1, 2], [2, 4]]),
+                 dict(piezas=[dict(sources[0], duracion=1), dict(sources[1], duracion=3)])):
+        final.write_text(json.dumps(dict(data, piezas_unidas=joined)))
+        for decision, expected in (("keep", [1.]), ("shorten", [1., 2.])):
+            pauses.write_text(json.dumps({"pauses": [dict(kind="emphasis", start=1.9, end=2.1,
+                                                           mark={"decision": decision})]}))
+            assert [time for time, _ in measure_continuity(reel, 4, 25)] == expected
