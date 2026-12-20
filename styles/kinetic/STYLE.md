@@ -120,3 +120,9 @@ Al pasar por primera vez a una de estas escenas con un efecto de sonido sincroni
 Consultá las [referencias de movimiento](references.md) para elegir una animación que explique cada idea. En una demo, hacé que el mismo objeto se abra, despliegue sus partes y se cierre. Reservá un golpe sonoro para la acción importante. Cuando haya varios pasos, mostrá el estado en curso antes de marcarlo como completo.
 
 El kinético clásico conserva el amarillo y suma un reflejo de entrada en las palabras SVG destacadas. Si piden cristal, metal y brillo naranja, iniciá el argumento `--brief` con `[cristal]` y usá `--style kinetic` con `EKIA_HYPERFRAMES=on`. En un plan manual usá `premium=True`. El acabado usa una placa translúcida con borde metálico y acento naranja en las palabras clave compatibles. Los textos con resaltador o inclinados conservan el dibujo de Pillow.
+
+### Codificación del MP4
+
+Con `EKIA_VIDEO_ENCODER=auto`, el selector de EKIA decide cómo codificar el video final. Si falla el codificador acelerado, vuelve a dibujar los cuadros por CPU y guarda únicamente las mediciones del intento que terminó bien. Un error de dibujo interrumpe la exportación. El original y la versión anterior se conservan si falla la codificación.
+
+Usá `EKIA_VIDEO_ENCODER=cpu` para forzar libx264. Un kit anterior al selector también usa libx264. La señal de color sigue en BT.709 de rango limitado, con grano y audio AAC normalizado.

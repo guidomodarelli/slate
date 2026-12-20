@@ -30,7 +30,7 @@ def probe_duration(path):
     return float(result.stdout.strip())
 
 
-def _frame_filters(size, fps, extra_filter):
+def frame_filters(size, fps, extra_filter):
     """fps, tamaño y filtros extra. Un video que no es vertical 9:16 se agranda hasta cubrir el cuadro y se recorta al
     centro (como reel.py del kit), en vez de estirarlo: un círculo de una grabación horizontal llegaba 3,16 veces más
     alto que ancho. Con un crudo vertical, el recorte no saca nada y el cuadro es el mismo de siempre."""
@@ -46,7 +46,7 @@ def read_frame_at(path, frame_index, size, fps, extra_filter=None):
     width, height = size
     seconds = frame_index / fps
     result = subprocess.run([FFMPEG, "-v", "error", "-ss", f"{seconds:.6f}", "-i", path, "-vf",
-                             _frame_filters(size, fps, extra_filter), "-frames:v", "1", "-f", "rawvideo",
+                             frame_filters(size, fps, extra_filter), "-frames:v", "1", "-f", "rawvideo",
                              "-pix_fmt", "rgb24", "-"], capture_output=True)
     if result.returncode != 0 or len(result.stdout) != width * height * 3:
         messages = result.stderr.decode("utf-8", errors="replace").strip()[-ERROR_TAIL_CHARACTERS:]
@@ -79,7 +79,7 @@ class FrameReader:
         # acá es esperable y no se muestra.
         self._messages = tempfile.TemporaryFile()
         self.process = subprocess.Popen(
-            [FFMPEG, "-v", "error", "-i", path, "-vf", _frame_filters(size, fps, extra_filter), "-f", "rawvideo",
+            [FFMPEG, "-v", "error", "-i", path, "-vf", frame_filters(size, fps, extra_filter), "-f", "rawvideo",
              "-pix_fmt", "gray" if gray else "rgb24", "-"],
             stdout=subprocess.PIPE, stderr=self._messages)
 
@@ -118,28 +118,57 @@ class FrameReader:
             self._messages.close()
 
 
+class FrameEncodingError(RuntimeError):
+    """Only failures of the output ffmpeg process are eligible for a codec retry."""
+
+
+def output_filter(grain_strength):
+    """Convert RGB to limited-range BT.709 before adding grain. Tags alone leave BT.601 samples."""
+    return (f"scale=out_color_matrix={SDR_COLOR_SPACE}:out_range=tv,format={OUTPUT_PIXEL_FORMAT},"
+            f"noise=alls={grain_strength}:allf=t,setparams=colorspace={SDR_COLOR_SPACE}:"
+            f"color_primaries={SDR_COLOR_SPACE}:color_trc={SDR_COLOR_SPACE}")
+
+
 class FrameWriter:
     """Encode composited RGB frames as SDR BT.709 H.264 with grain and normalized AAC audio."""
 
-    def __init__(self, output_path, size, fps, audio_path, crf, grain_strength, audio_filter):
+    def __init__(self, output_path, size, fps, audio_path, crf, grain_strength, audio_filter,
+                 *, device_args=(), video_args=None):
         width, height = size
         self.output_path = output_path
-        # Convert RGB to limited-range BT.709 before adding grain. Tagging alone leaves BT.601 samples.
-        video_filter = (f"scale=out_color_matrix={SDR_COLOR_SPACE}:out_range=tv,format={OUTPUT_PIXEL_FORMAT},"
-                        f"noise=alls={grain_strength}:allf=t,setparams=colorspace={SDR_COLOR_SPACE}:"
-                        f"color_primaries={SDR_COLOR_SPACE}:color_trc={SDR_COLOR_SPACE}")
+        if video_args is None:
+            video_args = ["-vf", output_filter(grain_strength), "-c:v", "libx264", "-crf", str(crf),
+                          "-preset", "medium", "-pix_fmt", OUTPUT_PIXEL_FORMAT]
         self.process = subprocess.Popen(
-            [FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
-             "-r", str(fps), "-i", "-", "-i", audio_path, "-map", "0:v", "-map", "1:a",
-             "-vf", video_filter, "-af", audio_filter,
-             "-c:v", "libx264", "-crf", str(crf), "-preset", "medium", "-pix_fmt", OUTPUT_PIXEL_FORMAT,
-             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", output_path],
-            stdin=subprocess.PIPE)
+            [FFMPEG, "-v", "error", "-y", *device_args, "-f", "rawvideo", "-pix_fmt", "rgb24",
+             "-s", f"{width}x{height}", "-r", str(fps), "-i", "-", "-i", audio_path, "-map", "0:v", "-map", "1:a",
+             *video_args, "-af", audio_filter, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest",
+             "-movflags", "+faststart", output_path], stdin=subprocess.PIPE)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, error_type, error, traceback):
+        try:
+            self.close()
+        except FrameEncodingError as close_error:
+            if error is None:
+                raise
+            error.add_note(str(close_error))
 
     def write(self, frame):
-        self.process.stdin.write(np.ascontiguousarray(frame, dtype=np.uint8).tobytes())
+        data = np.ascontiguousarray(frame, dtype=np.uint8).tobytes()
+        try:
+            self.process.stdin.write(data)
+        except BrokenPipeError as error:
+            raise FrameEncodingError(f"FFmpeg dejó de recibir cuadros para «{self.output_path}».") from error
 
     def close(self):
-        self.process.stdin.close()
-        if self.process.wait() != 0:
-            raise RuntimeError(f"video_io.FrameWriter: ffmpeg falló al escribir «{self.output_path}»")
+        try:
+            self.process.stdin.close()
+        except BrokenPipeError as error:
+            raise FrameEncodingError(f"FFmpeg cerró el flujo de «{self.output_path}» antes de tiempo.") from error
+        finally:
+            status = self.process.wait()
+        if status != 0:
+            raise FrameEncodingError(f"FFmpeg terminó con código {status} al escribir «{self.output_path}».")

@@ -4,6 +4,7 @@ import multiprocessing
 import os
 import pickle
 import sys
+import tempfile
 import time as clock
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
@@ -37,8 +38,9 @@ from sound import MUSIC_DEFAULT_LEVEL_DB, BackgroundMusic, build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
 from tracking import doubtful_stretches, load_eye_track, track_eye_band_with_similarity
 from transcript import CutList, Transcript, TranscriptError
-from video_io import (FFMPEG, TRAILING_REPEAT_LIMIT, FrameReader, FrameWriter, VideoReadError, probe_duration,
-                      read_frame_at)
+from thresholds import KIT_FOLDER
+from video_io import (FFMPEG, TRAILING_REPEAT_LIMIT, FrameEncodingError, FrameReader, FrameWriter, VideoReadError,
+                      frame_filters, output_filter, probe_duration, read_frame_at)
 
 PROGRESS_EVERY_FRAMES = 50
 # Cada cuadro se dibuja aparte del anterior, así que el render reparte los cuadros entre varios procesos.
@@ -596,6 +598,46 @@ def _prime_scenes(plan, frame_count, eye_track):
             scene.prime(read_display, eye_center_at)
 
 
+def _draw_attempt(plan, frame_count, eye_track, audio_path, audio_filter, workers, plan_bytes, started,
+                  device_args, video_args, destination):
+    """Restart both readers and the layout from frame zero for every encoding attempt."""
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder, FrameWriter(
+        destination, CANVAS_SIZE, FRAMES_PER_SECOND, audio_path, VIDEO_CRF, GRAIN_STRENGTH,
+        audio_filter, device_args=device_args, video_args=video_args
+    ) as writer:
+        if plan_bytes:
+            _draw_in_parallel(plan_bytes, workers, plan, frame_count, eye_track, writer, recorder, started)
+        else:
+            _draw_sequentially(plan, frame_count, eye_track, writer, recorder, started)
+    return recorder
+
+
+def _export_video(plan, frame_count, encode):
+    """Keep drawing errors distinct from encoder failures, including on kits predating the selector."""
+    tools = os.path.join(KIT_FOLDER, "tools")
+    if not os.path.isfile(os.path.join(tools, "video_encoder.py")):
+        with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(plan.output_path))) as folder:
+            destination = os.path.join(folder, "reel.mp4")
+            encode([], None, destination)
+            os.replace(destination, plan.output_path)
+        return "libx264"
+
+    if tools not in sys.path:
+        sys.path.append(tools)
+    import video_encoder
+
+    def attempt(device_args, video_args, destination):
+        try:
+            encode(device_args, video_args, destination)
+        except FrameEncodingError as error:
+            raise video_encoder.EncodingError(str(error)) from error
+
+    return video_encoder.export(ffmpeg=FFMPEG, source=plan.video_path, size=CANVAS_SIZE,
+                                fps=FRAMES_PER_SECOND, frame_count=frame_count, crf=VIDEO_CRF,
+                                decode_filter=frame_filters(CANVAS_SIZE, FRAMES_PER_SECOND, COLOR_GRADE_FILTER),
+                                video_filter=output_filter(GRAIN_STRENGTH), output=plan.output_path, render=attempt)
+
+
 def render(plan):
     _use_utf8_output()
     started = clock.time()
@@ -617,22 +659,21 @@ def render(plan):
     plan_bytes = _plan_for_workers(plan, workers)
     in_parallel = f" en {workers} procesos" if plan_bytes else ""
     print(f"[3/3] Dibujando {frame_count} cuadros{in_parallel}…", flush=True)
-    writer = FrameWriter(plan.output_path, CANVAS_SIZE, FRAMES_PER_SECOND, audio_path, VIDEO_CRF, GRAIN_STRENGTH,
-                         loudness.audio_filter)
-    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
-        try:
-            if plan_bytes:
-                _draw_in_parallel(plan_bytes, workers, plan, frame_count, eye_track, writer, recorder, started)
-            else:
-                _draw_sequentially(plan, frame_count, eye_track, writer, recorder, started)
-        finally:
-            writer.close()
-        transitions = [effect.peak_time for effect in plan.pixelates]
-        if plan.glitch_start is not None:
-            transitions.append(plan.glitch_start)
-        transitions.extend(moment for scene in plan.scenes if isinstance(scene, TalkingScene)
-                           for moment in scene.timeline.cut_times() if scene.start <= moment < scene.end)
-        layout_path = recorder.write(plan.output_path, frame_count, transitions=transitions)
+    completed = None
+
+    def encode(device_args, video_args, destination):
+        nonlocal completed
+        completed = _draw_attempt(plan, frame_count, eye_track, audio_path, loudness.audio_filter, workers,
+                                  plan_bytes, started, device_args, video_args, destination)
+
+    codec = _export_video(plan, frame_count, encode)
+    print(f'  · codificador de video: {codec}', flush=True)
+    transitions = [effect.peak_time for effect in plan.pixelates]
+    if plan.glitch_start is not None:
+        transitions.append(plan.glitch_start)
+    transitions.extend(moment for scene in plan.scenes if isinstance(scene, TalkingScene)
+                       for moment in scene.timeline.cut_times() if scene.start <= moment < scene.end)
+    layout_path = completed.write(plan.output_path, frame_count, transitions=transitions)
     os.remove(audio_path)
     _copy_input_companions(plan.video_path, plan.output_path)
     sound_path = write_sound_record(plan.output_path, plan.light_leaks, soundtrack)

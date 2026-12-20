@@ -2540,7 +2540,7 @@
       "status": "done",
       "source": "Guido, 20/12/2026, al separar las pautas generales de reels del acabado de cristal y aportar referencias de movimiento.",
       "date": "2026-12-20",
-      "commit": null,
+      "commit": "200ed4d",
       "evidence": "Las escenas gráficas ocultaban al orador. El recorte sigue los ojos en una esquina libre. Un cambio de idea puede llevar dos cuadros de glitch con sonido. Las palabras clave SVG reciben un reflejo y la variante de cristal agrega metal y naranja.",
       "verified_by": "test_speaker_window.py comprueba el recorte con movimiento, la exclusión de zonas ocupadas y los dos cuadros de transición. test_kinetic_graphics.py verifica el amarillo clásico y el naranja con cristal en un render real.",
       "files": [
@@ -2549,6 +2549,24 @@
         "styles/kinetic/references.md",
         "styles/kinetic/tests/test_speaker_window.py",
         "styles/kinetic/tests/test_kinetic_graphics.py"
+      ]
+    },
+    {
+      "id": "M45",
+      "title": "Selección de codificador H.264 según tiempo y fidelidad",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido, 20/12/2026, después de comparar CPU y VAAPI en una Radeon Vega.",
+      "date": "2026-12-20",
+      "commit": null,
+      "evidence": "La exportación usaba siempre libx264. En el reel de 567 cuadros, VAAPI codificó en 2,36 s frente a 7,56 s en CPU (medianas de tres pasadas). El selector compartido con EKIA mide una muestra local y descarta los candidatos que no compensen el costo, pierdan calidad o aumenten demasiado el peso. En caso de fallo del codificador acelerado repite el dibujo desde cero con CPU.",
+      "verified_by": "test_video_color.py comprueba color, audio, estado del registro tras reintento y conservación del archivo anterior. La prueba de EKIA test_video_encoder.py controla selección por plataforma, velocidad, SSIM, tamaño y salida parcial.",
+      "files": [
+        "styles/kinetic/render.py",
+        "styles/kinetic/video_io.py",
+        "styles/kinetic/tests/test_video_color.py",
+        "styles/kinetic/STYLE.md"
       ]
     }
   ],
