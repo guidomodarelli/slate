@@ -18,7 +18,7 @@ from split_stage import SplitStage
 from text_layers import WordBlock
 
 
-def _plan(folder, mode="auto", comparison=True):
+def _plan(folder, mode=None, comparison=True):
     source = folder / "corte.mp4"
     asset = folder / "imagen.png"
     Image.new("RGB", (500, 300), "orange").save(asset)
@@ -27,7 +27,9 @@ def _plan(folder, mode="auto", comparison=True):
         tokens[9] = "ejemplo"
     words = [dict(word=word, start=index*.5, end=index*.5+.45) for index, word in enumerate(tokens)]
     job = dict(input=str(source), output=str(folder / "v1/reel.mp4"), editorial={}, hook=["Mirá esto"],
-               b_roll=[dict(path=str(asset), start=4., end=6.)], composition=mode)
+               b_roll=[dict(path=str(asset), start=4., end=6.)])
+    if mode is not None:
+        job["composition"] = mode
     track = np.tile([540., 850.], (200, 1))
     plan = build_job_plan(job, words, [], 8., [], track, 122, folder)
     plan.eye_span_in_use = 122
@@ -35,7 +37,7 @@ def _plan(folder, mode="auto", comparison=True):
 
 
 def test_comparison_reserves_caption_space_and_blocks_collisions(tmp_path):
-    plan, track = _plan(tmp_path)
+    plan, track = _plan(tmp_path, "auto")
     assert isinstance(_scene_at(plan.scenes, 5), SplitStage)
     check_split_layout(plan, len(track), track, _scene_at)
     caption = next(block for block in plan.text_blocks if isinstance(block, WordBlock)
@@ -46,7 +48,7 @@ def test_comparison_reserves_caption_space_and_blocks_collisions(tmp_path):
 
 
 def test_only_explanations_use_the_split_automatically(tmp_path):
-    for mode, comparison, expected in [("auto", False, False), ("full", True, False), ("split", False, True)]:
+    for mode, comparison, expected in [(None, True, False), ("auto", False, False), ("full", True, False), ("split", False, True)]:
         plan, _ = _plan(tmp_path, mode, comparison)
         assert isinstance(_scene_at(plan.scenes, 5), SplitStage) is expected
     with pytest.raises(ValueError, match="composition"):
@@ -80,7 +82,7 @@ def test_phrase_link_does_not_end_a_caption_line():
 
 
 def test_split_rejects_a_caption_over_the_speakers_eyes(tmp_path):
-    plan, track = _plan(tmp_path)
+    plan, track = _plan(tmp_path, "auto")
     caption = next(block for block in plan.text_blocks if isinstance(block, WordBlock)
                    and block.is_visible(block.moment_at(5)))
     caption.translate(0, 1000)

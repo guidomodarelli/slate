@@ -293,7 +293,7 @@ def _build(job, words, events, duration, cuts, centers, span, folder):
     timeline = _timeline(events, centers, duration, zoom, span)
     scenes, icons = build_scenes(job, timeline, duration, folder, centers)
     title = _title(job["hook"], duration)
-    compose_explanation(scenes, words, MAX_TITLE_SECONDS + TEXT_LEAD_SECONDS, job.get("composition", "auto"))
+    compose_explanation(scenes, words, MAX_TITLE_SECONDS + TEXT_LEAD_SECONDS, job.get("composition", "full"))
     blocks = [title, *_captions(words, duration, events, scenes)]
     plan = ReelPlan(
         video_path=job["input"],
