@@ -11,7 +11,7 @@ Este control sirve para cualquier persona, rubro, estilo e idioma. La revisión 
 
 ## Antes de grabar
 
-- Escribí ganchos de ángulos diferentes, por ejemplo costo, curiosidad, frustración e historia real. Para comparar ganchos conservá cuerpo, oferta y cierre. Si cambia el relato completo, tratá la pieza como otra hipótesis. No empieces por una presentación de la herramienta, un saludo o un superlativo vacío.
+- Contrastá cada apertura con el guion entero. Identificá qué sabe quien mira, qué va a querer descubrir y en qué frase o imagen recibe la respuesta. Verificá que la primera línea del cuerpo se entienda después de cualquiera de los tres ganchos. Usá [el método de selección y adaptación](hook-patterns.md#cómo-se-usa-al-ofrecer-ganchos). Para comparar, conservá cuerpo, oferta y cierre. Si cambia el relato, tratá la pieza como otra hipótesis.
 - En cada frase anotá qué información nueva aparece, qué duda deja o responde y qué se ve. Si se repite sin un propósito, sacala. Reseñá en `para_grabar` el ángulo, la prueba que se necesita y cómo mostrarla. No proyectes datos privados.
 - Para un anuncio corto se puede ensayar identificación en la apertura, curiosidad, consecuencia, demostración, beneficio, prueba y acción. Ajustá el orden según el caso. No fijes cortes por cronómetro. Una sola invitación después del valor suele alcanzar.
 - En el JSON local de `preproduction.py save` usá `profile` para tomar la ficha o `audience` para reemplazar el público de esa pieza. Revisá primero con `preproduction.check_script(preproduction.simple_to_full(document))`. Corregí o justificá los avisos antes de grabar. El análisis usa segundos estimados. El campo `intencion` del guion decide si corresponde evaluar la venta.

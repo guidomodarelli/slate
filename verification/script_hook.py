@@ -5,8 +5,7 @@ has its intention, format and request (each from its list) and that the closing 
 It finds the save in the command Claude is about to run with Bash or PowerShell, following the folder and the variables
 with the same command reader as the upload hook (pre_upload_hook.scan_commands). It blocks with code 2 when one of the
 three is missing, when the closing does not fulfil the request, and when the JSON is not found or cannot be read (fails
-closed). Warnings (length, yes-or-no question) do not block: preproduction.py prints them when saving. Commands that do
-not save a script pass right away.
+closed). A yes-or-no question is advisory only. Commands that do not save a script pass right away.
 """
 import argparse
 import json

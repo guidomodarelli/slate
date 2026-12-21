@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 139 hechas (13 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 140 hechas (14 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (139)
+## Hecho (140)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -149,6 +149,7 @@
 | 2026-12-20 | *sin commit todavía* | M51 | **Dibujos de grilla fina y símbolos elegidos por el significado de la frase.** El engranaje resultaba ambiguo y el procesador exigía conocimiento técnico. Los dibujos conservan el tamaño con tres puntos por eje en cada celda. La IA conversa, las tareas avanzan con el reloj quieto y una tilde grande aparece solo al confirmar. El perfil habilita la mascota. | Comparé los 117 PNG pixel anteriores con los regenerados y revisé los 10 nuevos. Probé poses, escalas, transiciones, preguntas y negaciones, límites de la marca y reconocimiento de la secuencia por el verificador. El procesador para alimentos o textos queda fuera. El de una PC conserva la ilustración de hardware. |
 | 2026-12-20 | *sin commit todavía* | M52 | **Anticipar la ilustración dentro de una pausa y reservar un solo toque para la tilde.** La entrada puede adelantarse hasta 120 ms sin consumir una pausa protegida. Los movimientos rápidos se exponen durante medio cuadro solo en la figura. Los efectos automáticos bajan durante el habla y recuperan el nivel del plan en pausas largas. | Probé desplazamiento, crecimiento, tinta en reposo, pico de la tilde y silencios antes y después de una frase. En dos mezclas de la misma toma de 542 cuadros, los cinco efectos conservaron el segundo y bajaron 6 dB durante la voz. La exportación dio −14 LUFS. |
 | 2026-12-20 | *sin commit todavía* | M53 | **Reservar las frases animadas antes de elegir imágenes de la biblioteca.** La identidad pixel declara las expresiones que requieren animación. El director de EKIA aparta las imágenes fijas sugeridas automáticamente en esas frases. Si la escena anterior necesita aire, se conserva el significado al entrar en una palabra posterior. | Reproduje dos selecciones de Qwen con catálogos de 50 y 48 recursos. Después, en el borrador completo de ocho frases, comprobé que el globo entra con «IA» y la tilde con «verificado» sin ocupar las dos pausas protegidas. Las tareas avanzan sin mover el reloj y la duda conserva el documento sin marcar. |
+| 2026-12-20 | *sin commit todavía* | M54 | **Conservar cada gancho, el desarrollo y el cierre hasta completar su idea.** El límite de 15 palabras dejaba afuera incluso 34 de las 69 plantillas con cada indicación entre paréntesis reducida a un término. El verificador además pedía cambiar preguntas abiertas por su extensión. Ahora cada variante conserva su propio planteo y se lee con el mismo cuerpo y el cierre elegido. La revisión prioriza lo prometido y la duración total solicitada. | Reproduje los avisos por preguntas abiertas de 3 y 26 palabras y comprobé que ya se aceptan. Una pregunta de sí o no sigue generando un aviso. La validación previa admite tres aperturas de distinta extensión, una sola línea de desarrollo y una pregunta breve. Sigue frenando un cierre sin pregunta cuando se la pidió. |
 
 ## En curso (1)
 
@@ -185,6 +186,7 @@ Los archivos y carpetas del repo pasaron a inglés y a minúsculas. El informe d
 
 | Antes | Ahora |
 |---|---|
+| `skill-rules/audience.md` | `skill-rules/estudios/audience.md` |
 | `Verificacion/` | `verification/` |
 | `Verificacion/audio_voz.py` | `verification/voice_analysis.py` |
 | `Verificacion/chequeos.py` | `verification/checks.py` |
