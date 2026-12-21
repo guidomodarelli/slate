@@ -9,9 +9,6 @@ import sys
 import kinetic_paths  # noqa: F401
 from auto_eyes import MissingSubject, measure_eyes
 from reel_contracts import CUTS_MANIFEST_SUFFIX, EYES_SUFFIX, LAYOUT_SUFFIX, SOUND_SUFFIX, WORDS_SUFFIX
-from thresholds import KIT_FOLDER
-
-sys.path.append(str(Path(KIT_FOLDER) / "tools"))
 from console_ui import Console
 from editorial.audio import has_audio
 from editorial.plan import build_plan

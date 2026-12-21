@@ -91,6 +91,11 @@ MUSIC_FADE_IN_SECONDS = 1.0
 MUSIC_FADE_OUT_SECONDS = 2.0
 # A track shorter than the reel repeats with an equal-power crossfade this long.
 MUSIC_LOOP_CROSSFADE_SECONDS = 1.5
+# Duck short effects on the first syllable and gradually restore them in speech pauses.
+EFFECT_DUCK_DB = -6.0
+EFFECT_DUCK_LOOKAHEAD_SECONDS = .02
+EFFECT_DUCK_ATTACK_SECONDS = .01
+EFFECT_DUCK_RELEASE_SECONDS = .18
 
 
 def sound_family(kind):
@@ -388,25 +393,35 @@ def voice_activity(voice, reference):
     return active
 
 
-def ducking_gain(active, length):
-    """The music's gain per sample (linear): 1 while the voice sounds and MUSIC_PAUSE_LIFT_DB more in the pauses,
-    going down MUSIC_DUCK_LOOKAHEAD_SECONDS before each word with an attack of MUSIC_DUCK_ATTACK_SECONDS and coming back
-    up with a release of MUSIC_DUCK_RELEASE_SECONDS."""
-    lookahead = int(round(MUSIC_DUCK_LOOKAHEAD_SECONDS / LEVEL_HOP_SECONDS))
+def _gain_envelope(active, speech_db, pause_db, lookahead_seconds, attack_seconds, release_seconds):
+    """Compute gain in dB at the center of each speech window once per track."""
+    lookahead = int(round(lookahead_seconds / LEVEL_HOP_SECONDS))
     ahead = active.copy()
     for shift in range(1, lookahead + 1):
         ahead[:-shift] |= active[shift:]
-    target = np.where(ahead, 0.0, MUSIC_PAUSE_LIFT_DB)
-    attack = 1 - math.exp(-LEVEL_HOP_SECONDS / MUSIC_DUCK_ATTACK_SECONDS)
-    release = 1 - math.exp(-LEVEL_HOP_SECONDS / MUSIC_DUCK_RELEASE_SECONDS)
+    target = np.where(ahead, speech_db, pause_db)
+    attack = 1 - math.exp(-LEVEL_HOP_SECONDS / attack_seconds)
+    release = 1 - math.exp(-LEVEL_HOP_SECONDS / release_seconds)
     smoothed = np.empty_like(target)
     state = target[0]
     for index, value in enumerate(target):
         state += (attack if value < state else release) * (value - state)
         smoothed[index] = state
     window_centers = np.arange(len(smoothed)) * LEVEL_HOP_SECONDS + LEVEL_WINDOW_SECONDS / 2
-    sample_times = np.arange(length) / SAMPLE_RATE
-    return (10 ** (np.interp(sample_times, window_centers, smoothed) / 20)).astype(np.float32)[:, None]
+    return window_centers, smoothed
+
+
+def _gain_samples(envelope, start, length):
+    """Interpolate only the requested samples, including effects whose attack starts before frame zero."""
+    sample_times = np.arange(start, start + length) / SAMPLE_RATE
+    return (10 ** (np.interp(sample_times, *envelope) / 20)).astype(np.float32)[:, None]
+
+
+def ducking_gain(active, length):
+    """Keep the requested music level during speech and lift it slightly in pauses."""
+    envelope = _gain_envelope(active, 0.0, MUSIC_PAUSE_LIFT_DB, MUSIC_DUCK_LOOKAHEAD_SECONDS,
+                              MUSIC_DUCK_ATTACK_SECONDS, MUSIC_DUCK_RELEASE_SECONDS)
+    return _gain_samples(envelope, 0, length)
 
 
 def _fades(length):
@@ -457,7 +472,7 @@ def music_bed(music, voice, reference, level_db, where):
     return bed, round(above, 1), None if in_pauses is None else round(in_pauses - reference, 1)
 
 
-def build_soundtrack(video_path, events, output_wav, music=None):
+def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects=False):
     """Tu voz + la música de fondo (music, un BackgroundMusic, opcional) + los efectos, cada uno a su intensidad
     respecto de la voz y sin pasarse de volumen. Escribe un wav y devuelve un SoundtrackReport con lo que midió (el
     render lo deja al lado del reel, en <reel>.sound.json)."""
@@ -465,6 +480,12 @@ def build_soundtrack(video_path, events, output_wav, music=None):
     reference = voice_reference_dbfs(voice, video_path)
     mix = voice.copy()
     report = SoundtrackReport(reference)
+    effect_gain = None
+    # Effects recover up to the planned level between words without changing the voice track.
+    if duck_effects and events:
+        effect_gain = _gain_envelope(voice_activity(voice, reference), EFFECT_DUCK_DB, 0.0,
+                                     EFFECT_DUCK_LOOKAHEAD_SECONDS, EFFECT_DUCK_ATTACK_SECONDS,
+                                     EFFECT_DUCK_RELEASE_SECONDS)
     if music is not None:
         bed, above, in_pauses = music_bed(decode_audio(music.path, "sound.build_soundtrack"), voice, reference,
                                           music.level_db, music.path)
@@ -475,7 +496,10 @@ def build_soundtrack(video_path, events, output_wav, music=None):
         raw = event.synthesize(seed)
         target_dbfs = reference + SOUND_LEVEL_DB[event.family][event.level]
         effect = raw * 10 ** ((target_dbfs - levels_db(raw).max()) / 20)
-        mixed = mix_effect(mix, effect, effect_start_sample(event, effect))
+        start = effect_start_sample(event, effect)
+        if effect_gain is not None:
+            effect *= _gain_samples(effect_gain, start, len(effect))
+        mixed = mix_effect(mix, effect, start)
         above = (levels_db(mixed).max() if len(mixed) else -np.inf) - reference
         report.effects.append(MixedEffect(event.time, event.kind, event.family, event.level, round(float(above), 1)))
     peak = np.abs(mix).max()

@@ -10,7 +10,7 @@ MOTIFS = {
     "entrance": ("pop", (392, 523)),
     "problem": ("impact", (294, 196)),
     "discovery": ("chime", (523, 659, 784)),
-    "verification": ("click", (659, 988)),
+    "verification": ("click", (988,)),
     "closing": ("chime", (784, 659, 523)),
     "air": ("soft_whoosh", ()),
 }

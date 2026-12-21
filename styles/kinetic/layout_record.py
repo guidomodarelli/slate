@@ -275,11 +275,11 @@ class LayoutRecorder:
             if LAYOUT_EYES_KEY in element:
                 self.elements[element["id"]].setdefault(LAYOUT_EYES_KEY, []).extend(element[LAYOUT_EYES_KEY])
 
-    def add_box(self, element_id, kind, label, box, look=None):
+    def add_box(self, element_id, kind, label, box, look=None, *, scene=None):
         """Una caja calculada aparte (por ejemplo, la cara). Con look (LetterLook), el elemento son letras."""
         if look is not None:
             self._register(element_id, kind, label, accent=look.accent, weight=look.weight, letters=True)
-        with self.element(element_id, kind, label, target=None):
+        with self.element(element_id, kind, label, target=None, scene=scene):
             self._union(box)
 
     def add_eye_point(self, element_id, point):

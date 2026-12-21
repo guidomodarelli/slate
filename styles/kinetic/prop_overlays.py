@@ -24,6 +24,7 @@ from motion import paste_rgba, spring_path
 from overlays import Overlay, POP_SECONDS
 from pixel_props import CHAT_BLUE, MARGIN_CELLS, outline_cells, gear_angle_step, make_gear, make_prop
 from pixel_assets import _with_hard_shadow
+from pixel_detail import DETAIL, display_size
 from pixel_morph import Drawing, morph_frame, reference_size
 from typography import load_font
 
@@ -229,16 +230,16 @@ class PromptBubble(Overlay):
         width_px = text_width + 2 * BUBBLE_PADDING_PX
         height_px = len(self.lines) * (ascent + descent) * BUBBLE_LINE_GAP + 2 * BUBBLE_PADDING_PX
         cells_wide, cells_high = math.ceil(width_px / self.pixel_size), math.ceil(height_px / self.pixel_size)
-        layer = Image.new("RGBA", (cells_wide + 2 * MARGIN_CELLS, cells_high + BUBBLE_TAIL_CELLS + 2 * MARGIN_CELLS),
-                          (0, 0, 0, 0))
+        left = top = MARGIN_CELLS * DETAIL
+        width, height = cells_wide * DETAIL, cells_high * DETAIL
+        tail = BUBBLE_TAIL_CELLS * DETAIL
+        layer = Image.new("RGBA", (width + 2 * left, height + tail + 2 * top))
         draw = ImageDraw.Draw(layer)
-        left = top = MARGIN_CELLS
-        draw.rounded_rectangle((left, top, left + cells_wide - 1, top + cells_high - 1), radius=3, fill=CHAT_BLUE)
-        tail_x = left + cells_wide - 8
-        draw.polygon([(tail_x, top + cells_high - 1), (tail_x + 5, top + cells_high + BUBBLE_TAIL_CELLS - 1),
-                      (tail_x + 4, top + cells_high - 1)], fill=CHAT_BLUE)
-        big = outline_cells(layer).resize((layer.width * self.pixel_size, layer.height * self.pixel_size),
-                                      Image.Resampling.NEAREST)
+        draw.rounded_rectangle((left, top, left + width - 1, top + height - 1), radius=3*DETAIL, fill=CHAT_BLUE)
+        tail_x = left + width - 8*DETAIL
+        draw.polygon([(tail_x, top + height - 1), (tail_x + 5*DETAIL, top + height + tail - 1),
+                      (tail_x + 4*DETAIL, top + height - 1)], fill=CHAT_BLUE)
+        big = display_size(outline_cells(layer, DETAIL), self.pixel_size)
         self.text_origin = ((MARGIN_CELLS * self.pixel_size) + BUBBLE_PADDING_PX,
                             (MARGIN_CELLS * self.pixel_size) + BUBBLE_PADDING_PX)
         return _with_hard_shadow(big, self.pixel_size)

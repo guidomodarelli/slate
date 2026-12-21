@@ -31,13 +31,15 @@ from graphics import make_cursor  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
 from overlays import LevelUpBurst  # noqa: E402
 from pixel_assets import make_pixel_hand, make_pixel_star, make_pixel_stopwatch, make_pixel_text  # noqa: E402
+from pixel_detail import DETAIL  # noqa: E402
 from pixel_props import PROPS, make_prop  # noqa: E402
 from pixel_robot import (DEFAULT_LOOK, DEFAULT_OUTFIT, PIXEL_LOOKS, PIXEL_OUTFITS, grid_to_image,  # noqa: E402
                          palette_for, pixel_robot_grid)
 from robot import RobotPose  # noqa: E402
 from ui_elements import DOCUMENT_STYLES, make_document, make_follow_button  # noqa: E402
 
-PIXEL_EXPORT_SIZE = 10
+PIXEL_EXPORT_SIZE = 4 * DETAIL
+ROBOT_EXPORT_SIZE = 10 * DETAIL
 HAND_HEIGHT = 240
 PIXEL_ROBOT_POSES = {
     "idle": RobotPose(),
@@ -146,13 +148,13 @@ def export_pixel_robot(output_dir):
         for pose_name, pose in PIXEL_ROBOT_POSES.items():
             grid = pixel_robot_grid(DEFAULT_LOOK, pose, outfit)
             name = f"robot_{english_name(OUTFIT_FILE_NAMES, outfit)}_{pose_name}.png"
-            written.append(_save(grid_to_image(grid, palette, PIXEL_EXPORT_SIZE), output_dir, os.path.join(PIXEL_FOLDER, name)))
-            written.append(_save(grid_to_image(grid, palette, 1), output_dir, os.path.join(ORIGINAL_SIZE_FOLDER, name)))
+            written.append(_save(grid_to_image(grid, palette, ROBOT_EXPORT_SIZE), output_dir, os.path.join(PIXEL_FOLDER, name)))
+            written.append(_save(grid_to_image(grid, palette, DETAIL), output_dir, os.path.join(ORIGINAL_SIZE_FOLDER, name)))
     for look_name in PIXEL_LOOKS:
         if look_name == DEFAULT_LOOK:
             continue
         grid = pixel_robot_grid(look_name, RobotPose(), DEFAULT_OUTFIT)
-        written.append(_save(grid_to_image(grid, palette_for(look_name), PIXEL_EXPORT_SIZE), output_dir,
+        written.append(_save(grid_to_image(grid, palette_for(look_name), ROBOT_EXPORT_SIZE), output_dir,
                              os.path.join(OTHER_VERSIONS_FOLDER, f"robot_{english_name(LOOK_FILE_NAMES, look_name)}.png")))
     return written
 
@@ -166,8 +168,8 @@ def export_hands(output_dir):
 def export_game(output_dir):
     """Lo de juego en pixel art: «LEVEL UP!», «+XP», estrellita, cronómetro y la barra de experiencia."""
     written = [_save(make_pixel_text("LEVEL UP!", 12), output_dir, os.path.join(GAME_FOLDER, "level_up.png")),
-               _save(make_pixel_text("+XP", 10), output_dir, os.path.join(GAME_FOLDER, "plus_xp.png")),
-               _save(make_pixel_star(10), output_dir, os.path.join(GAME_FOLDER, "star.png"))]
+               _save(make_pixel_text("+XP", PIXEL_EXPORT_SIZE), output_dir, os.path.join(GAME_FOLDER, "plus_xp.png")),
+               _save(make_pixel_star(PIXEL_EXPORT_SIZE), output_dir, os.path.join(GAME_FOLDER, "star.png"))]
     stopwatch, _ = make_pixel_stopwatch(45, 120, PIXEL_EXPORT_SIZE)
     written.append(_save(stopwatch, output_dir, os.path.join(GAME_FOLDER, "stopwatch_pixel.png")))
     bar = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))   # la barra se dibuja en el lienzo del reel

@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from constants import YELLOW
+from pixel_detail import DETAIL, display_size, refine_grid
 from pixel_robot import BASE_PALETTE, OUTLINE, outline_grid
 
 PIXEL_INK = BASE_PALETTE[OUTLINE]
@@ -80,8 +81,13 @@ def _grid_from_rows(rows, mapping, margin=1):
 
 
 def _paint(grid, colors, pixel_size):
-    small = Image.fromarray(np.array(colors, np.uint8)[grid], "RGBA")
-    return small.resize((small.width * pixel_size, small.height * pixel_size), Image.Resampling.NEAREST)
+    dots = refine_grid(grid)
+    ink = np.array(colors, np.uint8)[dots]
+    # Bevels inside the ink leave the original pointing coordinates untouched.
+    below = np.pad(dots, ((0, 1), (0, 0)))[1:]
+    shadow = (dots == 2) & (below == 1)
+    ink[shadow, :3] = ink[shadow, :3] * (.75, .78, .86)
+    return display_size(Image.fromarray(ink), pixel_size)
 
 
 def _with_hard_shadow(image, pixel_size):
@@ -128,36 +134,42 @@ def make_pixel_text(text, pixel_size, color=PIXEL_YELLOW):
 def make_pixel_stopwatch(angle_deg, sweep_deg, pixel_size):
     """Cronómetro pixel con la aguja en angle_deg (0 = las 12, en el sentido del reloj) y una estela de sweep_deg
     grados detrás. Devuelve (imagen, centro de la esfera en píxeles de la imagen)."""
-    small = Image.new("RGBA", STOPWATCH_CELLS, (0, 0, 0, 0))
+    small = Image.new("RGBA", tuple(size * DETAIL for size in STOPWATCH_CELLS))
     draw = ImageDraw.Draw(small)
-    center_x, center_y = STOPWATCH_CENTER_CELL
-    draw.rectangle((center_x - 5, 3, center_x + 5, 5), fill=PIXEL_GREY)
-    draw.rectangle((center_x - 2, 6, center_x + 2, 9), fill=PIXEL_INK)
-    draw.rectangle((center_x + 11, 9, center_x + 13, 11), fill=PIXEL_INK)
-    draw.ellipse((center_x - 15, center_y - 15, center_x + 15, center_y + 15), fill=PIXEL_INK)
-    draw.ellipse((center_x - 14, center_y - 14, center_x + 14, center_y + 14), fill=PIXEL_YELLOW)
-    draw.ellipse((center_x - 12, center_y - 12, center_x + 12, center_y + 12), fill=PIXEL_FACE)
-    for index in range(12):
-        angle = 2 * math.pi * index / 12
-        length = 2 if index % 3 == 0 else 1
-        for step in range(length):
-            radius = STOPWATCH_FACE_RADIUS - step
-            draw.point((round(center_x + radius * math.sin(angle)), round(center_y - radius * math.cos(angle))),
-                       fill=PIXEL_INK)
+    center_x, center_y = (coordinate * DETAIL + DETAIL // 2 for coordinate in STOPWATCH_CENTER_CELL)
+
+    def dial(radius):
+        return center_x-radius, center_y-radius, center_x+radius, center_y+radius
+
+    def point(angle, radius):
+        return round(center_x + radius*math.sin(angle)), round(center_y - radius*math.cos(angle))
+
+    draw.rounded_rectangle((44, 9, 78, 18), 3, fill=PIXEL_INK)
+    draw.rectangle((46, 10, 76, 15), fill=PIXEL_GREY)
+    draw.line((47, 11, 71, 11), PIXEL_WHITE)
+    draw.rectangle((55, 17, 67, 30), fill=PIXEL_INK)
+    draw.polygon([(88, 38), (96, 28), (106, 37), (96, 47)], PIXEL_INK)
+    for radius, color in ((46, PIXEL_INK), (43, PIXEL_YELLOW), (38, PIXEL_GREY), (36, PIXEL_FACE)):
+        draw.ellipse(dial(radius), fill=color)
+    draw.arc(dial(42), 190, 275, PIXEL_YELLOW_LIGHT, width=2)
+    for index in range(60):
+        angle = 2 * math.pi * index / 60
+        major = index % 5 == 0
+        radius = STOPWATCH_FACE_RADIUS * DETAIL
+        draw.line([point(angle, radius), point(angle, radius-(5 if major else 1))],
+                  fill=PIXEL_INK if major else PIXEL_GREY, width=3 if major else 1)
     if sweep_deg > 1:
         slices = 6
         for index in range(slices):
             end = angle_deg - sweep_deg * index / slices
             start = angle_deg - sweep_deg * (index + 1) / slices
             alpha = int(170 * (1 - index / slices))
-            draw.pieslice((center_x - 9, center_y - 9, center_x + 9, center_y + 9), start - 90, end - 90,
-                          fill=PIXEL_YELLOW[:3] + (alpha,))
-    radians = math.radians(angle_deg)
-    tip = (round(center_x + 9 * math.sin(radians)), round(center_y - 9 * math.cos(radians)))
-    draw.line([(center_x, center_y), tip], fill=PIXEL_RED, width=2)
-    draw.rectangle((center_x - 1, center_y - 1, center_x + 1, center_y + 1), fill=PIXEL_INK)
-    image = small.resize((small.width * pixel_size, small.height * pixel_size), Image.Resampling.NEAREST)
-    return image, ((center_x + 0.5) * pixel_size, (center_y + 0.5) * pixel_size)
+            draw.pieslice(dial(27), start - 90, end - 90, fill=PIXEL_YELLOW[:3] + (alpha,))
+    draw.line([(center_x, center_y), point(math.radians(angle_deg), 27)], fill=PIXEL_RED, width=4)
+    draw.ellipse(dial(5), fill=PIXEL_INK)
+    draw.ellipse(dial(2), fill=PIXEL_WHITE)
+    center = tuple((coordinate + .5) * pixel_size for coordinate in STOPWATCH_CENTER_CELL)
+    return display_size(small, pixel_size), center
 
 
 def _cells_on_line(start, end):
@@ -212,5 +224,11 @@ def pixel_layer(canvas_size, pixel_size):
 
 
 def upscale_layer(layer, pixel_size, canvas_size):
-    big = layer.resize((layer.width * pixel_size, layer.height * pixel_size), Image.Resampling.NEAREST)
+    if pixel_size < DETAIL:
+        big = layer.resize((layer.width * pixel_size, layer.height * pixel_size), Image.Resampling.NEAREST)
+    else:
+        # Compare RGBA tuples as packed values so translucent particles keep their color.
+        packed = np.asarray(layer).view(np.uint32).reshape(layer.height, layer.width)
+        fine = refine_grid(packed).view(np.uint8).reshape(layer.height*DETAIL, layer.width*DETAIL, 4)
+        big = display_size(Image.fromarray(fine), pixel_size)
     return big.crop((0, 0, canvas_size[0], canvas_size[1]))

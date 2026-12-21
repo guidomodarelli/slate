@@ -1,11 +1,10 @@
 """Translate the director's anchor indices and timings to a native ReelPlan."""
 
 from math import ceil
-from pathlib import Path
-import sys
 
 from PIL import Image
 
+import kinetic_paths  # noqa: F401
 from constants import EYE_SPAN_SOURCE_PX, FRAMES_PER_SECOND, RED, TEXT_LEAD_SECONDS, WHITE, YELLOW
 from framing import Framing, FramingTimeline
 from motion import paste_rgba
@@ -16,11 +15,9 @@ from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENT
 
 from sound import MUSIC_DEFAULT_LEVEL_DB, peak_sound
 from text_layers import TitleLine, WordBlock, WordSpec, build_stack, build_title
-from thresholds import KIT_FOLDER
 from transcript import COMPARISON_PUNCTUATION, DISPLAY_TRIMMED_PUNCTUATION, Transcript
 from typography import GROTESK, HEAVY, SERIF, fit_size
 
-sys.path.append(str(Path(KIT_FOLDER) / "tools"))
 from director.beats import CONNECTORS
 from director.direction import CLOSING_REQUESTS
 from director.profile_data import validate_preferences
@@ -333,6 +330,7 @@ def _build(job, words, events, duration, cuts, centers, span, folder):
         eye_span_px=span,
         defocus_intro=False,
         sound_events=sounds,
+        duck_effects=True,
         music_path=job.get("music"),
         music_level_db=level,
         premium=job.get("premium") is True,

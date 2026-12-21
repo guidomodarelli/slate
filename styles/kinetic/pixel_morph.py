@@ -10,6 +10,8 @@ enteros. Al principio es exactamente el dibujo de partida y al final, el de lleg
 
 Lo usan PixelPropSequence (prop_overlays.py, con morph_seconds) y los actores de la escena pixel (pixel_stage.py,
 StageActor con changes). Los dibujos son los de pixel_props.PROPS o el robotito (ROBOT).
+
+The verification animation draws a check in two strokes. Other changes still use the grid wipe.
 """
 from dataclasses import dataclass
 from functools import lru_cache
@@ -17,7 +19,8 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image
 
-from pixel_props import make_prop
+from pixel_detail import DETAIL, display_size
+from pixel_props import native_prop, verification_step
 from pixel_robot import DEFAULT_LOOK, DEFAULT_OUTFIT, grid_to_image, palette_for, pixel_robot_grid, pixel_size_for
 from robot import RobotPose
 
@@ -40,12 +43,11 @@ class Drawing:
 
 @lru_cache(maxsize=128)
 def drawing_cells(drawing):
-    """El dibujo a un píxel por celda, con su contorno (y la sombra dura de los objetos). Agrandado sin suavizar por
-    pixel_size da exactamente make_prop(kind, pixel_size) o el robotito con ese tamaño de píxel."""
+    """Render the fine-grid drawing with the same outline and hard shadow as the props."""
     if drawing.kind == ROBOT:
         grid = pixel_robot_grid(DEFAULT_LOOK, drawing.pose or RobotPose(), drawing.outfit)
-        return grid_to_image(grid, palette_for(DEFAULT_LOOK), 1)
-    return make_prop(drawing.kind, 1)
+        return grid_to_image(grid, palette_for(DEFAULT_LOOK), DETAIL)
+    return native_prop(drawing.kind)
 
 
 def robot_pixel_size(height_px):
@@ -67,13 +69,15 @@ def switch_order(width, height):
 
 def _offset(canvas_size, size, anchor):
     """Dónde va un dibujo de ese tamaño en la grilla común: centrado a lo ancho y, a lo alto, según anchor."""
-    left = (canvas_size[0] - size[0]) // 2
+    left = (canvas_size[0] - size[0]) // (2 * DETAIL) * DETAIL
     top = {"top": 0, "bottom": canvas_size[1] - size[1], "center": (canvas_size[1] - size[1]) // 2}[anchor]
-    return left, top
+    return left, top // DETAIL * DETAIL
 
 
-@lru_cache(maxsize=512)
+@lru_cache(maxsize=128)
 def _mixed_cells(source, target, step, anchor):
+    if source.kind == "review_page" and target.kind == "report_checked" and step:
+        return verification_step(step, MORPH_STEPS), (0, 0), (0, 0)
     source_cells, target_cells = drawing_cells(source), drawing_cells(target)
     size = (max(source_cells.width, target_cells.width), max(source_cells.height, target_cells.height))
     layers = []
@@ -110,13 +114,13 @@ def morph_frame(source, target, progress, pixel_size, anchor="center"):
         return None
     step = int(round(min(1.0, max(0.0, progress)) * MORPH_STEPS))
     cells, source_offset, target_offset = _mixed_cells(source, target, step, anchor)
-    image = cells.resize((cells.width * pixel_size, cells.height * pixel_size), Image.Resampling.NEAREST)
+    image = display_size(cells, pixel_size)
     before_half = step / MORPH_STEPS < REFERENCE_SWITCH_PROGRESS
     reference, offset = (source, source_offset) if before_half else (target, target_offset)
-    return MorphFrame(image, pixel_size, reference, (offset[0] * pixel_size, offset[1] * pixel_size))
+    return MorphFrame(image, pixel_size, reference, tuple(value // DETAIL * pixel_size for value in offset))
 
 
 def reference_size(frame):
     """El tamaño en píxeles que tendría el dibujo de referencia solo, con el tamaño de píxel del cuadro."""
     cells = drawing_cells(frame.reference)
-    return cells.width * frame.pixel_size, cells.height * frame.pixel_size
+    return tuple(length // DETAIL * frame.pixel_size for length in cells.size)

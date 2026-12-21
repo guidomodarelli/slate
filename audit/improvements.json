@@ -2642,7 +2642,7 @@
       "impact": "high",
       "status": "done",
       "date": "2026-12-20",
-      "commit": null,
+      "commit": "60dc908",
       "evidence": "En la voz de IMG_5304 la primera mención de un tecnicismo quedó a los 3,38 s y la situación de la persona a los 14,07 s. El análisis de EKIA y Slate ubica ambos momentos. Cada audiencia puede definir sus palabras simples. Una pieza puede cambiar el público del perfil.",
       "verified_by": "Probé un guion comercial, un video educativo, un público profesional y una transcripción con tiempos reales. Los avisos orientan la revisión, conservan la voz y no infieren conversiones.",
       "files": [
@@ -2664,7 +2664,7 @@
       "impact": "high",
       "status": "done",
       "date": "2026-12-20",
-      "commit": null,
+      "commit": "60dc908",
       "evidence": "La identidad pixel traduce conceptos de dinero, tiempo, trabajo, clientes, documentos, tecnología y emociones en escenas 2D. Evita ilustrar un resultado dudoso, deja lugar a la demostración y conserva los descansos.",
       "verified_by": "Probé cobros frente a pagos, negaciones, pausas, prioridad de imágenes, límites de sonido y aislamiento por perfil. En una copia de 542 cuadros el motor eligió tres escenas y cinco acentos sin errores del verificador.",
       "files": [
@@ -2676,6 +2676,77 @@
         "styles/kinetic/pixel_direction.py",
         "styles/kinetic/pixel_props.py",
         "styles/kinetic/sound.py",
+        "styles/kinetic/tests/test_pixel_direction.py"
+      ]
+    },
+    {
+      "id": "M51",
+      "title": "Dibujos de grilla fina y símbolos elegidos por el significado de la frase",
+      "area": "kinetic_engine",
+      "source": "Guido, al comparar las ilustraciones de trabajo, IA y documentos en el teléfono.",
+      "impact": "high",
+      "status": "done",
+      "date": "2026-12-20",
+      "commit": null,
+      "evidence": "El engranaje resultaba ambiguo y el procesador exigía conocimiento técnico. Los dibujos conservan el tamaño con tres puntos por eje en cada celda. La IA conversa, las tareas avanzan con el reloj quieto y una tilde grande aparece solo al confirmar. El perfil habilita la mascota.",
+      "verified_by": "Comparé los 117 PNG pixel anteriores con los regenerados y revisé los 10 nuevos. Probé poses, escalas, transiciones, preguntas y negaciones, límites de la marca y reconocimiento de la secuencia por el verificador. El procesador para alimentos o textos queda fuera. El de una PC conserva la ilustración de hardware.",
+      "files": [
+        "assets/export_assets.py",
+        "assets/props/director.json",
+        "profiles/guido.symbols.json",
+        "skill-rules/audience.md",
+        "styles/kinetic/fine_documents.py",
+        "styles/kinetic/fine_icons.py",
+        "styles/kinetic/fine_scenes.py",
+        "styles/kinetic/fine_signs.py",
+        "styles/kinetic/layout_record.py",
+        "styles/kinetic/pixel_detail.py",
+        "styles/kinetic/pixel_morph.py",
+        "styles/kinetic/pixel_props.py",
+        "styles/kinetic/pixel_robot.py",
+        "styles/kinetic/pixel_vocabulary.py",
+        "styles/kinetic/tests/test_pixel_direction.py",
+        "styles/kinetic/tests/test_fine_pixel.py"
+      ]
+    },
+    {
+      "id": "M52",
+      "title": "Anticipar la ilustración dentro de una pausa y reservar un solo toque para la tilde",
+      "area": "kinetic_engine",
+      "source": "Guido, al revisar el ritmo y la claridad de las ilustraciones y los sonidos.",
+      "impact": "high",
+      "status": "done",
+      "date": "2026-12-20",
+      "commit": null,
+      "evidence": "La entrada puede adelantarse hasta 120 ms sin consumir una pausa protegida. Los movimientos rápidos se exponen durante medio cuadro solo en la figura. Los efectos automáticos bajan durante el habla y recuperan el nivel del plan en pausas largas.",
+      "verified_by": "Probé desplazamiento, crecimiento, tinta en reposo, pico de la tilde y silencios antes y después de una frase. En dos mezclas de la misma toma de 542 cuadros, los cinco efectos conservaron el segundo y bajaron 6 dB durante la voz. La exportación dio −14 LUFS.",
+      "files": [
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/pixel_audio.py",
+        "styles/kinetic/pixel_direction.py",
+        "styles/kinetic/pixel_stage.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/sound.py",
+        "styles/kinetic/tests/test_pixel_motion.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
+    },
+    {
+      "id": "M53",
+      "title": "Reservar las frases animadas antes de elegir imágenes de la biblioteca",
+      "area": "kinetic_engine",
+      "source": "Prueba de dirección con el modelo local y el catálogo de ilustraciones.",
+      "impact": "high",
+      "status": "done",
+      "date": "2026-12-20",
+      "commit": null,
+      "evidence": "La identidad pixel declara las expresiones que requieren animación. El director de EKIA aparta las imágenes fijas sugeridas automáticamente en esas frases. Si la escena anterior necesita aire, se conserva el significado al entrar en una palabra posterior.",
+      "verified_by": "Reproduje dos selecciones de Qwen con catálogos de 50 y 48 recursos. Después, en el borrador completo de ocho frases, comprobé que el globo entra con «IA» y la tilde con «verificado» sin ocupar las dos pausas protegidas. Las tareas avanzan sin mover el reloj y la duda conserva el documento sin marcar.",
+      "files": [
+        "styles/kinetic/director.json",
+        "styles/kinetic/pixel_direction.py",
+        "styles/kinetic/pixel_vocabulary.py",
+        "styles/kinetic/STYLE.md",
         "styles/kinetic/tests/test_pixel_direction.py"
       ]
     }

@@ -24,3 +24,10 @@ if not os.path.isdir(VERIFICATION_FOLDER):
                        "sus contratos y las zonas de Instagram (viene con el repo)")
 if VERIFICATION_FOLDER not in sys.path:
     sys.path.append(VERIFICATION_FOLDER)
+
+# Concept selection can run before the automatic planner has been imported.
+from thresholds import KIT_FOLDER  # noqa: E402
+
+KIT_TOOLS_FOLDER = os.path.join(KIT_FOLDER, "tools")
+if KIT_TOOLS_FOLDER not in sys.path:
+    sys.path.append(KIT_TOOLS_FOLDER)

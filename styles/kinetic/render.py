@@ -108,6 +108,7 @@ class ReelPlan:
     brand_fonts: dict = field(default_factory=current_brand_fonts, repr=False)
     transcript_path: str = None
     opening_text: str = ""
+    duck_effects: bool = False
     glitch_start: float = field(default=None, init=False, repr=False)
     eye_span_in_use: float = field(default=None, init=False, repr=False)
 
@@ -190,7 +191,8 @@ def _compose(plan, context, recorder=None):
             recorder.add_box(FACE_ELEMENT_ID, KIND_FACE, FACE_LABEL, face)
             recorder.add_eye_point(FACE_ELEMENT_ID, scene.eye_point(context))
         for part in scene.layout_parts(time):   # lo que la escena dibuja encima de su fondo (robotito, celular…)
-            recorder.add_box(part.id, KIND_GRAPHIC, part.label, part.box, part.look)
+            recorder.add_box(part.id, KIND_GRAPHIC, part.label, part.box, part.look,
+                             scene=getattr(scene, "layout_scene", None))
     frame = np.asarray(canvas.convert("RGB"))
     for leak in plan.light_leaks:
         frame = leak.apply(frame, time)
@@ -667,7 +669,7 @@ def render(plan):
     with_music = " y la música de fondo" if music else ""
     print(f"[2/3] Mezclando tu voz con los efectos de sonido{with_music}…", flush=True)
     audio_path = os.path.splitext(plan.output_path)[0] + ".mezcla.wav"
-    soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path, music)
+    soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path, music, duck_effects=plan.duck_effects)
     if soundtrack.music is not None:
         pauses = soundtrack.music.pause_above_voice_db
         in_pauses = f", {pauses:+.1f} dB en las pausas" if pauses is not None else ""
