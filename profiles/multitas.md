@@ -39,3 +39,4 @@
 
 ## Reglas aprendidas
 (Lo que se aprende del feedback de sus videos, con la fecha. Lo que es de un estilo va a la ficha de ese estilo.)
+- 21/12/2026 · **No se habla de cómo funciona por dentro** (Guido: «al usuario no le importa […] cuando hablás de descargo, de leyes, de la fuente oficial, eso no quiero hablar de eso»). En los guiones y anuncios no se dice «descargo», ni leyes, artículos o incisos, ni «fuente oficial» o «enlace oficial», ni cómo la IA busca o verifica la información, ni se compara con ChatGPT. Se habla de lo que vive quien recibió la multa (el monto, la foto, la patente, no saber qué hacer, el tiempo, la plata) y del resultado: un reclamo listo para presentar. Pesa más que «Qué vende» y «Términos correctos» de esta ficha cuando se escribe para el público.
