@@ -84,11 +84,11 @@ def _ideas(words, cues, hook_end):
         doubts = {index for index in group if tokens[index] in AMBIGUOUS}
         uncertain = question or bool(doubts)
         expression = time_expression(tokens, group)
-        # «Sin sumar horas» admite el «sin» propio del giro. Una pregunta u otra duda cambia el sentido.
+        # Allow the expression’s own “sin”. A question or another negation changes the meaning.
         same_hours = expression is not None and not question and not (doubts - {expression.start})
         if same_hours and words[expression.start]["start"] >= hook_end:
             yield group.start, expression.start, "same_hours"
-        # Si se confirma un documento, reservar la escena para la palabra que justifica la tilde.
+        # When a document is confirmed, prioritize the word that justifies the check mark.
         has_document = any(LOOKUP.get(tokens[index]) == "documents" for index in group)
 
         def priority(position):
@@ -100,7 +100,7 @@ def _ideas(words, cues, hook_end):
                 continue
             term = tokens[index]
             key = literal_concept(tokens, group, index)
-            # Si la escena anterior ocupa el inicio, «horas» o «trabajo» aún expresan la idea completa.
+            # A later anchor in the same expression keeps its meaning when the first word is blocked.
             if same_hours and index in expression and key in {"time", "work"}:
                 key = "same_hours"
             if key in {"income", "payment", "money"}:
@@ -126,7 +126,7 @@ def _overlaps(start, end, intervals):
 
 
 def _subject_before_reveal(words, first, index, key):
-    """Una hoja o la cara pueden entrar al nombrar el objeto, sin anticipar la tilde ni la respuesta."""
+    """Show the subject on its own cue and save the check mark or reply for the final word."""
     if key == "result":
         for position in range(index - 1, first - 1, -1):
             if LOOKUP.get(normalize(words[position]["word"].strip("*"))) == "documents":

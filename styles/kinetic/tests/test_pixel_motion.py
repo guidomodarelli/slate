@@ -1,4 +1,4 @@
-"""Comparar la tinta del actor quieto y en movimiento a la cadencia del reel."""
+"""Compare a stationary actor with a moving one at the reel frame rate."""
 from dataclasses import replace
 from pathlib import Path
 import sys

@@ -10,11 +10,13 @@ del dibujo (crece al aparecer, se achica al irse y avanza por la grilla de su pr
 Movimiento (M23): aparece con un resorte (se pasa un poco y vuelve) y recorre su camino con un resorte por cada tramo
 (motion.spring_path), una función pura del tiempo. Continuidad (M26): un actor puede cambiar de dibujo en su
 recorrido (changes) y se transforma celda por celda en el nuevo (pixel_morph.py) en vez de cortar: la carpeta que se
-vuelve el robotito, la hoja que recibe una tilde.
+vuelve el robotito, el informe que se llena de tildes.
 
 Los nombres o rótulos van como textos del plan (WordBlock), como en la escena «sistema»: entran con la voz y el
 verificador los revisa. Cada actor va al layout como un gráfico (layout_parts): el verificador avisa si Instagram lo
 tapa y el render lo avisa antes de dibujar (safe_layout.warn_about_scenes).
+
+The current document animation uses a single check. Speech bubbles follow the dialogue cue.
 """
 import math
 from dataclasses import dataclass
@@ -42,7 +44,7 @@ VIGNETTE_STRENGTH = 0.45
 DEFAULT_BACKGROUND_PIXEL = 8
 SCENE_NAME = "escena pixel"
 PART_LABEL = "{actor} de la " + SCENE_NAME
-# Exponer medio cuadro y limitar el rastro para que se reconozcan las siluetas más chicas.
+# Expose half a frame and cap the trail to preserve small silhouettes.
 SHUTTER_SECONDS = .5 / FRAMES_PER_SECOND
 MIN_TRAIL_PX = 6
 MAX_TRAIL_PX = 18
@@ -144,7 +146,7 @@ def _drawing_label(kind):
 
 
 def _expose_actor(sprite, actor, time, scene_end):
-    """Medir la velocidad antes de redondear a la grilla. Flotar despacio y dibujar una tilde quedan nítidos."""
+    """Measure speed before snapping to the grid. Slow bobbing and check marks stay sharp."""
     image, left, top = sprite
     before, after = time - SHUTTER_SECONDS / 2, time + SHUTTER_SECONDS / 2
     start_x, start_y = actor.center(before)
@@ -161,7 +163,7 @@ def _expose_actor(sprite, actor, time, scene_end):
         layer, shift_x, shift_y = directional_blur(image, delta_x, delta_y)
         return layer, left + shift_x, top + shift_y
 
-    # Promediar exposiciones con alfa premultiplicado solo en la caja del objeto, incluido su margen de salida.
+    # Average premultiplied samples inside the actor bounds, including its exit margin.
     border = math.ceil(min(travel, MAX_TRAIL_PX) / 2) + 1
     width, height = image.size
     ink = image.convert("RGBa")
@@ -190,7 +192,7 @@ class PixelStageScene(GraphicCutaway):
         self.background = pixel_grid_background(int(background_pixel_size))
 
     def _sprite(self, actor, time):
-        """Usar la misma tinta para la revisión previa y la exportación."""
+        """Use the same sprite for layout checks and rendering."""
         sprite = self._sharp_sprite(actor, time)
         if sprite is None or not actor.motion_blur:
             return sprite

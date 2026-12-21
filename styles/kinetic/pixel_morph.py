@@ -1,8 +1,8 @@
 """Transformación pixel (M26): un dibujo pixel que pasa a ser otro en vez de desaparecer y que aparezca el siguiente.
 
 Viene de la idea de «una sola forma que nunca se corta», llevada al pixel art de Guido (28/11/2026: «Sí, sumala y
-también agrega la idea nueva»): la carpeta se vuelve el robotito y aparece su respuesta en un globo.
-Las dos figuras se ponen en una misma grilla de celdas (una celda = un píxel del dibujo) y cada celda pasa
+también agrega la idea nueva»): el informe se llena de tildes, la carpeta se vuelve el robotito, el chat se vuelve
+engranajes. Las dos figuras se ponen en una misma grilla de celdas (una celda = un píxel del dibujo) y cada celda pasa
 del dibujo de partida al de llegada en su turno: un barrido en diagonal, de arriba a la izquierda hacia abajo a la
 derecha, con el borde tramado (una matriz de Bayer de 4×4, como los fundidos de los juegos viejos). Nunca se suaviza
 ni se mezclan colores: en cada cuadro, cada celda es de un dibujo o del otro, y la imagen se agranda de a píxeles
@@ -10,6 +10,8 @@ enteros. Al principio es exactamente el dibujo de partida y al final, el de lleg
 
 Lo usan PixelPropSequence (prop_overlays.py, con morph_seconds) y los actores de la escena pixel (pixel_stage.py,
 StageActor con changes). Los dibujos son los de pixel_props.PROPS o el robotito (ROBOT).
+
+The verification animation draws a check in two strokes. Other changes still use the grid wipe.
 """
 from dataclasses import dataclass
 from functools import lru_cache
@@ -41,7 +43,7 @@ class Drawing:
 
 @lru_cache(maxsize=128)
 def drawing_cells(drawing):
-    """El dibujo en la grilla fina con su contorno y la sombra dura de los objetos."""
+    """Render the fine-grid drawing with the same outline and hard shadow as the props."""
     if drawing.kind == ROBOT:
         grid = pixel_robot_grid(DEFAULT_LOOK, drawing.pose or RobotPose(), drawing.outfit)
         return grid_to_image(grid, palette_for(DEFAULT_LOOK), DETAIL)

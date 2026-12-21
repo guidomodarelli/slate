@@ -212,6 +212,7 @@ def test_the_clock_does_not_move_as_tasks_get_done(tmp_path, phrase):
 
 @pytest.mark.parametrize("phrase, first", [
     ("Un engranaje.", "gear"), ("El procesador de la PC.", "processor"),
+    ("El procesador para una PC.", "processor"), ("La CPU para juegos.", "processor"),
     ("Organizá el trabajo.", "tasks_pending"), ("Sumar horas de trabajo.", "alarm_clock"),
     ("La multa de tránsito.", "traffic_ticket"), ("El PDF.", "pdf_file"),
     ("Un documento.", "review_page"), ("Ya quedó verificado.", "review_page"),
@@ -288,7 +289,8 @@ def test_a_requested_or_possible_result_is_not_a_confirmation(tmp_path, phrase):
 
 @pytest.mark.parametrize("phrase", [
     "El mecanismo de pago.", "Un mecanismo de defensa.", "Procesador de texto.",
-    "El procesador de alimentos.", "Con las mismas horas de sueño.", "Sin trabajar más lento.",
+    "El procesador de alimentos.", "El procesador para alimentos.", "Procesadores para textos.",
+    "Con las mismas horas de sueño.", "Sin trabajar más lento.",
 ])
 def test_a_shared_word_is_not_literally_a_machine_or_completed_work(tmp_path, phrase):
     plan, _ = _plan(tmp_path, phrase)

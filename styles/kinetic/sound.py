@@ -91,7 +91,7 @@ MUSIC_FADE_IN_SECONDS = 1.0
 MUSIC_FADE_OUT_SECONDS = 2.0
 # A track shorter than the reel repeats with an equal-power crossfade this long.
 MUSIC_LOOP_CROSSFADE_SECONDS = 1.5
-# Los gestos cortos dejan pasar la primera sílaba y vuelven de a poco a su nivel en una pausa real.
+# Duck short effects on the first syllable and gradually restore them in speech pauses.
 EFFECT_DUCK_DB = -6.0
 EFFECT_DUCK_LOOKAHEAD_SECONDS = .02
 EFFECT_DUCK_ATTACK_SECONDS = .01
@@ -394,7 +394,7 @@ def voice_activity(voice, reference):
 
 
 def _gain_envelope(active, speech_db, pause_db, lookahead_seconds, attack_seconds, release_seconds):
-    """Calcular una vez por pista la ganancia en dB en los centros de las ventanas de voz."""
+    """Compute gain in dB at the center of each speech window once per track."""
     lookahead = int(round(lookahead_seconds / LEVEL_HOP_SECONDS))
     ahead = active.copy()
     for shift in range(1, lookahead + 1):
@@ -412,13 +412,13 @@ def _gain_envelope(active, speech_db, pause_db, lookahead_seconds, attack_second
 
 
 def _gain_samples(envelope, start, length):
-    """Interpolar solo las muestras de la pista o del efecto, aunque su ataque empiece antes del cuadro cero."""
+    """Interpolate only the requested samples, including effects whose attack starts before frame zero."""
     sample_times = np.arange(start, start + length) / SAMPLE_RATE
     return (10 ** (np.interp(sample_times, *envelope) / 20)).astype(np.float32)[:, None]
 
 
 def ducking_gain(active, length):
-    """La música conserva su nivel durante el habla y sube un poco en las pausas."""
+    """Keep the requested music level during speech and lift it slightly in pauses."""
     envelope = _gain_envelope(active, 0.0, MUSIC_PAUSE_LIFT_DB, MUSIC_DUCK_LOOKAHEAD_SECONDS,
                               MUSIC_DUCK_ATTACK_SECONDS, MUSIC_DUCK_RELEASE_SECONDS)
     return _gain_samples(envelope, 0, length)
@@ -475,13 +475,13 @@ def music_bed(music, voice, reference, level_db, where):
 def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects=False):
     """Tu voz + la música de fondo (music, un BackgroundMusic, opcional) + los efectos, cada uno a su intensidad
     respecto de la voz y sin pasarse de volumen. Escribe un wav y devuelve un SoundtrackReport con lo que midió (el
-    render lo deja al lado del reel, en <reel>.sound.json). Con duck_effects los efectos bajan durante el habla
-    y vuelven como máximo al nivel pedido por el plan. La voz conserva su nivel relativo."""
+    render lo deja al lado del reel, en <reel>.sound.json)."""
     voice = extract_voice(video_path)
     reference = voice_reference_dbfs(voice, video_path)
     mix = voice.copy()
     report = SoundtrackReport(reference)
     effect_gain = None
+    # Effects recover up to the planned level between words without changing the voice track.
     if duck_effects and events:
         effect_gain = _gain_envelope(voice_activity(voice, reference), EFFECT_DUCK_DB, 0.0,
                                      EFFECT_DUCK_LOOKAHEAD_SECONDS, EFFECT_DUCK_ATTACK_SECONDS,

@@ -488,7 +488,7 @@ def _voice_with_pause(folder, voice_dbfs=-24.0):
 
 
 def test_effects_follow_the_voice_without_moving_their_peak_or_raising_the_pauses():
-    """Medir los efectos aislados de la mezcla real, antes, durante y después de una frase."""
+    """Measure isolated effects in the actual mix before, during and after speech."""
     from sound import SAMPLE_RATE, build_soundtrack, envelope_peak_seconds, peak_sound
     with tempfile.TemporaryDirectory() as folder:
         source = _voice_with_pause(folder)
@@ -2576,8 +2576,7 @@ def _ink_box(image):
 
 
 def test_pixel_props_are_whole_pixels_with_a_dark_outline_and_unknown_names_fail():
-    """Los objetos pixel (contrato, balanza…) son pixel art de verdad: cada píxel de tinta es un cuadrado entero,
-    con el contorno oscuro del robotito. Un nombre que no existe falla diciendo cuáles hay."""
+    """Each prop uses whole ink pixels and the mascot’s dark outline. An unknown name lists valid choices."""
     from pixel_assets import PIXEL_INK
     from pixel_props import PROPS, make_prop
     pixel_size = 6

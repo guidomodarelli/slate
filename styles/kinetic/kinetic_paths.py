@@ -25,7 +25,7 @@ if not os.path.isdir(VERIFICATION_FOLDER):
 if VERIFICATION_FOLDER not in sys.path:
     sys.path.append(VERIFICATION_FOLDER)
 
-# La dirección por concepto también puede usarse sola, sin haber abierto el plan automático.
+# Concept selection can run before the automatic planner has been imported.
 from thresholds import KIT_FOLDER  # noqa: E402
 
 KIT_TOOLS_FOLDER = os.path.join(KIT_FOLDER, "tools")

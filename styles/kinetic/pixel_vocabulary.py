@@ -81,7 +81,7 @@ PROCESSOR_CONTEXT = frozenset("pc computadora computador celular telefono movil 
 
 
 def literal_concept(tokens, group, index):
-    """Exigir una señal de confirmación y distinguir un componente de un programa o un utensilio."""
+    """Require evidence of confirmation and distinguish hardware from software or appliances."""
     term = tokens[index]
     following = tokens[index+1:min(index+4, group.stop)]
     if term == "inteligencia" and following[:1] == ["artificial"]:
@@ -89,19 +89,21 @@ def literal_concept(tokens, group, index):
     if term == "fuente" and following[:1] == ["oficial"]:
         return "research"
     key = LOOKUP.get(term)
-    if key == "hardware" and following and following[0] in {"de", "del"}:
-        if not PROCESSOR_CONTEXT.intersection(following[1:3]):
+    if key == "hardware" and following:
+        needs_context = following[0] in {"de", "del"} or (
+            following[0] == "para" and term in {"procesador", "procesadores"})
+        if needs_context and not PROCESSOR_CONTEXT.intersection(following[1:]):
             return None
     if key == "result" and index > group.start:
         previous = tokens[index-1]
-        # Admitir «documento verificado» y «el documento quedó verificado», evitando «debe ser verificado».
+        # Accept a confirmed document and reject a pending request for verification.
         if previous not in CONFIRMATION_MARKERS and LOOKUP.get(previous) not in {"documents", "pdf", "report"}:
             return None
     return key
 
 
 def time_expression(tokens, group):
-    """Delimitar la expresión sobre las horas, incluido el complemento «de trabajo» si lo hay."""
+    """Return the span of the unchanged-hours expression, including any work qualifier."""
     line = " ".join(tokens[group.start:group.stop])
     match = UNCHANGED_HOURS.search(line)
     if not match:
