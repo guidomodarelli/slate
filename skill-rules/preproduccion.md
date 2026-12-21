@@ -18,16 +18,30 @@ Estas pautas reemplazan cualquier cantidad fija de palabras, frases, líneas o s
 2. **Guardá cada apertura completa.** Puede durar una frase o varias. Conservá en `gancho.dice` o en el `dice` de cada elemento de `ganchos_extra` todo lo que depende de esa versión, incluida su transición al desarrollo. La primera línea común debe funcionar después de cada opción. Si sumás un gancho a un guion existente, mantené el resto intacto.
 3. **Desarrollá la idea hasta demostrarla.** Una línea puede contener una idea completa, con su causa, ejemplo o condición. Dividí por sentido, respiración o cambio de acción. Si alcanza una sola línea, usala. Conservá la explicación que permite entender el resultado y los límites de la promesa.
 4. **Dejá que el cierre cumpla su función.** Entregá primero lo prometido. Cuando haya un pedido, que se entienda qué hacer y para qué. Puede necesitar contexto o bastar con «¿Qué harías vos?». Con `ninguno` podés terminar en el resultado.
-5. **Leé cada versión de corrido.** Calculá por separado G1, G2 y G3 al ritmo de la persona, cada uno con el mismo cuerpo y el cierre elegido una sola vez. El cartel, las indicaciones de cámara y las otras opciones quedan fuera. Si se pidió un tiempo total, revisá los desvíos mayores al 10 %. Respetá siempre un máximo explícito, incluso cuando el desvío sea menor. Sin objetivo, informá cuánto llevaría cada lectura natural y evitá ajustar el contenido para alcanzar una cifra.
+5. **Leé cada versión de corrido.** Calculá por separado G1, G2 y G3 al ritmo de la persona, cada uno con el mismo cuerpo y el cierre elegido una sola vez. El cartel, las indicaciones de cámara y las otras opciones quedan fuera.
 
-Si una versión se pasa, quitá primero saludos, repeticiones y desvíos donde estén. Si solo se pasa un gancho, ajustá esa apertura antes de tocar el cuerpo común. Preservá la prueba, las condiciones y la acción. Si todavía no entra, explicá cuánto lleva y qué alcance sí cabe. Si queda corta, agregá únicamente algo que ayude a entender. Comprobá la duración final con una lectura que incluya las pausas y los gestos.
+### Cuánto puede durar
+
+Si la persona elige un tiempo, usá desde el primer borrador un **rango orientativo para el video completo**. Por cada lado, tomá un sexto de los segundos elegidos, redondeá al segundo más cercano (medio segundo se redondea hacia arriba) y limitá el margen a 10 segundos. Los dos extremos cuentan. Este criterio reemplaza los porcentajes de la guía de base, también al estimar palabras.
+
+| Tiempo elegido | Rango orientativo |
+| --- | --- |
+| 15 s | 12–18 s |
+| 30 s | 25–35 s |
+| 45 s | 37–53 s |
+| 60 s | 50–70 s |
+| 90 s | 80–100 s |
+
+Dentro del rango, dejá que cada versión cierre cuando complete la idea. Con 60 s, una lectura de 50 s puede terminar ahí y otra de 70 s puede conservar su ejemplo. Si la persona pide un límite, un intervalo propio o una duración exacta, respetá esa indicación. «Hasta 60 segundos» termina como máximo en 60. Con duración libre, informá cuánto llevaría cada lectura natural.
+
+Si una versión queda fuera del rango, probala en voz alta con las pausas y los gestos antes de cambiarla. Si se pasa, quitá primero saludos, repeticiones y desvíos. Si solo se pasa un gancho, ajustá esa apertura antes de tocar el cuerpo común. Preservá la prueba, las condiciones y la acción. Si todavía no entra, explicá cuánto lleva y qué alcance sí cabe. Si queda corta, agregá únicamente algo que ayude a entender.
 
 ### Cómo guardarlo en Reloop
 
 Usá el Python del kit y `~/ekia/tools/preproduction.py`. El formato de `guion.json` está al comienzo de esa herramienta. Estas instrucciones también sirven si falta la skill instalada o conserva nombres de comandos antiguos.
 
 - Antes de escribir, consultá `list` para conocer el ritmo. Si no hay una medición, indicá que el tiempo es aproximado.
-- **Duración libre.** Si la persona eligió esta opción o pidió un guion nuevo sin indicar duración, usá `"segundos": 0`. Así obtiene las estimaciones de lectura sin asignarle un plazo. Si eligió un tiempo concreto, usalo para el video completo. Al modificar un guion guardado, omití `segundos` para mantener su elección. Usá cero para quitar un objetivo solo si lo pidió. En una versión nueva, trasladá la elección original a menos que indique otra cosa.
+- **Duración.** Guardá en `segundos` la referencia elegida. Para 60 s con rango de 50 a 70, guardá `"segundos": 60` aunque la lectura dure 54. Si eligió duración libre o pidió un guion nuevo sin indicar duración, usá `"segundos": 0`. Al modificar un guion guardado, omití `segundos` para mantener su elección. Usá cero para quitar un objetivo solo si lo pidió. En una versión nueva, trasladá la elección original a menos que indique otra cosa.
 - Para un guion nuevo usá `save ".kit/guion.json"`. Para una nueva versión, leé el original con `show <id>` y guardá el nuevo sin reemplazar el anterior. Usá [el ejemplo de las dos fotos](estudios/hook-example.json) como referencia del formato.
 - Para sumar un gancho, leé primero `show <id>`. Pasá la apertura entera a `hook <id> --says "…" --angle "…"`. Podés agregar una placa con `--card`. Una alternativa puede ser más corta o más larga que la anterior.
 - Si la persona ya eligió las tres aperturas, mostrá cualquier nueva candidata en el chat y acordá cuál reemplazar. Cuando hay varios cierres, solo el elegido se lee con cada versión. Verificá en el guion guardado el texto y los tiempos de cada alternativa.
