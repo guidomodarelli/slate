@@ -2779,13 +2779,28 @@
       "status": "done",
       "source": "Prueba del guardado de aperturas completas con el kit y Reloop en un entorno aislado.",
       "date": "2026-12-20",
-      "commit": null,
+      "commit": "17bf4dd",
       "evidence": "Reloop asignaba 60 segundos a un guion sin objetivo y al reemplazar otro que tenía 26. La guía indica cómo elegir duración libre o conservar el tiempo de una versión anterior. El ejemplo completo muestra tres aperturas independientes, las tomas y un solo cuerpo.",
       "verified_by": "Guardé y recuperé 78 aperturas en 26 guiones con el kit actualizado. Las 78 llegaron completas a la voz y a las tomas de cámara, incluidas las 13 de más de 300 caracteres. Los 26 guiones quedaron sin objetivo. Otro guion conservó sus 26 segundos al actualizarse y pasó a libre al pedirlo. Probé el ejemplo con los controles de Slate y EKIA.",
       "files": [
         "skill-rules/preproduccion.md",
         "skill-rules/estudios/hook-patterns.md",
         "skill-rules/estudios/hook-example.json"
+      ]
+    },
+    {
+      "id": "M56",
+      "title": "Usar un rango orientativo para la duración de cada versión del guion",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido eligió un margen proporcional con un máximo de diez segundos por lado.",
+      "date": "2026-12-21",
+      "commit": null,
+      "evidence": "Para un minuto, el margen anterior generaba avisos en 50 y 70 segundos. La guía ahora admite los dos extremos y conserva el ejemplo o el cierre sin forzar el minuto. La duración libre sigue sin objetivo y un máximo explícito se respeta.",
+      "verified_by": "Probé tres lecturas de 50, 60 y 70 segundos con el mismo desarrollo y cierre. Contrasté el cálculo de Reloop y el de la herramienta de guiones en 21.458 casos con seis ritmos de habla. Ambos respetan los límites inclusivos, el redondeo del margen y el tope de diez segundos.",
+      "files": [
+        "skill-rules/preproduccion.md"
       ]
     }
   ],
