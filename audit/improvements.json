@@ -2649,7 +2649,7 @@
         "AGENTS.md",
         "profiles/guido.director.json",
         "profiles/multitas.director.json",
-        "skill-rules/audience.md",
+        "skill-rules/estudios/audience.md",
         "skill-rules/preproduccion.md",
         "styles/kinetic/render.py",
         "verification/editorial_lint/rules/story.py",
@@ -2694,7 +2694,7 @@
         "assets/export_assets.py",
         "assets/props/director.json",
         "profiles/guido.symbols.json",
-        "skill-rules/audience.md",
+        "skill-rules/estudios/audience.md",
         "styles/kinetic/fine_documents.py",
         "styles/kinetic/fine_icons.py",
         "styles/kinetic/fine_scenes.py",
@@ -2749,9 +2749,34 @@
         "styles/kinetic/STYLE.md",
         "styles/kinetic/tests/test_pixel_direction.py"
       ]
+    },
+    {
+      "id": "M54",
+      "title": "Conservar cada gancho, el desarrollo y el cierre hasta completar su idea",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión de guiones con las referencias IA de Hooks Virales y 100 Ganchos Virales, a pedido de Guido.",
+      "date": "2026-12-20",
+      "commit": null,
+      "evidence": "El límite de 15 palabras dejaba afuera incluso 34 de las 69 plantillas con cada indicación entre paréntesis reducida a un término. El verificador además pedía cambiar preguntas abiertas por su extensión. Ahora cada variante conserva su propio planteo y se lee con el mismo cuerpo y el cierre elegido. La revisión prioriza lo prometido y la duración total solicitada.",
+      "verified_by": "Reproduje los avisos por preguntas abiertas de 3 y 26 palabras y comprobé que ya se aceptan. Una pregunta de sí o no sigue generando un aviso. La validación previa admite tres aperturas de distinta extensión, una sola línea de desarrollo y una pregunta breve. Sigue frenando un cierre sin pregunta cuando se la pidió.",
+      "files": [
+        "AGENTS.md",
+        "skill-rules/estudios/audience.md",
+        "skill-rules/estudios/hook-patterns.md",
+        "skill-rules/preproduccion.md",
+        "verification/closing_question.py",
+        "verification/script_hook.py",
+        "verification/tests/test_verification.py"
+      ]
     }
   ],
   "renamed_paths": [
+    [
+      "skill-rules/audience.md",
+      "skill-rules/estudios/audience.md"
+    ],
     [
       "Verificacion/",
       "verification/"

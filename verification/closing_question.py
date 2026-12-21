@@ -31,8 +31,7 @@ FORMATS = {"pasos": "Paso a paso", "lista": "Lista", "demo": "Demostración", "c
 REQUEST_TYPES = {"pregunta": "Pregunta para comentar", "guardar": "Que lo guarde", "compartir": "Que lo mande",
                  "comenta": "Que comente una palabra clave", "mensaje": "Que escriba por privado",
                  "seguime": "Que siga la cuenta", "enlace": "Que entre al link", "ninguno": "Sin pedido"}
-MIN_WORDS, MAX_WORDS = 6, 25           # los mismos que avisa preproduction.py (CIERRE_MIN, CIERRE_MAX)
-SPOKEN_ENDING_SENTENCES = 2            # en el reel, la pregunta tiene que estar en las dos últimas oraciones
+SPOKEN_ENDING_SENTENCES = 2            # Transcript context for the reel check, independent of the script's length.
 # Lo que hace abierta a una pregunta: una palabra interrogativa (con tilde: «que» sin tilde no pregunta) o una
 # invitación a contar en los comentarios. «¿Te pasó?» sola se contesta con sí o no.
 OPEN_QUESTION_WORDS = ("qué", "cuál", "cuáles", "cómo", "cuánto", "cuánta", "cuántos", "cuántas", "dónde", "cuándo",
@@ -74,14 +73,10 @@ def review_closing(text):
                         f"quien mira comente (por ejemplo «¿Y a vos qué te pasó? Contame en los comentarios»)")]
     if QUESTION_MARK not in text:
         return [(ERROR, f"la pregunta final («{text[:PREVIEW_CHARACTERS]}») no es una pregunta: le falta «?»")]
-    problems = []
-    count = len(words_of(text))
-    if not MIN_WORDS <= count <= MAX_WORDS:
-        problems.append((WARNING, f"la pregunta final tiene {count} palabras: que tenga de {MIN_WORDS} a {MAX_WORDS}"))
     if not is_open(text):
-        problems.append((WARNING, f"«{text[:PREVIEW_CHARACTERS]}» se contesta con sí o no: sumale una pregunta abierta "
-                                  f"(«¿Qué…?», «¿Cuál…?», «¿Cómo…?») o «contame en los comentarios»"))
-    return problems
+        return [(WARNING, f"«{text[:PREVIEW_CHARACTERS]}» se contesta con sí o no. Probá con una pregunta abierta "
+                          f"(«¿Qué…?», «¿Cuál…?», «¿Cómo…?») o sumá «contame en los comentarios».")]
+    return []
 
 
 def closing_of_script(script):

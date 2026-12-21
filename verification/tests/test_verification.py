@@ -1528,12 +1528,20 @@ def test_an_open_closing_question_passes_and_a_missing_one_is_an_error():
     assert [status for status, _ in no_question] == [ERROR] and "?" in no_question[0][1]
 
 
-def test_a_yes_or_no_closing_question_or_a_long_one_is_a_warning():
+def test_a_short_open_closing_question_needs_no_padding():
+    assert review_closing("¿Qué harías vos?") == []
+
+
+def test_an_open_closing_question_can_include_the_context_needed_to_answer():
+    closing = ("Si tuvieras que elegir una de las dos fotos para mostrar la textura del asa sin cambiar el fondo, "
+               "¿con cuál te quedarías y <em>por qué</em>?")
+    assert review_closing(closing) == []
+
+
+def test_only_a_yes_or_no_closing_question_without_an_invitation_warns():
     yes_or_no = review_closing("¿Alguna vez te pasó esto mismo con la inteligencia artificial?")
     assert [status for status, _ in yes_or_no] == [WARNING] and "sí o no" in yes_or_no[0][1]
     assert review_closing("¿Alguna vez te pasó esto mismo? Contame en los comentarios.") == []
-    too_long = review_closing("¿Qué " + "otra cosa muy larga " * 8 + "te pasó?")
-    assert [status for status, _ in too_long] == [WARNING] and "palabras" in too_long[0][1]
     # «que» sin tilde no hace abierta la pregunta: «¿Te pasó lo que conté en este video, con tu IA?» es de sí o no
     assert [status for status, _ in review_closing("¿Te pasó lo que conté en este video, con tu IA?")] == [WARNING]
 
@@ -1773,6 +1781,22 @@ def test_the_script_hook_fails_closed_when_it_cannot_read_the_script():
 
 SAVE_COMMAND = f'{KIT_PYTHON} {KIT_TOOLS}/preproduction.py save ".kit/guion.json"'
 ORDER_TYPES = ("pregunta", "guardar", "compartir", "comenta", "mensaje", "seguime", "enlace", "ninguno")
+
+
+def test_a_script_can_combine_complete_openings_one_shared_idea_and_a_short_question():
+    script = _script("¿Cuál elegirías?", script_format="comparacion")
+    script["gancho"] = {"dice": "Fijate en la sombra del asa.", "placa": "La sombra"}
+    script["ganchos_extra"] = [
+        {"dice": "La taza sigue en el mismo lugar. No toqué ningún ajuste del celu. ¿Por qué cambia tanto la foto?"},
+        {"dice": "¿Le subirías el brillo? Probá primero con un paso al costado."},
+    ]
+    script["lineas"] = ["Sacá una foto con la ventana de frente y otra con la luz a tu izquierda sin mover la taza."]
+    with tempfile.TemporaryDirectory() as folder:
+        code, message = _run_script_hook(folder, SAVE_COMMAND, script)
+        assert code == 0 and message == "", message
+        script["cierre"] = "Elegí una foto."
+        code, message = _run_script_hook(folder, SAVE_COMMAND, script)
+        assert code == CLAUDE_CODE_BLOCKING_EXIT and "no es una pregunta" in message, message
 
 
 def test_the_script_hook_needs_the_intention_the_format_and_the_request_type():
