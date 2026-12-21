@@ -18,7 +18,7 @@ Usá esta guía para crear un guion, reescribirlo o agregar una apertura. Empez�
 
 ### Ejemplo de una comparación
 
-Supongamos que vamos a mostrar dos fotos de una taza junto a la ventana. La taza queda quieta y quien graba cambia de posición. Las dos fotos tienen que estar a la vista si la apertura las menciona.
+Supongamos que vamos a mostrar dos fotos de una taza junto a la ventana. La taza queda quieta y quien graba cambia de posición. Las dos fotos tienen que estar a la vista si la apertura las menciona. El [guion de ejemplo para Reloop](hook-example.json) muestra cómo guardar las tres aperturas, sus indicaciones de cámara y un cierre a elección con duración libre.
 
 - **G1, detalle visual.** «Fijate en la sombra del asa».
 - **G2, curiosidad.** «La taza está en el mismo lugar en las dos fotos. No toqué ningún ajuste del celu. ¿Por qué se ve tan distinta la sombra del asa?».

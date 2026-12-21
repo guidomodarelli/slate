@@ -2758,7 +2758,7 @@
       "status": "done",
       "source": "Revisión de guiones con las referencias IA de Hooks Virales y 100 Ganchos Virales, a pedido de Guido.",
       "date": "2026-12-20",
-      "commit": null,
+      "commit": "d7194a7",
       "evidence": "El límite de 15 palabras dejaba afuera incluso 34 de las 69 plantillas con cada indicación entre paréntesis reducida a un término. El verificador además pedía cambiar preguntas abiertas por su extensión. Ahora cada variante conserva su propio planteo y se lee con el mismo cuerpo y el cierre elegido. La revisión prioriza lo prometido y la duración total solicitada.",
       "verified_by": "Reproduje los avisos por preguntas abiertas de 3 y 26 palabras y comprobé que ya se aceptan. Una pregunta de sí o no sigue generando un aviso. La validación previa admite tres aperturas de distinta extensión, una sola línea de desarrollo y una pregunta breve. Sigue frenando un cierre sin pregunta cuando se la pidió.",
       "files": [
@@ -2769,6 +2769,23 @@
         "verification/closing_question.py",
         "verification/script_hook.py",
         "verification/tests/test_verification.py"
+      ]
+    },
+    {
+      "id": "M55",
+      "title": "Distinguir una duración libre de un objetivo elegido al guardar el guion",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Prueba del guardado de aperturas completas con el kit y Reloop en un entorno aislado.",
+      "date": "2026-12-20",
+      "commit": null,
+      "evidence": "Reloop asignaba 60 segundos a un guion sin objetivo y al reemplazar otro que tenía 26. La guía indica cómo elegir duración libre o conservar el tiempo de una versión anterior. El ejemplo completo muestra tres aperturas independientes, las tomas y un solo cuerpo.",
+      "verified_by": "Guardé y recuperé 78 aperturas en 26 guiones con el kit actualizado. Las 78 llegaron completas a la voz y a las tomas de cámara, incluidas las 13 de más de 300 caracteres. Los 26 guiones quedaron sin objetivo. Otro guion conservó sus 26 segundos al actualizarse y pasó a libre al pedirlo. Probé el ejemplo con los controles de Slate y EKIA.",
+      "files": [
+        "skill-rules/preproduccion.md",
+        "skill-rules/estudios/hook-patterns.md",
+        "skill-rules/estudios/hook-example.json"
       ]
     }
   ],
