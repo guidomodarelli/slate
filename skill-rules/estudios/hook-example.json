@@ -1,0 +1,76 @@
+{
+  "titulo": "Dos fotos con la misma luz",
+  "idea": "Mostrar cómo se ve la sombra del asa de una taza cuando cambiás de lugar con el celular.",
+  "segundos": 0,
+  "intencion": "educar",
+  "forma": "comparacion",
+  "pedido": { "tipo": "pregunta" },
+  "audience": {
+    "viewer": "Alguien que empieza a sacar fotos en casa con el celular",
+    "proof": "Dos fotos de la misma taza sin moverla ni tocar los ajustes del celular"
+  },
+  "gancho": {
+    "dice": "Fijate en la sombra del asa.",
+    "placa": "La sombra del asa",
+    "tomas": [
+      { "plano": "detalle", "accion": "Señalá la sombra en las dos fotos juntas." }
+    ]
+  },
+  "ganchos_extra": [
+    {
+      "dice": "La taza está en el mismo lugar en las dos fotos. No toqué ningún ajuste del celu. ¿Por qué se ve tan distinta la sombra del asa?",
+      "angulo": "Curiosidad",
+      "tomas": [
+        {
+          "dice": "La taza está en el mismo lugar en las dos fotos. No toqué ningún ajuste del celu.",
+          "plano": "pantalla",
+          "accion": "Mostrá las dos fotos juntas."
+        },
+        {
+          "dice": "¿Por qué se ve tan distinta la sombra del asa?",
+          "plano": "detalle",
+          "accion": "Acercá el detalle del asa en cada foto."
+        }
+      ]
+    },
+    {
+      "dice": "¿Le subirías el brillo a la foto? Probá primero con un paso al costado.",
+      "angulo": "Alternativa práctica",
+      "tomas": [
+        { "plano": "medio", "accion": "Mostrá hacia dónde te vas a mover con el celular." }
+      ]
+    }
+  ],
+  "lineas": [
+    {
+      "texto": "Poné la taza entre el celu y la ventana y sacá una foto.",
+      "tomas": [{ "plano": "detalle", "accion": "Mostrá la taza con la ventana detrás." }]
+    },
+    {
+      "texto": "Dejá la taza quieta y corréte hasta que la ventana te quede a la izquierda.",
+      "tomas": [{ "plano": "detalle", "movimiento": "en_mano", "accion": "Cambiá la posición del celular." }]
+    },
+    {
+      "texto": "Sacá la segunda foto y compará cómo se ve la sombra del asa.",
+      "tomas": [{ "plano": "pantalla", "accion": "Compará el mismo detalle en las dos fotos." }]
+    }
+  ],
+  "cierre": {
+    "texto": "¿Cuál elegirías?",
+    "tomas": [{ "plano": "pantalla", "accion": "Dejá las dos fotos juntas para poder elegir." }]
+  },
+  "cierres_extra": [
+    "¿En cuál se ve mejor la textura de la taza?",
+    "¿Qué objeto de tu casa usarías para hacer la prueba?"
+  ],
+  "para_grabar": {
+    "gancho": 2,
+    "porque": "La pregunta orienta la mirada al asa y se responde con una prueba que se puede repetir en casa.",
+    "preparar": ["Una taza", "Un celular", "Una mesa junto a una ventana"],
+    "orden": [
+      "Sacá las dos fotos. Comprobá que la diferencia se distinga en el celular.",
+      "Grabá las tres aperturas completas por separado.",
+      "Grabá una sola vez la explicación y el cierre elegido."
+    ]
+  }
+}
