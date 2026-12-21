@@ -20,6 +20,7 @@ Este control sirve para cualquier persona, rubro, estilo e idioma. La revisión 
 ## Antes de renderizar y entregar
 
 - En la ficha privada usá `preferences.audience`. Para otra audiencia dejá `audience.json` junto a `project.txt` con el objeto que la reemplaza. Un objeto vacío excluye los criterios específicos. En el director revisá `narrative.json` en la carpeta de trabajo y la sección `direction.narrative` del informe. Los segundos salen del corte. Si ya se grabó, sugerí una toma complementaria cuando haga falta. No alteres la voz ni ocultes condiciones.
+- Probá cada símbolo con la pregunta «¿Qué va a entender quien lo vea sin escuchar la explicación?». Preferí la acción que reconoce esa persona. Reservá los símbolos técnicos para el público y el sentido que los justifican. Mostrá un resultado confirmado solo si la frase lo afirma. Usá una imagen neutra ante una pregunta o una condición.
 - La identidad `pixel` es opcional en perfiles kinéticos verticales. Reservá el dibujo para una idea difícil de ver. Una captura real autorizada tiene prioridad para demostrar. Mantené una sola jerarquía de texto. Acentuá cambios de idea, dejá respirar las reacciones y revisá que el sonido acompañe al gesto sin ráfagas. Conservá los controles técnicos y revisá las excepciones justificadas.
 - Revisá al finalizar la transcripción y las placas. El linter de Slate vuelve a medir el guion hablado en el MP4 kinético con el público declarado. La evidencia semántica indica dónde revisar, nunca que el resultado esté probado.
 

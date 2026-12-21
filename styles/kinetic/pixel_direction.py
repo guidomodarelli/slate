@@ -1,14 +1,15 @@
 """Translate spoken concepts into optional illustration beats. Approved inserts always own their time."""
-from dataclasses import dataclass
 from math import ceil
 
+import kinetic_paths  # noqa: F401
 from editorial.anchors import UNCERTAIN, phrases
 from editorial.plan import render_preferences
 from pixel_audio import gesture
 from pixel_props import PROPS
+from pixel_vocabulary import AI_SYMBOLS, CONCEPTS, DEFAULT_AI, LOOKUP, ai_symbol, literal_concept, time_expression
 from constants import FRAMES_PER_SECOND
 from pixel_stage import POP_SECONDS, PixelStageScene, StageActor
-from reel_contracts import KINETIC_SOUND_GAP_SECONDS
+from reel_contracts import KINETIC_SOUND_GAP_SECONDS, SCENE_LINK
 from scenes import TalkingScene
 from thresholds import MIN_GRAPHIC_SECONDS
 from transcript import normalize
@@ -23,37 +24,13 @@ CUE_MOTIF = {"warning": "problem", "result": "verification", "action": "entrance
 AMBIGUOUS = {normalize(term) for term in UNCERTAIN}
 
 
-@dataclass(frozen=True)
-class Concept:
-    words: str
-    artwork: tuple
-    motif: str
-
-
-CONCEPTS = {
-    "money": Concept("plata dinero pesos dolares billetera efectivo presupuesto ahorro ahorros costo precio sueldo",
-                     ("wallet_cash",), "entrance"),
-    "payment": Concept("pagar paga pagas pago pagos pague pagando abonar gastar gastas gasto gastos",
-                       ("wallet_cash", "wallet"), "entrance"),
-    "income": Concept("cobrar cobras cobro ingresos ganar ganaste", ("wallet", "wallet_cash"), "discovery"),
-    "time": Concept("tiempo minuto minutos hora horas reloj plazo plazos segundos demora", ("alarm_clock",), "air"),
-    "work": Concept("trabajo trabajar tareas tarea oficina empleo laburo", ("briefcase", "gear"), "entrance"),
-    "client": Concept("cliente", ("client",), "entrance"),
-    "clients": Concept("clientes fila", ("client", "queue"), "entrance"),
-    "documents": Concept("documento documentos archivo archivos informe informes papeles", ("folder", "report"), "air"),
-    "paperwork": Concept("acta actas multa multas reclamo reclamos escrito escritos descargo descargos",
-                         ("folder", "contract_blank"), "air"),
-    "research": Concept("ley leyes normativa bibliografia fuente-oficial", ("book", "magnifier"), "discovery"),
-    "pdf": Concept("pdf", ("pdf_file",), "air"),
-    "ai": Concept("ia i.a inteligencia-artificial", ("processor", "processor_active"), "discovery"),
-    "problem": Concept("error errores problema problemas falla fallo riesgo peligro dificultades", ("warning",), "problem"),
-    "outcome": Concept("resultado resultados", ("report",), "discovery"),
-    "result": Concept("resuelto verificado aprobada aprobado correcto exito solucion logrado",
-                      ("report", "report_checked"), "verification"),
-    "worry": Concept("preocupado preocupada miedo estres angustia nervioso nerviosa", ("worried",), "problem"),
-    "relief": Concept("alivio felicidad feliz alegria tranquilo tranquila emocion emocionado emocionada", ("relieved",), "closing"),
-}
-LOOKUP = {term: key for key, concept in CONCEPTS.items() for term in concept.words.split()}
+FRAME_SECONDS = 1 / FRAMES_PER_SECOND
+MAX_VISUAL_LEAD_SECONDS = .12
+CHANGE_SHARE = .38
+CHECK_DRAW_SECONDS = .28
+TASK_REVEAL_SECONDS = .12
+MIN_REVEAL_SECONDS = 3 * FRAME_SECONDS
+REVEAL_HOLD_SECONDS = 2 * FRAME_SECONDS
 
 
 class ConceptStage(PixelStageScene):
@@ -61,14 +38,41 @@ class ConceptStage(PixelStageScene):
 
     check_artwork = True
 
-    def __init__(self, key, start, end):
+    def __init__(self, key, start, end, *, symbol=DEFAULT_AI, reveal_at=None):
         self.concept = key
-        artwork = CONCEPTS[key].artwork
+        artwork = AI_SYMBOLS[symbol] if key == "ai" else CONCEPTS[key].artwork
+        self.layout_scene = SCENE_LINK.join(artwork)
         size = max(max(PROPS[name].cells) for name in artwork)
-        changes = ((start + (end-start)*.38, artwork[1]),) if len(artwork) > 1 else ()
+        leave = end - POP_SECONDS - FRAME_SECONDS
+        changes = ()
+        transition = min(.35, (end-start)*.23)
+        if key == "same_hours":
+            interval = (leave-start-POP_SECONDS) / len(artwork)
+            transition = min(TASK_REVEAL_SECONDS, interval * .75)
+            changes = tuple((start+POP_SECONDS+index*interval, name) for index, name in enumerate(artwork[1:]))
+        elif len(artwork) > 1:
+            change = start + (end-start)*CHANGE_SHARE
+            if key == "result":
+                change = start + POP_SECONDS
+                transition = CHECK_DRAW_SECONDS
+            if reveal_at is not None:
+                change = reveal_at
+                transition = min(transition, leave - change - REVEAL_HOLD_SECONDS)
+            changes = ((change, artwork[1]),)
         actor = StageActor(artwork[0], ((start, CENTER),), start, pixel_size=MAX_ART_SIZE//size,
-                           leave=end-POP_SECONDS-1/FRAMES_PER_SECOND, changes=changes)
+                           bob=key not in {"result", "same_hours"}, leave=leave, changes=changes,
+                           morph_seconds=transition, motion_blur=True)
         super().__init__(start, end, [actor])
+
+
+def _entry_time(words, index, hook_end, rests):
+    """Borrow a fraction of the available gap. Never take time from a protected pause or the hook."""
+    beat = words[index]["start"]
+    if not index or any(left <= words[index-1]["start"] < right for left, right in rests):
+        return beat
+    gap = max(0., beat-words[index-1]["end"])
+    lead = min(gap, MAX_VISUAL_LEAD_SECONDS, max(FRAME_SECONDS, gap/2))
+    return max(hook_end, beat-lead)
 
 
 def _ideas(words, cues, hook_end):
@@ -76,17 +80,29 @@ def _ideas(words, cues, hook_end):
     for group in phrases(words):
         if any(cues.get(index) == "rest" for index in group):
             continue
-        uncertain = any(tokens[index] in AMBIGUOUS or "?" in words[index]["word"] or "¿" in words[index]["word"]
-                        for index in group)
-        for index in sorted(group, key=lambda position: position not in cues):
+        question = any("?" in words[index]["word"] or "¿" in words[index]["word"] for index in group)
+        doubts = {index for index in group if tokens[index] in AMBIGUOUS}
+        uncertain = question or bool(doubts)
+        expression = time_expression(tokens, group)
+        # «Sin sumar horas» admite el «sin» propio del giro. Una pregunta u otra duda cambia el sentido.
+        same_hours = expression is not None and not question and not (doubts - {expression.start})
+        if same_hours and words[expression.start]["start"] >= hook_end:
+            yield group.start, expression.start, "same_hours"
+        # Si se confirma un documento, reservar la escena para la palabra que justifica la tilde.
+        has_document = any(LOOKUP.get(tokens[index]) == "documents" for index in group)
+
+        def priority(position):
+            verification = has_document and LOOKUP.get(tokens[position]) == "result"
+            return (not verification, position not in cues)
+
+        for index in sorted(group, key=priority):
             if words[index]["start"] < hook_end:
                 continue
             term = tokens[index]
-            if term == "inteligencia" and index+1 < group.stop and tokens[index+1] == "artificial":
-                term = "inteligencia-artificial"
-            if term == "fuente" and index+1 < group.stop and tokens[index+1] == "oficial":
-                term = "fuente-oficial"
-            key = LOOKUP.get(term)
+            key = literal_concept(tokens, group, index)
+            # Si la escena anterior ocupa el inicio, «horas» o «trabajo» aún expresan la idea completa.
+            if same_hours and index in expression and key in {"time", "work"}:
+                key = "same_hours"
             if key in {"income", "payment", "money"}:
                 nearby = {LOOKUP.get(tokens[position]) for position in group if abs(position-index) <= 3}
                 if uncertain or {"payment", "income"} <= nearby:
@@ -109,10 +125,43 @@ def _overlaps(start, end, intervals):
     return any(start < right and left < end for left, right in intervals)
 
 
-def _reserve_stage(scenes, key, start, end):
+def _subject_before_reveal(words, first, index, key):
+    """Una hoja o la cara pueden entrar al nombrar el objeto, sin anticipar la tilde ni la respuesta."""
+    if key == "result":
+        for position in range(index - 1, first - 1, -1):
+            if LOOKUP.get(normalize(words[position]["word"].strip("*"))) == "documents":
+                return position
+    if key == "ai" and index >= first + 2:
+        example, link = (normalize(item["word"].strip("*")) for item in words[index-2:index])
+        if example in {"ejemplo", "ejemplos"} and link == "de":
+            return index - 2
+    return None
+
+
+def _stage_window(words, first, index, key, hook_end, rests, duration):
+    start = _entry_time(words, index, hook_end, rests)
+    next_rest = min((left for left, _ in rests if left >= start), default=duration)
+    limit = min(duration - LAST_HOLD, next_rest)
+    end = min(start + STAGE_SECONDS, limit)
+    if end - start >= MIN_STAGE_SECONDS:
+        return start, end, None
+    subject = _subject_before_reveal(words, first, index, key)
+    if subject is None or words[subject]["start"] < hook_end:
+        return None
+    reveal = start
+    start = _entry_time(words, subject, hook_end, rests)
+    end = min(start + STAGE_SECONDS, limit)
+    leave = end - POP_SECONDS - FRAME_SECONDS
+    if (end - start < MIN_STAGE_SECONDS or reveal < start + POP_SECONDS
+            or leave - reveal < MIN_REVEAL_SECONDS + REVEAL_HOLD_SECONDS):
+        return None
+    return start, end, reveal
+
+
+def _reserve_stage(scenes, key, start, end, symbol, reveal_at):
     for index, scene in enumerate(scenes):
         if isinstance(scene, TalkingScene) and scene.start <= start < end <= scene.end:
-            stage = ConceptStage(key, start, end)
+            stage = ConceptStage(key, start, end, symbol=symbol, reveal_at=reveal_at)
             replacement = [stage]
             if scene.start < start:
                 replacement.insert(0, TalkingScene(scene.start, start, scene.timeline))
@@ -131,34 +180,43 @@ def direct(job, words, events, scenes, icons, duration, hook_end, seconds_per_ac
     protected.extend((icon.start, icon.end) for icon in icons)
     rests = [(words[group.start]["start"], words[group.stop-1]["end"]) for group in phrases(words)
              if group and any(cues.get(index) == "rest" for index in group)]
+    symbol = ai_symbol(job["output"])
     candidates = []
+    drawn_checks = []
     shown = set()
     assigned = set()
     for phrase_start, index, key in _ideas(words, cues, hook_end):
         if phrase_start in assigned:
             continue
-        start = words[index]["start"]
-        next_rest = min((left for left, _ in rests if left >= start), default=duration)
-        end = min(start + STAGE_SECONDS, duration - LAST_HOLD, next_rest)
-        if end-start < MIN_STAGE_SECONDS or key in shown:
+        beat = words[index]["start"]
+        artwork = CONCEPTS[key].artwork
+        if artwork in shown:
             continue
+        window = _stage_window(words, phrase_start, index, key, hook_end, rests, duration)
+        if window is None:
+            continue
+        start, end, reveal = window
         if _overlaps(start-BREATHING_ROOM, end+BREATHING_ROOM, protected):
             continue
-        stage = _reserve_stage(scenes, key, start, end)
+        stage = _reserve_stage(scenes, key, start, end, symbol, reveal)
         if stage:
             protected.append((start, end))
             assigned.add(phrase_start)
-            shown.add(key)
-            candidates.append((1, start, CUE_MOTIF.get(cues.get(index), CONCEPTS[key].motif)))
+            shown.add(artwork)
+            if key == "result":
+                actor = stage.actors[0]
+                drawn_checks.append((start, end))
+                candidates.append((0, actor.changes[0][0] + actor.morph_seconds / 3, "verification"))
+            else:
+                candidates.append((1, beat, CUE_MOTIF.get(cues.get(index), CONCEPTS[key].motif)))
     for item in job.get("b_roll", ()):
         candidates.append((1, item["start"], "air"))
     for event in events:
-        if event["layer"] != "sfx":
+        if event["layer"] != "sfx" or any(left <= event["start"] < right for left, right in drawn_checks):
             continue
         index = event["word_index"]
         intent = cues.get(index)
-        motif = CUE_MOTIF.get(intent, {"impact": "problem", "pop": "verification",
-                                       "whoosh": "air"}.get(event["kind"], "entrance"))
+        motif = CUE_MOTIF.get(intent, {"impact": "problem", "whoosh": "air"}.get(event["kind"], "entrance"))
         if (intent == "action" or event["kind"] == "whoosh") and event["start"] > duration - 3:
             motif = "closing"
         candidates.append((0 if intent else 2, event["start"], motif))

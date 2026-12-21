@@ -3,7 +3,7 @@
   "graphics": "2d",
   "library": "props",
   "preferences": {
-    "brief": "Reels dinámicos en español rioplatense. Priorizá el pixel art 2D cuando explica la frase y mantené la voz en primer plano.",
+    "brief": "Reels dinámicos en español rioplatense. Priorizá el pixel art 2D cuando explica la frase y mantené la voz en primer plano. Elegí objetos que reconozca el público. Reservá los engranajes para máquinas. Para IA y trabajo en las mismas horas dejá espacio a la animación del motor.",
     "music": "auto",
     "identity": "pixel",
     "audience": {

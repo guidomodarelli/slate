@@ -30,6 +30,7 @@ from graphics import make_card  # noqa: E402
 from motion import gaussian_blur_rgba  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, Overlay, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
 from pixel_assets import make_pixel_hand, make_pixel_text  # noqa: E402
+from pixel_detail import DETAIL  # noqa: E402
 from pixel_robot import PIXEL_LOOKS, pixel_size_for, render_pixel_robot  # noqa: E402
 from robot import RobotPose  # noqa: E402
 from scenes import ANALYSIS_HIGHLIGHT_WORDS, AnalysisColumn, FrameContext  # noqa: E402
@@ -486,6 +487,29 @@ def _voice_with_pause(folder, voice_dbfs=-24.0):
     return path
 
 
+def test_effects_follow_the_voice_without_moving_their_peak_or_raising_the_pauses():
+    """Medir los efectos aislados de la mezcla real, antes, durante y después de una frase."""
+    from sound import SAMPLE_RATE, build_soundtrack, envelope_peak_seconds, peak_sound
+    with tempfile.TemporaryDirectory() as folder:
+        source = _voice_with_pause(folder)
+        voice = _read_stereo_wav(source)
+        peaks = (0.0, 1.5, 2.7, 3.59, 4.6, 5.5, 9.99)
+        events = [peak_sound(time, "pop") for time in peaks]
+        manual, automatic = [os.path.join(folder, name) for name in ("manual.wav", "auto.wav")]
+        base = build_soundtrack(source, events, manual)
+        mixed = build_soundtrack(source, events, automatic, duck_effects=True)
+        gain = [after.above_voice_db - before.above_voice_db
+                for after, before in zip(mixed.effects, base.effects, strict=True)]
+        assert all(abs(gain[index]) < .2 for index in (0, 4, 6))
+        assert all(-6.2 <= gain[index] <= -5.5 for index in (1, 2, 5))
+        assert gain[2] < gain[3] < gain[4]
+        effects = _read_stereo_wav(automatic) - voice
+        assert np.abs(effects[int(2*SAMPLE_RATE):int(2.5*SAMPLE_RATE)]).max() < 2/32768
+        for time in peaks[1:-1]:
+            window = effects[round((time-.08)*SAMPLE_RATE):round((time+.12)*SAMPLE_RATE)]
+            assert abs(envelope_peak_seconds(window) - .08) < .003
+
+
 def _music_track(folder, seconds=MUSIC_TEST_TRACK_SECONDS):
     """A test track: pink noise, as steady as a music bed, made with the kit's ffmpeg."""
     path = os.path.join(folder, "tema.wav")
@@ -777,8 +801,9 @@ def test_a_prop_sequence_can_turn_one_drawing_into_the_next_cell_by_cell():
     assert (from_report & differs).any() and (from_checked & differs).any(), "en el medio hay celdas de los dos"
     left, top, right, bottom = _ink_box(middle)
     grid = middle.crop((left - left % 6, top - top % 6, right + (-right) % 6, bottom + (-bottom) % 6))
-    cells = grid.resize((grid.width // 6, grid.height // 6), Image.Resampling.NEAREST)
-    assert cells.resize(grid.size, Image.Resampling.NEAREST).tobytes() == grid.tobytes(), "celdas enteras de 6"
+    step = 6 // DETAIL
+    cells = grid.resize((grid.width // step, grid.height // step), Image.Resampling.NEAREST)
+    assert cells.resize(grid.size, Image.Resampling.NEAREST).tobytes() == grid.tobytes(), "píxeles enteros en la grilla fina"
     assert _raises(ValueError, PixelPropSequence, changes, 3.5, (540, 900), 6, "center", morph_seconds=-1.0)
 
 
@@ -2551,15 +2576,16 @@ def _ink_box(image):
 
 
 def test_pixel_props_are_whole_pixels_with_a_dark_outline_and_unknown_names_fail():
-    """Los objetos pixel (contrato, balanza…) son pixel art de verdad: cada celda es un cuadrado entero de pixel_size,
+    """Los objetos pixel (contrato, balanza…) son pixel art de verdad: cada píxel de tinta es un cuadrado entero,
     con el contorno oscuro del robotito. Un nombre que no existe falla diciendo cuáles hay."""
     from pixel_assets import PIXEL_INK
     from pixel_props import PROPS, make_prop
-    pixel_size = 4
+    pixel_size = 6
+    step = pixel_size // DETAIL
     for name in PROPS:
         image = make_prop(name, pixel_size)
         assert image.width % pixel_size == 0 and image.height % pixel_size == 0, name
-        cells = image.resize((image.width // pixel_size, image.height // pixel_size), Image.Resampling.NEAREST)
+        cells = image.resize((image.width // step, image.height // step), Image.Resampling.NEAREST)
         rebuilt = cells.resize(image.size, Image.Resampling.NEAREST)
         assert rebuilt.tobytes() == image.tobytes(), f"«{name}» tiene celdas que no son cuadrados enteros"
         colors = {color for _, color in image.getcolors(image.width * image.height)}
@@ -2637,6 +2663,7 @@ def test_the_kitchen_props_draw_filling_exactly_their_cells():
         image = make_prop(name, KITCHEN_PIXEL_SIZE)
         assert image.size == ((width + 2 * MARGIN_CELLS + 1) * KITCHEN_PIXEL_SIZE,
                               (height + 2 * MARGIN_CELLS + 1) * KITCHEN_PIXEL_SIZE), (name, image.size)
+        width, height = PROPS[name].native_size
         roomy_layer = Image.new("RGBA", (width + 8, height + 8), (0, 0, 0, 0))
         PROPS[name].draw(ImageDraw.Draw(roomy_layer))
         assert _ink_box(roomy_layer) == (0, 0, width, height), f"«{name}» no llena sus celdas: {_ink_box(roomy_layer)}"
@@ -2660,10 +2687,10 @@ def test_the_suitcase_states_share_their_base_so_one_turns_into_the_next_without
     for name in SUITCASE_STATES:
         assert name in PROPS, f"falta «{name}» en PROPS"
         assert PROPS[name].cells == SUITCASE_CELLS, (name, PROPS[name].cells)
-        layer = Image.new("RGBA", SUITCASE_CELLS, (0, 0, 0, 0))
+        layer = Image.new("RGBA", PROPS[name].native_size, (0, 0, 0, 0))
         PROPS[name].draw(ImageDraw.Draw(layer))
-        assert _ink_box(layer)[3] == SUITCASE_CELLS[1], f"«{name}» no apoya en la última fila: {_ink_box(layer)}"
-        bases[name] = layer.crop((0, SUITCASE_BASE_TOP, *SUITCASE_CELLS)).tobytes()
+        assert _ink_box(layer)[3] == SUITCASE_CELLS[1] * DETAIL, f"«{name}» no apoya en la última fila: {_ink_box(layer)}"
+        bases[name] = layer.crop((0, SUITCASE_BASE_TOP * DETAIL, *layer.size)).tobytes()
     assert len(set(bases.values())) == 1, "la base de la valija cambia de un estado a otro"
 
 
@@ -2683,7 +2710,7 @@ def test_the_week_props_draw_filling_exactly_their_cells():
     from pixel_props import PROPS
     for name in WEEK_PROPS:
         assert name in PROPS, f"falta «{name}» en PROPS"
-        width, height = PROPS[name].cells
+        width, height = PROPS[name].native_size
         roomy_layer = Image.new("RGBA", (width + 8, height + 8), (0, 0, 0, 0))
         PROPS[name].draw(ImageDraw.Draw(roomy_layer))
         assert _ink_box(roomy_layer) == (0, 0, width, height), f"«{name}» no llena sus celdas: {_ink_box(roomy_layer)}"

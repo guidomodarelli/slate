@@ -1,8 +1,8 @@
 """Transformación pixel (M26): un dibujo pixel que pasa a ser otro en vez de desaparecer y que aparezca el siguiente.
 
 Viene de la idea de «una sola forma que nunca se corta», llevada al pixel art de Guido (28/11/2026: «Sí, sumala y
-también agrega la idea nueva»): el informe se llena de tildes, la carpeta se vuelve el robotito, el chat se vuelve
-engranajes. Las dos figuras se ponen en una misma grilla de celdas (una celda = un píxel del dibujo) y cada celda pasa
+también agrega la idea nueva»): la carpeta se vuelve el robotito y aparece su respuesta en un globo.
+Las dos figuras se ponen en una misma grilla de celdas (una celda = un píxel del dibujo) y cada celda pasa
 del dibujo de partida al de llegada en su turno: un barrido en diagonal, de arriba a la izquierda hacia abajo a la
 derecha, con el borde tramado (una matriz de Bayer de 4×4, como los fundidos de los juegos viejos). Nunca se suaviza
 ni se mezclan colores: en cada cuadro, cada celda es de un dibujo o del otro, y la imagen se agranda de a píxeles
@@ -17,7 +17,8 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image
 
-from pixel_props import make_prop
+from pixel_detail import DETAIL, display_size
+from pixel_props import native_prop, verification_step
 from pixel_robot import DEFAULT_LOOK, DEFAULT_OUTFIT, grid_to_image, palette_for, pixel_robot_grid, pixel_size_for
 from robot import RobotPose
 
@@ -40,12 +41,11 @@ class Drawing:
 
 @lru_cache(maxsize=128)
 def drawing_cells(drawing):
-    """El dibujo a un píxel por celda, con su contorno (y la sombra dura de los objetos). Agrandado sin suavizar por
-    pixel_size da exactamente make_prop(kind, pixel_size) o el robotito con ese tamaño de píxel."""
+    """El dibujo en la grilla fina con su contorno y la sombra dura de los objetos."""
     if drawing.kind == ROBOT:
         grid = pixel_robot_grid(DEFAULT_LOOK, drawing.pose or RobotPose(), drawing.outfit)
-        return grid_to_image(grid, palette_for(DEFAULT_LOOK), 1)
-    return make_prop(drawing.kind, 1)
+        return grid_to_image(grid, palette_for(DEFAULT_LOOK), DETAIL)
+    return native_prop(drawing.kind)
 
 
 def robot_pixel_size(height_px):
@@ -67,13 +67,15 @@ def switch_order(width, height):
 
 def _offset(canvas_size, size, anchor):
     """Dónde va un dibujo de ese tamaño en la grilla común: centrado a lo ancho y, a lo alto, según anchor."""
-    left = (canvas_size[0] - size[0]) // 2
+    left = (canvas_size[0] - size[0]) // (2 * DETAIL) * DETAIL
     top = {"top": 0, "bottom": canvas_size[1] - size[1], "center": (canvas_size[1] - size[1]) // 2}[anchor]
-    return left, top
+    return left, top // DETAIL * DETAIL
 
 
-@lru_cache(maxsize=512)
+@lru_cache(maxsize=128)
 def _mixed_cells(source, target, step, anchor):
+    if source.kind == "review_page" and target.kind == "report_checked" and step:
+        return verification_step(step, MORPH_STEPS), (0, 0), (0, 0)
     source_cells, target_cells = drawing_cells(source), drawing_cells(target)
     size = (max(source_cells.width, target_cells.width), max(source_cells.height, target_cells.height))
     layers = []
@@ -110,13 +112,13 @@ def morph_frame(source, target, progress, pixel_size, anchor="center"):
         return None
     step = int(round(min(1.0, max(0.0, progress)) * MORPH_STEPS))
     cells, source_offset, target_offset = _mixed_cells(source, target, step, anchor)
-    image = cells.resize((cells.width * pixel_size, cells.height * pixel_size), Image.Resampling.NEAREST)
+    image = display_size(cells, pixel_size)
     before_half = step / MORPH_STEPS < REFERENCE_SWITCH_PROGRESS
     reference, offset = (source, source_offset) if before_half else (target, target_offset)
-    return MorphFrame(image, pixel_size, reference, (offset[0] * pixel_size, offset[1] * pixel_size))
+    return MorphFrame(image, pixel_size, reference, tuple(value // DETAIL * pixel_size for value in offset))
 
 
 def reference_size(frame):
     """El tamaño en píxeles que tendría el dibujo de referencia solo, con el tamaño de píxel del cuadro."""
     cells = drawing_cells(frame.reference)
-    return cells.width * frame.pixel_size, cells.height * frame.pixel_size
+    return tuple(length // DETAIL * frame.pixel_size for length in cells.size)

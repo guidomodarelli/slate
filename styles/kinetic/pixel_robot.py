@@ -13,6 +13,8 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image
 
+from pixel_detail import DETAIL, display_size, refine_grid
+
 from robot import RobotPose
 
 TRANSPARENT = 0
@@ -583,12 +585,32 @@ def pixel_robot_grid(look_name, pose=RobotPose(), outfit=DEFAULT_OUTFIT):
 
 
 def grid_to_image(grid, palette, pixel_size):
-    """Grilla de índices → imagen RGBA agrandada sin suavizar (cada celda, un cuadrado de pixel_size)."""
+    """Re-ink a pose on the fine grid. Keep the original centers for pointing and contacts."""
     colors = np.zeros((max(palette) + 1, 4), np.uint8)
     for index, color in palette.items():
         colors[index] = color
-    small = Image.fromarray(colors[grid], "RGBA")
-    return small.resize((small.width * pixel_size, small.height * pixel_size), Image.Resampling.NEAREST)
+    fine = refine_grid(grid)
+    # Narrow highlights on the headset, visor and cloth follow the pose in every costume.
+    above = np.pad(fine, ((1, 0), (0, 0)))[:-1]
+    left = np.pad(fine, ((0, 0), (1, 0)))[:, :-1]
+    pixels = colors[fine]
+    for material, shine in ((HEADSET, (254, 109, 104, 255)), (SHELL, (255, 255, 255, 255)),
+                            (SUIT, (77, 96, 150, 255)), (EYE, (255, 249, 174, 255))):
+        if palette.get(material) == BASE_PALETTE[material]:
+            edge = (fine == material) & ((above == OUTLINE) | (above == VISOR) | (left == OUTLINE))
+            pixels[edge] = shine
+    return display_size(Image.fromarray(pixels), pixel_size)
+
+
+@lru_cache(maxsize=1)
+def speaker_head():
+    """Use exactly the same face, hair, headphones and microphone as the standing mascot."""
+    look = PIXEL_LOOKS[DEFAULT_LOOK]
+    parts = _Parts(look)
+    _head(parts, look, RobotPose(look=.5), PIXEL_OUTFITS[DEFAULT_OUTFIT])
+    _mic(parts, look)
+    head = grid_to_image(parts.grid, palette_for(DEFAULT_LOOK), DETAIL)
+    return head.crop(head.getbbox())
 
 
 def pixel_size_for(look_name, height_px):

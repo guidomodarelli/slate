@@ -16,6 +16,7 @@ from motion import clamp01, ease_out_cubic, lerp, multiply_alpha, paste_rgba, sp
 from pixel_assets import (PIXEL_INK, PIXEL_WHITE, PIXEL_YELLOW, PIXEL_YELLOW_LIGHT, draw_pixel_stick,
                           make_pixel_hand, make_pixel_star, make_pixel_stopwatch, make_pixel_text, pixel_layer,
                           upscale_layer)
+from pixel_detail import DETAIL
 from pixel_robot import DEFAULT_LOOK, PIXEL_LOOKS, pixel_size_for, render_pixel_robot, shoulder_cell
 from robot import RobotPose
 from reel_contracts import WEIGHT_HEAVY  # noqa: E402  (layout_record ya sumó verification/ al sys.path)
@@ -464,6 +465,8 @@ class LevelUpBurst(Overlay):
         draw = ImageDraw.Draw(layer)
         draw.rectangle((left - pixel, top - pixel, right + pixel - 1, bottom + pixel - 1), fill=PIXEL_INK)
         draw.rectangle((left, top, right - 1, bottom - 1), fill=(12, 14, 20, 220))
+        glint = max(1, pixel // DETAIL)
+        draw.line((left, top, right-1, top), fill=(103, 111, 135, 255), width=glint)
         inner_cells = XP_BAR_CELLS[0] - 2
         filled = round(inner_cells * self.fill_ratio(time))
         flash = 0 <= self.level_time - time < 0.08
@@ -473,7 +476,7 @@ class LevelUpBurst(Overlay):
                 continue
             color = PIXEL_WHITE if flash else PIXEL_YELLOW
             draw.rectangle((x, top + pixel, x + pixel - 1, bottom - pixel - 1), fill=color)
-            draw.rectangle((x, top + pixel, x + pixel - 1, top + 2 * pixel - 1), fill=PIXEL_WHITE if flash else PIXEL_YELLOW_LIGHT)
+            draw.rectangle((x, top + pixel, x + pixel - 1, top + pixel + glint - 1), fill=PIXEL_WHITE if flash else PIXEL_YELLOW_LIGHT)
         composite_layer(canvas, layer)
         label = make_pixel_text(XP_LABEL, pixel, PIXEL_WHITE)
         paste_rgba(canvas, label, left - label.width - 2 * pixel, top + (bottom - top - label.height) / 2)

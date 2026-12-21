@@ -10,7 +10,7 @@ del dibujo (crece al aparecer, se achica al irse y avanza por la grilla de su pr
 Movimiento (M23): aparece con un resorte (se pasa un poco y vuelve) y recorre su camino con un resorte por cada tramo
 (motion.spring_path), una función pura del tiempo. Continuidad (M26): un actor puede cambiar de dibujo en su
 recorrido (changes) y se transforma celda por celda en el nuevo (pixel_morph.py) en vez de cortar: la carpeta que se
-vuelve el robotito, el informe que se llena de tildes.
+vuelve el robotito, la hoja que recibe una tilde.
 
 Los nombres o rótulos van como textos del plan (WordBlock), como en la escena «sistema»: entran con la voz y el
 verificador los revisa. Cada actor va al layout como un gráfico (layout_parts): el verificador avisa si Instagram lo
@@ -22,10 +22,10 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image
 
-from constants import ANALYSIS_BACKGROUND_BOTTOM, ANALYSIS_BACKGROUND_TOP, CANVAS_HEIGHT, CANVAS_WIDTH
+from constants import ANALYSIS_BACKGROUND_BOTTOM, ANALYSIS_BACKGROUND_TOP, CANVAS_HEIGHT, CANVAS_WIDTH, FRAMES_PER_SECOND
 from graphics import vignette_mask
 from layout_record import placed_ink_box
-from motion import clamp01, ease_in_cubic, lerp, paste_rgba, spring_path, spring_pop
+from motion import clamp01, directional_blur, ease_in_cubic, lerp, paste_rgba, spring_path, spring_pop
 from pixel_morph import MORPH_SECONDS, ROBOT, Drawing, morph_frame, reference_size, robot_pixel_size
 from pixel_props import make_prop
 from pixel_robot import DEFAULT_LOOK, DEFAULT_OUTFIT, PIXEL_LOOKS, pixel_size_for, render_pixel_robot
@@ -42,6 +42,11 @@ VIGNETTE_STRENGTH = 0.45
 DEFAULT_BACKGROUND_PIXEL = 8
 SCENE_NAME = "escena pixel"
 PART_LABEL = "{actor} de la " + SCENE_NAME
+# Exponer medio cuadro y limitar el rastro para que se reconozcan las siluetas más chicas.
+SHUTTER_SECONDS = .5 / FRAMES_PER_SECOND
+MIN_TRAIL_PX = 6
+MAX_TRAIL_PX = 18
+EXPOSURES = 5
 
 
 def pixel_grid_background(pixel_size):
@@ -82,6 +87,7 @@ class StageActor:
     outfit: str = DEFAULT_OUTFIT
     changes: tuple = ()
     morph_seconds: float = MORPH_SECONDS
+    motion_blur: bool = False
 
     def __post_init__(self):
         if not self.path:
@@ -137,6 +143,42 @@ def _drawing_label(kind):
     return "robotito" if kind == ROBOT else f"objeto pixel «{kind}»"
 
 
+def _expose_actor(sprite, actor, time, scene_end):
+    """Medir la velocidad antes de redondear a la grilla. Flotar despacio y dibujar una tilde quedan nítidos."""
+    image, left, top = sprite
+    before, after = time - SHUTTER_SECONDS / 2, time + SHUTTER_SECONDS / 2
+    start_x, start_y = actor.center(before)
+    end_x, end_y = actor.center(after)
+    delta_x, delta_y = end_x - start_x, end_y - start_y
+    grow = actor.presence(after, scene_end) - actor.presence(before, scene_end)
+    scale_delta = grow / actor.presence(time, scene_end)
+    travel = math.hypot(delta_x, delta_y) + max(image.size) * abs(scale_delta) / 2
+    if travel < MIN_TRAIL_PX:
+        return sprite
+    limit = min(1., MAX_TRAIL_PX / travel)
+    delta_x, delta_y, scale_delta = delta_x * limit, delta_y * limit, scale_delta * limit
+    if abs(scale_delta) * max(image.size) < 1:
+        layer, shift_x, shift_y = directional_blur(image, delta_x, delta_y)
+        return layer, left + shift_x, top + shift_y
+
+    # Promediar exposiciones con alfa premultiplicado solo en la caja del objeto, incluido su margen de salida.
+    border = math.ceil(min(travel, MAX_TRAIL_PX) / 2) + 1
+    width, height = image.size
+    ink = image.convert("RGBa")
+    total = np.zeros((height + 2 * border, width + 2 * border, 4), dtype=np.uint16)
+    for index in range(EXPOSURES):
+        offset = index / (EXPOSURES - 1) - .5
+        scale = 1 + offset * scale_delta
+        size = (max(1, round(width * scale)), max(1, round(height * scale)))
+        sample = ink.resize(size, Image.Resampling.NEAREST)
+        x = border + round((width - sample.width) / 2 + offset * delta_x)
+        y = border + round((height - sample.height) / 2 + offset * delta_y)
+        total[y:y + sample.height, x:x + sample.width] += np.asarray(sample)
+    averaged = ((total + EXPOSURES // 2) // EXPOSURES).astype(np.uint8)
+    layer = Image.frombytes("RGBa", (total.shape[1], total.shape[0]), averaged.tobytes())
+    return layer.convert("RGBA"), left - border, top - border
+
+
 class PixelStageScene(GraphicCutaway):
     """Actores pixel (objetos y el robotito) que entran, se mueven y se van a pantalla completa, sin la persona."""
 
@@ -148,6 +190,13 @@ class PixelStageScene(GraphicCutaway):
         self.background = pixel_grid_background(int(background_pixel_size))
 
     def _sprite(self, actor, time):
+        """Usar la misma tinta para la revisión previa y la exportación."""
+        sprite = self._sharp_sprite(actor, time)
+        if sprite is None or not actor.motion_blur:
+            return sprite
+        return _expose_actor(sprite, actor, time, self.end)
+
+    def _sharp_sprite(self, actor, time):
         """(imagen, izquierda, arriba) de un actor en ese momento, o None si no se ve. El tamaño y la posición van de
         a píxeles enteros del dibujo, como el robotito y los objetos de las otras escenas."""
         presence = actor.presence(time, self.end)

@@ -26,7 +26,7 @@ Versión elegida: **pixel art de 16 bits con sombras, de traje con corbata** (20
   - `christmas`: Navidad, con gorro de Papá Noel (sin el mechón, que queda abajo del gorro) y bufanda verde a rayas.
   - `valentines`: San Valentín, con ojos de corazón y corazoncitos flotando alrededor de la cabeza.
   - `easter`: Pascua, con orejas de conejo y un huevo de Pascua celeste al lado de la mano.
-- `robot/pixel/1x/`: los mismos en tamaño original (40×48). Para agrandarlos sin que se vean borrosos, usá
+- `robot/pixel/1x/`: los mismos en tamaño original (120×144). Para agrandarlos sin que se vean borrosos, usá
   «vecino más cercano» (nearest neighbor).
 - `robot/pixel/other_versions/`: las otras opciones en pixel art que se probaron (`robot_8bit`, `robot_big_head`
   cabezón y `robot_black_yellow` negro y amarillo).
@@ -46,19 +46,19 @@ En el estilo kinético se anima con código (`styles/kinetic/overlays.py`): `Rob
 
 ## Objetos pixel de lo que se dice: `props/`
 Para ilustrar lo que dice la persona (regla de Guido del 2026-11-27: «Crea assets según lo que está diciendo la
-persona en el video»). Pixel art con contorno oscuro y sombra dura; cada píxel del dibujo mide 10 píxeles. El dibujo
+persona en el video»). Pixel art con contorno oscuro y sombra dura. Cada píxel del objeto ocupa 4 × 4 píxeles en el PNG. El dibujo
 está en `styles/kinetic/pixel_props.py` (`PROPS`, `make_prop`, y `make_gear` para un engranaje girado).
 - `props/contract.png` (contrato firmado y sellado) y `props/contract_blank.png` (sin firmar).
 - `props/scales.png` (balanza de la justicia) y `props/gavel.png` (martillo de juez): lo legal.
 - `props/padlock.png` (candado: «seguro»), `props/magnifier.png` (lupa: «revisar»), `props/warning.png`
   (advertencia: «importante») y `props/bug.png` (bichito: «errores»).
 - `props/chat_short.png`, `props/chat.png` y `props/chat_long.png`: un globo de chat cada vez más largo.
-- `props/gear.png` (engranaje: «sistema», «engineering»), `props/book.png` (libro: «contexto»),
+- `props/gear.png` (pieza mecánica de una máquina), `props/book.png` (libro de consulta),
   `props/checklist.png` (lista con tildes: «instrucciones», «reglas») y `props/shield.png` (escudo: «control»).
 - `props/briefcase.png` (maletín: «un profesional»), `props/folder.png` (carpeta con hojas: «la información») y
   `props/target.png` (diana con la flecha en el centro: «el resultado», «los criterios»).
-- `props/report.png` (informe con gráfico de barras: «informes»), `props/report_checked.png` (el mismo informe con un
-  tilde verde en cada renglón: «verificá las referencias»), `props/link.png` (dos eslabones de cadena: «el
+- `props/report.png` (informe con gráfico de barras: «informes»), `props/report_checked.png` (hoja verificada con una
+  tilde verde grande), `props/link.png` (dos eslabones de cadena: «el
   enlace de donde salió») y `props/building.png` (edificio oficial con columnas: «fuentes oficiales»).
 - `props/check.png` (tilde verde) y `props/cross.png` (X roja): para contraponer lo que está bien o es fácil y lo que
   está mal o es difícil. En la portada pueden reemplazar esas palabras; en el guion van al lado. Hechos para #4
@@ -121,4 +121,9 @@ está dañado un bloque del PNG, lo vuelve a generar desde el motor.
 
 ## Objetos para la identidad pixel
 
-La carpeta `props/` incluye ocho PNG transparentes para componer pares animados. `wallet` y `wallet_cash` muestran la billetera vacía y con billete. `client` y `queue` pasan de una persona a una fila. `processor` y `processor_active` muestran el circuito apagado y encendido. `worried` y `relieved` expresan preocupación y alivio. El motor también reutiliza el reloj, el maletín, la carpeta, la alerta y los informes de la biblioteca. Estos objetos se pueden usar sin mascota.
+Los dibujos se hacen en una grilla de tres puntos por lado de cada celda anterior. El motor mantiene las dimensiones y anclas de los planes existentes. Para revisar la legibilidad, mirá también el resultado a tamaño de celular.
+
+- `wallet` y `wallet_cash` muestran cómo entra o sale dinero. `client` y `queue` distinguen una persona de una fila. `worried` y `relieved` expresan preocupación y alivio.
+- `dialogue` y `dialogue_reply` representan una conversación. En el perfil de Guido, `robot_head` y `robot_reply` muestran la cara de su mascota y la respuesta. `processor` y `processor_active` sirven para hablar del componente físico.
+- `tasks_pending` muestra tareas por hacer. Para completar trabajo en el mismo tiempo, `tasks_open`, `tasks_first`, `tasks_next` y `tasks_done` mantienen el reloj quieto mientras aparecen las tildes.
+- `review_page` y `report_checked` son los extremos de la animación de verificación. La tilde se dibuja en dos trazos. Conservá la página simple si la voz deja el resultado en duda.
