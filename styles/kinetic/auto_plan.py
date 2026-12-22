@@ -30,6 +30,7 @@ from face_avoidance import face_boxes
 from screen_comment import ScreenComment, comment_end, read_comment
 from series_counter import SeriesCounter, read_series_counter
 from split_stage import SplitStage
+from zoom_steps import MIN_BEAT_SECONDS, repeated_phrases
 from brand import project_fonts
 from fonts import use_brand_fonts
 
@@ -260,14 +261,34 @@ def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS):
                 )
 
 
-def _timeline(events, centers, duration, zoom, span):
+def _step_through(phrase, words, angles, kept, peak, duration):
+    """One closer framing per beat, each on its word, and back to the wide shot when the phrase ends.
+
+    An accent of the next phrase that is already on its way (kept) wins over the steps it would share the shot with."""
+    following = min((moment for moment in kept if moment > words[phrase.beats[0]]["start"]), default=duration)
+    for number, beat in enumerate(phrase.beats, 1):
+        moment = words[beat]["start"]
+        if following - moment >= MIN_BEAT_SECONDS:
+            angles[moment] = peak * number / len(phrase.beats)
+    end = words[phrase.last]["end"]
+    if following - end >= MIN_BEAT_SECONDS:
+        angles[end] = 0.0
+
+
+def _timeline(events, centers, duration, zoom, span, words=()):
     # Aim toward a close talking shot. Avoid magnifying a face that already fills the frame.
     push = min(MAX_PUSH, max(ZOOM_PULL, EYE_SPAN_SOURCE_PX / span - 1)) / DEFAULT_STRENGTH
+    phrases_with_steps = repeated_phrases(words)
     angles = {0: 0.0}
     for event in events:
-        if event["layer"] == "camera":
+        if event["layer"] == "camera" and not any(event["word_index"] in phrase for phrase in phrases_with_steps):
             scale = push if event["kind"] == "push" else ZOOM_PULL
             angles[event["start"]] = event["strength"] * scale
+    kept = sorted(angles)
+    for phrase in phrases_with_steps:
+        # A close face takes smaller steps, but each one has to be noticeable.
+        peak = min(MAX_PUSH, max(push * DEFAULT_STRENGTH, ZOOM_PULL * len(phrase.beats)))
+        _step_through(phrase, words, angles, kept, peak, duration)
     keyframes = []
     starts = sorted(angles)
     for moment, stop in zip(starts, [*starts[1:], duration]):
@@ -341,7 +362,7 @@ def _build(job, words, events, duration, cuts, centers, span, folder):
     zoom = job["editorial"].get("zoom", 1.0)
     level = job.get("music_level_db", MUSIC_DEFAULT_LEVEL_DB)
     validate_preferences({"music_level_db": level, "zoom": zoom})
-    timeline = _timeline(events, centers, duration, zoom, span)
+    timeline = _timeline(events, centers, duration, zoom, span, words)
     scenes, icons = build_scenes(job, timeline, duration, folder, centers)
     comment, title_start = _comment(job, words, scenes, centers, span, duration)
     title = _title(job["hook"], duration, title_start)
