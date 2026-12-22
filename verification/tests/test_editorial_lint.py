@@ -27,7 +27,9 @@ from editorial_lint.video_measure import (edge_energy_per_frame, measure_pixelat
                                           pixelate_times_from_energy)
 from layout_checks import Element  # noqa: E402
 from lint_reel import main as lint_main  # noqa: E402
-from reel_contracts import KIND_FACE, KIND_GRAPHIC, KIND_TEXT  # noqa: E402
+from editorial_lint.measures import illustrations_of  # noqa: E402
+from reel_contracts import COMMENT_LABEL_PREFIX, KIND_FACE, KIND_GRAPHIC, KIND_TEXT  # noqa: E402
+from results import explained  # noqa: E402
 from results import ERROR, INFO, WARNING  # noqa: E402
 from thresholds import FFMPEG  # noqa: E402
 
@@ -184,6 +186,22 @@ def test_the_opening_needs_a_big_title_and_something_that_moves():
     assert first_prop
     assert _found(quiet)["hook.weak-first-seconds"] == WARNING
     assert "hook.weak-first-seconds" not in _found(context)
+
+
+def test_an_answered_comment_opens_the_reel_as_text_but_is_never_an_illustration():
+    context = rich_context()
+    untitled = replace(context, elements=tuple(element for element in context.elements if element.kind != KIND_TEXT
+                                               or min(element.boxes) >= 100))
+    assert _found(untitled)["hook.weak-first-seconds"] == WARNING
+    comment = Element("screen-comment-0002", KIND_GRAPHIC, COMMENT_LABEL_PREFIX + "¿Y cómo cobrás?",
+                      {frame: (150, 225, 930, 420) for frame in range(0, 100)})
+    commented = replace(untitled, elements=untitled.elements + (comment,))
+    assert "hook.weak-first-seconds" not in _found(commented), explained(
+        "el linter pide un título encima del comentario", "los dos usan el mismo lugar de la pantalla",
+        "contá el comentario como texto de apertura en editorial_lint/rules/hook.py")
+    assert comment.id not in {item.name for item in illustrations_of(commented.elements)}, explained(
+        "el comentario cuenta como ilustración", "un reel sin gráficos pasaría el control",
+        "excluilo en kinetic_delivery.is_illustration")
 
 
 def test_the_opening_ignores_the_engine_blurred_start_as_an_angle_change():

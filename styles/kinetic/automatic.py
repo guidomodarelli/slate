@@ -15,6 +15,7 @@ from editorial.plan import build_plan
 from auto_plan import build_job_plan
 from constants import FRAMES_PER_SECOND
 from render import render
+from screen_comment import read_comment
 from series_counter import read_series_counter
 from tracking import write_eye_track
 from transcript import CutList
@@ -42,6 +43,7 @@ def read_job(path):
     if not isinstance(job.get("editorial"), dict):
         raise ValueError("Indicá un objeto con la dirección en editorial.")
     read_series_counter(job)
+    read_comment(job)
     output = Path(job["output"])
     for target in [output, *(output.with_suffix(suffix) for suffix in SIDECARS)]:
         if target.exists() or target.is_symlink():

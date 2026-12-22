@@ -1,5 +1,5 @@
 """Opening: the first seconds have to hook the viewer."""
-from reel_contracts import SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, SOUND_LEVEL_SUBTLE
+from reel_contracts import COMMENT_LABEL_PREFIX, SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, SOUND_LEVEL_SUBTLE
 
 from ..constants import (HOOK_INTRO_IGNORED_SECONDS, HOOK_SECONDS, HOOK_TITLE_MIN_HEIGHT_PX, HOOK_TITLE_SECONDS,
                          MIN_LINT_SECONDS)
@@ -35,7 +35,10 @@ def check_opening(context):
         return []
     opening_titles = [word for word in text_words(context.elements)
                       if first_time(word, context.fps) < HOOK_TITLE_SECONDS]
-    has_title = any(text_height(word) >= HOOK_TITLE_MIN_HEIGHT_PX for word in opening_titles)
+    # A reel that answers a comment opens with it: the hook title uses the same place and enters afterwards.
+    has_comment = any(element.label.startswith(COMMENT_LABEL_PREFIX) and first_time(element, context.fps) < HOOK_TITLE_SECONDS
+                      for element in context.elements)
+    has_title = has_comment or any(text_height(word) >= HOOK_TITLE_MIN_HEIGHT_PX for word in opening_titles)
     events = opening_events(context)
     problems = []
     if not has_title:

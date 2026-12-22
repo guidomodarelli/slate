@@ -2,7 +2,7 @@
 import hashlib
 from pathlib import Path
 
-from reel_contracts import (ACCENT_LABEL, KINETIC_SOUND_GAP_SECONDS, KIND_GRAPHIC, SCENE_LINK, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
+from reel_contracts import (ACCENT_LABEL, COMMENT_LABEL_PREFIX, KINETIC_SOUND_GAP_SECONDS, KIND_GRAPHIC, SCENE_LINK, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
                             cut_times_in_video, find_project_file)
 from results import CheckResult, ERROR, WARNING
 from sound_checks import load_sound_record
@@ -29,9 +29,10 @@ def project_requirements(video):
 
 
 def is_illustration(element):
-    """Typographic accents have graphic bounds for placement checks only."""
+    """Typographic accents and the answered comment have graphic bounds for placement checks only."""
     return (element.kind == KIND_GRAPHIC and not element.letters
-            and not element.id.startswith("accent-") and element.label != ACCENT_LABEL)
+            and not element.id.startswith("accent-") and element.label != ACCENT_LABEL
+            and not element.label.startswith(COMMENT_LABEL_PREFIX))
 
 
 def _error(detail):

@@ -290,6 +290,9 @@ JOINED_EDITORIAL_KEY = "editorial"
 # Leave space between spoken beats, graphic entrances and transition effects.
 KINETIC_SOUND_GAP_SECONDS = 1.5
 ACCENT_LABEL = "trazo de énfasis"
+# The comment a reel answers (styles/kinetic/screen_comment.py) is a graphic whose layout label carries its text. It is
+# text to read, not an illustration.
+COMMENT_LABEL_PREFIX = "comentario: "
 VIDEO_DIGEST = "video_sha256"
 TRANSITIONS = "transition_times"
 SCENE_LINK = " → "
