@@ -26,7 +26,7 @@ from video_io import FFMPEG
 
 
 def _plan(folder, phrase="Dinero en efectivo.", *, identity="pixel", cues=(), demonstration=False,
-          preferences=None, hook=None, words_file=None):
+          preferences=None, hook=None, words_file=None, drawing=None):
     words = [dict(word=word, start=index*.5, end=index*.5+.42) for index, word in enumerate(
         ("Una idea para entender esto con calma ahora. " + phrase + " Otra cosa distinta acá.").split())]
     duration = words[-1]["end"]+.5
@@ -40,11 +40,27 @@ def _plan(folder, phrase="Dinero en efectivo.", *, identity="pixel", cues=(), de
         asset = folder/"demo.png"
         Image.new("RGBA", (800, 500), "purple").save(asset)
         job["b_roll"] = [dict(path=str(asset), start=4, end=6)]
+    if drawing:
+        asset = folder/f"{drawing}.png"
+        Image.new("RGBA", (80, 80), "purple").save(asset)
+        job["b_roll"] = [dict(path=str(asset), start=.6, end=2)]
+        job["inserts"] = [dict(id=drawing, start=.6, end=2)]
     track = np.tile([540., 850.], (int(duration*FRAMES_PER_SECOND), 1))
     plan = build_job_plan(job, words, build_plan(words, duration, job), duration, [], track, 122, folder)
     plan.eye_span_in_use = 122
     _prepare_cutaways(plan, len(track))
     return plan, track
+
+
+def test_an_idea_never_repeats_a_drawing_the_director_already_showed(tmp_path):
+    def stages(shown):
+        plan, _ = _plan(tmp_path, "Perdés tiempo.", drawing=shown)
+        return [scene.layout_scene for scene in plan.scenes if isinstance(scene, ConceptStage)]
+
+    assert stages("agenda") == ["alarm_clock"]
+    assert stages("alarm_clock") == [], (
+        "ERROR: el reloj aparece dos veces. POR QUÉ: la segunda vez tiene que ser otra cosa (chequeo «Escenas»). "
+        "CÓMO: revisá en pixel_direction.py qué dibujos ya usó el director.")
 
 
 def test_pixel_requires_opt_in_and_respects_demonstrations_and_rest(tmp_path):

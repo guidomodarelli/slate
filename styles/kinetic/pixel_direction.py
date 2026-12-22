@@ -183,14 +183,15 @@ def direct(job, words, events, scenes, icons, duration, hook_end, seconds_per_ac
     symbol = ai_symbol(job["output"])
     candidates = []
     drawn_checks = []
-    shown = set()
+    # What the director already chose counts: the second time has to be something else.
+    shown = {name for item in (*icons, *scenes) for name in (getattr(item, "layout_scene", None) or "").split(SCENE_LINK)}
     assigned = set()
     for phrase_start, index, key in _ideas(words, cues, hook_end):
         if phrase_start in assigned:
             continue
         beat = words[index]["start"]
         artwork = CONCEPTS[key].artwork
-        if artwork in shown:
+        if shown.issuperset(artwork):
             continue
         window = _stage_window(words, phrase_start, index, key, hook_end, rests, duration)
         if window is None:
@@ -202,7 +203,7 @@ def direct(job, words, events, scenes, icons, duration, hook_end, seconds_per_ac
         if stage:
             protected.append((start, end))
             assigned.add(phrase_start)
-            shown.add(artwork)
+            shown.update(artwork)
             if key == "result":
                 actor = stage.actors[0]
                 drawn_checks.append((start, end))

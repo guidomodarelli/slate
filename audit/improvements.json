@@ -2951,13 +2951,21 @@
     },
     {
       "id": "M65",
-      "title": "Avisos que la edición automática todavía deja en su propio reel",
+      "title": "Variedad en la edición automática: tres planos, más palabras de color y ningún dibujo repetido",
       "area": "kinetic_engine",
       "impact": "medium",
-      "status": "pending",
+      "status": "done",
       "source": "Prueba de punta a punta de la edición automática con una toma real, pedida por Guido («Corregí todo lo que falte»).",
+      "date": "2026-12-22",
+      "commit": "8c072cc",
       "evidence": "La toma real de 41 s se entregó con avisos del verificador: la escena alarm_clock aparece dos veces (8,72 s y 31,80 s), la cámara usa 2 planos de zoom y se piden 3, y hay 12 palabras de color y se piden unas 17.",
-      "next_step": "Que el director no repita una ilustración a pantalla completa, sume un tercer encuadre y marque más palabras clave, con una prueba por aviso."
+      "verified_by": "Pruebas que fallaban antes: tres planos de zoom, palabras de color suficientes sin pintar enlaces ni descansos pedidos, y un dibujo ya visto que no vuelve. La misma toma real se volvió a editar entera: los tres avisos desaparecieron, con 17 palabras de color (antes 12). El tramo más largo sin apoyo visual pasó de 6,2 a 7,4 s, porque el despertador repetido ya no lo corta.",
+      "files": [
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/keywords.py",
+        "styles/kinetic/pixel_direction.py",
+        "styles/kinetic/STYLE.md"
+      ]
     }
   ],
   "renamed_paths": [

@@ -585,6 +585,82 @@ def test_a_stretch_the_viewer_can_hold_gets_no_pixelate(tmp_path):
         "se sumó un pixelado sin necesidad", "la ilustración ya corta el tramo", "auto_plan.py")
 
 
+def _spaced_cues(words, *, intent="focus", every=9):
+    return [{"word_index": index, "intent": intent, "strength": 0.75, "automatic": True}
+            for index in range(2, words, every)]
+
+
+def _shot_sizes(plan):
+    """The zoom of each shot, once per level the editorial lint tells apart."""
+    from editorial_lint.measures import ZOOM_LEVEL_TOLERANCE
+
+    timeline = plan.framing_timeline
+    levels = []
+    for size in sorted(timeline.at(moment + 0.01)[1] for moment in [0, *timeline.cut_times()]):
+        if not levels or size > levels[-1] * ZOOM_LEVEL_TOLERANCE:
+            levels.append(size)
+    return levels
+
+
+def test_the_camera_alternates_three_shot_sizes_when_the_take_leaves_room(tmp_path):
+    from editorial_lint.constants import MIN_ZOOM_LEVELS
+
+    editorial = {"zoom": 1.0, "gap": 1.5, "cues": _spaced_cues(45)}
+    plan = native_plan(tmp_path, text=LONG_TALK, editorial=editorial)
+    assert len(_shot_sizes(plan)) >= MIN_ZOOM_LEVELS, diagnosis(
+        f"la cámara solo usa los planos {_shot_sizes(plan)}",
+        "abierto y cerrado solos se vuelven predecibles", "auto_plan.py")
+
+
+def test_a_softer_zoom_keeps_two_sizes_instead_of_a_step_nobody_notices(tmp_path):
+    editorial = {"zoom": 0.4, "gap": 1.5, "cues": _spaced_cues(45)}
+    plan = native_plan(tmp_path, text=LONG_TALK, editorial=editorial)
+    pushes = {round(plan.framing_timeline.at(moment + 0.01)[1], 3) for moment in plan.framing_timeline.cut_times()}
+    assert len(pushes) == 2, diagnosis(
+        f"hay planos casi iguales {sorted(pushes)}", "un cambio chico parece un error de cámara", "auto_plan.py")
+
+
+PLAIN_TALK = ("Compraste la agenda nueva. Hiciste una lista larga. Pusiste el despertador temprano. "
+              "Esta valija es tu semana. Ordenás cada cosa. Falta lugar para otro cliente. "
+              "Tenés veinte clientes activos. Cada trabajo ocupa horas. Volvés tarde a casa.")
+
+
+def _colored(plan):
+    from constants import WHITE
+    from text_layers import WordBlock
+
+    title, *captions = [block for block in plan.text_blocks if isinstance(block, WordBlock)]
+    colored = [[word.text for word in block.words if word.color != WHITE] for block in (title, *captions)]
+    return colored[0], [word for block in colored[1:] for word in block]
+
+
+def test_enough_words_go_in_color_without_painting_the_links_between_them(tmp_path):
+    from director.beats import CONNECTORS
+    from editorial_lint.constants import MIN_ACCENT_WORDS_PER_10_SECONDS
+
+    cues = [{"word_index": 3, "intent": "focus", "automatic": True},
+            *({"word_index": index, "intent": "rest", "automatic": True} for index in (7, 11, 16, 19, 24, 28, 32, 36))]
+    plan = native_plan(tmp_path, text=PLAIN_TALK, editorial={"gap": 1.5, "cues": cues})
+    title, captions = _colored(plan)
+    seconds = plan.scenes[-1].end
+    rate = (len(title) + len(captions)) * 10 / seconds
+    assert rate >= MIN_ACCENT_WORDS_PER_10_SECONDS, diagnosis(
+        f"solo {rate:.1f} palabras de color cada 10 s: {captions}", "sin sonido no se ve qué importa", "keywords.py")
+    assert not CONNECTORS.intersection(captions), diagnosis(
+        f"se pintaron palabras de enlace {captions}", "el color marca la palabra que importa", "keywords.py")
+    assert "veinte" in captions, diagnosis(
+        f"la cifra quedó en blanco {captions}", "la cifra es lo primero que se busca", "keywords.py")
+    assert len(captions) <= 9, diagnosis("hay más de una palabra por frase", "pintar todo no destaca nada", "keywords.py")
+
+
+def test_a_rest_the_person_asked_for_stays_white(tmp_path):
+    cues = [{"word_index": 3, "intent": "focus"},
+            *({"word_index": index, "intent": "rest"} for index in (7, 11, 16, 19, 24, 28, 32, 36))]
+    plan = native_plan(tmp_path, text=PLAIN_TALK, editorial={"gap": 1.5, "cues": cues})
+    assert _colored(plan)[1] == ["nueva"], diagnosis(
+        f"se pintó un descanso pedido {_colored(plan)[1]}", "la indicación de la persona manda", "keywords.py")
+
+
 def _illustration(folder, name, color, start, end):
     from PIL import Image, ImageDraw
 
