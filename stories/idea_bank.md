@@ -67,7 +67,7 @@ Los ejemplos que cuentan algo suyo van solo si le pasó ese día.
 - El mismo recurso, desde otro lado. La tabla HORAS sirve para «es media hora, no es nada», para el cliente que no esperó y para el que se queda después de hora.
 - Estoy armando esto, ¿te serviría? (solo si lo está armando)
 
-**Preguntas y respuestas** (hasta 7 pantallas en total, en este orden: qué hace, cómo es, qué pasa después de escribirle y el pedido)
+**Preguntas y respuestas** (de 5 a 7 pantallas en total, en este orden: qué hace, cómo es, qué pasa después de escribirle y el pedido)
 - «¿Qué pasa si te escribo?»: los pasos, en fácil. Saca el miedo a que le vendan algo de entrada.
 - «¿Es para mí si…?», «¿Tengo que saber de IA?», «¿Y si no confío en lo que hace?».
 - Si nadie deja preguntas, responde una duda presentada como suya («Una duda que yo tendría»).

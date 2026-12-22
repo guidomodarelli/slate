@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Límites de guiones e historias</title>
+<meta name="claude:search" content="Investigación sobre cuánto tienen que durar los reels, cuántas pantallas lleva una secuencia de historias, cuánto texto entra por pantalla y si conviene exagerar cifras. Muestra qué recomiendan y qué desaconsejan Instagram, estudios y creadores, con el link de cada fuente y lo que falta probar.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f4f9);--soft:light-dark(#35525f,#a9c6d1);--line:light-dark(#a9cbd7,#24495a);--pink:light-dark(#c4095a,#ff6aa3);--fill:#ff2e7e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1160px;margin:auto;padding:clamp(28px,6vw,72px) clamp(16px,4vw,40px)}
+h1,h2,h3,figcaption{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:500;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px);margin:0 0 20px}h2{font-size:clamp(25px,3.4vw,36px);margin:0 0 20px;max-width:24ch}h3{font-size:22px;margin:0 0 10px}
+p{margin:0 0 12px;max-width:68ch}a{color:inherit;text-underline-offset:3px}a:hover{color:var(--pink)}:focus-visible{outline:3px solid var(--fill);outline-offset:3px}
+small{font-size:14px;color:var(--soft);display:block}
+header{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center}
+header>figure{order:-1}figure{margin:0}figcaption{font-size:22px;margin-bottom:18px}
+.bar{display:grid;grid-template-columns:92px minmax(0,1fr) 74px;gap:12px;align-items:center;margin:9px 0}
+.bar i{display:block}.bar u{display:block;height:30px;background:var(--ink);min-width:3px}.bar.down u{background:var(--fill)}
+.bar strong{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.bar span{font-size:15px}
+nav{display:flex;flex-wrap:wrap;gap:4px 24px;margin:44px 0 0;border-block:1px solid var(--line)}nav a{padding:11px 0;min-height:44px}
+section{margin-top:clamp(56px,8vw,96px)}
+.verdict{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 48px;margin-bottom:22px}
+.claims{list-style:none;margin:0;padding:0}.claims li{display:grid;grid-template-columns:130px minmax(0,1fr);gap:4px 24px;padding:16px 0;border-top:1px solid var(--line)}
+.claims p{margin-bottom:4px}.advises_against>b{color:var(--pink)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 56px}.pair ul{padding-left:20px;margin:0}.pair li{margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-top:1px solid var(--line)}th{font-weight:600;border:0}
+@media(max-width:800px){header,.verdict,.pair{grid-template-columns:minmax(0,1fr)}header>figure{order:0}}
+@media(max-width:600px){.claims li{grid-template-columns:minmax(0,1fr)}thead{display:none}tr{display:block;padding:12px 0;border-top:1px solid var(--line)}td{display:block;border:0;padding:1px 0}}
+</style></head><body><main>
+<header><div><h1>Ningún dato pide un tope de 20 a 40 segundos</h1>
+<p>Hasta 90 segundos, el largo casi no cambia a cuánta gente llega un reel. En historias, los creadores no coinciden y las mediciones no marcan un número ideal. El límite que sí está respaldado es otro: no inventar cifras.</p>
+<p>Ninguna fuente midió cuentas de menos de 200 seguidores ni ventas en Argentina. Usá esto como punto de partida para probar.</p>
+<small>{{COUNT}} fuentes. Última revisión: {{UPDATED}}.</small></div>{{CHART}}</header>
+<nav aria-label="Temas">{{NAV}}<a href="#pendiente">Qué falta probar</a><a href="#fuentes">Fuentes</a></nav>
+{{TOPICS}}
+<section id="pendiente"><div class="pair"><div><h3>Qué falta probar</h3><ul>{{OPEN}}</ul></div><div><h3>Descartado o sin encontrar</h3><ul>{{DISCARDED}}</ul></div></div></section>
+<section id="fuentes"><h2>Todas las fuentes</h2><table><thead><tr><th>Fuente</th><th>Tipo</th><th>Publicada</th><th>Revisada</th><th>Lectura</th></tr></thead><tbody>{{SOURCES}}</tbody></table></section>
+<section id="cambios"><div class="pair"><div><h3>Historial</h3><ul>{{LOG}}</ul></div><div><h3>Cómo sumar una fuente</h3><p>Pasale el link a Claude y pedile que lo sume a esta investigación. Agrega la fuente en <code>sources.json</code>, revisa si cambia alguna respuesta y corre <code>build.py</code> para rehacer la página.</p></div></div></section>
+</main></body></html>

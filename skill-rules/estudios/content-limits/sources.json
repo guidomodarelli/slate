@@ -1,0 +1,630 @@
+{
+  "schema_version": 1,
+  "chart": {
+    "title": "Alcance según el largo del reel, contra el promedio de cada cuenta",
+    "url": "https://buffer.com/resources/instagram-reels-length/",
+    "note": "En rosa, lo que baja. Buffer, 2,7 millones de reels, noviembre de 2026.",
+    "bars": [
+      {
+        "label": "< 15 s",
+        "value": -1.5
+      },
+      {
+        "label": "15 a 29 s",
+        "value": -0.9
+      },
+      {
+        "label": "30 a 59 s",
+        "value": 2.7
+      },
+      {
+        "label": "60 a 89 s",
+        "value": 1.6
+      },
+      {
+        "label": "90 a 179 s",
+        "value": 7.4
+      },
+      {
+        "label": "180 s o más",
+        "value": -49.3
+      }
+    ]
+  },
+  "topics": [
+    {
+      "id": "duration",
+      "name": "Duración",
+      "answer": "El reel dura lo que pide la idea, hasta 3 minutos",
+      "rule": "Cada guion usa la duración elegida, o libre. El único techo es 3 minutos, porque desde ahí Instagram no lo recomienda a gente nueva. El pedido final va corto.",
+      "unproven": "Qué largo vende más. Las mediciones son de vistas y alcance."
+    },
+    {
+      "id": "ads",
+      "name": "Anuncios",
+      "answer": "Para anuncios, 20 a 40 segundos es una elección razonable",
+      "rule": "Los anuncios del producto siguen en 20 a 40 segundos porque así se eligió después de probar 55. Lo esencial va en los primeros 15.",
+      "unproven": "Que ese rango sea el mejor. Las dos mediciones que encontré son chicas o de otro rubro, y no coinciden."
+    },
+    {
+      "id": "stories",
+      "name": "Historias",
+      "answer": "De 3 a 5 pantallas para empezar, y más si cada una suma",
+      "rule": "Lo común es de 3 a 5. Una sola también vale. Preguntas y respuestas puede ir de 5 a 7. La primera pantalla es la que más cuidado lleva.",
+      "unproven": "Que exista un número ideal, y que vender o responder preguntas justifique más pantallas."
+    },
+    {
+      "id": "text",
+      "name": "Texto por pantalla",
+      "answer": "En una foto se leen cómodas unas 12 a 15 palabras",
+      "rule": "Si el texto pasa de 12 a 15 palabras (60 a 85 caracteres), conviene partirlo en otra pantalla o usar un video. Es orientativo.",
+      "unproven": "El número exacto: es un cálculo propio con 5 segundos por foto y velocidades de lectura de subtítulos."
+    },
+    {
+      "id": "numbers",
+      "name": "Cifras y promesas",
+      "answer": "Exagerar la imagen, sí. Inventar un número, no",
+      "rule": "Una expresión como «mil veces» vale si se entiende que es una forma de decir. Un número que parece dato tiene que ser real y tener respaldo.",
+      "unproven": "Cuánto cambian la confianza o las ventas en un video corto con un número inventado."
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://creators.instagram.com/blog/the-latest-with-instagram",
+      "title": "The latest with Instagram",
+      "author": "Instagram",
+      "audience": "",
+      "published": "2025-01-21",
+      "checked": "2026-12-21",
+      "kind": "official",
+      "reading": "read",
+      "caveat": "El anuncio nombra a creadores de Estados Unidos. Es un techo, no una recomendación.",
+      "claims": [
+        {
+          "topic": "duration",
+          "stance": "states",
+          "text": "Los reels de hasta 3 minutos pueden mostrarse a personas que no te siguen. Antes el límite era de 90 segundos."
+        }
+      ]
+    },
+    {
+      "url": "https://youtu.be/b_MGyd8TKdQ",
+      "title": "Head of Instagram reveals secrets to growing",
+      "author": "Adam Mosseri, jefe de Instagram",
+      "audience": "entrevista en Build Your Tribe",
+      "published": "2025-04-03",
+      "checked": "2026-12-21",
+      "kind": "official",
+      "reading": "read",
+      "caveat": "Es una entrevista, no una norma escrita.",
+      "claims": [
+        {
+          "topic": "duration",
+          "stance": "states",
+          "text": "«No significa que haya una duración perfecta». Instagram mira tanto el tiempo visto como el porcentaje, y no quiere castigar un video por ser más largo.",
+          "url": "https://youtu.be/b_MGyd8TKdQ?t=1125"
+        }
+      ]
+    },
+    {
+      "url": "https://buffer.com/resources/instagram-reels-length/",
+      "title": "How long should Instagram Reels be?",
+      "author": "Buffer",
+      "audience": "2,7 millones de reels",
+      "published": "2026-11-12",
+      "checked": "2026-12-21",
+      "kind": "measured",
+      "reading": "read",
+      "caveat": "Compara cada cuenta con su propio promedio. Muestra una relación, no una causa.",
+      "claims": [
+        {
+          "topic": "duration",
+          "stance": "measures",
+          "text": "Por debajo de 90 segundos, el alcance cambia menos de 3 % según el largo. De 90 a 179 segundos sube 7,4 %. Desde los 3 minutos cae 49,3 %."
+        }
+      ]
+    },
+    {
+      "url": "https://www.socialinsider.io/blog/instagram-reels-length/",
+      "title": "Instagram Reels length",
+      "author": "Socialinsider",
+      "audience": "9,8 millones de reels de marcas",
+      "published": "2026-07-14",
+      "checked": "2026-12-21",
+      "kind": "measured",
+      "reading": "read",
+      "caveat": "Son marcas de 1.000 a 1 millón de seguidores.",
+      "claims": [
+        {
+          "topic": "duration",
+          "stance": "measures",
+          "text": "Los de 45 a 60 segundos tuvieron más vistas (mediana de 10.374). Los de menos de 30 segundos quedaron en 4.700. Aclara que no hay una respuesta universal."
+        }
+      ]
+    },
+    {
+      "url": "https://podcast.creatorscience.com/jenny-hoyos/",
+      "title": "Jenny Hoyos en Creator Science",
+      "author": "Jenny Hoyos",
+      "audience": "creadora de YouTube Shorts",
+      "published": "2023-10-10",
+      "checked": "2026-12-21",
+      "kind": "creator",
+      "reading": "read",
+      "caveat": "Habla de su canal de YouTube, no de Instagram.",
+      "claims": [
+        {
+          "topic": "duration",
+          "stance": "recommends",
+          "text": "Mirar la retención propia: «no hay un número específico». A ella le funcionan 34 segundos."
+        }
+      ]
+    },
+    {
+      "url": "https://youtu.be/eW04CvHKvMo",
+      "title": "We get 34.2M views a month",
+      "author": "Alex Hormozi",
+      "audience": "4,73 millones de suscriptores",
+      "published": "2025-09-10",
+      "checked": "2026-12-21",
+      "kind": "creator",
+      "reading": "read",
+      "caveat": "Es un consejo a otra persona en una sesión en vivo.",
+      "claims": [
+        {
+          "topic": "duration",
+          "stance": "advises_against",
+          "text": "Cierres largos: a alguien con un pedido de 6 segundos le dice que lo baje a 3 o menos, porque la gente se va antes y el video llega a menos personas.",
+          "url": "https://youtu.be/eW04CvHKvMo?t=2675"
+        },
+        {
+          "topic": "numbers",
+          "stance": "recommends",
+          "text": "Si todavía no tenés resultados, mostrar el esfuerzo real, como cuántas piezas hiciste, en vez de un logro externo.",
+          "url": "https://youtu.be/eW04CvHKvMo?t=2990"
+        }
+      ]
+    },
+    {
+      "url": "https://youtu.be/QTgabAQ9kCU",
+      "title": "I studied 1,300 hooks",
+      "author": "Brock Johnson, Build Your Tribe",
+      "audience": "121 mil suscriptores",
+      "published": "2026-03-02",
+      "checked": "2026-12-21",
+      "kind": "creator",
+      "reading": "read",
+      "caveat": "El análisis es propio, con ayuda de ChatGPT, y no publica los datos.",
+      "claims": [
+        {
+          "topic": "duration",
+          "stance": "recommends",
+          "text": "Ganchos de 5 a 8 palabras. Hasta 12 también encontró buenos resultados.",
+          "url": "https://youtu.be/QTgabAQ9kCU?t=86"
+        },
+        {
+          "topic": "duration",
+          "stance": "advises_against",
+          "text": "Ganchos de más de 12 palabras: cuanto más largos, peor rindieron.",
+          "url": "https://youtu.be/QTgabAQ9kCU?t=86"
+        }
+      ]
+    },
+    {
+      "url": "https://youtu.be/irUkFlX_dbE",
+      "title": "What's actually working on Instagram in 2026",
+      "author": "Brock Johnson, en Think Media",
+      "audience": "430 mil suscriptores (canal)",
+      "published": "2026-06-16",
+      "checked": "2026-12-21",
+      "kind": "creator",
+      "reading": "read",
+      "caveat": "Es su experiencia, sin datos publicados.",
+      "claims": [
+        {
+          "topic": "duration",
+          "stance": "advises_against",
+          "text": "El reel de 7 segundos con audio de moda, gancho exagerado y «leé la descripción».",
+          "url": "https://youtu.be/irUkFlX_dbE?t=44"
+        }
+      ]
+    },
+    {
+      "url": "https://billo.app/creative-insider/data-insights/15-or-30-seconds/",
+      "title": "15 or 30 seconds?",
+      "author": "Billo",
+      "audience": "3 videos en su propia cuenta",
+      "published": "",
+      "checked": "2026-12-21",
+      "kind": "measured",
+      "reading": "read",
+      "caveat": "Es una prueba chica de una empresa que vende videos. No pudo comparar ventas.",
+      "claims": [
+        {
+          "topic": "ads",
+          "stance": "measures",
+          "text": "Con el mismo presupuesto, los anuncios de 30 segundos tuvieron 16 % más clics que los de 15. Los cortos se vieron hasta el final más seguido, pero generaron menos clics."
+        }
+      ]
+    },
+    {
+      "url": "https://capacityinteractive.com/blog/meta-ad-video-length",
+      "title": "Meta ad video length",
+      "author": "Capacity Interactive",
+      "audience": "clientes de arte y cultura",
+      "published": "2026-09-17",
+      "checked": "2026-12-21",
+      "kind": "measured",
+      "reading": "read",
+      "caveat": "Vale para organizaciones culturales y no publica la cantidad de anuncios.",
+      "claims": [
+        {
+          "topic": "ads",
+          "stance": "measures",
+          "text": "La gente se queda más en los de hasta 15 segundos. También funcionan bien entre 30 y 99 segundos, y caen después de los 100."
+        },
+        {
+          "topic": "ads",
+          "stance": "recommends",
+          "text": "Ante la duda, apuntar a 15 segundos y no estirar. Si hay una versión más larga, probar las dos."
+        }
+      ]
+    },
+    {
+      "url": "https://www.facebook.com/business/help/2222978001316177",
+      "title": "Anuncios en Instagram Stories",
+      "author": "Meta",
+      "audience": "",
+      "published": "",
+      "checked": "2026-12-21",
+      "kind": "official",
+      "reading": "read",
+      "caveat": "Vale para anuncios en historias. No encontré la cifra oficial para historias comunes.",
+      "claims": [
+        {
+          "topic": "ads",
+          "stance": "states",
+          "text": "Acepta anuncios de 1 segundo a 60 minutos. Los de 16 segundos o más se parten en varias tarjetas."
+        },
+        {
+          "topic": "text",
+          "stance": "states",
+          "text": "Una imagen se muestra 5 segundos."
+        }
+      ]
+    },
+    {
+      "url": "https://www.engadget.com/social-media/instagram-fixed-an-issue-that-caused-posting-multiple-stories-to-tank-your-reach-184714482.html",
+      "title": "Instagram fixed an issue with multiple Stories",
+      "author": "Adam Mosseri, vía Engadget",
+      "audience": "",
+      "published": "2025-09-12",
+      "checked": "2026-12-21",
+      "kind": "press",
+      "reading": "read",
+      "caveat": "Es una nota que cita su video.",
+      "claims": [
+        {
+          "topic": "stories",
+          "stance": "states",
+          "text": "Publicar varias historias por día no baja el alcance, sobre todo el de la primera. Lo que se veía antes era una falla que ya corrigieron."
+        }
+      ]
+    },
+    {
+      "url": "https://www.rivaliq.com/blog/instagram-stories-benchmark-report/",
+      "title": "Instagram Stories Benchmark Report",
+      "author": "Rival IQ",
+      "audience": "1.470 cuentas de marca",
+      "published": "2024-01-09",
+      "checked": "2026-12-21",
+      "kind": "measured",
+      "reading": "read",
+      "caveat": "Los datos son de 2023 y de cuentas de 1.000 seguidores o más.",
+      "claims": [
+        {
+          "topic": "stories",
+          "stance": "measures",
+          "text": "La mayor caída está entre la primera y la segunda pantalla. Después baja despacio y sigue arriba de 75 % hasta la séptima del día."
+        }
+      ]
+    },
+    {
+      "url": "https://www.socialinsider.io/social-media-benchmarks/instagram-stories-benchmarks",
+      "title": "Instagram Stories Benchmarks",
+      "author": "Socialinsider",
+      "audience": "161.180 historias de marcas",
+      "published": "2025-06-26",
+      "checked": "2026-12-21",
+      "kind": "measured",
+      "reading": "read",
+      "caveat": "Son marcas. Mide salidas, no ventas.",
+      "claims": [
+        {
+          "topic": "stories",
+          "stance": "measures",
+          "text": "La salida es más alta en la primera historia (23,8 %) y baja a cerca de 12,5 % en la número 15. La mayoría se va en las primeras tres."
+        }
+      ]
+    },
+    {
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12661607/",
+      "title": "Programa por Instagram Stories de 14 semanas",
+      "author": "Estudio revisado por pares",
+      "audience": "99 adolescentes en Alemania",
+      "published": "2025-11-27",
+      "checked": "2026-12-21",
+      "kind": "study",
+      "reading": "read",
+      "caveat": "Era una cuenta privada, no comercial, con gente ya inscripta.",
+      "claims": [
+        {
+          "topic": "stories",
+          "stance": "measures",
+          "text": "Con 3 a 25 pantallas por día, la cantidad no cambió de forma clara cuántos llegaban al final (87,7 % en promedio). Igual pidieron menos pantallas por tema."
+        }
+      ]
+    },
+    {
+      "url": "https://youtu.be/6RUJxok5-oE",
+      "title": "Secuencias de historias para vender",
+      "author": "Víctor Heras",
+      "audience": "121 mil suscriptores",
+      "published": "2025-05-08",
+      "checked": "2026-12-21",
+      "kind": "creator",
+      "reading": "read",
+      "caveat": "Dice que una secuencia así le dio 36.000 €. Es un dato propio que nadie verificó.",
+      "claims": [
+        {
+          "topic": "stories",
+          "stance": "recommends",
+          "text": "Cinco o seis pantallas para vender: algo impactante, a quién le hablás, por qué no lo resolvió, un caso real, los pasos y el pedido.",
+          "url": "https://youtu.be/6RUJxok5-oE?t=1555"
+        },
+        {
+          "topic": "stories",
+          "stance": "advises_against",
+          "text": "Usar en un reel la pantalla que filtra al cliente ideal: dice que sirve en historias porque ahí ya te siguen.",
+          "url": "https://youtu.be/6RUJxok5-oE?t=1580"
+        }
+      ]
+    },
+    {
+      "url": "https://youtu.be/xybw1haqSj4",
+      "title": "Historias de Instagram",
+      "author": "Steph Comonfort",
+      "audience": "44,9 mil suscriptores",
+      "published": "2025-01-24",
+      "checked": "2026-12-21",
+      "kind": "creator",
+      "reading": "read",
+      "caveat": "Es su experiencia, sin datos publicados.",
+      "claims": [
+        {
+          "topic": "stories",
+          "stance": "recommends",
+          "text": "De una a tres por día. Prefiere texto y foto antes que hablar a cámara.",
+          "url": "https://youtu.be/xybw1haqSj4?t=392"
+        },
+        {
+          "topic": "stories",
+          "stance": "advises_against",
+          "text": "Pasar de cinco por día.",
+          "url": "https://youtu.be/xybw1haqSj4?t=392"
+        }
+      ]
+    },
+    {
+      "url": "https://youtu.be/guy8UicotdQ",
+      "title": "Cómo usar las historias",
+      "author": "converzzo",
+      "audience": "64,4 mil suscriptores",
+      "published": "2025-11-18",
+      "checked": "2026-12-21",
+      "kind": "creator",
+      "reading": "read",
+      "caveat": "Es su experiencia, sin datos publicados.",
+      "claims": [
+        {
+          "topic": "stories",
+          "stance": "recommends",
+          "text": "Alternar secuencias de una, dos, tres o hasta unas seis, y publicarlas todas seguidas. Antes hacía diez y hoy una sola le retiene más.",
+          "url": "https://youtu.be/guy8UicotdQ?t=525"
+        },
+        {
+          "topic": "stories",
+          "stance": "advises_against",
+          "text": "Repetir la misma dinámica todos los días.",
+          "url": "https://youtu.be/guy8UicotdQ?t=525"
+        }
+      ]
+    },
+    {
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6007935",
+      "title": "Velocidad de subtítulos y comprensión",
+      "author": "Szarkowska y Gerber-Morón",
+      "audience": "74 participantes",
+      "published": "2018-06-19",
+      "checked": "2026-12-21",
+      "kind": "study",
+      "reading": "read",
+      "caveat": "Mide subtítulos de cine, no historias.",
+      "claims": [
+        {
+          "topic": "text",
+          "stance": "measures",
+          "text": "No encontró diferencias de comprensión entre 12, 16 y 20 caracteres por segundo. Los más lentos resultaron menos difíciles."
+        }
+      ]
+    },
+    {
+      "url": "https://backlothelp.netflix.com/hc/en-us/articles/217349997-Castilian-Latin-American-Spanish-Timed-Text-Style-Guide",
+      "title": "Guía de subtítulos en español",
+      "author": "Netflix",
+      "audience": "",
+      "published": "",
+      "checked": "2026-12-21",
+      "kind": "official",
+      "reading": "read",
+      "caveat": "Es una norma para subtítulos, no para historias.",
+      "claims": [
+        {
+          "topic": "text",
+          "stance": "recommends",
+          "text": "Hasta 17 caracteres por segundo en español para adultos."
+        }
+      ]
+    },
+    {
+      "url": "https://www.gwern.net/doc/psychology/linguistics/2019-brysbaert.pdf",
+      "title": "How many words do we read per minute?",
+      "author": "Marc Brysbaert",
+      "audience": "190 estudios",
+      "published": "2019",
+      "checked": "2026-12-21",
+      "kind": "study",
+      "reading": "read",
+      "caveat": "Mide a personas concentradas. En el celular es probable que se lea más lento.",
+      "claims": [
+        {
+          "topic": "text",
+          "stance": "measures",
+          "text": "La mayoría de los adultos lee entre 175 y 300 palabras por minuto en inglés."
+        }
+      ]
+    },
+    {
+      "url": "https://transparency.meta.com/policies/community-standards/prohibited-commercial-practices/",
+      "title": "Prácticas comerciales prohibidas",
+      "author": "Meta",
+      "audience": "",
+      "published": "2026-09-09",
+      "checked": "2026-12-21",
+      "kind": "official",
+      "reading": "read",
+      "caveat": "Los ejemplos apuntan a estafas. No dice que toda exageración sea una falta.",
+      "claims": [
+        {
+          "topic": "numbers",
+          "stance": "advises_against",
+          "text": "Tácticas engañosas para vender y promesas de ganar plata sin esfuerzo. Las mismas reglas valen para publicaciones comunes y anuncios."
+        }
+      ]
+    },
+    {
+      "url": "https://www.boletinoficial.gob.ar/detalleAviso/primera/205888/20190422",
+      "title": "Decreto 274/2019, artículo 11",
+      "author": "Argentina, Boletín Oficial",
+      "audience": "",
+      "published": "2019-04-22",
+      "checked": "2026-12-21",
+      "kind": "law",
+      "reading": "read",
+      "caveat": "Es el texto de 2019: falta confirmar si tuvo cambios. No reemplaza a un abogado.",
+      "claims": [
+        {
+          "topic": "numbers",
+          "stance": "advises_against",
+          "text": "Prohíbe la publicidad que, por inexactitudes u ocultamientos, pueda inducir a error."
+        }
+      ]
+    },
+    {
+      "url": "https://www.argentina.gob.ar/normativa/nacional/638/actualizacion",
+      "title": "Ley 24.240 de Defensa del Consumidor",
+      "author": "Argentina",
+      "audience": "",
+      "published": "",
+      "checked": "2026-12-21",
+      "kind": "law",
+      "reading": "read",
+      "caveat": "No está claro si alcanza a servicios vendidos a profesionales para su trabajo.",
+      "claims": [
+        {
+          "topic": "numbers",
+          "stance": "states",
+          "text": "Lo que se precisa en la publicidad pasa a formar parte del contrato con el consumidor (artículo 8)."
+        }
+      ]
+    },
+    {
+      "url": "https://gwern.net/doc/economics/advertising/2024-mrbeast-howtosucceedinmrbeastproduction.pdf",
+      "title": "How to succeed in MrBeast production",
+      "author": "MrBeast",
+      "audience": "documento interno filtrado",
+      "published": "",
+      "checked": "2026-12-21",
+      "kind": "creator",
+      "reading": "read",
+      "caveat": "Exempleados dijeron que es auténtico, pero no hay confirmación oficial. Habla de YouTube.",
+      "claims": [
+        {
+          "topic": "numbers",
+          "stance": "recommends",
+          "text": "Títulos extremos, siempre que el video cumpla lo que prometen."
+        },
+        {
+          "topic": "numbers",
+          "stance": "advises_against",
+          "text": "Prometer algo que el video no muestra: la gente se siente engañada y se va."
+        }
+      ]
+    },
+    {
+      "url": "https://ideas.repec.org/a/spr/joamsc/v50y2022i3d10.1007_s11747-021-00830-x.html",
+      "title": "Clickbait y compartidos",
+      "author": "Mukherjee, Dutta y De Bruyn",
+      "audience": "",
+      "published": "2022",
+      "checked": "2026-12-21",
+      "kind": "study",
+      "reading": "summary",
+      "caveat": "Mide titulares, no videos.",
+      "claims": [
+        {
+          "topic": "numbers",
+          "stance": "measures",
+          "text": "Discute que el gancho engañoso haga compartir más: algunos lectores lo ven como manipulación y confían menos en quien publica."
+        }
+      ]
+    },
+    {
+      "url": "https://youtu.be/HVOubeXUcx0",
+      "title": "How I gained 7.8 million followers",
+      "author": "Alex Hormozi",
+      "audience": "4,73 millones de suscriptores",
+      "published": "2024-04-27",
+      "checked": "2026-12-21",
+      "kind": "creator",
+      "reading": "read",
+      "caveat": "Lo sacó de sus 35 mejores videos educativos de YouTube.",
+      "claims": [
+        {
+          "topic": "numbers",
+          "stance": "recommends",
+          "text": "Abrir con una prueba, una promesa y un plan. Él suele empezar por la prueba.",
+          "url": "https://youtu.be/HVOubeXUcx0?t=931"
+        }
+      ]
+    }
+  ],
+  "open_questions": [
+    "Qué largo trae más mensajes: grabar la misma idea en una versión de 20 a 40 segundos y otra de 60 a 90, y comparar mensajes además de vistas.",
+    "Cuánta gente llega a la última pantalla en cada tipo de secuencia: anotar vistas de la primera y de la última en cada historia publicada.",
+    "Si una historia con 12 a 15 palabras retiene más que una con el doble.",
+    "Qué dicen de esto creadores grandes de habla hispana que todavía no tienen una fuente acá."
+  ],
+  "discarded": [
+    "«Casi 90 % adelanta a mano las historias en secuencias de cinco o más»: no pasó la verificación.",
+    "«No existe demasiado largo, solo demasiado aburrido», atribuido a Alex Hormozi: solo apareció citado por otros.",
+    "No encontré una recomendación propia sobre estos temas de Vilma Núñez, Euge Oller, Romuald Fons, María Durán ni Gary Vaynerchuk.",
+    "Modern Millie quedó sin revisar."
+  ],
+  "log": [
+    {
+      "date": "2026-12-21",
+      "text": "Primera versión: búsqueda en internet, transcripciones de creadores y verificación de las afirmaciones oficiales y legales."
+    }
+  ]
+}
