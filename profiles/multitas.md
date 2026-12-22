@@ -17,7 +17,7 @@
 - **Nada inventado:** ni porcentajes de multas anuladas, ni testimonios, ni cifras de clientes. Lo único comprobable es el caso del amigo y los tiempos que contó Guido.
 - **No promete ganar:** ayuda a escribir un descargo sólido y verificado; el resultado lo decide el juzgado.
 - **El pedido de un anuncio.** Al cierre invitá una vez a tocar el botón real para ver cómo funciona. Si hace falta, una flecha breve y discreta dentro de la zona segura. No dibujes un botón ni pidas comentarios. No cortes la demostración con otra invitación.
-- **Largo de un anuncio:** de 20 a 40 s; los primeros cuatro quedaron en 31 a 33 s (Guido, 13/12/2026: «Volver a 20 a 40 s», después de probar con 55 s).
+- **Largo de un anuncio:** de 20 a 40 s; los primeros cuatro quedaron en 31 a 33 s (Guido, 13/12/2026: «Volver a 20 a 40 s», después de probar con 55 s). Es su elección para estos anuncios, no un límite probado ni una regla para otros guiones (`skill-rules/estudios/content-limits/index.html`).
 
 ## Lo que le gusta y lo que no
 (A completar con el feedback de los primeros videos.)

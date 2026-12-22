@@ -27,8 +27,8 @@ Es una guía. Si no pasó nada para mostrar, va una de marca: nunca se inventa p
 **Repetir vale:** una secuencia que anduvo se puede volver a publicar a los dos meses, más o menos: las historias duran 24 horas y la mayoría no la vio. Si un día no tiene ganas de armar una nueva, proponé una de esas antes que una floja.
 
 ## La revisión
-- [ ] De 3 a 5 pantallas, 7 como máximo. Una sola también vale si la idea entra.
-- [ ] Una idea por secuencia y poco texto por pantalla: se lee en lo que dura.
+- [ ] De 3 a 5 pantallas en general, y de 5 a 7 en Preguntas y respuestas. Una sola también vale si la idea entra. Es un punto de partida: no hay un número ideal probado (`skill-rules/estudios/content-limits/index.html`). Sacá la pantalla que no suma.
+- [ ] Una idea por secuencia y poco texto por pantalla: se lee en lo que dura. En una foto, unas 12 a 15 palabras como orientación. Si hace falta más, partila en dos o usá un video.
 - [ ] La primera pantalla se entiende sin contexto y da ganas de seguir.
 - [ ] Hay algo de su día o una situación que su público reconoce.
 - [ ] Muestra en vez de decir: una foto, una captura, un objeto que ya tiene a mano (`skill-rules/preproduccion.md`, «Simple de grabar»). Si hay una captura, la frase importante va destacada.

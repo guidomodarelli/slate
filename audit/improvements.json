@@ -2802,6 +2802,27 @@
       "files": [
         "skill-rules/preproduccion.md"
       ]
+    },
+    {
+      "id": "M57",
+      "title": "Ajustar los límites de guiones e historias a una investigación con fuentes",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió quitar contradicciones con evidencia de internet y de creadores grandes, y guardar los links para seguir mejorando la investigación.",
+      "date": "2026-12-21",
+      "commit": null,
+      "evidence": "Los guiones de venta tenían un tope de 20 a 40 segundos aunque la duración fuera libre. Las historias decían 7 pantallas como máximo y también de 5 a 7 para un tipo. La ficha permitía exagerar números en el gancho y la regla general lo prohibía.",
+      "verified_by": "Contrasté 27 fuentes con fecha, tipo y límites. La prueba de la investigación revisa el JSON, los links y que la página esté al día. Miré la página en escritorio, celular y modo oscuro. Falta medir los cambios en publicaciones propias.",
+      "files": [
+        "skill-rules/estudios/content-limits/sources.json",
+        "skill-rules/estudios/sales-structure.md",
+        "skill-rules/preproduccion.md",
+        "stories/guide.md",
+        "stories/idea_bank.md",
+        "profiles/guido.md",
+        "profiles/multitas.md"
+      ]
     }
   ],
   "renamed_paths": [
