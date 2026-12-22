@@ -557,6 +557,31 @@ def _illustration(folder, name, color, start, end):
     return {"path": str(path), "start": start, "end": end}
 
 
+@pytest.mark.parametrize("canvas,ink", [((80, 80), (10, 10, 69, 69)), ((400, 420), (150, 20, 250, 399)),
+                                        ((396, 228), (6, 40, 389, 180))])
+def test_an_icon_at_rest_is_as_big_as_the_editorial_lint_asks(tmp_path, canvas, ink):
+    """The transparent border of the file does not count: what the viewer sees is the drawing."""
+    from PIL import Image, ImageDraw
+
+    from auto_inserts import FloatingIcon
+    from editorial_lint.constants import MIN_ILLUSTRATION_SIDE_PX
+    from face_avoidance import ink_boxes
+
+    path = tmp_path / "prop.png"
+    image = Image.new("RGBA", canvas)
+    ImageDraw.Draw(image).rectangle(ink, fill="green")
+    image.save(path)
+    plan = native_plan(tmp_path, inserts=[{"path": str(path), "start": .28, "end": 2.68}])
+    icon = next(block for block in plan.text_blocks if isinstance(block, FloatingIcon))
+    left, top, right, bottom = ink_boxes(icon, [40])[40]
+    side = max(right - left, bottom - top)
+    assert MIN_ILLUSTRATION_SIDE_PX <= side <= MIN_ILLUSTRATION_SIDE_PX + 2, diagnosis(
+        f"el ícono mide {side} px y el control pide {MIN_ILLUSTRATION_SIDE_PX}",
+        "el linter frena la entrega de toda edición automática con mayoría de íconos",
+        "auto_inserts.py",
+    )
+
+
 @pytest.mark.parametrize("start,end", [(0.29, 1.15), (0.28, 1.14), (0.28, 1.28)])
 def test_isolated_icon_stays_for_one_second_of_visible_frames_without_moving_sound(tmp_path, start, end):
     from auto_inserts import FloatingIcon

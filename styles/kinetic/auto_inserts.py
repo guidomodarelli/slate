@@ -29,12 +29,14 @@ from thresholds import MIN_GRAPHIC_SECONDS as MIN_SCENE_SECONDS
 from video_io import FFMPEG
 from editorial.b_roll import MATTE, STILL_IMAGES, frame_range, validate
 from editorial.plan import MIN_GRAPHIC_SECONDS
+from editorial_lint.constants import MIN_ILLUSTRATION_SIDE_PX
 
 # Leave space between the title at the top and two lines of captions at the bottom.
 CONTENT_SIZE = (SAFE_RIGHT - SAFE_LEFT - 56, 570)
 CONTENT_CENTER_Y = 810
 INTRO_SCALE = 0.88
-ICON_SIDE = 210
+# The longest side of the drawing at rest: the smallest the editorial lint accepts on a phone.
+ICON_SIDE = MIN_ILLUSTRATION_SIDE_PX
 ICON_MARGIN = 20
 ICON_Y = ICONS_TOP - ICON_SIDE / 2 - ICON_MARGIN - BOB_PX
 TRANSITION_CELL = 12
@@ -49,6 +51,13 @@ def _backdrop():
 def _image(path):
     with Image.open(path) as source:
         return ImageOps.exif_transpose(source).convert("RGBA")
+
+
+@lru_cache(maxsize=4)
+def _drawing(path):
+    """The illustration without its transparent border, so its size is the one the viewer sees."""
+    image = _image(path)
+    return image.crop(image.getchannel("A").getbbox())
 
 
 class FloatingIcon(Overlay):
@@ -67,7 +76,7 @@ class FloatingIcon(Overlay):
         offset = ICON_SIDE / 2 + ICON_MARGIN
         self.x = UPPER_RIGHT - offset if right else SAFE_LEFT + offset
         self.y = ICON_Y
-        self.size = ImageOps.contain(_image(self.path), (ICON_SIDE, ICON_SIDE)).size
+        self.size = ImageOps.contain(_drawing(self.path), (ICON_SIDE, ICON_SIDE)).size
 
     def translate(self, delta_x, delta_y):
         self.x += delta_x
@@ -112,7 +121,7 @@ class FloatingIcon(Overlay):
         self.y += target - min(box[1] for box in boxes.values())
 
     def entrance_sprite(self):
-        return _image(self.path).resize(self.size, Image.Resampling.NEAREST), POP_SECONDS
+        return _drawing(self.path).resize(self.size, Image.Resampling.NEAREST), POP_SECONDS
 
     def _draw(self, canvas, time):
         from kinetic_graphics import sprite_at
@@ -120,7 +129,7 @@ class FloatingIcon(Overlay):
         presence = self._presence(time)
         width, height = (round(dimension * presence) for dimension in (animated.size if animated else self.size))
         if min(width, height) > 0:
-            sprite = (animated or _image(self.path)).resize((width, height), Image.Resampling.NEAREST)
+            sprite = (animated or _drawing(self.path)).resize((width, height), Image.Resampling.NEAREST)
             bob = BOB_PX * math.sin(2 * math.pi * (time - self.start) / BOB_PERIOD_SECONDS)
             paste_rgba(canvas, sprite, self.x - width / 2, self.y + bob - height / 2)
 
