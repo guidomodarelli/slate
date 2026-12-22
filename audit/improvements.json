@@ -2891,6 +2891,29 @@
         "verification/silent_piece.py",
         "verification/checks.py"
       ]
+    },
+    {
+      "id": "M62",
+      "title": "Proponer guiones desde resultados, experiencias y temas propios",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Mejoras tomadas del curso de contenido que Guido pidió analizar y aplicar.",
+      "date": "2026-12-22",
+      "commit": "25ffa72",
+      "evidence": "Las reglas no pedían mirar los números de los reels publicados antes de proponer, ni decían de dónde sacar experiencias reales, cómo usar un video ajeno ni cómo cerrar un reel sin voz.",
+      "verified_by": "test_verification.py: 3 fallas antes, 108 de 108 después. Las reglas que son hipótesis quedaron marcadas como prueba. Falta que Guido complete sus experiencias, temas y referentes, y medirlas en publicaciones propias.",
+      "files": [
+        "skill-rules/preproduccion.md",
+        "skill-rules/editar-reels.md",
+        "skill-rules/estudios/audience.md",
+        "skill-rules/estudios/hook-patterns.md",
+        "skill-rules/estudios/sales-structure.md",
+        "profiles/guido.md",
+        "profiles/guido.study.md",
+        "profiles/guido.references.md",
+        "verification/closing_question.py"
+      ]
     }
   ],
   "renamed_paths": [

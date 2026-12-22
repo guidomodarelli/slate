@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 147 hechas (15 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 148 hechas (15 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (147)
+## Hecho (148)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -157,6 +157,7 @@
 | 2026-12-22 | `f00d3b6` | M59 | **Comentario que se responde, en pantalla.** El comentario y el título del gancho necesitan el mismo lugar: el título ahora entra cuando el comentario se va. | test_screen_comment.py: las 11 fallaban antes. Render real con un comentario de tres renglones, sin errores de cara, zonas ni textos encimados. |
 | 2026-12-22 | `aefb344` | M60 | **Zoom por pasos en frases repetidas.** Una frase con tres golpes iguales recibía acentos de cámara sueltos, sin progresión. | test_zoom_steps.py: las 18 fallaban antes. Falta verlo en una toma real que tenga una frase así. |
 | 2026-12-22 | `87f51bb` | M61 | **Reel corto sin voz y su verificación.** automatic.py exige voz y un rostro, y el verificador rechazaba cualquier pieza muda por falta de cortes, volumen y capas. | test_short_text.py y test_silent_piece.py, con render real, verificador y hook de subida. Una toma cruda HDR muda de 12 s pasó verify_reel.py sin errores ni avisos. Sin la marca, con palabras o con el layout de otro MP4, el hook la bloquea. |
+| 2026-12-22 | `25ffa72` | M62 | **Proponer guiones desde resultados, experiencias y temas propios.** Las reglas no pedían mirar los números de los reels publicados antes de proponer, ni decían de dónde sacar experiencias reales, cómo usar un video ajeno ni cómo cerrar un reel sin voz. | test_verification.py: 3 fallas antes, 108 de 108 después. Las reglas que son hipótesis quedaron marcadas como prueba. Falta que Guido complete sus experiencias, temas y referentes, y medirlas en publicaciones propias. |
 
 ## En curso (1)
 
