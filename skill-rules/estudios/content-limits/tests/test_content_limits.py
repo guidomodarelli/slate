@@ -1,4 +1,4 @@
-"""Pruebas de la investigación de límites: python skill-rules/estudios/content-limits/tests/test_content_limits.py"""
+"""Tests of the content limits research: python skill-rules/estudios/content-limits/tests/test_content_limits.py"""
 import copy
 import os
 import sys
