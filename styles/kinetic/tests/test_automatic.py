@@ -124,7 +124,7 @@ def test_no_dialogue_is_distinct_from_an_invalid_job(tmp_path):
 
 
 def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=(), centers=None,
-                text="Es un error. Probá un plan, controlá todo y volvé.", **extras):
+                text="Es un error. Probá un plan, controlá todo y volvé.", cuts=(1.25,), **extras):
     from auto_plan import build_job_plan
     from thresholds import KIT_FOLDER
 
@@ -153,7 +153,7 @@ def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=(
     events = build_plan(words, duration, job)
     if centers is None:
         centers = np.tile(np.array([485.0, 760.0]), (int(duration * 25), 1))
-    return build_job_plan(job, words, events, duration, [1.25], centers, 130, folder)
+    return build_job_plan(job, words, events, duration, list(cuts), centers, 130, folder)
 
 
 def test_native_typography_marks_the_opening_and_the_spoken_accent(tmp_path):
@@ -547,6 +547,44 @@ def test_priority_gap_and_budget_preserve_the_selected_beats():
     assert [(event.time, event.kind) for event in effects] == [(.5, "impact"), (2, "chime")]
 
 
+LONG_TALK = "Es un error. " + "Probá un plan y volvé hoy. " * 7        # 45 words, 12.8 s
+
+
+def _bare_stretches(plan):
+    from auto_inserts import FloatingIcon
+    from scenes import TalkingScene
+
+    covered = [(block.start, block.end) for block in plan.text_blocks if isinstance(block, FloatingIcon)]
+    covered += [(scene.start, scene.end) for scene in plan.scenes if not isinstance(scene, TalkingScene)]
+    covered += [(effect.peak_time, effect.peak_time) for effect in plan.pixelates]
+    edges = [0.0]
+    for start, end in sorted(covered):
+        edges += [start, end]
+    edges.append(plan.scenes[-1].end)
+    return [stop - start for start, stop in zip(edges[::2], edges[1::2])]
+
+
+def test_a_long_stretch_without_artwork_gets_a_pixelate_on_the_cut_that_opens_an_idea(tmp_path):
+    from editorial_lint.constants import BARE_STRETCH_ERROR_SECONDS
+
+    ideas = [2.51, 5.87, 9.23]
+    middle_of_a_phrase = [6.44]
+    plan = native_plan(tmp_path, text=LONG_TALK, cuts=sorted(ideas + middle_of_a_phrase))
+    assert max(_bare_stretches(plan)) < BARE_STRETCH_ERROR_SECONDS, diagnosis(
+        f"quedan {max(_bare_stretches(plan)):.1f} s con solo la cara y los subtítulos",
+        "el linter frena la entrega de la edición automática (22/12/2026)", "auto_plan.py")
+    assert [effect.peak_time for effect in plan.pixelates] == [5.87], diagnosis(
+        "el pixelado no cayó en el corte que abre una idea o hay más de los necesarios",
+        "cada transición marca un cambio, no decora", "auto_plan.py")
+
+
+def test_a_stretch_the_viewer_can_hold_gets_no_pixelate(tmp_path):
+    shot = _illustration(tmp_path, "prop", "green", 5.6, 7.3)
+    plan = native_plan(tmp_path, text=LONG_TALK, cuts=[2.51, 5.87, 9.23], inserts=[shot])
+    assert plan.pixelates == [], diagnosis(
+        "se sumó un pixelado sin necesidad", "la ilustración ya corta el tramo", "auto_plan.py")
+
+
 def _illustration(folder, name, color, start, end):
     from PIL import Image, ImageDraw
 
@@ -555,6 +593,31 @@ def _illustration(folder, name, color, start, end):
     ImageDraw.Draw(image).rectangle((10, 10, 69, 69), fill=color)
     image.save(path)
     return {"path": str(path), "start": start, "end": end}
+
+
+@pytest.mark.parametrize("canvas,ink", [((80, 80), (10, 10, 69, 69)), ((400, 420), (150, 20, 250, 399)),
+                                        ((396, 228), (6, 40, 389, 180))])
+def test_an_icon_at_rest_is_as_big_as_the_editorial_lint_asks(tmp_path, canvas, ink):
+    """The transparent border of the file does not count: what the viewer sees is the drawing."""
+    from PIL import Image, ImageDraw
+
+    from auto_inserts import FloatingIcon
+    from editorial_lint.constants import MIN_ILLUSTRATION_SIDE_PX
+    from face_avoidance import ink_boxes
+
+    path = tmp_path / "prop.png"
+    image = Image.new("RGBA", canvas)
+    ImageDraw.Draw(image).rectangle(ink, fill="green")
+    image.save(path)
+    plan = native_plan(tmp_path, inserts=[{"path": str(path), "start": .28, "end": 2.68}])
+    icon = next(block for block in plan.text_blocks if isinstance(block, FloatingIcon))
+    left, top, right, bottom = ink_boxes(icon, [40])[40]
+    side = max(right - left, bottom - top)
+    assert MIN_ILLUSTRATION_SIDE_PX <= side <= MIN_ILLUSTRATION_SIDE_PX + 2, diagnosis(
+        f"el ícono mide {side} px y el control pide {MIN_ILLUSTRATION_SIDE_PX}",
+        "el linter frena la entrega de toda edición automática con mayoría de íconos",
+        "auto_inserts.py",
+    )
 
 
 @pytest.mark.parametrize("start,end", [(0.29, 1.15), (0.28, 1.14), (0.28, 1.28)])

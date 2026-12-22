@@ -25,6 +25,7 @@ from director.profile_data import validate_preferences
 from editorial.anchors import NEGATIONS, phrases
 from editorial.plan import DEFAULT_STRENGTH, render_preferences
 from auto_inserts import build_scenes, stabilize_icons
+from bare_stretches import pixelates_for
 from composition import compose_explanation
 from face_avoidance import face_boxes
 from screen_comment import ScreenComment, comment_end, read_comment
@@ -383,6 +384,7 @@ def _build(job, words, events, duration, cuts, centers, span, folder):
         scenes=scenes,
         text_blocks=[*blocks, *icons, *comment, *_series_counter(job, scenes, centers, span, duration)],
         framing_timeline=timeline,
+        pixelates=pixelates_for(scenes, icons, [*cuts, *timeline.cut_times()], words, duration),
         eye_tracking_start=(0, tuple(centers[0])),
         eye_span_px=span,
         defocus_intro=False,

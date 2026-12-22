@@ -2914,6 +2914,50 @@
         "profiles/guido.references.md",
         "verification/closing_question.py"
       ]
+    },
+    {
+      "id": "M63",
+      "title": "Íconos de la edición automática al mínimo legible en el celu",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Prueba de punta a punta de la edición automática con una toma real, pedida por Guido («Corregí todo lo que falte»).",
+      "date": "2026-12-22",
+      "commit": "998cf86",
+      "evidence": "Los íconos medían hasta 210 px (204 sin el borde transparente) y graphics.too-small, que pide 250 px, frenaba la entrega de la propia edición automática.",
+      "verified_by": "test_an_icon_at_rest_is_as_big_as_the_editorial_lint_asks: 204 px antes, 250 después. En una toma real de 41 s, los 4 íconos miden de 266 a 269 px y no tapan la cara.",
+      "files": [
+        "styles/kinetic/auto_inserts.py",
+        "verification/editorial_lint/rules/graphics.py",
+        "verification/editorial_lint/README.md"
+      ]
+    },
+    {
+      "id": "M64",
+      "title": "Pixelado en los tramos largos sin apoyo visual de la edición automática",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Prueba de punta a punta de la edición automática con una toma real, pedida por Guido («Corregí todo lo que falte»).",
+      "date": "2026-12-22",
+      "commit": "bec0ba1",
+      "evidence": "Cuando ninguna ilustración servía para lo que se decía, quedaban 9,8 s con solo la cara y los subtítulos, y rhythm.bare-stretch frenaba la entrega (error desde 8 s).",
+      "verified_by": "test_a_long_stretch_without_artwork_gets_a_pixelate_on_the_cut_that_opens_an_idea: 12,8 s sin apoyo antes, menos de 8 después. La misma toma real se entregó en el primer intento, con el pixelado en el corte de 27,28 s.",
+      "files": [
+        "styles/kinetic/bare_stretches.py",
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/STYLE.md"
+      ]
+    },
+    {
+      "id": "M65",
+      "title": "Avisos que la edición automática todavía deja en su propio reel",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "pending",
+      "source": "Prueba de punta a punta de la edición automática con una toma real, pedida por Guido («Corregí todo lo que falte»).",
+      "evidence": "La toma real de 41 s se entregó con avisos del verificador: la escena alarm_clock aparece dos veces (8,72 s y 31,80 s), la cámara usa 2 planos de zoom y se piden 3, y hay 12 palabras de color y se piden unas 17.",
+      "next_step": "Que el director no repita una ilustración a pantalla completa, sume un tercer encuadre y marque más palabras clave, con una prueba por aviso."
     }
   ],
   "renamed_paths": [

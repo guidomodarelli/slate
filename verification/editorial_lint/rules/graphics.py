@@ -20,8 +20,8 @@ def check_small_illustrations(context):
                     f"{len(small)} de {len(illustrations)} ilustraciones miden menos de {MIN_ILLUSTRATION_SIDE_PX} px de "
                     f"lado mayor (la más grande de ellas, {biggest} px; a tamaño celu, un tercio): {span_text(spans)}",
                     f"agrandalas a {MIN_ILLUSTRATION_SIDE_PX} px o más: PixelProp(…, pixel_size=…) más grande, o una "
-                    "PixelStageScene; los íconos de auto_inserts.py están topados por ICON_SIDE (210 px): para más "
-                    "grande usá PixelProp o subí esa constante. Sin tapar la cara (el motor las corre a los costados)", tuple(spans))]
+                    "PixelStageScene; un ícono de auto_inserts.py mide ese mínimo y solo queda más chico si no entra "
+                    "entre el título y la cara: pasalo a una escena. Sin tapar la cara (el motor las corre a los costados)", tuple(spans))]
 
 
 @rule("graphics.no-full-screen-scene", "ninguna escena grande a pantalla completa")
