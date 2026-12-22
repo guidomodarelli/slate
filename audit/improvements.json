@@ -2956,7 +2956,8 @@
       "impact": "medium",
       "status": "pending",
       "source": "Prueba de punta a punta de la edición automática con una toma real, pedida por Guido («Corregí todo lo que falte»).",
-      "evidence": "La toma real de 41 s se entregó con avisos del verificador: la escena alarm_clock aparece dos veces (8,72 s y 31,80 s), la cámara usa 2 planos de zoom y se piden 3, y hay 12 palabras de color y se piden unas 17."
+      "evidence": "La toma real de 41 s se entregó con avisos del verificador: la escena alarm_clock aparece dos veces (8,72 s y 31,80 s), la cámara usa 2 planos de zoom y se piden 3, y hay 12 palabras de color y se piden unas 17.",
+      "next_step": "Que el director no repita una ilustración a pantalla completa, sume un tercer encuadre y marque más palabras clave, con una prueba por aviso."
     }
   ],
   "renamed_paths": [
