@@ -12,3 +12,8 @@ class CheckResult:
     name: str
     status: str
     detail: str
+
+
+def explained(problem, reason, remedy):
+    """What failed, why it matters and how to fix it, in the wording every new message of the repo uses."""
+    return f"ERROR: {problem}. POR QUÉ: {reason}. CÓMO: {remedy}."

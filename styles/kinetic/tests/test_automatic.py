@@ -123,7 +123,7 @@ def test_no_dialogue_is_distinct_from_an_invalid_job(tmp_path):
     )
 
 
-def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=(), centers=None):
+def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=(), centers=None, **extras):
     from auto_plan import build_job_plan
     from thresholds import KIT_FOLDER
 
@@ -147,7 +147,7 @@ def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=(
             "cues": [{"word_index": 2, "intent": "warning"}, {"word_index": 9, "intent": "action"}],
             "gap": 1.5,
         },
-    )
+    ) | extras
     duration = 3.25
     events = build_plan(words, duration, job)
     if centers is None:

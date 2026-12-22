@@ -10,7 +10,7 @@ from framing import Framing, FramingTimeline
 from motion import paste_rgba
 from overlays import Overlay
 from reel_contracts import ACCENT_LABEL, KINETIC_SOUND_GAP_SECONDS, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_SUBTLE
-from render import ReelPlan
+from render import ReelPlan, _scene_at
 from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X, UPPER_RIGHT, block_box, pin
 
 from sound import MUSIC_DEFAULT_LEVEL_DB, peak_sound
@@ -25,6 +25,8 @@ from editorial.anchors import NEGATIONS, phrases
 from editorial.plan import DEFAULT_STRENGTH, render_preferences
 from auto_inserts import build_scenes, stabilize_icons
 from composition import compose_explanation
+from face_avoidance import face_boxes
+from series_counter import SeriesCounter, read_series_counter
 from split_stage import SplitStage
 from brand import project_fonts
 from fonts import use_brand_fonts
@@ -297,6 +299,16 @@ def _sounds(events, cuts, inserts, duration):
     return sorted(effects, key=lambda sound: sound.time)
 
 
+def _series_counter(job, scenes, centers, span, duration):
+    """The day of the series, on the side the face leaves free for the whole piece."""
+    counter = read_series_counter(job)
+    if counter is None:
+        return []
+    block = SeriesCounter(counter, duration)
+    block.keep_off(face_boxes(scenes, range(len(centers)), centers, span, _scene_at))
+    return [block]
+
+
 def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
     """Use one set of times for the image, the stack and the mix."""
     with use_brand_fonts(project_fonts(job["output"], job["input"])):
@@ -324,7 +336,7 @@ def _build(job, words, events, duration, cuts, centers, span, folder):
         transcript_path=job.get("words"),
         opening_text=title.layout_label(),
         scenes=scenes,
-        text_blocks=[*blocks, *icons],
+        text_blocks=[*blocks, *icons, *_series_counter(job, scenes, centers, span, duration)],
         framing_timeline=timeline,
         eye_tracking_start=(0, tuple(centers[0])),
         eye_span_px=span,
