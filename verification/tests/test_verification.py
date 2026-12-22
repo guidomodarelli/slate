@@ -1769,6 +1769,23 @@ def test_the_script_hook_blocks_a_script_without_its_closing_question():
         assert code == 0 and message == ""
 
 
+def _short_text_script(**changes):
+    """A short text reel: nothing is spoken, so the request goes in the text of the post."""
+    return {**_script(script_format="texto_corto"), **changes}
+
+
+def test_a_short_text_reel_can_make_its_request_in_the_post():
+    with tempfile.TemporaryDirectory() as folder:
+        save = f"{KIT_PYTHON} {KIT_TOOLS}/preproduction.py save .kit/guion.json"
+        post = "Lo que cambia es el orden.\n\n¿Qué tarea te lleva más tiempo? Contame en los comentarios."
+        code, message = _run_script_hook(folder, save, _short_text_script(descripcion=post))
+        assert code == 0, message
+        code, message = _run_script_hook(folder, save, _short_text_script())
+        assert code == 2 and "descripcion" in message, message
+        spoken = {**_script(), "descripcion": post}
+        assert _run_script_hook(folder, save, spoken)[0] == 2, "un guion hablado dice su pedido: la descripción no alcanza"
+
+
 def test_the_script_hook_fails_closed_when_it_cannot_read_the_script():
     with tempfile.TemporaryDirectory() as folder:
         code, message = _run_script_hook(folder, f'{KIT_PYTHON} {KIT_TOOLS}/preproduction.py save "no_existe.json"')
@@ -1813,7 +1830,7 @@ def test_the_script_hook_needs_the_intention_the_format_and_the_request_type():
         # a value off the list: the message says which ones go
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, intention="alcance"))
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "«alcance»" in message and "educar" in message and "vender" in message, message
-        for added in ("diario", "error_propio", "tip", "que_hago"):
+        for added in ("diario", "error_propio", "tip", "que_hago", "texto_corto"):
             code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, script_format=added))
             assert code == 0 and message == "", f"{added}: {message}"
         code, message = _run_script_hook(folder, SAVE_COMMAND, _script(question, script_format="storytelling"))
@@ -1881,9 +1898,9 @@ def test_a_keyword_request_needs_its_word_and_what_it_gives():
 def test_the_request_types_are_the_ones_of_the_contract():
     assert tuple(REQUEST_TYPES) == ORDER_TYPES
     assert tuple(INTENTIONS) == ("educar", "inspirar", "entretener", "vender")
-    assert len(FORMATS) == 22 and "storytelling" not in FORMATS
+    assert len(FORMATS) == 23 and "storytelling" not in FORMATS
     for added in ("diario", "error_propio", "dia_en_mi_vida", "aprendizajes", "expectativa_realidad", "haria_diferente",
-                  "tip", "que_hago"):
+                  "tip", "que_hago", "texto_corto"):
         assert added in FORMATS, added
 
 

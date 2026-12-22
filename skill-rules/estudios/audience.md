@@ -4,6 +4,8 @@ Este control sirve para cualquier persona, rubro, estilo e idioma. La revisión 
 
 ## Antes de escribir
 
+Mirá primero qué enseñan los reels publicados con `preproduction.py learnings`. Con pocos reels medidos, la comparación todavía no dice nada.
+
 1. Elegí una persona que mira, una intención y una situación que esa persona nombraría. Separá al comprador del profesional, al usuario del decisor y a quien pide un servicio de quien compra un producto. Hacé guiones distintos cuando cambien el problema o el pedido.
 2. Usá la ficha, la voz, el pedido y las pruebas disponibles. Identificá qué le cuesta el problema, qué teme, qué probó, qué objeción tendría, qué cambia, cómo lo vas a mostrar y cuál es el próximo paso. Señalá las hipótesis. Si falta un dato, omitilo o proponé una demostración posible. Nunca inventes clientes, ahorros, resultados ni experiencias.
 3. Para vender, traducí cada función a un beneficio y una situación concreta. Para enseñar, abrí con una duda y entregá la respuesta. Para inspirar o entretener, usá la tensión del relato y su resolución. No fuerces dolor, oferta ni pedido comercial donde no corresponde.

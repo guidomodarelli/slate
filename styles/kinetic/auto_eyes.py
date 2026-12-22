@@ -54,6 +54,13 @@ def complete_track(centers, cuts):
 
 def measure_eyes(video, duration, cuts, progress=None):
     """Measure each frame of this cut, in the renderer's aspect ratio and coordinate system."""
+    centers, spans = detect_eyes(video, duration, progress)
+    track = complete_track(centers, [round(time * FRAMES_PER_SECOND) for time in cuts])
+    return track, float(np.median(spans))
+
+
+def detect_eyes(video, duration, progress=None):
+    """(the eye center of each frame, or None where there is no face; the eye spans of the ones found)."""
     try:
         import onnxruntime as runtime
     except ImportError as error:
@@ -87,5 +94,4 @@ def measure_eyes(video, duration, cuts, progress=None):
                 spans.append(position[1])
     finally:
         reader.close()
-    track = complete_track(centers, [round(time * FRAMES_PER_SECOND) for time in cuts])
-    return track, float(np.median(spans))
+    return centers, spans

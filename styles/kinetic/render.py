@@ -38,7 +38,7 @@ from reel_contracts import (SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_END_KEY, SO
 from safe_layout import warn_about_scenes
 from scenes import FrameContext, GraphicCutaway, TalkingScene
 from segmentation import wall_foreground_share
-from sound import MUSIC_DEFAULT_LEVEL_DB, BackgroundMusic, build_soundtrack
+from sound import MUSIC_DEFAULT_LEVEL_DB, BackgroundMusic, build_silent_soundtrack, build_soundtrack
 from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
 from tracking import doubtful_stretches, load_eye_track, track_eye_band_with_similarity
 from transcript import CutList, Transcript, TranscriptError
@@ -87,7 +87,11 @@ class ReelPlan:
     transitions come back; the cuts between angles of a TalkingScene always get their zoom blur). music_path, optional,
     is a background track (any audio file ffmpeg reads) that plays under the voice for the whole reel, ducked while the
     voice sounds; music_level_db is where its loud parts sit relative to the loud parts of the voice (sound.py,
-    MUSIC_DEFAULT_LEVEL_DB: -20 dB)."""
+    MUSIC_DEFAULT_LEVEL_DB: -20 dB).
+
+    silent_text marks a short piece without a voice (short_text.py): nothing is measured against speech, the layout says
+    so for the verifier, take_sound is the file whose sound is heard (None if the take is mute) and music_level_db can be
+    None (sound.silent_mix). Without eye_track_path, such a take has no face to follow."""
     video_path: str
     output_path: str
     scenes: list
@@ -109,6 +113,8 @@ class ReelPlan:
     transcript_path: str = None
     opening_text: str = ""
     duck_effects: bool = False
+    silent_text: bool = False
+    take_sound: str = None
     glitch_start: float = field(default=None, init=False, repr=False)
     eye_span_in_use: float = field(default=None, init=False, repr=False)
 
@@ -250,6 +256,8 @@ def _eye_track(plan, frame_count):
     if plan.eye_track_path:
         print(f"  · ojos: uso los medidos en «{os.path.basename(plan.eye_track_path)}»", flush=True)
         return load_eye_track(plan.eye_track_path, FRAMES_PER_SECOND, frame_count)
+    if plan.silent_text:
+        return np.tile(np.float32(plan.eye_tracking_start[1]), (frame_count, 1))
     cut_times = _eye_track_cut_times(plan)
     start_time, start_center = plan.eye_tracking_start
     key = cache_key(file_identity(plan.video_path), FRAMES_PER_SECOND, frame_count, start_time, tuple(start_center),
@@ -468,7 +476,8 @@ def write_sound_record(output_path, light_leaks, soundtrack):
     destellos, que los efectos de interfaz no sobresalgan de la voz y que los «boom» no se amontonen (sound_checks.py).
     Devuelve su ruta."""
     record = {"schema": SOUND_SCHEMA,
-              SOUND_VOICE_REFERENCE_KEY: round(float(soundtrack.voice_reference_dbfs), 1),
+              SOUND_VOICE_REFERENCE_KEY: None if soundtrack.voice_reference_dbfs is None
+              else round(float(soundtrack.voice_reference_dbfs), 1),
               SOUND_LIGHT_LEAKS_KEY: [round(float(leak.peak_time), 3) for leak in light_leaks],
               SOUND_EFFECTS_KEY: [{SOUND_EFFECT_TIME_KEY: round(float(effect.time), 3),
                                    SOUND_EFFECT_KIND_KEY: effect.kind, SOUND_EFFECT_FAMILY_KEY: effect.family,
@@ -656,25 +665,37 @@ def review_plan(plan):
     return review_words(plan.output_path, words, plan.opening_text)
 
 
-@with_plan_fonts
-def render(plan):
-    _use_utf8_output()
-    started = clock.time()
-    for issue in review_plan(plan):
-        print(f"  · {issue['code']} en {issue['time']:.2f} s · {issue['advice']}", flush=True)
-    warn_before_mix(plan.video_path, _video_cut_times(plan.video_path), plan.sound_events)
-    frame_count, eye_track = _prepare(plan)
-    _prime_scenes(plan, frame_count, eye_track)
+def _mix_voice(plan, audio_path):
     music = BackgroundMusic(plan.music_path, plan.music_level_db) if plan.music_path else None
     with_music = " y la música de fondo" if music else ""
     print(f"[2/3] Mezclando tu voz con los efectos de sonido{with_music}…", flush=True)
-    audio_path = os.path.splitext(plan.output_path)[0] + ".mezcla.wav"
     soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path, music, duck_effects=plan.duck_effects)
     if soundtrack.music is not None:
         pauses = soundtrack.music.pause_above_voice_db
         in_pauses = f", {pauses:+.1f} dB en las pausas" if pauses is not None else ""
         print(f"  · música «{soundtrack.music.file}»: {soundtrack.music.above_voice_db:+.1f} dB de la voz mientras "
               f"hablás{in_pauses}", flush=True)
+    return soundtrack
+
+
+def _mix_silent_piece(plan, frame_count, audio_path):
+    print("[2/3] Armando el sonido de la pieza sin voz…", flush=True)
+    return build_silent_soundtrack(plan.take_sound, frame_count / FRAMES_PER_SECOND, audio_path, plan.music_path,
+                                   plan.music_level_db)
+
+
+@with_plan_fonts
+def render(plan):
+    _use_utf8_output()
+    started = clock.time()
+    for issue in review_plan(plan):
+        print(f"  · {issue['code']} en {issue['time']:.2f} s · {issue['advice']}", flush=True)
+    if not plan.silent_text:
+        warn_before_mix(plan.video_path, _video_cut_times(plan.video_path), plan.sound_events)
+    frame_count, eye_track = _prepare(plan)
+    _prime_scenes(plan, frame_count, eye_track)
+    audio_path = os.path.splitext(plan.output_path)[0] + ".mezcla.wav"
+    soundtrack = _mix_silent_piece(plan, frame_count, audio_path) if plan.silent_text else _mix_voice(plan, audio_path)
     loudness = normalization_for_input(["-i", audio_path], f"la mezcla de «{os.path.basename(plan.output_path)}»", FFMPEG)
     print(f"  · volumen: {loudness.describe()}", flush=True)
     workers = render_workers()
@@ -695,11 +716,13 @@ def render(plan):
         transitions.append(plan.glitch_start)
     transitions.extend(moment for scene in plan.scenes if isinstance(scene, TalkingScene)
                        for moment in scene.timeline.cut_times() if scene.start <= moment < scene.end)
-    layout_path = completed.write(plan.output_path, frame_count, transitions=transitions)
+    layout_path = completed.write(plan.output_path, frame_count, transitions=transitions, silent_text=plan.silent_text)
     os.remove(audio_path)
-    _copy_input_companions(plan.video_path, plan.output_path)
+    if not plan.silent_text:
+        _copy_input_companions(plan.video_path, plan.output_path)
     sound_path = write_sound_record(plan.output_path, plan.light_leaks, soundtrack)
-    print(f"  · destellos, efectos de sonido y música medidos contra la voz: {os.path.basename(sound_path)}", flush=True)
+    measured = "el sonido de la pieza" if plan.silent_text else "destellos, efectos de sonido y música medidos contra la voz"
+    print(f"  · {measured}: {os.path.basename(sound_path)}", flush=True)
     print(f"  · dónde quedó cada texto y cada gráfico: {os.path.basename(layout_path)}", flush=True)
     print(f"✔ {plan.output_path} ({clock.time() - started:.0f} s)", flush=True)
 

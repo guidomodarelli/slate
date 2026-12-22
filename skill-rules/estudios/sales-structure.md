@@ -10,6 +10,8 @@ Se lee cuando la `intencion` del guion es `vender`, antes de escribirlo (lo mand
 5. **Oferta, solo si hay:** precio, plazo, condición, qué incluye. Va como dato, sin adjetivos.
 6. **Una acción clara** después de la prueba. Usá el pedido del guion. La repetición hablada sale solo si tiene un motivo editorial concreto. Ver la regla del 20/12/2026 en `../preproduccion.md`.
 
+**Para quién no es, opcional.** Una línea que dice qué exige el servicio o a quién no le sirve («Si no podés revisar lo que sale, esto no es para vos»). Va después del por qué o en el texto de la publicación. Sale de una condición real que dio la persona. No se usa para presionar ni para simular que hay pocos lugares.
+
 **Se pueden saltear:** «para quién» cuando el gancho ya lo dice; «qué es» cuando el gancho ya lo nombra; la oferta cuando no hay una (no se inventa una para tener algo que cerrar). **No se saltean:** el gancho, el por qué (con su prueba) y el pedido. Largo: el que elija la persona, o libre, con el rango de `skill-rules/preproduccion.md` (21/12/2026: ningún dato respalda un tope para vender; [investigación con fuentes](content-limits/index.html)). Los 20 a 40 s son solo para los anuncios de Multitas (`profiles/multitas.md`). Ese rango sale de las skills originales del kit (`anuncios-ecommerce`: 15 a 35 s, ideal 20 a 30; `ugly-ads`: 25 a 35 s): es experiencia de editores, no una medición. Tampoco hay un largo ideal comprobado: Meta dice que en el feed rinden mejor los de menos de 15 s sin publicar el estudio, y en 421 anuncios medidos por Biddy los de 46 a 60 s tuvieron algo más de clics. Cada parte lleva las líneas que necesita para entenderse. Si una frase no suma información nueva, sacala.
 
 ## Cómo cambia según el formato (`forma`)

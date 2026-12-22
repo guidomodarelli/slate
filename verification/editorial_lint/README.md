@@ -61,7 +61,7 @@ Cada cosa se controla en un solo lugar:
 
 - **Control de entrega (`kinetic_delivery.py`, «Dirección kinética» y «Capas»):** recursos pedidos con `recurso:` en
   `project.txt`, que el layout identifique el MP4, transiciones registradas, espaciado de efectos y que haya al
-  menos una ilustración (el trazo de énfasis no cuenta). El linter reusa su definición de ilustración (`is_illustration`) y no
+  menos una ilustración (el trazo de énfasis y el comentario en pantalla no cuentan). El linter reusa su definición de ilustración (`is_illustration`) y no
   repite esos controles.
 - **Linter (este paquete):** lo que mide cuánto y cómo, no solo si existe: ritmo, tamaño de las ilustraciones, escena grande,
   variedad de zoom, palabras de color, sonidos fuertes, pixelado y arranque. Reemplaza al aviso «Dinámica» (todos los efectos

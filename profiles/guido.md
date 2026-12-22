@@ -103,7 +103,28 @@ El pixel art 2D identifica a Guido. Usalo para contar lo que cambia, con voz y t
 ## Trial Reels: todavía no
 (Guido, 08/12/2026: está por debajo de los 200 seguidores y Trial Reels se activa recién a los 200. Varias guías de 2026 dicen lo mismo para cuentas profesionales, y 1.000 para las personales; no se confirmó en la ayuda de Instagram ni qué tipo de cuenta es la suya.)
 - **Hasta que los tenga, no le propongas publicar con Trial Reels.** Los 3 ganchos del guion se siguen escribiendo para que elija: se publica uno, el recomendado o el que él prefiera, y los otros quedan guardados.
-- Cuando diga que pasó los 200 y le aparece la opción, se cambia acá.
+- Cuando diga que pasó los 200 y le aparece la opción, se cambia acá. Desde ese momento, los reels que se vuelven a publicar van ahí (regla del 22/12/2026 en `skill-rules/preproduccion.md`).
+
+## Las tres publicaciones fijadas
+(Propuesta del 22/12/2026, a confirmar por Guido.) Quien llega por un reel decide en el perfil si sigue la cuenta. Tres piezas pensadas para quedar arriba:
+1. **Quién es:** su cambio de creer que la IA era mala a trabajar con un paso a paso (primera experiencia del banco, `guido.study.md`).
+2. **Qué hace:** a quién ayuda y qué cambia, con el texto de «Enfoque del negocio» llevado a una escena.
+3. **Una prueba:** espera a que el cliente dé su testimonio y autorice publicarlo. Hasta entonces se fijan solo dos.
+
+Quedan meses a la vista. Conviene grabarlas cuando él esté conforme con cómo salen sus videos.
+
+## Tomas propias para reutilizar
+(Propuesta del 22/12/2026. Las graba Guido, todavía no hay ninguna.) Una tarde de tomas de su trabajo y su día sirve de apoyo para muchos videos y de fondo para el `texto_corto`.
+- Verticales, de 20 segundos o más, con el celular quieto, sin hablar y sin datos de nadie a la vista. Conviene dejar libre arriba o abajo para el texto.
+- Para empezar, diez: escribir en la compu, escribir a mano, ordenar hojas, servir un café o un mate, mirar por la ventana, abrir la compu, cerrarla, caminar, leer un papel, guardar las cosas.
+- Se pasan al editor con `auto_edit.py --assets "carpeta"`. Para dejarlas fijas en su biblioteca, van en `assets/props/` con su entrada en `director.json` y las etiquetas `place`, `action` y `clear_zone` (`~/ekia/tools/director/profiles.md`). Los `.mp4` no se suben al repo: si se suma la entrada sin el archivo, la edición falla en otra computadora. Antes de hacerlo, preguntarle si quiere subirlas.
+
+## Mezcla de contenido, a prueba un mes
+(Propuesta del 22/12/2026. Sirve cuando no hay un pedido concreto y no cambia lo que Guido elija.)
+- La mayoría de los reels, para gente que todavía no lo conoce.
+- Uno de cada cinco, para conectar. Puede ser el mismo que cierra con una pregunta (ver «Videos para juntar ideas en los comentarios»).
+- La cercanía, sobre todo en las historias.
+- Después de 15 reels, comparar los seguidores nuevos por reel con los 15 anteriores. Si no hay 15 anteriores medidos, anotarlos primero.
 
 ## Su marca
 - **Su robotito, en pixel art** (`styles/kinetic/pixel_robot.py`, versión «16 bits con sombras» que eligió el 2026-11-26): mascota propia, original (no es EVA ni ningún personaje con derechos), de **traje con corbata** (es asesor), con auriculares rojos con micrófono, mechón de pelo oscuro, ojos y cejas de luz amarilla y un propulsor con fueguito abajo (le salen piernitas para correr). Vestuarios: `traje` (el de siempre), `profesor` (birrete y anteojos) y los de fechas, siempre sobre el traje: `navidad` (gorro de Papá Noel y bufanda), `san_valentin` (ojos de corazón y corazoncitos) y `pascuas` (orejas de conejo y huevo). Lo acompaña **en todos sus videos**. En EXEN6302: saluda al presentarse, de profe toca «tu trabajo» con un puntero y cruza corriendo en «más productivo». La versión dibujada anterior se borró el 2026-11-26 (sus disfraces pasaron al pixel art). Los PNG están en `assets/robot/pixel/`.

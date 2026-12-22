@@ -9,6 +9,8 @@ a ojo los espacios entre palabras; y, para la revisión como director (AGENTS.md
 (<reel>_phone.jpg) y tiras de cuadros seguidos en cada momento de movimiento rápido (<reel>_motion.jpg).
 El linter editorial (editorial_lint/, también con lint_reel.py) falla si el reel kinético está pobre: ritmo, zoom, gráficos, sonido.
 Sin lista de cortes da error, salvo que la lista diga «sin_cortes_verificables» con el motivo.
+Una pieza que el motor marcó sin voz (styles/kinetic/short_text.py) se controla con silent_piece.py: que cada frase se
+alcance a leer y que dure de 7 a 15 s. Lo que depende de la voz sale como «no aplica».
 
 Uso:
   python verify_reel.py <reel.mp4> [--transcripcion <reel>.words.json] [--cortes <reel>.cuts.json]

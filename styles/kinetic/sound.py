@@ -69,6 +69,10 @@ LEVEL_HOP_SECONDS = 0.01
 VOICE_REFERENCE_PERCENTILE = 90
 # Por debajo de esto no hay voz contra la cual medir (un silencio digital da −120)
 MIN_VOICE_REFERENCE_DBFS = -70.0
+# In a piece without a voice, the sound of the take counts from here: a quiet room recorded with a phone stays below.
+MIN_TAKE_SOUND_DBFS = -50.0
+# A brief sound of the action (a knock, a click) counts from here even if the rest is quiet; a rustle stays below.
+MIN_BRIEF_SOUND_DBFS = -35.0
 POWER_EPSILON = 1e-12
 
 # Background music (Guido, 03/12/2026). While the voice sounds the music's loud parts sit MUSIC_DEFAULT_LEVEL_DB under
@@ -472,6 +476,41 @@ def music_bed(music, voice, reference, level_db, where):
     return bed, round(above, 1), None if in_pauses is None else round(in_pauses - reference, 1)
 
 
+def silent_mix(take, music, level_db, length, music_name="la música"):
+    """The sound of a piece without a voice, length samples long: (samples, MixedMusic or None).
+
+    The music leads on its own. With an explicit level_db the sound of the take stays and the music goes under it, as it
+    does under a voice. Without music, the take is heard. A take that only has room noise (MIN_TAKE_SOUND_DBFS) counts as
+    mute: bringing it to the usual volume would only raise the hiss."""
+    sound = np.zeros((length, CHANNELS), np.float32)
+    if take is not None:
+        sound[:min(length, len(take))] = take[:length]
+    levels = levels_db(sound)
+    reference = float(np.percentile(levels, VOICE_REFERENCE_PERCENTILE))
+    if reference < MIN_TAKE_SOUND_DBFS and levels.max() >= MIN_BRIEF_SOUND_DBFS:
+        reference = float(np.percentile(levels[levels >= MIN_TAKE_SOUND_DBFS], VOICE_REFERENCE_PERCENTILE))
+    if reference < MIN_TAKE_SOUND_DBFS:
+        sound[:] = 0
+    if music is None:
+        return sound, None
+    seconds = round(length / SAMPLE_RATE, 3)
+    if level_db is not None and sound.any():
+        bed, above, in_pauses = music_bed(music, sound, reference, level_db, music_name)
+        return sound + bed, MixedMusic(music_name, seconds, level_db, above, in_pauses)
+    if len(music) == 0 or levels_db(music).max() < MIN_VOICE_REFERENCE_DBFS:
+        raise ValueError(f"sound.silent_mix: la música «{music_name}» no tiene sonido")
+    return fit_music(music, length) * _fades(length), MixedMusic(music_name, seconds, level_db, None)
+
+
+def build_silent_soundtrack(take_path, seconds, output_wav, music_path=None, level_db=None):
+    """Write the wav of a piece without a voice and return its SoundtrackReport. take_path is None for a mute take."""
+    take = decode_audio(take_path, "sound.build_silent_soundtrack") if take_path else None
+    music = decode_audio(music_path, "sound.build_silent_soundtrack") if music_path else None
+    mix, record = silent_mix(take, music, level_db, round(seconds * SAMPLE_RATE), os.path.basename(music_path or ""))
+    _write_mix(mix, output_wav)
+    return SoundtrackReport(None, music=record)
+
+
 def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects=False):
     """Tu voz + la música de fondo (music, un BackgroundMusic, opcional) + los efectos, cada uno a su intensidad
     respecto de la voz y sin pasarse de volumen. Escribe un wav y devuelve un SoundtrackReport con lo que midió (el
@@ -502,6 +541,11 @@ def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects
         mixed = mix_effect(mix, effect, start)
         above = (levels_db(mixed).max() if len(mixed) else -np.inf) - reference
         report.effects.append(MixedEffect(event.time, event.kind, event.family, event.level, round(float(above), 1)))
+    _write_mix(mix, output_wav)
+    return report
+
+
+def _write_mix(mix, output_wav):
     peak = np.abs(mix).max()
     if peak > PEAK_LIMIT:
         mix *= PEAK_LIMIT / peak
@@ -510,4 +554,3 @@ def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects
         wav_file.setsampwidth(2)
         wav_file.setframerate(SAMPLE_RATE)
         wav_file.writeframes((mix * 32767).astype(np.int16).tobytes())
-    return report

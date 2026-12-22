@@ -123,7 +123,8 @@ def test_no_dialogue_is_distinct_from_an_invalid_job(tmp_path):
     )
 
 
-def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=(), centers=None):
+def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=(), centers=None,
+                text="Es un error. Probá un plan, controlá todo y volvé.", **extras):
     from auto_plan import build_job_plan
     from thresholds import KIT_FOLDER
 
@@ -132,7 +133,7 @@ def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=(
 
     words = [
         {"word": word, "start": 0.28 * i, "end": 0.28 * i + 0.24}
-        for i, word in enumerate("Es un error. Probá un plan, controlá todo y volvé.".split())
+        for i, word in enumerate(text.split())
     ]
     job = dict(
         input=str(folder / "corte.mp4"),
@@ -147,8 +148,8 @@ def native_plan(folder, *, zoom=1.0, music_level=-20, inserts=(), descriptions=(
             "cues": [{"word_index": 2, "intent": "warning"}, {"word_index": 9, "intent": "action"}],
             "gap": 1.5,
         },
-    )
-    duration = 3.25
+    ) | extras
+    duration = max(3.25, words[-1]["end"] + 0.21)
     events = build_plan(words, duration, job)
     if centers is None:
         centers = np.tile(np.array([485.0, 760.0]), (int(duration * 25), 1))

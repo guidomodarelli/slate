@@ -23,6 +23,32 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
 - **No armó ninguna skill** (Guido, 30/11: «No armé ninguna skill»). Lo que armó es la carpeta con sus documentos y la guía que la IA lee siempre. Sus videos los edita la IA con skills que anotan cada corrección suya, pero él no las armó. Nunca se le atribuye algo que no contó: si un guion necesita una acción suya que no está en este estudio, se le pregunta antes.
 - **El caso de un amigo** (es también su único cliente hasta ahora; no se cuenta como dos casos)**:** estudia abogacía y hace informes de actas de infracción. Guido lo ayudó a contrastar lo que decía la IA con las leyes (artículo, inciso, subinciso y link a la fuente oficial) y a darle el contexto y las plantillas del curso que había hecho. Ahora los informes salen con «poca o nula intervención» (guion «La prueba del empleado nuevo»). Le salen más rápido que antes y con la misma calidad, incluso mejor: ahora busca información que antes no buscaba y corrobora datos que antes no corroboraba porque le llevaba muchísimo tiempo (Guido, 09/12/2026). Sirve de prueba de que el tiempo ganado también se vuelve calidad.
 
+### Banco de experiencias
+Las situaciones reales de Guido, listas para proponer. «Pendiente» es un dato que no contó: se le pregunta, nunca se completa. Al usar una en un guion, se anota acá.
+
+| Qué pasó | Qué sintió | Qué hizo y qué aprendió | Con qué problema de su público se cruza | Dónde se usó |
+|---|---|---|---|---|
+| Creía que la IA fallaba porque era mala. Se pasaba a una mejor, mejoraba un poco y se quedaba ahí. | Pendiente | Siguió con la misma IA y armó un paso a paso. El resultado mejoró muchísimo. | Creer que la solución es pagar una IA más cara. | Guion «Antes de cambiar de IA: mi historia» |
+| En su trabajo, la IA hacía las cosas sin contexto y él tenía que estar encima. | Pendiente | Armó una carpeta con sus documentos y una guía que la IA lee siempre. Pasó de horas a minutos. | Perder horas y corregir mucho lo que entrega. | Guiones «Lo que la IA no ve, no existe» y «No es escribir más» |
+| Ayudó a un amigo que estudia abogacía y hace informes de actas de infracción. | Pendiente (el amigo y Guido) | Contrastaron lo que decía la IA con las leyes y su fuente oficial, y le dieron el contexto y las plantillas. Ahora el amigo corrobora datos que antes no corroboraba. | Que la IA invente datos o leyes. | Guion «La prueba del empleado nuevo» |
+
+**Preguntas para sumar más** (de a dos o tres por vez, cuando venga al caso). De cada respuesta se anota qué pasó, qué sintió, qué hizo y qué aprendió.
+1. ¿Qué tarea del trabajo te daba bronca antes de resolverla?
+2. ¿Cuándo entregaste algo y después encontraste un error?
+3. ¿Qué te hizo perder una tarde entera y hoy te lleva minutos?
+4. ¿Cuándo le creíste a la IA y te equivocaste?
+5. ¿Qué le explicaste a alguien sobre IA que le cambió la cara?
+6. ¿Qué consejo de internet probaste y no te sirvió?
+7. ¿Qué te dijeron que no ibas a poder hacer?
+8. ¿Cuándo estuviste por abandonar algo y por qué seguiste?
+9. ¿Qué cosa ordenaste una sola vez y todavía te ahorra trabajo?
+10. ¿Qué te pidió alguien que en realidad escondía otro problema?
+11. ¿Qué momento con tu familia o amigos te perdiste por trabajar?
+12. ¿Qué hacés hoy con el tiempo que antes se te iba en eso?
+13. ¿Qué creías de tu trabajo hace un año y ya no creés?
+14. ¿Qué te dio vergüenza publicar o grabar?
+15. ¿Qué te preguntan siempre cuando contás a qué te dedicás?
+
 ## Su público
 - **Quiénes son:** profesionales que **no publican contenido en redes**. Tienen su trabajo y escriben, por ejemplo, informes (Guido, 30/11).
 - **Quiénes no son:** creadores de contenido, community managers ni gente que quiere crecer en redes (Guido, 30/11).
@@ -62,6 +88,16 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
 - **Los videos son para conseguir seguidores** (Guido, 30/11: «es un video para conseguir […] suscriptores»): conseguir seguidores es el **resultado que busca la cuenta**, no la intención de cada guion (**07/12/2026:** Guido pidió que «cada video tenga una intención clara —por ejemplo, educar, inspirar, entretener o vender— y que, según esa intención, pueda tomar distintos formatos»; la intención de cada guion se elige entre esas, ver `skill-rules/preproduccion.md`). Pueden durar hasta 90 s si hace falta explayarse; lo que se suma tiene que aportar (su experiencia real, un paso más que se pueda usar), no relleno.
 - **Cuidado con «tu estudio»:** da por hecho un estudio jurídico o contable; para un productor de seguros u otros rubros, «tu trabajo» u «oficina».
 - **Ojo con «Si sos [profesión]…»:** está gastado en el nicho (`skill-rules/estudios/ganchos-desarrollo-cierre-y-camara.md`). La profesión entra como ejemplo, no como filtro.
+
+## Temas de la cuenta
+(Propuesta del 22/12/2026, a confirmar por Guido. Sale de los temas que ya repite.) Cada idea lleva uno como primera etiqueta en la página Ideas. Al proponer, se mira cuál hace más que no se usa.
+
+| Tema (etiqueta) | Subtemas |
+|---|---|
+| Preparar a la IA (`preparar la ia`) | darle la información, pedido claro, dejar las reglas por escrito, un lugar fijo |
+| Confiar en el resultado (`confiar en el resultado`) | que no invente, citar la fuente, revisar antes de entregar |
+| Más clientes con las mismas horas (`mas clientes`) | la agenda llena, la causa de la demora, lo que cuesta seguir igual |
+| Personal (`personal`) | lo que aprende al empezar, tiempo de calidad, el detrás de sus videos |
 
 ## Temas que se repiten y cómo los enfoca
 - **Lo que más le gusta: ideas que sirven para cualquier profesión y cualquier tarea** (Guido, 30/11, sobre el guion «Una skill: resolverlo una vez»: «Este tipo de contenidos son los que a mí me gustan. Porque se aplica literalmente a cualquier profesión y a cualquier cosa que hagas»). El concepto es universal y el ejemplo, concreto pero de punto intermedio.

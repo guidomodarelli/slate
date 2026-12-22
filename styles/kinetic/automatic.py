@@ -15,6 +15,8 @@ from editorial.plan import build_plan
 from auto_plan import build_job_plan
 from constants import FRAMES_PER_SECOND
 from render import render
+from screen_comment import read_comment
+from series_counter import read_series_counter
 from tracking import write_eye_track
 from transcript import CutList
 from video_io import probe_duration
@@ -22,6 +24,13 @@ from video_io import probe_duration
 EXIT_INVALID = 2
 EXIT_UNSUITABLE = 3
 SIDECARS = (CUTS_MANIFEST_SUFFIX, EYES_SUFFIX, LAYOUT_SUFFIX, SOUND_SUFFIX, WORDS_SUFFIX, ".mezcla.wav")
+
+
+def refuse_existing(output):
+    """A new version never replaces the video or the records of another one."""
+    for target in [output, *(output.with_suffix(suffix) for suffix in SIDECARS)]:
+        if target.exists() or target.is_symlink():
+            raise ValueError(f"Ya existe «{target}». Elegí una nueva versión en output.")
 
 
 def read_job(path):
@@ -40,10 +49,9 @@ def read_job(path):
         raise ValueError("Indicá una o dos líneas de texto en hook.")
     if not isinstance(job.get("editorial"), dict):
         raise ValueError("Indicá un objeto con la dirección en editorial.")
-    output = Path(job["output"])
-    for target in [output, *(output.with_suffix(suffix) for suffix in SIDECARS)]:
-        if target.exists() or target.is_symlink():
-            raise ValueError(f"Ya existe «{target}». Elegí una nueva versión en output.")
+    read_series_counter(job)
+    read_comment(job)
+    refuse_existing(Path(job["output"]))
     words = json.loads(Path(job["words"]).read_text(encoding="utf-8"))
     if words == []:
         raise MissingSubject("La edición kinética necesita voz. Para una pieza sin diálogo usá el estilo ekia.")
@@ -55,30 +63,10 @@ def read_job(path):
     return job, words, duration, cuts, events
 
 
-def main(arguments):
-    console = Console()
-    console.header("Edición kinética", "", "Dirección automática")
+def run_reporting(console, work):
+    """Run the work of a command and turn what can go wrong into one clear line and its exit code."""
     try:
-        if len(arguments) != 1:
-            raise ValueError("Uso: python styles/kinetic/automatic.py trabajo.json")
-        job, words, duration, cuts, events = read_job(Path(arguments[0]))
-        output = Path(job["output"])
-        output.parent.mkdir(parents=True, exist_ok=True)
-        console.step(1, 3, "Seguimiento del rostro")
-        with console.spinner("Midiendo la posición de los ojos") as spinner:
-            centers, span = measure_eyes(job["input"], duration, cuts, progress=spinner.update)
-        console.status("ok", f"{len(centers)} cuadros")
-        console.step(2, 3, "Dirección de la escena")
-        with tempfile.TemporaryDirectory(dir=output.parent) as folder:
-            with console.spinner("Acomodando textos, planos y acentos"):
-                plan = build_job_plan(job, words, events, duration, cuts, centers, span, Path(folder))
-                plan.eye_track_path = str(output.with_suffix(EYES_SUFFIX))
-                write_eye_track(plan.eye_track_path, centers, FRAMES_PER_SECOND, "Punto entre los ojos medido con YuNet.")
-            console.status("ok", f"{len(words)} palabras")
-            console.step(3, 3, "Render kinético")
-            render(plan)
-        output.with_suffix(WORDS_SUFFIX).write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
-        console.summary("ok", "Edición kinética renderizada", [str(output)])
+        work()
     except MissingSubject as error:
         console.summary("warn", str(error))
         return EXIT_UNSUITABLE
@@ -89,6 +77,35 @@ def main(arguments):
         console.summary("error", f"No se completó la edición kinética. {error}")
         return 1
     return 0
+
+
+def edit(console, arguments):
+    if len(arguments) != 1:
+        raise ValueError("Uso: python styles/kinetic/automatic.py trabajo.json")
+    job, words, duration, cuts, events = read_job(Path(arguments[0]))
+    output = Path(job["output"])
+    output.parent.mkdir(parents=True, exist_ok=True)
+    console.step(1, 3, "Seguimiento del rostro")
+    with console.spinner("Midiendo la posición de los ojos") as spinner:
+        centers, span = measure_eyes(job["input"], duration, cuts, progress=spinner.update)
+    console.status("ok", f"{len(centers)} cuadros")
+    console.step(2, 3, "Dirección de la escena")
+    with tempfile.TemporaryDirectory(dir=output.parent) as folder:
+        with console.spinner("Acomodando textos, planos y acentos"):
+            plan = build_job_plan(job, words, events, duration, cuts, centers, span, Path(folder))
+            plan.eye_track_path = str(output.with_suffix(EYES_SUFFIX))
+            write_eye_track(plan.eye_track_path, centers, FRAMES_PER_SECOND, "Punto entre los ojos medido con YuNet.")
+        console.status("ok", f"{len(words)} palabras")
+        console.step(3, 3, "Render kinético")
+        render(plan)
+    output.with_suffix(WORDS_SUFFIX).write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
+    console.summary("ok", "Edición kinética renderizada", [str(output)])
+
+
+def main(arguments):
+    console = Console()
+    console.header("Edición kinética", "", "Dirección automática")
+    return run_reporting(console, lambda: edit(console, arguments))
 
 
 if __name__ == "__main__":

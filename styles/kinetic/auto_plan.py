@@ -9,8 +9,9 @@ from constants import EYE_SPAN_SOURCE_PX, FRAMES_PER_SECOND, RED, TEXT_LEAD_SECO
 from framing import Framing, FramingTimeline
 from motion import paste_rgba
 from overlays import Overlay
+from results import explained
 from reel_contracts import ACCENT_LABEL, KINETIC_SOUND_GAP_SECONDS, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_SUBTLE
-from render import ReelPlan
+from render import ReelPlan, _scene_at
 from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X, UPPER_RIGHT, block_box, pin
 
 from sound import MUSIC_DEFAULT_LEVEL_DB, peak_sound
@@ -25,11 +26,16 @@ from editorial.anchors import NEGATIONS, phrases
 from editorial.plan import DEFAULT_STRENGTH, render_preferences
 from auto_inserts import build_scenes, stabilize_icons
 from composition import compose_explanation
+from face_avoidance import face_boxes
+from screen_comment import ScreenComment, comment_end, read_comment
+from series_counter import SeriesCounter, read_series_counter
 from split_stage import SplitStage
+from zoom_steps import MIN_BEAT_SECONDS, repeated_phrases
 from brand import project_fonts
 from fonts import use_brand_fonts
 
 MAX_TITLE_SECONDS = 3.2
+MIN_TITLE_SECONDS = 1.5
 CLOSING_WINDOW_SECONDS = 7
 TITLE_INSET = 24
 HEAVY_MAX = 132
@@ -115,20 +121,22 @@ def _title_lines(lines):
     return lines
 
 
-def _title(lines, duration):
+def _title(lines, duration, start=0):
+    """The hook title. It is whole from frame zero, or enters at start when a comment opens the reel."""
     lines = _title_lines(lines)
     specs = []
+    entrance = start + TEXT_LEAD_SECONDS if start else 0
     for index, line in enumerate(lines):
         heavy = index == len(lines) - 1
-        words = [WordSpec(text, 0, YELLOW if heavy else WHITE) for text in line.split()]
+        words = [WordSpec(text, entrance, YELLOW if heavy else WHITE) for text in line.split()]
         specs.append(TitleLine("heavy" if heavy else "serif", words))
     serif = fit_size(lines[:-1], SERIF, TITLE_WIDTH, SERIF_MAX) if len(lines) > 1 else SERIF_MAX
     placed = build_title(specs, TITLE_WIDTH, heavy_max_size=HEAVY_MAX, serif_size=serif)
-    block = WordBlock(placed, (0, 0), min(duration, MAX_TITLE_SECONDS), exit_style="fade")
+    block = WordBlock(placed, (0, 0), min(duration, start + MAX_TITLE_SECONDS), exit_style="fade")
     return pin(block, top=SAFE_TOP + TITLE_INSET, center_x=UPPER_CENTER_X)
 
 
-def _closing_start(spoken, highlights, duration):
+def _closing_start(spoken, highlights, duration, title_end=MAX_TITLE_SECONDS):
     """Keep a named call to action on screen only when the voice and the direction both request it."""
     for index in reversed(highlights):
         word = spoken[index]
@@ -138,7 +146,7 @@ def _closing_start(spoken, highlights, duration):
             and len(word.key) > 1
             and highlights[index]["kind"] == "arrow"
             and spoken[index - 1].display_text() in CLOSING_REQUESTS
-            and spoken[index - 1].start >= MAX_TITLE_SECONDS + TEXT_LEAD_SECONDS
+            and spoken[index - 1].start >= title_end + TEXT_LEAD_SECONDS
             and duration - word.start <= CLOSING_WINDOW_SECONDS
         ):
             return index - 1
@@ -180,11 +188,11 @@ def _chunks(words, highlights, duration, closing):
             start = breaks[start]
 
 
-def _captions(words, duration, events, scenes=()):
+def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS):
     spoken = Transcript(words).words
     highlights = {event["word_index"]: event for event in events if event["layer"] == "graphic"}
     accents = {event["word_index"] for event in events if event["kind"] == "emphasis"}
-    closing = _closing_start(spoken, highlights, duration)
+    closing = _closing_start(spoken, highlights, duration, title_end)
     if closing is not None and not any(group.start <= closing and closing + 1 < group.stop for group in phrases(words)):
         closing = None
     lead = TEXT_LEAD_SECONDS
@@ -253,14 +261,34 @@ def _captions(words, duration, events, scenes=()):
                 )
 
 
-def _timeline(events, centers, duration, zoom, span):
+def _step_through(phrase, words, angles, kept, peak, duration):
+    """One closer framing per beat, each on its word, and back to the wide shot when the phrase ends.
+
+    An accent of the next phrase that is already on its way (kept) wins over the steps it would share the shot with."""
+    following = min((moment for moment in kept if moment > words[phrase.beats[0]]["start"]), default=duration)
+    for number, beat in enumerate(phrase.beats, 1):
+        moment = words[beat]["start"]
+        if following - moment >= MIN_BEAT_SECONDS:
+            angles[moment] = peak * number / len(phrase.beats)
+    end = words[phrase.last]["end"]
+    if following - end >= MIN_BEAT_SECONDS:
+        angles[end] = 0.0
+
+
+def _timeline(events, centers, duration, zoom, span, words=()):
     # Aim toward a close talking shot. Avoid magnifying a face that already fills the frame.
     push = min(MAX_PUSH, max(ZOOM_PULL, EYE_SPAN_SOURCE_PX / span - 1)) / DEFAULT_STRENGTH
+    phrases_with_steps = repeated_phrases(words)
     angles = {0: 0.0}
     for event in events:
-        if event["layer"] == "camera":
+        if event["layer"] == "camera" and not any(event["word_index"] in phrase for phrase in phrases_with_steps):
             scale = push if event["kind"] == "push" else ZOOM_PULL
             angles[event["start"]] = event["strength"] * scale
+    kept = sorted(angles)
+    for phrase in phrases_with_steps:
+        # A close face takes smaller steps, but each one has to be noticeable.
+        peak = min(MAX_PUSH, max(push * DEFAULT_STRENGTH, ZOOM_PULL * len(phrase.beats)))
+        _step_through(phrase, words, angles, kept, peak, duration)
     keyframes = []
     starts = sorted(angles)
     for moment, stop in zip(starts, [*starts[1:], duration]):
@@ -297,6 +325,33 @@ def _sounds(events, cuts, inserts, duration):
     return sorted(effects, key=lambda sound: sound.time)
 
 
+def _comment(job, words, scenes, centers, span, duration):
+    """The answered comment over the first sentences, and when the hook title can enter."""
+    text = read_comment(job)
+    if text is None:
+        return [], 0
+    end = comment_end(words, duration)
+    if duration - end < MIN_TITLE_SECONDS:
+        raise ValueError(explained(
+            f"el comentario termina a los {end:.1f} s y el corte dura {duration:.1f} s",
+            "el título del gancho entra después del comentario y no se llegaría a leer",
+            f"usá un corte de {end + MIN_TITLE_SECONDS:.1f} s o más, o sacá comment"))
+    comment = ScreenComment(text, end)
+    frames = range(min(len(centers), ceil(end * FRAMES_PER_SECOND)))
+    comment.check_faces(face_boxes(scenes, frames, centers, span, _scene_at))
+    return [comment], end
+
+
+def _series_counter(job, scenes, centers, span, duration):
+    """The day of the series, on the side the face leaves free for the whole piece."""
+    counter = read_series_counter(job)
+    if counter is None:
+        return []
+    block = SeriesCounter(counter, duration)
+    block.keep_off(face_boxes(scenes, range(len(centers)), centers, span, _scene_at))
+    return [block]
+
+
 def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
     """Use one set of times for the image, the stack and the mix."""
     with use_brand_fonts(project_fonts(job["output"], job["input"])):
@@ -307,24 +362,26 @@ def _build(job, words, events, duration, cuts, centers, span, folder):
     zoom = job["editorial"].get("zoom", 1.0)
     level = job.get("music_level_db", MUSIC_DEFAULT_LEVEL_DB)
     validate_preferences({"music_level_db": level, "zoom": zoom})
-    timeline = _timeline(events, centers, duration, zoom, span)
+    timeline = _timeline(events, centers, duration, zoom, span, words)
     scenes, icons = build_scenes(job, timeline, duration, folder, centers)
-    title = _title(job["hook"], duration)
-    compose_explanation(scenes, words, MAX_TITLE_SECONDS + TEXT_LEAD_SECONDS, job.get("composition", "full"))
+    comment, title_start = _comment(job, words, scenes, centers, span, duration)
+    title = _title(job["hook"], duration, title_start)
+    title_end = title_start + MAX_TITLE_SECONDS
+    compose_explanation(scenes, words, title_end + TEXT_LEAD_SECONDS, job.get("composition", "full"))
     if render_preferences(job).get("identity") == "pixel":
         from pixel_direction import direct
-        sounds = direct(job, words, events, scenes, icons, duration, MAX_TITLE_SECONDS + TEXT_LEAD_SECONDS,
+        sounds = direct(job, words, events, scenes, icons, duration, title_end + TEXT_LEAD_SECONDS,
                         SECONDS_PER_ACCENT)
     else:
         sounds = _sounds(events, cuts, job.get("b_roll", []), duration)
-    blocks = [title, *_captions(words, duration, events, scenes)]
+    blocks = [title, *_captions(words, duration, events, scenes, title_end)]
     plan = ReelPlan(
         video_path=job["input"],
         output_path=job["output"],
         transcript_path=job.get("words"),
         opening_text=title.layout_label(),
         scenes=scenes,
-        text_blocks=[*blocks, *icons],
+        text_blocks=[*blocks, *icons, *comment, *_series_counter(job, scenes, centers, span, duration)],
         framing_timeline=timeline,
         eye_tracking_start=(0, tuple(centers[0])),
         eye_span_px=span,

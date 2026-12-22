@@ -16,6 +16,8 @@ import re
 from results import ERROR, OK, WARNING, CheckResult
 
 CLOSING_KEY = "cierre"                 # el campo del guion en Reloop (tools/preproduction.py, reloop/web/public/_worker.js)
+POST_TEXT_KEY = "descripcion"          # the text of the post: where a reel without voice makes its request
+SHORT_TEXT_FORMAT = "texto_corto"
 CLOSING_TEXT_KEY = "texto"             # the closing text when the closing comes as an object with its shots
 CHECK_NAME = "Pregunta final"
 # The three decisions of a script (guion.json fields, in Spanish like the rest of Guiones): what the video does to the
@@ -27,7 +29,8 @@ FORMATS = {"pasos": "Paso a paso", "lista": "Lista", "demo": "Demostración", "c
            "comentario": "Respondo un comentario", "sketch": "Sketch", "reto": "Reto",
            "diario": "Día X de…", "error_propio": "Mi error más grande", "dia_en_mi_vida": "Un día en mi vida",
            "aprendizajes": "Lo que aprendí", "expectativa_realidad": "Expectativa vs. realidad",
-           "haria_diferente": "Qué haría diferente", "tip": "Tip rápido", "que_hago": "Qué hago"}
+           "haria_diferente": "Qué haría diferente", "tip": "Tip rápido", "que_hago": "Qué hago",
+           "texto_corto": "Texto corto sin voz"}
 REQUEST_TYPES = {"pregunta": "Pregunta para comentar", "guardar": "Que lo guarde", "compartir": "Que lo mande",
                  "comenta": "Que comente una palabra clave", "mensaje": "Que escriba por privado",
                  "seguime": "Que siga la cuenta", "enlace": "Que entre al link", "ninguno": "Sin pedido"}
@@ -164,8 +167,14 @@ def review_script(script):
     request_problems, kind, keyword, gives = _review_request(script)
     problems += request_problems
     closing = closing_of_script(script)
+    silent = script.get(FORMAT_KEY) == SHORT_TEXT_FORMAT
+    if silent:
+        closing = f"{closing}\n{script.get(POST_TEXT_KEY) or ''}"
     if kind:
-        problems += _review_closing_for(kind, keyword, gives, closing)
+        reasons = _review_closing_for(kind, keyword, gives, closing)
+        if reasons and silent:
+            reasons.append(f"en un texto corto sin voz el pedido va en «{POST_TEXT_KEY}», el texto de la publicación")
+        problems += reasons
     return problems
 
 

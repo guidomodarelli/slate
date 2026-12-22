@@ -290,6 +290,9 @@ JOINED_EDITORIAL_KEY = "editorial"
 # Leave space between spoken beats, graphic entrances and transition effects.
 KINETIC_SOUND_GAP_SECONDS = 1.5
 ACCENT_LABEL = "trazo de énfasis"
+# The comment a reel answers (styles/kinetic/screen_comment.py) is a graphic whose layout label carries its text. It is
+# text to read, not an illustration.
+COMMENT_LABEL_PREFIX = "comentario: "
 VIDEO_DIGEST = "video_sha256"
 TRANSITIONS = "transition_times"
 SCENE_LINK = " → "
@@ -331,6 +334,10 @@ LAYOUT_EYES_KEY = "eyes"
 # Un gráfico que son letras (el «LEVEL UP!» en letras pixel) lleva "letters": true, con el "weight" y el "accent" de un
 # texto: en la zona de precaución de arriba se juzga como un texto (instagram_zones.stands_out), no como un gráfico
 LAYOUT_LETTERS_KEY = "letters"
+# A short piece without a voice («texto_corto», styles/kinetic/short_text.py) says so with "silent_text": true. The
+# layout is tied to its MP4 (VIDEO_DIGEST) and the transcript next to it is [], so the verifier can tell it from a
+# spoken reel that lost its voice, which keeps failing.
+LAYOUT_SILENT_KEY = "silent_text"
 # El grosor de la letra de cada palabra («weight»: el de su tipografía); el verificador lo usa para saber si un texto
 # se distingue de la interfaz de Instagram (instagram_zones.stands_out)
 WEIGHT_HEAVY, WEIGHT_BOLD, WEIGHT_REGULAR = "heavy", "bold", "regular"
