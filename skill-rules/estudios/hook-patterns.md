@@ -82,6 +82,7 @@ Los corchetes señalan datos para adaptar. Cada patrón indica con qué intencio
 - **Cifras.** Que se puedan contar las lecciones y comprobar la experiencia y el ahorro si se mencionan.
 - **Necesita un hecho real:** esas lecciones son suyas y cada una tiene de dónde salió: qué pasó, qué le costó. Si no las contó, se le pregunta; los años de experiencia y lo que le ahorraron en plata no se inventan.
 - **No lo uses si:** la persona recién empieza en ese tema y no tiene experiencia propia en esa etapa, si las lecciones son cosas que cualquiera sabe (ahí es un `tip`), o si el «hubiera» es de plata o de edad que no es suya.
+- **Si el problema toca a su negocio,** contalo cuando ya está resuelto y decí cómo terminó. Un problema abierto puede hacer dudar a quien está por contratar. El formato `diario` queda afuera, porque muestra el proceso.
 - **Respaldo:** 4 ejemplos (pocos). Más visto: 2.100.000 vistas, https://www.instagram.com/reel/DJ68IRSO7Ld/ (la plantilla original arranca con edad y años; acá se saca).
 
 ### 6. La prueba de haberlo hecho: probé, pagué, miré
