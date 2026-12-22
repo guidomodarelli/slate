@@ -1,6 +1,6 @@
 """Translate the director's anchor indices and timings to a native ReelPlan."""
 
-from math import ceil
+from math import ceil, sqrt
 
 from PIL import Image
 
@@ -28,6 +28,7 @@ from auto_inserts import build_scenes, stabilize_icons
 from bare_stretches import pixelates_for
 from composition import compose_explanation
 from face_avoidance import face_boxes
+from keywords import keywords
 from screen_comment import ScreenComment, comment_end, read_comment
 from series_counter import SeriesCounter, read_series_counter
 from split_stage import SplitStage
@@ -56,6 +57,7 @@ MAX_STACK_SIZE = 106
 MAX_PUSH = 0.55
 ZOOM_PULL = 0.08
 ZOOM_DRIFT = 0.04
+MIN_SHOT_STEP = 1.14           # under 12 % the lint does not tell two shots apart, and the drift eats a bit
 
 
 class StageCaption(WordBlock):
@@ -189,7 +191,7 @@ def _chunks(words, highlights, duration, closing):
             start = breaks[start]
 
 
-def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS):
+def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS, colored=()):
     spoken = Transcript(words).words
     highlights = {event["word_index"]: event for event in events if event["layer"] == "graphic"}
     accents = {event["word_index"] for event in events if event["kind"] == "emphasis"}
@@ -201,7 +203,7 @@ def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS):
         specs = []
         for index in group:
             word = spoken[index]
-            color = YELLOW if index in accents else WHITE
+            color = YELLOW if index in accents or index in colored else WHITE
             if index in highlights and highlights[index]["kind"] == "cross":
                 color = RED
             text = (
@@ -276,15 +278,30 @@ def _step_through(phrase, words, angles, kept, peak, duration):
         angles[end] = 0.0
 
 
+def _halfway(tight, pull, zoom):
+    """The angle between the wide shot and the tight one, or the tight one again when the take leaves no room for it."""
+    wide = 1 + zoom * pull
+    close = 1 + zoom * tight
+    if close / wide < MIN_SHOT_STEP ** 2:
+        return tight
+    return (sqrt(close * wide) - 1) / zoom
+
+
 def _timeline(events, centers, duration, zoom, span, words=()):
     # Aim toward a close talking shot. Avoid magnifying a face that already fills the frame.
     push = min(MAX_PUSH, max(ZOOM_PULL, EYE_SPAN_SOURCE_PX / span - 1)) / DEFAULT_STRENGTH
     phrases_with_steps = repeated_phrases(words)
     angles = {0: 0.0}
+    pushes = 0
     for event in events:
         if event["layer"] == "camera" and not any(event["word_index"] in phrase for phrase in phrases_with_steps):
             scale = push if event["kind"] == "push" else ZOOM_PULL
-            angles[event["start"]] = event["strength"] * scale
+            angle = event["strength"] * scale
+            if event["kind"] == "push":
+                # Every other approach stops halfway: only wide and tight become predictable.
+                angle = _halfway(angle, event["strength"] * ZOOM_PULL, zoom) if pushes % 2 else angle
+                pushes += 1
+            angles[event["start"]] = angle
     kept = sorted(angles)
     for phrase in phrases_with_steps:
         # A close face takes smaller steps, but each one has to be noticeable.
@@ -375,7 +392,10 @@ def _build(job, words, events, duration, cuts, centers, span, folder):
                         SECONDS_PER_ACCENT)
     else:
         sounds = _sounds(events, cuts, job.get("b_roll", []), duration)
-    blocks = [title, *_captions(words, duration, events, scenes, title_end)]
+    accents = {event["word_index"] for event in events if event["kind"] == "emphasis"}
+    in_color = sum(word.color != WHITE for word in title.words)
+    colored = keywords(words, accents, job["editorial"].get("cues", []), duration, in_color)
+    blocks = [title, *_captions(words, duration, events, scenes, title_end, colored)]
     plan = ReelPlan(
         video_path=job["input"],
         output_path=job["output"],
