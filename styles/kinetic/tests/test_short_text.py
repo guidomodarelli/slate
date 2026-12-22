@@ -220,3 +220,16 @@ def test_a_silent_take_never_gets_its_room_noise_amplified():
     tone = hiss * 100
     mix, _ = silent_mix(tone, None, None, SAMPLE_RATE * 3)
     assert len(mix) == SAMPLE_RATE * 3 and mix[: SAMPLE_RATE].any()
+
+
+def test_an_explicit_music_level_keeps_the_take_and_puts_the_music_under_it():
+    from sound import SAMPLE_RATE, silent_mix
+
+    time = np.arange(SAMPLE_RATE * 3) / SAMPLE_RATE
+    take = np.repeat(0.2 * np.sin(2 * np.pi * 200 * time)[:, None], 2, axis=1).astype(np.float32)
+    music = np.repeat(0.5 * np.sin(2 * np.pi * 900 * time)[:, None], 2, axis=1).astype(np.float32)
+    mix, record = silent_mix(take, music, -20, len(take), "tema.wav")
+    bed = mix - take
+    assert 0 < np.abs(bed[SAMPLE_RATE:-SAMPLE_RATE]).max() < 0.05 and record.above_voice_db <= -15, diagnosis(
+        "la música no quedó debajo de la toma", "se pidió conservar el sonido de la toma", "sound.py"
+    )

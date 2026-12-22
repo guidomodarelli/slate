@@ -2823,6 +2823,74 @@
         "profiles/guido.md",
         "profiles/multitas.md"
       ]
+    },
+    {
+      "id": "M58",
+      "title": "Contador de serie fijo toda la pieza",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Mejoras tomadas del curso de contenido que Guido pidió analizar y aplicar.",
+      "date": "2026-12-22",
+      "commit": "6173548",
+      "evidence": "El motor no tenía forma de mostrar «Día 8 de 22» sin pisar los subtítulos o la interfaz de Instagram.",
+      "verified_by": "test_series_counter.py: 11 de 12 fallaban antes. Miré los cuadros a 390 px en una pieza sin voz y una hablada.",
+      "files": [
+        "styles/kinetic/series_counter.py",
+        "styles/kinetic/auto_plan.py"
+      ]
+    },
+    {
+      "id": "M59",
+      "title": "Comentario que se responde, en pantalla",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Mejoras tomadas del curso de contenido que Guido pidió analizar y aplicar.",
+      "date": "2026-12-22",
+      "commit": "f00d3b6",
+      "evidence": "El comentario y el título del gancho necesitan el mismo lugar: el título ahora entra cuando el comentario se va.",
+      "verified_by": "test_screen_comment.py: las 11 fallaban antes. Render real con un comentario de tres renglones, sin errores de cara, zonas ni textos encimados.",
+      "files": [
+        "styles/kinetic/screen_comment.py",
+        "styles/kinetic/auto_plan.py",
+        "verification/editorial_lint/rules/hook.py"
+      ]
+    },
+    {
+      "id": "M60",
+      "title": "Zoom por pasos en frases repetidas",
+      "area": "kinetic_engine",
+      "impact": "medium",
+      "status": "done",
+      "source": "Mejoras tomadas del curso de contenido que Guido pidió analizar y aplicar.",
+      "date": "2026-12-22",
+      "commit": "aefb344",
+      "evidence": "Una frase con tres golpes iguales recibía acentos de cámara sueltos, sin progresión.",
+      "verified_by": "test_zoom_steps.py: las 18 fallaban antes. Falta verlo en una toma real que tenga una frase así.",
+      "files": [
+        "styles/kinetic/zoom_steps.py",
+        "styles/kinetic/auto_plan.py"
+      ]
+    },
+    {
+      "id": "M61",
+      "title": "Reel corto sin voz y su verificación",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Mejoras tomadas del curso de contenido que Guido pidió analizar y aplicar.",
+      "date": "2026-12-22",
+      "commit": "87f51bb",
+      "evidence": "automatic.py exige voz y un rostro, y el verificador rechazaba cualquier pieza muda por falta de cortes, volumen y capas.",
+      "verified_by": "test_short_text.py y test_silent_piece.py, con render real, verificador y hook de subida. Una toma cruda HDR muda de 12 s pasó verify_reel.py sin errores ni avisos. Sin la marca, con palabras o con el layout de otro MP4, el hook la bloquea.",
+      "files": [
+        "styles/kinetic/short_text.py",
+        "styles/kinetic/sound.py",
+        "styles/kinetic/render.py",
+        "verification/silent_piece.py",
+        "verification/checks.py"
+      ]
     }
   ],
   "renamed_paths": [

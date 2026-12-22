@@ -32,6 +32,34 @@ Para una edición completa seguí el [recorrido del pedido](../../AGENTS.md#cóm
 - Las dependencias del kit incluyen [onnxruntime 1.31.1](https://pypi.org/project/onnxruntime/1.31.1/#files) para detectar los ojos en Linux, Windows y Mac con Apple Silicon, Python 3.11 nativo para ARM64 y macOS 14 o posterior. En las demás Mac usá el estilo `ekia`. Solo se probó el recorrido completo en Linux x64.
 - El comando sale con 3 si falta la voz o un rostro que se pueda seguir, 2 si hay un problema con el trabajo y 1 si falla el motor. No reemplaza versiones anteriores. El director debe revisar el MP4 y sus archivos de palabras, cortes, sonido y posiciones mediante `verification/verify_reel.py` antes de entregar.
 
+### Comentario, contador y frases repetidas
+
+Los dos primeros se piden en el trabajo, tanto de `automatic.py` como de `short_text.py`. El tercero sale solo en `automatic.py`.
+
+- **Comentario que se responde** (`"comment": {"text": "…"}`). Un globo blanco arriba, con el usuario tapado. Nunca lleva el nombre real. Está entero desde el primer cuadro y se va a los 4 s o al terminar la oración que los pase, con 6 s como tope. **El título del gancho entra cuando el comentario se va** y conserva sus 3,2 s: los dos necesitan el mismo lugar, y el comentario es lo que da sentido a la respuesta. Entra en tres renglones como mucho. Si no entra, si tapa la cara o si al título le queda menos de 1,5 s, el render falla y dice cómo arreglarlo.
+- **Contador de serie** (`"series_counter": {"day": 8, "total": 22}`, `total` es opcional). «Día 8 de 22», chico y quieto toda la pieza, en la franja entre los subtítulos y la interfaz de Instagram. Va a la izquierda, o a la derecha si ahí tapa menos la cara. No cuenta como ilustración ni como texto animado.
+- **Zoom por pasos.** En «paso a paso a paso» o «ni esto, ni esto, ni esto», cada golpe acerca la cámara un escalón sobre su palabra, y el plano vuelve al terminar la frase. Hacen falta tres golpes seguidos que repitan una palabra con contenido o el mismo grupo. Un «la … la … la» no alcanza. Los pasos reemplazan los acentos de cámara de adentro de la frase y respetan el mismo tope de acercamiento que los demás (`MAX_PUSH`).
+
+### Reel corto sin voz
+
+`python styles/kinetic/short_text.py trabajo.json` pone una o dos frases sobre una toma, muda o no, y entrega de 7 a 15 s.
+
+```json
+{"input": "toma.mp4", "output": "v1.mp4", "lines": ["Nadie te enseña a cobrar", "Cobrá la mitad antes de empezar"],
+ "text_zone": "top", "music": "tema.mp3", "series_counter": {"day": 8, "total": 22}}
+```
+
+- **Duración.** Una toma de menos de 7 s se rechaza. De una más larga se usan los primeros 15 s. Una toma HDR del iPhone se pasa a BT.709, como en el corte. El original no se toca.
+- **Lectura.** Cada frase necesita 2,5 palabras por segundo más 1 s (`verification/silent_piece.py`). El tiempo que sobra se reparte en proporción. Si no alcanza, falla antes de renderizar y dice cuánto lleva y cuánto hay. Las herramientas del kit tienen que usar los mismos números al guardar el guion.
+- **Lugar del texto.** `text_zone` elige el lugar libre de la toma: `top` (por defecto), `center` o `bottom`. Si ahí el texto tapa una cara, pasa a otra zona y lo avisa. No hace falta que haya una cara. El comentario, si hay, va primero, arriba y con su propio tiempo de lectura.
+- **Sonido.** Con `music`, la música reemplaza el sonido de la toma. Con `music` y `music_level_db`, la toma se conserva y la música va debajo. Sin música queda el sonido de la toma, y si es muda o solo tiene ruido de habitación, sale una pista en silencio. Todo lo que suena va a −14 LUFS.
+- **Control.** El `.layout.json` lleva la marca `silent_text`, que vale solo para ese MP4 y con la transcripción vacía. Con ella, `verify_reel.py` da los controles de la voz y de los cortes como «no aplica» y mide que cada frase haya estado quieta y entera el tiempo de lectura. Un reel mudo sin la marca sigue fallando.
+- Usa los mismos códigos de salida que `automatic.py` y tampoco pisa versiones anteriores.
+
+### Prueba opcional: terminar en el primer cuadro
+
+Es una **hipótesis, no una regla comprobada**. En una lista o una demostración corta, cerrar con el mismo encuadre del primer cuadro puede hacer que la repetición se note menos y que se vuelva a ver. Probala solo si el cierre que pide el guion queda igual de claro: el pedido manda, y si los dos compiten por el último segundo, gana el pedido. Se arma a mano en el plan. Anotá en el proyecto si se usó, para comparar la retención con piezas parecidas.
+
 ## Cómo se aplica
 - Tomá las indicaciones por frase de `~/ekia/tools/editorial/plan.md` como referencia para armar el plan propio del estilo. Traducí cada acento a la animación del texto, el encuadre de la escena, el movimiento de un gráfico explicativo o un sonido del plan. Dejá sin acentos extra las pausas que necesiten aire. Renderizá una vez con este motor para evitar duplicar las capas.
 - En la versión completa, el control «Capas» busca movimiento en las cajas de tinta de un texto y de un gráfico, un cambio de transformación de cámara registrado en `camera_motion` y un efecto de sonido dentro de la duración. El gancho y el cuerpo pueden repartirse estos recursos. Corroborá a ojo las animaciones internas, la legibilidad y la intención de cada gesto.

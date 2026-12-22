@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 143 hechas (15 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 147 hechas (15 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (143)
+## Hecho (147)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -153,6 +153,10 @@
 | 2026-12-20 | `17bf4dd` | M55 | **Distinguir una duración libre de un objetivo elegido al guardar el guion.** Reloop asignaba 60 segundos a un guion sin objetivo y al reemplazar otro que tenía 26. La guía indica cómo elegir duración libre o conservar el tiempo de una versión anterior. El ejemplo completo muestra tres aperturas independientes, las tomas y un solo cuerpo. | Guardé y recuperé 78 aperturas en 26 guiones con el kit actualizado. Las 78 llegaron completas a la voz y a las tomas de cámara, incluidas las 13 de más de 300 caracteres. Los 26 guiones quedaron sin objetivo. Otro guion conservó sus 26 segundos al actualizarse y pasó a libre al pedirlo. Probé el ejemplo con los controles de Slate y EKIA. |
 | 2026-12-21 | *sin commit todavía* | M56 | **Usar un rango orientativo para la duración de cada versión del guion.** Para un minuto, el margen anterior generaba avisos en 50 y 70 segundos. La guía ahora admite los dos extremos y conserva el ejemplo o el cierre sin forzar el minuto. La duración libre sigue sin objetivo y un máximo explícito se respeta. | Probé tres lecturas de 50, 60 y 70 segundos con el mismo desarrollo y cierre. Contrasté el cálculo de Reloop y el de la herramienta de guiones en 21.458 casos con seis ritmos de habla. Ambos respetan los límites inclusivos, el redondeo del margen y el tope de diez segundos. |
 | 2026-12-21 | *sin commit todavía* | M57 | **Ajustar los límites de guiones e historias a una investigación con fuentes.** Los guiones de venta tenían un tope de 20 a 40 segundos aunque la duración fuera libre. Las historias decían 7 pantallas como máximo y también de 5 a 7 para un tipo. La ficha permitía exagerar números en el gancho y la regla general lo prohibía. | Contrasté 27 fuentes con fecha, tipo y límites. La prueba de la investigación revisa el JSON, los links y que la página esté al día. Miré la página en escritorio, celular y modo oscuro. Falta medir los cambios en publicaciones propias. |
+| 2026-12-22 | `6173548` | M58 | **Contador de serie fijo toda la pieza.** El motor no tenía forma de mostrar «Día 8 de 22» sin pisar los subtítulos o la interfaz de Instagram. | test_series_counter.py: 11 de 12 fallaban antes. Miré los cuadros a 390 px en una pieza sin voz y una hablada. |
+| 2026-12-22 | `f00d3b6` | M59 | **Comentario que se responde, en pantalla.** El comentario y el título del gancho necesitan el mismo lugar: el título ahora entra cuando el comentario se va. | test_screen_comment.py: las 11 fallaban antes. Render real con un comentario de tres renglones, sin errores de cara, zonas ni textos encimados. |
+| 2026-12-22 | `aefb344` | M60 | **Zoom por pasos en frases repetidas.** Una frase con tres golpes iguales recibía acentos de cámara sueltos, sin progresión. | test_zoom_steps.py: las 18 fallaban antes. Falta verlo en una toma real que tenga una frase así. |
+| 2026-12-22 | `87f51bb` | M61 | **Reel corto sin voz y su verificación.** automatic.py exige voz y un rostro, y el verificador rechazaba cualquier pieza muda por falta de cortes, volumen y capas. | test_short_text.py y test_silent_piece.py, con render real, verificador y hook de subida. Una toma cruda HDR muda de 12 s pasó verify_reel.py sin errores ni avisos. Sin la marca, con palabras o con el layout de otro MP4, el hook la bloquea. |
 
 ## En curso (1)
 
