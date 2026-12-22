@@ -38,12 +38,12 @@ def is_iso_date(text):
 
 
 def is_publication_date(text):
-    """Vacía si no se sabe, solo el año si la fuente no dice más, o la fecha completa."""
+    """Empty when unknown, only the year when the source says nothing else, or the full date."""
     return text == "" or (len(text) == 4 and text.isdigit()) or is_iso_date(text)
 
 
 def validate(research):
-    """Lista de problemas (vacía si está bien)."""
+    """List of problems (empty when everything is right)."""
     problems, seen_urls = [], set()
     topic_ids = {topic["id"] for topic in research["topics"]}
     for source in research["sources"]:
