@@ -71,6 +71,8 @@ VOICE_REFERENCE_PERCENTILE = 90
 MIN_VOICE_REFERENCE_DBFS = -70.0
 # In a piece without a voice, the sound of the take counts from here: a quiet room recorded with a phone stays below.
 MIN_TAKE_SOUND_DBFS = -50.0
+# A brief sound of the action (a knock, a click) counts from here even if the rest is quiet; a rustle stays below.
+MIN_BRIEF_SOUND_DBFS = -35.0
 POWER_EPSILON = 1e-12
 
 # Background music (Guido, 03/12/2026). While the voice sounds the music's loud parts sit MUSIC_DEFAULT_LEVEL_DB under
@@ -483,7 +485,10 @@ def silent_mix(take, music, level_db, length, music_name="la música"):
     sound = np.zeros((length, CHANNELS), np.float32)
     if take is not None:
         sound[:min(length, len(take))] = take[:length]
-    reference = float(np.percentile(levels_db(sound), VOICE_REFERENCE_PERCENTILE))
+    levels = levels_db(sound)
+    reference = float(np.percentile(levels, VOICE_REFERENCE_PERCENTILE))
+    if reference < MIN_TAKE_SOUND_DBFS and levels.max() >= MIN_BRIEF_SOUND_DBFS:
+        reference = float(np.percentile(levels[levels >= MIN_TAKE_SOUND_DBFS], VOICE_REFERENCE_PERCENTILE))
     if reference < MIN_TAKE_SOUND_DBFS:
         sound[:] = 0
     if music is None:

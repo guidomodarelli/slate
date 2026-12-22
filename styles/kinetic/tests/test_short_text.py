@@ -93,6 +93,26 @@ def test_the_verifier_says_what_does_not_apply_and_measures_the_reading(muted_pi
     assert results["Lectura"].status == OK and results["Duración"].status == OK
 
 
+@pytest.mark.parametrize("seconds", [15.4, 15.04, 15.0, 8.06, 8.04, 7.16])
+def test_the_face_is_followed_in_every_frame_that_is_rendered(tmp_path, monkeypatch, seconds):
+    """Only the detector is replaced (the test take has no face): it answers one center per frame, as the real one does."""
+    import short_text
+    from constants import FRAMES_PER_SECOND
+    from video_io import probe_duration
+
+    source = take(tmp_path / "toma.mp4", seconds, size="270x480", rate=50)
+    path = tmp_path / "job.json"
+    path.write_text(json.dumps(dict(input=str(source), output=str(tmp_path / "v1.mp4"), lines=LINES[:1])), encoding="utf-8")
+    monkeypatch.setattr(short_text, "detect_eyes", lambda video, duration, progress:
+                        ([(540, 900)] * int(duration * FRAMES_PER_SECOND), [170]))
+    prepared = short_text._prepared_take(short_text.read_job(path), tmp_path)
+    track, _, _ = short_text._faces(prepared, None)
+    rendered = int(probe_duration(prepared) * FRAMES_PER_SECOND)
+    assert len(track) == rendered <= 15 * FRAMES_PER_SECOND, diagnosis(
+        f"una toma de {seconds} s se renderiza con {rendered} cuadros y la cara se siguió en {len(track)}",
+        "el render falla o la pieza pasa los 15 s y no se puede subir", "_prepared_take y _faces en short_text.py")
+
+
 def upload_hook(reel):
     sys.path.append(str(VERIFICATION))
     from pre_upload_hook import run
@@ -220,6 +240,28 @@ def test_a_silent_take_never_gets_its_room_noise_amplified():
     tone = hiss * 100
     mix, _ = silent_mix(tone, None, None, SAMPLE_RATE * 3)
     assert len(mix) == SAMPLE_RATE * 3 and mix[: SAMPLE_RATE].any()
+
+
+def test_a_brief_sound_of_the_action_is_heard_in_a_quiet_take():
+    from sound import SAMPLE_RATE, silent_mix
+
+    quiet = np.random.default_rng(1).normal(0, 10 ** (-62 / 20), (SAMPLE_RATE * 10, 2)).astype(np.float32)
+    knock = SAMPLE_RATE // 5
+    time = np.arange(knock) / SAMPLE_RATE
+    action = quiet.copy()
+    action[SAMPLE_RATE * 4 : SAMPLE_RATE * 4 + knock] += (0.3 * np.sin(2 * np.pi * 300 * time)[:, None]).astype(np.float32)
+    mix, _ = silent_mix(action, None, None, len(action))
+    assert np.array_equal(mix, action), diagnosis(
+        "borró un golpe de 0,2 s", "sin música se oye el sonido de la toma, también si es breve", "silent_mix en sound.py")
+    music = np.repeat(0.5 * np.sin(2 * np.pi * 900 * np.arange(len(action)) / SAMPLE_RATE)[:, None], 2, axis=1).astype(np.float32)
+    mix, _ = silent_mix(action, music, -20, len(action), "tema.wav")
+    bed = np.abs(mix - action)[SAMPLE_RATE:-SAMPLE_RATE].max()
+    assert 0.005 < bed < 0.1, diagnosis(
+        f"la música quedó en {bed:.5f}", "su nivel se mide contra lo que suena, no contra el silencio", "silent_mix en sound.py")
+    bump = quiet.copy()
+    bump[SAMPLE_RATE : SAMPLE_RATE + knock] *= 10
+    assert not silent_mix(bump, None, None, len(bump))[0].any(), diagnosis(
+        "un roce apenas audible conservó el ruido de la habitación", "la pieza muda soplaría", "silent_mix en sound.py")
 
 
 def test_an_explicit_music_level_keeps_the_take_and_puts_the_music_under_it():

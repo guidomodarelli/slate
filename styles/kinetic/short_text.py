@@ -42,6 +42,7 @@ from thresholds import FFMPEG, FFPROBE, GRAPHIC_FACE_COVER_RATIO
 from tracking import write_eye_track
 from transcript import COMPARISON_PUNCTUATION
 from typography import HEAVY, SERIF, fit_size, measure
+from video_io import probe_duration
 
 sys.path.append(str(Path(kinetic_paths.REPO_FOLDER) / "cutting"))
 from cut_settings import HDR_TRANSFERS, SDR_COLOR_TAGS, TONEMAP_FILTER  # noqa: E402
@@ -204,7 +205,7 @@ def read_job(path):
     seconds = frames / FRAMES_PER_SECOND
     slots = schedule([*([comment] if comment else []), *lines], seconds)
     return dict(input=job["input"], output=Path(job["output"]), zone=zone, slots=slots, comment=comment, counter=counter,
-                music=music, level=level, seconds=seconds, prepare=is_hdr or duration > seconds + 0.5, is_hdr=is_hdr)
+                music=music, level=level, seconds=seconds, prepare=is_hdr or duration > MAX_PIECE_SECONDS, is_hdr=is_hdr)
 
 
 def _prepared_take(job, folder):
@@ -222,9 +223,10 @@ def _prepared_take(job, folder):
     return str(target)
 
 
-def _faces(take, seconds, progress):
+def _faces(take, progress):
     """(eye centers per frame, eye span, frames with a face). A take without a person has none, and that is fine."""
-    centers, spans = detect_eyes(take, seconds, progress)
+    # The renderer counts the frames from the length of this same file: the track needs one center for each.
+    centers, spans = detect_eyes(take, probe_duration(take), progress)
     found = [index for index, center in enumerate(centers) if center is not None]
     visible = {frame for first, last in visibility_runs(found) if last - first + 1 >= MIN_FACE_FRAMES
                for frame in range(first, last + 1)}
@@ -272,7 +274,7 @@ def compose(console, arguments):
         console.step(1, 3, "Toma")
         with console.spinner("Buscando una cara para no taparla") as spinner:
             take = _prepared_take(job, Path(folder))
-            track, span, visible = _faces(take, job["seconds"], spinner.update)
+            track, span, visible = _faces(take, spinner.update)
         console.status("ok", f"{job['seconds']:.1f} s, " + (f"cara en {len(visible)} cuadros" if visible else "sin una cara a la vista"))
         console.step(2, 3, "Texto en pantalla")
         plan, zone = build_plan(job, take, track, span, visible)
