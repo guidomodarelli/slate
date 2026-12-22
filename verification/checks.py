@@ -13,7 +13,7 @@ from contact_sheet import make_contact_sheet
 from editorial_checks import (CHECK_NAME as LAYERS_CHECK_NAME, check_editorial_report, check_joined_editorial,
                               check_kinetic_layers, has_editorial_report)
 from editorial_lint import check_editorial_lint
-from kinetic_delivery import check_delivery, project_requirements
+from kinetic_delivery import check_delivery, check_requested_resources, project_requirements
 from join_silences import CutSide, check_join_silences
 from layout_checks import check_layout, layout_path_for, load_layout
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY,
@@ -23,7 +23,8 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, M
                             find_cuts_manifest, is_multi_source_manifest)
 from results import ERROR, INFO, OK, WARNING, CheckResult  # noqa: F401  (los usan el hook y las pruebas)
 from review_sheets import make_review_sheets
-from sound_checks import check_sound
+from silent_piece import MUTE_LOUDNESS_LUFS, check_mark, check_piece_duration, check_reading_time, not_applicable
+from sound_checks import check_sound, has_music
 from thresholds import (CUT_PROBE_SECONDS, CUT_SIBILANT_PROBE_SECONDS, ENDING_PROBE_SECONDS, FFMPEG, FFPROBE,
                         LOUDNESS_TOLERANCE_LU, MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS,
                         MIN_LEAD_BEFORE_WORD_SECONDS, MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, SIBILANT_EXCESS_DB,
@@ -499,21 +500,36 @@ def check_director_sheets(reel_path, info, layout_path, cuts_path, sheet_frames)
                                          f"de títulos comidas por la máscara y objetos que tapan la cara")
 
 
-def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None, director_sheets=True):
-    """Corre todos los chequeos. on_step(nombre) se llama antes de cada uno (para mostrar el avance).
+def _check_silent_loudness(reel_path):
+    """A mute take without music has no volume to measure. With any sound it goes at the usual one."""
+    loudness = measure_loudness(reel_path)
+    if loudness <= MUTE_LOUDNESS_LUFS and not has_music(reel_path):
+        return not_applicable("Volumen", "la toma es muda y no lleva música")
+    return check_loudness(loudness)
 
-    La lista de cortes es la de cuts_path o, si no se pasa, la que está al lado del reel (cuts_manifest_for); si no
-    existe, el chequeo de cortes da error. Los textos y las zonas se controlan con <reel>.layout.json si está. Con
-    director_sheets (lo de siempre al verificar a mano) arma además la hoja a tamaño celu y las tiras de movimiento; el
-    hook de subida no las pide (no cambian si se sube o no, y tardan unos segundos).
-    Devuelve (resultados, ruta de la primera página de la hoja de cuadros)."""
-    transcription_path = transcription_path or default_companion(reel_path, WORDS_SUFFIX)
-    cuts_path = cuts_path or cuts_manifest_for(reel_path)
-    notify = on_step or (lambda name: None)
+
+def _silent_piece_results(reel_path, info, layout, notify):
+    """The checks of a piece marked as silent: the ones of the voice are named as not applicable, never as passed."""
+    notify("Volumen")
+    results = [_check_silent_loudness(reel_path)]
+    notify("Lectura y duración")
+    results += [check_reading_time(layout), check_piece_duration(info["duration"])]
+    results += [not_applicable("Final", "no hay última palabra"),
+                not_applicable("Pregunta final", "el pedido va en el texto de la publicación"),
+                not_applicable("Cortes", "no hay palabras que un corte se pueda comer"),
+                not_applicable("Ruido", "no hay voz con la que compararlo"),
+                not_applicable("Sonido", "no hay voz contra la que medir la música, y no lleva efectos")]
+    notify("Textos y zonas de Instagram")
+    results += check_layout(reel_path, layout_path_for(reel_path), (info["width"], info["height"]))
+    results += check_requested_resources(layout, project_requirements(reel_path)[1])
+    results += [not_applicable(LAYERS_CHECK_NAME, "las cuatro capas acompañan lo que se dice"),
+                not_applicable("Linter editorial", "mide el ritmo de un reel hablado")]
+    return results
+
+
+def _spoken_reel_results(reel_path, info, transcription_path, words, cuts_path, notify):
+    """Every check of a reel with a voice."""
     results = []
-    notify("Formato y peso")
-    info = probe_video(reel_path)
-    results += [check_format(info), check_file_size(info)]
     notify("Volumen")
     results.append(check_loudness(measure_loudness(reel_path)))
     notify("Destellos y efectos de sonido")
@@ -524,7 +540,6 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
         results += check_sound(reel_path, info["duration"])
     notify("Final del audio")
     results.append(check_ending(reel_path, info["duration"], transcription_path))
-    words = load_words(transcription_path) if transcription_path and os.path.exists(transcription_path) else None
     results.append(check_closing_question(words))
     notify("Cortes")
     cut_results = check_cuts_and_room(cuts_path)
@@ -553,6 +568,34 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     if (kinetic or not public_render) and _readable_layout(layout_path) is not None:
         # Sin layout legible, «Dirección kinética» y «Layout» ya dan el error: no se repite
         results += check_editorial_lint(reel_path)
+    return results
+
+
+def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None, director_sheets=True):
+    """Corre todos los chequeos. on_step(nombre) se llama antes de cada uno (para mostrar el avance).
+
+    La lista de cortes es la de cuts_path o, si no se pasa, la que está al lado del reel (cuts_manifest_for); si no
+    existe, el chequeo de cortes da error. Los textos y las zonas se controlan con <reel>.layout.json si está. Con
+    director_sheets (lo de siempre al verificar a mano) arma además la hoja a tamaño celu y las tiras de movimiento; el
+    hook de subida no las pide (no cambian si se sube o no, y tardan unos segundos).
+    Devuelve (resultados, ruta de la primera página de la hoja de cuadros)."""
+    transcription_path = transcription_path or default_companion(reel_path, WORDS_SUFFIX)
+    cuts_path = cuts_path or cuts_manifest_for(reel_path)
+    notify = on_step or (lambda name: None)
+    results = []
+    notify("Formato y peso")
+    info = probe_video(reel_path)
+    results += [check_format(info), check_file_size(info)]
+    layout_path = layout_path_for(reel_path)
+    words = load_words(transcription_path) if transcription_path and os.path.exists(transcription_path) else None
+    layout = _readable_layout(layout_path)
+    mark = check_mark(reel_path, layout, words) if layout is not None and layout.silent_text else None
+    if mark is not None:
+        results.append(mark)
+    if mark is not None and mark.status == OK:
+        results += _silent_piece_results(reel_path, info, layout, notify)
+    else:
+        results += _spoken_reel_results(reel_path, info, transcription_path, words, cuts_path, notify)
     notify("Hoja de cuadros")
     sheet = _contact_sheet(reel_path, info, layout_path, words)
     pages = ", ".join(sheet.pages)

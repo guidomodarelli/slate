@@ -41,7 +41,7 @@ import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato
 from kinetic_delivery import video_digest
 from reel_contracts import TRANSITIONS, VIDEO_DIGEST
 from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_LETTERS_KEY,  # noqa: F401
-                            LAYOUT_SCHEMA, LAYOUT_SUFFIX, companion_path)
+                            LAYOUT_SCHEMA, LAYOUT_SILENT_KEY, LAYOUT_SUFFIX, companion_path)
 
 INK_ALPHA_THRESHOLD = 128
 _INK_TABLE = [0] * INK_ALPHA_THRESHOLD + [255] * (256 - INK_ALPHA_THRESHOLD)
@@ -352,7 +352,7 @@ class LayoutRecorder:
         return {"schema": LAYOUT_SCHEMA, "size": list(self.size), "fps": self.fps, "frame_count": frame_count,
                 LAYOUT_CAMERA_KEY: self.camera_motion, "elements": elements}
 
-    def write(self, reel_path, frame_count, *, transitions=None):
+    def write(self, reel_path, frame_count, *, transitions=None, silent_text=False):
         """Escribe <reel>.layout.json al lado del reel (a un temporal y después lo renombra)."""
         path = companion_path(reel_path, LAYOUT_SUFFIX)
         temporary = path + TEMPORARY_SUFFIX
@@ -361,6 +361,8 @@ class LayoutRecorder:
             if transitions is not None:
                 data[VIDEO_DIGEST] = video_digest(reel_path)
                 data[TRANSITIONS] = sorted(set(transitions))
+            if silent_text:
+                data[LAYOUT_SILENT_KEY] = True
             json.dump(data, layout_file, ensure_ascii=False, separators=(",", ":"))
         os.replace(temporary, path)
         return path

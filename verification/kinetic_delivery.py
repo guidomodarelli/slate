@@ -39,6 +39,15 @@ def _error(detail):
     return CheckResult("Dirección kinética", ERROR, detail)
 
 
+def check_requested_resources(layout, required):
+    """An error for each illustration the project asks for that never shows up in the video."""
+    visible = {value.casefold() for element in layout.elements if is_illustration(element)
+               and any(0 <= frame < layout.frame_count for frame in element.boxes)
+               for value in (element.label, element.scene, *(element.scene or '').split(SCENE_LINK)) if value}
+    return [_error(f"Falta el recurso pedido «{resource}». Incorporalo a la escena y volvé a exportar.")
+            for resource in required if resource not in visible]
+
+
 def check_delivery(video, layout, manifest, required):
     """Compare the export with requested artwork, cuts and mix timestamps."""
     if not layout or layout.camera_motion is None:
@@ -47,12 +56,7 @@ def check_delivery(video, layout, manifest, required):
     if not layout.video_digest or layout.video_digest != video_digest(video):
         results.append(_error("El .layout.json no identifica este MP4. Integrá los cambios en el render y "
                               "regenerá los informes junto con el video final."))
-    visible = {value.casefold() for element in layout.elements if is_illustration(element)
-               and any(0 <= frame < layout.frame_count for frame in element.boxes)
-               for value in (element.label, element.scene, *(element.scene or '').split(SCENE_LINK)) if value}
-    for resource in required:
-        if resource not in visible:
-            results.append(_error(f"Falta el recurso pedido «{resource}». Incorporalo a la escena y volvé a exportar."))
+    results += check_requested_resources(layout, required)
     effects = (load_sound_record(video)[0] or {}).get(SOUND_EFFECTS_KEY, [])
     duration = layout.frame_count / layout.fps
     peaks = [float(effect[SOUND_EFFECT_TIME_KEY]) for effect in effects

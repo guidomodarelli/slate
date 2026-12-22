@@ -254,6 +254,24 @@ class TalkingScene(Scene):
         return _face_box_around(*self.eye_point(context), zoom, context.eye_span)
 
 
+class TakeScene(TalkingScene):
+    """A take without a voice. The person can be missing: the face only counts in the frames where it was detected."""
+
+    def __init__(self, start, end, timeline, face_frames=()):
+        super().__init__(start, end, timeline)
+        self.face_frames = frozenset(face_frames)
+
+    def _shows_face(self, context):
+        return round(context.time / FRAME_SECONDS) in self.face_frames
+
+    def eye_point(self, context):
+        return super().eye_point(context) if self._shows_face(context) else None
+
+    def face_box(self, context):
+        return _face_box_around(*super().eye_point(context), self.timeline.at(context.time)[1], context.eye_span) \
+            if self._shows_face(context) else None
+
+
 class IntroWindowScene(Scene):
     """Presentación: el video en una ventana con barras negras, un círculo oscuro detrás de la cabeza y
     recuadros amarillos que siguen los ojos."""

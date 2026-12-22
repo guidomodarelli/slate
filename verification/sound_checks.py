@@ -139,6 +139,11 @@ def check_music(record):
                        f"sacalo para usar el de siempre; {PLAN_FIX}.")
 
 
+def has_music(reel_path):
+    """Whether the engine mixed background music into this reel."""
+    return bool((load_sound_record(reel_path)[0] or {}).get(SOUND_MUSIC_KEY))
+
+
 def check_sound(reel_path, duration_seconds):
     """Los chequeos de destellos, efectos de sonido y música del reel (lista de CheckResult). duration_seconds queda
     por compatibilidad: desde el 03/12/2026 los «boom» no tienen tope por duración."""

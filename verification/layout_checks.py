@@ -46,7 +46,7 @@ from reel_contracts import TRANSITIONS, VIDEO_DIGEST
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
                              FRAME_SIZE, cautions, intrusions, stands_out)
 from reel_contracts import (eye_band_box, KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_LETTERS_KEY,
-                            LAYOUT_SCHEMA, LAYOUT_SCHEMAS, LAYOUT_SUFFIX, LAYOUT_WEIGHTS, LEGACY_LAYOUT_SCHEMAS,
+                            LAYOUT_SILENT_KEY, LAYOUT_SCHEMA, LAYOUT_SCHEMAS, LAYOUT_SUFFIX, LAYOUT_WEIGHTS, LEGACY_LAYOUT_SCHEMAS,
                             companion_path, text_block_of)
 from results import ERROR, INFO, OK, WARNING, CheckResult
 from thresholds import (EYE_BAND_MIN_OVERLAP_RATIO, FACE_COVER_RATIO, FACE_OVAL_ROWS, FAST_MOTION_PX_PER_FRAME, GRAPHIC_FACE_COVER_RATIO,
@@ -90,6 +90,7 @@ class Layout:
     camera_motion: bool = None
     video_digest: str = ""
     transitions: tuple = ()
+    silent_text: bool = False   # a short piece without a voice, as marked by the engine (LAYOUT_SILENT_KEY)
 
 
 def layout_path_for(reel_path):
@@ -175,7 +176,8 @@ def load_layout(path):
                                                 for time in transitions):
         raise ValueError(f"Transiciones inválidas en {path}. Regenerá el layout.")
     return Layout(tuple(size), float(fps), frame_count, elements, camera_motion=camera_motion, schema=data["schema"],
-                  video_digest=data.get(VIDEO_DIGEST, ""), transitions=tuple(transitions))
+                  video_digest=data.get(VIDEO_DIGEST, ""), transitions=tuple(transitions),
+                  silent_text=data.get(LAYOUT_SILENT_KEY) is True)
 
 
 def visibility_runs(frames):
