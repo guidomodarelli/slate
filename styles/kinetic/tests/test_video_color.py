@@ -124,6 +124,27 @@ def test_export_preserves_previous_video_on_drawing_failure(tmp_path, monkeypatc
     assert not Path(attempts[0]).exists()
 
 
+def test_a_failed_render_leaves_nothing_next_to_the_reel(tmp_path, monkeypatch):
+    import pytest
+    import render
+
+    source = tmp_path / "source.mp4"
+    subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:d=1",
+                    "-f", "lavfi", "-i", "sine=duration=1", source], check=True)
+    plan = render.ReelPlan(str(source), str(tmp_path / "video.mp4"), [], [], None, (0, (0, 0)))
+
+    def fail(*_):
+        raise RuntimeError("sin espacio en el disco")
+    monkeypatch.setattr(render, "_prepare", lambda _: (25, [(0, 0)] * 25))
+    monkeypatch.setattr(render, "_export_video", fail)
+    with pytest.raises(RuntimeError, match="sin espacio"):
+        render.render(plan)
+    left = sorted(path.name for path in tmp_path.iterdir())
+    assert left == ["source.mp4"], (
+        f"ERROR: quedaron archivos de un render que falló: {left}. POR QUÉ: se confunden con los del reel y ocupan lugar. "
+        "CÓMO: armá la mezcla en la carpeta temporal de render() en styles/kinetic/render.py.")
+
+
 def test_export_cpu_preserves_real_audio_and_color(tmp_path, monkeypatch):
     from constants import CANVAS_SIZE, VIDEO_CRF
     from render import ReelPlan, _export_video

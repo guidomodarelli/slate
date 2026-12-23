@@ -7,14 +7,16 @@ import time as clock
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import partial
+from tempfile import TemporaryDirectory
 
 import numpy as np
 from PIL import Image
 
 import kinetic_paths  # adds verification/, where the contract of the cut list lives, and the kit's tools/
+import raster
 import segments
 import video_encoder
-from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
+from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
                        FRAMES_PER_SECOND, GRAIN_STRENGTH, TRACKING_SIZE, VIDEO_CRF)
 from audio_preflight import warn_before_mix
 from editorial_lint.rules.story import review_words
@@ -234,6 +236,10 @@ def _measure_eye_span(plan, frame_count, eye_track):
     return span
 
 
+def _frame_count(plan):
+    return int(probe_duration(plan.video_path) * FRAMES_PER_SECOND)
+
+
 def _prepare(plan):
     """Lo que se hace antes de dibujar: cuántos cuadros hay, avisar si un gráfico de una escena cae en una zona de
     Instagram (safe_layout.warn_about_scenes), el seguimiento de ojos, el tamaño de la cara (face_size.py: la caja de
@@ -241,8 +247,7 @@ def _prepare(plan):
     lleguen a leer (legibility.py: los sube o los pasa adelante si la cabeza los tapa siempre) y que los gráficos que
     van al costado de la cara no la tapen (face_avoidance.py: los corre hacia el costado del área segura y, si la cara
     se mueve, los mueve con ella: saltan en los cortes del plan y del video, y en una misma toma se deslizan)."""
-    duration = probe_duration(plan.video_path)
-    frame_count = int(duration * FRAMES_PER_SECOND)
+    frame_count = _frame_count(plan)
     from kinetic_graphics import prepare_graphics
     for scene in plan.scenes:
         if isinstance(scene, GraphicCutaway):
@@ -467,42 +472,57 @@ def review_plan(plan):
     return review_words(plan.output_path, words, plan.opening_text)
 
 
-def _mix_voice(plan, audio_path):
-    music = BackgroundMusic(plan.music_path, plan.music_level_db) if plan.music_path else None
-    with_music = " y la música de fondo" if music else ""
-    print(f"[2/3] Mezclando tu voz con los efectos de sonido{with_music}…", flush=True)
-    soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path, music, duck_effects=plan.duck_effects)
-    if soundtrack.music is not None:
+def _mix_sound(plan, audio_path):
+    """The mix of the reel and its loudness. It only reads the plan, so it runs while the graphics are prepared."""
+    if plan.silent_text:
+        soundtrack = build_silent_soundtrack(plan.take_sound, _frame_count(plan) / FRAMES_PER_SECOND, audio_path,
+                                             plan.music_path, plan.music_level_db)
+    else:
+        music = BackgroundMusic(plan.music_path, plan.music_level_db) if plan.music_path else None
+        soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path, music, duck_effects=plan.duck_effects)
+    return soundtrack, normalization_for_input(["-i", audio_path], f"la mezcla de «{os.path.basename(plan.output_path)}»", FFMPEG)
+
+
+def _announce_sound(plan):
+    with_music = " y la música de fondo" if plan.music_path else ""
+    print("[2/3] Armando el sonido de la pieza sin voz…" if plan.silent_text else
+          f"[2/3] Mezclando tu voz con los efectos de sonido{with_music}…", flush=True)
+
+
+def _report_sound(plan, soundtrack, loudness):
+    if not plan.silent_text and soundtrack.music is not None:
         pauses = soundtrack.music.pause_above_voice_db
         in_pauses = f", {pauses:+.1f} dB en las pausas" if pauses is not None else ""
         print(f"  · música «{soundtrack.music.file}»: {soundtrack.music.above_voice_db:+.1f} dB de la voz mientras "
               f"hablás{in_pauses}", flush=True)
-    return soundtrack
-
-
-def _mix_silent_piece(plan, frame_count, audio_path):
-    print("[2/3] Armando el sonido de la pieza sin voz…", flush=True)
-    return build_silent_soundtrack(plan.take_sound, frame_count / FRAMES_PER_SECOND, audio_path, plan.music_path,
-                                   plan.music_level_db)
+    print(f"  · volumen: {loudness.describe()}", flush=True)
 
 
 @with_plan_fonts
 def render(plan):
+    with TemporaryDirectory(prefix="kinetic-") as folder:
+        _render(plan, os.path.join(folder, "mix.wav"))
+
+
+def _render(plan, audio_path):
     _use_utf8_output()
     started = clock.time()
     for issue in review_plan(plan):
         print(f"  · {issue['code']} en {issue['time']:.2f} s · {issue['advice']}", flush=True)
     if not plan.silent_text:
         warn_before_mix(plan.video_path, _video_cut_times(plan.video_path), plan.sound_events)
-    frame_count, eye_track = _prepare(plan)
-    _prime_scenes(plan, frame_count, eye_track)
-    audio_path = os.path.splitext(plan.output_path)[0] + ".mezcla.wav"
-    soundtrack = _mix_silent_piece(plan, frame_count, audio_path) if plan.silent_text else _mix_voice(plan, audio_path)
-    loudness = normalization_for_input(["-i", audio_path], f"la mezcla de «{os.path.basename(plan.output_path)}»", FFMPEG)
-    print(f"  · volumen: {loudness.describe()}", flush=True)
+    wait_for_table = raster.start_color_table(COLOR_GRADE)
+    with ThreadPoolExecutor(1) as mixer:
+        sound = mixer.submit(_mix_sound, plan, audio_path)
+        frame_count, eye_track = _prepare(plan)
+        _prime_scenes(plan, frame_count, eye_track)
+        _announce_sound(plan)
+        soundtrack, loudness = sound.result()
+    _report_sound(plan, soundtrack, loudness)
     workers = render_workers(plan)
     in_parallel = f" en {workers} procesos" if workers > 1 else ""
     print(f"[3/3] Dibujando {frame_count} cuadros{in_parallel}…", flush=True)
+    wait_for_table()
     completed = None
 
     def encode(device_args, video_args, destination):
@@ -518,7 +538,6 @@ def render(plan):
     transitions.extend(moment for scene in plan.scenes if isinstance(scene, TalkingScene)
                        for moment in scene.timeline.cut_times() if scene.start <= moment < scene.end)
     layout_path = completed.write(plan.output_path, frame_count, transitions=transitions, silent_text=plan.silent_text)
-    os.remove(audio_path)
     if not plan.silent_text:
         _copy_input_companions(plan.video_path, plan.output_path)
     sound_path = write_sound_record(plan.output_path, plan.light_leaks, soundtrack)

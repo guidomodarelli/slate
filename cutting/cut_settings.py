@@ -124,7 +124,7 @@ FILLER_EDGE_MARGIN_SECONDS = 0.02
 
 # Video del corte: H.264 de buena calidad (es un paso intermedio: el reel se vuelve a comprimir)
 VIDEO_CODEC = "libx264"
-# veryfast one CRF below keeps the same as medium in a third of the time (like tools/video_encoder.py)
+# veryfast one CRF below keeps the same as medium in a third of the time
 VIDEO_CRF = 15
 VIDEO_PRESET = "veryfast"
 OUTPUT_PIXEL_FORMAT = "yuv420p"
