@@ -2966,6 +2966,29 @@
         "styles/kinetic/pixel_direction.py",
         "styles/kinetic/STYLE.md"
       ]
+    },
+    {
+      "id": "M66",
+      "title": "El verificador ya no pide que el reel termine en una pregunta",
+      "area": "verification",
+      "impact": "low",
+      "status": "done",
+      "source": "Pedido de Guido (23/12/2026), con el reel «Agenda llena»: «quitar el verificador que dice que tiene que terminar en pregunta. No siempre tiene que terminar en pregunta».",
+      "date": "2026-12-23",
+      "commit": null,
+      "evidence": "«Agenda llena» cierra con «Escribime por privado cuántos clientes atendés hoy…», que es el pedido del guion, y el verificador avisaba igual «el reel no termina en una pregunta». El chequeo solo leía la transcripción, así que no podía saber qué pedido tenía el guion.",
+      "verified_by": "Prueba que fallaba antes: un reel que cierra sin pregunta no recibe ningún resultado que la nombre. La revisión del guion (script_hook.py) sigue igual: exige «?» solo si el pedido es una pregunta.",
+      "files": [
+        "verification/closing_question.py",
+        "verification/checks.py",
+        "verification/tests/test_verification.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py",
+        "styles/kinetic/tests/test_short_text.py",
+        "skill-rules/editar-reels.md",
+        "AGENTS.md"
+      ]
     }
   ],
   "renamed_paths": [

@@ -86,7 +86,7 @@ def test_the_verifier_says_what_does_not_apply_and_measures_the_reading(muted_pi
         f"quedaron problemas {[(item.name, item.detail) for item in results.values() if item.status in (ERROR, WARNING)]}",
         "una pieza sin voz bien hecha no se puede subir", "short_text.py"
     )
-    for name in ("Volumen", "Final", "Pregunta final", "Cortes", "Ruido", "Capas"):
+    for name in ("Volumen", "Final", "Cortes", "Ruido", "Capas"):
         assert results[name].status == INFO and "no aplica" in results[name].detail, diagnosis(
             f"«{name}» no dice que no aplica ({results[name]})", "parece revisado", "short_text.py"
         )
