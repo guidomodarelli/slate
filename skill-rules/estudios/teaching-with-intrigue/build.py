@@ -31,7 +31,7 @@ OBSERVED_FIELDS = ("first_frame", "questions", "longest_gap", "clue", "image_vs_
 AXIS_SECONDS = (0, 10, 20, 30, 40)
 
 CITATION = re.compile(r"\[([^\]]+)\]\[([\w-]+)\]")
-# La dirección puede llevar paréntesis, como la de Mital (2011)
+# An address may contain parentheses, like the one of Mital (2011)
 LINK = re.compile(r"\[([^\]]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)")
 EVIDENCE = re.compile(r"\[\[(.+?)\]\]")
 EVIDENCE_LEVEL = re.compile(r"[ABCD] · (alta|media|baja)")
