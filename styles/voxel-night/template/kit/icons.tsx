@@ -132,3 +132,18 @@ export function WorkCase({ x, y, size, at, grows, settles }: Place & { at: numbe
   });
   return <group ref={holder}><Voxels cells={CASE_CELLS} unit={unit} paint={paintCase} /></group>;
 }
+
+// ── Cross-out ───────────────────────────────────────────────────────────
+const CROSS = "#E5383B", STROKE_SECONDS = 0.16, STROKE_CELLS: Cells = [30, 3, 2];
+/** Crosses out the drawing at the same place and size: what the voice denies. Each stroke falls at its time in `strikes`. */
+export function CrossOut({ x, y, size, strikes }: Place & { strikes: readonly [number, number] }) {
+  const holder = useRef<THREE.Group>(null!), strokes = useRef<(THREE.Group | null)[]>([]);
+  const [homeX, homeY] = letteringPosition(x, y), reach = size * UNIT * 1.3, unit = reach / STROKE_CELLS[0];
+  useMovie((time) => {
+    const hit = strikes.reduce((sum, strike) => sum + pulse(time, strike + STROKE_SECONDS * 0.6, strike + STROKE_SECONDS + 0.2), 0);
+    holder.current.position.set(homeX + Math.sin(time * 70) * hit * 0.02, homeY, FRONT);
+    strokes.current.forEach((stroke, index) => { const drawn = ramp(time, strikes[index], strikes[index] + STROKE_SECONDS); if (stroke) { stroke.visible = drawn > 0; stroke.scale.x = Math.max(0.001, drawn); } });
+  });
+  return <group ref={holder}>{[-1, 1].map((side, index) => <group key={side} position={[-reach * 0.38, side * reach * 0.325, size * UNIT * 0.3 + unit * index]} rotation-z={-side * 0.707}>
+    <group ref={(group) => { strokes.current[index] = group; }}><Voxels cells={STROKE_CELLS} unit={unit} position={[reach / 2, 0, 0]} paint={() => CROSS} /></group></group>)}</group>;
+}

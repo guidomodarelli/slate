@@ -73,7 +73,7 @@ const BOARD_FRAGMENT = /* glsl */ `
     float edge = smoothstep(1250.0, 250.0, distance(vPixel, vec2(540.0, 850.0)));
     // It is a backdrop: always below what is read, and even dimmer behind the letters.
     float quiet = mix(0.42, 1.0, smoothstep(0.55, 1.15, length((vPixel - vec2(500.0, 860.0)) / vec2(560.0, 640.0))));
-    float drawing = min(0.018 * edge + 0.16 * wave + 0.10 * lit, 0.13) * quiet;
+    float drawing = min(0.030 * edge + 0.16 * wave + 0.10 * lit, 0.13) * quiet;
     vec3 color = vec3(0.0060, 0.0052, 0.0044) * 0.75;
     color += teal * (0.014 * edge * (0.75 + 0.25 * sin(vPixel.x * 0.002 + vPixel.y * 0.003 + time * 0.8)));
     color += teal * (ink.r + ink.b * 0.9) * drawing;
@@ -95,7 +95,7 @@ export function LivingBackdrop({ draw, moving = false, impacts = [], light, seed
     const plane = new THREE.PlaneGeometry(BOARD_WIDTH, BOARD_HEIGHT); plane.translate(540, 960, 0);
     const values = Array.from({ length: MAX_IMPACTS }, (_, index) => {
       const impact = impacts[index];
-      return impact ? new THREE.Vector4(impact.x, impact.y, impact.at, impact.power) : new THREE.Vector4();
+      return impact ? new THREE.Vector4(impact.x, impact.y, impact.at, impact.power) : new THREE.Vector4(0, 0, 0, 0); // by default its power would be 1
     });
     return { geometry: plane, material: new THREE.ShaderMaterial({ vertexShader: BOARD_VERTEX, fragmentShader: BOARD_FRAGMENT, side: THREE.DoubleSide, depthWrite: false, depthTest: false,
       uniforms: { board: { value: drawBoard(draw, seed) }, time: { value: 0 }, impacts: { value: values }, ember: { value: linearColor(EMBER) }, teal: { value: linearColor(TEAL) }, light: { value: new THREE.Vector3() } } }) };
