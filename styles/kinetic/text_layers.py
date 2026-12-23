@@ -117,6 +117,10 @@ class WordBlock:
             for word in self.words:
                 word.behind_subject = True
 
+    def __getstate__(self):
+        """Las copias ya agrandadas se vuelven a hacer: no viajan a otro proceso ni definen cómo se ve el bloque."""
+        return {**self.__dict__, "_scaled_cache": {}}
+
     def moment_at(self, video_time):
         """El momento del bloque que se dibuja en el cuadro de video_time: va adelantado lead_seconds, así cada palabra
         termina de entrar justo cuando empieza a sonar (su start es el de la voz en la transcripción)."""

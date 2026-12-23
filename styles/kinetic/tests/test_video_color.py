@@ -10,8 +10,12 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import kinetic_paths  # noqa: E402,F401
 from constants import FRAMES_PER_SECOND, GRAIN_STRENGTH  # noqa: E402
-from video_io import FFMPEG, FFPROBE, FrameWriter  # noqa: E402
+from video_io import FFMPEG, FFPROBE, output_filter  # noqa: E402
+import color_painters  # noqa: E402
+import segments  # noqa: E402
+import video_encoder  # noqa: E402
 
 COLORS = np.array([(210, 50, 40), (255, 211, 20), (75, 190, 60), (32, 66, 193), (211, 172, 139),
                    (128, 128, 128), (0, 0, 0), (255, 255, 255)])
@@ -20,7 +24,20 @@ PATCH_SIZE = 64
 
 def diagnosis(problem, consequence):
     return (f"ERROR: {problem}. POR QUÉ: {consequence}. "
-            "CÓMO: revisá FrameWriter en styles/kinetic/video_io.py y repetí styles/kinetic/tests/test_video_color.py.")
+            "CÓMO: revisá output_filter en styles/kinetic/video_io.py y repetí styles/kinetic/tests/test_video_color.py.")
+
+
+def encode(paint, job, size, frame_count, sound, output, crf, *, video_args=None):
+    """El mismo camino que el render: tramos dibujados, codificados con el grano del estilo y unidos con el sonido."""
+    take = Path(output).with_suffix(".take.mp4")
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=s={size[0]}x{size[1]}:r={FRAMES_PER_SECOND}:d=2",
+                    take], check=True)
+    if video_args is None:
+        video_args = video_encoder.CPU.arguments(0, crf, output_filter(GRAIN_STRENGTH))[1]
+    segments.render(lambda first, stop: job, paint, segments.Source(str(take), "", size, FRAMES_PER_SECOND), frame_count,
+                    audio_inputs=["-i", str(sound)],
+                    audio_args=["-map", "1:a", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"],
+                    output=str(output), device_args=[], video_args=video_args, code=[Path(__file__).parent], workers=1)
 
 
 class VideoColorTest(unittest.TestCase):
@@ -33,13 +50,8 @@ class VideoColorTest(unittest.TestCase):
         subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", sound], check=True)
         frame = np.repeat(COLORS[None, :, :], PATCH_SIZE, axis=0).repeat(PATCH_SIZE, axis=1)
         # Lossless encoding keeps the subtle temporal grain measurable on flat patches.
-        writer = FrameWriter(cls.video, (frame.shape[1], frame.shape[0]), FRAMES_PER_SECOND,
-                             sound, crf=0, grain_strength=GRAIN_STRENGTH, audio_filter="anull")
-        try:
-            for _ in range(FRAMES_PER_SECOND):
-                writer.write(frame)
-        finally:
-            writer.close()
+        encode(color_painters.patches, {"chart": frame.tolist()}, (frame.shape[1], frame.shape[0]), FRAMES_PER_SECOND,
+               sound, cls.video, 0)
 
     def test_sdr_stream_signals_limited_bt709(self):
         probe = subprocess.check_output([FFPROBE, "-v", "error", "-show_streams", "-of", "json", self.video])
@@ -74,20 +86,17 @@ class VideoColorTest(unittest.TestCase):
                            diagnosis("la pista cambió o quedó desfasada", "el sonido no sigue la imagen"))
 
 
-def test_invalid_codec_reaps_process_and_keeps_drawing_error(tmp_path):
+def test_an_encoder_failure_can_be_retried_and_a_drawing_error_cannot(tmp_path):
     import pytest
-    from video_io import FrameEncodingError
 
     sound = tmp_path / "tone.wav"
     subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", sound], check=True)
-    for drawing_error in (False, True):
-        with pytest.raises(ValueError if drawing_error else FrameEncodingError):
-            with FrameWriter(tmp_path / "invalid.mp4", (64, 64), FRAMES_PER_SECOND, sound, 18,
-                             GRAIN_STRENGTH, "anull", video_args=["-c:v", "invalid-encoder"]) as writer:
-                if drawing_error:
-                    raise ValueError("El plano no entra en el cuadro.")
-                writer.write(np.zeros((64, 64, 3), np.uint8))
-        assert writer.process.returncode != 0
+    job = {"shape": (64, 64)}
+    for paint, codec, error in ((color_painters.fail, None, ValueError),
+                                (color_painters.grays, ["-c:v", "invalid-encoder"], video_encoder.EncodingError)):
+        with pytest.raises(error):
+            encode(paint, job, (64, 64), 4, sound, tmp_path / "invalid.mp4", 18, video_args=codec)
+        assert not (tmp_path / "invalid.mp4").exists()
 
 
 def test_export_preserves_previous_video_on_drawing_failure(tmp_path, monkeypatch):
@@ -127,13 +136,11 @@ def test_export_cpu_preserves_real_audio_and_color(tmp_path, monkeypatch):
     plan = ReelPlan(str(source), str(output), [], [], None, (0, (0, 0)))
     frame_count = 4
 
-    def encode(device_args, video_args, destination):
-        with FrameWriter(destination, CANVAS_SIZE, FRAMES_PER_SECOND, source, VIDEO_CRF, GRAIN_STRENGTH,
-                         "anull", device_args=device_args, video_args=video_args) as writer:
-            for index in range(frame_count):
-                writer.write(np.full((*CANVAS_SIZE[::-1], 3), index * 50, np.uint8))
+    def draw(device_args, video_args, destination):
+        encode(color_painters.grays, {"shape": CANVAS_SIZE[::-1]}, CANVAS_SIZE, frame_count, source, destination, VIDEO_CRF,
+               video_args=video_args)
 
-    assert _export_video(plan, frame_count, encode) == "libx264"
+    assert _export_video(plan, frame_count, draw) == "libx264"
     video, audio = json.loads(subprocess.check_output(
         [FFPROBE, "-v", "error", "-show_streams", "-of", "json", output]))["streams"]
     assert (video["color_space"], video["color_range"], audio["codec_name"]) == ("bt709", "tv", "aac")
@@ -142,12 +149,10 @@ def test_export_cpu_preserves_real_audio_and_color(tmp_path, monkeypatch):
 
 def test_redraw_after_encoder_failure_has_one_face_per_frame(tmp_path):
     import pytest
-    import time
     from constants import FACE_SOURCE_POINT
     from framing import Framing, FramingTimeline
     from render import ReelPlan, _draw_attempt
     from scenes import TalkingScene
-    from video_io import FrameEncodingError
 
     source = tmp_path / "source.mp4"
     output = tmp_path / "video.mp4"
@@ -157,10 +162,10 @@ def test_redraw_after_encoder_failure_has_one_face_per_frame(tmp_path):
     plan = ReelPlan(str(source), str(output), [TalkingScene(0, 1, timeline)], [], timeline,
                     (0, FACE_SOURCE_POINT), defocus_intro=False)
     eyes = [FACE_SOURCE_POINT] * 3
-    args = (plan, len(eyes), eyes, source, "anull", 1, None, time.time(), [])
-    with pytest.raises(FrameEncodingError):
-        _draw_attempt(*args, ["-c:v", "invalid-encoder"], tmp_path / "failed.mp4")
-    recorder = _draw_attempt(*args, None, output)
+    args = (plan, len(eyes), eyes, str(source), "anull", 1, [])
+    with pytest.raises(video_encoder.EncodingError):
+        _draw_attempt(*args, ["-c:v", "invalid-encoder"], str(tmp_path / "failed.mp4"))
+    recorder = _draw_attempt(*args, video_encoder.CPU.arguments(0, 18, output_filter(GRAIN_STRENGTH))[1], str(output))
     face = next(item for item in recorder.as_dict(len(eyes))["elements"] if item["id"] == "face")
     assert [box[0] for box in face["boxes"]] == list(range(len(eyes)))
     assert [point[0] for point in face["eyes"]] == list(range(len(eyes)))
