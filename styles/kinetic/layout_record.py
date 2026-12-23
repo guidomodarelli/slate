@@ -55,7 +55,20 @@ def ink_box(image):
     """Caja (x0, y0, x1, y1) de los píxeles con alfa ≥ 50 %, o None si no pinta nada."""
     if image.mode != "RGBA":
         return (0, 0, image.width, image.height)
-    return image.getchannel("A").point(_INK_TABLE).getbbox()
+    # The threshold runs only over what is painted at all, almost always a small part of the canvas.
+    painted = image.getbbox()
+    if painted is None:
+        return None
+    box = image.crop(painted).getchannel("A").point(_INK_TABLE).getbbox()
+    left, top = painted[:2]
+    return (left + box[0], top + box[1], left + box[2], top + box[3]) if box else None
+
+
+def wipe(canvas):
+    """Leave a measuring canvas transparent again: much faster than asking for another one."""
+    painted = canvas.getbbox(alpha_only=False)
+    if painted:
+        canvas.paste((0, 0, 0, 0), painted)
 
 
 def placed_ink_box(image, left, top):
