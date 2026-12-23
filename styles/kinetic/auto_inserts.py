@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 import subprocess
 
+import cv2
 import numpy as np
 from PIL import Image, ImageChops, ImageOps
 
@@ -51,6 +52,22 @@ def _backdrop():
 def _image(path):
     with Image.open(path) as source:
         return ImageOps.exif_transpose(source).convert("RGBA")
+
+
+@lru_cache(maxsize=4)
+def _at_rest(path, size):
+    """The file at the largest size it reaches on screen."""
+    image = _image(path)
+    return image if image.size == size else image.resize(size, Image.Resampling.LANCZOS)
+
+
+def _shrink(image, size):
+    """A slightly smaller copy, at a tenth of the cost of Lanczos: an insert changes size on every frame."""
+    if image.size == size:
+        return image
+    # Colors multiplied by their transparency: otherwise the invisible ones would stain the border.
+    pixels = cv2.resize(np.asarray(image.convert("RGBa")), size, interpolation=cv2.INTER_CUBIC)
+    return Image.frombuffer("RGBa", size, pixels, "raw", "RGBa", 0, 1).convert("RGBA")
 
 
 @lru_cache(maxsize=4)
@@ -205,9 +222,9 @@ class InsertScene(GraphicCutaway):
 
     def _draw_at(self, time, size):
         if not self.still or len(self.states) == 1:
-            image = _image(self.path if self.still else self._clip(time)[0])
-            resample = Image.Resampling.NEAREST if self.still and image.width < self.size[0] else Image.Resampling.LANCZOS
-            return image.resize(size, resample)
+            if self.still and _image(self.path).width < self.size[0]:
+                return _image(self.path).resize(size, Image.Resampling.NEAREST)
+            return _shrink(_at_rest(*(self.path, self.size) if self.still else self._clip(time)), size)
         # Reuse the native pixel transition for any approved file. Share the camera and hold
         # the previous state through short pauses, never switching back to the speaker between poses.
         current = max(index for index, entry in enumerate(self.states) if entry["start"] <= time)
