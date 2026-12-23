@@ -3029,6 +3029,23 @@
         "verification/kinetic_delivery.py",
         "AGENTS.md"
       ]
+    },
+    {
+      "id": "M69",
+      "title": "«Vóxel nocturno» suma clientes, estudio, tachado y cámara que deja entender la escena",
+      "area": "styles",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido (23/12/2026), después de aprobar la v5 de «Agenda llena»: «sí, sumalo al estilo Vóxel nocturno».",
+      "date": "2026-12-23",
+      "commit": null,
+      "evidence": "Las personas, el estudio y los cortes limpios vivían solo en la carpeta de «Agenda llena», que no va al repo, y la plantilla todavía enseñaba lo que Guido había corregido: subtítulos chicos y una cámara siempre en movimiento.",
+      "verified_by": "La plantilla se dibuja con el motor 3D real: los clientes entran y se sientan con la cámara quieta, el maletín se tacha recién en la palabra que lo niega y el corte entre dos escenas no las mezcla.",
+      "files": [
+        "styles/voxel-night/STYLE.md",
+        "styles/voxel-night/template/",
+        "styles/voxel-night/tests/test_template.py"
+      ]
     }
   ],
   "renamed_paths": [

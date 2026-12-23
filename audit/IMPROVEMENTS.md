@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 154 hechas (18 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 155 hechas (19 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (154)
+## Hecho (155)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -164,6 +164,7 @@
 | 2026-12-23 | *sin commit todavía* | M66 | **El verificador ya no pide que el reel termine en una pregunta.** «Agenda llena» cierra con «Escribime por privado cuántos clientes atendés hoy…», que es el pedido del guion, y el verificador avisaba igual «el reel no termina en una pregunta». El chequeo solo leía la transcripción, así que no podía saber qué pedido tenía el guion. | Prueba que fallaba antes: un reel que cierra sin pregunta no recibe ningún resultado que la nombre. La revisión del guion (script_hook.py) sigue igual: exige «?» solo si el pedido es una pregunta. |
 | 2026-12-23 | *sin commit todavía* | M67 | **Estilo nuevo «Vóxel nocturno»: reels en 3D de cubitos desde una voz en off.** El robotito, el fondo, la estela, las chispas y los dibujos vivían solo en la carpeta de «Agenda llena», que no va al repo: otra pieza tenía que rehacerlos. | La plantilla se dibuja con el motor 3D real: las pantallas de texto llevan fondo y dibujos, la luz se mueve sin tapar las letras y aparece el robotito. |
 | 2026-12-23 | *sin commit todavía* | M68 | **Motion graphics sin saturar: las reglas dejan de empujar a llenar la pantalla.** La ficha pedía los cuatro efectos en todos los videos y algo nuevo cada segundo, y el linter casi solo exigía mínimos. El borrador 5 de la v5 de «Agenda llena» tiene 72 sonidos en 46 s y ningún descanso de 1 s, y nada lo avisaba: el linter no corría en las piezas 3D. | El linter avisa por el descanso y por los sonidos en ese borrador, y da lo mismo que antes en los reels con persona a cámara. La plantilla 3D dibujada con el motor real queda quieta después de que cae su dibujo. |
+| 2026-12-23 | *sin commit todavía* | M69 | **«Vóxel nocturno» suma clientes, estudio, tachado y cámara que deja entender la escena.** Las personas, el estudio y los cortes limpios vivían solo en la carpeta de «Agenda llena», que no va al repo, y la plantilla todavía enseñaba lo que Guido había corregido: subtítulos chicos y una cámara siempre en movimiento. | La plantilla se dibuja con el motor 3D real: los clientes entran y se sientan con la cámara quieta, el maletín se tacha recién en la palabra que lo niega y el corte entre dos escenas no las mezcla. |
 
 ## En curso (1)
 

@@ -6,9 +6,13 @@ import {
   type Movie, type Pose, type View,
 } from "ekia-motion";
 import { growthOverTime } from "./kit/backdrops";
+import { takesCamera, type Take } from "./kit/camera";
 import { LivingBackdrop, Pixels } from "./kit/energy";
-import { CoinStack } from "./kit/icons";
+import { CoinStack, CrossOut, WorkCase } from "./kit/icons";
+import { CLIENTS, Client } from "./kit/people";
+import { Place, POST } from "./kit/place";
 import { robot } from "./kit/robot";
+import { comeAndSit } from "./kit/visits";
 import { CUES, SHOTS, SUBTITLES } from "./script";
 
 function Hook() {
@@ -37,5 +41,35 @@ function DeskShot() {
   return <Shot span={SHOTS.desk} camera={camera}><Desk /><Block /><Character pose={pose} look={robot} /></Shot>;
 }
 
-const movie: Movie = { scenes: <><Hook /><DeskShot /></>, subtitles: SUBTITLES, bareSpans: [SHOTS.hook] };
+/** What the voice denies is crossed out on the word that denies it. */
+function Denied() {
+  const [start] = SHOTS.denied;
+  return <Shot span={SHOTS.denied} camera={() => letteringView()}>
+    <Pixels><LivingBackdrop draw={growthOverTime} /></Pixels>
+    <Word text="No más" x={132} y={500} size={190} at={start - 0.4} />
+    <Word text="trabajo" x={132} y={690} size={190} at={start - 0.4} color={PALETTE.accent} />
+    <WorkCase x={440} y={1080} size={330} at={start - 0.8} grows={start - 0.7} settles={start - 0.4} /><CrossOut x={440} y={1080} size={330} strikes={CUES.strikes} />
+  </Shot>;
+}
+
+// The camera stays still while people come in, so each one is seen entering and sitting down.
+const TAKES: readonly Take[] = [
+  { from: SHOTS.office[0], keys: [[SHOTS.office[0], [0.3, 7.9, 6.6], [0, 0.4, -0.2]]] },
+  { from: 13.4, keys: [[13.4, [1.6, 2.4, 4.1], [-1.35, 0.8, 0.9]]] },
+];
+const officeCamera = takesCamera(TAKES);
+/** Chair of each client, in the order they come in. */
+const CHAIRS = [0, 4, 2, 6];
+
+function Office() {
+  const reach = POST + 0.62, table = DESK_TOP + 0.08;
+  const pose = (time: number): Pose => ({ position: [0, 0, POST], right: [-0.42, table, reach], left: [0.42, table, reach], headYaw: Math.sin(time * 2.2) * 0.35, headPitch: 0.15, brow: 1, mouth: "grin" });
+  return <Shot span={SHOTS.office} camera={officeCamera}>
+    <Place night={() => 0.05} hours={(time) => 9 + (time - SHOTS.office[0]) * 0.05} open={(time) => ramp(time, 9.1, 9.4) * (1 - ramp(time, 12.4, 12.8))} />
+    {CHAIRS.map((chair, index) => <Client key={chair} dress={CLIENTS[index]} act={(time) => comeAndSit(time, chair, CUES.sits[index])} />)}
+    <Character pose={pose} look={robot} />
+  </Shot>;
+}
+
+const movie: Movie = { scenes: <><Hook /><DeskShot /><Denied /><Office /></>, subtitles: SUBTITLES, bareSpans: [SHOTS.hook, SHOTS.denied], band: "soft", captionSize: 86 };
 export default movie;
