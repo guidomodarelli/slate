@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from statistics import median
 
 from kinetic_delivery import is_illustration   # what counts as an illustration is defined by the kinetic delivery check
-from reel_contracts import KIND_FACE, KIND_TEXT
+from reel_contracts import KIND_FACE, KIND_TEXT, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY
 
 from .constants import ACTOR_SUFFIX_PATTERN, ANGLE_CUT_MIN_CHANGE, FRAME_AREA_PX
 
@@ -107,7 +107,14 @@ def first_time(element, fps):
     return min(element.boxes) / fps
 
 
-TEXT_BLOCK_PATTERN = re.compile(r"^(?P<block>.+)-\d+$")      # "text-0002-03" is word 3 of block 2
+# "text-0002-03" and "text-0002-behind-03" are words of block 2. The "-text-01" of a card numbers its blocks, not words.
+TEXT_BLOCK_PATTERN = re.compile(r"^(?P<block>text-\d+)(?:-behind)?-\d+$")
+
+
+def effect_times(sound, duration):
+    """The sorted times of the effects that play inside the video: the engine also records the ones past its end."""
+    return sorted(float(effect[SOUND_EFFECT_TIME_KEY]) for effect in sound.get(SOUND_EFFECTS_KEY, [])
+                  if SOUND_EFFECT_TIME_KEY in effect and 0 <= float(effect[SOUND_EFFECT_TIME_KEY]) < duration)
 
 
 def _joined_box(boxes):

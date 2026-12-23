@@ -2,10 +2,8 @@
 on camera, where the image never rests on a face."""
 import math
 
-from reel_contracts import SOUND_EFFECTS_KEY
-
 from ..constants import MAX_SECONDS_WITHOUT_REST, REST_MIN_SECONDS, SECONDS_PER_SOUND, TWO_TEXTS_MIN_SECONDS
-from ..measures import competing_texts
+from ..measures import competing_texts, effect_times
 from ..model import INFO, MOTION_GRAPHICS, WARNING, Finding, rule, span_text
 
 
@@ -42,7 +40,7 @@ def check_sound_count(context):
     if context.sound is None:
         return [Finding("sound.too-many", INFO, "no encontré la lista de sonidos de esta versión: no pude contarlos",
                         "dejá al lado del MP4 su .sound.json o la carpeta studio con el movie.json de esta versión")]
-    count, allowed = len(context.sound.get(SOUND_EFFECTS_KEY, [])), math.ceil(context.duration / SECONDS_PER_SOUND)
+    count, allowed = len(effect_times(context.sound, context.duration)), math.ceil(context.duration / SECONDS_PER_SOUND)
     if count <= allowed:
         return []
     return [Finding("sound.too-many", WARNING,

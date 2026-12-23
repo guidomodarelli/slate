@@ -28,7 +28,8 @@ from editorial_lint.video_measure import (edge_energy_per_frame, measure_pixelat
 from layout_checks import Element  # noqa: E402
 from lint_reel import main as lint_main  # noqa: E402
 from editorial_lint.measures import illustrations_of  # noqa: E402
-from reel_contracts import COMMENT_LABEL_PREFIX, KIND_FACE, KIND_GRAPHIC, KIND_TEXT  # noqa: E402
+from reel_contracts import (COMMENT_LABEL_PREFIX, KIND_FACE, KIND_GRAPHIC, KIND_TEXT, SOUND_EFFECT_TIME_KEY,  # noqa: E402
+                            SOUND_EFFECTS_KEY)
 from results import explained  # noqa: E402
 from results import ERROR, INFO, WARNING  # noqa: E402
 from thresholds import FFMPEG  # noqa: E402
@@ -78,8 +79,8 @@ def _stroke(index, start):
     return Element(f"accent-{index:04d}", KIND_GRAPHIC, "trazo de énfasis", boxes)
 
 
-def _sound(levels):
-    return {"schema": "slate.reel_sound/1", "effects": [{"time": 0.3 + index * 2.0, "kind": "click", "family": "interface",
+def _sound(levels, gap=2.0):
+    return {"schema": "slate.reel_sound/1", "effects": [{"time": 0.3 + index * gap, "kind": "click", "family": "interface",
                                                           "level": level, "above_voice_db": -12.0}
                                                          for index, level in enumerate(levels)]}
 
@@ -394,12 +395,19 @@ def test_two_separate_texts_at_once_are_a_warning_and_the_lines_of_one_text_are_
     assert "text.two-at-once" not in found(block(1, 400), block(2, 520))                    # two lines of a title
     assert "text.two-at-once" not in found(block(1, 400), block(2, 1300, start=12.0))       # one after the other
     assert "text.two-at-once" not in found(block(1, 400), block(2, 1300, start=11.6))       # 0.4 s of overlap
+    first, second = (replace(block(number, top), id=f"video-card-0001-text-{number:02d}") for number, top in ((1, 400), (2, 1300)))
+    assert found(first, second)["text.two-at-once"] == WARNING                             # two blocks of a card
+    word, behind = replace(block(1, 400), id="text-0001-01"), replace(block(2, 1300), id="text-0001-behind-02")
+    assert "text.two-at-once" not in found(word, behind)                                   # words of one block
 
 
 def test_more_than_one_sound_every_two_seconds_is_a_warning():
-    assert "sound.too-many" not in _found(graphics_context(sound=_sound(["subtle"] * 12)))    # 22.8 s allow 12
-    assert _found(graphics_context(sound=_sound(["subtle"] * 13)))["sound.too-many"] == WARNING
+    assert "sound.too-many" not in _found(graphics_context(sound=_sound(["subtle"] * 12, gap=1.5)))    # 22.8 s allow 12
+    assert _found(graphics_context(sound=_sound(["subtle"] * 13, gap=1.5)))["sound.too-many"] == WARNING
     assert _found(graphics_context(sound=None))["sound.too-many"] == INFO
+    late = _sound(["subtle"] * 13, gap=1.5)
+    late[SOUND_EFFECTS_KEY][-1][SOUND_EFFECT_TIME_KEY] = 40.0
+    assert "sound.too-many" not in _found(graphics_context(sound=late))                     # past the end: nobody hears it
 
 
 def _write_voxel_piece(folder, movie_seconds, sound_count):

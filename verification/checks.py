@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from contact_sheet import make_contact_sheet
 from editorial_checks import (CHECK_NAME as LAYERS_CHECK_NAME, check_editorial_report, check_joined_editorial,
-                              check_kinetic_layers, has_editorial_report)
+                              check_kinetic_layers, has_editorial_report, missing_layer_reason)
 from editorial_lint import check_editorial_lint, is_motion_graphics_project, project_fields
 from kinetic_delivery import check_delivery, check_requested_resources, project_requirements
 from join_silences import CutSide, check_join_silences
@@ -554,7 +554,8 @@ def _spoken_reel_results(reel_path, info, transcription_path, cuts_path, notify)
         results += check_layout(reel_path, layout_path, (info["width"], info["height"]))
         layout = _readable_layout(layout_path)
         if kinetic or (layout and layout.video_digest):
-            results += check_delivery(reel_path, layout, manifest, required)
+            results += check_delivery(reel_path, layout, manifest, required,
+                                      layers_optional=missing_layer_reason(reel_path) is not None)
         if layout is not None:
             results.append(check_kinetic_layers(reel_path, layout))
         elif not piece_checks:

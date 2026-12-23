@@ -3026,6 +3026,7 @@
         "verification/editorial_lint/",
         "verification/checks.py",
         "verification/editorial_checks.py",
+        "verification/kinetic_delivery.py",
         "AGENTS.md"
       ]
     }

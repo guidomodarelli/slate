@@ -82,7 +82,7 @@ Cada cosa se controla en un solo lugar:
 - Si falta el layout de un reel kinético, el error lo da «Dirección kinética»; el linter solo corre con un layout legible
   (`lint_reel.py` solo, en cambio, da `lint.cannot-measure`). Una pieza 3D no lo necesita.
 - «Capas» pide las cuatro (texto animado, cámara, gráficos y sonido). Para dejar una afuera a propósito, se anota en el
-  `project.txt`: `excepcion: layers.missing | <motivo>`.
+  `project.txt`: `excepcion: layers.missing | <motivo>`. «Dirección kinética» respeta la misma línea.
 
 ## Agregar una regla
 

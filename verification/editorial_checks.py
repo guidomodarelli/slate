@@ -116,6 +116,11 @@ def _has_motion(element, frame_count):
     return any(box != first for box in boxes)
 
 
+def missing_layer_reason(video_path):
+    """Why the project leaves a layer out on purpose, or None if it does not say so."""
+    return parse_exceptions(project_fields(video_path)).get(MISSING_LAYER_RULE)
+
+
 def check_kinetic_layers(video_path, layout):
     if layout.camera_motion is None:
         return CheckResult(CHECK_NAME, WARNING, "El layout anterior no registra la cámara. Revisá las cuatro "
@@ -132,7 +137,7 @@ def check_kinetic_layers(video_path, layout):
                                         for effect in sound.get(SOUND_EFFECTS_KEY, [])),
     }
     missing = [label for label, found in evidence.items() if not found]
-    accepted = parse_exceptions(project_fields(video_path)).get(MISSING_LAYER_RULE)
+    accepted = missing_layer_reason(video_path)
     if missing and accepted:
         return CheckResult(CHECK_NAME, INFO, f"sin {', '.join(missing)}, por la excepción de la pieza: {accepted}")
     if missing:

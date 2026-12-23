@@ -48,8 +48,9 @@ def check_requested_resources(layout, required):
             for resource in required if resource not in visible]
 
 
-def check_delivery(video, layout, manifest, required):
-    """Compare the export with requested artwork, cuts and mix timestamps."""
+def check_delivery(video, layout, manifest, required, layers_optional=False):
+    """Compare the export with requested artwork, cuts and mix timestamps. With `layers_optional` (the project gives a
+    reason for leaving a layer out) a piece without sound effects or without camera movement is accepted."""
     if not layout or layout.camera_motion is None:
         return [_error("Falta el registro kinético de cámara y gráficos. Renderizá el MP4 con su .layout.json.")]
     results = []
@@ -62,10 +63,11 @@ def check_delivery(video, layout, manifest, required):
     peaks = [float(effect[SOUND_EFFECT_TIME_KEY]) for effect in effects
              if 0 <= float(effect[SOUND_EFFECT_TIME_KEY]) < duration]
     cuts = cut_times_in_video(manifest) if manifest else []
-    if cuts and not any(0 < time < duration for time in layout.transitions):
+    still_on_purpose = layers_optional and not layout.camera_motion
+    if cuts and not still_on_purpose and not any(0 < time < duration for time in layout.transitions):
         results.append(_error("El montaje tiene cortes pero no registra transiciones. Dirigí un cambio de ángulo "
                               "con zoom o un pixelado donde acompañe el relato."))
-    if not peaks:
+    if not peaks and not layers_optional:
         results.append(_error("Falta un efecto audible dentro del reel. Elegí un gesto importante para acompañar."))
     ordered = sorted(peaks)
     for first, second in zip(ordered, ordered[1:]):
