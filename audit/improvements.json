@@ -3076,6 +3076,26 @@
         "styles/kinetic/automatic.py",
         "styles/kinetic/tests/test_insert_scale.py"
       ]
+    },
+    {
+      "id": "M71",
+      "title": "Las investigaciones quedan en el repo, y los guiones que enseñan sostienen la curiosidad",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido (23/12/2026): «la idea es que todas las mejoras que hemos investigado queden guardadas en el repositorio».",
+      "date": "2026-12-23",
+      "commit": null,
+      "evidence": "La guía «Motion graphics sin saturar», de la que salieron las reglas de M68, estaba en una carpeta sin commitear, y «Enseñar con intriga en 45 segundos», solo en una página publicada. Los demás estudios sí estaban, pero sin un índice que lo dijera. En el reel de «Agenda llena», los últimos 15 segundos no dejan nada por averiguar.",
+      "verified_by": "La página de intriga que genera build.py es igual a la publicada, salvo dos enlaces que estaban cortados y ahora abren. Su prueba falla si la página queda vieja, si una cita no tiene fuente o si se repite un video. La guía de motion graphics se copió sin cambios. Falta probar las reglas nuevas en publicaciones propias.",
+      "files": [
+        "skill-rules/estudios/README.md",
+        "skill-rules/estudios/teaching-with-intrigue/",
+        "skill-rules/estudios/motion-graphics-clarity/",
+        "skill-rules/preproduccion.md",
+        "verification/editorial_lint/README.md",
+        "AGENTS.md"
+      ]
     }
   ],
   "renamed_paths": [

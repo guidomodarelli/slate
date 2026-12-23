@@ -1,0 +1,1986 @@
+{
+ "schema_version": 1,
+ "checked": "2026-12-23",
+ "reel_seconds": 46.2,
+ "sections": [
+  {
+   "id": "respuesta",
+   "name": "Respuesta corta"
+  },
+  {
+   "id": "como-funciona",
+   "name": "Cómo funciona"
+  },
+  {
+   "id": "capas",
+   "name": "Capas"
+  },
+  {
+   "id": "estructuras",
+   "name": "Estructuras"
+  },
+  {
+   "id": "diagnostico",
+   "name": "Diagnóstico"
+  },
+  {
+   "id": "versiones",
+   "name": "Versiones"
+  },
+  {
+   "id": "control",
+   "name": "Control"
+  },
+  {
+   "id": "prueba",
+   "name": "Prueba"
+  },
+  {
+   "id": "no-se-sabe",
+   "name": "No se sabe"
+  },
+  {
+   "id": "fuentes",
+   "name": "Fuentes"
+  },
+  {
+   "id": "preguntas",
+   "name": "30 preguntas"
+  },
+  {
+   "id": "corpus",
+   "name": "39 videos"
+  }
+ ],
+ "timelines": [
+  {
+   "name": "Tu reel actual",
+   "questions": [
+    {
+     "text": "¿Cuántos no volvieron?",
+     "opens": 3.5,
+     "closes": 6.9,
+     "answered": false
+    },
+    {
+     "text": "¿Qué cuenta?",
+     "opens": 6.9,
+     "closes": 17.0,
+     "answered": true
+    },
+    {
+     "text": "¿Cómo bajaría a la mitad?",
+     "opens": 14.4,
+     "closes": 31.2,
+     "answered": false
+    }
+   ],
+   "rest_from": 31.2,
+   "rest_label": "15 s sin nada por averiguar"
+  },
+  {
+   "name": "Versión A, animación",
+   "questions": [
+    {
+     "text": "¿Quién ocupa la silla?",
+     "opens": 0,
+     "closes": 25.6,
+     "answered": true
+    },
+    {
+     "text": "¿Cuántos entrarían?",
+     "opens": 26.0,
+     "closes": 35.2,
+     "answered": true
+    },
+    {
+     "text": "¿Se va a sentar el que espera?",
+     "opens": 0,
+     "closes": 37.6,
+     "answered": true
+    }
+   ],
+   "rest_from": 37.6,
+   "rest_label": "8 s para usarlo"
+  },
+  {
+   "name": "Versión B, a cámara",
+   "questions": [
+    {
+     "text": "¿Cómo entran ocho?",
+     "opens": 0,
+     "closes": 35.6,
+     "answered": true
+    },
+    {
+     "text": "¿Qué hay en la carpeta?",
+     "opens": 12.4,
+     "closes": 23.4,
+     "answered": true
+    }
+   ],
+   "rest_from": 35.6,
+   "rest_label": "10 s para usarlo"
+  }
+ ],
+ "rewrites": {
+  "animation": [
+   {
+    "seconds": "0,0–2,6",
+    "says": "«Recién te puedo atender el mes que viene.»",
+    "delivery": "Tranquilo, de todos los días",
+    "shows": "Sala de espera llena. En una silla, en vez de un cliente, hay una pila de papeles. Al lado, un cliente parado. El robot habla por el teléfono rojo",
+    "light_and_camera": "Noche, lámpara cálida sobre la silla. Plano quieto",
+    "on_screen_text": "«El mes que viene»",
+    "sound": "Motivo simple y bajo. Teléfono que se apoya",
+    "open_question": "¿Qué hace esa pila sentada?"
+   },
+   {
+    "seconds": "3,0–6,2",
+    "says": "«Trabajás todo el día, y el que llama tiene que esperar.»",
+    "delivery": "Con peso en «esperar»",
+    "shows": "El reloj avanza. El cliente parado cambia de pie y mira la silla",
+    "light_and_camera": "Sin cambios",
+    "on_screen_text": "«Tiene que esperar»",
+    "sound": "Sigue igual",
+    "open_question": "¿Por qué espera, si hay una silla?"
+   },
+   {
+    "seconds": "6,4–8,8",
+    "says": "«Mirá la silla. ¿Quién la está ocupando?»",
+    "delivery": "Más lento; la pregunta sube",
+    "shows": "El robot gira la cabeza hacia la pila",
+    "light_and_camera": "Acercamiento lento a la silla",
+    "on_screen_text": "«¿Quién la ocupa?»",
+    "sound": "Silla que cruje, suave",
+    "open_question": "¿Quién la ocupa?"
+   },
+   {
+    "seconds": "9,0–10,6",
+    "says": "«Otro cliente no es.»",
+    "delivery": "Seco, casi en broma",
+    "shows": "La pila se inclina apenas. El robot la mira y no entiende",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "Ninguno",
+    "sound": "Papel que se acomoda",
+    "open_question": "La misma, con menos opciones"
+   },
+   {
+    "seconds": "11,0–14,5",
+    "says": "«Pongamos que atendés a cuatro por mes, diez horas cada uno.»",
+    "delivery": "Claro, sin apuro",
+    "shows": "Se ven cuatro clientes. De uno salen diez hojas en fila",
+    "light_and_camera": "Se abre el plano",
+    "on_screen_text": "«4 clientes × 10 horas»",
+    "sound": "Hojas que se apoyan",
+    "open_question": "¿En qué se van las diez?"
+   },
+   {
+    "seconds": "14,8–18,1",
+    "says": "«Tres son pensar su caso y aconsejarlo: lo que cobrás.»",
+    "delivery": "Acento en «lo que cobrás»",
+    "shows": "Tres hojas se vuelven naranjas. El robot conversa con el cliente",
+    "light_and_camera": "Luz cálida sobre las tres",
+    "on_screen_text": "«3: lo que cobrás»",
+    "sound": "Un toque suave",
+    "open_question": "¿Y el resto?"
+   },
+   {
+    "seconds": "18,4–19,6",
+    "says": "«¿Y las otras siete?»",
+    "delivery": "La voz queda arriba",
+    "shows": "Quedan siete hojas grises, de espaldas",
+    "light_and_camera": "Acercamiento corto",
+    "on_screen_text": "«¿7?»",
+    "sound": "La música baja",
+    "open_question": "¿Qué son esas siete?"
+   },
+   {
+    "seconds": "19,6–20,4",
+    "says": "Pausa",
+    "delivery": "—",
+    "shows": "El robot levanta una hoja y se detiene",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«¿7?»",
+    "sound": "Silencio",
+    "open_question": "La misma"
+   },
+   {
+    "seconds": "20,4–23,2",
+    "says": "«Juntar datos… y escribir lo de siempre.»",
+    "delivery": "Más grave, con un respiro en el medio",
+    "shows": "Da vuelta la hoja: una planilla, un correo, el mismo párrafo repetido",
+    "light_and_camera": "Quieta, para leer",
+    "on_screen_text": "Después de la voz: «juntar datos», «escribir lo de siempre»",
+    "sound": "La música vuelve, baja",
+    "open_question": "¿Qué tiene que ver con la silla?"
+   },
+   {
+    "seconds": "23,6–25,6",
+    "says": "«Eso es lo que está sentado ahí.»",
+    "delivery": "Bajo, sin apuro",
+    "shows": "Las siete hojas grises vuelan a la pila de la silla: son la misma cosa. El robot se sorprende",
+    "light_and_camera": "Sigue a las hojas hasta la silla",
+    "on_screen_text": "Ninguno",
+    "sound": "Papel que cae sobre papel",
+    "open_question": "¿Se puede liberar la silla?"
+   },
+   {
+    "seconds": "26,0–30,2",
+    "says": "«Si esas siete bajaran a dos, y lo que firmás lo siguieras revisando vos…»",
+    "delivery": "Condición marcada en «si»",
+    "shows": "La pila baja de siete a dos. El robot revisa y firma",
+    "light_and_camera": "Acercamiento lento",
+    "on_screen_text": "«Si 7 bajaran a 2»",
+    "sound": "Lápiz sobre papel",
+    "open_question": "¿Qué cambiaría?"
+   },
+   {
+    "seconds": "30,4–32,4",
+    "says": "«…en las mismas horas, ¿cuántos entrarían?»",
+    "delivery": "La pregunta sube y queda ahí",
+    "shows": "El almanaque con las mismas cuarenta horas. El robot cuenta con los dedos",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«Mismas 40 horas»",
+    "sound": "La música se corta en 32,4",
+    "open_question": "¿Cuántos?"
+   },
+   {
+    "seconds": "32,4–33,2",
+    "says": "Pausa",
+    "delivery": "—",
+    "shows": "Todos miran la puerta. Nada se mueve",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«¿Cuántos?»",
+    "sound": "Silencio",
+    "open_question": "La misma"
+   },
+   {
+    "seconds": "33,2–35,2",
+    "says": "«Ocho. En vez de cuatro.»",
+    "delivery": "Grave y corto",
+    "shows": "Entran cuatro clientes más, uno detrás de otro",
+    "light_and_camera": "La ventana aclara de a poco, en un segundo",
+    "on_screen_text": "Después de la voz: «8»",
+    "sound": "Cuatro pasos. La música vuelve en 35",
+    "open_question": "¿Y el que estaba parado?"
+   },
+   {
+    "seconds": "35,6–37,6",
+    "says": "«Y el que estaba parado, se sienta.»",
+    "delivery": "Con una sonrisa",
+    "shows": "La pila deja la silla. El cliente se sienta y suspira",
+    "light_and_camera": "Mismo encuadre del segundo 0",
+    "on_screen_text": "Ninguno",
+    "sound": "Silla que se corre",
+    "open_question": "Se cierra todo"
+   },
+   {
+    "seconds": "38,2–41,8",
+    "says": "«Agarrá un cliente y contá cuántas horas se te fueron en juntar.»",
+    "delivery": "Directo, a quien mira",
+    "shows": "Diez hojas en blanco y un lápiz",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«Contá las horas de juntar»",
+    "sound": "Música baja",
+    "open_question": "¿Cuántas son las mías?"
+   },
+   {
+    "seconds": "42,2–46,0",
+    "says": "«Mandame ese número por privado y lo miramos.»",
+    "delivery": "Cercano, sin vender",
+    "shows": "Un chat con «De 10 horas, juntar: __». Al fondo, la silla ocupada por el cliente",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«Mandame tu número»",
+    "sound": "Cierra el motivo",
+    "open_question": "La propia"
+   }
+  ],
+  "on_camera": [
+   {
+    "seconds": "0,0–3,4",
+    "says": "«En esta caja entran cuatro clientes. Quiero que entren ocho.»",
+    "delivery": "Como un desafío simple",
+    "shows": "Una caja llena con cuatro carpetas gordas. Afuera, otras cuatro que no entran",
+    "light_and_camera": "Luz de ventana de costado. Desde arriba, con las manos a la vista",
+    "on_screen_text": "«4 → ¿8?»",
+    "sound": "Sin música. Carpeta que choca contra la caja",
+    "open_question": "¿Cómo van a entrar?"
+   },
+   {
+    "seconds": "3,8–5,8",
+    "says": "«La caja son tus horas del mes.»",
+    "delivery": "Claro, apoyando la mano en la caja",
+    "shows": "Pegás en la caja un cartel: «horas del mes»",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«Tus horas del mes»",
+    "sound": "Cinta que se pega",
+    "open_question": "La misma"
+   },
+   {
+    "seconds": "6,2–9,6",
+    "says": "«Lo primero que uno piensa: una caja más grande. Más horas.»",
+    "delivery": "Dándole la razón a quien mira",
+    "shows": "Traés una caja enorme",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«¿Más horas?»",
+    "sound": "Caja que se arrastra",
+    "open_question": "¿Alcanza con eso?"
+   },
+   {
+    "seconds": "9,9–12,0",
+    "says": "«Sirve, hasta que se termina el mes.»",
+    "delivery": "Seco",
+    "shows": "La caja enorme no entra en el escritorio y la sacás",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«Se termina el mes»",
+    "sound": "Golpe suave contra el borde",
+    "open_question": "¿Y si no es la caja?"
+   },
+   {
+    "seconds": "12,4–15,2",
+    "says": "«Entonces dejo la caja como está y abro un cliente.»",
+    "delivery": "Más lento, con curiosidad",
+    "shows": "Agarrás una carpeta gorda y le sacás la gomita",
+    "light_and_camera": "Te acercás a la carpeta",
+    "on_screen_text": "Ninguno",
+    "sound": "Gomita",
+    "open_question": "¿Qué hay adentro?"
+   },
+   {
+    "seconds": "15,6–19,0",
+    "says": "«Esto es pensar su caso y aconsejarlo. Es lo que cobrás.»",
+    "delivery": "Acento en «lo que cobrás»",
+    "shows": "Sacás tres hojas naranjas y las apoyás a la derecha",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«Lo que cobrás»",
+    "sound": "Hojas sobre la mesa",
+    "open_question": "¿Y el resto?"
+   },
+   {
+    "seconds": "19,4–20,2",
+    "says": "«¿Y todo esto?»",
+    "delivery": "La voz queda arriba",
+    "shows": "Sacás el montón de papel usado, mucho más alto",
+    "light_and_camera": "Bajás la cámara: se ve la altura",
+    "on_screen_text": "«¿Y esto?»",
+    "sound": "Montón que cae",
+    "open_question": "¿Qué es?"
+   },
+   {
+    "seconds": "20,2–21,0",
+    "says": "Pausa",
+    "delivery": "—",
+    "shows": "Las dos pilas, una al lado de la otra. No tocás nada",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«¿Y esto?»",
+    "sound": "Silencio",
+    "open_question": "La misma"
+   },
+   {
+    "seconds": "21,0–23,4",
+    "says": "«Juntar datos y escribir lo de siempre.»",
+    "delivery": "Más grave",
+    "shows": "Apoyás la mano arriba del montón",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "Después de la voz: «juntar datos», «escribir lo de siempre»",
+    "sound": "Mano sobre papel",
+    "open_question": "¿Se puede achicar?"
+   },
+   {
+    "seconds": "23,8–28,2",
+    "says": "«Si esta parte fuera así de finita, y lo que firmás lo siguieras revisando vos…»",
+    "delivery": "Condición marcada en «si»",
+    "shows": "Separás unas pocas hojas, las juntás con las naranjas y firmás la de arriba",
+    "light_and_camera": "Te acercás a las manos",
+    "on_screen_text": "«Si fuera así de finita»",
+    "sound": "Lápiz",
+    "open_question": "¿Qué cambiaría?"
+   },
+   {
+    "seconds": "28,2–30,0",
+    "says": "Nada",
+    "delivery": "—",
+    "shows": "Ponés la carpeta fina al lado de una gorda: la mitad de alto",
+    "light_and_camera": "A la altura de la mesa",
+    "on_screen_text": "Ninguno",
+    "sound": "Silencio",
+    "open_question": "¿Entran ocho?"
+   },
+   {
+    "seconds": "30,0–33,0",
+    "says": "«Cinco. Seis. Siete.»",
+    "delivery": "Una palabra por carpeta",
+    "shows": "La caja ya tiene cuatro finas. Metés la quinta, la sexta y la séptima, sin cortes",
+    "light_and_camera": "Desde arriba, una sola toma",
+    "on_screen_text": "«5», «6», «7» con cada carpeta",
+    "sound": "Cada carpeta que entra",
+    "open_question": "¿Entra la octava?"
+   },
+   {
+    "seconds": "33,0–33,8",
+    "says": "Pausa",
+    "delivery": "—",
+    "shows": "La octava queda en el aire, arriba de la caja",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«7»",
+    "sound": "Silencio",
+    "open_question": "La misma"
+   },
+   {
+    "seconds": "33,8–35,6",
+    "says": "«Ocho. En la misma caja.»",
+    "delivery": "Grave y corto",
+    "shows": "Entra justa. La cerrás",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "Después de la voz: «8»",
+    "sound": "Tapa que cierra",
+    "open_question": "¿Siempre da ocho?"
+   },
+   {
+    "seconds": "36,0–39,4",
+    "says": "«La cuenta da si cada cliente te lleva la mitad del tiempo.»",
+    "delivery": "Honesto, sin apuro",
+    "shows": "Mostrás una carpeta gorda y una fina con las manos",
+    "light_and_camera": "Volvés a tu cara",
+    "on_screen_text": "«Si te lleva la mitad»",
+    "sound": "Sin música",
+    "open_question": "¿Y en mi caso?"
+   },
+   {
+    "seconds": "39,8–42,2",
+    "says": "«Agarrá uno tuyo y hacé estas dos pilas.»",
+    "delivery": "Directo",
+    "shows": "Las dos pilas: naranja y gris",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«Lo que pensaste / lo que juntaste»",
+    "sound": "Hojas",
+    "open_question": "¿Cuál es más alta?"
+   },
+   {
+    "seconds": "42,5–46,0",
+    "says": "«Contame por privado cuál te quedó más alta.»",
+    "delivery": "Cercano, sin vender",
+    "shows": "Vos, con las dos pilas adelante",
+    "light_and_camera": "Quieta",
+    "on_screen_text": "«¿Cuál quedó más alta?»",
+    "sound": "Sin música",
+    "open_question": "La propia"
+   }
+  ]
+ },
+ "questions": [
+  {
+   "question": "1. ¿En qué se diferencian curiosidad, suspenso, sorpresa, misterio e intriga?",
+   "answer": "En qué sabe quien mira y qué le falta. Para enseñar en un minuto: curiosidad, una pista y una sorpresa al final.",
+   "evidence": "C",
+   "section": "como-funciona"
+  },
+  {
+   "question": "2. ¿Cuánto hay que saber para sentir curiosidad?",
+   "answer": "Algo, ni nada ni todo. Dalo con una escena conocida y una cosa fuera de lugar.",
+   "evidence": "B",
+   "section": "como-funciona"
+  },
+  {
+   "question": "3. ¿Cuándo mejora el recuerdo y cuándo distrae?",
+   "answer": "Ayuda a recordar la respuesta que se quería saber. Una respuesta que decepciona se recuerda menos, y esperar sin pistas cansa.",
+   "evidence": "B",
+   "section": "como-funciona"
+  },
+  {
+   "question": "4. ¿Qué entretiene sin tapar?",
+   "answer": "Lo que, si lo sacás, rompe la explicación.",
+   "evidence": "A",
+   "section": "como-funciona"
+  },
+  {
+   "question": "5. ¿Qué estructuras sostienen el interés?",
+   "answer": "Seis, según el tema. La cuenta regresiva queda para listas.",
+   "evidence": "C",
+   "section": "estructuras"
+  },
+  {
+   "question": "6. ¿Cómo se encadenan preguntas y cuántas entran?",
+   "answer": "Cada respuesta provoca la siguiente. Dos en 30 s, tres en 45, cuatro en 60.",
+   "evidence": "B y D",
+   "section": "estructuras"
+  },
+  {
+   "question": "7. ¿Mostrar el resultado o esconderlo?",
+   "answer": "Mostralo si ya sorprende y escondé el cómo. Escondelo si es la enseñanza.",
+   "evidence": "C",
+   "section": "estructuras"
+  },
+  {
+   "question": "8. ¿Cuándo va la primera recompensa y cuándo la principal?",
+   "answer": "En 45 s: antes del 10 y entre 28 y 36.",
+   "evidence": "D",
+   "section": "estructuras"
+  },
+  {
+   "question": "9. ¿Cómo se cierra sin que parezca una venta?",
+   "answer": "Con algo para hacer sin vos y después el pedido.",
+   "evidence": "C",
+   "section": "estructuras"
+  },
+  {
+   "question": "10. ¿Qué construcciones abren una duda en rioplatense?",
+   "answer": "Diez moldes originales, con cuándo no usarlos.",
+   "evidence": "C y D",
+   "section": "capas"
+  },
+  {
+   "question": "11. ¿Qué aporta cada recurso al hablar?",
+   "answer": "El detalle concreto y el diálogo con errores son los mejor probados. La confesión no tiene pruebas.",
+   "evidence": "A y D",
+   "section": "capas"
+  },
+  {
+   "question": "12. ¿Qué mata la intriga?",
+   "answer": "El título que ya concluye y las promesas infladas.",
+   "evidence": "A y C",
+   "section": "capas"
+  },
+  {
+   "question": "13. ¿Cómo influye la voz?",
+   "answer": "170 a 190 palabras por minuto en español. De agudo a grave y pocos acentos, probado en inglés. Pausa ideal en español y susurro: no encontrado.",
+   "evidence": "A",
+   "section": "capas"
+  },
+  {
+   "question": "14. ¿Cómo se marca una revelación solo con la voz?",
+   "answer": "Frenar, callar casi un segundo y decirla más grave y corta.",
+   "evidence": "D",
+   "section": "capas"
+  },
+  {
+   "question": "15. ¿Qué muestra el primer cuadro sin sonido?",
+   "answer": "Una escena conocida con una cosa que no debería estar ahí.",
+   "evidence": "C",
+   "section": "capas"
+  },
+  {
+   "question": "16. ¿Cómo se usa lo tapado, lo que falta, la escala rara?",
+   "answer": "Tapá algo que después se vea: destapar una imagen borrosa ayudó a recordarla. Fuera de lugar: la pila en la silla. Escala: la pastilla contra el lente. Sombra y recorte: sin estudios.",
+   "evidence": "A (chico) y C",
+   "section": "versiones"
+  },
+  {
+   "question": "17. ¿Cuándo adelanta, contradice o completa la imagen?",
+   "answer": "Que descoloque en el gancho y coincida en la explicación. Si contradice mientras explicás, se recuerda menos lo dicho.",
+   "evidence": "A",
+   "section": "no-se-sabe"
+  },
+  {
+   "question": "18. ¿Cómo dirigen la mirada la luz y el color?",
+   "answer": "Menos que el movimiento. Para un descubrimiento: un solo cambio suave. Sin estudios sobre eso.",
+   "evidence": "A y D",
+   "section": "capas"
+  },
+  {
+   "question": "19. ¿Cómo se usa un objeto que cambia de sentido?",
+   "answer": "Aparece sin explicar, se explica en el medio y vuelve distinto en el mismo encuadre.",
+   "evidence": "C",
+   "section": "versiones"
+  },
+  {
+   "question": "20. ¿Qué aporta un personaje que se equivoca?",
+   "answer": "Permite mostrar el error habitual y corregirlo, que es lo que más enseñó en Muller. Si la corrección no se ve, queda el error.",
+   "evidence": "A",
+   "section": "versiones"
+  },
+  {
+   "question": "21. ¿Qué movimientos informan y cuáles adornan?",
+   "answer": "Informan los que señalan, comparan o muestran un cambio. Adornan los que se podrían sacar.",
+   "evidence": "A y C",
+   "section": "capas"
+  },
+  {
+   "question": "22. ¿Cuántos cambios visuales por minuto se toleran?",
+   "answer": "No hay un número. En TV, unos 27 por minuto no saturaron por sí solos; sumados a muchos datos nuevos, sí.",
+   "evidence": "A y B",
+   "section": "capas"
+  },
+  {
+   "question": "23. ¿Cómo se anima una revelación?",
+   "answer": "Preparación de medio segundo, pausa de casi uno, aparición rápida sin destello y un segundo de reacción.",
+   "evidence": "C y D",
+   "section": "versiones"
+  },
+  {
+   "question": "24. ¿Qué escribir y qué callar?",
+   "answer": "Escribí la pregunta y las palabras clave. Callá la respuesta hasta que la diga la voz.",
+   "evidence": "A y D",
+   "section": "capas"
+  },
+  {
+   "question": "25. ¿Los subtítulos adelantan el remate?",
+   "answer": "Sí, si van por frase completa. Cortalos antes de la respuesta y dejala después en pantalla. Cuánto daña: no encontrado.",
+   "evidence": "D",
+   "section": "capas"
+  },
+  {
+   "question": "26. ¿Ayudan los emojis dentro del video?",
+   "answer": "No encontré evidencia. Busqué en la web y en bases académicas.",
+   "evidence": "No encontrada",
+   "section": "no-se-sabe"
+  },
+  {
+   "question": "27. ¿Qué música acompaña?",
+   "answer": "Instrumental, baja y estable. Que se corte justo antes de la respuesta y vuelva después.",
+   "evidence": "A en avisos",
+   "section": "capas"
+  },
+  {
+   "question": "28. ¿Qué hacen los efectos de sonido y cuándo cansan?",
+   "answer": "Describir lo que se ve ayuda a imaginarlo. Desde cuándo cansan: no encontrado.",
+   "evidence": "A en radio",
+   "section": "capas"
+  },
+  {
+   "question": "29. ¿Qué capas se refuerzan y cuáles compiten?",
+   "answer": "Está el orden para retener y el orden para enseñar, por separado.",
+   "evidence": "D",
+   "section": "capas"
+  },
+  {
+   "question": "30. ¿Cómo se lee una curva de retención?",
+   "answer": "Por el momento de la caída, y con la prueba de personas al lado.",
+   "evidence": "B y D",
+   "section": "prueba"
+  }
+ ],
+ "sources": [
+  {
+   "id": "loewenstein",
+   "author": "Loewenstein",
+   "published": "1994",
+   "url": "https://www.cmu.edu/dietrich/sds/docs/loewenstein/PsychofCuriosity.pdf",
+   "kind": "Revisión teórica",
+   "reading": "Partes, de un escaneo pasado a texto",
+   "supports": "La curiosidad nace de un hueco en algo que ya se conoce; satisfacerla suele decepcionar"
+  },
+  {
+   "id": "kang",
+   "author": "Kang y otros",
+   "published": "2009",
+   "url": "https://www.cmu.edu/dietrich/sds/docs/loewenstein/WickCandleLearning.pdf",
+   "kind": "Experimentos con trivia",
+   "reading": "Partes del texto completo",
+   "supports": "Curiosidad máxima a medio saber (19 personas); más curiosidad, más recuerdo (12 que volvieron)"
+  },
+  {
+   "id": "replica",
+   "author": "Réplica en Psychological Research",
+   "published": "2023",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10243256/",
+   "kind": "Experimento, 41 personas",
+   "reading": "Partes",
+   "supports": "Repite la curva: ni perdido ni seguro"
+  },
+  {
+   "id": "gruber",
+   "author": "Gruber, Gelman y Ranganath",
+   "published": "2014",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4252494/",
+   "kind": "Experimento con trivia",
+   "reading": "Partes del texto completo",
+   "supports": "Recuerdo 70,6 % contra 54,1 % según la curiosidad"
+  },
+  {
+   "id": "marvin",
+   "author": "Marvin y Shohamy",
+   "published": "2016",
+   "url": "https://shohamylab.zuckermaninstitute.columbia.edu/sites/default/files/2017-02/Curiosity.pdf",
+   "kind": "Experimentos con trivia",
+   "reading": "Partes del texto completo",
+   "supports": "Curiosidad y recuerdo a la semana; costo de esperar; costo de decepcionar"
+  },
+  {
+   "id": "frontiers",
+   "author": "Hirsch, Fisher y Cyr",
+   "published": "2026",
+   "url": "https://doi.org/10.3389/fcogn.2026.1715793",
+   "kind": "Experimento, 160 personas",
+   "reading": "Resumen y extractos",
+   "supports": "La curiosidad no predijo el recuerdo al descontar la satisfacción con la respuesta"
+  },
+  {
+   "id": "mullaney",
+   "author": "Mullaney y otros",
+   "published": "2014",
+   "url": "https://doi.org/10.3758/s13421-014-0441-y",
+   "kind": "Experimentos",
+   "reading": "Resumen",
+   "supports": "Cuatro segundos de espera ayudaron solo con mucha curiosidad"
+  },
+  {
+   "id": "npj",
+   "author": "Estudio en npj Science of Learning",
+   "published": "2024",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10948872/",
+   "kind": "Experimento",
+   "reading": "Partes",
+   "supports": "La curiosidad no ayudó, o perjudicó, a datos ajenos"
+  },
+  {
+   "id": "recht",
+   "author": "Recht y Yeung",
+   "published": "2026",
+   "url": "https://doi.org/10.1016/j.cognition.2026.106626",
+   "kind": "Experimentos en línea",
+   "reading": "Resumen",
+   "supports": "Más respuestas posibles en mente, más curiosidad y recuerdo a cinco días"
+  },
+  {
+   "id": "wade",
+   "author": "Wade y Kidd",
+   "published": "2019",
+   "url": "https://doi.org/10.3758/s13423-019-01598-6",
+   "kind": "Experimento",
+   "reading": "Resumen",
+   "supports": "La curiosidad sigue a lo que uno cree saber; empuja poco el aprendizaje"
+  },
+  {
+   "id": "kidd",
+   "author": "Kidd y Hayden",
+   "published": "2015",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4635443/",
+   "kind": "Revisión",
+   "reading": "Resumen",
+   "supports": "Panorama; no sostiene ninguna recomendación por sí sola"
+  },
+  {
+   "id": "brewer",
+   "author": "Brewer y Lichtenstein",
+   "published": "1982",
+   "url": "https://doi.org/10.1016/0378-2166(82)90021-2",
+   "kind": "Teoría del relato",
+   "reading": "No accedí al texto",
+   "supports": "Solo comprobé que existe; no le atribuyo nada"
+  },
+  {
+   "id": "jepma",
+   "author": "Jepma y otros",
+   "published": "2012",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3277937/",
+   "kind": "Experimento, 19 personas",
+   "reading": "Partes",
+   "supports": "Resolver una imagen borrosa ayudó a recordarla; no resolverla molestó"
+  },
+  {
+   "id": "brod",
+   "author": "Brod y Breitwieser",
+   "published": "2019",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6803639/",
+   "kind": "Experimento, 29 personas",
+   "reading": "Partes",
+   "supports": "Predecir subió la curiosidad; el recuerdo general no cambió"
+  },
+  {
+   "id": "carpenter",
+   "author": "Carpenter y Toftness",
+   "published": "2017",
+   "url": "https://doi.org/10.1016/j.jarmac.2016.07.014",
+   "kind": "Experimento con video, 85 estudiantes",
+   "reading": "Resumen",
+   "supports": "Preguntar antes de un video ayudó a aprenderlo"
+  },
+  {
+   "id": "zeigarnik",
+   "author": "Ghibellini y Meier",
+   "published": "2025",
+   "url": "https://www.nature.com/articles/s41599-025-05000-w",
+   "kind": "Metaanálisis",
+   "reading": "Partes",
+   "supports": "Lo inconcluso no se recuerda mejor, pero se tiende a retomar"
+  },
+  {
+   "id": "muller",
+   "author": "Muller y otros",
+   "published": "2008",
+   "url": "https://doi.org/10.1111/j.1365-2729.2007.00248.x",
+   "kind": "Experimento, 364 estudiantes",
+   "reading": "Resumen",
+   "supports": "Mostrar primero el error enseñó más que la explicación clara"
+  },
+  {
+   "id": "muller-video",
+   "author": "Derek Muller (Veritasium)",
+   "published": "2011",
+   "url": "https://www.youtube.com/watch?v=eVtCO84MDj8",
+   "kind": "Práctica del autor del estudio",
+   "reading": "Transcripción",
+   "supports": "Cuenta los puntajes: 6,0 a 6,3 contra 11, sobre 26"
+  },
+  {
+   "id": "chi",
+   "author": "Chi, Kang y Yaghmourian",
+   "published": "2017",
+   "url": "https://education.asu.edu/sites/default/files/lcl/why_students_learn_more_from_dialogue.pdf",
+   "kind": "Experimentos",
+   "reading": "Resumen",
+   "supports": "Aprender mirando un diálogo superó al monólogo, en parejas que colaboran"
+  },
+  {
+   "id": "seductive",
+   "author": "Sundararajan y Adesope",
+   "published": "2020",
+   "url": "https://doi.org/10.1007/s10648-020-09522-4",
+   "kind": "Metaanálisis, 58 estudios",
+   "reading": "Resumen y nota de la universidad",
+   "supports": "Lo atractivo que no aporta perjudica (−0,33)"
+  },
+  {
+   "id": "seductive2026",
+   "author": "Wang y Cheng",
+   "published": "2026",
+   "url": "https://www.eurekalert.org/news-releases/1127304",
+   "kind": "Metaanálisis, 50 estudios",
+   "reading": "Comunicado",
+   "supports": "Confirma el perjuicio, más chico"
+  },
+  {
+   "id": "noetel",
+   "author": "Noetel y otros",
+   "published": "2022",
+   "url": "https://doi.org/10.31234/osf.io/pynzr",
+   "kind": "Revisión de 29 revisiones",
+   "reading": "Resumen",
+   "supports": "Señalar, segmentar, sacar lo que sobra y hablar en tono personal ayudan"
+  },
+  {
+   "id": "adesope",
+   "author": "Adesope y Nesbit",
+   "published": "2012",
+   "url": "https://rex.libraries.wsu.edu/esploro/outputs/journalArticle/Verbal-Redundancy-in-Multimedia-Learning-Environments/99900601157101842",
+   "kind": "Metaanálisis, 57 estudios",
+   "reading": "Resumen",
+   "supports": "Voz con palabras clave, mejor que con el texto literal"
+  },
+  {
+   "id": "lang",
+   "author": "Lang y otros",
+   "published": "2007",
+   "url": "https://joycewangresearch.github.io/joycewangresearch/pdfs/Lang-Sanders-Wang-2013-Motivated-Processing.pdf",
+   "kind": "Experimento con mensajes de TV",
+   "reading": "Partes",
+   "supports": "Muchos cambios de cámara no saturan; sumados a mucha información nueva, sí"
+  },
+  {
+   "id": "drew",
+   "author": "Drew y Grimes",
+   "published": "1987",
+   "url": "https://doi.org/10.1177/009365087014004005",
+   "kind": "Experimento con noticias",
+   "reading": "Resumen",
+   "supports": "Si imagen y voz coinciden, se recuerda mejor lo dicho"
+  },
+  {
+   "id": "lang95",
+   "author": "Lang",
+   "published": "1995",
+   "url": "https://doi.org/10.1177/009365095022001004",
+   "kind": "Revisión",
+   "reading": "Resumen",
+   "supports": "Define la coincidencia entre audio y video y ordena los resultados"
+  },
+  {
+   "id": "mital",
+   "author": "Mital y otros",
+   "published": "2011",
+   "url": "https://homepages.inf.ed.ac.uk/rhill2/pubs/Mital_(2011)_Clustering_of_gaze_during_dynamic_scene_viewing.pdf",
+   "kind": "Seguimiento de la mirada",
+   "reading": "Resumen",
+   "supports": "El movimiento guía la mirada mejor que el color o la luz"
+  },
+  {
+   "id": "guo",
+   "author": "Guo, Kim y Rubin",
+   "published": "2014",
+   "url": "https://up.csail.mit.edu/other-pubs/las2014-pguo-engagement.pdf",
+   "kind": "6,9 millones de sesiones de cursos",
+   "reading": "Partes",
+   "supports": "Videos cortos y tono personal, más tiempo mirado; son clases de minutos"
+  },
+  {
+   "id": "kim",
+   "author": "Kim y otros",
+   "published": "2014",
+   "url": "https://doi.org/10.1145/2556325.2566237",
+   "kind": "Datos de cursos",
+   "reading": "No accedí al texto",
+   "supports": "Solo comprobé que existe"
+  },
+  {
+   "id": "berger",
+   "author": "Berger, Moe y Schweidel",
+   "published": "2023",
+   "url": "https://doi.org/10.1177/00222429231152880",
+   "kind": "649.129 sesiones de lectura y experimentos",
+   "reading": "Partes del texto completo",
+   "supports": "Palabras concretas y conocidas sostienen la lectura; entusiasmo y esperanza también"
+  },
+  {
+   "id": "upworthy",
+   "author": "Aubin Le Quéré y Matias",
+   "published": "2025",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11704130/",
+   "kind": "8.977 pruebas de titulares",
+   "reading": "Partes del texto completo",
+   "supports": "Muy vago y muy concreto pierden contra lo intermedio"
+  },
+  {
+   "id": "mukherjee",
+   "author": "Mukherjee y otros",
+   "published": "2022",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8799425/",
+   "kind": "Experimento y 19.386 artículos",
+   "reading": "Partes del texto completo",
+   "supports": "El clickbait baja la confianza"
+  },
+  {
+   "id": "craig",
+   "author": "Craig",
+   "published": "2026",
+   "url": "https://doi.org/10.1371/journal.pone.0361560",
+   "kind": "Experimento, 203 adultos",
+   "reading": "Partes del texto completo",
+   "supports": "Los titulares sensacionalistas cuestan credibilidad; mezclan varios rasgos"
+  },
+  {
+   "id": "molina",
+   "author": "Molina y otros",
+   "published": "2021",
+   "url": "https://par.nsf.gov/servlets/purl/10257092",
+   "kind": "Experimentos con titulares",
+   "reading": "Partes",
+   "supports": "Las fórmulas de clickbait no dieron más curiosidad"
+  },
+  {
+   "id": "munger",
+   "author": "Munger y otros",
+   "published": "2020",
+   "url": "https://doi.org/10.1093/poq/nfaa008",
+   "kind": "Experimento",
+   "reading": "Partes",
+   "supports": "El clickbait no cambió el recuerdo"
+  },
+  {
+   "id": "rodero",
+   "author": "Rodero",
+   "published": "2016",
+   "url": "https://repositori.upf.edu/server/api/core/bitstreams/4a43adcc-3dc9-4cfd-8c17-7c78f42e30c8/content",
+   "kind": "Experimento en español, 200 estudiantes",
+   "reading": "Partes",
+   "supports": "170 a 190 palabras por minuto se recuerdan mejor"
+  },
+  {
+   "id": "rodero-tesis",
+   "author": "Rodero, tesis UAB",
+   "published": "2016",
+   "url": "https://ddd.uab.cat/pub/tesis/2016/hdl_10803_385104/era1de1.pdf",
+   "kind": "Tres experimentos con avisos de radio en inglés",
+   "reading": "Partes",
+   "supports": "Bajar de agudo a grave; acentuar 5 a 10 palabras cada 30 s"
+  },
+  {
+   "id": "rodero-potter",
+   "author": "Rodero y Potter",
+   "published": "2021",
+   "url": "https://doi.org/10.1002/mar.21525",
+   "kind": "Experimento, 52 personas",
+   "reading": "Resumen",
+   "supports": "Énfasis moderado, mejor que nulo o exagerado"
+  },
+  {
+   "id": "rodero-sonido",
+   "author": "Rodero",
+   "published": "2012",
+   "url": "https://doi.org/10.1177/0093650210386947",
+   "kind": "Experimento de radio",
+   "reading": "Resumen",
+   "supports": "Los sonidos que describen aumentan las imágenes mentales y la atención"
+  },
+  {
+   "id": "olsen1995",
+   "author": "Olsen",
+   "published": "1995",
+   "url": "https://asu.elsevierpure.com/en/publications/creating-the-contrast-the-influence-of-silence-and-background-mus/",
+   "kind": "Experimento con avisos",
+   "reading": "Resumen",
+   "supports": "Cortar la música justo antes del dato mejora su recuerdo"
+  },
+  {
+   "id": "olsen2002",
+   "author": "Olsen",
+   "published": "2002",
+   "url": "https://doi.org/10.1037/1076-898x.8.3.168",
+   "kind": "Tres experimentos",
+   "reading": "Resumen",
+   "supports": "El contraste ayuda si dura 3 segundos o menos"
+  },
+  {
+   "id": "musica",
+   "author": "De la Mora Velasco y otros",
+   "published": "2023",
+   "url": "https://doi.org/10.1177/03057356231153070",
+   "kind": "Metaanálisis",
+   "reading": "Resumen",
+   "supports": "La música de fondo da efectos positivos chicos y muy variables"
+  },
+  {
+   "id": "humor",
+   "author": "Revisión en Frontiers",
+   "published": "2025",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11814177/",
+   "kind": "Revisión",
+   "reading": "Partes",
+   "supports": "Humor: resultados mixtos; mejor si es parte del contenido"
+  },
+  {
+   "id": "lasseter",
+   "author": "John Lasseter",
+   "published": "1987",
+   "url": "https://education.siggraph.org/static/HyperGraph/animation/character_animation/principles/prin_trad_anim.htm",
+   "kind": "Práctica profesional",
+   "reading": "Resumen de SIGGRAPH",
+   "supports": "Anticipación: preparar la acción para que se lea"
+  },
+  {
+   "id": "stanton",
+   "author": "Andrew Stanton",
+   "published": "2012",
+   "url": "https://singjupost.com/the-clues-to-a-great-story-by-andrew-stanton-at-ted-full-transcript/",
+   "kind": "Práctica profesional",
+   "reading": "Transcripción",
+   "supports": "Dejar que el público sume dos más dos"
+  },
+  {
+   "id": "curiosamente",
+   "author": "CuriosaMente (México)",
+   "published": "2017",
+   "url": "https://www.youtube.com/watch?v=h-htRQxfSPg",
+   "kind": "Práctica profesional",
+   "reading": "Transcripción",
+   "supports": "Elegir la pregunta primero; sacar lo interesante que no aporta"
+  },
+  {
+   "id": "kurzgesagt",
+   "author": "Kurzgesagt",
+   "published": "2020",
+   "url": "https://www.youtube.com/watch?v=uFk0mgljtns",
+   "kind": "Práctica profesional",
+   "reading": "Transcripción",
+   "supports": "El guion es el cuello de botella; la música destaca lo importante"
+  },
+  {
+   "id": "daitch",
+   "author": "Alan Daitch (Argentina)",
+   "published": "2026",
+   "url": "https://www.youtube.com/watch?v=_FulIEuibvY",
+   "kind": "Práctica profesional",
+   "reading": "Transcripción",
+   "supports": "El guion se lleva casi todo el tiempo; no cerrar con un resumen"
+  },
+  {
+   "id": "altozano",
+   "author": "Jaime Altozano (España)",
+   "published": "2018",
+   "url": "https://www.youtube.com/watch?v=IWaC_hTumN8",
+   "kind": "Práctica profesional",
+   "reading": "Transcripción",
+   "supports": "Luz y audio antes que cámara"
+  },
+  {
+   "id": "golombek",
+   "author": "Diego Golombek (Argentina)",
+   "published": "2020",
+   "url": "https://defonline.com.ar/ciencia-tecnologia/golombek-el-presupuestario-no-es-el-unico-problema-de-la-ciencia-en-argentina/",
+   "kind": "Entrevista",
+   "reading": "Completa",
+   "supports": "Rigor primero; la ficción y el humor llevan la ciencia"
+  },
+  {
+   "id": "paenza",
+   "author": "Adrián Paenza (Argentina)",
+   "published": "2013",
+   "url": "https://www.educ.ar/recursos/120609/adrian-paenza-encontrar-en-el-otro-un-complice-para-disfrutar-de-pensar-de-saber-de-cuestionarse",
+   "kind": "Entrevista",
+   "reading": "Completa",
+   "supports": "Buscar en el otro un cómplice para pensar"
+  },
+  {
+   "id": "schell",
+   "author": "Jesse Schell",
+   "published": "s. f.",
+   "url": "https://gamefroot-developer.gitbooks.io/jesse-schell-the-art-of-game-design-lenses-1-to-1/content/004.html",
+   "kind": "Diseño de juegos",
+   "reading": "Extracto; el sitio hoy pide acceso",
+   "supports": "Preguntarse qué dudas pone el juego en la cabeza del jugador"
+  },
+  {
+   "id": "yt-retencion",
+   "author": "Ayuda de YouTube",
+   "published": "leída 23/12/2026",
+   "url": "https://support.google.com/youtube/answer/9314415",
+   "kind": "Documentación oficial",
+   "reading": "Completa",
+   "supports": "Qué significan planos, bajadas, caídas y picos"
+  },
+  {
+   "id": "ig-api",
+   "author": "Meta, API de Instagram",
+   "published": "leída 23/12/2026",
+   "url": "https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights.md",
+   "kind": "Documentación oficial",
+   "reading": "Completa",
+   "supports": "Tasa de omisión: salteos en los primeros 3 segundos; es una estimación"
+  },
+  {
+   "id": "ig-trial",
+   "author": "Ayuda de Instagram",
+   "published": "leída 23/12/2026",
+   "url": "https://help.instagram.com/1013292530224018",
+   "kind": "Documentación oficial",
+   "reading": "Completa",
+   "supports": "Requisitos de los reels de prueba"
+  },
+  {
+   "id": "ig-trial-blog",
+   "author": "Instagram para creadores",
+   "published": "10/12/2024",
+   "url": "https://creators.instagram.com/blog/instagram-trial-reels",
+   "kind": "Anuncio oficial",
+   "reading": "Completo",
+   "supports": "Se muestran a quienes no te siguen; no comparan dos versiones a la vez"
+  },
+  {
+   "id": "ig-retencion",
+   "author": "Social Media Today",
+   "published": "24/08/2025",
+   "url": "https://www.socialmediatoday.com/news/instagram-adds-retention-insights-reels/758464/",
+   "kind": "Nota que cita a Instagram",
+   "reading": "Completa",
+   "supports": "Gráfico de retención y tasa de omisión en Reels"
+  },
+  {
+   "id": "tiktok-academia",
+   "author": "TikTok Creator Academy",
+   "published": "13/10/2026",
+   "url": "https://www.tiktok.com/creator-academy/en/article/tool-analytics-intro",
+   "kind": "Documentación oficial",
+   "reading": "Partes",
+   "supports": "Qué métricas muestra; no menciona pruebas de variantes en lo que leí"
+  },
+  {
+   "id": "tiktok-ads",
+   "author": "TikTok for Business",
+   "published": "s. f.",
+   "url": "https://ads.tiktok.com/business/library/Auction_Ads_Creative_Tips.pdf",
+   "kind": "Material comercial",
+   "reading": "Partes",
+   "supports": "Origen del «63 %»: avisos con muchos clics"
+  },
+  {
+   "id": "snapugc",
+   "author": "SnapUGC",
+   "published": "2024",
+   "url": "https://arxiv.org/html/2410.00289v1",
+   "kind": "Datos de 90.000 videos",
+   "reading": "Partes",
+   "supports": "Seguir a los 5 s se relaciona con el total visto; no mide aprendizaje"
+  },
+  {
+   "id": "kuairand",
+   "author": "KuaiRand",
+   "published": "2022",
+   "url": "https://arxiv.org/abs/2208.08696",
+   "kind": "Datos de una plataforma",
+   "reading": "Partes",
+   "supports": "Mide si se miró, no comprensión ni curva"
+  },
+  {
+   "id": "dialnet",
+   "author": "Divulgadores hispanos en TikTok",
+   "published": "2024",
+   "url": "https://dialnet.unirioja.es/descarga/articulo/9238339.pdf",
+   "kind": "94 videos, correlaciones",
+   "reading": "Partes",
+   "supports": "Más interacción con animación o infografía; son 12 videos"
+  },
+  {
+   "id": "latina",
+   "author": "Revista Latina",
+   "published": "2024",
+   "url": "https://nuevaepoca.revistalatinacs.org/index.php/revista/article/download/2232/4835?inline=1",
+   "kind": "Análisis de contenido",
+   "reading": "Partes",
+   "supports": "Muchos divulgadores simplifican mostrando; casi ninguno usa humor"
+  },
+  {
+   "id": "bbc",
+   "author": "BBC",
+   "published": "2017",
+   "url": "https://www.bbc.com/news/health-38896790",
+   "kind": "Periodismo",
+   "reading": "Completo",
+   "supports": "La cifra de los 8 segundos no tiene estudio detrás"
+  },
+  {
+   "id": "ricardo",
+   "author": "Primal Space",
+   "published": "07/03/2025",
+   "url": "https://www.youtube.com/shorts/HwZ6I_bC9_8",
+   "kind": "Video del corpus",
+   "reading": "Video y transcripción",
+   "supports": "Pregunta abierta de 8,5 a 54,4 segundos"
+  }
+ ],
+ "channels": [
+  {
+   "name": "Jaqueline Barboza",
+   "detail": "Argentina · impuestos · a cámara",
+   "subscribers": 1020,
+   "median_views": 245,
+   "videos": [
+    {
+     "id": "dfTEBNiePxk",
+     "performance": "high",
+     "views": 1439,
+     "seconds": 62,
+     "published": "2025-10-28",
+     "first_frame": "Ella en su escritorio; «Hola, ¿cómo estás?»",
+     "questions": "¿Qué hizo mal el cliente? 8,4→18–28 · ¿Cómo se hace bien? 28→42",
+     "longest_gap": "20 s (42–62)",
+     "clue": "Cada error nuevo, por la voz",
+     "image_vs_voice": "No agrega: plano fijo",
+     "light": "Sin cambios",
+     "lesson": "Una exportación lleva factura E y la divisa entra por el banco",
+     "cuts_per_minute": 0.0,
+     "volume_spread_db": 1.3,
+     "longest_pause": 0
+    },
+    {
+     "id": "7ffHWVjR-CE",
+     "performance": "low",
+     "views": 196,
+     "seconds": 32,
+     "published": "2026-10-11",
+     "first_frame": "Plantilla con su cara chica, una escalera y la respuesta en el título",
+     "questions": "Ninguna",
+     "longest_gap": "Todo (32 s)",
+     "clue": "El ejemplo de la categoría, por voz y dibujo",
+     "image_vs_voice": "Completa: la escalera muestra la baja",
+     "light": "Sin cambios",
+     "lesson": "El organismo no avisa si te toca bajar de categoría",
+     "cuts_per_minute": 1.9,
+     "volume_spread_db": 2.4,
+     "longest_pause": 0.85
+    },
+    {
+     "id": "ie-H5sEMT0g",
+     "performance": "low",
+     "views": 165,
+     "seconds": 69,
+     "published": "2026-09-23",
+     "first_frame": "Ella hablando con las manos, sin texto",
+     "questions": "¿Puedo cobrar así una exportación? 0→4–7,8",
+     "longest_gap": "61 s (8–69)",
+     "clue": "El requisito de la transferencia, por la voz",
+     "image_vs_voice": "No agrega",
+     "light": "Sin cambios",
+     "lesson": "Qué tiene que permitir una billetera para cobrar del exterior",
+     "cuts_per_minute": 0.0,
+     "volume_spread_db": 2.7,
+     "longest_pause": 1.1
+    }
+   ]
+  },
+  {
+   "name": "Derecho En Zapatillas",
+   "detail": "Argentina · derecho · selfie en la calle",
+   "subscribers": 1580,
+   "median_views": 421,
+   "videos": [
+    {
+     "id": "MokGuM7NSl4",
+     "performance": "high",
+     "views": 5722,
+     "seconds": 55,
+     "published": "2023-12-15",
+     "first_frame": "Selfie en la calle; «el nuevo protocolo antipiquetes»",
+     "questions": "Ninguna dicha; lo sostiene la actualidad",
+     "longest_gap": "46 s (0–46)",
+     "clue": "Él mismo «obedece» en 46,5, actuado",
+     "image_vs_voice": "Completa solo al final",
+     "light": "Sin cambios",
+     "lesson": "Qué permite la norma y por qué se discute",
+     "cuts_per_minute": 1.1,
+     "volume_spread_db": 7.7,
+     "longest_pause": 2.1
+    },
+    {
+     "id": "OQ5QSftfDmk",
+     "performance": "high",
+     "views": 3228,
+     "seconds": 49,
+     "published": "2022-08-15",
+     "first_frame": "Selfie, sin texto",
+     "questions": "¿En qué se diferencia de una garantía? 4,2→5,4–21",
+     "longest_gap": "28 s (21–49)",
+     "clue": "Topes y exclusiones, por la voz",
+     "image_vs_voice": "No agrega",
+     "light": "Sin cambios",
+     "lesson": "La garantía extendida es un seguro: hay que leerlo",
+     "cuts_per_minute": 0.0,
+     "volume_spread_db": 3.0,
+     "longest_pause": 0.3
+    },
+    {
+     "id": "bDCgb6s-v6I",
+     "performance": "low",
+     "views": 421,
+     "seconds": 59,
+     "published": "2023-09-10",
+     "first_frame": "Selfie, sin texto",
+     "questions": "¿Qué decía el contrato? 5,1→6,2 · ¿Les devuelven dólares? 24→44–47",
+     "longest_gap": "12 s (47–59)",
+     "clue": "La defensa de la empresa, por la voz",
+     "image_vs_voice": "No agrega",
+     "light": "Sin cambios",
+     "lesson": "El fallo ordenó devolver dólares más interés",
+     "cuts_per_minute": 0.0,
+     "volume_spread_db": 4.4,
+     "longest_pause": 0.65
+    },
+    {
+     "id": "xdDd87b_17I",
+     "performance": "low",
+     "views": 209,
+     "seconds": 56,
+     "published": "2021-07-30",
+     "first_frame": "Fondo azul: el logo dura 3,4 s",
+     "questions": "¿Qué pasó con el cupón? 12,5→17–20",
+     "longest_gap": "36 s (20–56)",
+     "clue": "La captura del tope, por la imagen",
+     "image_vs_voice": "Completa con capturas",
+     "light": "Sin cambios",
+     "lesson": "Un descuento con tope escondido engaña",
+     "cuts_per_minute": 6.4,
+     "volume_spread_db": 3.6,
+     "longest_pause": 0.8
+    }
+   ]
+  },
+  {
+   "name": "Xplora - Snacks de Ciencia",
+   "detail": "Argentina · ciencia · a cámara y dibujos",
+   "subscribers": 11400,
+   "median_views": 966,
+   "videos": [
+    {
+     "id": "p4QzXn9Xq_c",
+     "performance": "high",
+     "views": 5757,
+     "seconds": 40,
+     "published": "2025-04-01",
+     "first_frame": "Un soldado dibujado pisa las islas",
+     "questions": "¿Qué mamífero? 0→5,8 · ¿Cómo lo extinguieron? 5,8→15,6–31",
+     "longest_gap": "8 s (32–40)",
+     "clue": "«Cosa que nunca se comprobó» en 22, por la voz",
+     "image_vs_voice": "Ilustra; remate con una foto de fútbol",
+     "light": "Sin cambios",
+     "lesson": "El zorro de las islas se extinguió por la caza",
+     "cuts_per_minute": 12.1,
+     "volume_spread_db": 6.7,
+     "longest_pause": 0
+    },
+    {
+     "id": "IetyATPh2Uw",
+     "performance": "high",
+     "views": 3179,
+     "seconds": 68,
+     "published": "2026-11-05",
+     "first_frame": "Él a cámara, muy cerca",
+     "questions": "¿Qué serpiente? 2,2→8 · ¿Por qué tan grande? 46→48–60",
+     "longest_gap": "36 s (10–46)",
+     "clue": "El camión como medida en 32, por el dibujo",
+     "image_vs_voice": "Completa: la pone a escala con una persona",
+     "light": "Sin cambios",
+     "lesson": "El calor permitió ese tamaño",
+     "cuts_per_minute": 8.8,
+     "volume_spread_db": 5.5,
+     "longest_pause": 0.35
+    },
+    {
+     "id": "L96x0u27XZo",
+     "performance": "low",
+     "views": 804,
+     "seconds": 81,
+     "published": "2025-02-01",
+     "first_frame": "Fondo vacío con dos palabras",
+     "questions": "¿Dónde están? 20,8→34–52, en lista",
+     "longest_gap": "22 s (52–74)",
+     "clue": "Las hipótesis, por la voz",
+     "image_vs_voice": "Repite",
+     "light": "Sin cambios",
+     "lesson": "Seis explicaciones de por qué no hay señales",
+     "cuts_per_minute": 7.5,
+     "volume_spread_db": 2.2,
+     "longest_pause": 0
+    },
+    {
+     "id": "QID1OqD0T8w",
+     "performance": "low",
+     "views": 759,
+     "seconds": 72,
+     "published": "2025-01-13",
+     "first_frame": "Dos personas discuten con el control remoto",
+     "questions": "¿Por qué sí o sí a 24? 8,4→27–56",
+     "longest_gap": "16 s (56–72)",
+     "clue": "Temperatura contra energía en 35, por el dibujo",
+     "image_vs_voice": "Completa entre 28 y 55",
+     "light": "Azul en la explicación",
+     "lesson": "24 grados es un punto medio, no una regla",
+     "cuts_per_minute": 3.3,
+     "volume_spread_db": 6.7,
+     "longest_pause": 0.95
+    }
+   ]
+  },
+  {
+   "name": "Historias Para Un Cafe",
+   "detail": "En español · ciencia y naturaleza · voz sobre fotos",
+   "subscribers": 74500,
+   "median_views": 1200,
+   "videos": [
+    {
+     "id": "rnCnXDoGecM",
+     "performance": "high",
+     "views": 4130,
+     "seconds": 21,
+     "published": "2026-06-02",
+     "first_frame": "Cocodrilo con la boca cerrada; «No pueden sacar la lengua»",
+     "questions": "¿Por qué? 0→1,4–8 · ¿Para qué les sirve? 10→12,5–20",
+     "longest_gap": "2 s",
+     "clue": "La boca abierta que aparece en 6, por la imagen",
+     "image_vs_voice": "Completa: el paneo llega a la boca",
+     "light": "Sin cambios",
+     "lesson": "La lengua fija les cierra la garganta bajo el agua",
+     "cuts_per_minute": 2.9,
+     "volume_spread_db": 1.0,
+     "longest_pause": 0.75
+    },
+    {
+     "id": "9PcVLvVNuf8",
+     "performance": "high",
+     "views": 2601,
+     "seconds": 20,
+     "published": "2026-06-21",
+     "first_frame": "Osos blancos; «No eran blancos al final»",
+     "questions": "¿Cómo que no? 0→2,8–8 y 12–20",
+     "longest_gap": "Ninguno",
+     "clue": "Un oso mitad sin pelo en 10, por la imagen",
+     "image_vs_voice": "Contradice al principio y después completa",
+     "light": "Sin cambios",
+     "lesson": "La piel es negra y el pelo, translúcido",
+     "cuts_per_minute": 0.0,
+     "volume_spread_db": 0.7,
+     "longest_pause": 0.7
+    },
+    {
+     "id": "_72dtkIeOo8",
+     "performance": "low",
+     "views": 965,
+     "seconds": 20,
+     "published": "2026-06-06",
+     "first_frame": "Bomba de petróleo; «Un gran poder contaminante»",
+     "questions": "Ninguna",
+     "longest_gap": "Todo (20 s)",
+     "clue": "La película que corta el oxígeno en 13,5, por la voz",
+     "image_vs_voice": "Repite",
+     "light": "Sin cambios",
+     "lesson": "Una gota arruina muchos litros de agua",
+     "cuts_per_minute": 6.1,
+     "volume_spread_db": 1.2,
+     "longest_pause": 0.55
+    },
+    {
+     "id": "X9vWqd5390k",
+     "performance": "low",
+     "views": 964,
+     "seconds": 27,
+     "published": "2026-05-13",
+     "first_frame": "Un ojo recortado; «Ves más de lo que crees»",
+     "questions": "Ninguna",
+     "longest_gap": "Todo (27 s)",
+     "clue": "La variación por edad en 21,5, por la voz",
+     "image_vs_voice": "Ilustra",
+     "light": "Sin cambios",
+     "lesson": "El ojo distingue unos 10 millones de colores",
+     "cuts_per_minute": 0.0,
+     "volume_spread_db": 1.4,
+     "longest_pause": 0.8
+    }
+   ]
+  },
+  {
+   "name": "Alan Daitch",
+   "detail": "Argentina · IA y tecnología · a cámara y animación",
+   "subscribers": 108000,
+   "median_views": 10500,
+   "videos": [
+    {
+     "id": "pxta30W8uVw",
+     "performance": "high",
+     "views": 180803,
+     "seconds": 73,
+     "published": "2026-11-27",
+     "first_frame": "Él a cámara, sin texto",
+     "questions": "¿Qué puede hacer si nadie trató esto? 21,7→24–52 · ¿Funcionará? 53,8→sigue abierta y lo dice",
+     "longest_gap": "8 s (65–73)",
+     "clue": "Dos «documentos» del tumor en 14 y un frasco a medio llenar en 56, por la imagen",
+     "image_vs_voice": "Completa",
+     "light": "Pasa a fondos oscuros en lo médico",
+     "lesson": "Cómo una paciente ordenó su caso con ayuda de IA",
+     "cuts_per_minute": 22.2,
+     "volume_spread_db": 4.4,
+     "longest_pause": 1.3
+    },
+    {
+     "id": "kDKUs4DtxSk",
+     "performance": "high",
+     "views": 120933,
+     "seconds": 51,
+     "published": "2026-11-29",
+     "first_frame": "Su cara en un cuerpo dibujado, en la cama",
+     "questions": "¿Cómo enfrían servidores en el espacio? 0,6→25,6–30 · ¿Cuánto lugar hace falta? 30,4→43–49",
+     "longest_gap": "Ninguno",
+     "clue": "El ventilador que no sirve sin aire en 15; las camas en 47, por la imagen",
+     "image_vs_voice": "Completa y adelanta el final",
+     "light": "De verde a azul noche al ir al espacio",
+     "lesson": "Sin aire, el calor se saca con mucha superficie",
+     "cuts_per_minute": 24.9,
+     "volume_spread_db": 2.4,
+     "longest_pause": 1.4
+    },
+    {
+     "id": "FL0FNuiGbDk",
+     "performance": "low",
+     "views": 8635,
+     "seconds": 47,
+     "published": "2026-11-22",
+     "first_frame": "Un mensaje de chat; «el otro día»",
+     "questions": "¿Qué pasó? 5,4→7–10,7 · ¿Ves el problema? 10,7→12–18",
+     "longest_gap": "27 s (20–47)",
+     "clue": "Cuatro respuestas iguales, por voz e imagen",
+     "image_vs_voice": "Completa con capturas",
+     "light": "La playa vacía se llena",
+     "lesson": "Si todos preguntan igual, reciben lo mismo",
+     "cuts_per_minute": 16.7,
+     "volume_spread_db": 2.1,
+     "longest_pause": 1.35
+    },
+    {
+     "id": "WC4ASUQZ6HQ",
+     "performance": "low",
+     "views": 8551,
+     "seconds": 76,
+     "published": "2026-11-23",
+     "first_frame": "Él a cámara, sin texto",
+     "questions": "¿Cómo te fundís cumpliendo las metas? 0→23–42",
+     "longest_gap": "30 s (46–76)",
+     "clue": "La granja de clics en 23, por voz e imagen",
+     "image_vs_voice": "Ilustra con la serie",
+     "light": "Sin cambios",
+     "lesson": "Un número que se vuelve meta deja de medir",
+     "cuts_per_minute": 14.9,
+     "volume_spread_db": 2.7,
+     "longest_pause": 1.4
+    }
+   ]
+  },
+  {
+   "name": "El Carpi Entero",
+   "detail": "México · carpintería · a cámara",
+   "subscribers": 254000,
+   "median_views": 3750,
+   "videos": [
+    {
+     "id": "pt-UzVZA1qw",
+     "performance": "high",
+     "views": 18500,
+     "seconds": 43,
+     "published": "2026-11-25",
+     "first_frame": "Compresor y una mano en la perilla",
+     "questions": "¿A cuánto se regula? 0→9,8–12 · ¿Sirve el mismo para clavos? 1,8→37,7",
+     "longest_gap": "Ninguno",
+     "clue": "Los dos medidores en 18, por la imagen",
+     "image_vs_voice": "Completa: se ve qué girar",
+     "light": "Sin cambios",
+     "lesson": "Cada herramienta pide otra presión",
+     "cuts_per_minute": 4.2,
+     "volume_spread_db": 3.2,
+     "longest_pause": 0.6
+    },
+    {
+     "id": "kfNKVwVTwpk",
+     "performance": "high",
+     "views": 14669,
+     "seconds": 27,
+     "published": "2026-11-21",
+     "first_frame": "Él, chico entre tableros enormes",
+     "questions": "¿Qué material usás? 0→no la contesta: es para quien mira",
+     "longest_gap": "10 s (14–24)",
+     "clue": "Cada material en su mano, por la imagen",
+     "image_vs_voice": "Completa",
+     "light": "Sin cambios",
+     "lesson": "Casi nada: es un aviso",
+     "cuts_per_minute": 11.1,
+     "volume_spread_db": 4.5,
+     "longest_pause": 0.35
+    },
+    {
+     "id": "evbH8G0OD9k",
+     "performance": "low",
+     "views": 3111,
+     "seconds": 72,
+     "published": "2026-11-22",
+     "first_frame": "Mueble iluminado, sin personas",
+     "questions": "Ninguna",
+     "longest_gap": "Todo (72 s)",
+     "clue": "Lista de temas, por la voz",
+     "image_vs_voice": "Repite: crónica de un evento",
+     "light": "Sin cambios",
+     "lesson": "La luz se planea desde el diseño",
+     "cuts_per_minute": 11.6,
+     "volume_spread_db": 4.8,
+     "longest_pause": 0.4
+    },
+    {
+     "id": "QQ8FfhfNSJw",
+     "performance": "low",
+     "views": 2614,
+     "seconds": 25,
+     "published": "2026-11-29",
+     "first_frame": "Él dando clase, detrás de unos taladros",
+     "questions": "Ninguna",
+     "longest_gap": "Todo (25 s)",
+     "clue": "La comparación con el auto en 17, por la voz",
+     "image_vs_voice": "Repite",
+     "light": "Sin cambios",
+     "lesson": "Velocidad 1 para material duro",
+     "cuts_per_minute": 4.7,
+     "volume_spread_db": 4.7,
+     "longest_pause": 0
+    }
+   ]
+  },
+  {
+   "name": "Primal Space",
+   "detail": "En inglés · historia · animación 3D",
+   "subscribers": 1950000,
+   "median_views": 70000,
+   "videos": [
+    {
+     "id": "HwZ6I_bC9_8",
+     "performance": "high",
+     "views": 14957190,
+     "seconds": 59,
+     "published": "2025-03-07",
+     "first_frame": "El rey muerto en la tumba",
+     "questions": "¿Adónde fue el cuerpo? 8,5→54,4 · ¿Era el del río? 17,7→24–33",
+     "longest_gap": "Ninguno",
+     "clue": "El mapa mal dibujado en 24 y el rojo que marca cada lugar, por la imagen",
+     "image_vs_voice": "Completa",
+     "light": "Escenas de noche, con el rojo como luz fuerte",
+     "lesson": "Un error en un mapa escondió la tumba",
+     "cuts_per_minute": 11.1,
+     "volume_spread_db": 2.0,
+     "longest_pause": 0.3
+    },
+    {
+     "id": "g5P788FCjbc",
+     "performance": "high",
+     "views": 5880248,
+     "seconds": 50,
+     "published": "2025-03-10",
+     "first_frame": "Un pantano vacío",
+     "questions": "¿Cómo hicieron ahí una ciudad? 0→10,5–31",
+     "longest_gap": "19 s (31–50)",
+     "clue": "El corte del terreno con los troncos, por la imagen",
+     "image_vs_voice": "Completa",
+     "light": "Sin cambios",
+     "lesson": "Venecia se apoya en troncos clavados",
+     "cuts_per_minute": 13.2,
+     "volume_spread_db": 2.6,
+     "longest_pause": 0.3
+    },
+    {
+     "id": "9VS0-iQ0cKs",
+     "performance": "low",
+     "views": 63340,
+     "seconds": 85,
+     "published": "2026-04-20",
+     "first_frame": "Un esqueleto; la voz ya dice de quién es",
+     "questions": "¿Cómo lo prueban? 14,9→20–82, con el resultado ya dado",
+     "longest_gap": "15 s (0–15)",
+     "clue": "La línea de mujeres en 30, por voz e imagen",
+     "image_vs_voice": "Repite: árbol genealógico",
+     "light": "Casi todo sobre negro",
+     "lesson": "El ADN que pasan las madres confirmó quién era",
+     "cuts_per_minute": 1.4,
+     "volume_spread_db": 1.9,
+     "longest_pause": 0.4
+    },
+    {
+     "id": "-B6sWiIl3Ww",
+     "performance": "low",
+     "views": 49059,
+     "seconds": 57,
+     "published": "2026-03-26",
+     "first_frame": "Vista aérea de las islas",
+     "questions": "¿Cómo cruzar mejor? 12→22–37",
+     "longest_gap": "20 s (37–57)",
+     "clue": "El concurso en 18 y el incendio en 30, por voz e imagen",
+     "image_vs_voice": "Repite",
+     "light": "Sin cambios",
+     "lesson": "El puente fue de barcas, de madera y de piedra",
+     "cuts_per_minute": 10.6,
+     "volume_spread_db": 2.4,
+     "longest_pause": 0.35
+    }
+   ]
+  },
+  {
+   "name": "La Hiperactina",
+   "detail": "España · salud · a cámara",
+   "subscribers": 2660000,
+   "median_views": 160500,
+   "videos": [
+    {
+     "id": "TE1X-_eg7ns",
+     "performance": "high",
+     "views": 483611,
+     "seconds": 32,
+     "published": "2026-03-16",
+     "first_frame": "Su cara pegada al lente; retrocede con dos vasos",
+     "questions": "¿Cuál activa mejor? 0→2,3 a medias y 4,6–20",
+     "longest_gap": "6 s (26–32)",
+     "clue": "El gráfico en 22, por la imagen",
+     "image_vs_voice": "Completa; emojis de adorno",
+     "light": "Verde y marrón separan las bebidas",
+     "lesson": "El matcha activa más parejo que el café",
+     "cuts_per_minute": 11.2,
+     "volume_spread_db": 3.7,
+     "longest_pause": 0.3
+    },
+    {
+     "id": "MM8jSqUQvrA",
+     "performance": "high",
+     "views": 401509,
+     "seconds": 26,
+     "published": "2025-07-30",
+     "first_frame": "Una pastilla tapa el lente",
+     "questions": "¿Cómo sabe dónde duele? 0→2,7 · ¿Entonces cómo calma? 2,7→6–16",
+     "longest_gap": "6 s (20–26)",
+     "clue": "Las partículas que llegan al estómago en 16, por la imagen",
+     "image_vs_voice": "Completa: muestra el recorrido",
+     "light": "Blanco y negro un instante en 3,5",
+     "lesson": "No busca el dolor: actúa en todo el cuerpo",
+     "cuts_per_minute": 11.4,
+     "volume_spread_db": 2.4,
+     "longest_pause": 0
+    },
+    {
+     "id": "seBERst40qc",
+     "performance": "low",
+     "views": 131061,
+     "seconds": 30,
+     "published": "2025-07-24",
+     "first_frame": "Ella a cámara",
+     "questions": "Ninguna: da la conclusión en 0",
+     "longest_gap": "Todo (30 s)",
+     "clue": "Un chiste en blanco y negro en 26",
+     "image_vs_voice": "No agrega; dibujos de adorno",
+     "light": "Blanco y negro en 26",
+     "lesson": "No discutir con quien no va a cambiar de idea",
+     "cuts_per_minute": 8.0,
+     "volume_spread_db": 1.5,
+     "longest_pause": 0.35
+    },
+    {
+     "id": "JhVhfC_i20Y",
+     "performance": "low",
+     "views": 124918,
+     "seconds": 58,
+     "published": "2026-10-14",
+     "first_frame": "Ella sentada, con micrófono en la mano",
+     "questions": "¿Por qué no querés ver a nadie? 0→8,6–28 · ¿Cómo se llama? 34,5→38",
+     "longest_gap": "18 s (40–58)",
+     "clue": "Las mensajeras de la defensa en 14,5, por voz y dibujo",
+     "image_vs_voice": "Completa entre 15 y 27",
+     "light": "Oscurece en los dibujos",
+     "lesson": "La enfermedad misma pide quedarse quieto",
+     "cuts_per_minute": 7.2,
+     "volume_spread_db": 3.7,
+     "longest_pause": 0.3
+    }
+   ]
+  },
+  {
+   "name": "CuriosaMente",
+   "detail": "México · ciencia · animación 2D",
+   "subscribers": 4670000,
+   "median_views": 169000,
+   "videos": [
+    {
+     "id": "RLKasBJ0bTs",
+     "performance": "high",
+     "views": 2394083,
+     "seconds": 73,
+     "published": "2026-07-31",
+     "first_frame": "Una mujer en un parto, en grises; título con pregunta",
+     "questions": "¿Cuál es el más traumático? 0→13,9 · ¿Por qué? 13,9→46–65",
+     "longest_gap": "8 s (65–73)",
+     "clue": "«Buena noticia» en 22,6 y «mala noticia» en 43, por la voz",
+     "image_vs_voice": "Completa con un corte del cuerpo",
+     "light": "Todo en grises",
+     "lesson": "Por qué es tan riesgoso el parto de la hiena",
+     "cuts_per_minute": 2.5,
+     "volume_spread_db": 3.8,
+     "longest_pause": 0
+    },
+    {
+     "id": "TBzKbwT9Pfk",
+     "performance": "high",
+     "views": 1822052,
+     "seconds": 77,
+     "published": "2026-06-19",
+     "first_frame": "Dos piernas; título con pregunta",
+     "questions": "¿Por qué los hombres no? 0→10–40 · ¿Sirven las cremas? 40,8→46",
+     "longest_gap": "30 s (47–77)",
+     "clue": "La trama de fibras en 12, por el diagrama",
+     "image_vs_voice": "Completa: compara lado a lado",
+     "light": "Sin cambios",
+     "lesson": "La diferencia está en las fibras; las cremas no la cambian",
+     "cuts_per_minute": 1.6,
+     "volume_spread_db": 1.9,
+     "longest_pause": 0
+    },
+    {
+     "id": "EzlCxxQrbzY",
+     "performance": "low",
+     "views": 132685,
+     "seconds": 79,
+     "published": "2026-03-06",
+     "first_frame": "Buzo y tiburón; título con pregunta",
+     "questions": "¿Qué hace el domador? 0→2–16 · ¿Para qué sirve? 53→73,8, sin certeza",
+     "longest_gap": "37 s (16–53)",
+     "clue": "Las orcas que lo aprovechan en 60,7, por voz e imagen",
+     "image_vs_voice": "Repite, con chistes en globos",
+     "light": "Sin cambios",
+     "lesson": "Boca arriba, algunos tiburones quedan inmóviles",
+     "cuts_per_minute": 3.0,
+     "volume_spread_db": 3.9,
+     "longest_pause": 0.45
+    },
+    {
+     "id": "P8HyOcX_YlE",
+     "performance": "low",
+     "views": 129351,
+     "seconds": 62,
+     "published": "2026-07-10",
+     "first_frame": "Árbol con una calavera; tres palabras de título",
+     "questions": "¿Qué une las tres cosas? 0→33–54, sin volver a nombrarla",
+     "longest_gap": "8 s (54–62)",
+     "clue": "Los hermanos vueltos árboles en 33, por voz e imagen",
+     "image_vs_voice": "Repite",
+     "light": "Sin cambios",
+     "lesson": "Una leyenda explica dos árboles vecinos",
+     "cuts_per_minute": 4.8,
+     "volume_spread_db": 2.5,
+     "longest_pause": 0.4
+    }
+   ]
+  },
+  {
+   "name": "Zack D. Films",
+   "detail": "En inglés · curiosidades · animación 3D con voz en off",
+   "subscribers": 30100000,
+   "median_views": 3800000,
+   "videos": [
+    {
+     "id": "O8W5uq0RzPg",
+     "performance": "high",
+     "views": 11348104,
+     "seconds": 29,
+     "published": "2026-12-17",
+     "first_frame": "Un cuchillo, una hamburguesa y la bolsa",
+     "questions": "¿Para qué la corta? 0→8–12 · ¿Se darán cuenta? 12→23–29",
+     "longest_gap": "Ninguno",
+     "clue": "El cartel «orgánico» en 10, por la imagen",
+     "image_vs_voice": "Completa: quien mira sabe más que los visitantes",
+     "light": "Sin cambios",
+     "lesson": "La etiqueta cambia lo que la gente dice que siente",
+     "cuts_per_minute": null,
+     "volume_spread_db": 2.4,
+     "longest_pause": 0.4
+    },
+    {
+     "id": "4TXBRQ-3oZw",
+     "performance": "high",
+     "views": 9864335,
+     "seconds": 26,
+     "published": "2026-12-16",
+     "first_frame": "Un cuchillo sobre una foca",
+     "questions": "¿Para qué hace todo eso? 0→17–24",
+     "longest_gap": "Ninguno",
+     "clue": "Cada paso, por la imagen",
+     "image_vs_voice": "Completa: nadie nombra el fin hasta 17",
+     "light": "Del día a la noche mientras se seca",
+     "lesson": "Con tripa de foca se hacía ropa impermeable",
+     "cuts_per_minute": null,
+     "volume_spread_db": 0.8,
+     "longest_pause": 0.4
+    },
+    {
+     "id": "sCt5wtDDwnY",
+     "performance": "low",
+     "views": 3287255,
+     "seconds": 32,
+     "published": "2026-12-15",
+     "first_frame": "Costa vacía y alguien de espaldas",
+     "questions": "¿Se puede caminar? 0→7,9–12 · ¿Va a salir? 12→31",
+     "longest_gap": "Ninguno",
+     "clue": "La marea que vuelve en 20, por voz e imagen",
+     "image_vs_voice": "Completa",
+     "light": "Sin cambios",
+     "lesson": "Ese barro atrapa y la marea sube",
+     "cuts_per_minute": null,
+     "volume_spread_db": 2.6,
+     "longest_pause": 0.5
+    },
+    {
+     "id": "UFv5EzQ3wro",
+     "performance": "low",
+     "views": 3058332,
+     "seconds": 33,
+     "published": "2026-12-19",
+     "first_frame": "Un hombre con nariz de topo y un perro",
+     "questions": "¿Qué se sentiría? 0→5–17",
+     "longest_gap": "15 s (18–33)",
+     "clue": "El corte de la nariz en 8, por la imagen",
+     "image_vs_voice": "Completa",
+     "light": "Rojo al final, para el dolor",
+     "lesson": "Para qué usa el topo esa nariz",
+     "cuts_per_minute": null,
+     "volume_spread_db": 2.9,
+     "longest_pause": 0.5
+    }
+   ]
+  }
+ ]
+}

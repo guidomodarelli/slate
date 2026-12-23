@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enseñar con intriga en 45 segundos</title>
+<meta name="claude:search" content="Informe de investigación en español sobre cómo enseñar entreteniendo en reels de 30 a 60 segundos. Trae cinco cambios en orden, una tabla por capa, seis estructuras, el diagnóstico de un reel, dos reescrituras segundo a segundo, un plan de prueba con la cuenta de vistas, las fuentes y el análisis de 39 videos.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0f0d,#eaf5ef);--soft:light-dark(#4b5751,#a9bdb3);--line:light-dark(#d5ddd9,#23382e);--green:#00a86b;--deep:light-dark(#00673f,#62e0ab);--pink:light-dark(#ffd6e0,#4a1b2b);--bar:light-dark(#00a86b,#12a870)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--green);text-decoration-thickness:2px;text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+.container{max-width:1240px;margin:auto;padding-inline:20px}
+header{background:var(--green);color:#04140d;padding-block:44px 36px}
+header p{margin:0;max-width:64ch;font-size:18px}
+h1{font-size:clamp(33px,5.4vw,54px);line-height:1.04;font-weight:800;margin:8px 0 16px;max-width:20ch;text-wrap:balance;letter-spacing:-.02em}
+.chart{padding-block:28px 34px;border-bottom:1px solid var(--line)}
+.chart>p{max-width:68ch;margin:0 0 18px;color:var(--soft)}
+.timeline{margin-bottom:14px}.timeline h3{margin:0 0 4px;font-size:17px}
+.row{display:grid;grid-template-columns:230px minmax(0,1fr) 170px;gap:14px;align-items:center;min-height:26px;font-size:15px}
+.track{position:relative;height:26px;display:block}
+.bar{position:absolute;top:6px;height:14px;background:var(--bar);border-radius:0 4px 4px 0}
+.bar.unanswered{background:repeating-linear-gradient(135deg,var(--bar) 0 3px,transparent 3px 7px);outline:1.5px solid var(--bar);outline-offset:-1.5px}
+.gap{position:absolute;top:0;bottom:0;right:0;background:var(--pink)}
+.when{color:var(--soft);white-space:nowrap;}
+.rest em{position:absolute;right:0;top:0;bottom:0;background:var(--pink);font-style:normal;font-weight:600;font-size:14px;line-height:1.25;padding:3px 6px;height:auto;min-height:26px}
+.rest{align-items:start;min-height:42px}
+.axis .track{border-top:1px solid var(--line)}.axis .track span{position:absolute;top:2px;font-size:14px;color:var(--soft)}.axis .question{text-align:right;color:var(--soft)}
+nav{background:var(--bg);border-bottom:1px solid var(--line);z-index:2}
+nav div{display:flex;gap:21px;overflow-x:auto;padding-block:12px;scrollbar-width:thin}
+nav a{flex:none;text-decoration:none;font-size:15px;line-height:24px}nav a:hover{text-decoration:underline}
+section{padding-block:40px 8px}section+section{border-top:1px solid var(--line);margin-top:32px}
+h2{font-size:clamp(27px,3.6vw,38px);line-height:1.1;font-weight:800;margin:0 0 20px;letter-spacing:-.015em}
+h3{font-size:21px;line-height:1.25;font-weight:800;margin:36px 0 8px}
+p,ul,ol{max-width:68ch;margin:0 0 14px}ul,ol{padding-left:26px}li{margin-bottom:9px;padding-left:4px}li::marker{font-variant-numeric:normal;font-weight:800;color:var(--deep)}
+#respuesta ol{font-size:19px;max-width:62ch}#respuesta ol li{margin-bottom:14px}
+.evidence{font-size:14px;font-weight:600;color:var(--deep);white-space:nowrap}
+.note{margin-top:26px;color:var(--soft);font-size:16px}.note strong{color:var(--ink)}
+.calculation{font-size:19px;;margin:10px 0 18px}
+table{width:100%;border-collapse:collapse;margin:14px 0 26px;font-size:15px;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);overflow-wrap:break-word}
+thead th{font-size:14px;color:var(--soft);font-weight:600;vertical-align:bottom;border-bottom:2px solid var(--green)}
+tbody td:first-child{font-weight:600}
+.wide{font-size:14px}.wide td,.wide th{padding-right:12px}
+.group th{padding-top:26px;font-size:16px;font-weight:800;border-bottom:2px solid var(--line)}
+#versiones .wide td:first-child{white-space:nowrap;}
+#fuentes td:first-child{width:22%}#corpus td:first-child{font-weight:400;width:13%}
+footer{padding-block:28px 48px;color:var(--soft);font-size:15px}
+@media(min-width:901px){nav{position:sticky;top:0}}
+@media(max-width:900px){.wide thead{display:none}.wide,.wide tbody{display:block}.wide tr{display:block;padding-block:14px;border-bottom:1px solid var(--line)}.wide td{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;border:0;padding:3px 0;font-size:15px}.wide td::before{content:attr(data-label);color:var(--soft);font-weight:600;font-size:14px}.wide td:first-child{font-size:17px;width:auto!important;white-space:normal!important}.wide .group{padding-bottom:0}.wide .group th{display:block;border:0}
+.row{grid-template-columns:200px minmax(0,1fr) 158px;gap:10px;font-size:14px}.rest .track{height:42px}}
+@media(max-width:600px){body{font-size:16px}header{padding-block:28px 26px}.row{grid-template-columns:minmax(0,1fr) auto;row-gap:0}.row .track{grid-column:1/-1;grid-row:2}.rest .question,.rest .when,.axis .when{display:none}.row.rest .track{grid-row:1;height:44px}.axis .question{grid-row:2;grid-column:1/-1;text-align:left}.axis .track{grid-row:1}
+.medium thead{display:none}.medium,.medium tbody{display:block}.medium tr{display:block;padding-block:12px;border-bottom:1px solid var(--line)}.medium td{display:grid;grid-template-columns:108px minmax(0,1fr);gap:8px;border:0;padding:3px 0}.medium td::before{content:attr(data-label);color:var(--soft);font-weight:600;font-size:14px}.wide td{grid-template-columns:108px minmax(0,1fr)}table{font-size:15px}th,td{padding-right:10px}}
+@media print{nav{display:none}}
+</style></head><body>
+<header><div class="container"><p>Enseñar con intriga en 45 segundos · investigación del 23/12/2026</p><h1>Tu reel se queda sin preguntas 15 segundos antes de terminar</h1><p>Comparé 39 videos educativos. En los que rindieron bien, el tramo más largo sin nada por averiguar dura 8 segundos; en los otros, 23,5. Acá está qué cambiar primero, tu reel reescrito dos veces y cómo comprobar si funcionó.</p></div></header>
+<div class="container chart"><p>Cada barra es una pregunta abierta en la cabeza de quien mira. Rayada: no se contesta, o se contesta a medias. En rosa, el tramo final sin ninguna.</p>{{TIMELINES}}</div>
+<nav aria-label="Secciones"><div class="container">{{NAV}}</div></nav>
+<main class="container">{{BODY}}</main>
+<footer class="container">Las etiquetas A, B, C y D están explicadas en la respuesta corta. Las vistas y métricas son del 23/12/2026.</footer>
+</body></html>
