@@ -11,7 +11,7 @@ from functools import partial
 import numpy as np
 from PIL import Image
 
-import kinetic_paths  # suma verification/, donde está el contrato de la lista de cortes, y tools/ del kit
+import kinetic_paths  # adds verification/, where the contract of the cut list lives, and the kit's tools/
 import segments
 import video_encoder
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
@@ -44,7 +44,7 @@ from transcript import CutList, Transcript, TranscriptError
 from video_io import (FFMPEG, TRAILING_REPEAT_LIMIT, VideoReadError, frame_filters, output_filter, probe_duration,
                       read_frame_at)
 
-# El render reparte tramos del reel entre varios procesos (segments.py del kit). KINETIC_WORKERS dice cuántos.
+# The render spreads segments of the reel among several processes (the kit's segments.py). KINETIC_WORKERS sets how many.
 RENDER_WORKERS_VARIABLE = "KINETIC_WORKERS"
 MAIN_MODULE_MARK = b"__main__"
 STILL_READ_WORKERS = max(2, min(8, os.cpu_count() or 2))
@@ -126,7 +126,7 @@ def _use_utf8_output():
 
 
 def _compose(plan, context, recorder=None):
-    """El cuadro (RGB) de un momento cualquiera del plan, sin repartir nada: para los cuadros sueltos."""
+    """The frame (RGB) of any moment of the plan, without spreading anything: for the stills."""
     return compose(job_at(plan, [context.time], []), context, recorder)[..., :3]
 
 
@@ -399,8 +399,8 @@ def write_sound_record(output_path, light_leaks, soundtrack):
 
 
 def render_workers(plan):
-    """Cuántos procesos dibujan los tramos: KINETIC_WORKERS o los que elige el kit según los núcleos. Un plan con piezas
-    propias del script principal, que los otros procesos no conocen, se dibuja en uno solo."""
+    """How many processes draw the segments: KINETIC_WORKERS or what the kit picks for these cores. A plan with pieces of
+    the main script itself, unknown to the other processes, is drawn in a single one."""
     configured = os.environ.get(RENDER_WORKERS_VARIABLE, "").strip()
     if configured and (not configured.isdigit() or int(configured) < 1):
         raise ValueError(f"{RENDER_WORKERS_VARIABLE} admite un número de procesos desde 1 (dice «{configured}»).")
@@ -434,7 +434,7 @@ def _prime_scenes(plan, frame_count, eye_track):
 
 
 def _draw_attempt(plan, frame_count, eye_track, audio_path, audio_filter, workers, device_args, video_args, destination):
-    """Un intento completo con un codificador. Devuelve el layout de todos los cuadros."""
+    """A complete attempt with one encoder. Returns the layout of every frame."""
     started = clock.time()
 
     def progress(done):
@@ -542,10 +542,10 @@ def _read_still(video_path, frame_index, size):
 
 @with_plan_fonts
 def render_stills(plan, times, output_folder):
-    """Cuadros sueltos en PNG para revisar el diseño sin renderizar todo el video.
+    """Stills in PNG to review the design without rendering the whole video.
 
-    Cada cuadro se busca directo en el video (no se decodifica todo lo anterior) y el seguimiento de ojos sale de la
-    caché: 5 cuadros tardan unos segundos en vez de medio minuto. Son los mismos cuadros que en el render."""
+    Each frame is sought directly in the video (nothing before it is decoded) and the eye tracking comes from the cache:
+    5 frames take a few seconds instead of half a minute. They are the same frames as in the render."""
     _use_utf8_output()
     os.makedirs(output_folder, exist_ok=True)
     frame_count, eye_track = _prepare(plan)

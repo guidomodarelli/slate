@@ -1319,7 +1319,7 @@ def test_disk_cache_survives_broken_entries_and_two_writers_of_the_same_key():
 
 
 def _composed_in_order(plan, frame_count, eye_track):
-    """Los cuadros que dibuja el render en un solo tramo, antes de codificarlos."""
+    """The frames the render draws in a single segment, before encoding them."""
     import frame_composer
     import segments
     composed = []
@@ -3768,8 +3768,8 @@ def test_a_prop_is_not_moved_on_top_of_a_text_beside_the_face():
 
 
 def test_the_render_measures_a_far_face_and_keeps_a_pixel_prop_off_it_before_drawing():
-    """Con un crudo de verdad (una cara de prueba grabada de lejos) y los ojos medidos: el render mide la distancia
-    entre los ojos (la caja de la cara de cada cuadro la usa), lo dice y corre el informe que la tapaba."""
+    """With real footage (a test face recorded from afar) and measured eyes: the render measures the distance between
+    the eyes (the face box of every frame uses it), says so and moves the report that covered it."""
     import frame_composer
     import render
     import tracking

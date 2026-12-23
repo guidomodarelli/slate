@@ -6,7 +6,7 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-import kinetic_paths  # noqa: F401  (suma tools/ del kit, donde está raster.py)
+import kinetic_paths  # noqa: F401  (adds the kit's tools/, where raster.py lives)
 import raster
 from constants import (FRAMES_PER_SECOND, CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, DEFOCUS_MAX_RADIUS_PX, DEFOCUS_SECONDS,
                        LEAK_HIGHLIGHT, LEAK_ORANGE, LEAK_STROKE, LEAK_YELLOW, LIGHT_LEAK_FALL_SECONDS,
@@ -119,7 +119,7 @@ class Pixelate:
         self.peak_time = peak_time
 
     def closeness(self, time):
-        """Cuánto falta para el momento más pixelado: 1 en el corte, 0 o menos cuando ya no se nota."""
+        """How close the most pixelated moment is: 1 at the cut, 0 or less when it no longer shows."""
         return 1 - abs(time - self.peak_time) / PIXELATE_HALF_SECONDS
 
     def apply(self, frame, time):
@@ -148,7 +148,7 @@ def zoom_blur(image, strength, center):
     """Desenfoque radial de zoom (varias copias apenas agrandadas, promediadas)."""
     if strength < 0.004:
         return image
-    accumulator = raster.pixels(image).astype(np.uint16)   # la copia sin agrandar (escala 1) es la imagen misma
+    accumulator = raster.pixels(image).astype(np.uint16)   # the copy that is not enlarged (scale 1) is the image itself
     source = raster.pixels(image)
     center_x, center_y = center
     for sample in range(1, ZOOM_BLUR_SAMPLES):

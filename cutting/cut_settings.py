@@ -124,7 +124,7 @@ FILLER_EDGE_MARGIN_SECONDS = 0.02
 
 # Video del corte: H.264 de buena calidad (es un paso intermedio: el reel se vuelve a comprimir)
 VIDEO_CODEC = "libx264"
-# veryfast con un punto menos de CRF guarda lo mismo que medium en un tercio del tiempo (como tools/video_encoder.py)
+# veryfast one CRF below keeps the same as medium in a third of the time (like tools/video_encoder.py)
 VIDEO_CRF = 15
 VIDEO_PRESET = "veryfast"
 OUTPUT_PIXEL_FORMAT = "yuv420p"
@@ -189,7 +189,7 @@ MODEL_DOWNLOAD_TIMEOUT_SECONDS = 60
 # (AGENTS.md, «Videos con varios ganchos»). El cuerpo se renderiza una vez y se une a cada gancho.
 JOIN_TOOL_NAME = "Unir piezas"
 JOIN_TOOL_VERSION = "1.0.0"
-JOIN_VIDEO_CRF = 17                # se vuelve a comprimir una sola vez: casi sin pérdida (el motor usa 20)
+JOIN_VIDEO_CRF = 17                # compressed again only once: almost lossless (the engine uses 20)
 JOIN_AUDIO_SAMPLE_RATE = 48000
 JOIN_FRAME_TOLERANCE = 2           # cuadros de diferencia aceptados entre el layout de una pieza y su video
 JOIN_ID_PREFIX = "p"               # ids del layout sin número (raros): «p2-<id>» en la pieza 2

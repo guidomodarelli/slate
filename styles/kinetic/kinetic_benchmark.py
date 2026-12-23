@@ -9,7 +9,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-import kinetic_paths  # noqa: F401  (suma tools/ del kit)
+import kinetic_paths  # noqa: F401  (adds the kit's tools/)
 import render_benchmark
 from constants import FRAMES_PER_SECOND
 

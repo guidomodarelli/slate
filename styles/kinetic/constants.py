@@ -134,8 +134,8 @@ HAIR_ABOVE_EYES_SOURCE_PX = 375
 VIDEO_CRF = 20
 GRAIN_STRENGTH = 2
 # El volumen (-14 LUFS) se deja en dos pasadas con verification/loudness_normalization.py (M25): ver render.py
-# El color de cada píxel depende solo de su valor: raster.color_table (kit) lo resuelve con una tabla. La viñeta depende
-# del lugar, así que va aparte. COLOR_GRADE_FILTER es la misma apariencia como un solo filtro de FFmpeg.
+# The color of each pixel depends only on its value: raster.color_table (kit) solves it with a table. The vignette
+# depends on the position, so it goes apart. COLOR_GRADE_FILTER is the same look as a single FFmpeg filter.
 COLOR_GRADE = ("eq=contrast=1.10:brightness=-0.03:saturation=0.86,"
                "curves=all='0/0 0.25/0.19 0.5/0.45 0.75/0.74 1/0.94',"
                "colorbalance=rs=0.03:bs=-0.03:rh=0.02:bh=-0.02")

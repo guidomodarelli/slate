@@ -28,7 +28,7 @@ def diagnosis(problem, consequence):
 
 
 def encode(paint, job, size, frame_count, sound, output, crf, *, video_args=None):
-    """El mismo camino que el render: tramos dibujados, codificados con el grano del estilo y unidos con el sonido."""
+    """The same path as the render: segments drawn, encoded with the grain of the style and joined with the sound."""
     take = Path(output).with_suffix(".take.mp4")
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=s={size[0]}x{size[1]}:r={FRAMES_PER_SECOND}:d=2",
                     take], check=True)

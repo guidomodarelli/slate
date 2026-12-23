@@ -22,7 +22,7 @@ VERIFICATION_FOLDER = os.path.join(REPO_FOLDER, "verification")
 if not os.path.isdir(VERIFICATION_FOLDER):
     raise RuntimeError(f"kinetic_paths: no encuentro la carpeta del verificador en «{VERIFICATION_FOLDER}»: el motor usa "
                        "sus contratos y las zonas de Instagram (viene con el repo)")
-# El motor va primero: el corte pone las herramientas del kit adelante, y ahí hay otro «motion».
+# The engine goes first: the cut puts the kit's tools ahead, and there is another «motion» there.
 if sys.path[0] != ENGINE_FOLDER:
     sys.path[:] = [ENGINE_FOLDER] + [folder for folder in sys.path if folder != ENGINE_FOLDER]
 if VERIFICATION_FOLDER not in sys.path:

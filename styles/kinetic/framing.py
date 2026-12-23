@@ -8,7 +8,7 @@ from functools import partial
 import numpy as np
 from PIL import Image
 
-import kinetic_paths  # noqa: F401  (suma tools/ del kit, donde está raster.py)
+import kinetic_paths  # noqa: F401  (adds the kit's tools/, where raster.py lives)
 import raster
 from layout_record import active_recorder
 from constants import CANVAS_HEIGHT, CANVAS_WIDTH, DEFAULT_PUSH_PER_SECOND, FACE_SOURCE_POINT
@@ -85,8 +85,8 @@ def apply_framing(image, framing, zoom, source_scale=1.0):
 
 
 def _transform(image, coefficients, size):
-    """La transformación AFFINE bilineal de Pillow, hecha por el kit. Una máscara (L) sigue siendo L; una imagen sale en
-    un lienzo RGBA nuevo, opaco también afuera del crudo (negro)."""
+    """Pillow's bilinear AFFINE transform, done by the kit. A mask (L) is still L; an image comes out on a new RGBA
+    canvas, opaque outside the raw take too (black)."""
     if image.mode == "L":
         return Image.fromarray(raster.affine(np.asarray(image), coefficients, size, border=0))
     pixels = raster.pixels(image if image.mode == "RGBA" else image.convert("RGBA"))
@@ -139,8 +139,8 @@ class FramingTimeline:
         return framing, zoom, since_change, until_change
 
     def between(self, start, end):
-        """Los mismos encuadres entre start y end: el de antes de start (de ahí sale cuánto pasó desde el corte), los que
-        empiezan en el medio y el que sigue."""
+        """The same framings between start and end: the one before start (it tells how long ago the cut was), the ones
+        that start in between and the next one."""
         first = max(0, bisect.bisect_right(self.times, start) - 1)
         stop = bisect.bisect_right(self.times, end) + 1
         part = copy.copy(self)

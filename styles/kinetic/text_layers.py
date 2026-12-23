@@ -118,7 +118,7 @@ class WordBlock:
                 word.behind_subject = True
 
     def __getstate__(self):
-        """Las copias ya agrandadas se vuelven a hacer: no viajan a otro proceso ni definen cómo se ve el bloque."""
+        """The enlarged copies are made again: they do not travel to another process nor define how the block looks."""
         return {**self.__dict__, "_scaled_cache": {}}
 
     def moment_at(self, video_time):

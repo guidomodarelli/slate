@@ -252,7 +252,7 @@ def test_the_original_attack_keeps_all_samples_and_edited_joins_still_fade():
 
 
 def _numbered_raw(folder):
-    """4 s a 30 cuadros por segundo: el gris de cada cuadro dice cuál es."""
+    """4 s at 30 frames per second: the gray of each frame tells which one it is."""
     path = os.path.join(folder, "numbered.mp4")
     subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", f"color=black:s=64x64:r={FPS}:d=4",
                     "-f", "lavfi", "-i", "sine=duration=4", "-vf", "format=yuv420p,geq=lum='16+N':cb=128:cr=128",
