@@ -1,6 +1,6 @@
 /**
- * Dibujos de fondo de las pantallas de texto. Cada uno habla de lo que se está diciendo.
- * Rojo: trazo. Verde: avance, para que la luz lo recorra en ese orden. Azul: detalle quieto.
+ * Backdrop drawings for the text screens. Each one is about what is being said.
+ * Red: stroke. Green: phase, so the light travels in that order. Blue: still detail.
  */
 import { clamp01 } from "ekia-motion";
 
@@ -9,7 +9,7 @@ export type Backdrop = (context: CanvasRenderingContext2D, random: () => number)
 const stroke = (context: CanvasRenderingContext2D, phase: number, width = 2.6) => { context.strokeStyle = `rgb(255,${Math.round(clamp01(phase) * 255)},0)`; context.lineWidth = width; };
 const DETAIL = "#0000c0", FAINT = "#000070";
 
-/** Almanaque sin un solo día libre: la luz pasa día por día. */
+/** A calendar without a single free day: the light goes day by day. */
 export const fullCalendar: Backdrop = (context, random) => {
   const cell = 118, gap = 16, columns = Math.ceil(BOARD_WIDTH / (cell + gap)), rows = Math.ceil(BOARD_HEIGHT / (cell + gap));
   context.font = "800 24px Bricolage"; context.textBaseline = "top";
@@ -17,15 +17,15 @@ export const fullCalendar: Backdrop = (context, random) => {
     const x = column * (cell + gap) + gap / 2, y = row * (cell + gap) + gap / 2, start = ((row * 0.31) % 0.55) + column / columns * 0.4;
     stroke(context, start); context.beginPath(); context.roundRect(x, y, cell, cell, 14); context.stroke();
     context.fillStyle = DETAIL; context.fillText(String((row * columns + column) % 31 + 1), x + 13, y + 12);
-    if (random() < 0.45) { // tachado
+    if (random() < 0.45) { // crossed out
       stroke(context, start + 0.02, 3); context.beginPath(); context.moveTo(x + 40, y + 50); context.lineTo(x + cell - 22, y + cell - 18); context.moveTo(x + cell - 22, y + 50); context.lineTo(x + 40, y + cell - 18); context.stroke();
-    } else { // turnos anotados
+    } else { // booked appointments
       context.fillStyle = FAINT; context.beginPath(); context.roundRect(x + 13, y + 50, cell - 26, 20, 7); context.roundRect(x + 13, y + 80, (cell - 26) * (0.45 + random() * 0.5), 20, 7); context.fill();
     }
   }
 };
 
-/** Barras y curva que suben arriba; abajo, relojes. La luz trepa por las barras y da la vuelta a cada esfera. */
+/** Rising bars and curve on top, clocks below. The light climbs the bars and goes round each dial. */
 export const growthOverTime: Backdrop = (context, random) => {
   const base = MARGIN + 850, bars = 15, width = BOARD_WIDTH / bars;
   const top = (index: number) => base - 90 - 830 * (index / (bars - 1)) ** 1.5 - (index % 2) * 26;
@@ -63,7 +63,7 @@ export const growthOverTime: Backdrop = (context, random) => {
   }
 };
 
-/** Placa de circuito: para cuando se habla de tecnología. */
+/** Circuit board: only for when the topic is technology. */
 export const circuit: Backdrop = (context, random) => {
   const STEP = 60, TRACES = 74, PHASE_PIXELS = 1900;
   for (let trace = 0; trace < TRACES; trace++) {

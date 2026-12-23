@@ -1,4 +1,4 @@
-/** El robotito de Guido en cubos: saco azul, corbata roja, auriculares con micrófono, ojos de luz y propulsor. */
+/** Guido's little robot in voxels: blue jacket, red tie, headset with microphone, glowing eyes and thruster. */
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { Box, useMovie, type Expression, type Look } from "ekia-motion";
@@ -8,10 +8,10 @@ const INK = {
   shell: "#F3F5F9", shellShade: "#C3CBDA", visor: "#090B12", eye: "#FFD000", red: "#D92B3A", redDark: "#8E1826",
   navy: "#2B4180", navyLight: "#3D59A6", navyDark: "#1A2850", shirt: "#F4F5F8", gold: "#FFC61A", joint: "#4A5164",
 };
-/** Mismo largo de brazo que la persona de EKIA: las manos llegan a los mismos objetos. */
+/** Same arm length as EKIA's person: the hands reach the same objects. */
 const UPPER = 0.36, FORE = 0.42;
 
-/** Fueguito que lo mantiene en el aire. */
+/** Small flame that keeps it in the air. */
 function Flame({ radius = 0.11, height = 0.3 }) {
   const flame = useRef<THREE.Group>(null!);
   useMovie((time) => { flame.current.scale.set(1 + Math.sin(time * 31) * 0.06, 1 + Math.sin(time * 23) * 0.12 + Math.sin(time * 41) * 0.06, 1); });
@@ -24,7 +24,7 @@ function Flame({ radius = 0.11, height = 0.3 }) {
 }
 
 const FACE = { width: 46, height: 32, eyeWidth: 9, eyeHeight: 13, left: 9, right: 28, top: 11, brow: 6 };
-/** Ojos y cejas de luz: arcos cuando se alegra, ceja interior arriba cuando se preocupa y abajo cuando hace fuerza. */
+/** Glowing eyes and brows: arcs when happy, inner brow up when worried and down when straining. */
 function drawEyes(context: CanvasRenderingContext2D, { brow, mouth, gaze, openness }: Expression) {
   const { eyeWidth, eyeHeight } = FACE, happy = mouth === "grin", effort = brow === -2 || mouth === "effort", sad = !effort && (brow < 0 || mouth === "sad");
   const dot = (x: number, y: number) => context.fillRect(x + gaze[0] * 3, y + (happy ? 0 : gaze[1] * 2), 1, 1);

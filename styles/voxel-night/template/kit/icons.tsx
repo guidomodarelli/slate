@@ -1,4 +1,4 @@
-/** Dibujos de cubitos para las pantallas de texto. Medidas en píxeles del reel; cada uno cuenta algo con su movimiento. */
+/** Voxel drawings for the text screens. Sizes are in reel pixels; each one tells something with its movement. */
 import { useRef } from "react";
 import * as THREE from "three";
 import { clamp01, easeIn, easeInOut, letteringPosition, mix, pulse, ramp, useMovie, worldPerPixel } from "ekia-motion";
@@ -6,13 +6,13 @@ import { Voxels, insideRounded, type Cells } from "./voxels";
 
 const UNIT = worldPerPixel(10), INK = "#1B1614", BONE = "#F4EEE6";
 const FRONT = 0.35, OVERSHOOT = 1.9;
-/** Llega, se pasa un poco y vuelve. */
+/** Arrives, overshoots a little and comes back. */
 export const spring = (progress: number) => 1 + (OVERSHOOT + 1) * (progress - 1) ** 3 + OVERSHOOT * (progress - 1) ** 2;
 const appear = (time: number, at: number) => Math.max(0.001, ramp(time, at - 0.08, at + 0.32, spring));
 
 interface Place { x: number; y: number; size: number }
 
-// ── Carita ──────────────────────────────────────────────────────────────
+// ── Face ──────────────────────────────────────────────────────────────
 const FACE_CELLS: Cells = [19, 19, 7];
 const EYES = [[6, 11], [6, 12], [6, 10], [12, 11], [12, 12], [12, 10], [7, 11], [7, 12], [7, 10], [11, 11], [11, 12], [11, 10]];
 const SMILE = [[4, 7], [5, 6], [6, 5], [7, 4], [8, 4], [9, 4], [10, 4], [11, 4], [12, 5], [13, 6], [14, 7], [5, 7], [13, 7], [6, 6], [12, 6], [7, 5], [8, 5], [9, 5], [10, 5], [11, 5]];
@@ -28,7 +28,7 @@ const paintFace = (sad: boolean) => (x: number, y: number, z: number) => {
   return y < 4 ? "#E89A12" : "#FFC61A";
 };
 
-/** Alguien que espera: gira, se pone triste en `saddens` y sale volando en `leaves`. */
+/** Someone waiting: spins, turns sad at `saddens` and flies away at `leaves`. */
 export function WaitingFace({ x, y, size, at, saddens, leaves, push }: Place & { at: number; saddens: number; leaves: number; push: readonly [number, number] }) {
   const holder = useRef<THREE.Group>(null!), happy = useRef<THREE.Group>(null!), sad = useRef<THREE.Group>(null!);
   const [homeX, homeY] = letteringPosition(x, y), unit = size * UNIT / FACE_CELLS[0];
@@ -44,7 +44,7 @@ export function WaitingFace({ x, y, size, at, saddens, leaves, push }: Place & {
     <group ref={sad}><Voxels cells={FACE_CELLS} unit={unit} paint={paintFace(true)} /></group></group>;
 }
 
-// ── Monedas ─────────────────────────────────────────────────────────────
+// ── Coins ─────────────────────────────────────────────────────────────
 const COIN_CELLS: Cells = [17, 3, 17], DOLLAR = ["..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#.."];
 const GOLD = "#FFC61A", GOLD_DARK = "#E08A0C", GOLD_LIGHT = "#FFE07A";
 const paintCoin = (x: number, y: number, z: number) => {
@@ -59,8 +59,8 @@ const paintDollar = (x: number, y: number, z: number) => {
   return inside ? "#8A4A06" : far > 6.6 ? GOLD_LIGHT : GOLD;
 };
 
-/** Pila que crece moneda a moneda: `landings` son los instantes en que apoya cada una. `y` es la base. */
-export function CoinStack({ x, y, size, landings, spinner }: Place & { landings: readonly number[]; /** Cuándo aparece la moneda parada que gira arriba. */ spinner?: number }) {
+/** A stack that grows coin by coin: `landings` are the times each one lands. `y` is the base. */
+export function CoinStack({ x, y, size, landings, spinner }: Place & { landings: readonly number[]; /** When the upright spinning coin appears on top. */ spinner?: number }) {
   const coins = useRef<THREE.Group>(null!), standing = useRef<THREE.Group>(null!);
   const [homeX, homeY] = letteringPosition(x, y), unit = size * UNIT / COIN_CELLS[0], thick = unit * 3;
   useMovie((time) => {
@@ -83,7 +83,7 @@ export function CoinStack({ x, y, size, landings, spinner }: Place & { landings:
   </group>;
 }
 
-// ── Reloj ───────────────────────────────────────────────────────────────
+// ── Clock ───────────────────────────────────────────────────────────────
 const CLOCK_CELLS: Cells = [25, 25, 5];
 const paintClock = (x: number, y: number, z: number) => {
   const dx = x - 12, dy = y - 12, far = Math.hypot(dx, dy);
@@ -93,7 +93,7 @@ const paintClock = (x: number, y: number, z: number) => {
   const mark = (Math.abs(dx) <= 0.5 && Math.abs(dy) >= 8) || (Math.abs(dy) <= 0.5 && Math.abs(dx) >= 8) || (Math.abs(dx) === Math.abs(dy) && far > 8.4);
   return z === 3 && mark ? INK : BONE;
 };
-/** Reloj que da la vuelta entera entre `turns` y termina en la misma hora. */
+/** A clock that goes all the way round during `turns` and ends at the same hour. */
 export function LoopingClock({ x, y, size, at, turns }: Place & { at: number; turns: readonly [number, number] }) {
   const holder = useRef<THREE.Group>(null!), hour = useRef<THREE.Group>(null!), minute = useRef<THREE.Group>(null!);
   const [homeX, homeY] = letteringPosition(x, y), unit = size * UNIT / CLOCK_CELLS[0];
@@ -110,7 +110,7 @@ export function LoopingClock({ x, y, size, at, turns }: Place & { at: number; tu
     <group position-z={unit * 3}><group ref={minute}>{hand([1.0, 9, 1], "#FF6B1A")}</group></group></group>;
 }
 
-// ── Maletín ─────────────────────────────────────────────────────────────
+// ── Work case ─────────────────────────────────────────────────────────────
 const CASE_CELLS: Cells = [25, 20, 8];
 const paintCase = (x: number, y: number, z: number) => {
   if (y >= 15) return z >= 3 && z <= 4 && x >= 8 && x <= 16 && (y >= 18 || x <= 9 || x >= 15) ? "#3A2219" : null;
@@ -119,7 +119,7 @@ const paintCase = (x: number, y: number, z: number) => {
   if (y === 8 || y === 7) return "#4A2A1A";
   return x < 2 || x > 22 ? "#A5633C" : "#8A4E2E";
 };
-/** El trabajo: quiere crecer en `grows` y vuelve a su tamaño en `settles`. */
+/** The work: tries to grow at `grows` and goes back to its size at `settles`. */
 export function WorkCase({ x, y, size, at, grows, settles }: Place & { at: number; grows: number; settles: number }) {
   const holder = useRef<THREE.Group>(null!);
   const [homeX, homeY] = letteringPosition(x, y), unit = size * UNIT / CASE_CELLS[0];

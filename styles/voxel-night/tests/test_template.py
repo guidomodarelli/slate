@@ -3,6 +3,7 @@
 Run with the kit Python (no pytest needed):  python styles/voxel-night/tests/test_template.py
 """
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -18,10 +19,19 @@ from motion import project as projects, rendering  # noqa: E402
 TEMPLATE = Path(__file__).resolve().parents[1] / "template"
 MISSING = rendering.missing_reason()
 FEW_SAMPLES = 2
+COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
+SPANISH_LETTERS = re.compile(r"[áéíóúñ¿¡«»]", re.IGNORECASE)
 
 
 def share(picture, mask):
     return mask(*(picture[..., channel] for channel in range(3))).mean()
+
+
+class LanguageTests(unittest.TestCase):
+    def test_code_comments_are_in_english(self):
+        spanish = [f"{path.name}: {comment[:60]}" for path in sorted(TEMPLATE.rglob("*.ts*"))
+                   for comment in COMMENT.findall(path.read_text(encoding="utf-8")) if SPANISH_LETTERS.search(comment)]
+        self.assertEqual(spanish, [], "los comentarios del código van en inglés (AGENTS.md)")
 
 
 @unittest.skipIf(MISSING, f"motor 3D: {MISSING}")

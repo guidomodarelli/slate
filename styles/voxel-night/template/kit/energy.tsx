@@ -1,6 +1,6 @@
 /**
- * Luz de las pantallas tipográficas: fondo vivo, estela con brillo profundo y chispas.
- * Todo está en píxeles del reel y depende solo del instante, sin estado entre cuadros.
+ * Light for the text screens: living backdrop, trail with a deep glow, and sparks.
+ * Everything is in reel pixels and depends only on the time, with no state between frames.
  */
 import { useMemo, useRef, type ReactNode } from "react";
 import * as THREE from "three";
@@ -8,16 +8,16 @@ import { clamp01, letteringPosition, useMovie } from "ekia-motion";
 import { BOARD_HEIGHT, BOARD_WIDTH, type Backdrop } from "./backdrops";
 
 type Point = readonly [x: number, y: number];
-/** Golpe de luz: dónde, cuándo y cuánta fuerza. */
+/** Burst of light: where, when and how strong. */
 export interface Impact { x: number; y: number; at: number; power: number }
-export interface Burst extends Impact { count: number; /** Ancho del que salen, en píxeles. */ width?: number; height?: number }
+export interface Burst extends Impact { count: number; /** Width they come out of, in pixels. */ width?: number; height?: number }
 
 const EMBER = "#FF6B1A", HOT = "#FFD9A8", TEAL = "#4E9A98";
 const [ORIGIN_X, ORIGIN_Y] = letteringPosition(0, 0), UNIT = letteringPosition(1, 0)[0] - ORIGIN_X;
 const BACKGROUND_ORDER = -30, TRAIL_ORDER = -20, SPARK_ORDER = -10, FRONT_SPARK_ORDER = 20, FRONT_SHARE = 0.14;
 const glowing = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending } as const;
 
-/** Azar repetible: dos renders dan el mismo cuadro. */
+/** Repeatable randomness: two renders give the same frame. */
 function seeded(seed: number) {
   let state = seed;
   return () => {
@@ -28,11 +28,11 @@ function seeded(seed: number) {
   };
 }
 
-/** Lleva a sus hijos a píxeles del reel: x a la derecha, y hacia abajo. */
+/** Maps its children to reel pixels: x to the right, y down. */
 export const Pixels = ({ children }: { children: ReactNode }) =>
   <group position={[ORIGIN_X, ORIGIN_Y, 0]} scale={[UNIT, -UNIT, UNIT]}>{children}</group>;
 
-// ── Fondo ───────────────────────────────────────────────────────────────
+// ── Backdrop ───────────────────────────────────────────────────────────────
 const BOARD_DEPTH = -260, MAX_IMPACTS = 8, BACKDROP_BLUR = 2.4;
 
 function drawBoard(backdrop: Backdrop, seed: number) {
@@ -42,7 +42,7 @@ function drawBoard(backdrop: Backdrop, seed: number) {
   context.fillStyle = "#000"; context.fillRect(0, 0, BOARD_WIDTH, BOARD_HEIGHT);
   context.lineCap = "round";
   backdrop(context, seeded(seed));
-  // Fuera de foco: la vista se queda en lo que está adelante.
+  // Out of focus: the eye stays on what is in front.
   const soft = document.createElement("canvas"); soft.width = BOARD_WIDTH; soft.height = BOARD_HEIGHT;
   const lens = soft.getContext("2d")!; lens.filter = `blur(${BACKDROP_BLUR}px)`; lens.drawImage(canvas, 0, 0);
   const texture = new THREE.CanvasTexture(soft);
@@ -71,7 +71,7 @@ const BOARD_FRAGMENT = /* glsl */ `
     }
     float lit = exp(-distance(vPixel, light.xy) / 300.0) * light.z;
     float edge = smoothstep(1250.0, 250.0, distance(vPixel, vec2(540.0, 850.0)));
-    // Es fondo: siempre por debajo de lo que se lee, y más apagado todavía detrás de las letras.
+    // It is a backdrop: always below what is read, and even dimmer behind the letters.
     float quiet = mix(0.42, 1.0, smoothstep(0.55, 1.15, length((vPixel - vec2(500.0, 860.0)) / vec2(560.0, 640.0))));
     float drawing = min(0.018 * edge + 0.16 * wave + 0.10 * lit, 0.13) * quiet;
     vec3 color = vec3(0.0060, 0.0052, 0.0044) * 0.75;
@@ -84,7 +84,7 @@ const BOARD_FRAGMENT = /* glsl */ `
 
 const linearColor = (hex: string) => new THREE.Color(hex);
 
-/** Fondo muy oscuro con un dibujo del tema. La luz lo recorre y cada golpe lo enciende en onda. */
+/** Very dark backdrop with a drawing of the topic. The light travels along it and each burst lights it up in a wave. */
 export function LivingBackdrop({ draw, impacts, light, seed = 5 }: { draw: Backdrop; impacts: readonly Impact[]; light?: (time: number) => readonly [number, number, number]; seed?: number }) {
   if (impacts.length > MAX_IMPACTS) throw new Error(`energy:LivingBackdrop: hay ${impacts.length} golpes y entran ${MAX_IMPACTS}.`);
   const mesh = useRef<THREE.Mesh>(null!);
@@ -105,17 +105,17 @@ export function LivingBackdrop({ draw, impacts, light, seed = 5 }: { draw: Backd
   return <mesh ref={mesh} geometry={geometry} material={material} renderOrder={BACKGROUND_ORDER} frustumCulled={false} />;
 }
 
-// ── Estela ──────────────────────────────────────────────────────────────
+// ── Trail ──────────────────────────────────────────────────────────────
 const RIBBON_STEPS = 420, RIBBON_HALF = 46, HALO_SPOTS = 40, HALO_SIZE = 460, MEMORY_SECONDS = 0.5, SHORTEST_TAIL = 70;
 export interface Trail {
   length: number;
-  /** Recorrido de la punta, en píxeles, en un instante. */
+  /** Position of the tip, in pixels, at a given time. */
   travelled: (time: number) => number;
   at: (distance: number) => { position: THREE.Vector3; tangent: THREE.Vector3 };
   points: readonly { position: THREE.Vector3; tangent: THREE.Vector3 }[];
 }
 
-/** Curva suave por los puntos; `progress` dice cuánto recorrió la punta, de 0 a 1. */
+/** Smooth curve through the points; `progress` says how far the tip has gone, from 0 to 1. */
 export function trailThrough(points: readonly Point[], progress: (time: number) => number): Trail {
   const curve = new THREE.CatmullRomCurve3(points.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, "centripetal");
   curve.arcLengthDivisions = 900;
@@ -124,7 +124,7 @@ export function trailThrough(points: readonly Point[], progress: (time: number) 
   return { length, at, travelled: (time) => clamp01(progress(time)) * length,
     points: Array.from({ length: RIBBON_STEPS + 1 }, (_, step) => at(length * step / RIBBON_STEPS)) };
 }
-/** Posición y fuerza de la punta, para que ilumine el fondo. */
+/** Position and strength of the tip, so it lights the backdrop. */
 export const trailLight = (trail: Trail, time: number): [number, number, number] => {
   const travelled = trail.travelled(time), { position } = trail.at(travelled), speed = travelled - trail.travelled(time - 0.1);
   return [position.x, position.y, travelled <= 0 || travelled >= trail.length ? 0 : clamp01(speed / 60)];
@@ -132,14 +132,14 @@ export const trailLight = (trail: Trail, time: number): [number, number, number]
 
 const RIBBON_VERTEX = /* glsl */ `attribute vec2 along; varying vec2 vAlong;
   void main() { vAlong = along; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-/** Núcleo casi blanco y filamentos. La cinta es angosta para no plegarse en las curvas: el halo va aparte. */
+/** Near-white core and filaments. The ribbon is narrow so it does not fold on curves: the halo is separate. */
 const RIBBON_FRAGMENT = /* glsl */ `
   uniform float head, tail, time, power; uniform vec3 ember, hot, teal; varying vec2 vAlong;
   float line(float away, float width) { return exp(-away * away / (width * width)); }
   void main() {
     float behind = head - vAlong.x, side = vAlong.y;
     float age = clamp(behind / tail, 0.0, 1.0), body = pow(1.0 - age, 1.7);
-    // Delante de la punta el halo se cierra redondo.
+    // Ahead of the tip the halo closes round.
     float ahead = max(-behind, 0.0), away = length(vec2(ahead, side));
     float edge = smoothstep(${RIBBON_HALF}.0, ${RIBBON_HALF - 16}.0, away);
     float open = smoothstep(0.0, 0.25, age);
@@ -166,7 +166,7 @@ const HALO_FRAGMENT = /* glsl */ `uniform vec3 ember, teal; varying vec2 vCorner
     gl_FragColor = vec4(mix(teal, ember, smoothstep(0.02, 0.35, vFade)) * soft * vFade, 1.0);
   }`;
 
-/** Brillo profundo: manchas suaves sobre la cola, que se suman sin plegarse en las curvas cerradas. */
+/** Deep glow: soft spots along the tail that add up without folding on tight curves. */
 function TrailHalo({ trail, power }: { trail: Trail; power: (time: number) => number }) {
   const { geometry, material, spots } = useMemo(() => {
     const quads = new THREE.InstancedBufferGeometry(), plane = new THREE.PlaneGeometry(1, 1);
@@ -187,7 +187,7 @@ function TrailHalo({ trail, power }: { trail: Trail; power: (time: number) => nu
   return <mesh geometry={geometry} material={material} renderOrder={TRAIL_ORDER - 1} frustumCulled={false} />;
 }
 
-/** Estela de luz detrás del texto. Su largo sale de la velocidad de la punta: al frenar, se recoge. */
+/** Light trail behind the text. Its length comes from the tip's speed: it draws in when it slows down. */
 export function LightTrail({ trail, power = () => 1 }: { trail: Trail; power?: (time: number) => number }) {
   const { geometry, material } = useMemo(() => {
     const positions: number[] = [], along: number[] = [], faces: number[] = [];
@@ -212,7 +212,7 @@ export function LightTrail({ trail, power = () => 1 }: { trail: Trail; power?: (
   return <><TrailHalo trail={trail} power={power} /><mesh geometry={geometry} material={material} renderOrder={TRAIL_ORDER} frustumCulled={false} /></>;
 }
 
-// ── Chispas ─────────────────────────────────────────────────────────────
+// ── Sparks ─────────────────────────────────────────────────────────────
 interface Spark { x: number; y: number; z: number; speedX: number; speedY: number; birth: number; life: number; size: number; drag: number; gravity: number; heat: number }
 const SPARK_VERTEX = /* glsl */ `
   attribute vec3 origin; attribute vec2 speed; attribute vec4 span; attribute vec2 nature; uniform float time;
@@ -251,9 +251,9 @@ function sparkQuads(sparks: readonly Spark[]) {
   return quads;
 }
 
-/** Chispas con peso y freno propios: salen de cada golpe, caen de la estela y dejan brasas flotando. */
+/** Sparks with their own weight and drag: they fly out of each burst, fall from the trail and leave embers floating. */
 export function Sparks({ bursts, trail, trailSpan, embers, seed = 11 }:
-  { bursts: readonly Burst[]; trail?: Trail; /** Tramo en que la estela suelta chispas y cuántas por segundo. */ trailSpan?: readonly [number, number, number]; /** Tramo y cantidad de brasas. */ embers: readonly [number, number, number]; seed?: number }) {
+  { bursts: readonly Burst[]; trail?: Trail; /** Span in which the trail sheds sparks, and how many per second. */ trailSpan?: readonly [number, number, number]; /** Span and number of embers. */ embers: readonly [number, number, number]; seed?: number }) {
   const { layers, material } = useMemo(() => {
     const random = seeded(seed), sparks: Spark[] = [];
     const spread = (from: number, to: number) => from + (to - from) * random();
@@ -275,7 +275,7 @@ export function Sparks({ bursts, trail, trailSpan, embers, seed = 11 }:
     const [start, end, count] = embers;
     for (let index = 0; index < count; index++) sparks.push({ x: spread(0, 1080), y: spread(100, 1950), z: spread(-200, 260), speedX: spread(-60, 60), speedY: spread(-170, -40),
       birth: spread(start - 2.5, end), life: spread(2, 4), size: spread(1.2, 4.2), drag: 0.2, gravity: 0, heat: random() < 0.35 ? -1 : spread(0, 0.5) });
-    // Casi todas van detrás del texto, para que se lea; unas pocas por delante dan profundidad.
+    // Almost all go behind the text, so it stays readable; a few in front add depth.
     const front: Spark[] = [], back: Spark[] = [];
     for (const spark of sparks) (random() < FRONT_SHARE ? front : back).push(spark);
     return { layers: [sparkQuads(back), sparkQuads(front)], material: new THREE.ShaderMaterial({ ...glowing, vertexShader: SPARK_VERTEX, fragmentShader: SPARK_FRAGMENT,

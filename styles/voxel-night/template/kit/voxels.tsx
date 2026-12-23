@@ -1,11 +1,11 @@
-/** Piezas de cubitos: la base del robotito y de los dibujos. */
+/** Voxel parts: the base of the robot and the drawings. */
 import { useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export type Cells = [number, number, number];
 
-/** Sólido de cubitos: `paint` da el color de cada celda, o null donde no hay nada. */
+/** Voxel solid: `paint` gives the color of each cell, or null where there is nothing. */
 export function Voxels({ cells: [width, height, depth], unit, paint, roughness = 0.6, ...rest }:
   { cells: Cells; unit: number; paint: (x: number, y: number, z: number) => string | null; roughness?: number; [prop: string]: unknown }) {
   const geometry = useMemo(() => {
@@ -25,7 +25,7 @@ export function Voxels({ cells: [width, height, depth], unit, paint, roughness =
   }, []);
   return <mesh geometry={geometry} castShadow receiveShadow {...rest}><meshStandardMaterial vertexColors roughness={roughness} /></mesh>;
 }
-/** ¿El centro de la celda cae adentro de una caja redondeada que llena la grilla? */
+/** Whether the center of the cell falls inside a rounded box that fills the grid. */
 export function insideRounded([x, y, z]: Cells, [width, height, depth]: Cells, radius: number) {
   const out = [[x, width], [y, height], [z, depth]].map(([at, size]) => Math.max(0, Math.abs(at + 0.5 - size / 2) - (size / 2 - radius)));
   return Math.hypot(...out) <= radius;

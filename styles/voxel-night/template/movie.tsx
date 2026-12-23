@@ -1,4 +1,4 @@
-/** Película de ejemplo del estilo «Vóxel nocturno»: cambiá los textos, los dibujos y los tiempos por los de tu pieza. */
+/** Sample movie of the voxel-night style: replace the texts, the drawings and the times with those of your piece. */
 import { useRef } from "react";
 import type { Group } from "three";
 import {
@@ -11,7 +11,7 @@ import { CoinStack, LoopingClock } from "./kit/icons";
 import { robot } from "./kit/robot";
 import { CUES, SHOTS, SUBTITLES } from "./script";
 
-// Un golpe de luz por palabra fuerte, en el lugar y el instante en que aparece.
+// One burst of light per strong word, at the place and time it appears.
 const BURSTS: readonly Burst[] = [
   { x: 340, y: 500, at: 0.1, power: 0.4, count: 60, width: 460 },
   { x: 480, y: 710, at: CUES.coins[0], power: 0.9, count: 220, width: 700, height: 150 },
