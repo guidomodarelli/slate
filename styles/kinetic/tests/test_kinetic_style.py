@@ -466,6 +466,7 @@ def test_the_render_leaves_the_sound_record_next_to_the_reel():
 VOICED_SPANS = ((1.5, 3.5), (5.5, 7.5))   # a 2 s pause in the middle and a silent tail for the music's fade out
 MUSIC_TEST_REEL_SECONDS = 10.0
 MUSIC_TEST_TRACK_SECONDS = 4.0             # shorter than the reel: it has to repeat with its crossfade
+MUSIC_TEST_SEED = 1                   # without a seed the noise changes on every run and its level drifts past the margin
 
 
 def _voice_with_pause(folder, voice_dbfs=-24.0):
@@ -514,7 +515,7 @@ def _music_track(folder, seconds=MUSIC_TEST_TRACK_SECONDS):
     """A test track: pink noise, as steady as a music bed, made with the kit's ffmpeg."""
     path = os.path.join(folder, "tema.wav")
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i",
-                    f"anoisesrc=color=pink:amplitude=0.3:duration={seconds}:sample_rate=48000", "-ac", "2", path],
+                    f"anoisesrc=color=pink:amplitude=0.3:duration={seconds}:sample_rate=48000:seed={MUSIC_TEST_SEED}", "-ac", "2", path],
                    check=True, capture_output=True)
     return path
 
