@@ -157,7 +157,10 @@ class ShellCommandsTest(GuardTestCase):
     def test_a_second_wrangler_inside_reloop_is_blocked(self):
         for command in ("npx wrangler dev -c dist/reloop/wrangler.json --port 9000", "bunx wrangler@4 dev",
                         "wrangler --config wrangler.toml dev", "node node_modules/wrangler/bin/wrangler.js dev",
-                        "npx wrangler pages dev dist --port 9000"):
+                        "npx wrangler pages dev dist --port 9000",
+                        'npx wrangler --config "my config.toml" pages dev dist',
+                        'npx wrangler --config "my config.toml" dev', "bunx wrangler -c 'a b/c d.json' --local dev",
+                        'npx wrangler --config="my config.toml" dev'):
             with self.subTest(command=command):
                 message = self.assert_blocked("Bash", {"command": command}, cwd=self.reloop)
                 self.assertIn("No se prende otro wrangler", message)

@@ -3107,7 +3107,7 @@
       "date": "2026-12-23",
       "commit": null,
       "evidence": "El guardián seguía con la estructura anterior de Reloop (dist/_worker.js y wrangler pages dev). Al frenar una edición de dist/reloop/index.js mandaba a editar web/public/reloop/index.js, que no existe, y dejaba pasar «wrangler dev» dentro de reloop/, que comparte .wrangler/ con el Reloop que está andando y lo cuelga.",
-      "verified_by": "hooks/tests/test_reloop_live_edit_guard.py: las pruebas de la estructura nueva y de las cinco formas de prender wrangler fallaban antes del arreglo y ahora pasan. También comprueban que buscar o nombrar «wrangler dev» en un texto no se frena.",
+      "verified_by": "hooks/tests/test_reloop_live_edit_guard.py: las pruebas de la estructura nueva y de las formas de prender wrangler (también con rutas con espacios) fallaban antes del arreglo y ahora pasan. También comprueban que buscar o nombrar «wrangler dev» en un texto no se frena.",
       "files": [
         "hooks/reloop_live_edit_guard.py",
         "hooks/tests/test_reloop_live_edit_guard.py"

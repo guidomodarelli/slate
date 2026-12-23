@@ -94,9 +94,15 @@ PACKAGE_MANAGERS = {"npm", "pnpm", "yarn"}
 PACKAGE_DEV_SCRIPTS = {"dev", "start"}
 PACKAGE_FOLDER_OPTIONS = {"--prefix", "-C", "--dir", "--cwd"}
 WORKING_DIRECTORY_PARAMETERS = ("-workingdirectory",)
-# «wrangler dev» or «wrangler pages dev», with options in between (-c x, --config=x) but not another subcommand
-WRANGLER_DEV = re.compile(r"""wrangler(?:\.js|\.cmd)?(?:@[^\s"',]+)?(?:[\s"',]+(?:pages|-[^\s"',]+(?:[\s"',]+[^\s"',-][^\s"',]*)?))*"""
-                          r"""[\s"',]+dev(?=$|[\s"',;)\]])""", re.IGNORECASE)
+# «wrangler dev» written inside a single word (Start-Process -ArgumentList "wrangler dev", inline code): between wrangler
+# and dev only options fit, not another subcommand. Separate words are read one by one (_starts_wrangler_dev).
+WRANGLER_DEV_TEXT = re.compile(
+    r"""wrangler(?:\.js|\.cmd)?(?:\b.*\bpages\b.*\bdev\b"""
+    r"""|(?:@[^\s"',]+)?(?:[\s"',]+-[^\s"',]+(?:[\s"',]+[^\s"',-][^\s"',]*)?)*[\s"',]+dev(?=$|[\s"',;)\]]))""",
+    re.IGNORECASE | re.DOTALL)
+WRANGLER_PROGRAM = re.compile(r"wrangler(\.js|\.cmd)?(@.+)?", re.IGNORECASE)
+WRANGLER_DEV_SUBCOMMAND = "dev"
+WRANGLER_PAGES_SUBCOMMAND = "pages"
 # They only name wrangler in a text (a search, a commit message): they never start it
 TEXT_COMMANDS = {"grep", "rg", "ag", "echo", "printf", "git", "gh", "cat", "head", "tail", "sed", "awk", "select-string",
                  "write-output", "write-host"}
@@ -396,6 +402,25 @@ def _public_path_in_code(text, paths, folder):
     return paths.live
 
 
+def _starts_wrangler_dev(words):
+    """True for «wrangler [options] [pages] [options] dev», one shell word at a time: an option's value can have spaces."""
+    programs = [index for index, word in enumerate(words) if WRANGLER_PROGRAM.fullmatch(basename_of(word))]
+    if not programs:
+        return False
+    takes_value = False
+    for word in words[programs[0] + 1:]:
+        lowered = word.lower()
+        if lowered == WRANGLER_DEV_SUBCOMMAND:
+            return True
+        if word.startswith("-"):
+            takes_value = "=" not in word
+        elif lowered == WRANGLER_PAGES_SUBCOMMAND or takes_value:
+            takes_value = False
+        else:
+            return False   # another subcommand (deploy, r2...)
+    return False
+
+
 class CommandScanner:
     """Finds what each simple command would do to the live Reloop; scan_commands calls it once per simple command."""
 
@@ -475,7 +500,7 @@ class CommandScanner:
         """A second ``wrangler dev`` (or ``npm run dev``) started inside the Reloop folder."""
         if name in TEXT_COMMANDS:
             return []
-        starts_dev = bool(WRANGLER_DEV.search(" ".join(words)))
+        starts_dev = _starts_wrangler_dev(words) or bool(WRANGLER_DEV_TEXT.search(" ".join(words)))
         run_folder = folder
         if name in PACKAGE_MANAGERS:
             lowered = [argument.lower() for argument in arguments]
