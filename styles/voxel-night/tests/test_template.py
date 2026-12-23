@@ -52,6 +52,7 @@ class TemplateTests(unittest.TestCase):
         corner = self.text[1500:, :]
         self.assertGreater(corner.max(axis=2).std(), 1.5, "el fondo del tema no se ve abajo de las letras")
         self.assertLess(np.percentile(corner.max(axis=2), 99), 110, "el fondo brilla tanto que compite con el texto")
+        self.assertLess(self.text[:200, :200].max(axis=2).mean(), 60, "hay una luz prendida en la esquina que nadie pidió")
         gold = share(self.text[540:830, 710:890], lambda red, green, blue: (red > 170) & (green > 120) & (blue < 110))
         self.assertGreater(gold, .1, "faltan las monedas en bloques")
 
