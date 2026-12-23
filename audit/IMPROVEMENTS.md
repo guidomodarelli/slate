@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 152 hechas (16 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 153 hechas (17 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (152)
+## Hecho (153)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -162,6 +162,7 @@
 | 2026-12-22 | `bec0ba1` | M64 | **Pixelado en los tramos largos sin apoyo visual de la edición automática.** Cuando ninguna ilustración servía para lo que se decía, quedaban 9,8 s con solo la cara y los subtítulos, y rhythm.bare-stretch frenaba la entrega (error desde 8 s). | test_a_long_stretch_without_artwork_gets_a_pixelate_on_the_cut_that_opens_an_idea: 12,8 s sin apoyo antes, menos de 8 después. La misma toma real se entregó en el primer intento, con el pixelado en el corte de 27,28 s. |
 | 2026-12-22 | `8c072cc` | M65 | **Variedad en la edición automática: tres planos, más palabras de color y ningún dibujo repetido.** La toma real de 41 s se entregó con avisos del verificador: la escena alarm_clock aparece dos veces (8,72 s y 31,80 s), la cámara usa 2 planos de zoom y se piden 3, y hay 12 palabras de color y se piden unas 17. | Pruebas que fallaban antes: tres planos de zoom, palabras de color suficientes sin pintar enlaces ni descansos pedidos, y un dibujo ya visto que no vuelve. La misma toma real se volvió a editar entera: los tres avisos desaparecieron, con 17 palabras de color (antes 12). El tramo más largo sin apoyo visual pasó de 6,2 a 7,4 s, porque el despertador repetido ya no lo corta. |
 | 2026-12-23 | *sin commit todavía* | M66 | **El verificador ya no pide que el reel termine en una pregunta.** «Agenda llena» cierra con «Escribime por privado cuántos clientes atendés hoy…», que es el pedido del guion, y el verificador avisaba igual «el reel no termina en una pregunta». El chequeo solo leía la transcripción, así que no podía saber qué pedido tenía el guion. | Prueba que fallaba antes: un reel que cierra sin pregunta no recibe ningún resultado que la nombre. La revisión del guion (script_hook.py) sigue igual: exige «?» solo si el pedido es una pregunta. |
+| 2026-12-23 | *sin commit todavía* | M67 | **Estilo nuevo «Vóxel nocturno»: reels en 3D de cubitos desde una voz en off.** El robotito, el fondo, la estela, las chispas y los dibujos vivían solo en la carpeta de «Agenda llena», que no va al repo: otra pieza tenía que rehacerlos. | La plantilla se dibuja con el motor 3D real: las pantallas de texto llevan fondo y dibujos, la luz se mueve sin tapar las letras y aparece el robotito. |
 
 ## En curso (1)
 

@@ -2989,6 +2989,24 @@
         "skill-rules/editar-reels.md",
         "AGENTS.md"
       ]
+    },
+    {
+      "id": "M67",
+      "title": "Estilo nuevo «Vóxel nocturno»: reels en 3D de cubitos desde una voz en off",
+      "area": "styles",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido (23/12/2026), con el reel «Agenda llena»: guardar las mejoras como «un nuevo estilo de diseño que sea estilo 3D voxel», «para repetirlo en el futuro».",
+      "date": "2026-12-23",
+      "commit": null,
+      "evidence": "El robotito, el fondo, la estela, las chispas y los dibujos vivían solo en la carpeta de «Agenda llena», que no va al repo: otra pieza tenía que rehacerlos.",
+      "verified_by": "La plantilla se dibuja con el motor 3D real: las pantallas de texto llevan fondo y dibujos, la luz se mueve sin tapar las letras y aparece el robotito.",
+      "files": [
+        "styles/voxel-night/STYLE.md",
+        "styles/voxel-night/template/",
+        "styles/voxel-night/tests/test_template.py",
+        "AGENTS.md"
+      ]
     }
   ],
   "renamed_paths": [
