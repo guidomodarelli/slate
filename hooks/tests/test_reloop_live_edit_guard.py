@@ -1,14 +1,16 @@
 """Pruebas de hooks/reloop_live_edit_guard.py: el guardián frena lo que escribe en lo que sirve Reloop (reloop/dist) y
 deja pasar las fuentes (reloop/web), el build y la sandbox.
 
-Corren contra un kit falso en una carpeta temporal (RELOOP_GUARD_KIT_DIR) y un TEMP falso para la sandbox: nunca miran
-el Reloop real. Correr con el Python del kit:
+Corren contra un kit falso en una carpeta temporal (RELOOP_GUARD_KIT_DIR) y un TEMP falso para la sandbox. Solo
+RealReloopContractTest mira el Reloop real (~/ekia), sin escribir ni prender nada: avisa si cambió cómo se compila o se
+prende y el guardián quedó viejo. Correr con el Python del kit:
 
     ~/ekia/python/Scripts/python.exe -m unittest discover -s hooks/tests -v
 """
 import importlib.util
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -160,7 +162,9 @@ class ShellCommandsTest(GuardTestCase):
                         "npx wrangler pages dev dist --port 9000",
                         'npx wrangler --config "my config.toml" pages dev dist',
                         'npx wrangler --config "my config.toml" dev', "bunx wrangler -c 'a b/c d.json' --local dev",
-                        'npx wrangler --config="my config.toml" dev'):
+                        'npx wrangler --config="my config.toml" dev', "npx wrangler --env dev dev",
+                        "npx wrangler --env dev pages dev dist",
+                        """python -c "import subprocess; subprocess.run(['npx', 'wrangler', 'dev'])\""""):
             with self.subTest(command=command):
                 message = self.assert_blocked("Bash", {"command": command}, cwd=self.reloop)
                 self.assertIn("No se prende otro wrangler", message)
@@ -168,6 +172,7 @@ class ShellCommandsTest(GuardTestCase):
 
     def test_naming_wrangler_without_starting_it_is_allowed(self):
         for command in ("npx wrangler --version 2>/dev/null", "npx wrangler deploy --dry-run --env dev",
+                        "npx wrangler --env dev deploy --dry-run", "npx wrangler -e dev r2 bucket list",
                         "grep -rn 'wrangler dev' web/src", "git log --grep 'wrangler dev'", "bun run dev"):
             with self.subTest(command=command):
                 self.assert_allowed("Bash", {"command": command}, cwd=self.reloop)
@@ -231,6 +236,43 @@ class EscapeHatchTest(GuardTestCase):
 
     def test_the_escape_variable_written_in_the_command_does_not(self):
         self.assert_blocked("Bash", {"command": f"RELOOP_ALLOW_LIVE_EDIT=1 cp x.js '{self.dist}/app.js'"})
+
+
+class RealReloopContractTest(unittest.TestCase):
+    """El guardián contra el Reloop de esta compu: lo que compila Vite y el comando con que lo prende reloop.py."""
+
+    WITHOUT_SOURCE = {".assetsignore"}   # lo escribe @cloudflare/vite-plugin: no sale de ninguna fuente
+
+    def setUp(self):
+        self.paths = guard.reloop_paths({})
+        self.sources = os.path.join(self.paths.reloop, guard.SOURCES_FOLDER_NAME)
+
+    def test_every_compiled_file_points_to_a_source_that_exists(self):
+        if not os.path.isdir(self.paths.live):
+            self.skipTest("Reloop no está compilado en esta compu")
+        for folder, _, names in os.walk(self.paths.live):
+            for name in set(names) - self.WITHOUT_SOURCE:
+                relative = os.path.relpath(os.path.join(folder, name), self.paths.live)
+                source = guard._source_of(relative)
+                with self.subTest(file=relative):
+                    self.assertTrue(source != os.curdir and os.path.exists(os.path.join(self.sources, source)),
+                                    f"ERROR: el guardián dice que dist/{relative} sale de web/{source}. POR QUÉ: cambió "
+                                    "lo que compila Reloop y el aviso manda a un archivo equivocado. CÓMO: compará "
+                                    "reloop/vite.config.ts del kit con _source_of en hooks/reloop_live_edit_guard.py.")
+
+    def test_the_command_that_starts_reloop_is_blocked_inside_it(self):
+        tools = os.path.join(self.paths.kit, "tools")
+        if not os.path.isfile(os.path.join(tools, "reloop_build.py")):
+            self.skipTest("el kit no está instalado en esta compu")
+        code = "import json, reloop_build; print(json.dumps(reloop_build.server_command(9000, 'data')))"
+        result = subprocess.run([sys.executable, "-B", "-c", code], cwd=tools, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        command = shlex.join(json.loads(result.stdout))
+        exit_code, _ = guard.run({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": self.paths.reloop}, {})
+        self.assertEqual(exit_code, guard.EXIT_BLOCK,
+                         f"ERROR: el guardián deja prender otro Reloop con «{command}». POR QUÉ: comparte .wrangler/ con "
+                         "el que está andando y lo cuelga. CÓMO: compará server_command en tools/reloop_build.py del kit "
+                         "con _starts_wrangler_dev en hooks/reloop_live_edit_guard.py.")
 
 
 class HookProcessTest(GuardTestCase):

@@ -94,15 +94,14 @@ PACKAGE_MANAGERS = {"npm", "pnpm", "yarn"}
 PACKAGE_DEV_SCRIPTS = {"dev", "start"}
 PACKAGE_FOLDER_OPTIONS = {"--prefix", "-C", "--dir", "--cwd"}
 WORKING_DIRECTORY_PARAMETERS = ("-workingdirectory",)
-# «wrangler dev» written inside a single word (Start-Process -ArgumentList "wrangler dev", inline code): between wrangler
-# and dev only options fit, not another subcommand. Separate words are read one by one (_starts_wrangler_dev).
-WRANGLER_DEV_TEXT = re.compile(
-    r"""wrangler(?:\.js|\.cmd)?(?:\b.*\bpages\b.*\bdev\b"""
-    r"""|(?:@[^\s"',]+)?(?:[\s"',]+-[^\s"',]+(?:[\s"',]+[^\s"',-][^\s"',]*)?)*[\s"',]+dev(?=$|[\s"',;)\]]))""",
-    re.IGNORECASE | re.DOTALL)
+# «wrangler pages dev» anywhere in the command, also inside inline code
+WRANGLER_PAGES_DEV_TEXT = re.compile(r"wrangler(\.js|\.cmd)?\b.*\bpages\b.*\bdev\b", re.IGNORECASE | re.DOTALL)
+# What separates the arguments written inside a single word (Start-Process -ArgumentList "wrangler dev", inline code)
+TEXT_SEPARATORS = re.compile(r"""[\s"',;()\[\]]+""")
 WRANGLER_PROGRAM = re.compile(r"wrangler(\.js|\.cmd)?(@.+)?", re.IGNORECASE)
 WRANGLER_DEV_SUBCOMMAND = "dev"
 WRANGLER_PAGES_SUBCOMMAND = "pages"
+WRANGLER_OPTIONS_WITH_VALUE = {"-c", "--config", "-e", "--env", "--env-file", "--cwd"}   # the ones that go before dev
 # They only name wrangler in a text (a search, a commit message): they never start it
 TEXT_COMMANDS = {"grep", "rg", "ag", "echo", "printf", "git", "gh", "cat", "head", "tail", "sed", "awk", "select-string",
                  "write-output", "write-host"}
@@ -407,15 +406,17 @@ def _starts_wrangler_dev(words):
     programs = [index for index, word in enumerate(words) if WRANGLER_PROGRAM.fullmatch(basename_of(word))]
     if not programs:
         return False
-    takes_value = False
+    previous_option = None
     for word in words[programs[0] + 1:]:
         lowered = word.lower()
-        if lowered == WRANGLER_DEV_SUBCOMMAND:
+        if previous_option in WRANGLER_OPTIONS_WITH_VALUE:   # its value, even when it is «dev» (--env dev)
+            previous_option = None
+        elif lowered == WRANGLER_DEV_SUBCOMMAND:
             return True
-        if word.startswith("-"):
-            takes_value = "=" not in word
-        elif lowered == WRANGLER_PAGES_SUBCOMMAND or takes_value:
-            takes_value = False
+        elif word.startswith("-"):
+            previous_option = lowered if "=" not in word else None
+        elif lowered == WRANGLER_PAGES_SUBCOMMAND or previous_option:   # an unknown option may take a value too
+            previous_option = None
         else:
             return False   # another subcommand (deploy, r2...)
     return False
@@ -500,7 +501,9 @@ class CommandScanner:
         """A second ``wrangler dev`` (or ``npm run dev``) started inside the Reloop folder."""
         if name in TEXT_COMMANDS:
             return []
-        starts_dev = _starts_wrangler_dev(words) or bool(WRANGLER_DEV_TEXT.search(" ".join(words)))
+        text = " ".join(words)
+        starts_dev = (_starts_wrangler_dev(words) or _starts_wrangler_dev(TEXT_SEPARATORS.split(text))
+                      or bool(WRANGLER_PAGES_DEV_TEXT.search(text)))
         run_folder = folder
         if name in PACKAGE_MANAGERS:
             lowered = [argument.lower() for argument in arguments]
