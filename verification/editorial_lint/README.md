@@ -60,8 +60,8 @@ Multitas-descargo (los que rechazó Guido), `IMG_5167` `reel_v2` (el estilo de #
 ## Qué no se mide
 
 - Si hay dos textos a la vez en una pieza 3D: el motor no anota dónde está cada uno. Hay que mirarlo en la hoja a tamaño celu.
-- Si una pieza va a tener vistas: los límites de saturación cuidan que se entienda. Probados con 15 videos de 11 cuentas, no
-  anticiparon las vistas. Los 15 s sin descanso son criterio propio, no salen de un estudio.
+- Si una pieza va a tener vistas: los límites de saturación cuidan que se entienda. Probados con 15 videos de 11 cuentas
+  ([la investigación](../../skill-rules/estudios/motion-graphics-clarity/index.html)), no anticiparon las vistas. Los 15 s sin descanso son criterio propio, no salen de un estudio.
 - Si la persona está de perfil o mirando a otro lado en los primeros segundos (el layout solo trae la caja de la cara).
 - Si lo que muestra una ilustración es cierto o suena a lo que se dice (eso es de la revisión como director).
 - El pixelado se mide por la caída de detalle fino del cuadro (cae a 0,31–0,49 de lo normal; el zoom con desenfoque de un
