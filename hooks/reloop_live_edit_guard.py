@@ -1,17 +1,17 @@
 """Claude Code PreToolUse hook: the files the running Reloop serves are never written by hand.
 
 The running Reloop serves ``~/ekia/reloop/dist``, the build output of the sources in ``~/ekia/reloop/web``. Writing ``dist``
-directly is risky: saving ``_worker.js`` there makes the running Reloop reload and a bad edit hangs it, and the next build
-overwrites whatever was written by hand anyway. Changes go to the sources (``reloop/web``) and reach ``dist`` only through
-``reloop.py build`` (it compiles apart and copies what changed, ``_worker.js`` last) or ``reloop.py sandbox deploy`` (tested
-first in a copy on another port). Editing ``reloop/web`` is always allowed: it does not touch the running Reloop.
+directly is risky: saving ``reloop/index.js`` (the compiled server) there makes the running Reloop reload and a bad edit
+hangs it, and the next build overwrites whatever was written by hand anyway. Changes go to the sources (``reloop/web``)
+and reach ``dist`` only through ``reloop.py build`` (it compiles apart and copies what changed, the server last) or
+``reloop.py sandbox deploy`` (tested first in a copy on another port). Editing ``reloop/web`` is always allowed: it does not touch the running Reloop.
 
 Blocked (exit code 2, with a message that says exactly what to do instead):
   * Edit, Write, MultiEdit and NotebookEdit on a file inside the live ``dist`` folder, in any spelling of the path.
   * Bash and PowerShell commands that write there (redirections, cp, mv, rm, Set-Content, Copy-Item, nested shells,
     best-effort python/node one-liners...). The folder is followed through cd, pushd, Set-Location and variables.
-  * Starting a second ``wrangler pages dev`` (also ``npm run dev``) from inside ``~/ekia/reloop``: it shares
-    ``.wrangler/`` with the live Reloop and hangs it.
+  * Starting a second ``wrangler dev`` (or ``wrangler pages dev``, or ``npm run dev``) from inside ``~/ekia/reloop``:
+    it shares ``.wrangler/`` with the live Reloop and hangs it.
 
 Always allowed: reads, anything in ``reloop/web``, ``reloop.py build`` and ``reloop.py sandbox ...`` (the sanctioned ways
 to write ``dist``), ``reloop.py open/start/stop``, and anything inside the sandbox folder.
@@ -42,9 +42,15 @@ DEFAULT_KIT_DIR = os.path.join("~", "ekia")
 RELOOP_FOLDER_NAME = "reloop"
 LIVE_FOLDER_NAME = "dist"  # what the running Reloop serves (reloop.py start)
 SOURCES_FOLDER_NAME = "web"  # Reloop's sources, in the kit and in the sandbox copy (tools/reloop_sandbox.py)
-# dist files that are not a copy of web/<name> or web/public/<name>: they are built from TypeScript in web/src
-GENERATED_SOURCES = {"comun.js": os.path.join("src", "comun.ts"),
-                     "review-fullscreen.js": os.path.join("src", "review-fullscreen.ts")}
+# What Vite writes in dist (reloop/vite.config.ts) and the sources it comes from, relative to web/
+SERVER_OUTPUT_FOLDER = "reloop"             # dist/reloop: the compiled server
+SERVER_SOURCES = os.path.join("src", "server")
+CLIENT_OUTPUT_FOLDER = "client"             # dist/client: pages, the app's bundle and the static files
+APP_OUTPUT_FOLDER = "reloop-app"            # dist/client/reloop-app: the React app's scripts and styles
+APP_SOURCES = os.path.join("src", "app")
+STATIC_SOURCES = "public"
+# dist/client files built from one TypeScript file
+GENERATED_SOURCES = {"comun.js": os.path.join("src", "comun.ts")}
 SANDBOX_FOLDER_NAME = "reloop-sandbox"      # same layout as tools/reloop_sandbox.py (SANDBOX_ROOT, STATE_FILE)
 STATE_FILE_NAME = "state.json"
 TEMP_VARIABLES = ("TMPDIR", "TEMP", "TMP")  # the order tempfile.gettempdir() follows
@@ -88,7 +94,12 @@ PACKAGE_MANAGERS = {"npm", "pnpm", "yarn"}
 PACKAGE_DEV_SCRIPTS = {"dev", "start"}
 PACKAGE_FOLDER_OPTIONS = {"--prefix", "-C", "--dir", "--cwd"}
 WORKING_DIRECTORY_PARAMETERS = ("-workingdirectory",)
-WRANGLER_DEV = re.compile(r"wrangler(\.js|\.cmd)?\b.*\bpages\b.*\bdev\b", re.IGNORECASE | re.DOTALL)
+# «wrangler dev» or «wrangler pages dev», with options in between (-c x, --config=x) but not another subcommand
+WRANGLER_DEV = re.compile(r"""wrangler(?:\.js|\.cmd)?(?:@[^\s"',]+)?(?:[\s"',]+(?:pages|-[^\s"',]+(?:[\s"',]+[^\s"',-][^\s"',]*)?))*"""
+                          r"""[\s"',]+dev(?=$|[\s"',;)\]])""", re.IGNORECASE)
+# They only name wrangler in a text (a search, a commit message): they never start it
+TEXT_COMMANDS = {"grep", "rg", "ag", "echo", "printf", "git", "gh", "cat", "head", "tail", "sed", "awk", "select-string",
+                 "write-output", "write-host"}
 SANDBOX_SCRIPTS = {"reloop.py", "reloop_sandbox.py"}
 SANDBOX_ACTION = "sandbox"
 CMD_VARIABLE = re.compile(r"%(?P<name>[A-Za-z_][A-Za-z0-9_]*)%")
@@ -461,7 +472,9 @@ class CommandScanner:
         return any(basename_of(word).lower() == "reloop_sandbox.py" for word in words)
 
     def _wrangler(self, words, name, arguments, folder, variables):
-        """A second ``wrangler pages dev`` (or ``npm run dev``) started inside the Reloop folder."""
+        """A second ``wrangler dev`` (or ``npm run dev``) started inside the Reloop folder."""
+        if name in TEXT_COMMANDS:
+            return []
         starts_dev = bool(WRANGLER_DEV.search(" ".join(words)))
         run_folder = folder
         if name in PACKAGE_MANAGERS:
@@ -548,14 +561,21 @@ def _command_line(paths, *arguments):
 
 
 def _source_of(relative):
-    """The file in web/ that builds a dist file: pages stay at web/<name>, TypeScript bundles come from web/src, the
-    rest is copied from web/public/<name>."""
-    normalized = relative.replace("\\", "/")
-    if normalized in GENERATED_SOURCES:
-        return GENERATED_SOURCES[normalized]
-    if normalized.lower().endswith(".html"):
-        return relative
-    return os.path.join("public", relative)
+    """What to edit in web/ instead of a dist file: the server and the app are bundles of a whole folder, pages stay at
+    web/<name>, comun.js comes from its TypeScript and the rest is copied from web/public/."""
+    output_folder, *inner = relative.replace("\\", "/").split("/")
+    if output_folder == SERVER_OUTPUT_FOLDER:
+        return SERVER_SOURCES
+    if output_folder != CLIENT_OUTPUT_FOLDER or not inner:
+        return os.curdir
+    name = "/".join(inner)
+    if name in GENERATED_SOURCES:
+        return GENERATED_SOURCES[name]
+    if inner[0] == APP_OUTPUT_FOLDER:
+        return APP_SOURCES
+    if len(inner) == 1 and name.lower().endswith(".html"):
+        return name
+    return os.path.join(STATIC_SOURCES, *inner)
 
 
 def _source_target_lines(findings, paths, sources_root):

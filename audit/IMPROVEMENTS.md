@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 157 hechas (21 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 158 hechas (22 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (157)
+## Hecho (158)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -167,6 +167,7 @@
 | 2026-12-23 | *sin commit todavía* | M69 | **«Vóxel nocturno» suma clientes, estudio, tachado y cámara que deja entender la escena.** Las personas, el estudio y los cortes limpios vivían solo en la carpeta de «Agenda llena», que no va al repo, y la plantilla todavía enseñaba lo que Guido había corregido: subtítulos chicos y una cámara siempre en movimiento. | La plantilla se dibuja con el motor 3D real: los clientes entran y se sientan con la cámara quieta, el maletín se tacha recién en la palabra que lo niega y el corte entre dos escenas no las mezcla. |
 | 2026-12-23 | *sin commit todavía* | M70 | **El render y el corte tardan menos de la mitad, y una corrección rehace solo lo que cambió.** Con 12 s sintéticos y 4 hilos, el motor tardaba 41,5 s por render, aunque solo cambiara una palabra. Un proceso repartía todos los cuadros (6 MB cada uno) a los que dibujaban y los volvía a juntar para un solo codificador, y el color pasaba por filtros de FFmpeg en cada cuadro. El corte codificaba los tramos de a uno con el ajuste medium: 24,5 s para 9,6 s de video. | Misma toma: 17 a 19 s la primera vez, 7,1 s al corregir una palabra y 1,9 s al repetir; el corte, 12,5 s y 0,6 s. Contra el motor anterior, las cajas del layout difieren hasta 1 px y el .sound.json es idéntico. Pruebas nuevas: cada tramo del corte conserva sus cuadros y su lugar, mover un corte codifica solo ese tramo, y las del kit para la caché y los tramos. En un Ryzen 7 5700G, 12 s sintéticos en 4 hilos tardan 10,0 a 10,2 s la primera vez, 3,0 a 3,1 s al corregir una palabra y 0,9 s al repetir. Un reel real de 23 s pasó de 66,5 a 23,3 s la primera vez y de 62,2 a 5,4 s al repetir; corregir una palabra tarda 9,0 s. La mezcla se hace mientras se preparan los gráficos y deja el mismo audio. Los recuadros que crecen se escalan con OpenCV (SSIM de 0,9995 o más contra la versión anterior). |
 | 2026-12-23 | *sin commit todavía* | M71 | **Las investigaciones quedan en el repo, y los guiones que enseñan sostienen la curiosidad.** La guía «Motion graphics sin saturar», de la que salieron las reglas de M68, estaba en una carpeta sin commitear, y «Enseñar con intriga en 45 segundos», solo en una página publicada. Los demás estudios sí estaban, pero sin un índice que lo dijera. En el reel de «Agenda llena», los últimos 15 segundos no dejan nada por averiguar. | La página de intriga que genera build.py es igual a la publicada, salvo dos enlaces que estaban cortados y ahora abren. Su prueba falla si la página queda vieja, si una cita no tiene fuente o si se repite un video. La guía de motion graphics se copió sin cambios. Falta probar las reglas nuevas en publicaciones propias. |
+| 2026-12-23 | *sin commit todavía* | M72 | **El guardián de Reloop conoce la estructura actual y frena un segundo wrangler dev.** El guardián seguía con la estructura anterior de Reloop (dist/_worker.js y wrangler pages dev). Al frenar una edición de dist/reloop/index.js mandaba a editar web/public/reloop/index.js, que no existe, y dejaba pasar «wrangler dev» dentro de reloop/, que comparte .wrangler/ con el Reloop que está andando y lo cuelga. | hooks/tests/test_reloop_live_edit_guard.py: las pruebas de la estructura nueva y de las cinco formas de prender wrangler fallaban antes del arreglo y ahora pasan. También comprueban que buscar o nombrar «wrangler dev» en un texto no se frena. |
 
 ## En curso (1)
 
