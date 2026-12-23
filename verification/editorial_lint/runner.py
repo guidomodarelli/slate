@@ -4,8 +4,9 @@ from dataclasses import replace
 from results import ERROR, INFO, OK, WARNING, CheckResult
 
 from . import rules  # noqa: F401  (registers the rules)
-from .constants import MIN_LINT_SECONDS
+from .constants import MIN_LINT_SECONDS, MISSING_LAYER_RULE
 from .context import LintInputError, is_kinetic_project, load_context, project_fields
+from .measures import absent_layers
 from .model import REGISTRY, Finding
 
 CHECK_NAME = "Linter editorial"
@@ -14,11 +15,17 @@ EXCEPTION_PREFIX = "excepción de la pieza: "
 
 def lint_context(context):
     """All the findings of the rules. A finding whose rule has an exception written in project.txt becomes
-    informational and carries the reason."""
+    informational and carries the reason. The exception for a missing layer covers the rules that ask for a layer the
+    piece does not have."""
     findings = []
+    missing_layer_reason = context.exceptions.get(MISSING_LAYER_RULE)
+    left_out = absent_layers(context) if missing_layer_reason else set()
     for registered in REGISTRY:
+        if not registered.applies_to(context):
+            continue
         for finding in registered.check(context):
-            reason = context.exceptions.get(finding.rule_id)
+            reason = (context.exceptions.get(finding.rule_id)
+                      or (missing_layer_reason if registered.layer in left_out else None))
             if reason and finding.severity in (ERROR, WARNING):
                 finding = replace(finding, severity=INFO, message=f"{EXCEPTION_PREFIX}{reason}. {finding.message}")
             findings.append(finding)
@@ -47,8 +54,7 @@ def as_check_results(findings):
                            f"[{finding.rule_id}] {finding.message}\nCómo arreglarlo: {finding.fix}" if finding.fix
                            else f"[{finding.rule_id}] {finding.message}") for finding in findings]
     if not problems and not any(finding.rule_id.startswith("lint.") for finding in findings):
-        results.append(CheckResult(CHECK_NAME, OK, "el reel tiene ritmo, variedad de cámara, gráficos grandes y sonido "
-                                                    "con acentos"))
+        results.append(CheckResult(CHECK_NAME, OK, "no encontré avisos ni errores editoriales"))
     return results
 
 

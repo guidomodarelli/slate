@@ -860,6 +860,63 @@ def test_kinetic_layers_are_checked_on_the_finished_reel():
                 "CÓMO: revisá la evidencia en verification/checks.py.")
 
 
+def test_a_layer_left_out_on_purpose_needs_its_reason_in_the_project():
+    with tempfile.TemporaryDirectory() as folder:
+        video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        text = _element("text-0001", "text", "Hola", {0: (340, 400, 540, 490), 1: (342, 400, 542, 490)})
+        graphic = _element("prop-0002", "graphic", "Icono", {4: (210, 700, 300, 810), 5: (210, 710, 300, 820)})
+        _write_json(os.path.join(folder, "reel.layout.json"),
+                    {"schema": LAYOUT_SCHEMA, "size": [1080, 1920], "fps": 25, "frame_count": 50,
+                     "elements": [text, graphic], "camera_motion": False})
+        _sound_record(folder, [(0.2, "pop", "interface", "subtle", -18)])
+        for line, expected in (("excepcion: layers.missing", ERROR),
+                               ("excepcion: layers.missing | la imagen se sostiene quieta para que se entienda", INFO)):
+            with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project_file:
+                project_file.write(line + "\n")
+            results, _ = verify_reel(video, director_sheets=False)
+            layers = [result for result in results if result.name == "Capas"]
+            assert [result.status for result in layers] == [expected] and "cámara" in layers[0].detail, layers
+
+
+def test_the_delivery_check_accepts_the_layer_the_project_leaves_out():
+    from kinetic_delivery import video_digest
+
+    def delivery_errors(folder, exception, camera_motion, effects):
+        video = os.path.join(folder, "reel.mp4")
+        text = _element("text-0001", "text", "Hola", {0: (340, 400, 540, 490), 1: (342, 400, 542, 490)})
+        _write_json(os.path.join(folder, "reel.layout.json"),
+                    {"schema": LAYOUT_SCHEMA, "size": [1080, 1920], "fps": 25, "frame_count": 50, "elements": [text],
+                     "camera_motion": camera_motion, "transition_times": [], "video_sha256": video_digest(video)})
+        _sound_record(folder, effects)
+        with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project_file:
+            project_file.write("estilo: kinetic\n" + exception)
+        results, _ = verify_reel(video, director_sheets=False)
+        return [result.detail for result in results if result.name == "Dirección kinética" and result.status == ERROR]
+
+    reason = "excepcion: layers.missing | sin efectos, para que se entienda la voz\n"
+    pop = [(0.2, "pop", "interface", "subtle", -18)]
+    with tempfile.TemporaryDirectory() as folder:
+        video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(video, video, GOOD_REEL_WORDS, [[0.0, 0.9], [0.9, 2.0]])
+        assert any("efecto audible" in detail for detail in delivery_errors(folder, "", False, []))
+        assert any("transiciones" in detail for detail in delivery_errors(folder, "", False, pop))
+        assert not delivery_errors(folder, reason, False, [])
+        # The camera moves, so that layer was not left out: the cut still needs its transition.
+        assert any("transiciones" in detail for detail in delivery_errors(folder, reason, True, pop))
+
+
+def test_a_3d_piece_goes_through_the_editorial_linter_without_a_layout():
+    with tempfile.TemporaryDirectory() as folder:
+        video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        names = {result.name for result in verify_reel(video, director_sheets=False)[0]}
+        assert "Linter editorial" not in names, names
+        with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project_file:
+            project_file.write("estilo: voxel-night\n")
+        results, _ = verify_reel(video, director_sheets=False)
+        linted = [result for result in results if result.name == "Linter editorial"]
+        assert linted and all(result.status != ERROR for result in linted), linted
+
+
 def test_horizontal_hook_rechecks_the_public_render_and_keeps_issues():
     with tempfile.TemporaryDirectory() as folder:
         source = _synthetic_video(folder, "source.mp4", GOOD_REEL_SPANS, size=(640, 360))

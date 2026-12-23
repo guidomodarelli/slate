@@ -3,10 +3,10 @@ from layout_checks import eye_cover_runs   # the same eye-band measure as the ve
 
 from ..constants import MIN_ACCENT_WORDS_PER_10_SECONDS, MIN_LINT_SECONDS
 from ..measures import text_words
-from ..model import ERROR, WARNING, Finding, rule
+from ..model import ERROR, WARNING, ON_CAMERA, Finding, rule
 
 
-@rule("text.no-highlight-word", "ninguna palabra resaltada con color")
+@rule("text.no-highlight-word", "ninguna palabra resaltada con color", needs_layout=True)
 def check_highlight_word(context):
     if context.duration < MIN_LINT_SECONDS or not text_words(context.elements):
         return []
@@ -17,7 +17,7 @@ def check_highlight_word(context):
                     "clave de cada idea y armá el título con líneas «heavy» (build_title)")]
 
 
-@rule("text.few-highlights", "pocas palabras llamativas para la duración")
+@rule("text.few-highlights", "pocas palabras llamativas para la duración", scope=ON_CAMERA, needs_layout=True)
 def check_few_highlights(context):
     words = text_words(context.elements)
     if context.duration < MIN_LINT_SECONDS or not words or not any(word.accent for word in words):
@@ -37,7 +37,7 @@ def check_few_highlights(context):
 MAX_LISTED_EYE_COVERS = 4
 
 
-@rule("text.covers-eyes", "un texto de adelante pasa por encima de los ojos")
+@rule("text.covers-eyes", "un texto de adelante pasa por encima de los ojos", needs_layout=True)
 def check_covers_eyes(context):
     runs = eye_cover_runs(context.elements, context.fps)
     if not runs:

@@ -1,12 +1,13 @@
 """Sound: review emphasis, clustered accents and breaths at full volume."""
-from reel_contracts import (SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECTS_KEY, SOUND_EFFECT_TIME_KEY, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG)
+from reel_contracts import SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECTS_KEY, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG
 from thresholds import ENERGY_WINDOW_SECONDS
 
 from ..constants import BURST_SECONDS, KEPT_BREATH_ERROR_SECONDS, STRONG_SOUND_MIN_REEL_SECONDS
-from ..model import ERROR, INFO, WARNING, Finding, rule, span_text
+from ..measures import effect_times
+from ..model import SOUND_LAYER, ERROR, INFO, WARNING, Finding, rule, span_text
 
 
-@rule("sound.no-strong-accent", "faltan acentos de intensidad media o fuerte")
+@rule("sound.no-strong-accent", "faltan acentos de intensidad media o fuerte", layer=SOUND_LAYER)
 def check_strong_accent(context):
     if context.duration < STRONG_SOUND_MIN_REEL_SECONDS:
         return []
@@ -14,6 +15,8 @@ def check_strong_accent(context):
         return [Finding("sound.no-strong-accent", INFO, "sin <reel>.sound.json: no pude medir los sonidos",
                         "renderizá con el motor kinético actual")]
     effects = context.sound.get(SOUND_EFFECTS_KEY, [])
+    if effects and not any(SOUND_EFFECT_LEVEL_KEY in effect for effect in effects):
+        return []   # the 3D engine writes decibels, not how much each effect stands out
     if any(effect.get(SOUND_EFFECT_LEVEL_KEY) in (SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG) for effect in effects):
         return []
     return [Finding("sound.no-strong-accent", WARNING,
@@ -27,8 +30,7 @@ def check_burst(context):
     """Catch clustered peaks, even when each individual effect is quiet."""
     if not context.sound:
         return []
-    times = sorted(float(event[SOUND_EFFECT_TIME_KEY]) for event in context.sound.get(SOUND_EFFECTS_KEY, [])
-                   if SOUND_EFFECT_TIME_KEY in event and 0 <= float(event[SOUND_EFFECT_TIME_KEY]) < context.duration)
+    times = effect_times(context.sound, context.duration)
     bursts = [(first, third) for first, third in zip(times, times[2:]) if third - first <= BURST_SECONDS]
     if not bursts:
         return []

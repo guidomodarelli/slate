@@ -1,7 +1,7 @@
 """Rhythm: the face with subtitles must not stay alone for too long."""
 from ..constants import BARE_STRETCH_ERROR_SECONDS, BARE_STRETCH_WARN_SECONDS
 from ..measures import illustrations_of
-from ..model import ERROR, INFO, WARNING, Finding, rule, span_text
+from ..model import GRAPHICS_LAYER, ERROR, INFO, WARNING, Finding, rule, span_text
 
 BARE_STRETCH_FIX = ("sumá una ilustración (PixelProp, PixelPropSequence, un ícono de auto_inserts), una escena a pantalla "
                     "completa (PixelStageScene) o un pixelado (Pixelate) en cada idea nueva del relato, o dividí el "
@@ -23,7 +23,7 @@ def bare_stretches(context):
     return stretches
 
 
-@rule("rhythm.bare-stretch", "tramo largo con solo la cara y los subtítulos")
+@rule("rhythm.bare-stretch", "tramo largo con solo la cara y los subtítulos", needs_layout=True, layer=GRAPHICS_LAYER)
 def check_bare_stretch(context):
     stretches = bare_stretches(context)
     longest = max((end - start for start, end in stretches), default=0.0)

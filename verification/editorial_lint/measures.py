@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from statistics import median
 
 from kinetic_delivery import is_illustration   # what counts as an illustration is defined by the kinetic delivery check
-from reel_contracts import KIND_FACE, KIND_TEXT
+from reel_contracts import KIND_FACE, KIND_TEXT, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY
 
 from .constants import ACTOR_SUFFIX_PATTERN, ANGLE_CUT_MIN_CHANGE, FRAME_AREA_PX
+from .model import CAMERA_LAYER, GRAPHICS_LAYER, SOUND_LAYER
 
 ACTOR_SUFFIX = re.compile(ACTOR_SUFFIX_PATTERN)
 ZOOM_LEVEL_TOLERANCE = 1 + ANGLE_CUT_MIN_CHANGE
@@ -105,3 +106,65 @@ def text_height(element):
 
 def first_time(element, fps):
     return min(element.boxes) / fps
+
+
+# "text-0002-03" and "text-0002-behind-03" are words of block 2. The "-text-01" of a card numbers its blocks, not words.
+TEXT_BLOCK_PATTERN = re.compile(r"^(?P<block>text-\d+)(?:-behind)?-\d+$")
+
+
+def effect_times(sound, duration):
+    """The sorted times of the effects that play inside the video: the engine also records the ones past its end."""
+    return sorted(float(effect[SOUND_EFFECT_TIME_KEY]) for effect in sound.get(SOUND_EFFECTS_KEY, [])
+                  if SOUND_EFFECT_TIME_KEY in effect and 0 <= float(effect[SOUND_EFFECT_TIME_KEY]) < duration)
+
+
+def absent_layers(context):
+    """The layers the piece does not have at all. One that is there, even if poor, is still judged by its rules."""
+    present = {CAMERA_LAYER: context.camera_moves, GRAPHICS_LAYER: bool(illustrations_of(context.elements)),
+               SOUND_LAYER: context.sound is None or bool(effect_times(context.sound, context.duration))}
+    return {layer for layer, found in present.items() if not found}
+
+
+def _joined_box(boxes):
+    return (min(box[0] for box in boxes), min(box[1] for box in boxes),
+            max(box[2] for box in boxes), max(box[3] for box in boxes))
+
+
+def _same_text(first, second):
+    """Do two blocks read as one text? Yes if the gap between them is smaller than their letters: from one line to the
+    next or, at the same height, from side to side."""
+    letters = min(first[4], second[4])
+    vertical_gap = max(first[1], second[1]) - min(first[3], second[3])
+    horizontal_gap = max(first[0], second[0]) - min(first[2], second[2])
+    return horizontal_gap <= letters if vertical_gap < 0 else vertical_gap <= letters
+
+
+def _separate_texts(blocks):
+    """Is there more than one text to read? A block can join the text through another one: the lines of a title."""
+    text, pending = blocks[:1], blocks[1:]
+    while pending:
+        joined = [block for block in pending if any(_same_text(block, member) for member in text)]
+        if not joined:
+            return True
+        text = text + joined
+        pending = [block for block in pending if block not in joined]
+    return False
+
+
+def competing_texts(elements, fps, minimum_seconds):
+    """The (from, to) stretches of at least `minimum_seconds` with two separate texts on screen."""
+    frames = {}
+    for word in text_words(elements):
+        match = TEXT_BLOCK_PATTERN.match(word.id)
+        block = match.group("block") if match else word.id
+        for frame, box in word.boxes.items():
+            frames.setdefault(frame, {}).setdefault(block, []).append(box)
+    busy = [frame for frame, blocks in sorted(frames.items())
+            if _separate_texts([(*_joined_box(boxes), max(box[3] - box[1] for box in boxes)) for boxes in blocks.values()])]
+    runs = []
+    for frame in busy:
+        if runs and frame == runs[-1][1] + 1:
+            runs[-1][1] = frame
+        else:
+            runs.append([frame, frame])
+    return [(first / fps, (last + 1) / fps) for first, last in runs if (last + 1 - first) / fps >= minimum_seconds]

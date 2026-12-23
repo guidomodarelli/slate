@@ -6,8 +6,10 @@ import sys
 from reel_contracts import (EDITORIAL_SUFFIX, JOINED_EDITORIAL_KEY, JOINED_PATH_KEYS, JOINED_PIECES_KEY,
                             KIND_GRAPHIC, KIND_TEXT,
                             SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, WORDS_SUFFIX, companion_path)
+from editorial_lint.constants import MISSING_LAYER_RULE
+from editorial_lint.context import parse_exceptions, project_fields
 from kinetic_delivery import is_illustration
-from results import CheckResult, ERROR, OK, WARNING
+from results import CheckResult, ERROR, INFO, OK, WARNING
 from sound_checks import load_sound_record
 from thresholds import KIT_FOLDER
 
@@ -114,6 +116,11 @@ def _has_motion(element, frame_count):
     return any(box != first for box in boxes)
 
 
+def missing_layer_reason(video_path):
+    """Why the project leaves a layer out on purpose, or None if it does not say so."""
+    return parse_exceptions(project_fields(video_path)).get(MISSING_LAYER_RULE)
+
+
 def check_kinetic_layers(video_path, layout):
     if layout.camera_motion is None:
         return CheckResult(CHECK_NAME, WARNING, "El layout anterior no registra la cámara. Revisá las cuatro "
@@ -130,10 +137,14 @@ def check_kinetic_layers(video_path, layout):
                                         for effect in sound.get(SOUND_EFFECTS_KEY, [])),
     }
     missing = [label for label, found in evidence.items() if not found]
+    accepted = missing_layer_reason(video_path)
+    if missing and accepted:
+        return CheckResult(CHECK_NAME, INFO, f"sin {', '.join(missing)}, por la excepción de la pieza: {accepted}")
     if missing:
         reason = ("Un trazo de énfasis no reemplaza una ilustración animada." if "gráfico animado" in missing
                   else "La versión completa necesita las cuatro capas.")
         return CheckResult(CHECK_NAME, ERROR, f"ERROR: falta evidencia de {', '.join(missing)}. POR QUÉ: {reason} "
                            "CÓMO: revisá los gráficos y textos en .layout.json y los efectos en .sound.json. "
-                           "Renderizá de nuevo y verificá la versión unida.")
+                           "Renderizá de nuevo y verificá la versión unida. Si la dejaste afuera a propósito, anotá el motivo en "
+                           f"project.txt: «excepcion: {MISSING_LAYER_RULE} | <motivo>».")
     return CheckResult(CHECK_NAME, OK, LAYER_SUMMARY)

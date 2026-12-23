@@ -84,8 +84,11 @@ const BOARD_FRAGMENT = /* glsl */ `
 
 const linearColor = (hex: string) => new THREE.Color(hex);
 
-/** Very dark backdrop with a drawing of the topic. The light travels along it and each burst lights it up in a wave. */
-export function LivingBackdrop({ draw, impacts, light, seed = 5 }: { draw: Backdrop; impacts: readonly Impact[]; light?: (time: number) => readonly [number, number, number]; seed?: number }) {
+/**
+ * Very dark backdrop with a drawing of the topic. It stays still, so the only thing that moves is what explains the idea.
+ * With `moving`, it drifts, the light travels along it and each burst lights it up in a wave.
+ */
+export function LivingBackdrop({ draw, moving = false, impacts = [], light, seed = 5 }: { draw: Backdrop; moving?: boolean; impacts?: readonly Impact[]; light?: (time: number) => readonly [number, number, number]; seed?: number }) {
   if (impacts.length > MAX_IMPACTS) throw new Error(`energy:LivingBackdrop: hay ${impacts.length} golpes y entran ${MAX_IMPACTS}.`);
   const mesh = useRef<THREE.Mesh>(null!);
   const { geometry, material } = useMemo(() => {
@@ -98,6 +101,8 @@ export function LivingBackdrop({ draw, impacts, light, seed = 5 }: { draw: Backd
       uniforms: { board: { value: drawBoard(draw, seed) }, time: { value: 0 }, impacts: { value: values }, ember: { value: linearColor(EMBER) }, teal: { value: linearColor(TEAL) }, light: { value: new THREE.Vector3() } } }) };
   }, []);
   useMovie((time) => {
+    mesh.current.position.z = BOARD_DEPTH;
+    if (!moving) return;
     material.uniforms.time.value = time;
     if (light) material.uniforms.light.value.fromArray(light(time) as number[]);
     mesh.current.position.set(Math.sin(time * 0.55) * 26, Math.cos(time * 0.42) * 20, BOARD_DEPTH);

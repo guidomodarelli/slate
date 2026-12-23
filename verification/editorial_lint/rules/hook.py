@@ -29,7 +29,7 @@ def opening_events(context):
     return events
 
 
-@rule("hook.weak-first-seconds", "los primeros 2 s sin título grande o sin movimiento")
+@rule("hook.weak-first-seconds", "los primeros 2 s sin título grande o sin movimiento", needs_layout=True)
 def check_opening(context):
     if context.duration < MIN_LINT_SECONDS:
         return []

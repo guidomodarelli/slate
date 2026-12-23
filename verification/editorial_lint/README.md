@@ -1,8 +1,9 @@
-# Linter editorial de reels kinéticos
+# Linter editorial de reels
 
 Un reel puede pasar todos los controles técnicos (`verify_reel.py`: formato, volumen, cortes, zonas de Instagram) y estar
 pobre: cara con subtítulos todo el tiempo, objetos chiquitos, sonidos que no se distinguen. Este linter falla cuando eso
-pasa, para que ninguna versión se dé por terminada hasta que pase.
+pasa, para que ninguna versión se dé por terminada hasta que pase. En los motion graphics (nadie a cámara) cuida lo
+contrario: que no saturen.
 
 ```bash
 ~/ekia/python/bin/python verification/lint_reel.py "<reel.mp4>"          # salida para personas (color o texto plano)
@@ -15,6 +16,12 @@ Código de salida 1 si hay errores. Los avisos no frenan, pero se resuelven o se
 **De dónde lee:** `<reel>.layout.json` (cajas de cada texto, gráfico y la cara), `<reel>.sound.json` (efectos con su nivel),
 los crudos de `<reel>.cuts.json` (la voz, para las respiraciones) y el propio video (los pixelados no los anota el motor: se miden en la imagen). Sin layout, un reel del motor kinético da
 error (`lint.cannot-measure`): el linter no deja pasar lo que no puede medir. Los reels de menos de 8 s no se juzgan.
+
+**Motion graphics:** es una pieza con `estilo: voxel-night` en su `project.txt`, o cuyo layout no tiene ninguna cara. Ahí no
+se piden los mínimos pensados para una persona a cámara (`camera.few-zoom-levels`, `transitions.no-pixelate` y
+`text.few-highlights`) y se suman tres avisos: `rhythm.no-rest`, `text.two-at-once` y `sound.too-many`. El motor 3D no
+escribe layout: de esas piezas se miden la quietud en el video y los sonidos en el `studio/movie.json` de al lado, si dura
+lo mismo que el MP4. Las reglas que necesitan el layout no corren.
 
 **Excepciones de una pieza:** una regla que no corresponde a este video se justifica por escrito en su `project.txt`
 (en la carpeta del reel o hasta dos más arriba), con el motivo:
@@ -43,12 +50,18 @@ Multitas-descargo (los que rechazó Guido), `IMG_5167` `reel_v2` (el estilo de #
 | `text.covers-eyes` | error | un texto de adelante cubre la franja de los ojos (`reel_contracts.eye_band_box`) 0,3 s o más, aunque sea una línea fina | achicar la letra, partir la frase, correr el bloque al costado de la cara o mandarlo detrás de la persona (la misma medida que el chequeo «Cara» del verificador) |
 | `sound.no-strong-accent` | aviso (reels de 15 s o más) | ningún efecto es `medium` ni `strong` | `peak_sound(segundo, "impact", "medium")` en la palabra o el corte más importante |
 | `sound.burst` | aviso | tres efectos en un segundo | conservá solo el gesto principal |
+| `rhythm.no-rest` | aviso, solo motion graphics | más de 15 s sin que la imagen quede quieta 1 s (cambia menos del 1 % del cuadro) | cámara fija, fondo quieto y sin entradas nuevas durante 1 s después de cada idea clave |
+| `text.two-at-once` | aviso, solo motion graphics | dos textos separados, uno debajo del otro o a los costados, en pantalla durante 1 s o más (las líneas de un mismo título no cuentan). En 3D informa que no se midió | dejá uno: mientras está el texto grande, no van subtítulos |
+| `sound.too-many` | aviso, solo motion graphics | más de un efecto cada 2 s en promedio | dejá los que marcan un cambio que se ve y sacá los que acompañan cada pieza que cae |
 | `sound.breath-kept` | aviso desde 0,15 s, error desde 0,30 s | una respiración quedó a todo volumen: abre un tramo antes de la voz, la transcripción la tomó como parte de una palabra o va pegada a la palabra que sigue (más de 25 dB debajo de la voz fuerte). Se mide en los crudos de la lista de cortes, porque el audio del reel trae música y efectos | corregir en el `.words.json` del crudo el inicio de esa palabra donde arranca su voz y volver a cortar con `cutting/cut.py`; si el corte igual arranca en la respiración, fijar ese borde con `--tiempos` |
 | `transitions.no-pixelate` | aviso (reels de 15 s o más) | no hay ningún pixelado en la imagen | `ReelPlan(…, pixelates=[Pixelate(segundo_del_corte)])` en uniones o cambios de idea |
 | `hook.weak-first-seconds` | aviso | en el primer segundo no hay un texto de 60 px de alto o más, o en los primeros 2 s no entra ilustración, pixelado, cambio de ángulo ni sonido medio o fuerte | título `heavy` de color y un objeto pixel, un cambio de ángulo con zoom, un pixelado o un `peak_sound(…, level)` |
 
 ## Qué no se mide
 
+- Si hay dos textos a la vez en una pieza 3D: el motor no anota dónde está cada uno. Hay que mirarlo en la hoja a tamaño celu.
+- Si una pieza va a tener vistas: los límites de saturación cuidan que se entienda. Probados con 15 videos de 11 cuentas, no
+  anticiparon las vistas. Los 15 s sin descanso son criterio propio, no salen de un estudio.
 - Si la persona está de perfil o mirando a otro lado en los primeros segundos (el layout solo trae la caja de la cara).
 - Si lo que muestra una ilustración es cierto o suena a lo que se dice (eso es de la revisión como director).
 - El pixelado se mide por la caída de detalle fino del cuadro (cae a 0,31–0,49 de lo normal; el zoom con desenfoque de un
@@ -66,11 +79,16 @@ Cada cosa se controla en un solo lugar:
 - **Linter (este paquete):** lo que mide cuánto y cómo, no solo si existe: ritmo, tamaño de las ilustraciones, escena grande,
   variedad de zoom, palabras de color, sonidos fuertes, pixelado y arranque. Reemplaza al aviso «Dinámica» (todos los efectos
   sutiles), que era el caso más flojo de `sound.no-strong-accent`.
-- Si falta el layout, el error lo da «Dirección kinética»; el linter solo corre con un layout legible (`lint_reel.py` solo, en
-  cambio, da `lint.cannot-measure`).
+- Si falta el layout de un reel kinético, el error lo da «Dirección kinética»; el linter solo corre con un layout legible
+  (`lint_reel.py` solo, en cambio, da `lint.cannot-measure`). Una pieza 3D no lo necesita.
+- «Capas» pide las cuatro (texto animado, cámara, gráficos y sonido). Para dejar una afuera a propósito, se anota en el
+  `project.txt`: `excepcion: layers.missing | <motivo>`. «Dirección kinética» respeta la misma línea, y también las
+  reglas de este linter que piden esa capa (`layer=` en su `@rule`); las de una capa que sí está siguen igual. No vale para las
+  piezas del estilo `ekia`: ahí las cuatro las exige el motor del kit.
 
 ## Agregar una regla
 
 Un archivo en `rules/` (o una función en el de su familia) con `@rule("familia.nombre", "resumen")` que recibe un
 `LintContext` y devuelve `Finding`s (id, severidad, mensaje con segundos, cómo arreglarlo). El umbral va en `constants.py` con la
-medición de la que sale, y la prueba en `verification/tests/test_editorial_lint.py`.
+medición de la que sale. Con `scope=ON_CAMERA` o `scope=MOTION_GRAPHICS` la regla juzga solo ese tipo de pieza, y con
+`needs_layout=True` no corre en 3D. `layer=` dice qué capa pide. La prueba va en `verification/tests/test_editorial_lint.py`.
