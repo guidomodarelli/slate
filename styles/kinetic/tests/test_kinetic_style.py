@@ -511,6 +511,32 @@ def test_effects_follow_the_voice_without_moving_their_peak_or_raising_the_pause
             assert abs(envelope_peak_seconds(window) - .08) < .003
 
 
+def test_an_entering_pixel_prop_stands_where_it_will_rest():
+    """The browser hands each entrance pose inside a transparent cell. How much air the cell has must not move the
+    drawing: it lands on the pixel grid of the drawing, as it does once at rest."""
+    import io
+    from pixel_props import make_prop
+    from prop_overlays import PixelProp
+
+    drawing, time = make_prop("warning", 8), 1.0
+    canvas_box = []
+    for air in (None, 48, 50, 54):
+        prop = PixelProp(0.0, 3.0, "warning", (303, 1111), pixel_size=8, bob=False)
+        if air is not None:
+            cell = Image.new("RGBA", (drawing.width + air, drawing.height + air))
+            cell.paste(drawing, (air // 2, air // 2))
+            stream = io.BytesIO()
+            cell.save(stream, "PNG")
+            prop.motion_frames = {round(time * 25): stream.getvalue()}
+        canvas = Image.new("RGBA", (1080, 1920))
+        prop._draw(canvas, time)
+        canvas_box.append(canvas.getbbox())
+    assert len(set(canvas_box)) == 1, (
+        f"ERROR: el mismo dibujo cae en {canvas_box} según el aire de su celda. POR QUÉ: el ícono da un saltito al "
+        "terminar de entrar y se corre al cambiar otra palabra. CÓMO: revisá PixelProp._draw en "
+        "styles/kinetic/prop_overlays.py: la grilla se calcula con el tamaño del dibujo, no con el de la celda.")
+
+
 def _music_track(folder, seconds=MUSIC_TEST_TRACK_SECONDS):
     """A test track: pink noise, as steady as a music bed, made with the kit's ffmpeg."""
     path = os.path.join(folder, "tema.wav")
