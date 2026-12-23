@@ -3,7 +3,7 @@ checked by "Capas" (editorial_checks.check_kinetic_layers), with the same defini
 from ..constants import (BIG_SCENE_ERROR_MIN_SECONDS, BIG_SCENE_MIN_AREA_SHARE, BIG_SCENE_WARN_MIN_SECONDS,
                          MIN_ILLUSTRATION_SIDE_PX, SMALL_ILLUSTRATION_ERROR_SHARE)
 from ..measures import illustrations_of
-from ..model import ERROR, WARNING, Finding, rule, span_text
+from ..model import GRAPHICS_LAYER, ERROR, WARNING, Finding, rule, span_text
 
 
 @rule("graphics.too-small", "ilustraciones demasiado chicas para el celu", needs_layout=True)
@@ -24,7 +24,7 @@ def check_small_illustrations(context):
                     "entre el título y la cara: pasalo a una escena. Sin tapar la cara (el motor las corre a los costados)", tuple(spans))]
 
 
-@rule("graphics.no-full-screen-scene", "ninguna escena grande a pantalla completa", needs_layout=True)
+@rule("graphics.no-full-screen-scene", "ninguna escena grande a pantalla completa", needs_layout=True, layer=GRAPHICS_LAYER)
 def check_big_scene(context):
     if context.duration < BIG_SCENE_WARN_MIN_SECONDS:
         return []

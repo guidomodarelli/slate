@@ -4,10 +4,10 @@ from thresholds import ENERGY_WINDOW_SECONDS
 
 from ..constants import BURST_SECONDS, KEPT_BREATH_ERROR_SECONDS, STRONG_SOUND_MIN_REEL_SECONDS
 from ..measures import effect_times
-from ..model import ERROR, INFO, WARNING, Finding, rule, span_text
+from ..model import SOUND_LAYER, ERROR, INFO, WARNING, Finding, rule, span_text
 
 
-@rule("sound.no-strong-accent", "faltan acentos de intensidad media o fuerte")
+@rule("sound.no-strong-accent", "faltan acentos de intensidad media o fuerte", layer=SOUND_LAYER)
 def check_strong_accent(context):
     if context.duration < STRONG_SOUND_MIN_REEL_SECONDS:
         return []

@@ -8,6 +8,7 @@ from kinetic_delivery import is_illustration   # what counts as an illustration 
 from reel_contracts import KIND_FACE, KIND_TEXT, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY
 
 from .constants import ACTOR_SUFFIX_PATTERN, ANGLE_CUT_MIN_CHANGE, FRAME_AREA_PX
+from .model import CAMERA_LAYER, GRAPHICS_LAYER, SOUND_LAYER
 
 ACTOR_SUFFIX = re.compile(ACTOR_SUFFIX_PATTERN)
 ZOOM_LEVEL_TOLERANCE = 1 + ANGLE_CUT_MIN_CHANGE
@@ -117,15 +118,37 @@ def effect_times(sound, duration):
                   if SOUND_EFFECT_TIME_KEY in effect and 0 <= float(effect[SOUND_EFFECT_TIME_KEY]) < duration)
 
 
+def absent_layers(context):
+    """The layers the piece does not have at all. One that is there, even if poor, is still judged by its rules."""
+    present = {CAMERA_LAYER: context.camera_moves, GRAPHICS_LAYER: bool(illustrations_of(context.elements)),
+               SOUND_LAYER: context.sound is None or bool(effect_times(context.sound, context.duration))}
+    return {layer for layer, found in present.items() if not found}
+
+
 def _joined_box(boxes):
     return (min(box[0] for box in boxes), min(box[1] for box in boxes),
             max(box[2] for box in boxes), max(box[3] for box in boxes))
 
 
+def _same_text(first, second):
+    """Do two blocks read as one text? Yes if the gap between them is smaller than their letters: from one line to the
+    next or, at the same height, from side to side."""
+    letters = min(first[4], second[4])
+    vertical_gap = max(first[1], second[1]) - min(first[3], second[3])
+    horizontal_gap = max(first[0], second[0]) - min(first[2], second[2])
+    return horizontal_gap <= letters if vertical_gap < 0 else vertical_gap <= letters
+
+
 def _separate_texts(blocks):
-    """Is there more than one text to read? Blocks with a gap smaller than their letters are lines of the same one."""
-    lines = sorted(blocks, key=lambda block: block[1])
-    return any(below[1] - above[3] > min(above[4], below[4]) for above, below in zip(lines, lines[1:]))
+    """Is there more than one text to read? A block can join the text through another one: the lines of a title."""
+    text, pending = blocks[:1], blocks[1:]
+    while pending:
+        joined = [block for block in pending if any(_same_text(block, member) for member in text)]
+        if not joined:
+            return True
+        text = text + joined
+        pending = [block for block in pending if block not in joined]
+    return False
 
 
 def competing_texts(elements, fps, minimum_seconds):

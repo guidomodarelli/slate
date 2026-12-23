@@ -10,6 +10,9 @@ ANY_PIECE = "any"
 ON_CAMERA = "on camera"
 MOTION_GRAPHICS = "motion graphics"      # nobody on camera: voxel 3D, or 2D with kinetic text
 
+# The layer a rule asks for. If the project leaves it out on purpose, the finding is only informational.
+CAMERA_LAYER, GRAPHICS_LAYER, SOUND_LAYER = "camera", "graphics", "sound"
+
 
 @dataclass(frozen=True)
 class Finding:
@@ -38,6 +41,7 @@ class LintContext:
     motion_graphics: bool = False
     has_layout: bool = True              # False: a 3D piece, whose engine writes no layout
     rests: list = None                   # [(start, end)] with a still image, or None if not measured
+    camera_moves: bool = True            # what the layout says; an old one does not say it
 
     def of_kind(self, kind):
         return [element for element in self.elements if element.kind == kind]
@@ -50,6 +54,7 @@ class Rule:
     check: callable
     scope: str = ANY_PIECE
     needs_layout: bool = False
+    layer: str = None
 
     def applies_to(self, context):
         if self.needs_layout and not context.has_layout:
@@ -60,13 +65,13 @@ class Rule:
 REGISTRY = []
 
 
-def rule(rule_id, summary, scope=ANY_PIECE, needs_layout=False):
+def rule(rule_id, summary, scope=ANY_PIECE, needs_layout=False, layer=None):
     """Registers the rule: the function receives a LintContext and returns a list of Finding. `scope` limits it to
-    pieces with or without a person on camera; `needs_layout` skips it when the engine wrote no layout."""
+    pieces with or without a person on camera; `needs_layout` skips it when the engine wrote no layout; `layer` is the one it asks for."""
     def register(function):
         if RULE_ID_SEPARATOR not in rule_id or any(existing.id == rule_id for existing in REGISTRY):
             raise ValueError(f"editorial_lint.model.rule: id inválido o repetido «{rule_id}»")
-        REGISTRY.append(Rule(rule_id, summary, function, scope, needs_layout))
+        REGISTRY.append(Rule(rule_id, summary, function, scope, needs_layout, layer))
         return function
     return register
 

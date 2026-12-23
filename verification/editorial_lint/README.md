@@ -51,7 +51,7 @@ Multitas-descargo (los que rechazó Guido), `IMG_5167` `reel_v2` (el estilo de #
 | `sound.no-strong-accent` | aviso (reels de 15 s o más) | ningún efecto es `medium` ni `strong` | `peak_sound(segundo, "impact", "medium")` en la palabra o el corte más importante |
 | `sound.burst` | aviso | tres efectos en un segundo | conservá solo el gesto principal |
 | `rhythm.no-rest` | aviso, solo motion graphics | más de 15 s sin que la imagen quede quieta 1 s (cambia menos del 1 % del cuadro) | cámara fija, fondo quieto y sin entradas nuevas durante 1 s después de cada idea clave |
-| `text.two-at-once` | aviso, solo motion graphics | dos textos separados en pantalla durante 1 s o más (las líneas de un mismo título no cuentan). En 3D informa que no se midió | dejá uno: mientras está el texto grande, no van subtítulos |
+| `text.two-at-once` | aviso, solo motion graphics | dos textos separados, uno debajo del otro o a los costados, en pantalla durante 1 s o más (las líneas de un mismo título no cuentan). En 3D informa que no se midió | dejá uno: mientras está el texto grande, no van subtítulos |
 | `sound.too-many` | aviso, solo motion graphics | más de un efecto cada 2 s en promedio | dejá los que marcan un cambio que se ve y sacá los que acompañan cada pieza que cae |
 | `sound.breath-kept` | aviso desde 0,15 s, error desde 0,30 s | una respiración quedó a todo volumen: abre un tramo antes de la voz, la transcripción la tomó como parte de una palabra o va pegada a la palabra que sigue (más de 25 dB debajo de la voz fuerte). Se mide en los crudos de la lista de cortes, porque el audio del reel trae música y efectos | corregir en el `.words.json` del crudo el inicio de esa palabra donde arranca su voz y volver a cortar con `cutting/cut.py`; si el corte igual arranca en la respiración, fijar ese borde con `--tiempos` |
 | `transitions.no-pixelate` | aviso (reels de 15 s o más) | no hay ningún pixelado en la imagen | `ReelPlan(…, pixelates=[Pixelate(segundo_del_corte)])` en uniones o cambios de idea |
@@ -82,11 +82,13 @@ Cada cosa se controla en un solo lugar:
 - Si falta el layout de un reel kinético, el error lo da «Dirección kinética»; el linter solo corre con un layout legible
   (`lint_reel.py` solo, en cambio, da `lint.cannot-measure`). Una pieza 3D no lo necesita.
 - «Capas» pide las cuatro (texto animado, cámara, gráficos y sonido). Para dejar una afuera a propósito, se anota en el
-  `project.txt`: `excepcion: layers.missing | <motivo>`. «Dirección kinética» respeta la misma línea.
+  `project.txt`: `excepcion: layers.missing | <motivo>`. «Dirección kinética» respeta la misma línea, y también las
+  reglas de este linter que piden esa capa (`layer=` en su `@rule`); las de una capa que sí está siguen igual. No vale para las
+  piezas del estilo `ekia`: ahí las cuatro las exige el motor del kit.
 
 ## Agregar una regla
 
 Un archivo en `rules/` (o una función en el de su familia) con `@rule("familia.nombre", "resumen")` que recibe un
 `LintContext` y devuelve `Finding`s (id, severidad, mensaje con segundos, cómo arreglarlo). El umbral va en `constants.py` con la
 medición de la que sale. Con `scope=ON_CAMERA` o `scope=MOTION_GRAPHICS` la regla juzga solo ese tipo de pieza, y con
-`needs_layout=True` no corre en 3D. La prueba va en `verification/tests/test_editorial_lint.py`.
+`needs_layout=True` no corre en 3D. `layer=` dice qué capa pide. La prueba va en `verification/tests/test_editorial_lint.py`.

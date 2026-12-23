@@ -6,6 +6,7 @@ import sys
 from reel_contracts import (EDITORIAL_SUFFIX, JOINED_EDITORIAL_KEY, JOINED_PATH_KEYS, JOINED_PIECES_KEY,
                             KIND_GRAPHIC, KIND_TEXT,
                             SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, WORDS_SUFFIX, companion_path)
+from editorial_lint.constants import MISSING_LAYER_RULE
 from editorial_lint.context import parse_exceptions, project_fields
 from kinetic_delivery import is_illustration
 from results import CheckResult, ERROR, INFO, OK, WARNING
@@ -14,7 +15,6 @@ from thresholds import KIT_FOLDER
 
 CHECK_NAME = "Capas"
 LAYER_SUMMARY = "texto animado, cámara, gráficos animados y efectos de sonido"
-MISSING_LAYER_RULE = "layers.missing"      # its "excepcion:" line in project.txt lets a piece go without a layer
 SEVERITIES = {"error": ERROR, "warning": WARNING}
 
 

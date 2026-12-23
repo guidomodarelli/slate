@@ -123,3 +123,7 @@ TWO_TEXTS_MIN_SECONDS = 1.0
 # The cap the kinetic style already uses for its automatic plan (20/12/2026): one sound every 2 s on average. Agenda-llena
 # v5 draft 5 has 72 in 46.2 s.
 SECONDS_PER_SOUND = 2.0
+
+# Its "excepcion:" line in project.txt lets a piece go without one of the four layers: the «Capas» and «Dirección
+# kinética» checks and the rules that ask for that layer accept it.
+MISSING_LAYER_RULE = "layers.missing"

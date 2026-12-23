@@ -279,6 +279,33 @@ def test_a_project_exception_with_a_reason_turns_a_finding_into_information():
     assert "el cliente no quiere pixelados" in message
 
 
+def test_the_missing_layer_exception_covers_only_the_rules_of_a_layer_that_is_not_there():
+    accepted = parse_exceptions([("excepcion", "layers.missing | sin dibujos, para que se entienda")])
+    asks_for_graphics = ("graphics.no-full-screen-scene", "rhythm.bare-stretch")
+    for context in (poor_context(exceptions=accepted), graphics_context(exceptions=accepted)):
+        found = _found(context)
+        assert all(found[rule_id] == INFO for rule_id in asks_for_graphics), found
+    assert _found(poor_context(exceptions=accepted))["sound.no-strong-accent"] == WARNING        # there are sounds
+    assert _found(poor_context(exceptions=accepted, sound=_sound([])))["sound.no-strong-accent"] == INFO
+    assert _found(poor_context(exceptions=accepted))["camera.few-zoom-levels"] == WARNING        # the camera moves
+    still = _found(poor_context(exceptions=accepted, camera_moves=False))
+    assert still["camera.few-zoom-levels"] == INFO and still["transitions.no-pixelate"] == INFO, still
+    small = poor_context(exceptions=accepted)
+    small = replace(small, elements=small.elements + (_illustration("pixel-prop-0001", 1, 3, 100, 100),))
+    found = _found(small)
+    assert all(found[rule_id] == ERROR for rule_id in (*asks_for_graphics, "graphics.too-small")), found
+
+
+def test_the_linter_reads_from_the_files_that_the_graphics_were_left_out():
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _write_reel_files(folder, poor_context())
+        for line, severity in (("", ERROR), ("excepcion: layers.missing | sin dibujos, para que se entienda\n", INFO)):
+            with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project_file:
+                project_file.write("estilo: kinetic\n" + line)
+            found = {finding.rule_id: finding.severity for finding in lint_reel(reel, measure_video=False)}
+            assert found["graphics.no-full-screen-scene"] == found["rhythm.bare-stretch"] == severity, found
+
+
 def _noise_video(path, pixelated_frames, count=75):
     """A textured video (like a face with a background) where certain frames are pixelated in large blocks."""
     width, height = 540, 960
@@ -397,6 +424,11 @@ def test_two_separate_texts_at_once_are_a_warning_and_the_lines_of_one_text_are_
     assert "text.two-at-once" not in found(block(1, 400), block(2, 1300, start=11.6))       # 0.4 s of overlap
     first, second = (replace(block(number, top), id=f"video-card-0001-text-{number:02d}") for number, top in ((1, 400), (2, 1300)))
     assert found(first, second)["text.two-at-once"] == WARNING                             # two blocks of a card
+    def side(index, left, top=400):
+        return replace(block(index, top), boxes={frame: (left, top, left + 170, top + 90) for frame in _frames(10.0, 12.0)})
+    assert found(side(1, 130), side(2, 650))["text.two-at-once"] == WARNING                 # one at each side
+    assert "text.two-at-once" not in found(side(1, 130), side(2, 330))                      # next to each other: one line
+    assert "text.two-at-once" not in found(side(1, 130), side(2, 650), block(3, 520))       # joined by the line below
     word, behind = replace(block(1, 400), id="text-0001-01"), replace(block(2, 1300), id="text-0001-behind-02")
     assert "text.two-at-once" not in found(word, behind)                                   # words of one block
 
