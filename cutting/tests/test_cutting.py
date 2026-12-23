@@ -28,16 +28,17 @@ from cut_manifest import ManifestError, attach_to_reel  # noqa: E402
 from reel_contracts import rebase_cuts_manifest, relative_path  # noqa: E402
 from cut_points import (CutAir, PlacedSegment, PlacementError, PlacementMasks, check_with_verifier,  # noqa: E402
                         ignore_clicks, join_adjacent, place_segments, snap_to_frame)
-from cut_render import cut_audio, frame_counts  # noqa: E402
+import cut_render  # noqa: E402
+from cut_render import cut_audio, frame_counts, render_cut  # noqa: E402
 from cut_settings import (ENDING_TAIL_AFTER_WORD_SECONDS, FADE_SECONDS, LOOSE_LEAD_BEFORE_VOICE_SECONDS,  # noqa: E402
                           LOOSE_TAIL_AFTER_WORD_SECONDS, MIN_LEAD_BEFORE_VOICE_SECONDS, SLOWEST_REEL_FRAMES_PER_SECOND,
                           TIGHT_LEAD_BEFORE_VOICE_SECONDS, TIGHT_TAIL_AFTER_WORD_SECONDS)
 from thresholds import MIN_END_TAIL_SECONDS  # noqa: E402
 from cut_words import TranscriptionError, Word, load_precise_words, remap_words, to_json_items  # noqa: E402
 from fillers import fillers_inside, find_fillers  # noqa: E402
-from media_probe import MediaError, parse_probe  # noqa: E402
+from media_probe import MediaError, parse_probe, probe  # noqa: E402
 from segment_requests import RequestError, TextRequest, TimeRequest, normalize_token, resolve, resolve_all  # noqa: E402
-from thresholds import FFMPEG  # noqa: E402
+from thresholds import FFMPEG, FFPROBE  # noqa: E402
 from voice_analysis import analyze, load_mono  # noqa: E402
 
 use_utf8_output()
@@ -248,6 +249,72 @@ def test_the_original_attack_keeps_all_samples_and_edited_joins_still_fade():
     assert np.all(joined[[join - 1, join, -1]] == 0), (
         "ERROR: faltan fundidos en los cortes reales. POR QUÉ: se puede oír un clic en la unión. "
         "CÓMO: conservá las rampas de cutting/cut_render.py.")
+
+
+def _numbered_raw(folder):
+    """4 s at 30 frames per second: the gray of each frame tells which one it is."""
+    path = os.path.join(folder, "numbered.mp4")
+    subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", f"color=black:s=64x64:r={FPS}:d=4",
+                    "-f", "lavfi", "-i", "sine=duration=4", "-vf", "format=yuv420p,geq=lum='16+N':cb=128:cr=128",
+                    "-c:v", "libx264", "-qp", "0", "-c:a", "aac", path], check=True)
+    return path
+
+
+def _grays(path):
+    data = subprocess.check_output([FFMPEG, "-v", "error", "-i", path, "-vf", "extractplanes=y", "-f", "rawvideo", "-"])
+    return np.frombuffer(data, np.uint8).reshape(-1, 64, 64).mean(axis=(1, 2))
+
+
+def test_every_piece_keeps_its_frames_and_its_place_and_opens_fast():
+    segments = [(2.0, 3.8), (0.0, 0.5), (1.0, 1.2), (0.5, 0.9), (3.0, 3.3), (2.0, 2.5)]
+    with tempfile.TemporaryDirectory() as folder:
+        done = []
+        output = os.path.join(folder, "cut.mp4")
+        render_cut(probe(_numbered_raw(folder)), segments, output, on_segment=lambda *step: done.append(step))
+        expected = [16 + round(start * FPS) + index for (start, _), count in zip(segments, frame_counts(segments, FPS))
+                    for index in range(count)]
+        grays = _grays(output)
+        packets = subprocess.check_output([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                           "packet=pts_time,flags", "-of", "json", output])
+    assert len(grays) == len(expected) and np.abs(grays - expected).max() <= 1, (
+        "ERROR: un tramo del corte cambió de cuadros o de lugar. POR QUÉ: la imagen se corre respecto de la voz. "
+        f"CÓMO: revisá render_cut en cutting/cut_render.py. Salió {grays.round()}, va {expected}.")
+    assert done == [(number, len(segments)) for number in range(1, len(segments) + 1)], done
+    keys = sorted(float(packet["pts_time"]) for packet in json.loads(packets)["packets"] if "K" in packet["flags"])
+    gap = max(after - before for before, after in zip(keys, keys[1:]))
+    assert gap <= 1.05, (
+        f"ERROR: hay {gap:.1f} s sin un cuadro completo. POR QUÉ: el render abre el corte en muchos puntos a la vez y "
+        "cada uno tiene que decodificar desde el cuadro completo anterior. "
+        "CÓMO: conservá un cuadro completo por segundo en cutting/cut_render.py.")
+
+
+def test_moving_one_cut_encodes_only_that_piece_again():
+    segments = [(0.0, 0.5), (1.0, 1.5), (2.0, 2.5)]
+    encoded, encode = [], cut_render._encode_segment
+    previous = os.environ.get("EKIA_RENDER_CACHE")
+    with tempfile.TemporaryDirectory() as folder:
+        os.environ["EKIA_RENDER_CACHE"] = os.path.join(folder, "cache")
+        cut_render._encode_segment = lambda media, start, *rest: (encoded.append(start), encode(media, start, *rest))
+        try:
+            media = probe(_numbered_raw(folder))
+            output = os.path.join(folder, "cut.mp4")
+            render_cut(media, segments, output)
+            assert sorted(encoded) == [0.0, 1.0, 2.0], encoded
+            encoded.clear()
+            render_cut(media, [segments[0], (1.1, 1.5), segments[2]], output)
+            grays = _grays(output)
+        finally:
+            cut_render._encode_segment = encode
+            if previous is None:
+                os.environ.pop("EKIA_RENDER_CACHE")
+            else:
+                os.environ["EKIA_RENDER_CACHE"] = previous
+    assert encoded == [1.1], (
+        f"ERROR: al correr un corte se volvieron a codificar los tramos desde {encoded}. POR QUÉ: cada ajuste cuesta "
+        "como el corte entero. CÓMO: revisá la clave de cada tramo en cutting/cut_render.py.")
+    expected = [16 + first + index for first, count in ((0, 15), (33, 12), (60, 15)) for index in range(count)]
+    assert np.abs(grays - expected).max() <= 1, grays
+
 
 def test_the_end_of_the_video_keeps_the_verifier_minimum_after_rounding_to_frames_and_to_the_transcription():
     # Reel «skill» (03/12/2026): exactly 0.15 s after the last word became 0.149 s after join_clips.py (60 fps) and the

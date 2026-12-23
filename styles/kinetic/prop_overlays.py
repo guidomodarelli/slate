@@ -79,15 +79,16 @@ class PixelProp(Overlay):
         if size <= 0:
             return
         from kinetic_graphics import sprite_at
-        image = sprite_at(getattr(self, "motion_frames", {}), time)
-        if image is None:
-            image = make_prop(self.prop, size)
-        else:
-            image = image.resize(tuple(max(1, round(side * size / self.pixel_size)) for side in image.size),
-                                 Image.Resampling.NEAREST)
+        drawing = image = make_prop(self.prop, size)
+        entering = sprite_at(getattr(self, "motion_frames", {}), time)
+        if entering is not None:
+            image = entering.resize(tuple(max(1, round(side * size / self.pixel_size)) for side in entering.size),
+                                    Image.Resampling.NEAREST)
         center_x, center_y = self._position(time)
         bob = _bob(time, self.start, size) if self.bob else 0
-        paste_rgba(canvas, image, _snap(center_x - image.width / 2, size), _snap(center_y - image.height / 2, size) + bob)
+        # The grid follows the drawing, not the transparent cell of the entrance pose: it enters where it will rest.
+        left, top = _snap(center_x - drawing.width / 2, size), _snap(center_y - drawing.height / 2, size) + bob
+        paste_rgba(canvas, image, left - (image.width - drawing.width) / 2, top - (image.height - drawing.height) / 2)
 
 
 class PixelPropSequence(Overlay):

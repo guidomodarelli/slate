@@ -22,6 +22,9 @@ VERIFICATION_FOLDER = os.path.join(REPO_FOLDER, "verification")
 if not os.path.isdir(VERIFICATION_FOLDER):
     raise RuntimeError(f"kinetic_paths: no encuentro la carpeta del verificador en «{VERIFICATION_FOLDER}»: el motor usa "
                        "sus contratos y las zonas de Instagram (viene con el repo)")
+# The engine goes first: the cut puts the kit's tools ahead, and there is another «motion» there.
+if sys.path[0] != ENGINE_FOLDER:
+    sys.path[:] = [ENGINE_FOLDER] + [folder for folder in sys.path if folder != ENGINE_FOLDER]
 if VERIFICATION_FOLDER not in sys.path:
     sys.path.append(VERIFICATION_FOLDER)
 
@@ -31,3 +34,6 @@ from thresholds import KIT_FOLDER  # noqa: E402
 KIT_TOOLS_FOLDER = os.path.join(KIT_FOLDER, "tools")
 if KIT_TOOLS_FOLDER not in sys.path:
     sys.path.append(KIT_TOOLS_FOLDER)
+if not os.path.isfile(os.path.join(KIT_TOOLS_FOLDER, "segments.py")):
+    raise RuntimeError(f"kinetic_paths: el kit de «{KIT_FOLDER}» no tiene tools/segments.py, con el que se dibuja el reel. "
+                       "Actualizalo (git pull en el kit y volvé a instalar tools/requirements.txt).")

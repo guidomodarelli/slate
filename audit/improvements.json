@@ -3046,6 +3046,33 @@
         "styles/voxel-night/template/",
         "styles/voxel-night/tests/test_template.py"
       ]
+    },
+    {
+      "id": "M70",
+      "title": "El render y el corte tardan menos de la mitad, y una corrección rehace solo lo que cambió",
+      "area": "styles",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido (23/12/2026): «Quiero que analices al máximo lo que es la velocidad de renderización de los borradores y del render final. Quiero que lo mejores lo máximo posible».",
+      "date": "2026-12-23",
+      "commit": null,
+      "evidence": "Con 12 s sintéticos y 4 hilos, el motor tardaba 41,5 s por render, aunque solo cambiara una palabra. Un proceso repartía todos los cuadros (6 MB cada uno) a los que dibujaban y los volvía a juntar para un solo codificador, y el color pasaba por filtros de FFmpeg en cada cuadro. El corte codificaba los tramos de a uno con el ajuste medium: 24,5 s para 9,6 s de video.",
+      "verified_by": "Misma toma: 17 a 19 s la primera vez, 7,1 s al corregir una palabra y 1,9 s al repetir; el corte, 12,5 s y 0,6 s. Contra el motor anterior, las cajas del layout difieren hasta 1 px y el .sound.json es idéntico. Pruebas nuevas: cada tramo del corte conserva sus cuadros y su lugar, mover un corte codifica solo ese tramo, y las del kit para la caché y los tramos. Falta probarlo con un reel real y con placa de video.",
+      "files": [
+        "styles/kinetic/frame_composer.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/video_io.py",
+        "styles/kinetic/kinetic_graphics.py",
+        "styles/kinetic/kinetic_benchmark.py",
+        "styles/kinetic/effects.py",
+        "styles/kinetic/framing.py",
+        "styles/kinetic/STYLE.md",
+        "cutting/cut_render.py",
+        "cutting/cut_settings.py",
+        "cutting/tests/test_cutting.py",
+        "styles/kinetic/tests/test_video_color.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     }
   ],
   "renamed_paths": [

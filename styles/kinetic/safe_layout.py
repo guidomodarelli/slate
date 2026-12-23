@@ -34,7 +34,7 @@ import kinetic_paths  # noqa: F401  (suma verification/: las zonas son las misma
 import instagram_zones  # noqa: E402  (después de kinetic_paths, que lo deja importable)
 from constants import CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, FRAMES_PER_SECOND, RECEDE_SECONDS
 from layout_checks import Element, Layout, check_instagram_zones  # noqa: E402  (el chequeo del verificador)
-from layout_record import KIND_GRAPHIC, LAYOUT_LETTERS_KEY, LayoutRecorder, LetterLook, active_recorder, ink_box
+from layout_record import KIND_GRAPHIC, LAYOUT_LETTERS_KEY, LayoutRecorder, LetterLook, active_recorder, ink_box, wipe
 from results import WARNING  # noqa: E402
 from text_layers import ALL_LAYERS, WordBlock
 
@@ -120,10 +120,11 @@ def graphic_box(graphic):
     canvas_size = (CANVAS_WIDTH + 2 * MEASURE_MARGIN_PX, CANVAS_HEIGHT + 2 * MEASURE_MARGIN_PX)
     graphic.translate(MEASURE_MARGIN_PX, MEASURE_MARGIN_PX)
     boxes = []
+    canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
     try:
         for sample in range(GRAPHIC_SAMPLES):
             time = start + (end - start) * sample / GRAPHIC_SAMPLES
-            canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+            wipe(canvas)
             graphic.draw(canvas, time, ALL_LAYERS)
             box = ink_box(canvas)
             if box is not None:
@@ -157,11 +158,12 @@ def graphic_parts(graphic):
     canvas_size = (CANVAS_WIDTH + 2 * MEASURE_MARGIN_PX, CANVAS_HEIGHT + 2 * MEASURE_MARGIN_PX)
     graphic.translate(MEASURE_MARGIN_PX, MEASURE_MARGIN_PX)
     painted = []
+    canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
     try:
         with LayoutRecorder(canvas_size, FRAMES_PER_SECOND) as recorder:
             for sample in range(GRAPHIC_SAMPLES):
                 recorder.begin_frame(sample)
-                canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+                wipe(canvas)
                 with recorder.element(MEASURE_ELEMENT_ID, KIND_GRAPHIC, MEASURE_ELEMENT_ID, canvas):
                     graphic.draw(canvas, start + (end - start) * sample / GRAPHIC_SAMPLES, ALL_LAYERS)
                 box = ink_box(canvas)

@@ -6,6 +6,8 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import kinetic_paths  # noqa: F401  (adds the kit's tools/, where raster.py lives)
+import raster
 from constants import (FRAMES_PER_SECOND, CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, DEFOCUS_MAX_RADIUS_PX, DEFOCUS_SECONDS,
                        LEAK_HIGHLIGHT, LEAK_ORANGE, LEAK_STROKE, LEAK_YELLOW, LIGHT_LEAK_FALL_SECONDS,
                        LIGHT_LEAK_RISE_SECONDS, PIXELATE_HALF_SECONDS, PIXELATE_MAX_BLOCK_PX, ZOOM_BLUR_SAMPLES)
@@ -94,7 +96,7 @@ class LightLeak:
         drift = int((time - self.peak_time) * LEAK_DRIFT_PX / LIGHT_LEAK_FALL_SECONDS)
         if drift:
             strokes = np.roll(strokes, drift, axis=1)
-        base = frame.astype(np.float32) / 255
+        base = frame[..., :3].astype(np.float32) / 255
         lit = 1 - (1 - base) * (1 - gradient * strength)
         lit = np.clip(lit * (1 + LEAK_EXPOSURE_BOOST * strength), 0, 1)
         washout = max(0.0, strength - LEAK_WASHOUT_START) / (1 - LEAK_WASHOUT_START)
@@ -103,7 +105,9 @@ class LightLeak:
         alpha = (strokes * min(1.0, strength * 1.15) * LEAK_STROKE_OPACITY)[..., None]
         stroke_color = np.array(LEAK_STROKE, np.float32) / 255
         result = lit * (1 - alpha) + stroke_color * alpha
-        return (np.clip(result, 0, 1) * 255).astype(np.uint8)
+        lit_frame = frame.copy()
+        lit_frame[..., :3] = np.clip(result, 0, 1) * 255
+        return lit_frame
 
 
 class Pixelate:
@@ -114,8 +118,12 @@ class Pixelate:
     def __init__(self, peak_time):
         self.peak_time = peak_time
 
+    def closeness(self, time):
+        """How close the most pixelated moment is: 1 at the cut, 0 or less when it no longer shows."""
+        return 1 - abs(time - self.peak_time) / PIXELATE_HALF_SECONDS
+
     def apply(self, frame, time):
-        closeness = 1 - abs(time - self.peak_time) / PIXELATE_HALF_SECONDS
+        closeness = self.closeness(time)
         if closeness <= 0:
             return frame
         block = int(4 + (PIXELATE_MAX_BLOCK_PX - 4) * ease_in_cubic(closeness))
@@ -140,23 +148,23 @@ def zoom_blur(image, strength, center):
     """Desenfoque radial de zoom (varias copias apenas agrandadas, promediadas)."""
     if strength < 0.004:
         return image
-    accumulator = np.asarray(image, np.uint16).copy()   # la copia sin agrandar (escala 1) es la imagen misma
+    accumulator = raster.pixels(image).astype(np.uint16)   # the copy that is not enlarged (scale 1) is the image itself
+    source = raster.pixels(image)
     center_x, center_y = center
     for sample in range(1, ZOOM_BLUR_SAMPLES):
         scale = 1 + strength * sample / (ZOOM_BLUR_SAMPLES - 1)
         inverse = 1 / scale
         coefficients = (inverse, 0, center_x * (1 - inverse), 0, inverse, center_y * (1 - inverse))
-        accumulator += np.asarray(image.transform(image.size, Image.Transform.AFFINE, coefficients,
-                                                  resample=Image.Resampling.BILINEAR), np.uint16)
-    return Image.fromarray((accumulator // ZOOM_BLUR_SAMPLES).astype(np.uint8))
+        accumulator += raster.affine(source, coefficients)
+    blurred = (accumulator // ZOOM_BLUR_SAMPLES).astype(np.uint8)
+    return raster.canvas(blurred) if image.mode == "RGBA" else Image.fromarray(blurred)
 
 
 def scale_about(image, scale, center, fill=(0, 0, 0)):
     """Agranda (o achica) toda la imagen alrededor de un punto, manteniendo el tamaño del lienzo."""
     inverse = 1 / scale
     coefficients = (inverse, 0, center[0] * (1 - inverse), 0, inverse, center[1] * (1 - inverse))
-    return image.transform(image.size, Image.Transform.AFFINE, coefficients, resample=Image.Resampling.BILINEAR,
-                           fillcolor=fill)
+    return Image.fromarray(raster.affine(raster.pixels(image), coefficients, border=(*fill, 255)))
 
 
 def directional_blur_frame(frame, delta_x, delta_y):

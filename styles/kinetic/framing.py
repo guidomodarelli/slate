@@ -1,5 +1,6 @@
 """Cámara virtual: encuadres (zoom, posición de la cara, giro) y cortes entre «ángulos» de un mismo plano."""
 import bisect
+import copy
 import math
 from dataclasses import dataclass
 from functools import partial
@@ -7,6 +8,8 @@ from functools import partial
 import numpy as np
 from PIL import Image
 
+import kinetic_paths  # noqa: F401  (adds the kit's tools/, where raster.py lives)
+import raster
 from layout_record import active_recorder
 from constants import CANVAS_HEIGHT, CANVAS_WIDTH, DEFAULT_PUSH_PER_SECOND, FACE_SOURCE_POINT
 
@@ -71,15 +74,23 @@ def coverage_zoom(framing, zoom, source_size=(CANVAS_WIDTH, CANVAS_HEIGHT)):
     return zoom
 
 
-def apply_framing(image, framing, zoom, resample=Image.Resampling.BILINEAR, source_scale=1.0):
+def apply_framing(image, framing, zoom, source_scale=1.0):
     """El encuadre sobre el lienzo de 1080×1920. source_scale dice qué tamaño tiene la imagen respecto del crudo
     (0,5 para una máscara a media resolución): la escala va dentro de la misma transformación, sin agrandarla antes."""
     coefficients = tuple(value * source_scale for value in _inverse_coefficients(framing, zoom))
     recorder = active_recorder()
-    if recorder is not None and image.mode == "RGB":
+    if recorder is not None and image.mode != "L":
         recorder.record_camera(coefficients)
-    return image.transform((CANVAS_WIDTH, CANVAS_HEIGHT), Image.Transform.AFFINE, coefficients,
-                           resample=resample, fillcolor=0 if image.mode == "L" else (0, 0, 0))
+    return _transform(image, coefficients, (CANVAS_WIDTH, CANVAS_HEIGHT))
+
+
+def _transform(image, coefficients, size):
+    """Pillow's bilinear AFFINE transform, done by the kit. A mask (L) is still L; an image comes out on a new RGBA
+    canvas, opaque outside the raw take too (black)."""
+    if image.mode == "L":
+        return Image.fromarray(raster.affine(np.asarray(image), coefficients, size, border=0))
+    pixels = raster.pixels(image if image.mode == "RGBA" else image.convert("RGBA"))
+    return raster.canvas(raster.affine(pixels, coefficients, size))
 
 
 def _crop_box(size, aspect_ratio, center_y=None):
@@ -103,8 +114,7 @@ def apply_framing_to_size(image, framing, zoom, size):
     left, top, right, bottom = _crop_box((CANVAS_WIDTH, CANVAS_HEIGHT), size[0] / size[1])
     a, b, c, d, e, f = _inverse_coefficients(framing, zoom)
     coefficients = (a, b, c + a * left + b * top, d, e, f + d * left + e * top)
-    cropped = image.transform((right - left, bottom - top), Image.Transform.AFFINE, coefficients,
-                              resample=Image.Resampling.BILINEAR, fillcolor=0 if image.mode == "L" else (0, 0, 0))
+    cropped = _transform(image, coefficients, (right - left, bottom - top))
     return cropped.resize(size, Image.Resampling.BILINEAR)
 
 
@@ -127,6 +137,16 @@ class FramingTimeline:
         until_change = self.times[index + 1] - time if index + 1 < len(self.times) else math.inf
         zoom = self.base_zooms[index] + framing.push_per_second * max(0.0, since_change)
         return framing, zoom, since_change, until_change
+
+    def between(self, start, end):
+        """The same framings between start and end: the one before start (it tells how long ago the cut was), the ones
+        that start in between and the next one."""
+        first = max(0, bisect.bisect_right(self.times, start) - 1)
+        stop = bisect.bisect_right(self.times, end) + 1
+        part = copy.copy(self)
+        part.keyframes, part.times, part.base_zooms = (values[first:stop] for values in
+                                                       (self.keyframes, self.times, self.base_zooms))
+        return part
 
     def cut_times(self):
         return list(self.times[1:])

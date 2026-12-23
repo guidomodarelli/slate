@@ -2,6 +2,8 @@
 
 El lienzo, el volumen y los grosores de letra son contratos con el verificador: salen de verification/reel_contracts.py.
 """
+import math
+
 import kinetic_paths  # noqa: F401  (suma verification/, donde están los contratos con el verificador)
 from reel_contracts import REEL_HEIGHT, REEL_WIDTH, WEIGHT_BOLD, WEIGHT_HEAVY, WEIGHT_REGULAR
 
@@ -132,6 +134,10 @@ HAIR_ABOVE_EYES_SOURCE_PX = 375
 VIDEO_CRF = 20
 GRAIN_STRENGTH = 2
 # El volumen (-14 LUFS) se deja en dos pasadas con verification/loudness_normalization.py (M25): ver render.py
-COLOR_GRADE_FILTER = ("eq=contrast=1.10:brightness=-0.03:saturation=0.86,"
-                      "curves=all='0/0 0.25/0.19 0.5/0.45 0.75/0.74 1/0.94',"
-                      "colorbalance=rs=0.03:bs=-0.03:rh=0.02:bh=-0.02,vignette=PI/4.6")
+# The color of each pixel depends only on its value: raster.color_table (kit) solves it with a table. The vignette
+# depends on the position, so it goes apart. COLOR_GRADE_FILTER is the same look as a single FFmpeg filter.
+COLOR_GRADE = ("eq=contrast=1.10:brightness=-0.03:saturation=0.86,"
+               "curves=all='0/0 0.25/0.19 0.5/0.45 0.75/0.74 1/0.94',"
+               "colorbalance=rs=0.03:bs=-0.03:rh=0.02:bh=-0.02")
+VIGNETTE_ANGLE = math.pi / 4.6
+COLOR_GRADE_FILTER = f"{COLOR_GRADE},vignette={VIGNETTE_ANGLE:.6f}"

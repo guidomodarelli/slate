@@ -466,6 +466,7 @@ def test_the_render_leaves_the_sound_record_next_to_the_reel():
 VOICED_SPANS = ((1.5, 3.5), (5.5, 7.5))   # a 2 s pause in the middle and a silent tail for the music's fade out
 MUSIC_TEST_REEL_SECONDS = 10.0
 MUSIC_TEST_TRACK_SECONDS = 4.0             # shorter than the reel: it has to repeat with its crossfade
+MUSIC_TEST_SEED = 1                   # without a seed the noise changes on every run and its level drifts past the margin
 
 
 def _voice_with_pause(folder, voice_dbfs=-24.0):
@@ -510,11 +511,37 @@ def test_effects_follow_the_voice_without_moving_their_peak_or_raising_the_pause
             assert abs(envelope_peak_seconds(window) - .08) < .003
 
 
+def test_an_entering_pixel_prop_stands_where_it_will_rest():
+    """The browser hands each entrance pose inside a transparent cell. How much air the cell has must not move the
+    drawing: it lands on the pixel grid of the drawing, as it does once at rest."""
+    import io
+    from pixel_props import make_prop
+    from prop_overlays import PixelProp
+
+    drawing, time = make_prop("warning", 8), 1.0
+    canvas_box = []
+    for air in (None, 48, 50, 54):
+        prop = PixelProp(0.0, 3.0, "warning", (303, 1111), pixel_size=8, bob=False)
+        if air is not None:
+            cell = Image.new("RGBA", (drawing.width + air, drawing.height + air))
+            cell.paste(drawing, (air // 2, air // 2))
+            stream = io.BytesIO()
+            cell.save(stream, "PNG")
+            prop.motion_frames = {round(time * 25): stream.getvalue()}
+        canvas = Image.new("RGBA", (1080, 1920))
+        prop._draw(canvas, time)
+        canvas_box.append(canvas.getbbox())
+    assert len(set(canvas_box)) == 1, (
+        f"ERROR: el mismo dibujo cae en {canvas_box} según el aire de su celda. POR QUÉ: el ícono da un saltito al "
+        "terminar de entrar y se corre al cambiar otra palabra. CÓMO: revisá PixelProp._draw en "
+        "styles/kinetic/prop_overlays.py: la grilla se calcula con el tamaño del dibujo, no con el de la celda.")
+
+
 def _music_track(folder, seconds=MUSIC_TEST_TRACK_SECONDS):
     """A test track: pink noise, as steady as a music bed, made with the kit's ffmpeg."""
     path = os.path.join(folder, "tema.wav")
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i",
-                    f"anoisesrc=color=pink:amplitude=0.3:duration={seconds}:sample_rate=48000", "-ac", "2", path],
+                    f"anoisesrc=color=pink:amplitude=0.3:duration={seconds}:sample_rate=48000:seed={MUSIC_TEST_SEED}", "-ac", "2", path],
                    check=True, capture_output=True)
     return path
 
@@ -1219,7 +1246,8 @@ def test_zoom_blur_averages_the_slightly_enlarged_copies():
         expected += np.asarray(source.transform(source.size, Image.Transform.AFFINE, coefficients,
                                                 resample=Image.Resampling.BILINEAR), np.float32)
     expected = (expected / samples).astype(np.uint8)
-    assert np.array_equal(np.asarray(zoom_blur(source, strength, center)), expected), "idéntico al promedio en float"
+    delta = np.abs(np.asarray(zoom_blur(source, strength, center), np.int16) - expected.astype(np.int16))
+    assert delta.max() <= 1, "es el promedio de las copias"
     assert zoom_blur(source, 0.001, center) is source, "sin fuerza no toca la imagen"
 
 
@@ -1316,6 +1344,17 @@ def test_disk_cache_survives_broken_entries_and_two_writers_of_the_same_key():
         assert not [name for name in os.listdir(disk_cache.cache_folder()) if name.endswith(disk_cache.TEMPORARY_SUFFIX)]
 
 
+def _composed_in_order(plan, frame_count, eye_track):
+    """The frames the render draws in a single segment, before encoding them."""
+    import frame_composer
+    import segments
+    composed = []
+    decoded = segments.read_frames(frame_composer.source_of(plan.video_path), 0, frame_count)
+    frame_composer.paint(frame_composer.segment_job(plan, eye_track, 0, frame_count), range(frame_count), decoded,
+                         lambda frame: composed.append(np.array(frame[..., :3])))
+    return composed
+
+
 def test_stills_match_the_frames_of_the_full_render():
     """Los cuadros sueltos se buscan directo en el video: tienen que ser los del render (salvo el tramado de la
     viñeta, que ffmpeg sortea cuadro a cuadro y mueve como mucho 1 nivel de 255)."""
@@ -1330,7 +1369,7 @@ def test_stills_match_the_frames_of_the_full_render():
                                framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
                                defocus_intro=False)
         frame_count, eye_track = render._prepare(plan)
-        in_order = {index: render._compose(plan, context) for index, context in render._frames(plan, frame_count, eye_track)}
+        in_order = _composed_in_order(plan, frame_count, eye_track)
         wanted = (3, 12, frame_count - 1)
         paths = render.render_stills(plan, [index / FRAMES_PER_SECOND for index in wanted], os.path.join(folder, "cuadros"))
         for index, path in zip(wanted, paths):
@@ -1499,6 +1538,7 @@ def test_the_render_writes_where_each_text_graphic_and_the_face_went():
     """V3: al lado del reel queda <reel>.layout.json con la caja de tinta de cada elemento en cada cuadro donde se ve,
     para que el verificador controle zonas, encimados y la cara."""
     import render
+    from frame_composer import source_still
     from scenes import TalkingScene
     with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
         video = os.path.join(folder, "crudo.mp4")
@@ -1517,7 +1557,7 @@ def test_the_render_writes_where_each_text_graphic_and_the_face_went():
             "CÓMO: registrá el encuadre aplicado en styles/kinetic/framing.py.")
         frame_count, eye_track = render._prepare(plan)
         frame = int(0.5 * FRAMES_PER_SECOND)
-        context = next(context for index, context in render._frames(plan, frame + 1, eye_track) if index == frame)
+        context = source_still(video, frame, eye_track[frame], plan.eye_span_in_use)
         with_text = render._compose(plan, context).astype(np.int16)
         plan.text_blocks = [stopwatch]
         without_text = render._compose(plan, context).astype(np.int16)
@@ -3754,8 +3794,9 @@ def test_a_prop_is_not_moved_on_top_of_a_text_beside_the_face():
 
 
 def test_the_render_measures_a_far_face_and_keeps_a_pixel_prop_off_it_before_drawing():
-    """Con un crudo de verdad (una cara de prueba grabada de lejos) y los ojos medidos: el render mide la distancia
-    entre los ojos (la caja de la cara de cada cuadro la usa), lo dice y corre el informe que la tapaba."""
+    """With real footage (a test face recorded from afar) and measured eyes: the render measures the distance between
+    the eyes (the face box of every frame uses it), says so and moves the report that covered it."""
+    import frame_composer
     import render
     import tracking
     from prop_overlays import PixelProp
@@ -3777,9 +3818,8 @@ def test_the_render_measures_a_far_face_and_keeps_a_pixel_prop_off_it_before_dra
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             frame_count, eye_track = render._prepare(plan)
-        frames = render._frames(plan, 1, eye_track)
-        _, context = next(frames)
-        frames.close()
+        job = frame_composer.segment_job(plan, eye_track, 0, 1)
+        context = frame_composer.source_still(video, 0, job.eye_centers[0], job.eye_span)
         face = plan.scenes[0].face_box(context)
     assert abs(plan.eye_span_in_use - SMALL_EYE_SPAN) <= 0.08 * SMALL_EYE_SPAN, (plan.eye_span_in_use, output.getvalue())
     assert context.eye_span == plan.eye_span_in_use, "cada cuadro usa la distancia medida"

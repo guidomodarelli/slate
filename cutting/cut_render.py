@@ -1,24 +1,29 @@
-"""Arma el video cortado: el audio de cada tramo con fundidos y el video de cada tramo, cuadro con cuadro.
+"""Builds the cut video: the audio of each segment with fades and the video of each segment, frame by frame.
 
-- **Audio:** se lee una vez (con la cadena de voz si se pidió), se toman los tramos muestra por muestra, cada borde
-  lleva un fundido de FADE_SECONDS y se juntan. Un tramo repetido (un cold open) o fuera de orden no cuesta memoria.
-- **Video:** cada tramo se codifica aparte desde su inicio (búsqueda exacta) con la cantidad justa de cuadros, y se
-  juntan sin volver a comprimir. Los cuadros de cada tramo se cuentan sobre los tiempos acumulados del corte, así el
-  video nunca se corre respecto del audio, por más tramos que haya.
-- **HDR → SDR:** si el crudo es HLG o PQ (los iPhone), se pasa a bt709 con un tonemap; si no, se conservan sus colores.
-- Los cuadros por segundo son los del crudo (hasta 60): de 60 a los 25 de los reels el error máximo es de 6,7 ms y
-  de 30, el doble, con el mismo peso y tiempo de codificación (medido con IMG_4554).
+- **Audio:** it is read once (through the voice chain if requested), the segments are taken sample by sample, each edge
+  gets a fade of FADE_SECONDS and they are joined. A repeated segment (a cold open) or one out of order costs no memory.
+- **Video:** each segment is encoded on its own from its start (exact seek) with the exact number of frames, several at
+  once, and they are joined without compressing again. Each segment stays in the kit's render cache: moving a cut only
+  encodes that one. The frames of each segment are counted over the accumulated times of the cut, so the video never
+  drifts from the audio, however many segments there are.
+- **HDR → SDR:** if the raw take is HLG or PQ (iPhones), it goes to bt709 with a tonemap; otherwise its colors are kept.
+- The frame rate is that of the raw take (up to 60): from 60 to the 25 of the reels the largest error is 6.7 ms, and
+  from 30 it is twice that, with the same size and encoding time (measured with IMG_4554).
 
-Todo se escribe primero en una carpeta temporal; el video queda en su lugar recién al final, entero.
+Everything is written to a temporary folder first; the video reaches its place only at the end, whole.
 """
+import math
 import os
 import shutil
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
 import cutting_paths  # noqa: F401
+import render_cache  # noqa: E402
+import segments as kit_segments  # noqa: E402
 from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, FADE_SECONDS, OUTPUT_PIXEL_FORMAT, SDR_COLOR_TAGS,  # noqa: E402
                           TEMPORARY_SUFFIX, TONEMAP_FILTER, VIDEO_CODEC, VIDEO_CRF, VIDEO_PRESET)
 from cut_words import segment_offsets  # noqa: E402
@@ -97,9 +102,43 @@ def color_options(media):
 
 
 def _encode_segment(media, start, frames, path):
-    run_ffmpeg(["-ss", f"{start:.6f}", "-i", media.path, "-map", f"0:{media.video_index}", "-vf", video_filter(media, start),
-                 "-frames:v", str(frames), "-an", "-c:v", VIDEO_CODEC, "-crf", str(VIDEO_CRF), "-preset", VIDEO_PRESET,
-                 "-pix_fmt", OUTPUT_PIXEL_FORMAT, *color_options(media), path], f"codificar el tramo desde {start:.2f} s")
+    run_ffmpeg([*_segment_arguments(media, start, frames), str(path)], f"codificar el tramo desde {start:.2f} s")
+
+
+def _segment_arguments(media, start, frames):
+    # One keyframe per second: the render opens the cut at many points at once.
+    return ["-ss", f"{start:.6f}", "-i", media.path, "-map", f"0:{media.video_index}", "-vf", video_filter(media, start),
+            "-frames:v", str(frames), "-an", "-c:v", VIDEO_CODEC, "-crf", str(VIDEO_CRF), "-preset", VIDEO_PRESET,
+            "-g", str(math.ceil(media.frames_per_second)), "-pix_fmt", OUTPUT_PIXEL_FORMAT, *color_options(media),
+            "-f", "mp4"]
+
+
+def _cached_segment(media, start, frames):
+    """The encoded segment: the one of a previous cut if the raw take, the moment and the encoding are the same."""
+    status = os.stat(media.path)
+    name = render_cache.key(os.path.realpath(media.path), status.st_size, status.st_mtime_ns, FFMPEG,
+                            *_segment_arguments(media, start, frames))
+    path = render_cache.path("cut", name, ".mp4")
+    if not render_cache.touch(path):
+        render_cache.publish(path, lambda temporary: _encode_segment(media, start, frames, temporary))
+    return path
+
+
+def _encoded_segments(media, segments, on_segment):
+    """The file of each segment, in order. Encodes several at once and reports them in order as they are ready."""
+    counts = frame_counts(segments, float(media.frames_per_second))
+    paths = []
+    with ThreadPoolExecutor(kit_segments.default_workers()) as pool:
+        pending = [pool.submit(_cached_segment, media, start, frames) for (start, _), frames in zip(segments, counts)]
+        try:
+            for encoded in pending:
+                paths.append(encoded.result())
+                if on_segment:
+                    on_segment(len(paths), len(segments))
+        finally:
+            for encoded in pending:
+                encoded.cancel()
+    return paths
 
 
 def render_cut(media, segments, output_path, audio=None, on_segment=None):
@@ -115,22 +154,16 @@ def render_cut(media, segments, output_path, audio=None, on_segment=None):
             audio = cut_audio(read_audio(media) if audio is None else audio, media.audio_sample_rate, segments)
         audio_path = os.path.join(work, "audio.raw")
         audio.astype(np.float32).tofile(audio_path)
-        counts = frame_counts(segments, float(media.frames_per_second))
-        listing = []
-        for number, ((start, _), frames) in enumerate(zip(segments, counts), start=1):
-            path = os.path.join(work, f"tramo_{number:03d}.mp4")
-            _encode_segment(media, start, frames, path)
-            listing.append(f"file '{path.replace(os.sep, '/')}'")
-            if on_segment:
-                on_segment(number, len(segments))
+        listing = kit_segments.concat_list(_encoded_segments(media, segments, on_segment))
         list_path = os.path.join(work, "tramos.txt")
         with open(list_path, "w", encoding="utf-8") as list_file:
-            list_file.write("\n".join(listing) + "\n")
+            list_file.write(listing)
         run_ffmpeg(["-f", "concat", "-safe", "0", "-i", list_path, "-f", RAW_AUDIO_FORMAT,
                      "-ar", str(media.audio_sample_rate), "-ac", str(media.audio_channels), "-i", audio_path,
                      "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", AUDIO_CODEC, "-b:a", AUDIO_BITRATE,
                      "-movflags", "+faststart", temporary_output], "juntar los tramos")
         os.replace(temporary_output, output_path)
+        render_cache.prune()
     finally:
         shutil.rmtree(work, ignore_errors=True)
         if os.path.exists(temporary_output):

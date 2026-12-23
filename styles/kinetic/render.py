@@ -1,20 +1,19 @@
 """Arma un reel con el estilo kinético a partir de un plan (escenas, textos, transiciones y sonidos)."""
 import json
-import multiprocessing
 import os
 import pickle
 import sys
-import tempfile
 import time as clock
-from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
+from functools import partial
 
 import numpy as np
 from PIL import Image
 
-import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato de la lista de cortes)
+import kinetic_paths  # adds verification/, where the contract of the cut list lives, and the kit's tools/
+import segments
+import video_encoder
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
                        FRAMES_PER_SECOND, GRAIN_STRENGTH, TRACKING_SIZE, VIDEO_CRF)
 from audio_preflight import warn_before_mix
@@ -22,10 +21,11 @@ from editorial_lint.rules.story import review_words
 from brand import with_plan_fonts
 from fonts import current_brand_fonts, set_brand_fonts
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
-from effects import defocus, idea_glitch
 from face_avoidance import keep_off_face
 from face_size import EyeSpan, estimate_eye_span, sample_frames
-from layout_record import KIND_FACE, KIND_GRAPHIC, LayoutRecorder, element_identity
+from frame_composer import (compose, job_at, paint, segment_job, source_of, source_still,
+                            draw_element as _draw, element_time as _element_time, scene_at as _scene_at)
+from layout_record import LayoutRecorder
 from legibility import keep_readable
 from loudness_normalization import normalization_for_input
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, SOUND_EFFECT_FAMILY_KEY,
@@ -36,30 +36,20 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, 
 from reel_contracts import (SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_END_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
                             SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY)
 from safe_layout import warn_about_scenes
-from scenes import FrameContext, GraphicCutaway, TalkingScene
+from scenes import GraphicCutaway, TalkingScene
 from segmentation import wall_foreground_share
 from sound import MUSIC_DEFAULT_LEVEL_DB, BackgroundMusic, build_silent_soundtrack, build_soundtrack
-from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
 from tracking import doubtful_stretches, load_eye_track, track_eye_band_with_similarity
 from transcript import CutList, Transcript, TranscriptError
-from thresholds import KIT_FOLDER
-from video_io import (FFMPEG, TRAILING_REPEAT_LIMIT, FrameEncodingError, FrameReader, FrameWriter, VideoReadError,
-                      frame_filters, output_filter, probe_duration, read_frame_at)
+from video_io import (FFMPEG, TRAILING_REPEAT_LIMIT, VideoReadError, frame_filters, output_filter, probe_duration,
+                      read_frame_at)
 
-PROGRESS_EVERY_FRAMES = 50
-# Cada cuadro se dibuja aparte del anterior, así que el render reparte los cuadros entre varios procesos.
-# KINETIC_WORKERS=1 dibuja en un solo proceso (como antes); por defecto, hasta 6 dejando dos núcleos libres.
+# The render spreads segments of the reel among several processes (the kit's segments.py). KINETIC_WORKERS sets how many.
 RENDER_WORKERS_VARIABLE = "KINETIC_WORKERS"
-MAX_DEFAULT_RENDER_WORKERS = 6
-FREE_CORES = 2
-FRAMES_IN_FLIGHT_PER_WORKER = 2
 MAIN_MODULE_MARK = b"__main__"
 STILL_READ_WORKERS = max(2, min(8, os.cpu_count() or 2))
 # Los cuadros sueltos son para mirar: compresión baja, que escribe rápido y no pierde nada (PNG siempre es sin pérdida)
 STILL_PNG_COMPRESSION = 1
-FACE_ELEMENT_ID = "face"
-FACE_LABEL = "cara"
-BEHIND_ID_SUFFIX = "-behind"
 # Si más de esta parte de la pared parece persona, el texto «detrás de la cabeza» probablemente no se vea
 WALL_WARNING_SHARE = 0.25
 # Columnas del seguimiento guardado en la caché: x e y del crudo y el parecido con la franja de los ojos
@@ -135,78 +125,9 @@ def _use_utf8_output():
             pass
 
 
-def _scene_at(scenes, time):
-    for scene in scenes:
-        if scene.start <= time < scene.end:
-            return scene
-    return scenes[-1]
-
-
-def _draw(block, index, canvas, time, layer, recorder, behind_person=False):
-    """Dibuja un bloque de texto o un gráfico; si se está registrando el layout, anota dónde quedó.
-
-    behind_person dice si lo que se dibuja queda de verdad detrás de la persona: la capa de atrás en una escena con
-    máscara. En una escena sin máscara (la ventana de presentación, por ejemplo) las palabras de atrás se dibujan
-    encima y cuentan como adelante, con otro id: así el chequeo de la cara las controla."""
-    if recorder is None:
-        block.draw(canvas, time, layer)
-        return
-    element_id, kind, label, scene = element_identity(block, index)
-    unmasked_of = element_id + BEHIND_ID_SUFFIX if layer == BEHIND_LAYER and not behind_person else None
-    with recorder.element(element_id + (BEHIND_ID_SUFFIX if behind_person else ""), kind, label, canvas,
-                          behind_person=behind_person, scene=scene, unmasked_of=unmasked_of):
-        block.draw(canvas, time, layer)
-
-
-def _element_time(element, time):
-    """El momento en que se dibuja un elemento en el cuadro de time: los textos van adelantados (WordBlock.moment_at)
-    para que cada palabra termine de entrar cuando empieza a sonar; los gráficos, en su momento (sus toques ya van con
-    la voz)."""
-    return element.moment_at(time) if isinstance(element, WordBlock) else time
-
-
 def _compose(plan, context, recorder=None):
-    """Un cuadro completo: base de la escena, textos (los de atrás quedan detrás de la persona) y transiciones.
-    Con recorder (un LayoutRecorder), anota dónde quedó cada texto, cada gráfico y la cara."""
-    time = context.time
-    scene = _scene_at(plan.scenes, time)
-    canvas = scene.render(context).convert("RGBA")
-    if plan.glitch_start is not None and scene.start == plan.glitch_start:
-        canvas = idea_glitch(canvas, time, scene.start)
-    if isinstance(scene, GraphicCutaway) and scene.speaker_corner is not None:
-        from speaker_window import draw_window
-        draw_window(canvas, context, scene.speaker_corner)
-    visible = [(index, block) for index, block in enumerate(plan.text_blocks, 1)
-               if block.is_visible(_element_time(block, time))]
-    behind = [(index, block) for index, block in visible if block.has_words_behind()]
-    mask = scene.subject_mask(context) if behind and scene.supports_subject_mask else None
-    if behind and mask is not None:
-        layered = canvas.copy()
-        with (recorder.occluded_by(mask) if recorder is not None else nullcontext()):
-            for index, block in behind:
-                _draw(block, index, layered, _element_time(block, time), BEHIND_LAYER, recorder, behind_person=True)
-        canvas = Image.composite(canvas, layered, mask)
-    else:
-        for index, block in behind:   # sin máscara, la capa de atrás queda encima de la persona
-            _draw(block, index, canvas, _element_time(block, time), BEHIND_LAYER, recorder, behind_person=False)
-    for index, block in visible:
-        _draw(block, index, canvas, _element_time(block, time), FRONT_LAYER, recorder)
-    if recorder is not None:
-        face = scene.face_box(context)
-        if face is not None:
-            recorder.add_box(FACE_ELEMENT_ID, KIND_FACE, FACE_LABEL, face)
-            recorder.add_eye_point(FACE_ELEMENT_ID, scene.eye_point(context))
-        for part in scene.layout_parts(time):   # lo que la escena dibuja encima de su fondo (robotito, celular…)
-            recorder.add_box(part.id, KIND_GRAPHIC, part.label, part.box, part.look,
-                             scene=getattr(scene, "layout_scene", None))
-    frame = np.asarray(canvas.convert("RGB"))
-    for leak in plan.light_leaks:
-        frame = leak.apply(frame, time)
-    for pixelate in plan.pixelates:
-        frame = pixelate.apply(frame, time)
-    if plan.defocus_intro:
-        frame = defocus(frame, time)
-    return frame
+    """The frame (RGB) of any moment of the plan, without spreading anything: for the stills."""
+    return compose(job_at(plan, [context.time], []), context, recorder)[..., :3]
 
 
 def _video_cut_times(video_path):
@@ -361,20 +282,6 @@ def _prepare_cutaways(plan, frame_count):
                 break
 
 
-def _frames(plan, frame_count, eye_track):
-    display_reader = FrameReader(plan.video_path, CANVAS_SIZE, FRAMES_PER_SECOND, COLOR_GRADE_FILTER)
-    analysis_reader = FrameReader(plan.video_path, ANALYSIS_SIZE, FRAMES_PER_SECOND)
-    try:
-        for frame_index in range(frame_count):
-            display = Image.fromarray(display_reader.read())
-            analysis = analysis_reader.read()
-            yield frame_index, FrameContext(frame_index / FRAMES_PER_SECOND, display, analysis, tuple(eye_track[frame_index]),
-                                            eye_span=_eye_span_of(plan))
-    finally:
-        display_reader.close()
-        analysis_reader.close()
-
-
 def _copy_cuts_manifest(video_path, output_path):
     """Si el video de entrada trae su lista de cortes (<video>.cuts.json, o <video>.cortes.json en proyectos
     anteriores), la deja junto al reel como <reel>.cuts.json: el verificador la usa para revisar que ningún corte se
@@ -491,117 +398,24 @@ def write_sound_record(output_path, light_leaks, soundtrack):
     return path
 
 
-def render_workers():
-    """Cuántos procesos dibujan los cuadros: KINETIC_WORKERS, o hasta 6 dejando dos núcleos libres."""
+def render_workers(plan):
+    """How many processes draw the segments: KINETIC_WORKERS or what the kit picks for these cores. A plan with pieces of
+    the main script itself, unknown to the other processes, is drawn in a single one."""
     configured = os.environ.get(RENDER_WORKERS_VARIABLE, "").strip()
-    if configured:
-        try:
-            return max(1, int(configured))
-        except ValueError:
-            print(f"  · aviso: {RENDER_WORKERS_VARIABLE}=«{configured}» no es un número; uso los procesos de siempre",
-                  flush=True)
-    return max(1, min(MAX_DEFAULT_RENDER_WORKERS, (os.cpu_count() or 1) - FREE_CORES))
-
-
-_worker_plan = None
-
-
-def _start_worker(plan_bytes):
-    global _worker_plan
-    _use_utf8_output()
-    _worker_plan = pickle.loads(plan_bytes)
-    set_brand_fonts(_worker_plan.brand_fonts)
-
-
-def _draw_in_worker(frame_index, display, analysis, eye_center):
-    """Un cuadro dibujado en un proceso aparte, con las cajas de su layout (que el proceso principal junta)."""
-    context = FrameContext(frame_index / FRAMES_PER_SECOND, Image.fromarray(display), analysis, eye_center,
-                           eye_span=_eye_span_of(_worker_plan))
-    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
-        recorder.begin_frame(frame_index)
-        frame = _compose(_worker_plan, context, recorder)
-        return frame, recorder.as_dict(frame_index + 1)["elements"], recorder.first_transforms
-
-
-@contextmanager
-def _without_main_script():
-    """En Windows cada proceso nuevo vuelve a correr el script principal (el plan): armaría todo otra vez e imprimiría
-    sus avisos una vez por proceso. Mientras arrancan se le esconde la ruta del script; el plan les llega ya armado."""
-    main = sys.modules.get("__main__")
-    saved = main.__dict__.pop("__file__", None) if main is not None else None
+    if configured and (not configured.isdigit() or int(configured) < 1):
+        raise ValueError(f"{RENDER_WORKERS_VARIABLE} admite un número de procesos desde 1 (dice «{configured}»).")
+    workers = int(configured) if configured else segments.default_workers()
     try:
-        yield
-    finally:
-        if saved is not None:
-            main.__file__ = saved
-
-
-def _raw_frames(plan, frame_count, eye_track):
-    display_reader = FrameReader(plan.video_path, CANVAS_SIZE, FRAMES_PER_SECOND, COLOR_GRADE_FILTER)
-    analysis_reader = FrameReader(plan.video_path, ANALYSIS_SIZE, FRAMES_PER_SECOND)
-    try:
-        for frame_index in range(frame_count):
-            yield frame_index, display_reader.read(), analysis_reader.read(), tuple(eye_track[frame_index])
-    finally:
-        display_reader.close()
-        analysis_reader.close()
-
-
-def _plan_for_workers(plan, workers):
-    """El plan empaquetado para los otros procesos, o None si hay que dibujar en uno solo (un proceso pedido, o un
-    plan con piezas propias del script principal, que los otros procesos no conocen)."""
-    if workers <= 1:
-        return None
-    try:
-        plan_bytes = pickle.dumps(plan, protocol=pickle.HIGHEST_PROTOCOL)
+        plan_bytes = pickle.dumps(plan)
     except (pickle.PicklingError, TypeError, AttributeError) as error:
-        print(f"  · aviso: el plan no se puede repartir entre procesos ({error}); dibujo en uno solo", flush=True)
-        return None
+        raise ValueError("ERROR: el plan tiene una pieza que no se puede guardar ni mandar a otro proceso "
+                         f"({error}). POR QUÉ: cada tramo del reel se dibuja por separado a partir del plan. CÓMO: "
+                         "cambiá la función lambda, o la definida adentro de otra, por una con nombre propio en el "
+                         "archivo del plan.") from error
     if MAIN_MODULE_MARK in plan_bytes:
         print("  · aviso: el plan usa clases o funciones definidas en el mismo plan; dibujo en un solo proceso", flush=True)
-        return None
-    return plan_bytes
-
-
-def _progress(frame_index, frame_count, started):
-    if frame_index % PROGRESS_EVERY_FRAMES == 0:
-        print(f"      {frame_index:4d}/{frame_count} cuadros · {clock.time() - started:5.0f} s", flush=True)
-
-
-def _draw_sequentially(plan, frame_count, eye_track, writer, recorder, started):
-    for frame_index, context in _frames(plan, frame_count, eye_track):
-        recorder.begin_frame(frame_index)
-        writer.write(_compose(plan, context, recorder))
-        _progress(frame_index, frame_count, started)
-
-
-def _draw_in_parallel(plan_bytes, workers, plan, frame_count, eye_track, writer, recorder, started):
-    """Reparte los cuadros entre procesos y los escribe en orden. Nunca hay más de unos pocos cuadros en vuelo: el
-    video no se carga entero en memoria."""
-    with _without_main_script():
-        pool = multiprocessing.get_context("spawn").Pool(workers, initializer=_start_worker, initargs=(plan_bytes,))
-    try:
-        pending = deque()
-        for frame_index, display, analysis, eye_center in _raw_frames(plan, frame_count, eye_track):
-            pending.append((frame_index, pool.apply_async(_draw_in_worker, (frame_index, display, analysis, eye_center))))
-            while len(pending) >= workers * FRAMES_IN_FLIGHT_PER_WORKER:
-                _write_next(pending, writer, recorder, frame_count, started)
-        while pending:
-            _write_next(pending, writer, recorder, frame_count, started)
-        pool.close()
-    finally:
-        pool.terminate()
-        pool.join()
-
-
-def _write_next(pending, writer, recorder, frame_count, started):
-    frame_index, result = pending.popleft()
-    frame, elements, transforms = result.get()
-    for track, transform in transforms.items():
-        recorder.record_camera(transform, track)
-    writer.write(frame)
-    recorder.merge(elements)
-    _progress(frame_index, frame_count, started)
+        return 1
+    return workers
 
 
 def _prime_scenes(plan, frame_count, eye_track):
@@ -610,7 +424,7 @@ def _prime_scenes(plan, frame_count, eye_track):
         return min(frame_count - 1, int(round(time * FRAMES_PER_SECOND)))
 
     def read_display(time):
-        return Image.fromarray(_read_still(plan.video_path, frame_at(time), CANVAS_SIZE, COLOR_GRADE_FILTER))
+        return source_still(plan.video_path, frame_at(time)).display
 
     def eye_center_at(time):
         return tuple(eye_track[frame_at(time)])
@@ -619,44 +433,32 @@ def _prime_scenes(plan, frame_count, eye_track):
             scene.prime(read_display, eye_center_at)
 
 
-def _draw_attempt(plan, frame_count, eye_track, audio_path, audio_filter, workers, plan_bytes, started,
-                  device_args, video_args, destination):
-    """Restart both readers and the layout from frame zero for every encoding attempt."""
-    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder, FrameWriter(
-        destination, CANVAS_SIZE, FRAMES_PER_SECOND, audio_path, VIDEO_CRF, GRAIN_STRENGTH,
-        audio_filter, device_args=device_args, video_args=video_args
-    ) as writer:
-        if plan_bytes:
-            _draw_in_parallel(plan_bytes, workers, plan, frame_count, eye_track, writer, recorder, started)
-        else:
-            _draw_sequentially(plan, frame_count, eye_track, writer, recorder, started)
+def _draw_attempt(plan, frame_count, eye_track, audio_path, audio_filter, workers, device_args, video_args, destination):
+    """A complete attempt with one encoder. Returns the layout of every frame."""
+    started = clock.time()
+
+    def progress(done):
+        print(f"      {done:4d}/{frame_count} cuadros · {clock.time() - started:5.0f} s", flush=True)
+    reports = segments.render(
+        partial(segment_job, plan, eye_track), paint, source_of(plan.video_path), frame_count,
+        audio_inputs=["-i", audio_path],
+        audio_args=["-map", "1:a", "-af", audio_filter, "-c:a", "aac", "-b:a", "192k", "-ar", "48000"],
+        output=destination, device_args=device_args, video_args=video_args,
+        code=[kinetic_paths.ENGINE_FOLDER, kinetic_paths.VERIFICATION_FOLDER], workers=workers, progress=progress)
+    recorder = LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND)
+    for elements, transforms, moved in reports:
+        for track, transform in transforms.items():
+            recorder.record_camera(transform, track)
+        recorder.camera_motion |= moved
+        recorder.merge(elements)
     return recorder
 
 
 def _export_video(plan, frame_count, encode):
-    """Keep drawing errors distinct from encoder failures, including on kits predating the selector."""
-    tools = os.path.join(KIT_FOLDER, "tools")
-    if not os.path.isfile(os.path.join(tools, "video_encoder.py")):
-        with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(plan.output_path))) as folder:
-            destination = os.path.join(folder, "reel.mp4")
-            encode([], None, destination)
-            os.replace(destination, plan.output_path)
-        return "libx264"
-
-    if tools not in sys.path:
-        sys.path.append(tools)
-    import video_encoder
-
-    def attempt(device_args, video_args, destination):
-        try:
-            encode(device_args, video_args, destination)
-        except FrameEncodingError as error:
-            raise video_encoder.EncodingError(str(error)) from error
-
     return video_encoder.export(ffmpeg=FFMPEG, source=plan.video_path, size=CANVAS_SIZE,
                                 fps=FRAMES_PER_SECOND, frame_count=frame_count, crf=VIDEO_CRF,
                                 decode_filter=frame_filters(CANVAS_SIZE, FRAMES_PER_SECOND, COLOR_GRADE_FILTER),
-                                video_filter=output_filter(GRAIN_STRENGTH), output=plan.output_path, render=attempt)
+                                video_filter=output_filter(GRAIN_STRENGTH), output=plan.output_path, render=encode)
 
 
 def review_plan(plan):
@@ -698,16 +500,15 @@ def render(plan):
     soundtrack = _mix_silent_piece(plan, frame_count, audio_path) if plan.silent_text else _mix_voice(plan, audio_path)
     loudness = normalization_for_input(["-i", audio_path], f"la mezcla de «{os.path.basename(plan.output_path)}»", FFMPEG)
     print(f"  · volumen: {loudness.describe()}", flush=True)
-    workers = render_workers()
-    plan_bytes = _plan_for_workers(plan, workers)
-    in_parallel = f" en {workers} procesos" if plan_bytes else ""
+    workers = render_workers(plan)
+    in_parallel = f" en {workers} procesos" if workers > 1 else ""
     print(f"[3/3] Dibujando {frame_count} cuadros{in_parallel}…", flush=True)
     completed = None
 
     def encode(device_args, video_args, destination):
         nonlocal completed
         completed = _draw_attempt(plan, frame_count, eye_track, audio_path, loudness.audio_filter, workers,
-                                  plan_bytes, started, device_args, video_args, destination)
+                                  device_args, video_args, destination)
 
     codec = _export_video(plan, frame_count, encode)
     print(f'  · codificador de video: {codec}', flush=True)
@@ -727,13 +528,13 @@ def render(plan):
     print(f"✔ {plan.output_path} ({clock.time() - started:.0f} s)", flush=True)
 
 
-def _read_still(video_path, frame_index, size, extra_filter=None):
+def _read_still(video_path, frame_index, size):
     """El cuadro pedido buscándolo directo. Los últimos cuadros pueden no existir (el render los completa repitiendo
     el último, por redondeo): en ese caso se toma el anterior, como hace FrameReader."""
     first_error = None
     for candidate in range(frame_index, max(0, frame_index - TRAILING_REPEAT_LIMIT) - 1, -1):
         try:
-            return read_frame_at(video_path, candidate, size, FRAMES_PER_SECOND, extra_filter)
+            return read_frame_at(video_path, candidate, size, FRAMES_PER_SECOND)
         except VideoReadError as error:
             first_error = first_error or error
     raise first_error
@@ -741,11 +542,10 @@ def _read_still(video_path, frame_index, size, extra_filter=None):
 
 @with_plan_fonts
 def render_stills(plan, times, output_folder):
-    """Cuadros sueltos en PNG para revisar el diseño sin renderizar todo el video.
+    """Stills in PNG to review the design without rendering the whole video.
 
-    Cada cuadro se busca directo en el video (no se decodifica todo lo anterior) y el seguimiento de ojos sale de la
-    caché: 5 cuadros tardan unos segundos en vez de medio minuto. Son los mismos cuadros que en el render, salvo el
-    tramado de la viñeta (hasta 1 nivel de 255, que no se ve)."""
+    Each frame is sought directly in the video (nothing before it is decoded) and the eye tracking comes from the cache:
+    5 frames take a few seconds instead of half a minute. They are the same frames as in the render."""
     _use_utf8_output()
     os.makedirs(output_folder, exist_ok=True)
     frame_count, eye_track = _prepare(plan)
@@ -753,16 +553,12 @@ def render_stills(plan, times, output_folder):
     wanted = {min(frame_count - 1, int(round(time * FRAMES_PER_SECOND))): time for time in times}
     # Cada cuadro es un ffmpeg aparte: se piden todos a la vez (son procesos, no compiten por el GIL).
     with ThreadPoolExecutor(max_workers=STILL_READ_WORKERS) as pool:
-        displays = {index: pool.submit(_read_still, plan.video_path, index, CANVAS_SIZE, COLOR_GRADE_FILTER)
-                    for index in wanted}
-        analyses = {index: pool.submit(_read_still, plan.video_path, index, ANALYSIS_SIZE) for index in wanted}
+        frames = {index: pool.submit(source_still, plan.video_path, index, tuple(eye_track[index]), _eye_span_of(plan))
+                  for index in wanted}
         paths = []
         for frame_index in sorted(wanted):
-            context = FrameContext(frame_index / FRAMES_PER_SECOND, Image.fromarray(displays[frame_index].result()),
-                                   analyses[frame_index].result(), tuple(eye_track[frame_index]),
-                                   eye_span=_eye_span_of(plan))
             path = os.path.join(output_folder, f"cuadro_{wanted[frame_index]:06.2f}.png")
-            Image.fromarray(_compose(plan, context)).save(path, compress_level=STILL_PNG_COMPRESSION)
+            Image.fromarray(_compose(plan, frames[frame_index].result())).save(path, compress_level=STILL_PNG_COMPRESSION)
             paths.append(path)
     print(f"✔ {len(paths)} cuadros en {output_folder}", flush=True)
     return paths
