@@ -35,7 +35,7 @@
    | `camera.ts` | `takesCamera`: la lista de planos y sus cortes limpios |
    | `voxels.tsx` | `Voxels`, para dibujar un objeto nuevo en cubitos |
 
-5. **Antes de renderizar lo que sea, pedí la confirmación** (cuadros, borrador, final y la prueba de la plantilla, que también dibuja cuadros). Con el sí, mirá cuadros sueltos con `~/ekia/python/bin/python ~/ekia/tools/reel_3d.py stills "<carpeta studio>" --at 0,1.3,2.5 --samples 12`.
+5. **Antes de renderizar lo que sea, pedí la confirmación** (cuadros, borrador, final y la prueba de la plantilla, que también dibuja cuadros). En un encargo automático de Reloop esa confirmación no va (los dos casos están en `AGENTS.md`). Con el sí, o en el encargo, mirá cuadros sueltos con `~/ekia/python/bin/python ~/ekia/tools/reel_3d.py stills "<carpeta studio>" --at 0,1.3,2.5 --samples 12`.
 6. Preguntá de nuevo y, con el sí, hacé un borrador con `reel_3d.py render "<carpeta studio>" -o "3 Edited/<proyecto>/v1/reel_v1_draft.mp4" --samples 8`, y mostráselo a la persona.
 7. Preguntá otra vez y, con el sí, exportá el final con `reel_3d.py render "<carpeta studio>" -o "3 Edited/<proyecto>/v1/reel_v1.mp4"`, dejá al lado `reel_v1.words.json` y `reel_v1.cuts.json`, y corré `verification/verify_reel.py`.
 
