@@ -2416,11 +2416,9 @@ def _read_json(path):
 def test_the_rendered_reel_gets_the_transcript_of_its_input_video_and_the_verifier_reads_it():
     """M27: the reel keeps the timeline of its input video, so the render leaves the input's transcript next to the
     reel as <reel>.words.json, word for word and with its confidences. Before, only the cuts list was copied: without
-    <reel>.words.json the verifier measured the ending only by volume and could not look for the closing question
-    («La cocina», 30/11/2026)."""
+    <reel>.words.json the verifier measured the ending only by volume («La cocina», 30/11/2026)."""
     import render
-    from checks import OK, default_companion, load_words
-    from closing_question import check_closing_question
+    from checks import default_companion, load_words
     from scenes import TalkingScene
     with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
         video = os.path.join(folder, "La cocina_cut.mp4")
@@ -2434,10 +2432,10 @@ def test_the_rendered_reel_gets_the_transcript_of_its_input_video_and_the_verifi
         render.render(plan)
         transcript_path = default_companion(plan.output_path, WORDS_SUFFIX)   # the one verify_reel reads by default
         copied = _read_json(transcript_path) if transcript_path else None
-        closing = check_closing_question(load_words(transcript_path)) if transcript_path else None
+        spoken = [word.text for word in load_words(transcript_path)] if transcript_path else None
     assert transcript_path and os.path.basename(transcript_path) == "reel_v1.words.json", transcript_path
     assert copied == CLOSING_QUESTION_WORDS, copied
-    assert closing.status == OK, closing.detail
+    assert spoken == [word["word"] for word in CLOSING_QUESTION_WORDS], spoken
 
 
 def test_a_reel_from_an_input_video_without_transcript_keeps_its_cuts_list_and_gets_no_transcript():

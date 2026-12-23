@@ -7,19 +7,18 @@ comment; with `ninguno` no closing and no question are required.
 
 In Reloop the closing is the `cierre` field: the Guiones page shows it at the end, counts it in the duration and reads
 it in «Leer mientras grabo». The scripts hook (script_hook.py, with review_script) checks it before
-«preproduction.py save» sends the script to Reloop. The reel verifier (checks.verify_reel) only has the transcript, not
-the script: it warns about the last thing said, without calling a closing that is not a question wrong. Whether the
-closing fits the topic cannot be measured: the rule covers that (skill-rules/preproduccion.md).
+«preproduction.py save» sends the script to Reloop. The reel verifier does not look at how a reel closes: a reel does not
+have to end with a question (Guido, 2026-12-23). Whether the closing fits the topic cannot be measured: the rule covers
+that (skill-rules/preproduccion.md).
 """
 import re
 
-from results import ERROR, OK, WARNING, CheckResult
+from results import ERROR, WARNING
 
 CLOSING_KEY = "cierre"                 # el campo del guion en Reloop (tools/preproduction.py, reloop/web/public/_worker.js)
 POST_TEXT_KEY = "descripcion"          # the text of the post: where a reel without voice makes its request
 SHORT_TEXT_FORMAT = "texto_corto"
 CLOSING_TEXT_KEY = "texto"             # the closing text when the closing comes as an object with its shots
-CHECK_NAME = "Pregunta final"
 # The three decisions of a script (guion.json fields, in Spanish like the rest of Guiones): what the video does to the
 # viewer, how it is built and what it asks at the end. The keys are what is stored; the values, what the person reads.
 INTENTIONS = {"educar": "Educar", "inspirar": "Inspirar", "entretener": "Entretener", "vender": "Vender"}
@@ -34,7 +33,6 @@ FORMATS = {"pasos": "Paso a paso", "lista": "Lista", "demo": "Demostración", "c
 REQUEST_TYPES = {"pregunta": "Pregunta para comentar", "guardar": "Que lo guarde", "compartir": "Que lo mande",
                  "comenta": "Que comente una palabra clave", "mensaje": "Que escriba por privado",
                  "seguime": "Que siga la cuenta", "enlace": "Que entre al link", "ninguno": "Sin pedido"}
-SPOKEN_ENDING_SENTENCES = 2            # Transcript context for the reel check, independent of the script's length.
 # Lo que hace abierta a una pregunta: una palabra interrogativa (con tilde: «que» sin tilde no pregunta) o una
 # invitación a contar en los comentarios. «¿Te pasó?» sola se contesta con sí o no.
 OPEN_QUESTION_WORDS = ("qué", "cuál", "cuáles", "cómo", "cuánto", "cuánta", "cuántos", "cuántas", "dónde", "cuándo",
@@ -43,7 +41,6 @@ INVITATION_WORDS = ("contame", "contanos", "comentá", "comentame", "comentalo",
                     "escribime", "decime", "respondeme")
 TAG_PATTERN = re.compile(r"<[^>]+>|&[a-z#0-9]+;")
 WORD_PATTERN = re.compile(r"\w+", re.UNICODE)
-SENTENCE_PATTERN = re.compile(r"[^.!?…]*[.!?…]+|[^.!?…]+$")
 QUESTION_MARK = "?"
 PREVIEW_CHARACTERS = 120
 RULE_HINT = "Regla: skill-rules/preproduccion.md, «Pregunta final»."
@@ -176,31 +173,3 @@ def review_script(script):
             reasons.append(f"en un texto corto sin voz el pedido va en «{POST_TEXT_KEY}», el texto de la publicación")
         problems += reasons
     return problems
-
-
-def spoken_ending(words, sentences=SPOKEN_ENDING_SENTENCES):
-    """Las últimas oraciones que se dicen en el reel, armadas con las palabras de su transcripción (Word.text)."""
-    text = " ".join(word.text for word in words).strip()
-    found = [sentence.strip() for sentence in SENTENCE_PATTERN.findall(text) if sentence.strip()]
-    return " ".join(found[-sentences:])
-
-
-def check_closing_question(words):
-    """How the reel closes. A warning, never an error: the reel does not know its script (only the transcript), so it
-    cannot tell which request it had, and an ending without a question is not wrong by itself. The transcriber
-    sometimes misses the «?», so a question that is heard is checked by eye."""
-    if not words:
-        return CheckResult(CHECK_NAME, WARNING, "no hay transcripción del reel: no pude revisar cómo cierra")
-    ending = spoken_ending(words)
-    preview = ending[-PREVIEW_CHARACTERS:]
-    if QUESTION_MARK not in ending:
-        return CheckResult(CHECK_NAME, WARNING, f"el reel no termina en una pregunta (lo último que se dice: «{preview}»). "
-                                                f"Está bien si el pedido del guion es otro (una palabra clave, guardar, "
-                                                f"mandarlo, un enlace) o no hay pedido: compará con el «pedido» del guion "
-                                                f"y, si era una pregunta y se escucha sin «?» en la transcripción, "
-                                                f"revisalo a ojo. {RULE_HINT}")
-    if not is_open(ending):
-        return CheckResult(CHECK_NAME, WARNING, f"cierra con una pregunta de sí o no («{preview}»): si el pedido del guion "
-                                                f"es una pregunta, conviene una abierta o «contame en los comentarios». "
-                                                f"{RULE_HINT}")
-    return CheckResult(CHECK_NAME, OK, f"cierra con una pregunta para los comentarios: «{preview}»")

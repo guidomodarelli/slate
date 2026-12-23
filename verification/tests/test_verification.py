@@ -25,8 +25,8 @@ from layout_checks import check_layout, load_layout  # noqa: E402
 from instagram_zones import (BOTTOM_CAPTION_TOP_PX, CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX,  # noqa: E402
                              EDGE_ZONE_NAME, FRAME_SIZE, RIGHT_BUTTONS_LEFT_PX, RIGHT_BUTTONS_TOP_PX, SIDE_MARGIN_PX,
                              TOP_BAR_HEIGHT_PX, TOP_CAUTION_BOTTOM_PX, ZONES, cautions, intrusions, safe_area)
-from closing_question import (FORMATS, INTENTIONS, REQUEST_TYPES, check_closing_question, closing_of_script,
-                              review_closing, spoken_ending)  # noqa: E402
+from closing_question import (FORMATS, INTENTIONS, REQUEST_TYPES, closing_of_script,
+                              review_closing)  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from script_hook import find_saves  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: E402
@@ -1583,25 +1583,13 @@ def test_the_script_hook_accepts_a_closing_question_with_its_shots():
         assert code == CLAUDE_CODE_BLOCKING_EXIT and "cierre.texto" in message and "int" in message, message
 
 
-def test_the_verifier_warns_when_a_reel_does_not_end_with_a_question():
-    asking = [Word("No", 0.0, 0.2), Word("cambié", 0.2, 0.5), Word("de", 0.5, 0.6), Word("IA.", 0.6, 0.8),
-              Word("¿Qué", 1.0, 1.2), Word("te", 1.2, 1.3), Word("pasó", 1.3, 1.5), Word("a", 1.5, 1.6), Word("vos?", 1.6, 1.9)]
-    assert check_closing_question(asking).status == OK
-    assert spoken_ending(asking) == "No cambié de IA. ¿Qué te pasó a vos?"
-    statement = [Word("Te", 0.0, 0.2), Word("enseño", 0.2, 0.5), Word("cómo.", 0.5, 0.8)]
-    result = check_closing_question(statement)
-    assert result.status == WARNING and "no termina en una pregunta" in result.detail and "cómo." in result.detail
-    closed = [Word("¿Te", 0.0, 0.2), Word("pasó", 0.2, 0.5), Word("alguna", 0.5, 0.7), Word("vez?", 0.7, 0.9)]
-    assert check_closing_question(closed).status == WARNING
-    assert check_closing_question(None).status == WARNING
-
-
-def test_the_closing_question_check_runs_inside_the_verifier():
+def test_the_verifier_does_not_ask_a_reel_to_end_with_a_question():
     with tempfile.TemporaryDirectory() as folder:
         reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
         _write_cuts_list(reel, reel, GOOD_REEL_WORDS, [[0.0, 2.0]])
-        statuses = {result.name: result.status for result in verify_reel(reel, director_sheets=False)[0]}
-        assert statuses["Pregunta final"] == WARNING          # «hola chau» no es una pregunta: avisa, no frena la subida
+        results = verify_reel(reel, director_sheets=False)[0]          # «hola chau» is not a question
+        blamed = [result for result in results if "pregunta" in f"{result.name} {result.detail}".lower()]
+        assert not blamed, f"un reel puede cerrar sin pregunta, y el verificador la pide: {blamed}"
 
 
 
@@ -1902,15 +1890,6 @@ def test_the_request_types_are_the_ones_of_the_contract():
     for added in ("diario", "error_propio", "dia_en_mi_vida", "aprendizajes", "expectativa_realidad", "haria_diferente",
                   "tip", "que_hago", "texto_corto"):
         assert added in FORMATS, added
-
-
-def test_the_reel_check_does_not_blame_a_direct_request_closing():
-    direct = [Word("Escribime", 0.0, 0.4), Word("PRECIO", 0.4, 0.8), Word("y", 0.8, 0.9), Word("te", 0.9, 1.0),
-              Word("paso", 1.0, 1.2), Word("la", 1.2, 1.3), Word("comparación.", 1.3, 1.9)]
-    result = check_closing_question(direct)
-    assert result.status == WARNING and "pedido" in result.detail and "guion" in result.detail, result.detail
-    assert "no cierra con una pregunta" not in result.detail
-
 
 
 def run_all():

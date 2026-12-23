@@ -1,5 +1,5 @@
 """Chequeos de un reel terminado: formato, peso, volumen, que ningún corte se coma una palabra, el ruido de la
-habitación del crudo, que la última palabra suene completa, que cierre con la pregunta final (aviso), dónde quedan los textos (con el layout del motor: bordes,
+habitación del crudo, que la última palabra suene completa, dónde quedan los textos (con el layout del motor: bordes,
 encimados, zonas de Instagram, la cara), una hoja de cuadros para revisar a ojo (un cuadro por cada cambio de texto) y,
 para la revisión como director, la hoja a tamaño celu y las tiras de movimiento (review_sheets.py)."""
 import json
@@ -8,7 +8,6 @@ import re
 import subprocess
 from dataclasses import dataclass
 
-from closing_question import check_closing_question
 from contact_sheet import make_contact_sheet
 from editorial_checks import (CHECK_NAME as LAYERS_CHECK_NAME, check_editorial_report, check_joined_editorial,
                               check_kinetic_layers, has_editorial_report)
@@ -515,7 +514,6 @@ def _silent_piece_results(reel_path, info, layout, notify):
     notify("Lectura y duración")
     results += [check_reading_time(layout), check_piece_duration(info["duration"])]
     results += [not_applicable("Final", "no hay última palabra"),
-                not_applicable("Pregunta final", "el pedido va en el texto de la publicación"),
                 not_applicable("Cortes", "no hay palabras que un corte se pueda comer"),
                 not_applicable("Ruido", "no hay voz con la que compararlo"),
                 not_applicable("Sonido", "no hay voz contra la que medir la música, y no lleva efectos")]
@@ -527,7 +525,7 @@ def _silent_piece_results(reel_path, info, layout, notify):
     return results
 
 
-def _spoken_reel_results(reel_path, info, transcription_path, words, cuts_path, notify):
+def _spoken_reel_results(reel_path, info, transcription_path, cuts_path, notify):
     """Every check of a reel with a voice."""
     results = []
     notify("Volumen")
@@ -540,7 +538,6 @@ def _spoken_reel_results(reel_path, info, transcription_path, words, cuts_path, 
         results += check_sound(reel_path, info["duration"])
     notify("Final del audio")
     results.append(check_ending(reel_path, info["duration"], transcription_path))
-    results.append(check_closing_question(words))
     notify("Cortes")
     cut_results = check_cuts_and_room(cuts_path)
     results += cut_results
@@ -595,7 +592,7 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     if mark is not None and mark.status == OK:
         results += _silent_piece_results(reel_path, info, layout, notify)
     else:
-        results += _spoken_reel_results(reel_path, info, transcription_path, words, cuts_path, notify)
+        results += _spoken_reel_results(reel_path, info, transcription_path, cuts_path, notify)
     notify("Hoja de cuadros")
     sheet = _contact_sheet(reel_path, info, layout_path, words)
     pages = ", ".join(sheet.pages)

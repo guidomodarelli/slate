@@ -397,8 +397,8 @@ def _copy_transcript(video_path, output_path):
     """Leaves the transcript of the input video (<video>.words.json) next to the reel as <reel>.words.json.
 
     The reel keeps the timeline of its input video (it starts at the same moment and has the same frames), so every
-    word keeps its times. The verifier reads it by default to check that the last word sounds complete and that the
-    reel ends with the closing question, and it is the one to pass to «reloop.py upload --transcript». Without a
+    word keeps its times. The verifier reads it by default to check that the last word sounds complete, and it is the
+    one to pass to «reloop.py upload --transcript». Without a
     transcript next to the input video nothing is written, as before; a transcript that does not have the shape of the
     contract (reel_contracts.py: [{"word", "start", "end"}, …]) is not copied either. Both cases are reported."""
     source = companion_path(video_path, WORDS_SUFFIX)
