@@ -105,3 +105,36 @@ def text_height(element):
 
 def first_time(element, fps):
     return min(element.boxes) / fps
+
+
+TEXT_BLOCK_PATTERN = re.compile(r"^(?P<block>.+)-\d+$")      # "text-0002-03" is word 3 of block 2
+
+
+def _joined_box(boxes):
+    return (min(box[0] for box in boxes), min(box[1] for box in boxes),
+            max(box[2] for box in boxes), max(box[3] for box in boxes))
+
+
+def _separate_texts(blocks):
+    """Is there more than one text to read? Blocks with a gap smaller than their letters are lines of the same one."""
+    lines = sorted(blocks, key=lambda block: block[1])
+    return any(below[1] - above[3] > min(above[4], below[4]) for above, below in zip(lines, lines[1:]))
+
+
+def competing_texts(elements, fps, minimum_seconds):
+    """The (from, to) stretches of at least `minimum_seconds` with two separate texts on screen."""
+    frames = {}
+    for word in text_words(elements):
+        match = TEXT_BLOCK_PATTERN.match(word.id)
+        block = match.group("block") if match else word.id
+        for frame, box in word.boxes.items():
+            frames.setdefault(frame, {}).setdefault(block, []).append(box)
+    busy = [frame for frame, blocks in sorted(frames.items())
+            if _separate_texts([(*_joined_box(boxes), max(box[3] - box[1] for box in boxes)) for boxes in blocks.values()])]
+    runs = []
+    for frame in busy:
+        if runs and frame == runs[-1][1] + 1:
+            runs[-1][1] = frame
+        else:
+            runs.append([frame, frame])
+    return [(first / fps, (last + 1) / fps) for first, last in runs if (last + 1 - first) / fps >= minimum_seconds]

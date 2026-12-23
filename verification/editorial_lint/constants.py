@@ -81,6 +81,11 @@ PROJECT_FILES = ("project.txt", "proyecto.txt")
 PROJECT_SEARCH_LEVELS = 3                # the reel folder and two above it (hook-1 -> Multitas-descargo)
 STYLE_KEY = "estilo"
 KINETIC_STYLE = "kinetic"
+# Styles without a person on camera. A layout without a face says the same of any other style.
+MOTION_GRAPHICS_STYLES = ("voxel-night",)
+# The 3D engine leaves no .sound.json: its sounds are in the project next to the reel.
+STUDIO_MOVIE = ("studio", "movie.json")
+STUDIO_DURATION_TOLERANCE_SECONDS = 0.5   # beyond this, the project is from another version of the reel
 
 # ── Sound: breaths kept at full volume ──
 # cut.py lowers the breaths of the pauses between words, but not one the transcript took for part of a word or that
@@ -100,3 +105,21 @@ KEPT_BREATH_ERROR_SECONDS = 0.30
 
 # IMG_5304 v9 had four hits between 18.10 and 18.90 seconds.
 BURST_SECONDS = 1.0
+
+# ── Saturation, only for motion graphics (23/12/2026, approved by Guido) ──
+# How still a frame is: share of the pixels of a 54x96 gray copy, 10 times per second, that change more than 14 levels.
+# Agenda-llena measured like this: v3 rests 28 % of the time (longest rest 1.4 s) and v5 draft 5, the one where «no se
+# llega a entender la escena», 6 % (0.3 s). In 15 vertical motion graphics from 11 accounts this did not predict views:
+# it is about understanding, not reach.
+REST_ANALYSIS_SIZE = (54, 96)
+REST_ANALYSIS_FPS = 10
+REST_PIXEL_CHANGE = 14
+REST_MAX_MOVING_SHARE = 0.01
+REST_MIN_SECONDS = 1.0
+# One rest per key idea. Our own criterion, no study sets it: a 45 s piece holds about three ideas.
+MAX_SECONDS_WITHOUT_REST = 15.0
+# Two different texts on screen together for this long compete to be read
+TWO_TEXTS_MIN_SECONDS = 1.0
+# The cap the kinetic style already uses for its automatic plan (20/12/2026): one sound every 2 s on average. Agenda-llena
+# v5 draft 5 has 72 in 46.2 s.
+SECONDS_PER_SOUND = 2.0

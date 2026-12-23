@@ -1,9 +1,9 @@
 """Transitions: the pixelate measured in the video."""
 from ..constants import PIXELATE_MIN_REEL_SECONDS
-from ..model import INFO, WARNING, Finding, rule
+from ..model import INFO, WARNING, ON_CAMERA, Finding, rule
 
 
-@rule("transitions.no-pixelate", "ningún pixelado en los cortes")
+@rule("transitions.no-pixelate", "ningún pixelado en los cortes", scope=ON_CAMERA)
 def check_pixelate(context):
     if context.duration < PIXELATE_MIN_REEL_SECONDS:
         return []

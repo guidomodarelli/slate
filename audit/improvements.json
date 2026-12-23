@@ -3007,6 +3007,27 @@
         "styles/voxel-night/tests/test_template.py",
         "AGENTS.md"
       ]
+    },
+    {
+      "id": "M68",
+      "title": "Motion graphics sin saturar: las reglas dejan de empujar a llenar la pantalla",
+      "area": "styles",
+      "impact": "high",
+      "status": "done",
+      "source": "Guía «Motion graphics sin saturar» (23/12/2026) y OK de Guido a sus siete cambios: «Aplicá los siete».",
+      "date": "2026-12-23",
+      "commit": null,
+      "evidence": "La ficha pedía los cuatro efectos en todos los videos y algo nuevo cada segundo, y el linter casi solo exigía mínimos. El borrador 5 de la v5 de «Agenda llena» tiene 72 sonidos en 46 s y ningún descanso de 1 s, y nada lo avisaba: el linter no corría en las piezas 3D.",
+      "verified_by": "El linter avisa por el descanso y por los sonidos en ese borrador, y da lo mismo que antes en los reels con persona a cámara. La plantilla 3D dibujada con el motor real queda quieta después de que cae su dibujo.",
+      "files": [
+        "profiles/guido.md",
+        "styles/voxel-night/STYLE.md",
+        "styles/voxel-night/template/",
+        "verification/editorial_lint/",
+        "verification/checks.py",
+        "verification/editorial_checks.py",
+        "AGENTS.md"
+      ]
     }
   ],
   "renamed_paths": [

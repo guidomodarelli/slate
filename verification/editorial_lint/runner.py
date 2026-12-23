@@ -17,6 +17,8 @@ def lint_context(context):
     informational and carries the reason."""
     findings = []
     for registered in REGISTRY:
+        if not registered.applies_to(context):
+            continue
         for finding in registered.check(context):
             reason = context.exceptions.get(finding.rule_id)
             if reason and finding.severity in (ERROR, WARNING):
@@ -47,8 +49,7 @@ def as_check_results(findings):
                            f"[{finding.rule_id}] {finding.message}\nCómo arreglarlo: {finding.fix}" if finding.fix
                            else f"[{finding.rule_id}] {finding.message}") for finding in findings]
     if not problems and not any(finding.rule_id.startswith("lint.") for finding in findings):
-        results.append(CheckResult(CHECK_NAME, OK, "el reel tiene ritmo, variedad de cámara, gráficos grandes y sonido "
-                                                    "con acentos"))
+        results.append(CheckResult(CHECK_NAME, OK, "no encontré avisos ni errores editoriales"))
     return results
 
 

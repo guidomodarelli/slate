@@ -24,7 +24,7 @@ from editorial_lint.runner import lint_context  # noqa: E402
 from editorial_lint.constants import PIXELATE_ANALYSIS_SIZE  # noqa: E402
 from editorial_lint.breath_measure import measure_kept_breaths  # noqa: E402
 from editorial_lint.video_measure import (edge_energy_per_frame, measure_pixelates,  # noqa: E402
-                                          pixelate_times_from_energy)
+                                          measure_rests, pixelate_times_from_energy)
 from layout_checks import Element  # noqa: E402
 from lint_reel import main as lint_main  # noqa: E402
 from editorial_lint.measures import illustrations_of  # noqa: E402
@@ -46,7 +46,8 @@ RICH_SECONDS = 41.5
 REAL_REELS_RELATIVE = os.path.join("3 Edited", "Multitas-descargo", "hook-1")
 ALL_RULE_IDS = {"story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
-                "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds"}
+                "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds",
+                "rhythm.no-rest", "text.two-at-once", "sound.too-many"}
 
 
 def _frames(start, end):
@@ -327,6 +328,106 @@ def test_streamed_edge_energy_matches_the_in_memory_reference():
 def test_a_scene_change_that_does_not_come_back_is_not_a_pixelate():
     energy = np.array([10.0] * 30 + [2.0] * 30)
     assert pixelate_times_from_energy(energy, FPS) == []
+
+
+# ── Motion graphics: nobody on camera (23/12/2026) ──
+CAMERA_MINIMUMS = {"camera.few-zoom-levels", "transitions.no-pixelate", "text.few-highlights"}
+SATURATION_RULES = {"rhythm.no-rest", "text.two-at-once", "sound.too-many"}
+
+
+def graphics_context(**changes):
+    """The poor reel without its face: 23 s of kinetic text with few colored words, no zoom and no pixelate."""
+    poor = poor_context()
+    elements = tuple(element for element in poor.elements if element.kind != KIND_FACE)
+    context = replace(poor, elements=elements, motion_graphics=True, pixelate_times=[], rests=[(8.0, 9.2), (17.0, 18.0)])
+    return replace(context, **changes)
+
+
+def _solid_video(path, moving_until, seconds):
+    """A dark video with a square that moves until `moving_until` and then stays still."""
+    width, height = 270, 480
+    process = subprocess.Popen([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{width}x{height}",
+                                "-r", str(FPS), "-i", "-", "-pix_fmt", "yuv420p", "-crf", "12", path], stdin=subprocess.PIPE)
+    for index in range(round(seconds * FPS)):
+        frame = np.full((height, width), 20, np.uint8)
+        top = min(index, round(moving_until * FPS)) * 11 % (height - 120)
+        frame[top:top + 120, 70:190] = 230
+        process.stdin.write(frame.tobytes())
+    process.stdin.close()
+    assert process.wait() == 0
+
+
+def test_motion_graphics_skip_the_minimums_made_for_a_person_on_camera():
+    assert CAMERA_MINIMUMS <= set(_found(poor_context()))
+    assert not CAMERA_MINIMUMS & set(_found(graphics_context()))
+
+
+def test_the_saturation_rules_never_judge_a_reel_with_a_person():
+    crowded = poor_context(sound=_sound(["subtle"] * 60), rests=[])
+    assert not SATURATION_RULES & set(_found(crowded))
+
+
+def test_a_long_stretch_without_a_rest_is_a_warning_and_one_rest_per_idea_passes():
+    assert "rhythm.no-rest" not in _found(graphics_context())
+    assert _found(graphics_context(rests=[]))["rhythm.no-rest"] == WARNING
+    assert _found(graphics_context(rests=[(1.0, 2.0)]))["rhythm.no-rest"] == WARNING      # 20 s without another one
+    assert _found(graphics_context(rests=None))["rhythm.no-rest"] == INFO                 # not measured is not a pass
+
+
+def test_the_rests_are_measured_in_the_image():
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "piece.mp4")
+        _solid_video(video, moving_until=2, seconds=4)
+        rests = measure_rests(video)
+        assert len(rests) == 1 and abs(rests[0][0] - 2) <= 0.2 and abs(rests[0][1] - 4) <= 0.2, rests
+        assert measure_rests(os.path.join(folder, "missing.mp4")) is None
+
+
+def test_two_separate_texts_at_once_are_a_warning_and_the_lines_of_one_text_are_not():
+    def block(index, top, start=10.0, seconds=2.0):
+        boxes = {frame: (160, top, 700, top + 90) for frame in _frames(start, start + seconds)}
+        return Element(f"text-{index:04d}-01", KIND_TEXT, "texto", boxes, accent=True, weight="heavy")
+
+    def found(*blocks):
+        return _found(graphics_context(elements=blocks))
+    assert found(block(1, 400), block(2, 1300))["text.two-at-once"] == WARNING
+    assert "text.two-at-once" not in found(block(1, 400), block(2, 520))                    # two lines of a title
+    assert "text.two-at-once" not in found(block(1, 400), block(2, 1300, start=12.0))       # one after the other
+    assert "text.two-at-once" not in found(block(1, 400), block(2, 1300, start=11.6))       # 0.4 s of overlap
+
+
+def test_more_than_one_sound_every_two_seconds_is_a_warning():
+    assert "sound.too-many" not in _found(graphics_context(sound=_sound(["subtle"] * 12)))    # 22.8 s allow 12
+    assert _found(graphics_context(sound=_sound(["subtle"] * 13)))["sound.too-many"] == WARNING
+    assert _found(graphics_context(sound=None))["sound.too-many"] == INFO
+
+
+def _write_voxel_piece(folder, movie_seconds, sound_count):
+    """A finished 3D piece: the MP4, its style in project.txt and the project the 3D engine reads. No layout."""
+    reel = os.path.join(folder, "reel.mp4")
+    _solid_video(reel, moving_until=17, seconds=18)
+    with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project_file:
+        project_file.write("estilo: voxel-night\n")
+    os.makedirs(os.path.join(folder, "studio"))
+    movie = {"duration": movie_seconds, "sounds": [{"kind": "block", "time": index * 0.5, "level_db": -20}
+                                                   for index in range(sound_count)]}
+    with open(os.path.join(folder, "studio", "movie.json"), "w", encoding="utf-8") as movie_file:
+        json.dump(movie, movie_file)
+    return reel
+
+
+def test_a_3d_piece_is_judged_without_a_layout_from_its_video_and_its_project():
+    with tempfile.TemporaryDirectory() as folder:
+        found = {finding.rule_id: finding for finding in lint_reel(_write_voxel_piece(folder, 18, 30))}
+        assert found["rhythm.no-rest"].severity == WARNING and found["sound.too-many"].severity == WARNING, found
+        assert found["text.two-at-once"].severity == INFO                    # says it was not measured
+        assert not [finding for finding in found.values() if finding.severity == ERROR], found
+
+
+def test_the_sounds_of_another_version_of_a_3d_piece_are_not_counted():
+    with tempfile.TemporaryDirectory() as folder:
+        found = {finding.rule_id: finding.severity for finding in lint_reel(_write_voxel_piece(folder, 40, 30))}
+        assert found["sound.too-many"] == INFO, found
 
 
 def _write_reel_files(folder, context, name="reel.mp4"):

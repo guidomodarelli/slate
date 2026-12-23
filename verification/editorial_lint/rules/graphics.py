@@ -6,7 +6,7 @@ from ..measures import illustrations_of
 from ..model import ERROR, WARNING, Finding, rule, span_text
 
 
-@rule("graphics.too-small", "ilustraciones demasiado chicas para el celu")
+@rule("graphics.too-small", "ilustraciones demasiado chicas para el celu", needs_layout=True)
 def check_small_illustrations(context):
     illustrations = illustrations_of(context.elements)
     small = [item for item in illustrations if item.longest_side < MIN_ILLUSTRATION_SIDE_PX]
@@ -24,7 +24,7 @@ def check_small_illustrations(context):
                     "entre el título y la cara: pasalo a una escena. Sin tapar la cara (el motor las corre a los costados)", tuple(spans))]
 
 
-@rule("graphics.no-full-screen-scene", "ninguna escena grande a pantalla completa")
+@rule("graphics.no-full-screen-scene", "ninguna escena grande a pantalla completa", needs_layout=True)
 def check_big_scene(context):
     if context.duration < BIG_SCENE_WARN_MIN_SECONDS:
         return []

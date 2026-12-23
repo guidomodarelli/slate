@@ -14,6 +14,8 @@ def check_strong_accent(context):
         return [Finding("sound.no-strong-accent", INFO, "sin <reel>.sound.json: no pude medir los sonidos",
                         "renderizá con el motor kinético actual")]
     effects = context.sound.get(SOUND_EFFECTS_KEY, [])
+    if effects and not any(SOUND_EFFECT_LEVEL_KEY in effect for effect in effects):
+        return []   # the 3D engine writes decibels, not how much each effect stands out
     if any(effect.get(SOUND_EFFECT_LEVEL_KEY) in (SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG) for effect in effects):
         return []
     return [Finding("sound.no-strong-accent", WARNING,

@@ -19,6 +19,8 @@ from motion import project as projects, rendering  # noqa: E402
 TEMPLATE = Path(__file__).resolve().parents[1] / "template"
 MISSING = rendering.missing_reason()
 FEW_SAMPLES = 2
+MOVED_PIXEL = 14      # gray levels, as in the linter's rest measure
+REST_SHARE = 0.01
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 SPANISH_LETTERS = re.compile(r"[áéíóúñ¿¡«»]", re.IGNORECASE)
 
@@ -42,7 +44,7 @@ class TemplateTests(unittest.TestCase):
         cls.addClassCleanup(folder.cleanup)
         studio = Path(folder.name) / "studio"
         shutil.copytree(TEMPLATE, studio)
-        paths, _ = rendering.stills(projects.load(studio), [.6, 2.9, 6], Path(folder.name) / "stills", FEW_SAMPLES)
+        paths, _ = rendering.stills(projects.load(studio), [2.4, 2.9, 6], Path(folder.name) / "stills", FEW_SAMPLES)
         cls.early, cls.text, cls.desk = (np.asarray(Image.open(path).convert("RGB"), dtype=int) for path in paths)
 
     def test_a_text_screen_is_never_plain_letters_on_black(self):
@@ -52,10 +54,13 @@ class TemplateTests(unittest.TestCase):
         gold = share(self.text[540:830, 710:890], lambda red, green, blue: (red > 170) & (green > 120) & (blue < 110))
         self.assertGreater(gold, .1, "faltan las monedas en bloques")
 
-    def test_the_light_moves_and_the_letters_stay_readable(self):
-        self.assertGreater(np.abs(self.early - self.text).mean(), 2, "la estela y el fondo están quietos")
+    def test_the_text_screen_rests_once_its_drawing_has_landed(self):
+        moved = (np.abs(self.early - self.text).max(axis=2) > MOVED_PIXEL).mean()
+        self.assertLess(moved, REST_SHARE, "algo sigue moviéndose detrás o alrededor del texto")
+
+    def test_the_letters_stay_readable(self):
         bone = share(self.text[400:600, 130:800], lambda red, green, blue: (red > 225) & (green > 215) & (blue > 200))
-        self.assertGreater(bone, .15, "la luz tapa el texto")
+        self.assertGreater(bone, .15, "no se lee el texto")
 
     def test_the_robot_is_the_character(self):
         eyes = share(self.desk[400:1200, 200:800], lambda red, green, blue: (red > 220) & (green > 170) & (blue < 90))

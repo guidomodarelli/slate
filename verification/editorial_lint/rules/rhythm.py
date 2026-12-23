@@ -23,7 +23,7 @@ def bare_stretches(context):
     return stretches
 
 
-@rule("rhythm.bare-stretch", "tramo largo con solo la cara y los subtítulos")
+@rule("rhythm.bare-stretch", "tramo largo con solo la cara y los subtítulos", needs_layout=True)
 def check_bare_stretch(context):
     stretches = bare_stretches(context)
     longest = max((end - start for start, end in stretches), default=0.0)
