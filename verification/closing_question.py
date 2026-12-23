@@ -15,7 +15,7 @@ import re
 
 from results import ERROR, WARNING
 
-CLOSING_KEY = "cierre"                 # el campo del guion en Reloop (tools/preproduction.py, reloop/web/public/_worker.js)
+CLOSING_KEY = "cierre"                 # el campo del guion en Reloop (tools/preproduction.py, reloop/web/src/server/)
 POST_TEXT_KEY = "descripcion"          # the text of the post: where a reel without voice makes its request
 SHORT_TEXT_FORMAT = "texto_corto"
 CLOSING_TEXT_KEY = "texto"             # the closing text when the closing comes as an object with its shots
