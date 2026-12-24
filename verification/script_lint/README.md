@@ -49,6 +49,30 @@ Cada prueba lleva la cita ubicada de la respuesta, `kind`, `scope` con la conclu
 
 Para cada cifra real citá su condición en `condition`, en la misma línea o antes. Para una afirmación adicional, usá `claims` en la raíz si es compartida o en la apertura si es propia. Cada elemento se documenta como una prueba con cita, origen y alcance. El control señala algunas unidades y montos fuera de las pruebas. Revisá también los que no reconozca, los números escritos con palabras, el conteo de una lista, los testimonios, los precios y las promesas.
 
+## Cómo comparar los ganchos
+
+Antes de redactar, recorré el [catálogo de ganchos](../../skill-rules/estudios/hook-patterns.md) con la prueba a la vista. Podés descartar varias estructuras de una vez por el mismo motivo. Prepará solo las alternativas que tienen sentido para la pieza y la cantidad pedida.
+
+1. En cada elemento de `openings`, agregá un objeto `pattern`. Usá en `id` el número de la guía, del 1 al 11, o `"propio"` cuando te sirva más otra estructura. En `fit` explicá qué hace la frase citada en `trigger` y cómo se sostiene con la prueba. Para una propuesta propia explicá también qué gana frente a las del catálogo.
+2. En `pattern.motive` indicá qué mueve a quien mira. Elegí entre `accion`, `contraste`, `decision`, `identificacion`, `misterio`, `objecion`, `resultado`, `reto`, `riesgo`, `relato` y `sorpresa`. Tres aperturas pueden usar `mode: intrigue`, compartir una respuesta y dar tres razones distintas para quedarse. Por ejemplo, aprender a usar un comprobante, evitar pasar por alto una hora o resolver un enigma.
+3. Si usaste una de las cinco variantes, agregá `pattern.variant` con el código de la tabla. La variante cuenta dentro de su familia. Para 5 y 7, la experiencia propia requiere respaldo documentado. La escena actuada de `no-salio` admite un ejemplo identificado. Para 6, documentá la prueba o mostrá la demostración.
+4. Para una lista (9), citá en `trigger` el tramo con la cantidad prometida, por ejemplo «dos diferencias». Si hay varias cifras, acotá la cita a una sola. El control reconoce dígitos y cantidades escritas del uno al veinte. En `pattern.items` ubicá cada elemento con una cita propia. El control busca pasajes separados. Si una frase se repite, incluí suficientes palabras para identificarla. Revisá que cada elemento aporte algo distinto.
+5. En la raíz de la revisión, agrupá en `discardedPatterns` las familias que quedaron afuera. Cada grupo lleva `ids` y `reason`. Entre elecciones y descartes se cubren los once números una vez cada uno. Una propuesta propia deja disponibles los once. Al sumar una apertura, volvé a comparar el conjunto y quitá de los descartes la familia que acabás de elegir.
+
+| Variante de la guía | `pattern.variant` | `pattern.id` |
+| --- | --- | --- |
+| Sacarle la culpa | `sin-culpa` | 8 |
+| El costo del que nadie habla | `costo` | 2 |
+| Quise y no salió | `no-salio` | 5 |
+| Mis preguntas de siempre | `preguntas` | 9 |
+| Día N | `dia` | 7 |
+
+En [la revisión de las dos fotos](../../skill-rules/estudios/hook-example.review.json) se eligen 11, 3 y 8. El primer gancho invita a comparar, el segundo deja una incógnita y el tercero propone una acción. Los otros ocho patrones quedan en dos grupos con razones específicas para esa toma.
+
+El informe devuelve los identificadores en `patterns` y los pares revisados en `comparedPairs`. Una familia numerada repetida, el mismo motivo, la misma justificación, una promesa idéntica o una frase copiada impiden guardar. La comparación ignora mayúsculas, énfasis y puntuación. Una alerta como `G1/G3 variety.similar` pide revisar ese par, incluso si se declararon patrones distintos. Puede aparecer por la última pregunta, por reformular la búsqueda de diferencias o por compartir gran parte de las palabras en el mismo orden. El umbral de similitud de 0,8 sirve para localizar posibles repeticiones y carece de valor predictivo sobre las vistas.
+
+Leé cada par sin mirar los nombres elegidos. Si ambas aperturas piden lo mismo, reescribí una. Si el parecido es intencional, explicá qué cambia para quien mira en la decisión de ese par. El programa comprueba las declaraciones y las citas. El criterio sobre el sentido de la frase y la credibilidad del ejemplo sigue en manos de quien prepara el guion. Medí la recepción con los Trial Reels.
+
 ## Cómo leer el resultado
 
 - Una prueba ausente, una cita que no existe, una pregunta sin respuesta, un origen sin respaldo declarado, un pedido inválido o una revisión vencida impiden guardar. No se levantan con `decisions`.
@@ -69,6 +93,6 @@ EKIA_TEST_KIT="$HOME/ekia" TLA2TOOLS_JAR="/ruta/a/tla2tools.jar" \
 - `EKIA_TEST_KIT` apunta al código del kit. El test ejecuta los comandos reales contra un servidor HTTP temporal y una carpeta de trabajo aislada. Controla el ejemplo, un cambio de placa, el rechazo antes de escribir y la privacidad. Al sumar un gancho también comprueba las aperturas que ya estaban guardadas. Sin la variable se omite esa integración.
 - `TLA2TOOLS_JAR` apunta a [TLC de TLA+](https://github.com/tlaplus/tlaplus/releases/tag/v1.8.0) y requiere `java` en el PATH. Sin esa variable se omiten los dos ensayos de TLC. El guardado diario no depende de Java.
 
-[El modelo](model/review_gate.tla) contempla crear, reemplazar y agregar un gancho, hasta tres aperturas, revisiones vigentes o vencidas y cuatro estados de evidencia por apertura. TLC explora 992 estados. Las 496 decisiones terminales se cotejan con el verificador de Python. Se prueban además tres fallos intencionales, omitir el control al agregar un gancho, ignorar una edición y revisar solo la primera alternativa. Los tres deben producir contraejemplos.
+[El modelo](model/review_gate.tla) contempla crear, reemplazar y agregar un gancho, hasta tres aperturas, revisiones vigentes o vencidas y cuatro estados de evidencia por apertura. Distingue una selección completa de una sin explorar y, cuando hay varias aperturas, una familia o un motivo repetidos. TLC explora 3.904 estados. Las 1.952 decisiones terminales se cotejan con el verificador de Python. Se ensayan cinco fallos intencionales al omitir la revisión de un gancho agregado, ignorar una edición, revisar solo la primera alternativa, omitir el catálogo o permitir repeticiones. Cada fallo debe producir un contraejemplo.
 
 La comprobación formal cubre ese modelo finito. El verificador de Python recibe el mismo contrato de datos para las tres operaciones. La integración de cada comando con el servidor se comprueba aparte en las pruebas del kit. El modelo no evalúa la verdad de las frases, las reacciones del público, la concurrencia ni la persistencia de Reloop.

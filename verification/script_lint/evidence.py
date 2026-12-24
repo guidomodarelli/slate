@@ -18,7 +18,16 @@ def meaningful(value):
     """Reject checklist placeholders without setting a minimum length for the script."""
     text = clean(value).strip(" .!?…-")
     return any(letter.isalpha() for letter in text) and text not in {
-        "ok", "sí", "si", "aprobado", "revisado", "pendiente", "n/a", "true", "false"
+        "ok", "sí", "si", "aprobado", "revisado", "pendiente", "n/a", "true", "false",
+        "por definir", "sin definir", "por completar", "a completar", "a confirmar", "no aplica",
+    }
+
+
+def explained(value):
+    """A choice or exception needs a reason, beyond a label or a stock approval."""
+    words = re.findall(r"\w+", clean(value))
+    return meaningful(value) and len(set(words)) > 1 and " ".join(words) not in {
+        "más viral", "mas viral", "es viral", "no corresponde", "sin motivo", "todo bien",
     }
 
 

@@ -43,6 +43,9 @@ class KitTests(unittest.TestCase):
             report = json.loads(preview.stdout)
             self.assertEqual(report["fingerprint"], evidence["fingerprint"])
             self.assertEqual([row["answerAt"] for row in report["variants"]], ["B3", "B2", "B2"])
+            self.assertEqual([choice["id"] for choice in report["patterns"]], [11, 3, 8])
+            self.assertEqual(report["comparedPairs"], ["G1/G2", "G1/G3", "G2/G3"])
+            self.assertNotIn(evidence["discardedPatterns"][0]["reason"], preview.stdout)
 
             changed = json.loads(EXAMPLE.read_text(encoding="utf-8"))
             changed["ganchos_extra"][1]["placa"] = "Otra apertura"
@@ -60,6 +63,7 @@ class KitTests(unittest.TestCase):
             self.assertNotIn("review", write[2])
             self.assertNotIn("audience", write[2])
             self.assertNotIn(evidence["viewer"], str(write[2]))
+            self.assertNotIn(evidence["openings"][0]["pattern"]["fit"], str(write[2]))
             self.assertEqual(len(write[2]["variantes"]), 2)
 
             # Reopen a stored copy without the last variant. The final hook alone cannot vouch for G1 or G2.
@@ -81,6 +85,15 @@ class KitTests(unittest.TestCase):
             self.assertEqual([entry for entry in boundary.requests if entry[0] != "GET"], [write])
 
             evidence["openings"][0] = first
+            third = evidence["openings"][2]["pattern"]
+            motive = third["motive"]
+            third["motive"] = first["pattern"]["motive"]
+            updated.write_text(json.dumps(evidence), encoding="utf-8")
+            repeated = command(*hook, "--review", str(updated))
+            self.assertEqual(repeated.returncode, 1)
+            self.assertIn("G1/G3 variety.motive", repeated.stderr)
+            self.assertEqual([entry for entry in boundary.requests if entry[0] != "GET"], [write])
+            third["motive"] = motive
             updated.write_text(json.dumps(evidence), encoding="utf-8")
             appended = command(*hook, "--review", str(updated))
             self.assertEqual(appended.returncode, 0, appended.stderr)
