@@ -417,6 +417,41 @@ class ScriptTests(unittest.TestCase):
         packet["review"]["proofs"]["time"]["quote"] = "Un texto ajeno."
         self.problem(packet, "G1 proof.anchor")
 
+    def test_the_single_final_demonstration_can_show_the_answer_when_there_is_no_request(self):
+        packet = reviewed()
+        packet["script"].update(pedido={"tipo": "ninguno"}, cierres_extra=[],
+                                cierre="En este ejemplo podés comparar las horas.",
+                                cierre_tomas=[{"accion": "Mostrá las once en la foto y el recibo al lado."}])
+        proof = packet["review"]["proofs"]["time"]
+        proof.update(at="C", quote="podés comparar las horas", origin="demo",
+                     show={"at": "C", "field": "shot", "quote": "Mostrá las once en la foto"})
+        refresh(packet)
+        result = check(packet)
+        self.assertEqual(result["errors"], [])
+        self.assertEqual([row["answerAt"] for row in result["variants"]], ["C", "C"])
+        proof["condition"] = {"at": "C", "quote": "En este ejemplo"}
+        packet["review"]["use"] = {"at": "C", "quote": "comparar las horas"}
+        packet["review"]["benefit"] = {"at": "C", "quote": "podés comparar las horas"}
+        self.assertEqual(check(packet)["errors"], [])
+        proof["show"]["quote"] = "Una toma que no existe"
+        self.problem(packet, "G1 proof.show")
+
+    def test_a_request_or_an_alternative_closing_cannot_supply_the_only_demonstration(self):
+        for request, alternatives in (("enlace", []), ("ninguno", ["Otra forma de terminar."])):
+            with self.subTest(request=request, alternatives=alternatives):
+                packet = reviewed()
+                packet["script"].update(pedido={"tipo": request}, cierres_extra=alternatives,
+                                        cierre_tomas=[{"accion": "Mostrá la foto y el recibo."}])
+                packet["review"]["proofs"]["time"].update(
+                    origin="demo", show={"at": "C", "field": "shot", "quote": "Mostrá la foto y el recibo."})
+                refresh(packet)
+                self.problem(packet, "G1 proof.show")
+                closing = {"at": "C", "quote": "Tocá el botón"}
+                packet["review"].update(use=closing, benefit=closing)
+                packet["review"]["proofs"]["time"]["condition"] = closing
+                for code in ("proof.condition", "lesson.use", "sale.benefit"):
+                    self.problem(packet, f"G1 {code}")
+
 
 class ResearchExamplesTests(unittest.TestCase):
     studies = VERIFICATION.parent / "skill-rules/estudios"

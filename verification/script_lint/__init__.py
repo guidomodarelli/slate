@@ -6,7 +6,7 @@ import math
 from closing_question import review_script
 from .evidence import meaningful, resolve
 from .intrigue import check_curiosity, opening_signals
-from .timeline import CLOSING, OPENING, Timeline, clean
+from .timeline import OPENING, Timeline, clean
 
 EXPLANATIONS = {"demo", "comparacion", "pasos", "lista", "tip", "antes_despues", "mito", "error"}
 MODES = {"intrigue", "direct", "story"}
@@ -49,14 +49,10 @@ def _variant(timeline, item, proofs, script, label, review, report):
         reject("promise.trigger", "Citá las palabras que despiertan el interés en este gancho.")
     teaching = script["intencion"] == "educar" or (
         script["intencion"] == "vender" and script["forma"] in EXPLANATIONS)
-    if teaching:
-        use = timeline.locate(review.get("use"))
-        if not use or use.section == CLOSING:
-            reject("lesson.use", "Señalá qué se lleva la persona sin comprar ni contratar.")
-    if script["intencion"] == "vender":
-        benefit = timeline.locate(review.get("benefit"))
-        if not benefit or benefit.section == CLOSING:
-            reject("sale.benefit", "Citá el cambio concreto para quien mira antes de pedirle algo.")
+    if teaching and not timeline.locate_result(review.get("use")):
+        reject("lesson.use", "Señalá qué se lleva la persona sin comprar ni contratar.")
+    if script["intencion"] == "vender" and not timeline.locate_result(review.get("benefit")):
+        reject("sale.benefit", "Citá el cambio concreto para quien mira antes de pedirle algo.")
     answer = resolve(timeline, proofs, item, script, reject)
     if not answer:
         return

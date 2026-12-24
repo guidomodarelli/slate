@@ -2,8 +2,7 @@
 import re
 from urllib.parse import urlsplit
 
-from closing_question import NO_REQUEST
-from .timeline import CLOSING, OPENING, clean, match_quote
+from .timeline import OPENING, clean, match_quote
 
 KINDS = {"cause", "comparison", "method", "outcome", "story", "opinion"}
 ORIGINS = {"documented", "example", "demo", "opinion"}
@@ -51,13 +50,12 @@ def check_origin(timeline, proof, answer, shape, reject):
         reject("proof.opinion", "Una opinión solo respalda una opinión, no un hecho.")
     if origin == "demo":
         show = proof.get("show")
-        shown = timeline.locate(show)
-        if not shown or show.get("field") != "shot" or shown.section == CLOSING:
+        shown = timeline.locate_result(show)
+        if not shown or show.get("field") != "shot":
             reject("proof.show", "Señalá en las tomas la acción que demuestra el resultado.")
     if origin == "example" or MEASURE.search(answer.quote) or "condition" in proof:
-        condition = timeline.locate(proof.get("condition"))
-        if (not condition or condition.section == CLOSING or
-                (condition.section != answer.section and condition.start >= answer.end)):
+        condition = timeline.locate_result(proof.get("condition"))
+        if not condition or (condition.section != answer.section and condition.start >= answer.end):
             reject("proof.condition", "Marcá el alcance, la condición o el ejemplo donde se afirma el dato o antes.")
         elif origin == "example" and not EXAMPLE.search(condition.quote):
             reject("proof.example", "Identificá el ejemplo en la voz, la placa o la toma, no solo en la revisión.")
@@ -73,10 +71,8 @@ def resolve(timeline, proofs, item, script, reject):
     expects = item.get("expects")
     if not isinstance(expects, str) or expects not in KINDS or expects != proof.get("kind"):
         reject("promise.mismatch", "La prueba no entrega lo prometido. Revisá si demuestra la causa, el método o el resultado que ofrecés.")
-    answer = timeline.locate(proof)
-    final_result = script["pedido"].get("tipo") == NO_REQUEST and not script.get("cierres_extra")
-    if (not answer or (answer.section == OPENING and item.get("mode") != "direct")
-            or (answer.section == CLOSING and not final_result)):
+    answer = timeline.locate_result(proof)
+    if not answer or (answer.section == OPENING and item.get("mode") != "direct"):
         reject("proof.anchor", "Citá la frase o toma de esta versión que lo demuestra antes del pedido.")
         return None
     check_origin(timeline, proof, answer, script["forma"], reject)

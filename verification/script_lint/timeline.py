@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from html import unescape
 import re
 
-from closing_question import SHORT_TEXT_FORMAT, TAG_PATTERN, WORD_PATTERN
+from closing_question import NO_REQUEST, SHORT_TEXT_FORMAT, TAG_PATTERN, WORD_PATTERN
 
 OPENING = "G"
 DESCRIPTION = "D"
@@ -54,6 +54,7 @@ class Timeline:
     def __init__(self, script, opening, pace):
         self.opening = opening
         self.silent = script["forma"] == SHORT_TEXT_FORMAT
+        self.final_result = script["pedido"].get("tipo") == NO_REQUEST and not script.get("cierres_extra")
         self.pace = pace
         self.fields = {}
         self.starts = {}
@@ -76,6 +77,13 @@ class Timeline:
         }
         if section != DESCRIPTION:
             self.words += word_count(text)
+
+    def locate_result(self, anchor):
+        """A closing can carry the result and its evidence only if fixed and free of requests."""
+        point = self.locate(anchor)
+        if point and point.section == CLOSING and not self.final_result:
+            return None
+        return point
 
     def locate(self, anchor):
         """Resolve an exact phrase within the indicated block, never in other openings or direction notes."""

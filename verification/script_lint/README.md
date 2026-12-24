@@ -27,7 +27,7 @@ Leé juntos el [guion de las dos fotos](../../skill-rules/estudios/hook-example.
 | --- | --- |
 | `G` | Solo el gancho de esa versión. `field` vale `text` para la voz o el texto sin voz, `card` para la placa y `shot` para la acción de una toma. El valor por defecto es `text`. |
 | `B1`, `B2`… | Las líneas comunes en orden. Se puede citar el texto, una acción o el campo `pantalla` con `card`. |
-| `C` | El cierre elegido. Puede contener el resultado si no hay pedido ni cierres alternativos. |
+| `C` | El cierre elegido. Si no hay pedido ni cierres alternativos, puede mostrar el resultado, la toma que lo demuestra, sus condiciones y lo que se lleva la persona. |
 | `D` | La descripción del formato `texto_corto`. No se le asignan tiempos de voz. |
 
 En la raíz guardá `fingerprint`, `viewer` con la situación concreta, `proofs` con pruebas identificadas y `openings` en orden de grabación. Para una venta, `benefit` cita el cambio para la persona antes del pedido. Para educación y explicaciones de venta, `use` cita qué puede hacer sin comprar. Si el guion ya guardado perdió su campo privado `profile`, recuperá la ficha original y registrala en la revisión cuando corresponda. El intervalo de 20 a 40 segundos pertenece a los anuncios de Multitas.
