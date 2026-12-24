@@ -1,0 +1,91 @@
+"""Opt-in acceptance test of the real two-repository contract on an isolated HTTP service."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+PROJECT = Path(__file__).resolve().parents[2]
+EXAMPLE = PROJECT / "skill-rules/estudios/hook-example.json"
+KIT = os.environ.get("EKIA_TEST_KIT")
+
+
+@unittest.skipUnless(KIT, "Definí EKIA_TEST_KIT para comprobar el contrato con el kit.")
+class KitTests(unittest.TestCase):
+    def test_the_guide_works_with_the_real_cli_and_a_changed_opening_is_refused_before_writing(self):
+        tools = Path(KIT).expanduser().resolve() / "tools"
+        sys.path.insert(0, str(tools / "tests"))
+        from test_preproduction_recording_command import FakeReloop
+
+        boundary = FakeReloop({"id": "20261224-090000"}, pace={"valor": 2.58})
+        self.addCleanup(boundary.stop)
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, ".instalado").write_text(f"kit={PROJECT}\n", encoding="utf-8")
+            review = EXAMPLE.with_suffix(".review.json")
+            evidence = json.loads(review.read_text(encoding="utf-8"))
+
+            def command(*options):
+                return subprocess.run(
+                    [sys.executable, str(tools / "preproduction.py"), *options],
+                    env={**os.environ, "EKIA_HOME": folder, "RELOOP_URL": boundary.url, "PYTHONIOENCODING": "utf-8"},
+                    cwd=folder, text=True, encoding="utf-8", capture_output=True, timeout=20)
+
+            def save(path, *options):
+                return command("save", str(path), *options)
+
+            refused = save(EXAMPLE)
+            self.assertEqual(refused.returncode, 1)
+            self.assertIn("review.missing", refused.stderr)
+            preview = save(EXAMPLE, "--review", str(review), "--check")
+            self.assertEqual(preview.returncode, 0, preview.stderr + preview.stdout)
+            report = json.loads(preview.stdout)
+            self.assertEqual(report["fingerprint"], evidence["fingerprint"])
+            self.assertEqual([row["answerAt"] for row in report["variants"]], ["B3", "B2", "B2"])
+
+            changed = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+            changed["ganchos_extra"][1]["placa"] = "Otra apertura"
+            modified = Path(folder, "changed.json")
+            modified.write_text(json.dumps(changed), encoding="utf-8")
+            stale = save(modified, "--review", str(review))
+            self.assertEqual(stale.returncode, 1)
+            self.assertIn("review.stale", stale.stderr)
+            self.assertFalse([entry for entry in boundary.requests if entry[0] != "GET"])
+
+            saved = save(EXAMPLE, "--review", str(review))
+            self.assertEqual(saved.returncode, 0, saved.stderr)
+            write, = [entry for entry in boundary.requests if entry[0] != "GET"]
+            self.assertEqual(write[0], "PUT")
+            self.assertNotIn("review", write[2])
+            self.assertNotIn("audience", write[2])
+            self.assertNotIn(evidence["viewer"], str(write[2]))
+            self.assertEqual(len(write[2]["variantes"]), 2)
+
+            # Reopen a stored copy without the last variant. The final hook alone cannot vouch for G1 or G2.
+            previous, extra = write[2]["variantes"]
+            boundary.script.update(write[2], variantes=[previous], editado=42)
+            hook = ["hook", boundary.script["id"], "--says", extra["dice"], "--angle", extra["angulo"]]
+            preview = command(*hook, "--check", "--review", str(review))
+            self.assertEqual(preview.returncode, 1, preview.stdout + preview.stderr)
+            report = json.loads(preview.stdout)
+            self.assertIn("review.stale", str(report["errors"]))
+            updated = Path(folder, "hook.review.json")
+            evidence["fingerprint"] = report["fingerprint"]
+            first = evidence["openings"][0]
+            evidence["openings"][0] = None
+            updated.write_text(json.dumps(evidence), encoding="utf-8")
+            refused = command(*hook, "--review", str(updated))
+            self.assertEqual(refused.returncode, 1)
+            self.assertIn("G1 review.missing", refused.stderr)
+            self.assertEqual([entry for entry in boundary.requests if entry[0] != "GET"], [write])
+
+            evidence["openings"][0] = first
+            updated.write_text(json.dumps(evidence), encoding="utf-8")
+            appended = command(*hook, "--review", str(updated))
+            self.assertEqual(appended.returncode, 0, appended.stderr)
+            edit, = [entry[2] for entry in boundary.requests if entry[0] == "POST"]
+            self.assertEqual(set(edit), {"editado_base", "variantes"})
+            self.assertEqual(edit["editado_base"], 42)
+            self.assertEqual(edit["variantes"][0], previous)
+            self.assertEqual(edit["variantes"][1]["dice"], extra["dice"])

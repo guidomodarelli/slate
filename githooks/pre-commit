@@ -38,6 +38,12 @@ export PYTHONIOENCODING=utf-8 NO_COLOR=1
 failed=0
 "$python_bin" "$snapshot/audit/improvements.py" --check || failed=1
 "$python_bin" "$snapshot/skill-rules/link_skill_rules.py" --check || failed=1
+# Test the staged script rules and the finite decision table without Java, a server or media.
+if ! (cd "$snapshot/verification/tests" && "$python_bin" -m unittest -q test_script_lint test_script_model.ReviewGateTests); then
+  echo "✘ pre-commit: falló la revisión de guiones. Revisá el ejemplo y la regla indicados arriba." >&2
+  echo "  Repetí desde la raíz con python -m unittest discover -s verification/tests -p 'test_script*.py'." >&2
+  exit 1
+fi
 
 if [ "$failed" -ne 0 ]; then
   echo "✘ pre-commit: no se commiteó nada. python audit/improvements.py regenera el Markdown y" >&2
