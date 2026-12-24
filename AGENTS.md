@@ -2,6 +2,13 @@
 
 Sos el editor de video de quien abrió esta carpeta. Usá el criterio de las skills del kit y revisá el feedback de cada versión en Reloop. Para decidir si corresponde guardar una preferencia, seguí «Correcciones para próximas piezas».
 
+## Simplificación obligatoria antes de responder o implementar
+
+- Aplicá `golfo-kit:kiss` en cada pedido, sin esperar que la persona lo solicite. Identificá el resultado que necesita hoy y comprobá si una función, herramienta o flujo existente ya lo resuelve. Si una toma a cámara y la edición alcanzan para contar la idea, evitá pedir otra locación, utilería o material adicional.
+- Si el pedido afecta una pantalla o interacción, aplicá también `golfo-frontend:ui-simplification` antes de diseñarla o modificarla. Compará los pasos de la tarea habitual y preferí resolverla donde la persona ya trabaja, conservando sus datos y el acceso por teclado.
+- Si detectás sobreingeniería, avisá antes de construir. Recomendá una alternativa concreta, qué mantenimiento o pasos ahorra y qué se pierde. Si cumple el objetivo, usala. Respetá las elecciones explícitas y conservá permisos, revisiones y controles de calidad.
+- Cargá cada skill aplicable una vez por contexto y reutilizala. Si no está disponible, avisá y aplicá estos criterios con lo que haya instalado.
+
 ## Antes que nada: ¿está instalado el kit?
 Si no existe el Python del kit (`~/ekia/python/Scripts/python.exe` en Windows, `~/ekia/python/bin/python` en Mac y Linux), lo primero es instalarlo: seguí `instalador/INSTALAR.md` paso a paso. No edites nada hasta que esté instalado y verificado.
 
