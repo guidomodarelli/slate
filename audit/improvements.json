@@ -3112,6 +3112,40 @@
         "hooks/reloop_live_edit_guard.py",
         "hooks/tests/test_reloop_live_edit_guard.py"
       ]
+    },
+    {
+      "id": "M73",
+      "title": "Contrastar la promesa de cada apertura con la prueba que muestra el guion",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió que las investigaciones integradas en los PR anteriores se apliquen al preparar cada guion. La revisión de intriga del PR #92 se combina con el criterio por formato del #65 y la apertura completa del #78.",
+      "date": "2026-12-24",
+      "commit": null,
+      "evidence": "En tres anuncios con nueve aperturas, una preguntaba por la causa de una multa y otra sugería un cobro duplicado. Los documentos de ejemplo permitían comparar datos. El control de cierre admitía las dos versiones y sumar un gancho no exigía revisar su promesa. El kit ahora exige la revisión local al crear, reemplazar o agregar una apertura (ekia #105). También reconoce el plural en el aviso de público (ekia #106).",
+      "verified_by": "Las dos promesas incompatibles quedaron señaladas y las nueve aperturas corregidas pasaron sin excepciones. En una copia de Reloop, tres reemplazos con revisión vencida conservaron el original. Las pruebas reproducen los intervalos de la investigación, las medianas de los 39 videos y el ejemplo de las dos fotos. Las 496 decisiones del modelo finito coinciden con Python y TLC detecta tres regresiones intencionales. El hook de Git rechaza un ejemplo sin respaldo en G2. La emoción y el efecto en la audiencia quedan para una prueba con personas.",
+      "files": [
+        "AGENTS.md",
+        "skill-rules/preproduccion.md",
+        "skill-rules/editar-reels.md",
+        "skill-rules/estudios/README.md",
+        "skill-rules/estudios/audience.md",
+        "skill-rules/estudios/hook-example.review.json",
+        "verification/script_hook.py",
+        "verification/lint_script.py",
+        "verification/script_lint/README.md",
+        "verification/script_lint/__init__.py",
+        "verification/script_lint/evidence.py",
+        "verification/script_lint/intrigue.py",
+        "verification/script_lint/timeline.py",
+        "verification/script_lint/model/review_gate.tla",
+        "verification/script_lint/model/review_gate.cfg",
+        "verification/tests/test_script_lint.py",
+        "verification/tests/test_script_model.py",
+        "verification/tests/test_script_kit.py",
+        "githooks/pre-commit",
+        "githooks/tests/test_pre_commit.py"
+      ]
     }
   ],
   "renamed_paths": [

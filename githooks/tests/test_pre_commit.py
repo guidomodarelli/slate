@@ -3,6 +3,7 @@
 Correr con el Python del kit:  python githooks/tests/test_pre_commit.py
 Cada prueba arma un repo de git temporal con una copia del repo (sin lo que ignora .gitignore) y commitea de verdad.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -126,6 +127,24 @@ def test_an_invalid_registry_blocks_the_commit():
         _git(repo, "add", "audit/improvements.json")
         result = _commit_a_change(repo, "con el registro roto")
     assert result.returncode != 0 and "problema" in result.stderr, result.stderr
+
+
+def test_a_broken_script_example_in_the_index_blocks_the_commit():
+    """A changed second opening must still deliver the answer demonstrated in the guide."""
+    with tempfile.TemporaryDirectory() as root:
+        repo = _temporary_repo(root)
+        relative_path = "skill-rules/estudios/hook-example.review.json"
+        filename = os.path.join(repo, relative_path)
+        with open(filename, encoding="utf-8") as source:
+            review = json.load(source)
+        review["openings"][1]["answer"] = "unlinked"
+        with open(filename, "w", encoding="utf-8") as target:
+            json.dump(review, target)
+        _git(repo, "add", relative_path)
+        restored = _git(repo, "restore", "--source=HEAD", "--worktree", "--", relative_path)
+        assert restored.returncode == 0, restored.stderr
+        result = _git(repo, "commit", "-q", "-m", "con una promesa sin prueba en G2")
+    assert result.returncode != 0 and "G2 proof.missing" in result.stderr, result.stderr
 
 
 def run_all():

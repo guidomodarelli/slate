@@ -1,0 +1,96 @@
+{
+  "fingerprint": "44ec9241662eef98af69cb6e47c6196a1f7fe49a4b4462bb7ad8bc475b6c1a25",
+  "viewer": "Quien empieza a fotografiar objetos en casa con el celular y luz de ventana.",
+  "use": {
+    "at": "B2",
+    "quote": "corréte hasta que la ventana te quede a la izquierda"
+  },
+  "proofs": {
+    "shadow": {
+      "kind": "comparison",
+      "at": "B3",
+      "quote": "compará cómo se ve la sombra del asa",
+      "origin": "demo",
+      "show": {
+        "at": "B3",
+        "quote": "Compará el mismo detalle en las dos fotos.",
+        "field": "shot"
+      },
+      "scope": "Se comparan dos fotos de la misma taza. Al grabar comprobá que se distinga el cambio."
+    },
+    "position": {
+      "kind": "cause",
+      "at": "B2",
+      "quote": "Dejá la taza quieta y corréte hasta que la ventana te quede a la izquierda",
+      "origin": "demo",
+      "show": {
+        "at": "B2",
+        "quote": "Cambiá la posición del celular.",
+        "field": "shot"
+      },
+      "scope": "El punto de vista cambia respecto de la luz y la taza. Mantené fijos el objeto y los ajustes en esta prueba."
+    },
+    "step": {
+      "kind": "method",
+      "at": "B2",
+      "quote": "corréte hasta que la ventana te quede a la izquierda",
+      "origin": "demo",
+      "show": {
+        "at": "B2",
+        "quote": "Cambiá la posición del celular.",
+        "field": "shot"
+      },
+      "scope": "Se explica hacia dónde moverse para comparar antes de ajustar el brillo."
+    }
+  },
+  "openings": [
+    {
+      "mode": "intrigue",
+      "trigger": "sombra del asa",
+      "promise": "¿Qué detalle cambia de una foto a la otra?",
+      "answer": "shadow",
+      "expects": "comparison",
+      "reason": "La comparación de las dos fotos vuelve al detalle que se señaló de entrada.",
+      "clue": {
+        "at": "G",
+        "quote": "Señalá la sombra",
+        "field": "shot"
+      }
+    },
+    {
+      "mode": "intrigue",
+      "trigger": "Por qué",
+      "promise": "¿Qué cambió si la taza y los ajustes siguen igual?",
+      "answer": "position",
+      "expects": "cause",
+      "reason": "La segunda toma muestra que la persona cambió de lugar al sacar la foto.",
+      "clue": {
+        "at": "G",
+        "quote": "La taza está en el mismo lugar"
+      },
+      "next": [
+        {
+          "trigger": {
+            "at": "B2",
+            "quote": "corréte"
+          },
+          "promise": "¿Cómo queda la sombra desde ahí?",
+          "expects": "comparison",
+          "answer": "shadow"
+        }
+      ],
+      "belief": {
+        "at": "G",
+        "quote": "No toqué ningún ajuste del celu"
+      }
+    },
+    {
+      "mode": "direct",
+      "trigger": "subirías el brillo",
+      "promise": "¿Hacia dónde pruebo ese paso antes de cambiar el brillo?",
+      "answer": "step",
+      "expects": "method",
+      "reason": "Anticipa la maniobra y enseña dónde ubicarse respecto de la ventana."
+    }
+  ]
+}

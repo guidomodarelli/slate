@@ -1,0 +1,109 @@
+"""Cross-check the kit's recording order and the editorial evidence supporting each opening."""
+import hashlib
+import json
+import math
+
+from closing_question import review_script
+from .evidence import meaningful, resolve
+from .intrigue import check_curiosity, opening_signals
+from .timeline import OPENING, Timeline, clean
+
+EXPLANATIONS = {"demo", "comparacion", "pasos", "lista", "tip", "antes_despues", "mito", "error"}
+MODES = {"intrigue", "direct", "story"}
+MULTITAS_AD_RANGE = (20, 40)
+VIDEO_CHECKS = (8, 9, 10, 11, 12)
+
+
+def _fingerprint(packet):
+    """Bind the local review to the actual words, directions, cards, audience and pace."""
+    reviewed = {key: packet[key] for key in ("script", "openings", "pace", "notices")}
+    return hashlib.sha256(json.dumps(reviewed, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def _decision(review, report, code, message):
+    decisions = review.get("decisions")
+    explained = isinstance(decisions, dict) and meaningful(decisions.get(code))
+    if explained:
+        report["warnings"].append(f"[{code}] Justificado para esta versión. {message}")
+    else:
+        report["errors"].append(f"[{code}] {message} Corregilo o explicá la decisión en «decisions».")
+
+
+def _variant(timeline, item, proofs, script, label, review, report):
+    def reject(code, reason):
+        report["errors"].append(f"[{label} {code}] {reason}")
+
+    def flag(code, reason):
+        _decision(review, report, f"{label} {code}", reason)
+
+    if not isinstance(item, dict):
+        reject("review.missing", "Falta revisar esta apertura con el cuerpo común.")
+        return
+    mode = item.get("mode")
+    if not isinstance(mode, str) or mode not in MODES or not meaningful(item.get("promise")):
+        reject("promise.missing", "Elegí el enfoque y expresá qué espera descubrir quien mira.")
+    if not meaningful(item.get("reason")):
+        reject("promise.reason", "Explicá por qué la prueba responde exactamente a esta apertura.")
+    trigger = timeline.locate({"at": OPENING, "quote": item.get("trigger")})
+    if not trigger:
+        reject("promise.trigger", "Citá las palabras que despiertan el interés en este gancho.")
+    teaching = script["intencion"] == "educar" or (
+        script["intencion"] == "vender" and script["forma"] in EXPLANATIONS)
+    if teaching and not timeline.locate_result(review.get("use")):
+        reject("lesson.use", "Señalá qué se lleva la persona sin comprar ni contratar.")
+    if script["intencion"] == "vender" and not timeline.locate_result(review.get("benefit")):
+        reject("sale.benefit", "Citá el cambio concreto para quien mira antes de pedirle algo.")
+    answer = resolve(timeline, proofs, item, script, reject)
+    if not answer:
+        return
+    row = {"label": label, "answerAt": answer.section,
+           "answerSeconds": None if timeline.silent else round(answer.start, 2),
+           "durationSeconds": None if timeline.silent else round(timeline.duration, 2)}
+    if script.get("profile", review.get("profile")) == "multitas" and script["intencion"] == "vender":
+        low, high = MULTITAS_AD_RANGE
+        if not timeline.silent and not low <= timeline.duration <= high:
+            flag("profile.duration", f"Se estiman {timeline.duration:.1f} s. La ficha del anuncio pide {low} a {high} s.")
+    check_curiosity(timeline, item, review, script, answer, trigger, row, reject, flag)
+    report["variants"].append(row)
+
+
+def check(packet):
+    """Return editorial findings. The report never predicts engagement or certifies a fact."""
+    script, openings, pace = packet["script"], packet["openings"], packet["pace"]
+    if (not isinstance(script, dict) or not isinstance(openings, list) or not openings
+            or not all(isinstance(item, dict) and clean(item.get("dice")) for item in openings)
+            or type(pace) not in (int, float) or not math.isfinite(pace) or pace <= 0):
+        raise ValueError("Revisá el guion, las aperturas y el ritmo.")
+    report = {"fingerprint": _fingerprint(packet), "errors": [], "warnings": [], "variants": [],
+              "pendingVideoChecks": list(VIDEO_CHECKS)}
+    for number, ending in enumerate([script.get("cierre"), *(script.get("cierres_extra") or [])], 1):
+        report["errors"].extend(f"[C{number} closing.request] {problem}"
+                                for problem in review_script({**script, "cierre": ending}))
+    invalid_closing = bool(report["errors"])
+    review = packet.get("review")
+    for index, notice in enumerate(packet["notices"], 1):
+        _decision(review if isinstance(review, dict) else {}, report, f"kit.{index}", notice)
+    if not isinstance(review, dict) or review.get("fingerprint") != report["fingerprint"]:
+        for index, opening in enumerate(openings, 1):
+            report["warnings"].extend(f"[G{index} {code}] {detail}" for code, detail in opening_signals(opening))
+    if not isinstance(review, dict) or not review.get("fingerprint"):
+        report["errors"].append("[review.missing] Falta la revisión local por apertura. Seguí skill-rules/preproduccion.md.")
+        return report
+    if review["fingerprint"] != report["fingerprint"]:
+        report["errors"].append("[review.stale] Cambió la versión. Volvé a contrastar cada apertura con el guion actual.")
+        return report
+    if invalid_closing:
+        return report
+    if not meaningful(review.get("viewer")):
+        report["errors"].append("[audience.missing] Identificá a quién le pasa y en qué situación.")
+    items = review.get("openings")
+    if not isinstance(items, list):
+        items = []
+    if len(items) > len(openings):
+        report["errors"].append("[review.extra] Hay revisiones que no corresponden a este guion.")
+    proofs = review.get("proofs")
+    for index, opening in enumerate(openings):
+        timeline = Timeline(script, opening, pace)
+        _variant(timeline, items[index] if index < len(items) else None,
+                 proofs if isinstance(proofs, dict) else {}, script, f"G{index + 1}", review, report)
+    return report

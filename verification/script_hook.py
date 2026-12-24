@@ -21,8 +21,8 @@ from pre_upload_hook import basename_of, expand_variables, scan_commands, to_nat
 SCRIPT_TOOL = "preproduction.py"
 SCRIPT_MODULE = "preproduction"
 SAVE_ACTION = "save"
-SAVE_OPTIONS = ("--id",)
-SAVE_FLAGS = ("--open",)
+SAVE_OPTIONS = ("--id", "--review")
+SAVE_FLAGS = ("--open", "--check")
 EXIT_ALLOW = 0
 EXIT_BLOCK = 2
 BLOCK_HEADER = "Guion sin guardar: lo frenó la revisión de su intención, su forma, su pedido y su cierre (verification/script_hook.py)."
@@ -49,8 +49,8 @@ class _SaveParser(argparse.ArgumentParser):
 
 
 def _save_parser():
-    """La gramática de «preproduction.py save guion.json [--id <id>] [--open]»."""
-    parser = _SaveParser(prog=f"{SCRIPT_TOOL} {SAVE_ACTION}", add_help=False)
+    """Keep the script operand separate from the private review and destination id."""
+    parser = _SaveParser(prog=f"{SCRIPT_TOOL} {SAVE_ACTION}", add_help=False, allow_abbrev=False)
     parser.add_argument("ruta")
     for option in SAVE_OPTIONS:
         parser.add_argument(option)
