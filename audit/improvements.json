@@ -3146,6 +3146,39 @@
         "githooks/pre-commit",
         "githooks/tests/test_pre_commit.py"
       ]
+    },
+    {
+      "id": "M74",
+      "title": "Verificar la selección de los patrones de gancho y comparar los motivos para seguir mirando",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió que la preparación de guiones aplique los ganchos virales estudiados en los PR #43, #44, #65 y #78 y compruebe la variedad de los Trial Reels.",
+      "date": "2026-12-24",
+      "commit": null,
+      "evidence": "El control de promesa y prueba admitía nueve aperturas sin justificar qué patrón se había elegido. En un mismo anuncio, G1 y G3 pedían descubrir las diferencias entre dos fotos. Ahora se revisan las once familias, la pertenencia de las cinco variantes, las elecciones y descartes y cada par de aperturas. Sigue siendo posible justificar un enfoque propio.",
+      "verified_by": "Con las revisiones anteriores se detectaron nueve elecciones sin justificar y el parecido entre G1 y G3. En una copia de Reloop pasaron las nueve aperturas revisadas. Repetir el motivo en cualquiera de los nueve pares impidió guardar y conservó el contenido. TLC y Python coincidieron en 1.952 decisiones. Cinco fallos intencionales generaron contraejemplos. La revisión semántica y la medición con público siguen siendo necesarias.",
+      "files": [
+        "AGENTS.md",
+        "skill-rules/preproduccion.md",
+        "skill-rules/estudios/README.md",
+        "skill-rules/estudios/hook-patterns.md",
+        "skill-rules/estudios/hook-example.review.json",
+        "verification/script_lint/README.md",
+        "verification/script_lint/__init__.py",
+        "verification/script_lint/patterns.py",
+        "verification/script_lint/variety.py",
+        "verification/script_lint/evidence.py",
+        "verification/script_lint/timeline.py",
+        "verification/script_lint/model/review_gate.tla",
+        "verification/script_lint/model/review_gate.cfg",
+        "verification/tests/test_script_lint.py",
+        "verification/tests/test_script_patterns.py",
+        "verification/tests/test_script_model.py",
+        "verification/tests/test_script_kit.py",
+        "githooks/pre-commit",
+        "githooks/tests/test_pre_commit.py"
+      ]
     }
   ],
   "renamed_paths": [

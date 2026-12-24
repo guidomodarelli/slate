@@ -49,14 +49,21 @@ def reviewed():
     packet["review"] = {
         "fingerprint": check(packet)["fingerprint"],
         "viewer": "Quien recibió una multa y tiene un recibo.",
+        "discardedPatterns": [
+            {"ids": [1, 3, 8, 10], "reason": "El recibo no acredita un error ni una objeción real."},
+            {"ids": [2, 4, 9], "reason": "Se observa una coincidencia sin enseñar un proceso o enumerar pasos."},
+            {"ids": [5, 6, 7], "reason": "Es una escena ficticia sin un caso personal."},
+        ],
         "proofs": {"time": {"kind": "comparison", "at": "B2", "quote": "La foto es de las once.",
                             "origin": "example", "condition": {"at": "B1", "quote": "En este ejemplo"},
                             "scope": "Ilustra una coincidencia entre horarios, sin atribuir la causa."}},
         "openings": [
             {"mode": "intrigue", "trigger": "Qué horario", "promise": "¿Qué horario cae dentro de la estadía?",
+             "pattern": {"id": 11, "motive": "contraste", "fit": "Contrasta la hora de la foto con la del recibo."},
              "expects": "comparison", "answer": "time", "reason": "Las once está entre la entrada y la salida.",
              "clue": {"at": "G", "field": "shot", "quote": "Mostrá el recibo."}},
             {"mode": "intrigue", "trigger": "una pista", "promise": "¿Qué detalle de la foto puedo comparar?",
+             "pattern": {"id": "propio", "motive": "reto", "fit": "La foto invita a buscar una pista a simple vista."},
              "expects": "comparison", "answer": "time", "reason": "La hora permite contrastar la foto y el recibo.",
              "clue": {"at": "G", "quote": "esta foto"}},
         ],
@@ -75,6 +82,20 @@ class ScriptTests(unittest.TestCase):
     def problem(self, packet, code):
         reasons = check(packet)["errors"]
         self.assertTrue(any(code in issue for issue in reasons), f"Falta {code} en {reasons}")
+
+    def test_pending_text_does_not_complete_any_required_explanation(self):
+        packet = reviewed()
+        review = packet["review"]
+        review["viewer"] = "Por definir"
+        review["proofs"]["time"].update(scope="A confirmar.", origin="documented", source="material: a completar")
+        first, second = review["openings"]
+        first.update(promise="A confirmar", reason="Sin definir")
+        second["next"] = [{"trigger": {"at": "B1", "quote": "el taller"}, "promise": "Por completar",
+                           "answer": "time", "expects": "comparison"}]
+        for code in ("audience.missing", "proof.scope", "proof.source", "G1 promise.missing",
+                     "G1 promise.reason", "G2 intrigue.chain"):
+            with self.subTest(code=code):
+                self.problem(packet, code)
 
     def test_existing_closing_checks_do_not_replace_review_of_every_opening(self):
         self.problem(workshop(), "review.missing")
@@ -218,6 +239,8 @@ class ScriptTests(unittest.TestCase):
                                 cierre="", cierres_extra=[], partes=[{"texto": "Una foto, un dato."}])
         packet["openings"] = [{"dice": "Compará los horarios de este ejemplo."}]
         packet["review"].update(openings=[{"mode": "direct", "trigger": "Compará los horarios",
+                                           "pattern": {"id": 11, "motive": "accion",
+                                                       "fit": "Muestra cómo comparar dos horarios al instante."},
                                            "promise": "Qué comparar", "expects": "method", "answer": "time",
                                            "reason": "El primer paso se muestra en la apertura."}],
                                 use={"at": "G", "quote": "Compará los horarios"})

@@ -15,15 +15,25 @@ JAR = os.environ.get("TLA2TOOLS_JAR")
 LEVELS = ("missing", "unlinked", "mismatch", "backed")
 
 
-def accepts(levels, current):
+def accepts(levels, current, selection):
     """Construct concrete, independent versions for a given tuple of abstract evidence."""
     packet = reviewed()
     openings = packet["openings"]
     reviews = packet["review"]["openings"]
     openings.append({"dice": "¿Qué dato necesitás del taller?"})
-    reviews.append({**reviews[0], "trigger": "Qué dato", "clue": {"at": "G", "quote": "del taller"}})
+    reviews.append({**reviews[0], "trigger": "Qué dato", "clue": {"at": "G", "quote": "del taller"},
+                    "promise": "¿Cómo uso el comprobante para ubicar la foto?",
+                    "pattern": {"id": 4, "motive": "accion", "fit": "Del recibo a la hora que quiero cotejar."}})
     del openings[len(levels):]
     del reviews[len(levels):]
+    if selection == "unexplored":
+        packet["review"].pop("discardedPatterns")
+    elif len(levels) == 3 and selection != "sameFamily":
+        packet["review"]["discardedPatterns"][1]["ids"].remove(4)
+    if selection == "sameFamily":
+        reviews[-1]["pattern"]["id"] = reviews[0]["pattern"]["id"]
+    elif selection == "sameMotive":
+        reviews[-1]["pattern"]["motive"] = reviews[0]["pattern"]["motive"]
     refresh(packet)
     for index, level in enumerate(levels):
         if level == "missing":
@@ -41,16 +51,17 @@ def expected_decisions():
     """The kit can create or replace with 1–3 openings, and append to reach 2 or 3."""
     for route in ("save", "replace", "hook"):
         for count in range(2 if route == "hook" else 1, 4):
-            for levels in product(LEVELS, repeat=count):
-                for current in (False, True):
-                    yield (route, levels, current), current and all(level == "backed" for level in levels)
+            selections = ("unexplored", "ready") if count == 1 else ("unexplored", "sameFamily", "sameMotive", "ready")
+            for levels, current, selection in product(product(LEVELS, repeat=count), (False, True), selections):
+                allowed = current and selection == "ready" and all(level == "backed" for level in levels)
+                yield (route, levels, current, selection), allowed
 
 
 class ReviewGateTests(unittest.TestCase):
     def test_all_abstract_submissions_in_python(self):
-        for (route, levels, current), allowed in expected_decisions():
-            with self.subTest(route=route, levels=levels, current=current):
-                self.assertEqual(accepts(levels, current), allowed)
+        for (route, levels, current, selection), allowed in expected_decisions():
+            with self.subTest(route=route, levels=levels, current=current, selection=selection):
+                self.assertEqual(accepts(levels, current, selection), allowed)
 
 
 @unittest.skipUnless(JAR, "La comprobación formal aparte necesita TLA2TOOLS_JAR y Java.")
@@ -72,18 +83,20 @@ class ModelCheckerTests(unittest.TestCase):
                 if values.get("outcome") in ('"written"', '"refused"'):
                     levels = tuple(re.findall(r'"(\w+)"', values["evidence"]))
                     current = values["current"] == "TRUE"
-                    key = (values["route"].strip('"'), levels, current)
+                    selection = values["selection"].strip('"')
+                    key = (values["route"].strip('"'), levels, current, selection)
                     self.assertNotIn(key, decisions)
                     decisions[key] = values["outcome"] == '"written"'
-                    self.assertEqual(decisions[key], accepts(levels, current), key)
+                    self.assertEqual(decisions[key], accepts(levels, current, selection), key)
             self.assertEqual(decisions, dict(expected_decisions()))
 
-    def test_tlc_catches_three_unsafe_alternatives(self):
+    def test_tlc_catches_unsafe_alternatives(self):
         with tempfile.TemporaryDirectory() as directory:
             shutil.copy(MODEL / "review_gate.tla", directory)
             config = (MODEL / "review_gate.cfg").read_text(encoding="utf-8")
             for alternative, invariant in (("SkipHook", "NoStaleWrite"), ("IgnoreEdit", "NoStaleWrite"),
-                                           ("OnlyFirst", "EveryOpening")):
+                                           ("OnlyFirst", "EveryOpening"), ("SkipCatalog", "CatalogCovered"),
+                                           ("SkipVariety", "Varied")):
                 with self.subTest(alternative=alternative):
                     Path(directory, "negative.cfg").write_text(
                         f"{config}\nCONSTANT CanWrite <- {alternative}\n", encoding="utf-8")

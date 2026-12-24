@@ -130,7 +130,7 @@ def test_an_invalid_registry_blocks_the_commit():
 
 
 def test_a_broken_script_example_in_the_index_blocks_the_commit():
-    """A changed second opening must still deliver the answer demonstrated in the guide."""
+    """Validate both the evidence and the reasons to watch in the staged example."""
     with tempfile.TemporaryDirectory() as root:
         repo = _temporary_repo(root)
         relative_path = "skill-rules/estudios/hook-example.review.json"
@@ -138,13 +138,15 @@ def test_a_broken_script_example_in_the_index_blocks_the_commit():
         with open(filename, encoding="utf-8") as source:
             review = json.load(source)
         review["openings"][1]["answer"] = "unlinked"
+        review["openings"][2]["pattern"]["motive"] = review["openings"][0]["pattern"]["motive"]
         with open(filename, "w", encoding="utf-8") as target:
             json.dump(review, target)
         _git(repo, "add", relative_path)
         restored = _git(repo, "restore", "--source=HEAD", "--worktree", "--", relative_path)
         assert restored.returncode == 0, restored.stderr
-        result = _git(repo, "commit", "-q", "-m", "con una promesa sin prueba en G2")
+        result = _git(repo, "commit", "-q", "-m", "sin prueba en G2 y con el mismo motivo en G1 y G3")
     assert result.returncode != 0 and "G2 proof.missing" in result.stderr, result.stderr
+    assert "G1/G3 variety.motive" in result.stderr, result.stderr
 
 
 def run_all():

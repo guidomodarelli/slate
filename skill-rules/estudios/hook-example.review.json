@@ -1,6 +1,16 @@
 {
   "fingerprint": "44ec9241662eef98af69cb6e47c6196a1f7fe49a4b4462bb7ad8bc475b6c1a25",
   "viewer": "Quien empieza a fotografiar objetos en casa con el celular y luz de ventana.",
+  "discardedPatterns": [
+    {
+      "ids": [1, 5, 7, 10],
+      "reason": "Las fotos no prueban un perjuicio, una historia personal ni una objeción de clientes."
+    },
+    {
+      "ids": [2, 4, 6, 9],
+      "reason": "Interesa ubicar el celular. Una lista, un plazo o contar el trabajo de sacar fotos distraería de la sombra."
+    }
+  ],
   "use": {
     "at": "B2",
     "quote": "corréte hasta que la ventana te quede a la izquierda"
@@ -47,6 +57,11 @@
     {
       "mode": "intrigue",
       "trigger": "sombra del asa",
+      "pattern": {
+        "id": 11,
+        "motive": "contraste",
+        "fit": "Invita a comparar la sombra en las dos imágenes sin tocar los ajustes."
+      },
       "promise": "¿Qué detalle cambia de una foto a la otra?",
       "answer": "shadow",
       "expects": "comparison",
@@ -60,6 +75,11 @@
     {
       "mode": "intrigue",
       "trigger": "Por qué",
+      "pattern": {
+        "id": 3,
+        "motive": "misterio",
+        "fit": "Aunque todo parece igual, la sombra cambia. Queda por descubrir qué se movió."
+      },
       "promise": "¿Qué cambió si la taza y los ajustes siguen igual?",
       "answer": "position",
       "expects": "cause",
@@ -87,6 +107,11 @@
     {
       "mode": "direct",
       "trigger": "subirías el brillo",
+      "pattern": {
+        "id": 8,
+        "motive": "accion",
+        "fit": "Propone moverse en lugar de subir el brillo y enseña hacia dónde dar el paso."
+      },
       "promise": "¿Hacia dónde pruebo ese paso antes de cambiar el brillo?",
       "answer": "step",
       "expects": "method",

@@ -4,9 +4,11 @@ import json
 import math
 
 from closing_question import review_script
-from .evidence import meaningful, resolve
+from .evidence import explained, meaningful, resolve
 from .intrigue import check_curiosity, opening_signals
+from .patterns import check_catalog, check_support, selection
 from .timeline import OPENING, Timeline, clean
+from .variety import compare_openings
 
 EXPLANATIONS = {"demo", "comparacion", "pasos", "lista", "tip", "antes_despues", "mito", "error"}
 MODES = {"intrigue", "direct", "story"}
@@ -22,8 +24,7 @@ def _fingerprint(packet):
 
 def _decision(review, report, code, message):
     decisions = review.get("decisions")
-    explained = isinstance(decisions, dict) and meaningful(decisions.get(code))
-    if explained:
+    if isinstance(decisions, dict) and explained(decisions.get(code)):
         report["warnings"].append(f"[{code}] Justificado para esta versión. {message}")
     else:
         report["errors"].append(f"[{code}] {message} Corregilo o explicá la decisión en «decisions».")
@@ -39,6 +40,7 @@ def _variant(timeline, item, proofs, script, label, review, report):
     if not isinstance(item, dict):
         reject("review.missing", "Falta revisar esta apertura con el cuerpo común.")
         return
+    choice = selection(item, label, report)
     mode = item.get("mode")
     if not isinstance(mode, str) or mode not in MODES or not meaningful(item.get("promise")):
         reject("promise.missing", "Elegí el enfoque y expresá qué espera descubrir quien mira.")
@@ -56,6 +58,7 @@ def _variant(timeline, item, proofs, script, label, review, report):
     answer = resolve(timeline, proofs, item, script, reject)
     if not answer:
         return
+    check_support(timeline, item, choice, proofs[item["answer"]], reject)
     row = {"label": label, "answerAt": answer.section,
            "answerSeconds": None if timeline.silent else round(answer.start, 2),
            "durationSeconds": None if timeline.silent else round(timeline.duration, 2)}
@@ -75,6 +78,7 @@ def check(packet):
             or type(pace) not in (int, float) or not math.isfinite(pace) or pace <= 0):
         raise ValueError("Revisá el guion, las aperturas y el ritmo.")
     report = {"fingerprint": _fingerprint(packet), "errors": [], "warnings": [], "variants": [],
+              "patterns": [], "comparedPairs": [],
               "pendingVideoChecks": list(VIDEO_CHECKS)}
     for number, ending in enumerate([script.get("cierre"), *(script.get("cierres_extra") or [])], 1):
         report["errors"].extend(f"[C{number} closing.request] {problem}"
@@ -84,6 +88,7 @@ def check(packet):
     for index, notice in enumerate(packet["notices"], 1):
         _decision(review if isinstance(review, dict) else {}, report, f"kit.{index}", notice)
     if not isinstance(review, dict) or review.get("fingerprint") != report["fingerprint"]:
+        compare_openings(openings, [], report, lambda code, detail: report["warnings"].append(f"[{code}] {detail}"))
         for index, opening in enumerate(openings, 1):
             report["warnings"].extend(f"[G{index} {code}] {detail}" for code, detail in opening_signals(opening))
     if not isinstance(review, dict) or not review.get("fingerprint"):
@@ -106,4 +111,6 @@ def check(packet):
         timeline = Timeline(script, opening, pace)
         _variant(timeline, items[index] if index < len(items) else None,
                  proofs if isinstance(proofs, dict) else {}, script, f"G{index + 1}", review, report)
+    check_catalog(review, report)
+    compare_openings(openings, items, report, lambda code, detail: _decision(review, report, code, detail))
     return report

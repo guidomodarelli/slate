@@ -24,13 +24,18 @@ def word_count(text):
     return sum(1 for token in text.split() if WORD_PATTERN.search(token))
 
 
-def match_quote(text, quote):
+def _matches(text, quote):
     """A quote may be short, but a word or a number must not match inside another one."""
     if not quote:
-        return None
+        return
     before = r"(?<!\d[.,:])" if quote[0].isdigit() else ""
     after = r"(?![.,:]\d)" if quote[-1].isdigit() else ""
-    return re.search(r"(?<!\w)" + before + re.escape(quote) + after + r"(?!\w)", text)
+    yield from re.finditer(r"(?<!\w)" + before + re.escape(quote) + after + r"(?!\w)", text)
+
+
+def match_quote(text, quote):
+    """Use the first occurrence for claims, timing and spoilers."""
+    return next(_matches(text, quote), None)
 
 
 @dataclass(frozen=True)
@@ -40,6 +45,14 @@ class Point:
     end: float
     quote: str
     offset: int
+    field: str
+    index: int
+
+    def overlaps(self, other):
+        """Offsets only share a coordinate system within the same text, card or shot."""
+        return ((self.section, self.field, self.index) == (other.section, other.field, other.index)
+                and self.offset < other.offset + len(other.quote)
+                and other.offset < self.offset + len(self.quote))
 
     def follows(self, other):
         """Read the caption in textual order, without inventing spoken seconds."""
@@ -78,14 +91,14 @@ class Timeline:
         if section != DESCRIPTION:
             self.words += word_count(text)
 
-    def locate_result(self, anchor):
+    def locate_result(self, anchor, *, excluding=()):
         """A closing can carry the result and its evidence only if fixed and free of requests."""
-        point = self.locate(anchor)
+        point = self.locate(anchor, excluding=excluding)
         if point and point.section == CLOSING and not self.final_result:
             return None
         return point
 
-    def locate(self, anchor):
+    def locate(self, anchor, *, excluding=()):
         """Resolve an exact phrase within the indicated block, never in other openings or direction notes."""
         if not isinstance(anchor, dict):
             return None
@@ -93,14 +106,15 @@ class Timeline:
         if not isinstance(section, str) or not isinstance(field, str):
             return None
         quote = clean(anchor.get("quote"))
-        for text in self.fields.get(section, {}).get(field, []):
-            match = match_quote(text, quote)
-            if match:
+        for index, text in enumerate(self.fields.get(section, {}).get(field, [])):
+            for match in _matches(text, quote):
                 start = end = self.starts[section]
                 if field == "text" and section != DESCRIPTION:
                     start += word_count(text[:match.start()])
                     end += word_count(text[:match.end()])
-                return Point(section, start / self.pace, end / self.pace, quote, match.start())
+                point = Point(section, start / self.pace, end / self.pace, quote, match.start(), field, index)
+                if not any(point.overlaps(other) for other in excluding):
+                    return point
         return None
 
 
