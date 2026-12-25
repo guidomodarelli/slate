@@ -40,6 +40,8 @@ Completá cada elemento de `openings` en el orden de las variantes.
 
 Cada prueba lleva la cita ubicada de la respuesta, `kind`, `scope` con la conclusión y su límite, y `origin`. Podés agregar `reveal` con el fragmento de esa cita que el guion reserva para la respuesta. Si se omite se compara la cita completa. En el ejemplo del taller sirve reservar «las once», aunque la frase continúe.
 
+Cuando se ve el resultado y queda por descubrir el método, formulá esa pregunta en `promise`, usá `expects: method` y apuntá `answer` a la prueba del procedimiento. Así podés mostrar el sándwich listo y reservar el paso que lo deja crocante. `intrigue.spoiler` revisa si adelantaste la respuesta que elegiste reservar. Si la respuesta completa se demuestra de entrada, usá `direct`. Acreditá también los datos y condiciones del resultado visible.
+
 | `origin` | Evidencia que corresponde |
 | --- | --- |
 | `documented` | `source` con una URL concreta o `material:` y una ubicación precisa en material autorizado. Abrí y contrastá la fuente. Una dirección válida no comprueba un hecho. Sin datos personales. |
@@ -76,7 +78,7 @@ Leé cada par sin mirar los nombres elegidos. Si ambas aperturas piden lo mismo,
 ## Cómo leer el resultado
 
 - Una prueba ausente, una cita que no existe, una pregunta sin respuesta, un origen sin respaldo declarado, un pedido inválido o una revisión vencida impiden guardar. No se levantan con `decisions`.
-- Los avisos de criterio llevan una clave como `kit.1` o `G2 intrigue.gap`. Corregí la pieza o, si hay un motivo comprobable, escribilo en `decisions` bajo esa clave exacta. Por ejemplo, `{"G2 intrigue.gap": "Los últimos once segundos dejan leer y repetir los dos pasos con la pantalla quieta."}`. El aviso sigue visible en `warnings`. «OK» no explica nada.
+- Los avisos de ritmo `intrigue.late` e `intrigue.gap` van a `warnings`. Revisalos al leer en voz alta. Podés guardar sin justificarlos. Para los demás avisos de criterio, corregí la pieza o explicá la decisión concreta en `decisions`, por ejemplo `{"kit.1": "La orden de trabajo aparece junto a la foto en la segunda toma."}`. «OK» no explica nada.
 - `variants` muestra dónde empieza la cita de la respuesta, la lectura completa y, si se sostiene una duda, el mayor intervalo sin preguntas abiertas. Las tomas y placas se ubican al comienzo de su línea. El cálculo usa la velocidad de habla, sin silencios ni movimientos. El desarrollo y un solo cierre se cuentan por versión. Si se elige otro cierre, revisá esa lectura.
 - En el [estudio de intriga, secciones 7 y 8](../../skill-rules/estudios/teaching-with-intrigue/report.md), abrir antes de 7 s y revisar intervalos de más de 10 s son orientaciones. En los 39 videos la mediana del intervalo fue 8 s en el grupo alto y 23,5 s en el bajo. Superaron 10 s **6 de 19** y **18 de 20**, respectivamente. Hay excepciones en ambos grupos. Estos datos no demuestran una causa ni garantizan retención.
 - `pendingVideoChecks` deja las preguntas 8–12 para [la edición](../../skill-rules/editar-reels.md#reglas). Con el video real verificá la pista inicial, el segundo de la explicación, la sincronía con la voz, el aporte de los cortes y los efectos prescindibles. Para saber si alguien sintió curiosidad, aplicá la prueba con personas del estudio. Ningún campo del JSON lo certifica.

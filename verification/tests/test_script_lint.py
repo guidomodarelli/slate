@@ -322,16 +322,43 @@ class ScriptTests(unittest.TestCase):
         refresh(packet)
         self.problem(packet, "G1 intrigue.cause")
 
-    def test_a_chain_covers_the_gap_a_direct_tip_does_not_need_one(self):
+    def test_a_long_gap_is_advisory_and_a_direct_tip_does_not_need_suspense(self):
         packet = reviewed()
         packet["script"]["partes"].append({"texto": "Esta explicación sigue. " * 12})
         refresh(packet)
-        self.problem(packet, "G1 intrigue.gap")
+        result = check(packet)
+        self.assertEqual(result["errors"], [])
+        self.assertTrue(any("G1 intrigue.gap" in issue for issue in result["warnings"]))
         packet["review"]["openings"][0]["mode"] = "direct"
         result = check(packet)
-        self.assertFalse(any("G1 intrigue.gap" in issue for issue in result["errors"]))
-        self.assertTrue(any("G2 intrigue.gap" in issue for issue in result["errors"]))
+        self.assertFalse(any("G1 intrigue.gap" in issue for issue in result["warnings"]))
+        self.assertTrue(any("G2 intrigue.gap" in issue for issue in result["warnings"]))
         self.assertGreater(result["variants"][1]["longestGap"]["seconds"], 10)
+
+    def test_a_late_trigger_is_advisory_for_its_own_opening(self):
+        packet = reviewed()
+        packet["openings"][0]["dice"] = "El auto está en el taller. " * 4 + packet["openings"][0]["dice"]
+        refresh(packet)
+        result = check(packet)
+        self.assertEqual(result["errors"], [])
+        self.assertTrue(any("G1 intrigue.late" in issue for issue in result["warnings"]))
+        self.assertFalse(any("G2 intrigue.late" in issue for issue in result["warnings"]))
+
+    def test_an_outcome_can_be_visible_while_the_method_is_still_open(self):
+        packet = reviewed()
+        packet["openings"][0].update(placa="El horario coincide", dice="¿Cómo lo comprobás?")
+        packet["review"]["openings"][0].update(trigger="Cómo lo comprobás", expects="method",
+                                              promise="Cómo comprobar la coincidencia", answer="method",
+                                              reason="Muestra qué datos contrastar para verificar la coincidencia.")
+        packet["review"]["proofs"]["method"] = {
+            "kind": "method", "at": "B3", "quote": "Compará los horarios", "origin": "example",
+            "condition": {"at": "B1", "quote": "En este ejemplo"},
+            "scope": "Permite comprobar si coincide el horario del recibo con la foto."}
+        refresh(packet)
+        self.assertEqual(check(packet)["errors"], [])
+        packet["openings"][0]["placa"] = "Compará los horarios"
+        refresh(packet)
+        self.problem(packet, "G1 intrigue.spoiler")
 
     def test_each_notice_requires_a_real_decision_and_video_checks_remain_pending(self):
         packet = reviewed()
