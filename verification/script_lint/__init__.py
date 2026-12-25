@@ -35,6 +35,10 @@ def _variant(timeline, item, proofs, script, label, review, report):
         report["errors"].append(f"[{label} {code}] {reason}")
 
     def flag(code, reason):
+        # Timing estimates omit pauses and gestures. They inform pacing without blocking a save.
+        if code in {"intrigue.late", "intrigue.gap"}:
+            report["warnings"].append(f"[{label} {code}] {reason}")
+            return
         _decision(review, report, f"{label} {code}", reason)
 
     if not isinstance(item, dict):

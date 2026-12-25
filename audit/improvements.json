@@ -3179,6 +3179,26 @@
         "githooks/pre-commit",
         "githooks/tests/test_pre_commit.py"
       ]
+    },
+    {
+      "id": "M75",
+      "title": "Elegir qué mostrar al abrir un reel y revisar el ritmo sin bloquear el guardado",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión de los tres ganchos de Agenda llena y de las instrucciones de grabación.",
+      "date": "2026-12-25",
+      "commit": null,
+      "evidence": "La curiosidad puede estar en el método, en el camino o en el desenlace. Las preguntas de apertura distinguen esas promesas y piden ubicarlas en el cuerpo. Las referencias de 7 y 10 segundos generaban errores aunque la lectura fuese natural. Ahora solo avisan. Las tres alternativas comparten cuerpo y la grabación hablada conserva la cámara fija con un cambio de ángulo opcional.",
+      "verified_by": "59 pruebas de guiones, incluidas la integración con EKIA y la comparación de decisiones con TLC. Se verificó que mostrar el resultado permite reservar el método y que adelantar ese método sigue requiriendo revisión.",
+      "files": [
+        "skill-rules/preproduccion.md",
+        "skill-rules/estudios/audience.md",
+        "skill-rules/estudios/hook-patterns.md",
+        "verification/script_lint/__init__.py",
+        "verification/script_lint/README.md",
+        "verification/tests/test_script_lint.py"
+      ]
     }
   ],
   "renamed_paths": [
