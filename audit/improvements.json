@@ -3199,6 +3199,26 @@
         "verification/script_lint/README.md",
         "verification/tests/test_script_lint.py"
       ]
+    },
+    {
+      "id": "M76",
+      "title": "Compartir criterios de guion entre clientes y separar cada intención de las preferencias personales",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Guido pidió reutilizar lo aprendido con sus videos en Multitas y cuentas futuras.",
+      "date": "2026-12-25",
+      "commit": null,
+      "evidence": "Las alternativas de pérdida, ganancia y curiosidad se evaluaban en la ficha de Guido. La guía común ahora las ofrece a cualquier cuenta. Las ventas distinguen productos y servicios. La ficha de cada cuenta conserva su público, sus ejemplos y sus condiciones.",
+      "verified_by": "Se revisaron las referencias entre las guías y las fichas y el recorrido para cuentas sin ficha. Pasaron 59 pruebas de guiones con EKIA y TLC, además de las del estudio de intriga. La comprobación de las skills instaladas se omitió porque el kit no las tiene instaladas localmente.",
+      "files": [
+        "AGENTS.md",
+        "profiles/guido.md",
+        "profiles/multitas.md",
+        "skill-rules/estudios/ganchos-desarrollo-cierre-y-camara.md",
+        "skill-rules/estudios/sales-structure.md",
+        "skill-rules/preproduccion.md"
+      ]
     }
   ],
   "renamed_paths": [
