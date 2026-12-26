@@ -29,8 +29,8 @@ from closing_question import (FORMATS, INTENTIONS, REQUEST_TYPES, closing_of_scr
                               review_closing)  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from script_hook import find_saves  # noqa: E402
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: E402
-                            LEGACY_LAYOUT_SCHEMAS, MANIFEST_UNVERIFIABLE_KEY, TARGET_LOUDNESS_LUFS, WORDS_SUFFIX)
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LEGACY_LAYOUT_SCHEMAS, MANIFEST_UNVERIFIABLE_KEY,  # noqa: E402
+                            TARGET_LOUDNESS_LUFS, WORDS_SUFFIX)
 from terminal_report import Reporter  # noqa: E402
 from thresholds import ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUT_SIBILANT_PROBE_SECONDS, FFMPEG, REVIEW_FOLDER  # noqa: E402
 
@@ -660,20 +660,20 @@ def test_verify_reel_reads_the_cuts_list_next_to_the_reel_with_paths_relative_to
         assert sheet == os.path.join(reel_folder, REVIEW_FOLDER, "reel" + CONTACT_SHEET_SUFFIX) and os.path.exists(sheet)
 
 
-def test_an_older_project_with_its_cuts_list_under_the_old_name_is_still_verified_and_the_new_name_wins():
+def test_the_upload_hook_requires_a_canonical_cuts_list_even_when_a_retired_name_exists():
     with tempfile.TemporaryDirectory() as folder:
         raw = _synthetic_video(folder, "crudo.mp4", [(1.0, 1.62)], duration=4.0)
         reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
-        _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.58]], suffix=LEGACY_CUTS_MANIFEST_SUFFIX)
+        _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.95]], suffix=".cortes.json")
         cuts = {result.name: result for result in verify_reel(reel)[0]}["Cortes"]
-        assert cuts.status == ERROR and "trabajo" in cuts.detail, "la lista con el nombre viejo se tiene que leer"
+        assert cuts.status == ERROR and "reel.cuts.json" in cuts.detail, cuts
         exit_code, message = _hook(f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{reel}" --title v1', folder)
-        assert exit_code == EXIT_BLOCK and "trabajo" in message, message
-        _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.95]])   # la nueva, buena, al lado de la vieja
+        assert exit_code == EXIT_BLOCK and "reel.cuts.json" in message, message
+        _write_cuts_list(reel, raw, [("trabajo", 1.0, 1.5)], [[0.5, 1.95]])
         assert {result.name: result.status for result in verify_reel(reel)[0]}["Cortes"] == OK
 
 
-def test_the_cuts_list_of_several_sources_is_read_one_piece_per_raw_and_older_lists_keep_their_meaning():
+def test_the_cuts_list_of_several_sources_is_read_one_piece_per_raw():
     from reel_contracts import (cut_times_in_video, is_multi_source_manifest, manifest_pieces,
                                 rebase_cuts_manifest)
     single = {"fuente": "crudo.mp4", "transcripcion_fuente": "crudo.words.json", "segmentos": [[0, 2], [3, 4.5], [6, 7]]}
@@ -685,14 +685,28 @@ def test_the_cuts_list_of_several_sources_is_read_one_piece_per_raw_and_older_li
                            "duracion": 1.0}]}
     assert is_multi_source_manifest(several)
     assert [round(time, 6) for time in cut_times_in_video(several)] == [1.0, 2.05], "el de adentro y la unión"
-    # «piezas» described what was joined in older lists (join_pieces, assemble.py): those are not multi-source
-    old_join = dict(single, piezas=[{"video": "pieces/hook_v1.mp4", "lista": "pieces/hook_v1.cuts.json"}])
-    old_assemble = {MANIFEST_UNVERIFIABLE_KEY: "unido de 23 clips", "piezas": ["IMG_5028_cut", "IMG_5022_cut"]}
-    assert not is_multi_source_manifest(old_join) and not is_multi_source_manifest(old_assemble)
-    assert cut_times_in_video(old_join) == [2, 3.5] and manifest_pieces(old_assemble) == []
     rebased = rebase_cuts_manifest(several, os.path.join("p", "3 Edited", "X"), os.path.join("p", "3 Edited", "X", "v"))
     assert [piece["fuente"] for piece in rebased["piezas"]] == ["../a.MOV", "../b.MOV"], rebased
     assert several["piezas"][0]["fuente"] == "a.MOV", "no toca la lista original"
+
+
+def test_pieces_cannot_double_as_metadata_in_other_cuts_list_formats():
+    from checks import load_cuts_manifest
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "reel.cuts.json")
+        for manifest in (
+            {"fuente": "crudo.mp4", "transcripcion_fuente": "crudo.words.json", "segmentos": [[0, 2]],
+             "piezas": [{"video": "pieces/hook_v1.mp4", "lista": "pieces/hook_v1.cuts.json"}]},
+            {MANIFEST_UNVERIFIABLE_KEY: "unido de varios clips", "piezas": ["IMG_5028_cut", "IMG_5022_cut"]},
+        ):
+            _write_json(path, manifest)
+            try:
+                load_cuts_manifest(path)
+            except ValueError as error:
+                assert "piezas" in str(error) and "reel.cuts.json" in str(error), error
+            else:
+                raise AssertionError(f"Se aceptó una lista de cortes ambigua: {manifest}")
 
 
 def test_verify_reel_checks_every_cut_of_every_piece_of_a_reel_joined_from_several_raws():
@@ -775,7 +789,7 @@ def test_the_motion_strips_also_stop_at_every_join_between_pieces():
 
 
 
-def test_a_legacy_reel_needs_an_explicit_manual_layer_review():
+def test_a_reel_without_reports_needs_an_explicit_manual_layer_review():
     with tempfile.TemporaryDirectory() as folder:
         video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
         _write_cuts_list(video, video, GOOD_REEL_WORDS, [[0.0, 2.0]])
@@ -791,7 +805,7 @@ def test_kinetic_delivery_checks_actual_export_cuts_and_requested_artwork():
 
     with tempfile.TemporaryDirectory() as folder:
         video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
-        with open(os.path.join(folder, "proyecto.txt"), "w", encoding="utf-8") as project:
+        with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project:
             project.write("estilo: kinetic\nrecurso: Contrato\n")
         kinetic, required = project_requirements(video)
         assert kinetic and required == ["contrato"]

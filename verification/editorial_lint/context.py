@@ -3,12 +3,11 @@ import json
 import os
 
 from layout_checks import layout_path_for, load_layout
-from reel_contracts import (KIND_FACE, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, SOUND_SUFFIX,
-                            companion_path)
+from reel_contracts import KIND_FACE, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, find_project_file, has_kinetic_record
 from sound_checks import load_sound_record
 
-from .constants import (EXCEPTION_KEY, EXCEPTION_SEPARATOR, KINETIC_STYLE, MOTION_GRAPHICS_STYLES, PROJECT_FILES,
-                        PROJECT_SEARCH_LEVELS, STUDIO_DURATION_TOLERANCE_SECONDS, STUDIO_MOVIE, STYLE_KEY)
+from .constants import (EXCEPTION_KEY, EXCEPTION_SEPARATOR, KINETIC_STYLE, MOTION_GRAPHICS_STYLES,
+                        STUDIO_DURATION_TOLERANCE_SECONDS, STUDIO_MOVIE, STYLE_KEY)
 from .model import LintContext
 from .rules.story import review_reel
 from .breath_measure import measure_kept_breaths
@@ -21,18 +20,13 @@ class LintInputError(Exception):
 
 
 def project_fields(reel_path):
-    """The "key: value" lines of the project.txt in the reel folder or the ones above it (at most
-    PROJECT_SEARCH_LEVELS), or [] if there is none."""
-    folder = os.path.dirname(os.path.abspath(reel_path))
-    for _ in range(PROJECT_SEARCH_LEVELS):
-        for name in PROJECT_FILES:
-            path = os.path.join(folder, name)
-            if os.path.isfile(path):
-                with open(path, encoding="utf-8-sig") as project_file:
-                    return [(key.strip().casefold(), value.strip()) for key, _, value in
-                            (line.partition(":") for line in project_file.read().splitlines()) if value.strip()]
-        folder = os.path.dirname(folder)
-    return []
+    """Read style and exceptions from the same project as the render and delivery checks."""
+    path = find_project_file(os.path.dirname(os.path.abspath(reel_path)))
+    if path is None:
+        return []
+    with open(path, encoding="utf-8-sig") as project_file:
+        return [(key.strip().casefold(), value.strip()) for key, _, value in
+                (line.partition(":") for line in project_file) if value.strip()]
 
 
 def parse_exceptions(fields):
@@ -48,9 +42,9 @@ def parse_exceptions(fields):
 
 
 def is_kinetic_project(reel_path, fields):
-    """Is it a kinetic-engine reel? The project.txt or the sound record the engine leaves says so."""
+    """Recognize kinetic reels by the project style or the engine's reports."""
     return ((STYLE_KEY, KINETIC_STYLE) in [(key, value.casefold()) for key, value in fields]
-            or os.path.isfile(companion_path(reel_path, SOUND_SUFFIX)))
+            or has_kinetic_record(reel_path))
 
 
 def is_motion_graphics_project(fields):

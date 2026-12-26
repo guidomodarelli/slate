@@ -28,11 +28,11 @@ from terminal_report import SYMBOLS as SUMMARY_SYMBOLS, Reporter  # noqa: E402
 from speech_model import load_recognizer  # noqa: E402
 from settings import (AGENT_ENVIRONMENT_SIGNALS, AGENT_OVERRIDE_VARIABLE, DOUBTFUL_CONFIDENCE,  # noqa: E402
                       EXIT_CANCELLED, EXIT_FAILED, EXIT_OK, EXIT_TERMINATED, EXIT_USAGE, HEARTBEAT_SECONDS,
-                      KIT_GLOSSARY_FILENAME, LEGACY_PROJECT_FILENAME, PERSON_GLOSSARY_SUFFIX, PERSON_NAME_PATTERN,
-                      PROFILES_FOLDER, PROJECT_FILENAME, PROJECT_PERSON_KEY, REPO_GLOSSARY, TIME_DECIMALS, TOOL_NAME,
+                      KIT_GLOSSARY_FILENAME, PERSON_GLOSSARY_SUFFIX, PERSON_NAME_PATTERN,
+                      PROFILES_FOLDER, PROJECT_PERSON_KEY, REPO_GLOSSARY, TIME_DECIMALS, TOOL_NAME,
                       TOOL_VERSION)
 from repo_paths import KIT_TOOLS_FOLDER, REPO_FOLDER  # noqa: E402
-from reel_contracts import CUTS_FOLDER  # noqa: E402
+from reel_contracts import CUTS_FOLDER, PROJECT_FILENAME  # noqa: E402
 from transcriber import transcribe_file, write_outputs  # noqa: E402
 
 use_utf8_output()
@@ -123,16 +123,14 @@ def ask_for_files(reporter, input_stream=None, prompt_stream=None):
 
 
 def project_file_in(folder):
-    """El archivo del proyecto en esa carpeta: project.txt o, en proyectos anteriores, proyecto.txt (o None). Si la
-    carpeta es la de los cortes del proyecto (<proyecto>/cuts), también busca en el proyecto."""
+    """Only the cuts folder inherits its parent project's glossary."""
     folders = [folder]
     if os.path.basename(os.path.abspath(folder)) == CUTS_FOLDER:
         folders.append(os.path.dirname(os.path.abspath(folder)))
     for candidate in folders:
-        for name in (PROJECT_FILENAME, LEGACY_PROJECT_FILENAME):
-            path = os.path.join(candidate, name)
-            if os.path.exists(path):
-                return path
+        path = os.path.join(candidate, PROJECT_FILENAME)
+        if os.path.isfile(path):
+            return path
     return None
 
 

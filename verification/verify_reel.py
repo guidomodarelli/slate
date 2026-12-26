@@ -1,7 +1,7 @@
 """Verifica un reel terminado antes de mostrarlo o subirlo a Reloop.
 
 Revisa: formato y peso, volumen, que ningún corte se coma el principio o el final de una palabra (con la lista
-de cortes <reel>.cuts.json, o <reel>.cortes.json en proyectos anteriores) y el ruido de la habitación del crudo, que la
+de cortes <reel>.cuts.json) y el ruido de la habitación del crudo, que la
 última palabra suene completa y, si el motor dejó <reel>.layout.json, que ningún texto se salga del cuadro, se encime
 con otro, caiga en una zona de Instagram o tape la cara. Arma una hoja de cuadros en <carpeta del reel>/review/ con un
 cuadro por cada cambio de texto, las zonas de Instagram en rojo y la de precaución de arriba en amarillo, para revisar
@@ -24,6 +24,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from checks import ERROR, verify_reel  # noqa: E402
+from reel_contracts import CUTS_MANIFEST_SUFFIX  # noqa: E402
 from terminal_report import Reporter  # noqa: E402
 
 VERIFICATION_STEPS = 9
@@ -41,7 +42,7 @@ def main(arguments=None):
     parser = argparse.ArgumentParser(description="Verifica un reel terminado antes de subirlo a Reloop.")
     parser.add_argument("reel", help="el video terminado (mp4)")
     parser.add_argument("--transcripcion", help="palabras del reel con sus tiempos (por defecto <reel>.words.json)")
-    parser.add_argument("--cortes", help="lista de cortes del crudo (por defecto <reel>.cuts.json, o <reel>.cortes.json si es un proyecto anterior)")
+    parser.add_argument("--cortes", help=f"lista de cortes del crudo (por defecto <reel>{CUTS_MANIFEST_SUFFIX})")
     options = parser.parse_args(arguments)
     reporter = Reporter(sys.stdout, VERIFICATION_STEPS)
     if not os.path.exists(options.reel):

@@ -8,11 +8,10 @@ TOOL_VERSION = "1.0.0"
 AGENT_OVERRIDE_VARIABLE = "CUT_AGENT"
 
 # Nombres de lo que escribe (AGENTS.md, «Antes de editar un video»): <crudo>_cut.mp4, .cuts.json, .words.json, .txt
-CUT_SUFFIX = "_cut"
 VIDEO_EXTENSION = ".mp4"
 TEMPORARY_SUFFIX = ".tmp"
 TIME_DECIMALS = 2            # los tiempos de las palabras, como la transcripción
-SEGMENT_DECIMALS = 4         # los tramos de la lista de cortes, como las listas anteriores (6.9333)
+SEGMENT_DECIMALS = 4         # Precision of source segments in seconds.
 
 # Where each cut goes (seconds). Tight cuts by default (Guido, 03/12/2026: «los reels son dinámicos […] se
 # soluciona con hacer cortes más al ras»): before, each join left ~0.1 s before the voice and 0.30 s after the last
@@ -27,7 +26,7 @@ TIGHT_LEAD_BEFORE_VOICE_SECONDS = 0.05
 # improvements log: 28 of 29 pauses, at most 0.06 s later). On «2 Raw/skill» whatever sounds after the end (the tail
 # of an «s», a remnant of voice) fades out at most 0.07 s later in the 28 pauses: 0.10 s always lands in silence.
 TIGHT_TAIL_AFTER_WORD_SECONDS = 0.10
-# --loose: the air used before 03/12/2026, for a podcast or a slower video. 0.10 s before the voice is what 0.05 s
+# --loose: relaxed pacing for a podcast or a slower video. 0.10 s before the voice is what 0.05 s
 # before the start of the word gave; 0.30 s after, the air the verifier takes as safe without looking.
 LOOSE_LEAD_BEFORE_VOICE_SECONDS = 0.10
 LOOSE_TAIL_AFTER_WORD_SECONDS = MIN_TAIL_AFTER_WORD_SECONDS

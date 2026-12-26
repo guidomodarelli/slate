@@ -15,11 +15,11 @@ from editorial_lint import check_editorial_lint, is_motion_graphics_project, pro
 from kinetic_delivery import check_delivery, check_requested_resources, project_requirements
 from join_silences import CutSide, check_join_silences
 from layout_checks import check_layout, layout_path_for, load_layout
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY,
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY,
                             MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,
                             MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY, REEL_SIZE, TARGET_LOUDNESS_LUFS,
                             WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX, companion_path,
-                            find_cuts_manifest, is_multi_source_manifest)
+                            has_kinetic_record, is_multi_source_manifest, validate_cuts_format)
 from results import ERROR, INFO, OK, WARNING, CheckResult  # noqa: F401  (los usan el hook y las pruebas)
 from review_sheets import make_review_sheets
 from silent_piece import MUTE_LOUDNESS_LUFS, check_mark, check_piece_duration, check_reading_time, not_applicable
@@ -43,8 +43,7 @@ CUTS_MANIFEST_HELP = (
     f"segundos del crudo. Si el reel no tiene cortes, un solo tramo [0, duración del crudo]. Si se armó con clips de "
     f"varios crudos, la deja cutting/join_clips.py con la forma de varias fuentes: {{\"{MANIFEST_PIECES_KEY}\": "
     f"[{{\"{MANIFEST_SOURCE_KEY}\", \"{MANIFEST_TRANSCRIPTION_KEY}\", \"{MANIFEST_SEGMENTS_KEY}\", "
-    f"\"{MANIFEST_PIECE_DURATION_KEY}\"}}, …]}}, en orden. Si no se puede, {{\"{MANIFEST_UNVERIFIABLE_KEY}\": \"<por qué>\"}}. "
-    f"En proyectos anteriores la lista se llamaba <reel>{LEGACY_CUTS_MANIFEST_SUFFIX} y se sigue aceptando.")
+    f"\"{MANIFEST_PIECE_DURATION_KEY}\"}}, …]}}, en orden. Si no se puede, {{\"{MANIFEST_UNVERIFIABLE_KEY}\": \"<por qué>\"}}.")
 
 
 @dataclass(frozen=True)
@@ -263,13 +262,8 @@ def load_cuts_manifest(path):
             manifest = json.load(manifest_file)
     except json.JSONDecodeError as error:
         raise ValueError(f"la lista de cortes «{name}» no es un JSON válido ({error.msg}, línea {error.lineno})") from error
-    if not isinstance(manifest, dict):
-        raise ValueError(f"la lista de cortes «{name}» tiene que ser un objeto con «{MANIFEST_SOURCE_KEY}», "
-                         f"«{MANIFEST_TRANSCRIPTION_KEY}» y «{MANIFEST_SEGMENTS_KEY}»")
+    validate_cuts_format(manifest, name)
     if MANIFEST_UNVERIFIABLE_KEY in manifest:
-        reason = manifest[MANIFEST_UNVERIFIABLE_KEY]
-        if not isinstance(reason, str) or not reason.strip():
-            raise ValueError(f"en «{name}», «{MANIFEST_UNVERIFIABLE_KEY}» tiene que decir por qué no se pueden revisar los cortes")
         return manifest
     if is_multi_source_manifest(manifest):
         pieces = manifest[MANIFEST_PIECES_KEY]
@@ -453,12 +447,6 @@ def default_companion(reel_path, suffix):
     return path if os.path.exists(path) else None
 
 
-def cuts_manifest_for(reel_path):
-    """La lista de cortes del reel: <reel>.cuts.json o, en proyectos anteriores, <reel>.cortes.json. Si no hay
-    ninguna, la ruta con el nombre nuevo (para decir cuál falta)."""
-    return find_cuts_manifest(reel_path) or companion_path(reel_path, CUTS_MANIFEST_SUFFIX)
-
-
 def _readable_layout(layout_path):
     """El layout del reel si se puede leer (si no, None: el chequeo «Layout» ya avisa qué tiene mal)."""
     if not os.path.exists(layout_path):
@@ -573,13 +561,13 @@ def _spoken_reel_results(reel_path, info, transcription_path, cuts_path, notify)
 def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None, director_sheets=True):
     """Corre todos los chequeos. on_step(nombre) se llama antes de cada uno (para mostrar el avance).
 
-    La lista de cortes es la de cuts_path o, si no se pasa, la que está al lado del reel (cuts_manifest_for); si no
+    La lista de cortes es la de cuts_path o, si no se pasa, la que está al lado del reel. Si no
     existe, el chequeo de cortes da error. Los textos y las zonas se controlan con <reel>.layout.json si está. Con
     director_sheets (lo de siempre al verificar a mano) arma además la hoja a tamaño celu y las tiras de movimiento; el
     hook de subida no las pide (no cambian si se sube o no, y tardan unos segundos).
     Devuelve (resultados, ruta de la primera página de la hoja de cuadros)."""
     transcription_path = transcription_path or default_companion(reel_path, WORDS_SUFFIX)
-    cuts_path = cuts_path or cuts_manifest_for(reel_path)
+    cuts_path = cuts_path or companion_path(reel_path, CUTS_MANIFEST_SUFFIX)
     notify = on_step or (lambda name: None)
     results = []
     notify("Formato y peso")

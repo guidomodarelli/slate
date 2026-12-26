@@ -23,9 +23,9 @@ sys.path.insert(0, CUTTING_FOLDER)
 
 import cutting_paths  # noqa: E402
 from cli_common import use_utf8_output  # noqa: E402
-from checks import check_cuts, cuts_manifest_for, find_ending_problems, load_words, probe_video  # noqa: E402
+from checks import check_cuts, find_ending_problems, load_words, probe_video  # noqa: E402
 from cut_manifest import ManifestError, attach_to_reel  # noqa: E402
-from reel_contracts import rebase_cuts_manifest, relative_path  # noqa: E402
+from reel_contracts import find_cuts_manifest, rebase_cuts_manifest, relative_path  # noqa: E402
 from cut_points import (CutAir, PlacedSegment, PlacementError, PlacementMasks, check_with_verifier,  # noqa: E402
                         ignore_clicks, join_adjacent, place_segments, snap_to_frame)
 import cut_render  # noqa: E402
@@ -61,7 +61,7 @@ SYNTHETIC_WORDS = [("Hola,", 0.50, 0.90), ("soy", 1.10, 1.40), ("Guido.", 1.60, 
 SYNTHETIC_SECONDS = 9.0
 # Voz que el «modelo» no escribió (una muletilla) entre «enseño» e «IA.»
 UNTRANSCRIBED_VOICE = (7.20, 7.36)
-# Los tramos de EXEN6302_corte_v3.cortes.json (v3, v5 y v7), por texto
+# Source excerpts for the account introduction, selected by text.
 V7_REQUESTS = [("¿Te imaginas", "artificial?"), ("Hola, soy Guido", "potenciar tu trabajo."), ("Vamos a ver", "productivo,"),
                ("hacer más", "descubrir"), ("nuevas formas", "trabajar."), ("No importa", "técnicos."),
                ("La idea", "profesión."), ("Así que", "seguime.")]
@@ -831,7 +831,7 @@ def test_the_engine_reads_the_cuts_list_of_the_cut_and_its_copy_next_to_the_reel
         os.makedirs(versions)
         reel = os.path.join(versions, "reel_v1.mp4")
         render._copy_cuts_manifest(outputs["video"], reel)
-        copied_path = cuts_manifest_for(reel)
+        copied_path = find_cuts_manifest(reel)
         with open(copied_path, encoding="utf-8") as copied_file:
             copied = json.load(copied_file)
         verified = check_cuts(copied_path)
@@ -936,6 +936,22 @@ def _real_voice_masks(analysis):
     from cut_points import placement_masks
     from transcriber import voice_masks_from_analysis
     return ignore_clicks(placement_masks(voice_masks_from_analysis(analysis)))
+
+
+def test_cut_placement_requires_the_unfilled_sound_mask_from_transcription():
+    from cut_points import placement_masks
+    from transcriber import VoiceMasks, voice_masks_from_analysis
+
+    samples = _synthetic_voice(3.0, [(0.50, 0.93, "mouth", 0.1 * 10 ** (-30 / 20)), (1.0, 1.5, "voice", 0.1)])
+    masks = voice_masks_from_analysis(analyze(samples))
+    assert masks.not_silent != masks.sound
+    assert placement_masks(masks).not_silent == masks.sound
+    try:
+        VoiceMasks(masks.not_silent, masks.speech, masks.energy)
+    except TypeError as error:
+        assert "sound" in str(error), error
+    else:
+        raise AssertionError("El corte debe recibir la máscara de sonido sin rellenar los silencios entre ruidos.")
 
 
 def test_a_mouth_noise_far_below_the_voice_does_not_move_the_start_earlier():

@@ -18,7 +18,8 @@ from settings import (CONFIDENCE_DECIMALS, DOUBTFUL_CONFIDENCE, MAX_CHUNK_SECOND
                         SPEECH_BREATH_MIN_SECONDS, SPEECH_SIBILANT_EXCESS_DB, TEMPORARY_SUFFIX, TEXT_SUFFIX,
                         TIME_DECIMALS, VOICE_GAP_TOLERANCE_SECONDS)
 from audio_chunks import split_into_chunks  # noqa: E402
-from thresholds import ANALYSIS_SAMPLE_RATE, ENERGY_WINDOW_SECONDS, WORDS_SUFFIX  # noqa: E402
+from reel_contracts import WORDS_SUFFIX  # noqa: E402
+from thresholds import ANALYSIS_SAMPLE_RATE, ENERGY_WINDOW_SECONDS  # noqa: E402
 
 VOICE_TIMING = VoiceTiming(window_seconds=ENERGY_WINDOW_SECONDS, max_end_extension=MAX_END_EXTENSION_SECONDS,
                            max_onset_delay=MAX_ONSET_DELAY_SECONDS, min_onset_run=MIN_ONSET_RUN_SECONDS,
@@ -59,7 +60,7 @@ class VoiceMasks:
     not_silent: list
     speech: list
     energy: object
-    sound: list = None
+    sound: list
 
 
 def voice_masks(samples):

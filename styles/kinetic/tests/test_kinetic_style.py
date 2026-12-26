@@ -50,7 +50,7 @@ import fonts  # noqa: E402
 import kinetic_paths  # noqa: E402,F401  (verification/: los contratos con el verificador)
 import legibility  # noqa: E402
 import safe_layout  # noqa: E402
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, EYES_SUFFIX, LAYOUT_SCHEMA, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: E402
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, EYES_SUFFIX, LAYOUT_SCHEMA,  # noqa: E402
                             WORDS_SUFFIX, companion_path)
 
 # Sin esto, con la salida redirigida (cp1252 en Windows) el ✔ de cada prueba rompe la suite aunque las pruebas pasen.
@@ -1431,11 +1431,11 @@ def test_cut_times_come_from_the_cuts_list_and_need_a_cut_right_there():
         video = os.path.join(folder, "x_cut.mp4")
         with open(os.path.join(folder, "x_cut.cortes.json"), "w", encoding="utf-8") as legacy:
             json.dump({"segmentos": [[0.0, 3.2], [4.0, 7.5]]}, legacy)
-        assert CutList.load_for(video).boundaries == [3.2], "lee la lista vieja si no hay otra"
+        assert _raises(TranscriptError, CutList.load_for, video)
         with open(os.path.join(folder, "x_cut.cuts.json"), "w", encoding="utf-8") as current:
             json.dump({"segmentos": [[0.0, 3.3], [4.0, 7.5], [8.0, 9.0]]}, current)
         cuts = CutList.load_for(video)
-    assert cuts.boundaries == [3.3, 6.8] and cuts.duration == 7.8, "si están las dos, gana la del nombre nuevo"
+    assert cuts.boundaries == [3.3, 6.8] and cuts.duration == 7.8
     script = Transcript(SAMPLE_WORDS)
     assert cuts.before(script.phrase("hola soy")) == 3.3
     assert _raises(TranscriptError, cuts.before, script.phrase("soy guido")), "entre «Hola» y «soy» no hay corte"
@@ -2411,27 +2411,39 @@ def test_frames_without_a_person_mask_count_as_uncovered_for_the_behind_text():
     assert on_top and all(element["unmasked_of"] in elements and not element.get("behind_person") for element in on_top)
 
 
-def test_the_reel_gets_its_cuts_list_under_the_new_name_with_portable_paths_even_from_an_old_project():
+def test_the_engine_rejects_ambiguous_cuts_before_copying_or_using_them():
+    import render
+
+    with tempfile.TemporaryDirectory() as folder:
+        source = os.path.join(folder, "source.mp4")
+        output = os.path.join(folder, "result.mp4")
+        _write_json(os.path.join(folder, "source.cuts.json"),
+                    dict(SAMPLE_CUTS_MANIFEST, piezas=[{"video": "hook.mp4", "lista": "hook.cuts.json"}]))
+        assert _raises(TranscriptError, CutList.load_for, source)
+        assert _raises(ValueError, render._copy_cuts_manifest, source, output)
+        assert not os.path.exists(os.path.join(folder, "result.cuts.json"))
+
+
+def test_the_reel_only_copies_the_current_cuts_list_with_portable_paths():
     import render
     with tempfile.TemporaryDirectory() as folder:
         project = os.path.join(folder, "3 Edited", "X")
         os.makedirs(project)
         cut_video = os.path.join(project, "x_cut.mp4")
         output = os.path.join(project, "reel_v1.mp4")
-        with open(os.path.join(project, "x_cut" + LEGACY_CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as legacy:
-            json.dump({"fuente": "..\\..\\2 Raw\\crudo.mp4" if os.sep == "\\" else "../../2 Raw/crudo.mp4",
-                       "transcripcion_fuente": "crudo.words.json", "segmentos": [[0.0, 1.0]]}, legacy)
+        retired = os.path.join(project, "x_cut.cortes.json")
+        _write_json(retired, SAMPLE_CUTS_MANIFEST)
         render._copy_cuts_manifest(cut_video, output)
-        with open(os.path.join(project, "reel_v1" + CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
-            manifest = json.load(copied)
-        assert manifest["fuente"] == "../../2 Raw/crudo.mp4", manifest["fuente"]
-        assert not os.path.exists(os.path.join(project, "reel_v1" + LEGACY_CUTS_MANIFEST_SUFFIX))
+        target = os.path.join(project, "reel_v1" + CUTS_MANIFEST_SUFFIX)
+        assert os.path.isfile(retired) and not os.path.exists(target)
         with open(os.path.join(project, "x_cut" + CUTS_MANIFEST_SUFFIX), "w", encoding="utf-8") as current:
-            json.dump({"fuente": "../../2 Raw/crudo.mp4", "transcripcion_fuente": "crudo.words.json",
+            json.dump({"fuente": os.path.join("..", "..", "2 Raw", "crudo.mp4"), "transcripcion_fuente": "crudo.words.json",
                        "segmentos": [[0.0, 2.0]]}, current)
         render._copy_cuts_manifest(cut_video, output)
-        with open(os.path.join(project, "reel_v1" + CUTS_MANIFEST_SUFFIX), encoding="utf-8") as copied:
-            assert json.load(copied)["segmentos"] == [[0.0, 2.0]], "si están las dos listas, gana la del nombre nuevo"
+        with open(target, encoding="utf-8") as copied:
+            manifest = json.load(copied)
+        assert manifest["fuente"] == "../../2 Raw/crudo.mp4", manifest
+        assert manifest["segmentos"] == [[0.0, 2.0]], manifest
 
 
 # The transcript of a cut that ends with an open question (the shape cut.py writes, with the confidence of each word)

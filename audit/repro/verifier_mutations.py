@@ -35,7 +35,6 @@ HOOK = "verification/pre_upload_hook.py"
 ZONES = "verification/instagram_zones.py"
 LAYOUT = "verification/layout_checks.py"
 CONTACT_SHEET = "verification/contact_sheet.py"
-CONTRACTS = "verification/reel_contracts.py"
 DETECTED, SURVIVED, NOT_APPLICABLE, BROKEN = "LA DETECTAN", "SOBREVIVE", "no aplica", "ROMPE LA SUITE"
 
 sys.path.insert(0, str(REPO / FOLDER))
@@ -72,10 +71,8 @@ MUTATIONS = [
              "un golpe con +7 dB en la banda de la voz pasa a contar como palabra cortada"),
     Mutation("cortes", CHECKS, "source = os.path.normpath(os.path.join(folder, manifest[MANIFEST_SOURCE_KEY]))",
              "source = manifest[MANIFEST_SOURCE_KEY]", "la «fuente» se resuelve desde la carpeta actual y no desde la lista"),
-    Mutation("cortes", CHECKS, "cuts_path = cuts_path or cuts_manifest_for(reel_path)", "cuts_path = cuts_path",
+    Mutation("cortes", CHECKS, "cuts_path = cuts_path or companion_path(reel_path, CUTS_MANIFEST_SUFFIX)", "cuts_path = cuts_path",
              "no busca la lista de cortes al lado del reel"),
-    Mutation("cortes", CONTRACTS, "CUTS_MANIFEST_SUFFIXES = (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX)",
-             "CUTS_MANIFEST_SUFFIXES = (CUTS_MANIFEST_SUFFIX,)", "deja de leer la lista con el nombre viejo (.cortes.json)"),
     # Respiraciones (Q1) y «s» en una habitación ruidosa
     Mutation("respiraciones", THRESHOLDS, "BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.12", "BREATH_PAUSE_AFTER_VOICE_SECONDS = 0.05",
              "una «s» final separada 0,07 s de la vocal pasa a ser una respiración"),

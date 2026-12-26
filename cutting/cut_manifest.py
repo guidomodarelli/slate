@@ -9,12 +9,11 @@ import json
 import os
 
 import cutting_paths  # noqa: F401
-from checks import cuts_manifest_for, load_cuts_manifest  # noqa: E402
-from cut_settings import CUT_SUFFIX, SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TOOL_VERSION, VIDEO_EXTENSION  # noqa: E402
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,  # noqa: E402
+from checks import load_cuts_manifest  # noqa: E402
+from cut_settings import SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TOOL_VERSION, VIDEO_EXTENSION  # noqa: E402
+from reel_contracts import (CUT_SUFFIX, CUTS_MANIFEST_SUFFIX, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY,  # noqa: E402
                             MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY, PAUSES_SUFFIX, WORDS_SUFFIX,
-                            companion_path,
-                            rebase_cuts_manifest, relative_path)
+                            companion_path, find_cuts_manifest, rebase_cuts_manifest, relative_path)
 
 DESCRIPTION_KEY = "descripcion"
 REQUEST_KEY = "pedido"
@@ -102,8 +101,8 @@ def attach_to_reel(reel_path, cut_video_path, force=False):
 
     reel.py del kit no recorta: el reel dura lo mismo que el corte, así que los tramos son los mismos. ManifestError
     si el corte no tiene lista o si el reel ya tiene otra distinta (salvo force)."""
-    source = cuts_manifest_for(cut_video_path)
-    if not os.path.exists(source):
+    source = find_cuts_manifest(cut_video_path)
+    if source is None:
         raise ManifestError(f"«{os.path.basename(cut_video_path)}» no tiene lista de cortes al lado "
                             f"(<corte>{CUTS_MANIFEST_SUFFIX}): cortá el crudo con cutting/cut.py")
     try:

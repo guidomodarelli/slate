@@ -95,8 +95,7 @@ def placement_masks(voice_masks):
     """The masks to place cuts from the transcription's ones: where something sounds, window by window (gaps filled
     only inside words, so a cut can land in the 0.05 s of silence between a mouth noise and the voice), and where the
     words are spoken (only real voice: a mouth noise or a breath far below the voice is not the start of a word)."""
-    sound = voice_masks.sound if getattr(voice_masks, "sound", None) is not None else voice_masks.not_silent
-    return PlacementMasks(list(sound), list(voice_masks.speech))
+    return PlacementMasks(list(voice_masks.sound), list(voice_masks.speech))
 
 
 def ignore_clicks(masks, min_sound_seconds=MIN_ONSET_RUN_SECONDS):
