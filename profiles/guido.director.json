@@ -2,10 +2,10 @@
   "style": "kinetic",
   "protect_kinetic": true,
   "reels": {"backdrop": "footage", "presenter": "recurring"},
-  "graphics": "2d",
+  "graphics": "auto",
   "library": "props",
   "preferences": {
-    "brief": "Reels dinámicos en español rioplatense. Abrí a cámara y volvé al hablante. Construí acciones que transformen la escena. Un solo foco de lectura por vez. Alterná cámara, palabras grandes, objetos en movimiento y pixel art cuando explica la frase. Usá la toma desenfocada, sin tarjetas, bordes ni tramas. Conservá el timbre original. Elegí objetos que reconozca el público. Reservá los engranajes para máquinas. Mostrá cómo se pasa de una publicación a una consulta cuando la pieza trata de captación. Identificá las simulaciones.",
+    "brief": "Reels dinámicos en español rioplatense. Cuando se explique un proceso, mostrá el estado inicial, la acción y el resultado. Priorizá el 3D si revela el mecanismo. Abrí a cámara y volvé al hablante. Construí acciones que transformen la escena. Un solo foco de lectura por vez. Alterná cámara, palabras grandes, objetos en movimiento y pixel art cuando explica la frase. Usá la toma desenfocada, sin tarjetas, bordes ni tramas. Conservá el timbre original. Elegí objetos que reconozca el público. Reservá los engranajes para máquinas. Mostrá cómo se pasa de una publicación a una consulta cuando la pieza trata de captación. Identificá las simulaciones.",
     "music": "auto",
     "identity": "pixel",
     "audience": {
