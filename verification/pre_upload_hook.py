@@ -355,16 +355,17 @@ def _report(upload):
     """El motivo para bloquear esta subida, o None si se puede subir."""
     if upload.problem:
         return f"«{upload.origin}»: {upload.problem}"
-    from checks import ERROR, cuts_manifest_for, load_cuts_manifest, looks_like_reel, probe_video, verify_reel
+    from checks import ERROR, load_cuts_manifest, looks_like_reel, probe_video, verify_reel
     from editorial_checks import check_editorial_report, check_joined_editorial, has_editorial_report
+    from reel_contracts import find_cuts_manifest
     from terminal_report import Reporter
     try:
         if upload.skill != REEL_SKILL and not looks_like_reel(probe_video(upload.video)):
             if has_editorial_report(upload.video):
                 results = check_editorial_report(upload.video, upload.transcription)
             else:
-                cuts_path = cuts_manifest_for(upload.video)
-                if not os.path.isfile(cuts_path):
+                cuts_path = find_cuts_manifest(upload.video)
+                if cuts_path is None:
                     return None
                 results = check_joined_editorial(load_cuts_manifest(cuts_path), cuts_path)
         else:

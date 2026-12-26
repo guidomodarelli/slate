@@ -8,7 +8,7 @@ Qué es contrato y quién lo usa:
   · Volumen (TARGET_LOUDNESS_LUFS, -14 LUFS integrados): desde el 28/11/2026 (M25) en dos pasadas, primero se mide
     con LOUDNORM_MEASURE_FILTER y después se aplica loudnorm_linear_filter con lo medido (una ganancia fija, sin
     bombeo). Lo corre verification/loudness_normalization.py, que usan el motor (render.py) y la unión de piezas
-    (cutting/piece_join.py). LOUDNORM_FILTER, la pasada única de antes, queda de respaldo y para el A/B de la voz
+    (cutting/piece_join.py). LOUDNORM_FILTER sirve de respaldo y para el A/B de la voz
     (cutting/voice_ab.py). El verificador avisa si el reel se aleja del objetivo (checks.py: «Volumen»).
   · Cuts list (<video>.cuts.json): written by cutting/cut.py and cutting/attach_cuts.py (cut_manifest.py); the engine
     reads it to place the plan's cuts (transcript.CutList) and copies it next to each reel with rewritten paths
@@ -19,8 +19,7 @@ Qué es contrato y quién lo usa:
     files in cutting/piece_join.py) uses the multi-source form: {"piezas": [{"fuente", "transcripcion_fuente",
     "segmentos", "duracion"}, …]}, in order, where each piece takes up «duracion» seconds of the video, one after
     another, and its «segmentos» are segments of its own raw file (manifest_pieces and cut_times_in_video read it like
-    the single-source one). Paths use «/». Until 26/11/2026 it was named <video>.cortes.json: it is still read and,
-    if both exist, the new one wins (find_cuts_manifest).
+    the single-source one). Paths use «/».
   · Transcripción (<video>.words.json): [{"word", "start", "end"}, …] en segundos, la misma forma que la del kit (la
     leen reel.py y reloop.py), más «conf» en la transcripción precisa. La escriben transcription/ (word_timing.py) y
     cutting/ (cut_words.py, la del corte); la leen el motor (transcript.Transcript), el corte y el verificador
@@ -41,9 +40,7 @@ Qué es contrato y quién lo usa:
 
 Cómo se importa: transcription/ y cutting/ ya tienen verification/ en su sys.path (transcription/repo_paths.py y
 cutting/cutting_paths.py); el motor lo suma con styles/kinetic/kinetic_paths.py. Este módulo no importa nada del repo:
-lo puede cargar cualquiera sin arrastrar el resto del verificador. Si se cambia un nombre de archivo o una clave, los
-proyectos que ya están en «3 Edited» dejan de leerse: por eso el nombre viejo de la lista de cortes se sigue
-aceptando.
+lo puede cargar cualquiera sin arrastrar el resto del verificador.
 """
 import os
 import re
@@ -58,8 +55,7 @@ TARGET_LOUDNESS_LUFS = -14.0
 LOUDNORM_TRUE_PEAK_DBTP = -1.5
 LOUDNORM_RANGE_LU = 11
 LOUDNORM_MAX_RANGE_LU = 50   # el máximo que acepta loudnorm para LRA
-# La pasada de una sola vez (la de antes del 28/11/2026, y la de respaldo si no se puede medir): loudnorm en su modo
-# dinámico, que sube y baja la ganancia mientras suena (se oye como bombeo) y no siempre llega a -14
+# Dynamic normalization is the fallback when the first pass cannot measure loudness.
 LOUDNORM_FILTER = f"loudnorm=I={TARGET_LOUDNESS_LUFS:g}:TP={LOUDNORM_TRUE_PEAK_DBTP:g}:LRA={LOUDNORM_RANGE_LU:g}"
 # Dos pasadas (M25): primero se mide con LOUDNORM_MEASURE_FILTER (imprime un JSON al final) y después se aplica
 # loudnorm_linear_filter con lo medido: una sola ganancia fija para todo el reel, que lo deja en -14 sin bombeo. Lo
@@ -92,9 +88,6 @@ def loudnorm_linear_filter(input_i, input_tp, input_lra, input_thresh, target_of
 
 # ── Lista de cortes (<video>.cuts.json) ──
 CUTS_MANIFEST_SUFFIX = ".cuts.json"
-# Nombre anterior de la lista (hasta el 26/11/2026): se sigue leyendo para no romper los proyectos viejos
-LEGACY_CUTS_MANIFEST_SUFFIX = ".cortes.json"
-CUTS_MANIFEST_SUFFIXES = (CUTS_MANIFEST_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX)   # en orden de preferencia
 MANIFEST_SOURCE_KEY = "fuente"
 MANIFEST_TRANSCRIPTION_KEY = "transcripcion_fuente"
 MANIFEST_SEGMENTS_KEY = "segmentos"
@@ -105,9 +98,7 @@ MANIFEST_PATH_KEYS = (MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY)
 # Multi-source form (3/12/2026): {"piezas": [{"fuente", "transcripcion_fuente", "segmentos", "duracion"}, …]}.
 # Each piece is a clip with its raw file, its transcript and its segments (seconds of its raw file), and «duracion» is
 # the seconds it takes up in the video (it can differ by a few milliseconds from the sum of its segments: it is fitted
-# to its frames). The join between two pieces is also a cut. It applies only if the list has neither «fuente» nor
-# «sin_cortes_verificables»: older lists used «piezas» to describe what was joined (names or {"video", "lista"}), and
-# those are still read as before.
+# to its frames). The join between two pieces is also a cut.
 MANIFEST_PIECES_KEY = "piezas"
 MANIFEST_PIECE_DURATION_KEY = "duracion"
 # What cut.py did to the audio (cutting/cut_manifest.py and cutting/cleanup.py write them): the editorial linter reads
@@ -129,10 +120,11 @@ MANIFEST_LOWER_BREATHS_KEY = "bajar_respiraciones"
 # v10b (a variant of 10): it counts as number 10.
 EDITED_FOLDER = "3 Edited"
 CUTS_FOLDER = "cuts"
+CUT_SUFFIX = "_cut"
 PIECES_FOLDER = "pieces"
 WORK_SUFFIX = ".work"           # the private folder of a version rendered by auto_edit.py (reel_v3.work)
 VERSION_FOLDER_PATTERN = re.compile(r"v(\d+)[a-z]*")
-PROJECT_FILE_NAMES = ("project.txt", "proyecto.txt")
+PROJECT_FILENAME = "project.txt"
 PROJECT_SEARCH_LEVELS = 3       # the version folder and two above it (hook-1/v12 -> hook-1 -> Multitas-descargo)
 
 
@@ -154,19 +146,19 @@ def next_version_number(project_folder):
 
 
 def find_project_file(folder):
-    """The project.txt (or proyecto.txt of older projects) that applies to a folder: its own or, going up at most
+    """The project.txt that applies to a folder: its own or, going up at most
     PROJECT_SEARCH_LEVELS levels, the one of its project (v12 -> hook-1, cuts -> the project). Never the folders
     above «3 Edited». None if there is none."""
     folder = os.path.abspath(folder)
     for level in range(PROJECT_SEARCH_LEVELS):
-        if level and os.path.basename(folder) == EDITED_FOLDER:   # a video saved straight in it reads its own file
+        at_root = os.path.basename(folder) == EDITED_FOLDER
+        if level and at_root:   # A video saved directly in the edited folder may use its own file.
             break
-        for name in PROJECT_FILE_NAMES:
-            path = os.path.join(folder, name)
-            if os.path.isfile(path):
-                return path
+        path = os.path.join(folder, PROJECT_FILENAME)
+        if os.path.isfile(path):
+            return path
         parent = os.path.dirname(folder)
-        if parent == folder:
+        if at_root or parent == folder:
             break
         folder = parent
     return None
@@ -402,6 +394,11 @@ def companion_path(video_path, suffix):
     return os.path.splitext(video_path)[0] + suffix
 
 
+def has_kinetic_record(video_path):
+    """Either report identifies a kinetic export, even when separated from its project."""
+    return any(os.path.isfile(companion_path(video_path, suffix)) for suffix in (LAYOUT_SUFFIX, SOUND_SUFFIX))
+
+
 def relative_path(target, folder):
     """target relativo a folder, con «/» (sirve en Windows, Mac y Linux). En otra unidad de Windows no hay ruta
     relativa: va la ruta entera, también con «/»."""
@@ -424,6 +421,7 @@ def rebase_cuts_manifest(manifest, from_folder, to_folder):
     """The same cuts list, with its paths (MANIFEST_PATH_KEYS, also those of each piece in the multi-source form)
     relative to to_folder instead of from_folder: used by the cut when leaving it next to a reel
     (cutting/attach_cuts.py) and by the engine when copying it next to its own."""
+    validate_cuts_format(manifest)
     rebased = _rebase_paths(manifest, from_folder, to_folder)
     if isinstance(manifest.get(JOINED_PIECES_KEY), list):
         rebased[JOINED_PIECES_KEY] = [
@@ -436,10 +434,25 @@ def rebase_cuts_manifest(manifest, from_folder, to_folder):
 
 
 def is_multi_source_manifest(manifest):
-    """Whether the list has the multi-source form ({"piezas": [{…}, …]}). Not if it has «fuente» or
-    «sin_cortes_verificables» (there «piezas», if present, only describes what was joined)."""
-    return (isinstance(manifest, dict) and MANIFEST_SOURCE_KEY not in manifest
-            and MANIFEST_UNVERIFIABLE_KEY not in manifest and isinstance(manifest.get(MANIFEST_PIECES_KEY), list))
+    """Whether the list has ordered pieces from multiple sources."""
+    return isinstance(manifest, dict) and isinstance(manifest.get(MANIFEST_PIECES_KEY), list)
+
+
+def validate_cuts_format(manifest, name="lista de cortes"):
+    """Keep source segments at a single level so copying and checking use the same timeline."""
+    if not isinstance(manifest, dict):
+        raise ValueError(f"«{name}» debe ser un objeto JSON con los tramos del video")
+    if MANIFEST_UNVERIFIABLE_KEY in manifest:
+        reason = manifest[MANIFEST_UNVERIFIABLE_KEY]
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError(f"en «{name}», «{MANIFEST_UNVERIFIABLE_KEY}» tiene que decir por qué no se pueden revisar los cortes")
+        if MANIFEST_SEGMENTS_KEY in manifest:
+            raise ValueError(f"en «{name}», los tramos son incompatibles con «{MANIFEST_UNVERIFIABLE_KEY}»")
+    if MANIFEST_PIECES_KEY in manifest:
+        conflicting = (MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_SEGMENTS_KEY, MANIFEST_UNVERIFIABLE_KEY)
+        if any(key in manifest for key in conflicting) or not is_multi_source_manifest(manifest):
+            raise ValueError(f"en «{name}», «{MANIFEST_PIECES_KEY}» solo admite una lista de fuentes con sus propios "
+                             "tramos, sin mezclarla con otro formato de cortes")
 
 
 def _segments_length(segments):
@@ -476,10 +489,6 @@ def cut_times_in_video(manifest):
 
 
 def find_cuts_manifest(video_path):
-    """La lista de cortes que está al lado del video: <video>.cuts.json o, en proyectos anteriores, <video>.cortes.json
-    (si están las dos, vale la del nombre nuevo). None si no hay ninguna."""
-    for suffix in CUTS_MANIFEST_SUFFIXES:
-        path = companion_path(video_path, suffix)
-        if os.path.exists(path):
-            return path
-    return None
+    """Return the cuts list next to the video, or None if missing."""
+    path = companion_path(video_path, CUTS_MANIFEST_SUFFIX)
+    return path if os.path.isfile(path) else None

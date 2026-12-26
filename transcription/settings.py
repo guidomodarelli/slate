@@ -59,9 +59,6 @@ REPO_GLOSSARY = os.path.join(TRANSCRIPTION_FOLDER, "glossary.txt")
 KIT_GLOSSARY_FILENAME = "glossary.txt"   # el nombre lo pone el kit, en ~/ekia/tools
 PROFILES_FOLDER = os.path.join(REPO_FOLDER, "profiles")
 PERSON_GLOSSARY_SUFFIX = ".glossary.txt"
-PROJECT_FILENAME = "project.txt"
-# Nombre anterior (hasta el 26/11/2026): se sigue leyendo para no romper los proyectos viejos
-LEGACY_PROJECT_FILENAME = "proyecto.txt"
 PROJECT_PERSON_KEY = "para"
 PERSON_NAME_PATTERN = r"^[a-z0-9][a-z0-9_-]*$"
 

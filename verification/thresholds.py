@@ -1,20 +1,12 @@
 """Umbrales del verificador de reels. Cambiarlos acá, no en el código de los chequeos."""
 import os
 
-# Los contratos con el corte y el motor (tamaño del reel, volumen objetivo, nombres y claves de la lista de cortes, la
-# transcripción y el layout) viven en reel_contracts.py. Se re-exportan con los nombres de siempre para quien todavía
-# los importa de acá (transcription/transcriber.py toma WORDS_SUFFIX).
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LAYOUT_SUFFIX, LEGACY_CUTS_MANIFEST_SUFFIX,  # noqa: F401
-                            MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY,
-                            MANIFEST_UNVERIFIABLE_KEY, TARGET_LOUDNESS_LUFS, WORDS_SUFFIX)
-from reel_contracts import REEL_SIZE as EXPECTED_SIZE  # noqa: F401
-
 KIT_FOLDER = os.path.expanduser("~/ekia")
 KIT_BIN = os.path.join(KIT_FOLDER, "bin")
 FFMPEG = os.path.join(KIT_BIN, "ffmpeg.exe" if os.name == "nt" else "ffmpeg")
 FFPROBE = os.path.join(KIT_BIN, "ffprobe.exe" if os.name == "nt" else "ffprobe")
 
-# Formato (el tamaño del reel, EXPECTED_SIZE, es REEL_SIZE de reel_contracts.py)
+# Reel dimensions are defined by reel_contracts.REEL_SIZE.
 MIN_DURATION_SECONDS = 1.0
 WARN_FILE_MEGABYTES = 100
 MAX_FILE_MEGABYTES = 200
@@ -109,11 +101,8 @@ STRONG_VOICE_RANGE_DB = 20.0
 MAX_JOIN_SILENCE_SECONDS = 0.35
 JOIN_SILENCE_SEARCH_SECONDS = 2.0
 
-# Cortes: cuánto aire tiene que quedar alrededor de las palabras. Hasta MIN_TAIL_AFTER_WORD_SECONDS después del fin
-# de la última palabra se mira si la voz sigue sonando; más allá, el corte se acepta sin mirar. Con la transcripción
-# precisa la voz se apaga a más tardar 0,06 s después del fin (28 de 29 pausas de EXEN6302 e IMG_4554, Q2); se deja
-# en 0,30 porque entre 0,06 y 0,30 s todavía aparecen palabras que la transcripción no escribió y respiraciones
-# pegadas, y los proyectos viejos tienen el fin inventado de la transcripción del kit.
+# Check the first 0.30 s after each word. Untranscribed speech and breaths can still occur
+# after the 0.06 s in which the voice usually fades (28 of 29 pauses on EXEN6302 and IMG_4554).
 MIN_TAIL_AFTER_WORD_SECONDS = 0.30
 MIN_LEAD_BEFORE_WORD_SECONDS = 0.04
 CUT_PROBE_SECONDS = 0.04

@@ -77,7 +77,7 @@ dónde va cada corte (al ras, para que el reel vaya rápido):
   unión y del render. Si en el crudo sigue algo antes, al menos {_decimal(MIN_ENDING_TAIL_AFTER_WORD_SECONDS)} s.
   --continues      el clip sigue con otro en el reel (cutting/join_clips.py): su último tramo también va al ras.
                    Usalo en todos los clips menos el último.
-  --loose          el aire de antes, para un podcast o un video más pausado: {_decimal(LOOSE_LEAD_BEFORE_VOICE_SECONDS)} s antes de la voz y
+  --loose          más aire para un podcast o un video pausado: {_decimal(LOOSE_LEAD_BEFORE_VOICE_SECONDS)} s antes de la voz y
                    {_decimal(LOOSE_TAIL_AFTER_WORD_SECONDS)} s después de la última palabra.
   --lead S, --tail S  el aire a medida, en segundos (también sobre --loose). Queda anotado en la lista de cortes.
 
@@ -144,14 +144,14 @@ def _air_parser(flag, minimum):
 
 
 def choose_air(options):
-    """The air of each cut: tight by default, the old one with --loose and custom with --lead or --tail."""
-    loose = getattr(options, "loose", False)
-    lead = LOOSE_LEAD_BEFORE_VOICE_SECONDS if loose else TIGHT_LEAD_BEFORE_VOICE_SECONDS
-    tail = LOOSE_TAIL_AFTER_WORD_SECONDS if loose else TIGHT_TAIL_AFTER_WORD_SECONDS
-    custom_lead, custom_tail = getattr(options, "lead", None), getattr(options, "tail", None)
-    mode = AIR_CUSTOM if custom_lead is not None or custom_tail is not None else (AIR_LOOSE if loose else AIR_TIGHT)
-    return CutAir(lead=lead if custom_lead is None else custom_lead, tail=tail if custom_tail is None else custom_tail,
-                  ending_air=not getattr(options, "continues", False), mode=mode)
+    """Use the selected pacing preset and apply any explicit timing overrides."""
+    lead = LOOSE_LEAD_BEFORE_VOICE_SECONDS if options.loose else TIGHT_LEAD_BEFORE_VOICE_SECONDS
+    tail = LOOSE_TAIL_AFTER_WORD_SECONDS if options.loose else TIGHT_TAIL_AFTER_WORD_SECONDS
+    mode = AIR_LOOSE if options.loose else AIR_TIGHT
+    if options.lead is not None or options.tail is not None:
+        mode = AIR_CUSTOM
+    return CutAir(lead=lead if options.lead is None else options.lead,
+                  tail=tail if options.tail is None else options.tail, ending_air=not options.continues, mode=mode)
 
 
 def describe_air(air):
@@ -202,7 +202,7 @@ def build_parser():
                         metavar="NOMBRE", help="reductor de ruido de FFmpeg: " + ", ".join(sorted(DENOISERS)) +
                         f" (por defecto {DEFAULT_DENOISER}; {NO_DENOISER} lo apaga)")
     parser.add_argument("--loose", action="store_true",
-                        help=f"el aire de antes ({_decimal(LOOSE_LEAD_BEFORE_VOICE_SECONDS)} s antes de la voz y "
+                        help=f"más aire ({_decimal(LOOSE_LEAD_BEFORE_VOICE_SECONDS)} s antes de la voz y "
                         f"{_decimal(LOOSE_TAIL_AFTER_WORD_SECONDS)} s después), para un podcast o un video pausado")
     parser.add_argument("--lead", type=_air_parser("--lead", MIN_LEAD_BEFORE_VOICE_SECONDS), metavar="SEGUNDOS",
                         help=f"aire antes de la voz de cada tramo (por defecto {_decimal(TIGHT_LEAD_BEFORE_VOICE_SECONDS)}, "
@@ -357,10 +357,9 @@ def pause_options(options, paths):
         marks = load_marks(os.path.join(paths.folder, stem + PAUSE_MARKS_SUFFIX))
     except MarksError as error:
         raise UsageError(str(error)) from error
-    keep_pairs = tuple((normalized(before), normalized(after))
-                       for before, after in getattr(options, "keep_pause", None) or [])
-    emphasis = tuple(normalized(word) for word in getattr(options, "emphasis", None) or [])
-    return PauseOptions(bool(getattr(options, "keep_pauses", False)), keep_pairs, emphasis, resolve_marks(marks)), marks
+    keep_pairs = tuple((normalized(before), normalized(after)) for before, after in options.keep_pause)
+    emphasis = tuple(normalized(word) for word in options.emphasis)
+    return PauseOptions(options.keep_pauses, keep_pairs, emphasis, resolve_marks(marks)), marks
 
 
 def measure_pauses(plan, paths, options, analysis, samples, masks, placed, probe, review_pauses=None):
@@ -383,7 +382,7 @@ def measure_pauses(plan, paths, options, analysis, samples, masks, placed, probe
         plan.pause_warnings.append(f"la marca de la pausa {mark['id']} ({mark.get('author')}) no encuentra su pausa en "
                                    "este corte (cambió el corte o la transcripción): la ignoro")
     found = {(normalized(pause.before_text), normalized(pause.after_text)) for pause in plan.pauses}
-    for before, after in getattr(options, "keep_pause", None) or []:
+    for before, after in options.keep_pause:
         if (normalized(before), normalized(after)) not in found:
             plan.pause_warnings.append(f"--keep-pause «{before}» «{after}»: no hay una pausa entre esas dos palabras en "
                                        "los tramos")
@@ -443,7 +442,7 @@ def render_plan(plan, paths, options, reporter, plain_progress):
                           "aire": plan.air.as_dict(),
                           "respiraciones_bajadas": len(plan.breaths), **plan.cleanup.as_dict(),
                           "pausas": {"achicadas": sum(pause.shortened for pause in plan.pauses),
-                                     "no_achicar_ninguna": bool(getattr(options, "keep_pauses", False))},
+                                     "no_achicar_ninguna": options.keep_pauses},
                           "avisos_del_sonido": plan.warnings}
         manifest = build_manifest(os.path.basename(paths.outputs["video"]), paths.raw, paths.raw_words, paths.folder,
                                   [[segment.start, segment.end] for segment in plan.placed],

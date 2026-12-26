@@ -77,8 +77,6 @@ PIXELATE_MIN_REEL_SECONDS = 15.0
 # ── Per-piece exceptions: "excepcion: <rule id> | <reason>" in project.txt (values are in Spanish: they are the file's contract) ──
 EXCEPTION_KEY = "excepcion"
 EXCEPTION_SEPARATOR = "|"
-PROJECT_FILES = ("project.txt", "proyecto.txt")
-PROJECT_SEARCH_LEVELS = 3                # the reel folder and two above it (hook-1 -> Multitas-descargo)
 STYLE_KEY = "estilo"
 KINETIC_STYLE = "kinetic"
 # Styles without a person on camera. A layout without a face says the same of any other style.

@@ -36,8 +36,7 @@ TIMING = VoiceTiming(window_seconds=WINDOW, max_end_extension=0.5, max_onset_del
                      onset_lead=0.05, min_word=0.08)
 EARLY_TIMING = replace(TIMING, max_early_shift=0.8, max_early_words=3)
 TOLERANCE = 0.011
-# Tramos del crudo que forman el corte de las versiones 3 y 5 (los de EXEN6302_corte_v3.cortes.json, que pasaron la
-# auditoría). La v2 cortaba el séptimo tramo en 35,49 s, adentro de «profesión».
+# The audited cut ends the seventh excerpt after «profesión». At 35.49 s the word is still audible.
 GOOD_SEGMENTS = [[0.42, 6.6], [6.9333, 13.6667], [14.2, 20.1333], [20.5333, 23.2667], [23.4, 24.9333], [25.7, 29.9],
                  [30.1667, 35.8], [36.0667, 40.42]]
 V2_PROFESION_CUT = 35.49
@@ -391,22 +390,28 @@ def test_asking_for_the_file_repeats_until_it_exists():
     assert "no encuentro «no_existe.mp4»" in messages.getvalue() and "✓ archivo ›" in messages.getvalue()
 
 
-def test_the_person_comes_from_project_txt_or_the_old_proyecto_txt_and_the_agent_mode_from_the_environment():
+def test_person_comes_only_from_project_txt_or_the_explicit_profile():
     import transcribe
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "proyecto.txt"), "w", encoding="utf-8") as project_file:
             project_file.write("para: Guido\nestilo: kinetic\n")
-        legacy = transcribe.resolve_person(None, folder)
+        assert transcribe.resolve_person(None, folder) == (None, None)
         with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project_file:
             project_file.write("para: juana\nestilo: ekia\n")
         current = transcribe.resolve_person(None, folder)
+        cuts = os.path.join(folder, "cuts")
+        os.makedirs(cuts)
+        assert transcribe.resolve_person(None, cuts) == current
         explicit = transcribe.resolve_person("juan", folder)
         empty_folder = os.path.join(folder, "vacia")
         os.makedirs(empty_folder)
         nobody = transcribe.resolve_person(None, empty_folder)
-    assert legacy == ("guido", "proyecto.txt"), "un proyecto anterior se sigue leyendo"
-    assert current == ("juana", "project.txt"), "si están los dos, gana el nombre nuevo"
+    assert current == ("juana", "project.txt")
     assert explicit == ("juan", "--persona") and nobody == (None, None)
+
+
+def test_agent_mode_comes_from_the_environment():
+    import transcribe
     assert transcribe.is_agent_session({"CLAUDECODE": "1"})
     assert not transcribe.is_agent_session({"CLAUDECODE": "1", "TRANSCRIBE_AGENT": "0"})
     assert transcribe.is_agent_session({"TRANSCRIBE_AGENT": "1"})

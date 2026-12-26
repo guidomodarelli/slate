@@ -5,7 +5,7 @@ todas las demás y el reel muestra otras palabras sin ningún error. Acá el pla
 («para potenciar tu trabajo») y, dentro de cada frase, la palabra que quiere («potenciar»). Si la frase no aparece, o
 aparece más de una vez, o la palabra no está en la frase, falla enseguida con un error que dice qué buscó y qué hay.
 
-Los cortes salen de la lista de cortes del video (<video>.cuts.json, o .cortes.json en proyectos anteriores): el
+Los cortes salen de la lista de cortes del video (<video>.cuts.json). El
 plan dice «el corte donde empieza "Hola"» y el tiempo sale de las duraciones de los tramos, no de un número copiado.
 
 Uso típico en un plan:
@@ -23,8 +23,9 @@ from dataclasses import dataclass
 
 import kinetic_paths  # noqa: F401  (suma verification/, donde están los contratos de la transcripción y los cortes)
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY,
-                            MANIFEST_SEGMENTS_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, companion_path,
-                            cut_times_in_video, find_cuts_manifest, is_multi_source_manifest, manifest_pieces)
+                            MANIFEST_SEGMENTS_KEY, MANIFEST_UNVERIFIABLE_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, companion_path,
+                            cut_times_in_video, find_cuts_manifest, is_multi_source_manifest, manifest_pieces,
+                            validate_cuts_format)
 
 # Lo que se saca al comparar palabras: así «trabajo.», «Trabajo» y «trabajo» son la misma.
 COMPARISON_PUNCTUATION = "¿?¡!.,;:…«»\"'()[]—-"
@@ -232,27 +233,37 @@ class CutList:
     @classmethod
     def from_manifest(cls, manifest, source="lista de cortes"):
         """The cuts list read from a JSON, in any of its forms with segments (single source or multi-source)."""
-        if is_multi_source_manifest(manifest):
-            pieces = manifest_pieces(manifest)
-            segments = [segment for piece in pieces for segment in piece[MANIFEST_SEGMENTS_KEY]]
-            return cls(segments, source, pieces)
-        return cls(manifest[MANIFEST_SEGMENTS_KEY], source)
+        try:
+            validate_cuts_format(manifest, source)
+            if is_multi_source_manifest(manifest):
+                pieces = manifest_pieces(manifest)
+                segments = [segment for piece in pieces for segment in piece[MANIFEST_SEGMENTS_KEY]]
+                return cls(segments, source, pieces)
+            return cls(manifest[MANIFEST_SEGMENTS_KEY], source)
+        except (KeyError, TypeError, ValueError) as error:
+            raise TranscriptError(f"transcript.CutList: revisá los tramos de «{source}» ({error})") from error
 
     @classmethod
-    def load(cls, path):
+    def load(cls, path, *, allow_unverifiable=False):
+        """Only the renderer can use an explicitly unverifiable list without taking cuts from it."""
         try:
             with open(path, encoding="utf-8") as manifest_file:
                 manifest = json.load(manifest_file)
         except (OSError, json.JSONDecodeError) as error:
             raise TranscriptError(f"transcript.CutList.load: no pude leer la lista de cortes «{path}»: {error}") from error
-        if MANIFEST_SEGMENTS_KEY not in manifest and not is_multi_source_manifest(manifest):
-            raise TranscriptError(f"transcript.CutList.load: «{path}» no tiene «{MANIFEST_SEGMENTS_KEY}» (es una lista "
-                                  "sin cortes verificables: el plan no puede tomar los cortes de ahí)")
+        if isinstance(manifest, dict) and MANIFEST_UNVERIFIABLE_KEY in manifest:
+            try:
+                validate_cuts_format(manifest, os.path.basename(path))
+            except ValueError as error:
+                raise TranscriptError(f"transcript.CutList.load: {error}") from error
+            if allow_unverifiable:
+                return None
+            raise TranscriptError(f"transcript.CutList.load: «{path}» no tiene cortes verificables para el plan")
         return cls.from_manifest(manifest, os.path.basename(path))
 
     @classmethod
     def load_for(cls, video_path):
-        """La lista de cortes que va al lado del video: <video>.cuts.json, o <video>.cortes.json en proyectos viejos."""
+        """Load the cuts list next to the video."""
         path = find_cuts_manifest(video_path)
         if path is None:
             raise TranscriptError(f"transcript.CutList.load_for: no encontré "

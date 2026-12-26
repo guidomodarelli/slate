@@ -12,6 +12,7 @@ import traceback
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+from editorial_lint.context import project_fields  # noqa: E402
 from kinetic_delivery import project_requirements  # noqa: E402
 from reel_contracts import (EDITED_FOLDER, find_project_file, is_version_folder_name,  # noqa: E402
                             next_version_number)
@@ -79,10 +80,17 @@ def test_the_project_file_is_the_one_of_the_version_folder_or_the_ones_above_it(
             "pieces/ no tiene project.txt y «multitas» tampoco: no se sube más"
 
 
-def test_the_legacy_project_file_name_is_found_too():
+def test_only_project_txt_can_set_the_style_and_editorial_exceptions():
     with Folder() as folder:
-        touch(folder.path(EDITED_FOLDER, "viejo", "proyecto.txt"), "para: x\n")
-        assert find_project_file(folder.path(EDITED_FOLDER, "viejo", "v2")) == folder.path(EDITED_FOLDER, "viejo", "proyecto.txt")
+        project = folder.path(EDITED_FOLDER, "demo")
+        version = os.path.join(project, "v2")
+        reel = os.path.join(version, "reel_v2.mp4")
+        touch(os.path.join(version, "proyecto.txt"), "estilo: kinetic\nexcepcion: layers.missing | prueba\n")
+        assert find_project_file(version) is None
+        assert project_requirements(reel) == (False, [])
+        assert project_fields(reel) == []
+        touch(os.path.join(project, "project.txt"), "estilo: voxel-night\n")
+        assert project_fields(reel) == [("estilo", "voxel-night")]
 
 
 def test_a_video_straight_in_the_edited_folder_reads_the_file_next_to_it():
@@ -96,6 +104,8 @@ def test_the_search_never_goes_above_the_edited_folder():
         touch(folder.path("project.txt"), "estilo: kinetic\n")
         os.makedirs(folder.path(EDITED_FOLDER, "proy", "v1"))
         assert find_project_file(folder.path(EDITED_FOLDER, "proy", "v1")) is None
+        assert project_fields(folder.path(EDITED_FOLDER, "proy", "reel.mp4")) == []
+        assert project_fields(folder.path(EDITED_FOLDER, "reel.mp4")) == []
 
 
 def test_the_kinetic_requirements_come_from_the_project_above_the_version_folder():
@@ -105,7 +115,7 @@ def test_the_kinetic_requirements_come_from_the_project_above_the_version_folder
         touch(os.path.join(project, "v2", "reel_v2.mp4"))
         assert project_requirements(os.path.join(project, "v2", "reel_v2.mp4")) == (True, ["candado"])
         touch(os.path.join(project, "reel_v1.mp4"))
-        assert project_requirements(os.path.join(project, "reel_v1.mp4")) == (True, ["candado"]), "la forma vieja sigue"
+        assert project_requirements(os.path.join(project, "reel_v1.mp4")) == (True, ["candado"])
         assert project_requirements(folder.path("suelto", "reel_v1.mp4")) == (False, [])
 
 
