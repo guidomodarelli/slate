@@ -1,6 +1,6 @@
 {
-  "titulo": "Dos fotos con la misma luz",
-  "idea": "Mostrar cómo se ve la sombra del asa de una taza cuando cambiás de lugar con el celular.",
+  "titulo": "Cómo mostrar la sombra del asa sin tocar el brillo",
+  "idea": "Elegir desde dónde sacar la foto para que se distinga la sombra del asa sin cambiar el brillo del celular.",
   "segundos": 0,
   "intencion": "educar",
   "forma": "comparacion",
@@ -12,8 +12,8 @@
     "proof": "Dos fotos de la misma taza sin moverla ni tocar los ajustes del celular"
   },
   "gancho": {
-    "dice": "Fijate en la sombra del asa.",
-    "placa": "La sombra del asa",
+    "dice": "¿En cuál de estas fotos se ve mejor la sombra del asa? Solo moví el celular.",
+    "placa": "La sombra del asa<br><em>sin tocar el brillo</em>",
     "tomas": [
       {
         "plano": "medio",
@@ -68,7 +68,7 @@
       ]
     },
     {
-      "texto": "Sacá la segunda foto y compará cómo se ve la sombra del asa.",
+      "texto": "Sacá la segunda foto. Compará cómo se ve la sombra del asa y elegí el ángulo donde más se distingue.",
       "tomas": [
         {
           "plano": "medio",
@@ -79,7 +79,7 @@
     }
   ],
   "cierre": {
-    "texto": "¿Cuál elegirías?",
+    "texto": "¿Desde dónde sacarías la foto para que se vea la sombra?",
     "tomas": [
       {
         "plano": "medio",
@@ -89,8 +89,8 @@
     ]
   },
   "cierres_extra": [
-    "¿En cuál se ve mejor la textura de la taza?",
-    "¿Qué objeto de tu casa usarías para hacer la prueba?"
+    "¿Qué diferencia ves entre las dos sombras?",
+    "¿Dónde pondrías el celular para destacar la sombra?"
   ],
-  "descripcion": "📷 ¿Ajustás el brillo cada vez que una foto sale oscura? Antes de tocar la pantalla, probá dar un paso al costado.\n\nCompará la sombra del asa en las dos fotos. La taza y la luz siguen en el mismo lugar. ¿Cuál elegirías?\n\n#FotografíaConCelular #LuzNatural"
+  "descripcion": "📷 ¿Querés que se vea la sombra del asa en una foto? Probá cambiar desde dónde sacás la foto antes de tocar el brillo.\n\nCompará la sombra del asa en las dos fotos. La taza y la luz siguen en el mismo lugar. ¿Cuál elegirías?\n\n#FotografíaConCelular #LuzNatural"
 }

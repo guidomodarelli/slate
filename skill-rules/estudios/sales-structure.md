@@ -4,10 +4,10 @@ Aplicá esta guía al vender, junto con los [criterios por intención](../prepro
 
 ## Las partes, en orden
 1. **Gancho.** Elegí [quién mira](audience.md#antes-de-escribir) y hablale desde el primer cuadro. Mostrá un problema, un resultado o una duda de esa persona. Si la oferta es para un subnicho, su tarea o su situación deben reconocerse ya en cada alternativa.
-2. **Qué es:** una línea, apenas pasa el gancho. Quien mira tiene que saber de qué se trata sin conocer la marca.
+2. **Qué recibe.** Ya en el gancho o al pasar al cuerpo, explicá qué vendés y mostralo en uso. «Una ayuda para organizarte» deja el servicio abierto. «El servicio incluye una agenda que reúne los cambios de horario de los audios y te señala qué citas se superponen» permite mostrar dos audios y el conflicto que la persona resuelve. Citá esta entrega en `deliverable`.
 3. **Para quién.** Si hace falta, precisá cómo se usa en la misma situación del gancho. Evitá cambiar de destinatario en el desarrollo.
 4. **Por qué elegirlo.** Mostrá una razón fuerte con una prueba visible. Si el gancho promete un paso, enseñalo antes del pedido. Si ofrece un beneficio, demostrá qué cambia y en qué condiciones.
-5. **Oferta, solo si hay:** precio, plazo, condición, qué incluye. Va como dato, sin adjetivos.
+5. **Condiciones comerciales.** Si hay datos confirmados de precio, plazo o promoción, explicalos sin adjetivos. El producto o servicio tiene que entenderse aunque no haya una promoción.
 6. **Una acción clara** después de la prueba. Usá el pedido del guion. La repetición hablada sale solo si tiene un motivo editorial concreto. Ver la regla del 20/12/2026 en `../preproduccion.md`.
 
 **Condiciones de uso.** Si una limitación cambia para quién sirve, aclarala desde la apertura. El resto de las condiciones reales puede acompañar la demostración. Evitá presionar o simular que hay pocos lugares.
@@ -23,7 +23,7 @@ Podés omitir lo que ya mostró el gancho y las ofertas que no existan. Conserv�
 
 ## Producto o servicio profesional
 - **Producto** (se compra y se usa solo): el cómo es la propia demostración; mostrarlo usándose es parte de vender. Sí van precio, envío, stock o plazo si son reales.
-- **Servicio profesional.** Mostrá un paso útil y comprobable que ayude a entender cómo empezar. Reservá el diagnóstico y la implementación a medida para la conversación. Aclará qué incluye el servicio, cuánto cuesta o cómo se cotiza, los plazos y el próximo paso cuando tengas esos datos.
+- **Servicio profesional.** ¿Qué podría resolver la persona sola y qué ganaría al contratar el servicio? Mostrá una decisión de diseño y su resultado. Si la tarea se repite, mostrá qué ocurre la vez siguiente. El diagnóstico de ese negocio y los detalles de instalación pueden quedar para la conversación. Aclará qué incluye el servicio, cuánto cuesta o cómo se cotiza, los plazos y el próximo paso cuando tengas esos datos.
 - Un servicio vive de la confianza: la prueba es su experiencia real y verificable (su ficha), con confidencialidad mostrada (nada de datos de clientes sin desenfocar). El pedido es casi siempre `mensaje` o `comenta`.
 
 ## Datos reales que se piden antes de escribir
@@ -61,23 +61,22 @@ Producto, `demo`:
 }
 ```
 
-Servicio profesional, `objecion`:
+Servicio profesional de Guido, `objecion`. Simulación con datos ficticios de un auto particular. El productor ya usa una planilla. La prueba es que la comparación se detiene cuando las cifras tienen unidades diferentes.
 ```json
 {
   "titulo": "Ejemplo de servicio para comparar pólizas al renovar",
-  "idea": "EJEMPLO: servicio de muestra para mostrar la estructura; no es la oferta real de nadie.",
+  "idea": "Mostrar cómo quedaría una renovación que requiere revisión antes de comparar dos franquicias expresadas en unidades distintas.",
   "intencion": "vender",
   "forma": "objecion",
   "pedido": {"tipo": "mensaje", "palabra": "CASO"},
-  "segundos": 35,
-  "gancho": {"dice": "Si ya usás la IA para comparar pólizas de auto, ¿para qué pagar por ayuda?", "tomas": [{"plano": "medio", "movimiento": "fija", "accion": "En edición, mostrá una póliza y la cotización de renovación."}]},
+  "segundos": 0,
+  "gancho": {"dice": "Si ya tenés una planilla para renovar seguros de auto, ¿para qué sumar inteligencia artificial? Mirá esta celda vacía.", "tomas": [{"plano": "medio", "movimiento": "fija", "accion": "En edición, mostrá una póliza y la cotización de renovación."}]},
   "lineas": [
-    "Si ya llegás a cada renovación con los cambios claros, puede que no te haga falta.",
-    "Lo difícil es detectar qué cambió aunque el precio siga igual.",
-    "En esta renovación, mirá la franquicia anterior y la nueva. [COMPARACIÓN REAL AUTORIZADA].",
-    "Lo que armo con cada persona es [QUÉ INCLUYE EL SERVICIO], en [PLAZO REAL].",
-    "El valor es [PRECIO O CÓMO SE COTIZA]. Tu caso lo vemos juntos."
+    "Mirá esta simulación. La franquicia de la póliza está en pesos y la de la propuesta figura como porcentaje.",
+    "Con el servicio instalado, dejás los dos PDF en la carpeta de esa renovación. La IA busca el importe, la unidad y la página en cada archivo.",
+    "La planilla se completa sola, sin copiar importes a mano. Una regla compara las unidades. Si difieren, deja la diferencia en blanco y marca las dos páginas.",
+    "Abrís los originales y decidís si corresponde comparar esos valores. El mismo control queda para cada renovación."
   ],
-  "cierre": {"texto": "Escribime por privado «CASO» y vemos cómo comparás las pólizas.", "tomas": [{"plano": "medio", "movimiento": "fija"}]}
+  "cierre": {"texto": "Pedí una demostración por privado con la palabra «CASO».", "tomas": [{"plano": "medio", "movimiento": "fija"}]}
 }
 ```

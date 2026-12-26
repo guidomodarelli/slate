@@ -56,6 +56,28 @@ class KitTests(unittest.TestCase):
             self.assertEqual(report["comparedPairs"], ["G1/G2", "G1/G3", "G2/G3"])
             self.assertNotIn(evidence["discardedPatterns"][0]["reason"], preview.stdout)
 
+            missing_purpose = Path(folder, "missing-purpose.json")
+            missing_purpose.write_text(json.dumps({key: value for key, value in evidence.items() if key != "purpose"}),
+                                       encoding="utf-8")
+            incomplete = save(EXAMPLE, "--review", str(missing_purpose))
+            self.assertEqual(incomplete.returncode, 1)
+            self.assertIn("purpose.change", incomplete.stderr)
+            self.assertFalse([entry for entry in boundary.requests if entry[0] != "GET"])
+
+            marked = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+            marked["profile"] = "guido"
+            marked["titulo"] = "Qué responder cuando te piden precio por WhatsApp"
+            marked["descripcion"] = "Yo reviso la ficha."
+            marked["ganchos_extra"][0]["dice"] = "¿Cómo cotizás una flota?"
+            off_topic = Path(folder, "off-topic.json")
+            off_topic.write_text(json.dumps(marked), encoding="utf-8")
+            first_pass = save(off_topic, "--check")
+            self.assertEqual(first_pass.returncode, 1, first_pass.stderr + first_pass.stdout)
+            errors = json.loads(first_pass.stdout)["errors"]
+            for issue in ("titulo profile.role", "D profile.voice", "G2 profile.niche"):
+                self.assertTrue(any(issue in error for error in errors), errors)
+            self.assertFalse([entry for entry in boundary.requests if entry[0] != "GET"])
+
             changed = json.loads(EXAMPLE.read_text(encoding="utf-8"))
             changed["ganchos_extra"][1]["placa"] = "Otra apertura"
             modified = Path(folder, "changed.json")
@@ -72,6 +94,7 @@ class KitTests(unittest.TestCase):
             self.assertNotIn("review", write[2])
             self.assertNotIn("audience", write[2])
             self.assertNotIn(evidence["viewer"], str(write[2]))
+            self.assertNotIn(evidence["purpose"]["change"], str(write[2]))
             self.assertNotIn(evidence["openings"][0]["pattern"]["fit"], str(write[2]))
             self.assertEqual(len(write[2]["variantes"]), 2)
 

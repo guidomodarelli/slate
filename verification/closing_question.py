@@ -21,7 +21,7 @@ SHORT_TEXT_FORMAT = "texto_corto"
 CLOSING_TEXT_KEY = "texto"             # the closing text when the closing comes as an object with its shots
 # The three decisions of a script (guion.json fields, in Spanish like the rest of Guiones): what the video does to the
 # viewer, how it is built and what it asks at the end. The keys are what is stored; the values, what the person reads.
-INTENTIONS = {"educar": "Educar", "inspirar": "Inspirar", "entretener": "Entretener", "vender": "Vender"}
+INTENTIONS = {"educar": "Enseñar", "inspirar": "Inspirar", "entretener": "Entretener", "vender": "Vender"}
 FORMATS = {"pasos": "Paso a paso", "lista": "Lista", "demo": "Demostración", "comparacion": "Comparación",
            "mito": "Mito o verdad", "error": "Error común", "objecion": "Responder una objeción", "oferta": "Oferta",
            "caso": "Caso real", "antes_despues": "Antes y después", "historia": "Historia",

@@ -38,7 +38,7 @@ def workshop():
         "script": {"intencion": "vender", "forma": "demo", "pedido": {"tipo": "enlace"},
                    "partes": [{"texto": "En este ejemplo el auto estuvo en el taller de nueve a cinco."},
                               {"texto": "La foto es de las once.", "como_decirlo": "Pausa antes de la hora."},
-                              {"texto": "Compará los horarios. Podés guardar los dos comprobantes."}],
+                              {"texto": "Compará los horarios. La app arma un borrador. Podés guardar los dos comprobantes."}],
                    "cierre": "Tocá el botón.", "cierres_extra": ["Mirá el ejemplo en el enlace."]},
         "pace": 2.5, "notices": [],
     }
@@ -53,6 +53,9 @@ def reviewed():
         "subniche": "Conductores con una fotomulta durante una reparación",
         "need": "Contrastar el horario de la foto con la estadía en el taller.",
         "topic": "Comprobantes del taller",
+        "purpose": {"change": "Ubicar la foto entre la entrada y la salida para pedir que revisen esa hora.",
+                    "at": "B3", "quote": "Compará los horarios"},
+        "deliverable": {"at": "B3", "quote": "La app arma un borrador"},
         "discardedPatterns": [
             {"ids": [1, 3, 8, 10], "reason": "El recibo no acredita un error ni una objeción real."},
             {"ids": [2, 4, 9], "reason": "Se observa una coincidencia sin enseñar un proceso o enumerar pasos."},
@@ -88,6 +91,248 @@ class ScriptTests(unittest.TestCase):
     def problem(self, packet, code):
         reasons = check(packet)["errors"]
         self.assertTrue(any(code in issue for issue in reasons), f"Falta {code} en {reasons}")
+
+    def test_an_unconditional_closing_can_deliver_the_result(self):
+        packet = reviewed()
+        outcome = "Podés detectar si la foto fue tomada durante la reparación."
+        packet["script"].update(pedido={"tipo": "ninguno"}, cierres_extra=[], cierre=outcome)
+        packet["review"]["purpose"].update(change=outcome, at="C", quote=outcome)
+        refresh(packet)
+        self.assertEqual(check(packet)["errors"], [])
+
+    def test_alternative_closings_trigger_the_same_professional_checks(self):
+        packet = reviewed()
+        packet["script"].update(profile="guido", cierres_extra=["Probá la IA en el enlace."])
+        refresh(packet)
+        for code in ("purpose.work", "purpose.decision", "purpose.start"):
+            self.problem(packet, code)
+
+    def test_a_silent_caption_must_deliver_its_result_before_the_request(self):
+        packet = reviewed()
+        packet["script"].update(forma="texto_corto", partes=[], cierre="", cierres_extra=[],
+                                descripcion="Ejemplo. La foto es de las once. Compará los horarios. "
+                                            "La app arma un borrador. Podés guardar los dos comprobantes. "
+                                            "Mirá el enlace. #ejemplo")
+        packet["review"]["proofs"]["time"].update(at="D", condition={"at": "D", "quote": "Ejemplo"})
+        for field in ("benefit", "use", "purpose", "deliverable"):
+            packet["review"][field]["at"] = "D"
+        refresh(packet)
+        self.assertEqual(check(packet)["errors"], [])
+        packet["script"].update(pedido={"tipo": "ninguno"},
+                                descripcion="Ejemplo. La foto es de las once. Compará los horarios. "
+                                            "La app arma un borrador. Podés guardar los dos comprobantes.")
+        refresh(packet)
+        self.assertEqual(check(packet)["errors"], [])
+        packet["script"]["pedido"] = {"tipo": "enlace"}
+        body = packet["script"]["descripcion"]
+        packet["review"]["purpose"].update(change="Mirá el enlace", quote="Mirá el enlace")
+        packet["review"]["deliverable"]["quote"] = "Mirá el enlace"
+        for ending in (" #ejemplo #otros", " 👇 #ejemplo", "\n👇\n#ejemplo ✨", " 👇",
+                       "\n#ejemplo ✨ #otros", "\n#ejemplo, #otros", " #ejemplo, #otros 🎬"):
+            with self.subTest(ending=ending):
+                packet["script"]["descripcion"] = body + "\nMirá el enlace." + ending
+                refresh(packet)
+                for code in ("purpose.change", "purpose.result", "sale.deliverable"):
+                    self.problem(packet, code)
+
+        packet["script"].update(pedido={"tipo": "guardar"}, descripcion=body + " Guardalo. #Guardalo")
+        packet["review"]["purpose"].update(change="Distinguir la hora de la foto.", quote="Guardalo")
+        refresh(packet)
+        self.problem(packet, "purpose.result")
+        packet["review"]["purpose"]["quote"] = "Compará los horarios"
+        packet["review"]["deliverable"]["quote"] = "La app arma un borrador"
+        self.assertEqual(check(packet)["errors"], [])
+
+    def test_the_visible_format_and_request_are_not_an_outcome(self):
+        packet = reviewed()
+        packet["script"]["forma"] = "pasos"
+        refresh(packet)
+        for label in ("Paso a paso", "Que entre al link", "Vender · Paso a paso"):
+            with self.subTest(label=label):
+                packet["review"]["purpose"]["change"] = label
+                self.problem(packet, "purpose.change")
+        packet["script"]["intencion"] = "educar"
+        packet["review"]["purpose"]["change"] = "Enseñar · Paso a paso"
+        refresh(packet)
+        self.problem(packet, "purpose.change")
+
+    def test_purpose_is_more_than_a_category_topic_intended_audience_or_request(self):
+        packet = reviewed()
+        review = packet["review"]
+        purpose = review.pop("purpose")
+        self.problem(packet, "purpose.change")
+        for label in (None, "Vender", "Vender · demo", "Por definir", review["topic"], review["viewer"],
+                      review["need"], packet["script"]["cierre"], packet["script"]["cierres_extra"][0]):
+            with self.subTest(label=label):
+                review["purpose"] = {**purpose, "change": label}
+                self.problem(packet, "purpose.change")
+
+    def test_the_payoff_must_be_visible_in_each_version_independently_of_the_request(self):
+        packet = reviewed()
+        purpose = packet["review"]["purpose"]
+        for section, quote in (("G", "Qué horario"), ("B2", "Pausa antes de la hora"),
+                               ("B3", "Compará los precios"), ("C", "Tocá el botón"), ("B3", ".")):
+            with self.subTest(section=section, quote=quote):
+                purpose.update(at=section, quote=quote)
+                self.problem(packet, "G2 purpose.result")
+        purpose.update(at="B2", field="shot", quote="Once entre nueve y cinco")
+        packet["script"]["partes"][1]["tomas"] = [{"accion": "Se lee «Once entre nueve y cinco»."}]
+        refresh(packet)
+        self.assertEqual(check(packet)["errors"], [])
+        packet["review"]["openings"][0]["purpose"] = purpose
+        self.problem(packet, "G1 purpose.conflict")
+
+    def test_a_sale_needs_a_deliverable_in_the_piece_even_if_the_use_and_benefit_are_present(self):
+        packet = reviewed()
+        review = packet["review"]
+        review.pop("deliverable")
+        self.problem(packet, "sale.deliverable")
+        review["deliverable"] = {"at": "C", "quote": "Tocá el botón"}
+        self.problem(packet, "sale.deliverable")
+        review["openings"][1]["deliverable"] = {"at": "B3", "quote": "La app arma un borrador"}
+        self.problem(packet, "G2 purpose.conflict")
+
+    def test_an_inspiring_or_fun_ending_can_be_the_payoff_without_a_deliverable_or_lesson(self):
+        for intent in ("inspirar", "entretener"):
+            with self.subTest(intent=intent):
+                packet = reviewed()
+                packet["script"].update(intencion=intent, pedido={"tipo": "ninguno"}, cierres_extra=[],
+                                        cierre="Era el autito de juguete del mecánico.")
+                for field in ("deliverable", "use", "benefit"):
+                    del packet["review"][field]
+                packet["review"]["purpose"] = {"change": "Descubrir de quién era el auto de la foto.",
+                                                "at": "C", "quote": "autito de juguete"}
+                refresh(packet)
+                self.assertEqual(check(packet)["errors"], [])
+                del packet["review"]["purpose"]
+                self.problem(packet, "purpose.change")
+
+    def test_a_professional_ai_example_needs_manual_work_and_a_separate_human_decision(self):
+        packet = reviewed()
+        script = packet["script"]
+        script.update(profile="guido", intencion="educar")
+        script["partes"].append({"texto": "Adjuntá los documentos a una IA. La IA extrae los horarios. Vos revisás la coincidencia."})
+        refresh(packet)
+        purpose = packet["review"]["purpose"]
+        purpose.update(at="B4", quote="La IA extrae los horarios")
+        self.problem(packet, "purpose.work")
+        self.problem(packet, "purpose.decision")
+        purpose["manualWork"] = purpose["change"]
+        purpose["humanDecision"] = {"at": "B4", "quote": "extrae los horarios"}
+        self.problem(packet, "purpose.work")
+        self.problem(packet, "purpose.decision")
+        purpose["manualWork"] = "Transcribir horarios de documentos con formatos diferentes."
+        for section, quote in (("B4", "Firmás el reclamo"), ("C", "Tocá el botón")):
+            with self.subTest(section=section):
+                purpose["humanDecision"] = {"at": section, "quote": quote}
+                self.problem(packet, "purpose.decision")
+        purpose["humanDecision"] = {"at": "B4", "quote": "Vos revisás la coincidencia"}
+        self.problem(packet, "purpose.start")
+        for at, quote in (("B4", "Sin configurar nada"), ("B4", "La IA extrae los horarios"), ("C", "Tocá el botón")):
+            with self.subTest(at=at, quote=quote):
+                purpose["start"] = {"at": at, "quote": quote}
+                self.problem(packet, "purpose.start")
+        purpose["start"] = {"at": "B4", "quote": "Adjuntá los documentos a una IA"}
+        self.assertEqual(check(packet)["errors"], [])
+
+    def test_guidos_voice_is_checked_in_every_published_field_before_the_manual_review(self):
+        for profile in ("guido", "multitas"):
+            packet = workshop()
+            packet["script"].update(profile=profile, titulo="¿Es el mío?", descripcion="Te muestro la foto.",
+                                    cierres_extra=["Tocá el botón y mirá mi ejemplo."])
+            packet["openings"][1].update(dice="Subo el documento.", placa="Es <em>mi</em> cédula")
+            packet["script"]["partes"][0].update(texto="Somos productores.", pantalla="Yo reviso la ficha")
+            with self.subTest(profile=profile):
+                issues = check(packet)["errors"]
+                for location in ("titulo", "D", "C2", "G2", "G2.placa", "B1", "B1.pantalla"):
+                    self.assertTrue(any(f"[{location} profile.voice]" in issue for issue in issues), issues)
+                packet["script"]["profile"] = "otro"
+                self.assertFalse(any("profile.voice" in issue for issue in check(packet)["errors"]))
+
+    def test_common_implied_first_person_offers_are_reviewed_without_matching_the_recipient(self):
+        packet = workshop()
+        packet["script"]["profile"] = "guido"
+        for phrase in ("Te ayudo a ordenar los datos.", "Te armo la ficha.", "Te enseño a usarla.",
+                       "Conecto los canales.", "Probé con esta foto.", "Aprendí a identificar el dato."):
+            with self.subTest(phrase=phrase):
+                packet["script"]["descripcion"] = phrase
+                self.problem(packet, "D profile.voice")
+        packet["script"]["descripcion"] = "El ejemplo te ayuda a entender qué hace el sistema."
+        self.assertFalse(any("D profile.voice" in issue for issue in check(packet)["errors"]))
+
+    def test_naming_the_ai_service_still_requires_proof_and_a_role_for_the_professional(self):
+        packet = reviewed()
+        packet["script"]["profile"] = "guido"
+        packet["script"]["partes"].append({"texto": "ChatGPT extrae la hora del comprobante."})
+        refresh(packet)
+        for issue in ("purpose.start", "purpose.work", "purpose.decision"):
+            self.problem(packet, issue)
+
+    def test_guidos_insurance_niche_also_applies_to_extra_openings_and_private_brief(self):
+        packet = reviewed()
+        packet["script"]["profile"] = "guido"
+        packet["openings"][1]["dice"] = "¿Cómo cotizás una flota?"
+        self.problem(packet, "G2 profile.niche")
+        packet["openings"][1]["dice"] = "En esta foto hay una pista. ¿La ves?"
+        packet["review"]["subniche"] = "Productores de seguros para vehículos de empresas"
+        refresh(packet)
+        self.problem(packet, "subniche profile.niche")
+        packet["script"]["profile"] = "otra-marca"
+        refresh(packet)
+        self.assertEqual(check(packet)["errors"], [])
+        packet["script"]["profile"] = "guido"
+        packet["review"]["subniche"] = "Conductores de autos particulares"
+        packet["script"]["titulo"] = "¿Por qué flota un objeto?"
+        refresh(packet)
+        self.assertEqual(check(packet)["errors"], [])
+
+    def test_voice_ignores_private_notes_and_never_infers_first_person_from_a_word_ending(self):
+        packet = reviewed()
+        packet["review"]["profile"] = "guido"
+        packet["script"].update(titulo="Tu auto en la foto", descripcion="Mirá el modelo y compará el precio.")
+        packet["script"]["partes"][0].update(como_decirlo="Como si yo estuviera ahí.", tomas=[{"accion": "Mi pantalla"}])
+        refresh(packet)
+        self.assertEqual(check(packet)["errors"], [])
+
+    def test_sales_coaching_is_flagged_for_guido_instead_of_teaching_him_the_trade(self):
+        for line in ("¿Qué responder cuando te piden precio por WhatsApp?",
+                     "Dejá lista la primera pregunta para cuando toque llamar.",
+                     "Pedile a la IA que te diga qué decirle al cliente."):
+            packet = workshop()
+            packet["script"]["profile"] = "guido"
+            packet["openings"][0]["dice"] = line
+            self.problem(packet, "G1 profile.role")
+            packet["script"]["profile"] = "ventas"
+            self.assertFalse(any("profile.role" in issue for issue in check(packet)["errors"]))
+
+    def test_manual_entry_for_an_offered_installation_must_be_in_the_video_not_the_private_notes(self):
+        packet = reviewed()
+        packet["review"]["profile"] = "guido"
+        packet["script"]["partes"].extend([
+            {"texto": "El servicio incluye conectar los dos canales con permiso."},
+            {"texto": "La inteligencia artificial reúne las fotos. Vos revisás el resultado."},
+        ])
+        purpose = packet["review"]["purpose"]
+        purpose.update(at="B5", quote="reúne las fotos", manualWork="Asociar los archivos de distintos canales.",
+                       humanDecision={"at": "B5", "quote": "Vos revisás el resultado"},
+                       start={"at": "B4", "quote": "conectar los dos canales con permiso"})
+        refresh(packet)
+        self.assertEqual(check(packet)["errors"], [])
+        purpose["start"]["at"] = "G"
+        self.problem(packet, "purpose.start")
+        purpose["start"] = {"at": "B5", "quote": "Vos revisás el resultado"}
+        self.problem(packet, "purpose.start")
+
+    def test_a_sale_mentioning_ai_only_on_a_card_still_needs_the_work_evidence_for_that_version(self):
+        packet = reviewed()
+        packet["review"]["profile"] = "guido"
+        packet["openings"][1]["placa"] = "Cómo comparar con inteligencia artificial"
+        refresh(packet)
+        errors = check(packet)["errors"]
+        self.assertTrue(any("G2 purpose.decision" in error for error in errors))
+        self.assertFalse(any("G1 purpose.decision" in error for error in errors))
+        packet["review"]["profile"] = "otra-marca"
+        self.assertEqual(check(packet)["errors"], [])
 
     def test_one_shared_problem_can_reach_multiple_specialties_without_mixing_goals(self):
         packet = reviewed()
@@ -294,6 +539,7 @@ class ScriptTests(unittest.TestCase):
                                            "promise": "Qué comparar", "expects": "method", "answer": "time",
                                            "reason": "El primer paso se muestra en la apertura."}],
                                 use={"at": "G", "quote": "Compará los horarios"})
+        packet["review"]["purpose"]["at"] = "G"
         packet["review"]["proofs"]["time"].update(at="G", quote="Compará los horarios", kind="method",
                                                   condition={"at": "G", "quote": "este ejemplo"})
         packet["review"].pop("benefit")
@@ -306,6 +552,7 @@ class ScriptTests(unittest.TestCase):
                                 descripcion="Ejemplo. La foto es de las once. Compará los horarios. Mirá el enlace.")
         packet["review"]["proofs"]["time"].update(at="D", condition={"at": "D", "quote": "Ejemplo"})
         packet["review"]["use"]["at"] = "D"
+        packet["review"]["purpose"]["at"] = "D"
         packet["review"].pop("benefit")
         refresh(packet)
         result = check(packet)

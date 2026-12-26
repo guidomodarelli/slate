@@ -28,7 +28,48 @@ Leé juntos el [guion de las dos fotos](../../skill-rules/estudios/hook-example.
 | `G` | Solo el gancho de esa versión. `field` vale `text` para la voz o el texto sin voz, `card` para la placa y `shot` para la acción de una toma. El valor por defecto es `text`. |
 | `B1`, `B2`… | Las líneas comunes en orden. Se puede citar el texto, una acción o el campo `pantalla` con `card`. |
 | `C` | El cierre elegido. Si no hay pedido ni cierres alternativos, puede mostrar el resultado, la toma que lo demuestra, sus condiciones y lo que se lleva la persona. |
-| `D` | La descripción del formato `texto_corto`. No se le asignan tiempos de voz. |
+| `D` | La descripción del formato `texto_corto`. Si hay pedido, ponelo en la última frase o línea, antes de las etiquetas. Esa parte queda fuera de la prueba del resultado. Sin pedido, se puede citar hasta el final. No se le asignan tiempos de voz. |
+
+### Un propósito para todas las aperturas
+
+En la raíz de la revisión privada, `purpose.change` explica el cambio concreto para quien mira. En el mismo objeto, `at`, `quote` y, si hace falta, `field` señalan la escena que lo cumple. El tema, el público, la categoría y la invitación final por sí solos no explican el propósito. Para vender, `deliverable` cita además qué producto o servicio se entrega. Precio y promociones son opcionales.
+
+```json
+{
+  "purpose": {
+    "change": "Quien fotografía objetos en casa puede elegir desde dónde se ve mejor la sombra sin tocar el brillo.",
+    "at": "B3",
+    "quote": "Compará cómo se ve la sombra del asa y elegí el ángulo donde más se distingue."
+  }
+}
+```
+
+Cada cita debe funcionar al leer cualquiera de las aperturas con su desarrollo. Una indicación de voz o un cierre que pide algo no sirven como prueba. El control verifica que exista una cita literal y descarta etiquetas repetidas. Juzgá vos si la escena realmente produce el cambio. Leé cada versión sin la ficha ni la llamada a la acción y compará la conclusión con `change`. Si difieren, corregí el guion.
+
+### Punto de partida, utilidad y voz
+
+En cada variante de Guido que enseña o vende una aplicación de inteligencia artificial, marcá cómo empieza alguien que no tiene el proceso armado. Este fragmento corresponde a la simulación del [servicio de comparación de pólizas](../../skill-rules/estudios/sales-structure.md#producto-o-servicio-profesional).
+
+```json
+{
+  "purpose": {
+    "change": "El productor puede identificar en la planilla qué renovación necesita una revisión antes de comparar importes.",
+    "at": "B3",
+    "quote": "Si difieren, deja la diferencia en blanco y marca las dos páginas.",
+    "start": {"at": "B2", "quote": "Con el servicio instalado, dejás los dos PDF en la carpeta de esa renovación."},
+    "manualWork": "En cada renovación, la IA extrae el dato y su unidad. El productor evita buscar y copiar a mano. La regla impide calcular una diferencia entre pesos y porcentajes.",
+    "humanDecision": {"at": "B4", "quote": "Abrís los originales y decidís si corresponde comparar esos valores."}
+  },
+  "deliverable": {"at": "B3", "quote": "La planilla se completa sola, sin copiar importes a mano."}
+}
+```
+
+- En `start` citá la primera acción o el servicio que habría que instalar. En `manualWork` explicá la tarea que se evita y qué aporta la IA frente a una opción más simple. En `humanDecision` citá dónde el profesional verifica o decide. Las citas de inicio, resultado y decisión deben distinguirse aunque estén en una misma frase.
+- El control exige esos datos para el perfil `guido` con `educar` o `vender` cuando la versión presenta «IA», «inteligencia artificial» o «ChatGPT» en la voz, en un cierre alternativo o en una placa. Evaluá también los ejemplos visuales. Una cita válida no demuestra por sí sola la utilidad de una propuesta. Al enseñar, puede bastar una distinción sencilla que la persona pueda probar y verificar. Cuando se ofrece una implementación, explicá en `manualWork` qué queda resuelto la próxima vez y qué decisión de diseño se ve en la pieza. Contrastá ese trabajo con lo que podría resolver la persona copiando una instrucción. La evaluación de [este criterio](../../profiles/guido.md#rol-y-voz) es editorial.
+- `profile.voice` avisa sobre formas frecuentes de primera persona en título, voz, placas, todos los cierres y descripción de Guido y Multitas. `profile.role` señala fórmulas de consejos de ventas en Guido. `profile.niche` detecta referencias habituales a flotas y vehículos de empresa en los textos y en el público de sus guiones. Para seguros, mantené el foco en autos particulares en todas las tandas. Revisá el texto completo en contexto. No son analizadores gramaticales exhaustivos. Justificá en `decisions` solo un falso positivo de esa versión. Las indicaciones internas de cámara y las notas privadas no son voz del narrador.
+- Antes de guardar, preguntate si la tarea existiría con un cliente claro y un profesional ordenado. «La IA sugiere la próxima pregunta» sigue dejando a la persona el trabajo de comparar la información. Una demostración útil deja el resultado y las fuentes a la vista. Aplicá [la regla de correcciones](../../AGENTS.md#correcciones-para-próximas-piezas) ante cada devolución.
+
+### Otras evidencias
 
 En la raíz guardá `fingerprint`, `proofs` con pruebas identificadas y `openings` en orden de grabación. Para una venta, `benefit` cita el cambio para la persona antes del pedido. Para educación y explicaciones de venta, `use` cita qué puede hacer sin comprar. Si el guion guardado carece de la ficha privada `profile`, recuperá la original y registrala en la revisión cuando corresponda. El intervalo de 20 a 40 segundos pertenece a los anuncios de Multitas.
 

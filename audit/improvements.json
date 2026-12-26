@@ -3367,6 +3367,38 @@
         "verification/tests/test_script_model.py",
         "skill-rules/estudios/hook-example.review.json"
       ]
+    },
+    {
+      "id": "M84",
+      "title": "Comprobar el propósito y el trabajo que resuelve cada guion",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió que cada guion tenga una razón concreta, respete el oficio de quien mira y aproveche las correcciones que sirven para otras piezas.",
+      "date": "2026-12-26",
+      "commit": null,
+      "evidence": "La revisión privada contrasta con cada apertura un resultado anterior al pedido final. Al vender pide qué se entrega. Para las demostraciones de IA de Guido pide el trabajo manual, cómo empezar y dónde interviene el profesional. Se revisan voz, rol y público. El valor práctico, el realismo y la generalización de una corrección requieren criterio editorial. El perfil de Guido prioriza contenido orgánico y pedidos de cotización de autos particulares. La configuración de dirección refleja ese público.",
+      "verified_by": "80 pruebas de verificación y guiones con el kit real de EKIA y un servicio local aislado. La prueba de integración detecta desvíos en título, descripción y apertura alternativa antes de escribir. Se conserva la revisión privada fuera del servidor.",
+      "files": [
+        "AGENTS.md",
+        "profiles/guido.md",
+        "profiles/guido.study.md",
+        "profiles/multitas.md",
+        "skill-rules/preproduccion.md",
+        "skill-rules/estudios/audience.md",
+        "skill-rules/estudios/hook-example.json",
+        "skill-rules/estudios/hook-example.review.json",
+        "skill-rules/estudios/sales-structure.md",
+        "verification/script_lint/__init__.py",
+        "verification/script_lint/purpose.py",
+        "verification/script_lint/voice.py",
+        "verification/script_lint/README.md",
+        "verification/tests/test_script_kit.py",
+        "verification/tests/test_script_lint.py",
+        "verification/script_lint/timeline.py",
+        "verification/closing_question.py",
+        "profiles/guido.director.json"
+      ]
     }
   ],
   "renamed_paths": [
