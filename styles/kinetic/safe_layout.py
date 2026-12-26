@@ -362,7 +362,7 @@ def scene_parts_layout(scenes, frame_count, scene_at, fps=FRAMES_PER_SECOND):
         elements.append(Element(part_id, KIND_GRAPHIC, parts[part_id].label, frames,
                                 accent=bool(look and look.accent), weight=look.weight if look else "",
                                 letters=look is not None))
-    return Layout(CANVAS_SIZE, float(fps), frame_count, tuple(elements))
+    return Layout(CANVAS_SIZE, float(fps), frame_count, tuple(elements), camera_motion=False)
 
 
 def warn_about_scenes(scenes, frame_count, scene_at, report=print):

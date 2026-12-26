@@ -10,12 +10,11 @@ video, se juntan lo que acompaña a cada pieza, para que el reel unido se verifi
   · El layout (<pieza>.layout.json, «slate.reel_layout/2»): los elementos de cada pieza, con sus cuadros corridos a
     donde empieza la pieza en el reel y sus ids renumerados para que no se pisen («text-0003-02» de la pieza 2 pasa a
     ser «text-20003-02»: el bloque de texto se sigue leyendo igual). La cara de todas las piezas es un solo elemento.
-    Si alguna pieza no tiene layout, el reel sale sin él y se avisa.
-  · El registro de sonido (<pieza>.sound.json, «slate.reel_sound/1», desde el 30/11/2026): los destellos y los efectos
+    Cada pieza kinética debe traer los informes de su propia exportación.
+  · El registro de sonido (<pieza>.sound.json, «slate.reel_sound/1»). Los destellos y los efectos
     de cada pieza corridos a donde empieza en el reel, así el verificador ve también dos «boom» pegados en la unión.
-    Cada efecto ya viene medido contra la voz de su pieza, así que la referencia de la voz del reel queda en null. Si
-    ninguna pieza lo tiene (piezas anteriores a la regla), el reel sale sin él; si lo tienen solo algunas, también, y
-    se avisa. La música de fondo de cada pieza (desde el 03/12/2026) va igual: un tramo por pieza, corrido a su lugar.
+    Cada efecto ya viene medido contra la voz de su pieza, así que la referencia de la voz del reel queda en null.
+    La música de fondo de cada pieza se corre a su lugar.
   · La transcripción (<pieza>.words.json, o la que se pase): las palabras de cada pieza corridas a su lugar. Es la que
     usa Reloop (reloop.py upload --transcript) para no volver a transcribir.
 
@@ -40,15 +39,17 @@ from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JO
                           PIECE_DURATION_DECIMALS,
                           SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TIME_DECIMALS, VIDEO_CODEC, VIDEO_PRESET)
 from kinetic_delivery import video_digest
+from layout_checks import read_layout_record
+from sound_checks import load_sound_record
 from reel_contracts import TRANSITIONS, VIDEO_DIGEST
 from loudness_normalization import MODE_ONE_PASS, LoudnessError, plan_normalization, run_measurement  # noqa: E402
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_SCHEMAS, LAYOUT_SUFFIX,  # noqa: E402
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_SCHEMA, LAYOUT_SUFFIX,  # noqa: E402
                             MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,
                             MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY,
                             is_multi_source_manifest, manifest_pieces, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
                             SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY,
                             WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX,
-                            companion_path, find_cuts_manifest, relative_path)
+                            companion_path, find_cuts_manifest, has_kinetic_record, relative_path)
 from reel_contracts import EDITORIAL_SUFFIX, JOINED_EDITORIAL_KEY, JOINED_PIECES_KEY  # noqa: E402
 from reel_contracts import SOUND_MUSIC_END_KEY, SOUND_MUSIC_KEY, SOUND_MUSIC_START_KEY  # noqa: E402
 from thresholds import FFMPEG, FFPROBE  # noqa: E402
@@ -277,40 +278,36 @@ def _shifted(entries, offset):
     return [[entry[0] + offset, *entry[1:]] for entry in entries]
 
 
-def _load_layout(path):
-    try:
-        with open(path, encoding="utf-8") as layout_file:
-            return json.load(layout_file)
-    except (OSError, json.JSONDecodeError) as error:
-        raise JoinError(f"no pude leer el layout «{os.path.basename(path)}»: {error}") from error
-
-
 def merge_layouts(pieces):
-    """(layout del reel o None, avisos). None si alguna pieza no tiene layout: el reel sale sin él."""
+    """Preserve frame offsets and require a complete layout for every kinetic piece."""
     paths = [companion_path(piece.path, LAYOUT_SUFFIX) for piece in pieces]
-    missing = [os.path.basename(piece.path) for piece, path in zip(pieces, paths) if not os.path.exists(path)]
+    missing = [os.path.basename(path) for path in paths if not os.path.isfile(path)]
     if missing:
+        if any(has_kinetic_record(piece.path) for piece in pieces):
+            raise JoinError(f"Falta {', '.join(missing)}. Volvé a exportar cada pieza kinética con sus informes.")
         return None, [f"sin layout en {', '.join(missing)}: el reel sale sin layout y el verificador no revisa dónde caen "
                       "los textos (solo la hoja de cuadros)"]
-    layouts = [_load_layout(path) for path in paths]
-    schemas = {layout.get("schema") for layout in layouts}
-    if len(schemas) != 1 or not schemas <= set(LAYOUT_SCHEMAS):
-        raise JoinError(f"los layouts de las piezas tienen esquemas distintos o desconocidos ({sorted(map(str, schemas))}):"
-                        " renderizalas con el mismo motor")
-    warnings, elements, face, offset = [], [], None, 0
+    elements, face, offset = [], None, 0
+    camera_motion = False
     transitions = []
-    for index, (piece, layout) in enumerate(zip(pieces, layouts), 1):
+    for index, (piece, path) in enumerate(zip(pieces, paths), 1):
         name = os.path.basename(piece.path)
-        if list(layout.get("size", [])) != [piece.width, piece.height] or float(layout.get("fps", 0)) != float(piece.fps):
+        try:
+            layout = read_layout_record(path)
+        except (OSError, ValueError) as error:
+            raise JoinError(f"no pude leer el layout de «{name}»: {error}") from error
+        if layout["size"] != [piece.width, piece.height] or float(layout["fps"]) != float(piece.fps):
             raise JoinError(f"el layout de «{name}» no es de ese video (tamaño o cuadros por segundo distintos)")
-        if abs(int(layout.get("frame_count", 0)) - piece.frames) > JOIN_FRAME_TOLERANCE:
-            raise JoinError(f"el layout de «{name}» tiene {layout.get('frame_count')} cuadros y el video {piece.frames}: "
+        if abs(layout["frame_count"] - piece.frames) > JOIN_FRAME_TOLERANCE:
+            raise JoinError(f"el layout de «{name}» tiene {layout['frame_count']} cuadros y el video {piece.frames}: "
                             "no es de ese render")
-        if VIDEO_DIGEST in layout:
-            if layout[VIDEO_DIGEST] != video_digest(piece.path):
-                raise JoinError(f"El layout de «{name}» pertenece a otra exportación. Renderizá la pieza de nuevo.")
-            transitions.extend(offset / float(piece.fps) + time for time in layout.get(TRANSITIONS, []))
-        for element in layout.get("elements", []):
+        if not layout.get(VIDEO_DIGEST):
+            raise JoinError(f"Falta «{VIDEO_DIGEST}» en el layout de «{name}». Renderizá la pieza de nuevo.")
+        if layout[VIDEO_DIGEST] != video_digest(piece.path):
+            raise JoinError(f"El layout de «{name}» pertenece a otra exportación. Renderizá la pieza de nuevo.")
+        transitions.extend(offset / float(piece.fps) + time for time in layout[TRANSITIONS])
+        camera_motion = camera_motion or layout[LAYOUT_CAMERA_KEY]
+        for element in layout["elements"]:
             moved = dict(element)
             for key in FRAME_KEYS:
                 if isinstance(moved.get(key), list):
@@ -329,38 +326,22 @@ def merge_layouts(pieces):
                 moved["unmasked_of"] = renumber_id(moved["unmasked_of"], index)
             elements.append(moved)
         offset += piece.frames
-    first = layouts[0]
-    result = {"schema": first["schema"], "size": first["size"], "fps": first["fps"], "frame_count": offset,
-              "elements": elements}
-    # Never attest to an old piece whose recording cannot be checked.
-    if all(VIDEO_DIGEST in layout for layout in layouts):
-        result[TRANSITIONS] = transitions
-    if any(LAYOUT_CAMERA_KEY in layout for layout in layouts):
-        result[LAYOUT_CAMERA_KEY] = any(layout.get(LAYOUT_CAMERA_KEY) is True for layout in layouts)
-    return result, warnings
+    first = pieces[0]
+    return ({"schema": LAYOUT_SCHEMA, "size": [first.width, first.height], "fps": float(first.fps),
+             "frame_count": offset, "elements": elements, TRANSITIONS: transitions, LAYOUT_CAMERA_KEY: camera_motion}, [])
 
 
 # ---------------------------------------------------------------- sonido
 def merge_sound_records(pieces):
-    """(registro de sonido del reel o None, avisos): los destellos y efectos de cada pieza corridos a su lugar."""
-    paths = [companion_path(piece.path, SOUND_SUFFIX) for piece in pieces]
-    present = [os.path.exists(path) for path in paths]
-    if not any(present):
-        return None, []
-    if not all(present):
-        missing = [os.path.basename(piece.path) for piece, exists in zip(pieces, present) if not exists]
-        return None, [f"sin registro de sonido en {', '.join(missing)} (renderizadas antes del 30/11/2026): el reel sale "
-                      "sin <reel>.sound.json y el verificador no controla sus destellos ni sus efectos; renderizá esas "
-                      "piezas de nuevo"]
+    """Shift every kinetic piece's effects and music to its position in the joined reel."""
     effects, leaks, music, offset = [], [], [], 0.0
-    for piece, path in zip(pieces, paths):
+    for piece in pieces:
         try:
-            with open(path, encoding="utf-8") as record_file:
-                record = json.load(record_file)
-        except (OSError, json.JSONDecodeError) as error:
-            raise JoinError(f"no pude leer el registro de sonido «{os.path.basename(path)}»: {error}") from error
-        if record.get("schema") != SOUND_SCHEMA:
-            raise JoinError(f"«{os.path.basename(path)}» no es un registro {SOUND_SCHEMA}: renderizá la pieza de nuevo")
+            record, path = load_sound_record(piece.path)
+        except ValueError as error:
+            raise JoinError(f"no pude unir el sonido de «{os.path.basename(piece.path)}»: {error}") from error
+        if record is None:
+            raise JoinError(f"Falta «{os.path.basename(path)}». Volvé a exportar la pieza kinética con su mezcla.")
         leaks += [round(float(time) + offset, TIME_DECIMALS) for time in record.get(SOUND_LIGHT_LEAKS_KEY, [])]
         for effect in record.get(SOUND_EFFECTS_KEY, []):
             effects.append({**effect, SOUND_EFFECT_TIME_KEY: round(float(effect[SOUND_EFFECT_TIME_KEY]) + offset,
@@ -369,8 +350,11 @@ def merge_sound_records(pieces):
             music.append({**track, SOUND_MUSIC_START_KEY: round(float(track[SOUND_MUSIC_START_KEY]) + offset, TIME_DECIMALS),
                           SOUND_MUSIC_END_KEY: round(float(track[SOUND_MUSIC_END_KEY]) + offset, TIME_DECIMALS)})
         offset += piece.duration
-    return ({"schema": SOUND_SCHEMA, SOUND_VOICE_REFERENCE_KEY: None, SOUND_LIGHT_LEAKS_KEY: leaks,
-             SOUND_EFFECTS_KEY: effects, SOUND_MUSIC_KEY: music}, [])
+    joined = {"schema": SOUND_SCHEMA, SOUND_VOICE_REFERENCE_KEY: None, SOUND_EFFECTS_KEY: effects, SOUND_MUSIC_KEY: music}
+    if leaks:
+        # Preserve evidence of forbidden effects so the final delivery check can block them.
+        joined[SOUND_LIGHT_LEAKS_KEY] = leaks
+    return joined
 
 
 # ---------------------------------------------------------------- transcripción
@@ -494,8 +478,8 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
             warnings.append(finding.detail)
     layout, layout_warnings = merge_layouts(pieces)
     words, words_warnings = merge_words(pieces, words_paths or [None] * len(pieces))
-    sound, sound_warnings = merge_sound_records(pieces)
-    warnings += layout_warnings + words_warnings + sound_warnings
+    sound = merge_sound_records(pieces) if layout is not None else None
+    warnings += layout_warnings + words_warnings
     os.makedirs(os.path.dirname(os.path.abspath(reel_path)), exist_ok=True)
     step("Uniendo el video y el sonido")
     staged_video = reel_path + TEMPORARY_SUFFIX
@@ -507,8 +491,7 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
         step("Guardando la lista de cortes, el layout y la transcripción")
         staged["cuts"] = _write_json(targets["cuts"], cuts)
         if layout is not None:
-            if TRANSITIONS in layout:
-                layout[VIDEO_DIGEST] = video_digest(staged_video)
+            layout[VIDEO_DIGEST] = video_digest(staged_video)
             staged["layout"] = _write_json(targets["layout"], layout, compact=True)
         if words is not None:
             staged["words"] = _write_json(targets["words"], words)

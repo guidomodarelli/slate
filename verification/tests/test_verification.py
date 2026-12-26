@@ -29,7 +29,7 @@ from closing_question import (FORMATS, INTENTIONS, REQUEST_TYPES, closing_of_scr
                               review_closing)  # noqa: E402
 from pre_upload_hook import EXIT_ALLOW, EXIT_BLOCK, find_uploads, run  # noqa: E402
 from script_hook import find_saves  # noqa: E402
-from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, LEGACY_LAYOUT_SCHEMAS, MANIFEST_UNVERIFIABLE_KEY,  # noqa: E402
+from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_SCHEMA, MANIFEST_UNVERIFIABLE_KEY,  # noqa: E402
                             TARGET_LOUDNESS_LUFS, WORDS_SUFFIX)
 from terminal_report import Reporter  # noqa: E402
 from thresholds import ANALYSIS_SAMPLE_RATE, CONTACT_SHEET_SUFFIX, CUT_SIBILANT_PROBE_SECONDS, FFMPEG, REVIEW_FOLDER  # noqa: E402
@@ -841,10 +841,40 @@ def test_kinetic_delivery_checks_actual_export_cuts_and_requested_artwork():
 def test_kinetic_project_cannot_drop_its_layout():
     with tempfile.TemporaryDirectory() as folder:
         video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(video, video, GOOD_REEL_WORDS, [[0.0, 2.0]])
         with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project:
             project.write("estilo: kinetic\n")
         results, _ = verify_reel(video, director_sheets=False)
         assert any(item.status == ERROR and ".layout.json" in item.detail for item in results)
+        os.remove(os.path.join(folder, "project.txt"))
+        _sound_record(folder, [(0.2, "pop", "interface", "subtle", -12)])
+        results, _ = verify_reel(video, director_sheets=False)
+        assert any(item.status == ERROR and ".layout.json" in item.detail for item in results), results
+        assert not any(item.status == WARNING and item.name == "Capas" for item in results), results
+
+
+def test_a_kinetic_export_requires_its_digest_and_mix_even_if_a_layer_is_optional():
+    from kinetic_delivery import video_digest
+
+    with tempfile.TemporaryDirectory() as folder:
+        video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(video, video, GOOD_REEL_WORDS, [[0.0, 2.0]])
+        layout_path = os.path.join(folder, "reel.layout.json")
+        layout = {"schema": LAYOUT_SCHEMA, "size": [1080, 1920], "fps": 25, "frame_count": 50,
+                  "elements": [], "camera_motion": False, "transition_times": []}
+        _write_json(layout_path, layout)
+        results, _ = verify_reel(video, director_sheets=False)
+        assert any(item.name == "Dirección kinética" and item.status == ERROR and ".layout.json" in item.detail
+                   for item in results), results
+
+        _write_json(layout_path, dict(layout, video_sha256=video_digest(video)))
+        with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project:
+            project.write("estilo: kinetic\nexcepcion: layers.missing | sin efectos para preservar la voz\n")
+        results, _ = verify_reel(video, director_sheets=False)
+        assert any(item.status == ERROR and ".sound.json" in item.detail for item in results), results
+        _sound_record(folder, [])
+        results, _ = verify_reel(video, director_sheets=False)
+        assert not any(item.status == ERROR and ".sound.json" in item.detail for item in results), results
 
 
 def test_kinetic_layers_are_checked_on_the_finished_reel():
@@ -854,7 +884,7 @@ def test_kinetic_layers_are_checked_on_the_finished_reel():
         text = _element("text-0001", "text", "Hola", {0: (340, 400, 540, 490), 1: (342, 400, 542, 490)})
         graphic = _element("prop-0002", "graphic", "Icono", {4: (210, 700, 300, 810), 5: (210, 710, 300, 820)})
         layout = {"schema": LAYOUT_SCHEMA, "size": [1080, 1920], "fps": 25, "frame_count": 50,
-                  "elements": [text, graphic], "camera_motion": True}
+                  "elements": [text, graphic], "camera_motion": True, "transition_times": []}
         for missing in ("cámara", "texto", "gráfico", "solo trazos", "sonido", None):
             current = json.loads(json.dumps(layout))
             current["camera_motion"] = missing != "cámara"
@@ -881,7 +911,7 @@ def test_a_layer_left_out_on_purpose_needs_its_reason_in_the_project():
         graphic = _element("prop-0002", "graphic", "Icono", {4: (210, 700, 300, 810), 5: (210, 710, 300, 820)})
         _write_json(os.path.join(folder, "reel.layout.json"),
                     {"schema": LAYOUT_SCHEMA, "size": [1080, 1920], "fps": 25, "frame_count": 50,
-                     "elements": [text, graphic], "camera_motion": False})
+                     "elements": [text, graphic], "camera_motion": False, "transition_times": []})
         _sound_record(folder, [(0.2, "pop", "interface", "subtle", -18)])
         for line, expected in (("excepcion: layers.missing", ERROR),
                                ("excepcion: layers.missing | la imagen se sostiene quieta para que se entienda", INFO)):
@@ -1037,7 +1067,7 @@ def _element(identifier, kind, label, boxes, **extra):
 def _write_layout(folder, elements, frame_count=100, name="reel", schema=LAYOUT_SCHEMA):
     path = os.path.join(folder, name + ".layout.json")
     _write_json(path, {"schema": schema, "size": [1080, 1920], "fps": LAYOUT_FPS,
-                       "frame_count": frame_count, "elements": elements})
+                       "frame_count": frame_count, "elements": elements, "camera_motion": False, "transition_times": []})
     return os.path.join(folder, name + ".mp4")
 
 
@@ -1094,23 +1124,25 @@ def test_layout_warns_about_instagram_zones_and_the_edge_air():
     assert edge["Instagram"].status == WARNING and "borde" in edge["Instagram"].detail, edge["Instagram"]
 
 
-def test_a_scene_graphic_under_the_icons_is_a_warning_and_an_old_layout_says_scenes_were_not_checked():
-    """TUSM1096 v1 (27/11/2026): la diana de la escena «sistema» quedaba debajo de la columna de íconos y el
-    verificador decía «textos y gráficos adentro» porque el layout no traía los gráficos de las escenas. Desde el
-    esquema /2 el motor los anota como gráficos y se controlan como cualquiera; un layout /1 los puede no traer, y el
-    chequeo lo dice en vez de dar todo bien."""
+def test_a_scene_graphic_under_the_icons_is_a_warning_and_incomplete_layouts_are_errors():
+    """Scene graphics and the camera record are mandatory to assess the finished reel."""
     target = _element("system-scene-05440-node-2", "graphic", "objeto pixel «target» de la escena «sistema»",
                       [(_seconds(0, 2), (688, 938, 952, 1162))])
     text = _element("text-1-01", "text", "HOLA", [(_seconds(0, 2), (200, 800, 800, 900))])
     with tempfile.TemporaryDirectory() as folder:
         covered = _layout_results(folder, [target, text])["Instagram"]
         current = _layout_results(folder, [text])["Instagram"]
-        legacy = _layout_results(folder, [text], schema=LEGACY_LAYOUT_SCHEMAS[0])["Instagram"]
-        legacy_covered = _layout_results(folder, [target, text], schema=LEGACY_LAYOUT_SCHEMAS[0])["Instagram"]
+        retired = check_layout(_write_layout(folder, [text], schema="slate.reel_layout/1"))
+        for field in ("camera_motion", "transition_times"):
+            incomplete = {"schema": LAYOUT_SCHEMA, "size": [1080, 1920], "fps": LAYOUT_FPS, "frame_count": 100,
+                          "elements": [text], "camera_motion": False, "transition_times": []}
+            incomplete.pop(field)
+            _write_json(os.path.join(folder, "reel.layout.json"), incomplete)
+            results = check_layout(os.path.join(folder, "reel.mp4"))
+            assert any(result.status == ERROR and field in result.detail for result in results), results
     assert covered.status == WARNING and "«target»" in covered.detail and "íconos" in covered.detail, covered
-    assert "motor anterior" not in covered.detail and current.status == OK, (covered, current)
-    assert legacy.status == INFO and "motor anterior" in legacy.detail and "escenas" in legacy.detail, legacy
-    assert legacy_covered.status == WARNING and "motor anterior" in legacy_covered.detail, legacy_covered
+    assert current.status == OK, current
+    assert any(result.status == ERROR and LAYOUT_SCHEMA in result.detail for result in retired), retired
 
 
 def test_layout_warns_when_a_text_covers_the_face_unless_it_goes_behind_the_person():
@@ -1681,29 +1713,27 @@ def _sound_record(folder, effects, light_leaks=(), name="reel.mp4", music=None):
     return reel
 
 
-def _sound_checks(reel, duration):
+def _sound_checks(reel):
     from sound_checks import check_sound
-    return {result.name: result for result in check_sound(reel, duration)}
+    return {result.name: result for result in check_sound(reel)}
 
 
-def test_a_reel_without_sound_record_passes_as_one_made_before_the_rule():
-    """Los reels renderizados antes del 30/11/2026 no tienen <reel>.sound.json: se dejan pasar, avisando que no se
-    controlaron (no son de un plan nuevo)."""
+def test_a_non_kinetic_reel_can_have_no_sound_record():
     with tempfile.TemporaryDirectory() as folder:
-        results = _sound_checks(os.path.join(folder, "reel_v1.mp4"), 30.0)
+        results = _sound_checks(os.path.join(folder, "reel_v1.mp4"))
         assert [result.status for result in results.values()] == [INFO], results
-        assert "antes del 30/11/2026" in next(iter(results.values())).detail
+        assert "reel_v1.sound.json" in next(iter(results.values())).detail
 
 
 def test_light_leaks_are_an_error_in_a_new_reel():
     """Guido (30/11/2026): «Quiero sacar el efecto visual de transición»: un reel nuevo con destellos no se sube."""
     with tempfile.TemporaryDirectory() as folder:
         reel = _sound_record(folder, [], light_leaks=[3.2, 9.0])
-        result = _sound_checks(reel, 30.0)["Destellos"]
+        result = _sound_checks(reel)["Destellos"]
         assert result.status == ERROR, result
         for part in ("ERROR:", "POR QUÉ:", "CÓMO:", "light_leaks", "3.2"):
             assert part in result.detail, (part, result.detail)
-        assert _sound_checks(_sound_record(folder, [], name="limpio.mp4"), 30.0)["Destellos"].status == OK
+        assert _sound_checks(_sound_record(folder, [], name="limpio.mp4"))["Destellos"].status == OK
 
 
 def test_interface_effects_have_to_stay_under_the_voice():
@@ -1713,13 +1743,13 @@ def test_interface_effects_have_to_stay_under_the_voice():
     with tempfile.TemporaryDirectory() as folder:
         loud = _sound_record(folder, [(2.0, "pop", "interface", "subtle", 8.9), (9.0, "impact", "accent", "strong", 0.0),
                                       (12.0, "tick", "interface", "medium", INTERFACE_MAX_ABOVE_VOICE_DB + 1)])
-        result = _sound_checks(loud, 30.0)["Efectos de interfaz"]
+        result = _sound_checks(loud)["Efectos de interfaz"]
         assert result.status == ERROR and "pop" in result.detail and "2.0" in result.detail, result
         assert "2 efectos" in result.detail and "tick en 12.0" in result.detail, result.detail
         assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
         quiet = _sound_record(folder, [(2.0, "pop", "interface", "subtle", -12.0),
                                        (4.0, "tick", "interface", "medium", -6.0)], name="sutil.mp4")
-        assert _sound_checks(quiet, 30.0)["Efectos de interfaz"].status == OK
+        assert _sound_checks(quiet)["Efectos de interfaz"].status == OK
 
 
 def test_booms_are_many_if_they_want_but_never_above_the_voice_nor_stepping_on_each_other():
@@ -1731,17 +1761,17 @@ def test_booms_are_many_if_they_want_but_never_above_the_voice_nor_stepping_on_e
         many = _sound_record(folder, [(0.5 + index * 1.5, "impact" if index % 2 else "whoosh", "accent", "medium", -6.0)
                                       for index in range(30)] + [(46.0, "impact", "accent", "strong", 0.0)],
                              name="muchos.mp4")
-        result = _sound_checks(many, 48.0)["Booms"]
+        result = _sound_checks(many)["Booms"]
         assert result.status == OK and result.detail.startswith("31"), result
         loud = _sound_record(folder, [(5.0, "impact", "accent", "strong", EFFECT_MAX_ABOVE_VOICE_DB + 2.5)],
                              name="fuerte.mp4")
-        result = _sound_checks(loud, 30.0)["Booms"]
+        result = _sound_checks(loud)["Booms"]
         assert result.status == ERROR and "más fuerte que la voz" in result.detail and "impact en 5.0" in result.detail
         assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
         stepping = _sound_record(folder, [(5.0, "impact", "accent", "strong", 0.0),
                                           (5.0 + BOOM_MIN_GAP_SECONDS / 2, "whoosh", "accent", "medium", -6.0)],
                                  name="pisados.mp4")
-        result = _sound_checks(stepping, 30.0)["Booms"]
+        result = _sound_checks(stepping)["Booms"]
         assert result.status == ERROR and "se pisan" in result.detail and "5.00 y 5.25 s" in result.detail, result
 
 
@@ -1752,23 +1782,23 @@ def test_background_music_has_to_stay_well_under_the_voice():
     from thresholds import MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB
     with tempfile.TemporaryDirectory() as folder:
         low = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, -20.0, -15.0)], name="bajita.mp4")
-        result = _sound_checks(low, 30.0)["Música"]
+        result = _sound_checks(low)["Música"]
         assert result.status == OK and "«tema.mp3»" in result.detail and "-20.0 dB" in result.detail, result
         loud = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, MUSIC_MAX_ABOVE_VOICE_DB + 3, -15.0)],
                              name="alta.mp4")
-        result = _sound_checks(loud, 30.0)["Música"]
+        result = _sound_checks(loud)["Música"]
         assert result.status == ERROR and "mientras hablás" in result.detail, result
         assert "ERROR:" in result.detail and "POR QUÉ:" in result.detail and "CÓMO:" in result.detail
         assert "music_level_db" in result.detail
         pauses = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, -20.0,
                                                    MUSIC_MAX_PAUSE_ABOVE_VOICE_DB + 2)], name="pausas.mp4")
-        result = _sound_checks(pauses, 30.0)["Música"]
+        result = _sound_checks(pauses)["Música"]
         assert result.status == ERROR and "en las pausas" in result.detail, result
         without_pauses = _sound_record(folder, [], music=[("tema.mp3", 0.0, 30.0, -20.0, -20.0, None)],
                                        name="sin_pausas.mp4")
-        assert _sound_checks(without_pauses, 30.0)["Música"].status == OK
+        assert _sound_checks(without_pauses)["Música"].status == OK
         silent = _sound_record(folder, [], name="sin_musica.mp4")
-        result = _sound_checks(silent, 30.0)["Música"]
+        result = _sound_checks(silent)["Música"]
         assert result.status == INFO and "sin música" in result.detail, result
 
 

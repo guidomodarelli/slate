@@ -28,11 +28,10 @@ Qué es contrato y quién lo usa:
   · Layout del reel (<reel>.layout.json, esquema «slate.reel_layout/2»): lo escribe el motor (layout_record.py) y lo
     leen el verificador y la hoja de cuadros (layout_checks.py, contact_sheet.py). Acá están el sufijo, el esquema, los
     tipos de elemento («kind»: text, graphic, face) y los grosores de letra («weight»: heavy, bold, regular); la forma
-    completa, con sus claves, está descripta en esos dos módulos. Si cambia la forma o lo que el layout promete traer,
-    cambia el esquema: el /2 (27/11/2026) trae también los gráficos que dibujan las escenas (el robotito y los objetos
-    de la escena «sistema», las tarjetas, el celular, la carpeta). El /1 se sigue leyendo (LEGACY_LAYOUT_SCHEMAS): el
-    verificador avisa que esos gráficos no se controlaron. La cara puede traer «eyes» (LAYOUT_EYES_KEY): el punto de
-    los ojos que usó el motor en cada cuadro, que la hoja de cuadros marca.
+    completa, con sus claves, está descripta en esos dos módulos. El layout incluye los gráficos de las escenas,
+    el registro de cámara y, en la exportación, las transiciones y la huella del MP4.
+    La cara puede traer «eyes» (LAYOUT_EYES_KEY), el punto de los ojos que usó el motor en cada cuadro
+    y que marca la hoja de revisión.
   · Ojos medidos (<video>.eyes.json): {"descripcion": "<de dónde salen>", "fps": 25, "centros": [[x, y], …]}, un
     centro de los ojos por cuadro en píxeles del crudo (1080×1920). Lo escribe quien mide los ojos (tracking.py:
     write_eye_track, o un script del plan) y lo lee el motor si el plan lo pide (ReelPlan.eye_track_path,
@@ -291,9 +290,6 @@ SCENE_LINK = " → "
 LAYOUT_SUFFIX = ".layout.json"
 LAYOUT_CAMERA_KEY = "camera_motion"
 LAYOUT_SCHEMA = "slate.reel_layout/2"
-# Layouts del motor anterior al 27/11/2026: misma forma, pero sin los gráficos de las escenas (se siguen leyendo)
-LEGACY_LAYOUT_SCHEMAS = ("slate.reel_layout/1",)
-LAYOUT_SCHEMAS = (LAYOUT_SCHEMA,) + LEGACY_LAYOUT_SCHEMAS
 # The face box the engine writes in the layout (scenes._face_box_around) and the eye band the verifier derives from it
 # (eye_band_box), both in eye spans (the distance between the eyes): the box goes half a face to each side, the forehead
 # above and the chin below (measured by eye on EXEN6302). Written once: the engine draws the box with these numbers and

@@ -122,9 +122,6 @@ def missing_layer_reason(video_path):
 
 
 def check_kinetic_layers(video_path, layout):
-    if layout.camera_motion is None:
-        return CheckResult(CHECK_NAME, WARNING, "El layout anterior no registra la cámara. Revisá las cuatro "
-                           "capas a mano o volvé a renderizar con el motor kinético actual.")
     animated = {element.kind for element in layout.elements
                 if (element.kind == KIND_TEXT or is_illustration(element)) and _has_motion(element, layout.frame_count)}
     sound, _ = load_sound_record(video_path)

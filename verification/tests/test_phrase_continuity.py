@@ -63,6 +63,21 @@ def test_clean_cut_then_raw_then_unavailable(tmp_path):
     assert findings()[0].severity == WARNING
 
 
+def test_only_a_current_cut_next_to_the_reel_can_supply_unmixed_audio(tmp_path):
+    reel = tmp_path / "reel.mp4"
+    source = tmp_path / "take_corte.mp4"
+    manifest = {"fuente": "missing.wav", "transcripcion_fuente": "take.words.json", "segmentos": [[0, 1], [1, 4]]}
+    for video in (source, reel):
+        video.with_suffix(".cuts.json").write_text(json.dumps(manifest))
+    reel.with_suffix(".words.json").write_text(json.dumps([dict(word="otra", start=.6, end=.96)]))
+    _tone(source)
+    assert measure_continuity(reel, 4, 25) is None
+    current = tmp_path / "take_cut.mp4"
+    source.rename(current)
+    source.with_suffix(".cuts.json").rename(current.with_suffix(".cuts.json"))
+    assert [time for time, _ in measure_continuity(reel, 4, 25)] == [1.]
+
+
 def test_joined_pieces_map_internal_marks_but_not_the_seam(tmp_path):
     """Both the flattened and the multi-source list retain the same local decisions."""
     _tone(tmp_path / "take.wav")

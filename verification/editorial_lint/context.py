@@ -101,4 +101,4 @@ def load_context(reel_path, measure_video=True):
                        measure_continuity(reel_path, duration, fps) if measure_video else None,
                        review_reel(reel_path, duration), motion_graphics, layout is not None,
                        measure_rests(reel_path) if measure_video and motion_graphics else None,
-                       layout is None or layout.camera_motion is not False)
+                       layout is None or layout.camera_motion)

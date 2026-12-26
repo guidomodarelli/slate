@@ -51,7 +51,7 @@ def check_requested_resources(layout, required):
 def check_delivery(video, layout, manifest, required, layers_optional=False):
     """Compare the export with requested artwork, cuts and mix timestamps. With `layers_optional` (the project gives a
     reason for leaving a layer out) a piece without sound effects or without camera movement is accepted."""
-    if not layout or layout.camera_motion is None:
+    if layout is None:
         return [_error("Falta el registro kinético de cámara y gráficos. Renderizá el MP4 con su .layout.json.")]
     results = []
     if not layout.video_digest or layout.video_digest != video_digest(video):

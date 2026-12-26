@@ -3277,6 +3277,25 @@
         "verification/contact_sheet.py",
         "verification/review_sheets.py"
       ]
+    },
+    {
+      "id": "M77",
+      "title": "Verificar la unión y la entrega con los registros actuales",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió eliminar la compatibilidad con versiones anteriores de los guiones, videos, estilos, fuentes y configuraciones.",
+      "date": "2026-12-25",
+      "commit": "431902483e2e",
+      "evidence": "La unión y la verificación comparten la lectura de los registros de composición y sonido. Se rechazan diseños incompletos y se comprueban el movimiento de cámara y la continuidad de la pieza. Se mantiene la verificación específica de piezas silenciosas.",
+      "verified_by": "Pasaron 20 pruebas de unión y 164 de verificación con material sintético. Se comprobó el intercambio con el kit actual y el manejo de informes faltantes, inválidos y válidos.",
+      "files": [
+        "cutting/piece_join.py",
+        "styles/kinetic/layout_record.py",
+        "verification/layout_checks.py",
+        "verification/sound_checks.py",
+        "verification/tests/test_verification.py"
+      ]
     }
   ],
   "renamed_paths": [
