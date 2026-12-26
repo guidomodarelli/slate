@@ -20,6 +20,46 @@ class PatternTests(unittest.TestCase):
         self.assertEqual(result["comparedPairs"], ["G1/G2"])
         self.assertNotIn("La foto invita", str(result))
 
+    def test_only_guidos_full_set_of_intrigue_openings_gets_a_nonblocking_prompt(self):
+        packet = reviewed()
+        packet["review"]["profile"] = "guido"
+        self.assertEqual(check(packet)["warnings"], [])
+        packet["openings"].append({"dice": "El auto entró al taller a las nueve. ¿La foto es de antes o de después?"})
+        packet["review"]["openings"].append({
+            **packet["review"]["openings"][1], "trigger": "El auto entró al taller a las nueve",
+            "clue": {"at": "G", "quote": "a las nueve"}, "emotion": "duda",
+            "promise": "¿La entrada al taller fue anterior a la foto?",
+            "pattern": {"id": 2, "motive": "decision", "fit": "Usa la hora de entrada para contrastarla con la foto."},
+        })
+        packet["review"]["discardedPatterns"][1]["ids"].remove(2)
+        refresh(packet)
+        result = check(packet)
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(len(result["warnings"]), 1)
+        self.assertIn("[profile.intrigue]", result["warnings"][0])
+
+        packet["review"].pop("profile")
+        self.assertEqual(check(packet)["warnings"], [])
+        for profile in ("otra", "guido"):
+            with self.subTest(profile=profile):
+                packet["script"]["profile"] = profile
+                refresh(packet)
+                report = check(packet)
+                self.assertEqual(report["errors"], [])
+                self.assertEqual(report["warnings"], result["warnings"] if profile == "guido" else [])
+
+        packet["script"]["profile"] = "guido"
+        packet["openings"][-1]["dice"] = "Compará la hora de la foto con la entrada al taller."
+        stale = check(packet)
+        self.assertIn("[review.stale]", str(stale["errors"]))
+        self.assertEqual(stale["warnings"], [])
+        packet["review"]["openings"][-1].update(mode="direct", trigger="Compará la hora")
+        packet["review"]["openings"][-1].pop("clue")
+        refresh(packet)
+        mixed = check(packet)
+        self.assertEqual(mixed["errors"], [])
+        self.assertEqual(mixed["warnings"], [])
+
     def test_an_old_critique_has_not_examined_the_catalog(self):
         packet = reviewed()
         packet["review"].pop("discardedPatterns")

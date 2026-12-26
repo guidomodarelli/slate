@@ -3399,6 +3399,28 @@
         "verification/closing_question.py",
         "profiles/guido.director.json"
       ]
+    },
+    {
+      "id": "M85",
+      "title": "Sugerir una apertura directa cuando los tres ganchos de Guido usan intriga",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Guido pidió variar la emoción y mostrar desde el inicio la consulta que el profesional quiere recibir.",
+      "date": "2026-12-26",
+      "commit": null,
+      "evidence": "Tres guiones pasaban el control de variedad con nueve aperturas basadas en intriga. La ficha de Guido ahora compara una propuesta útil de entrada, una preocupación y una incógnita. El aviso profile.intrigue revisa los modos declarados en las tres alternativas y permite guardar. La emoción se evalúa leyendo cada apertura con su primera imagen.",
+      "verified_by": "Con el kit de EKIA, el control avisa en los tres guiones originales y en ninguno de los tres revisados. Las pruebas cubren la ficha privada y la del guion, otras marcas, menos de tres alternativas, una revisión vencida y la combinación de enfoques.",
+      "files": [
+        "profiles/guido.md",
+        "verification/script_lint/README.md",
+        "verification/script_lint/__init__.py",
+        "verification/script_lint/constants.py",
+        "verification/script_lint/intrigue.py",
+        "verification/script_lint/purpose.py",
+        "verification/script_lint/voice.py",
+        "verification/tests/test_script_patterns.py"
+      ]
     }
   ],
   "renamed_paths": [
