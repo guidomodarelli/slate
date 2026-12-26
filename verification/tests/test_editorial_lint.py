@@ -792,6 +792,12 @@ def test_director_attempt_inherits_the_destination_and_music_choice():
         for video in (stage, output):
             choice = resolve_preferences(dict(project_fields(video)), {"reels": {"music": "off"}})
             assert not choice.dynamic and choice.music == "energetic"
+        (work / "session.json").write_text(json.dumps(dict(profile="guido", no_music=True)))
+        assert dict(project_fields(stage))["musica"] == "off"
+        (stage.parent / "job.json").write_text(json.dumps(dict(music="new.wav")))
+        output.with_suffix(".director.json").write_text(json.dumps(dict(music=dict(path="new.wav"))))
+        for video in (stage, output):
+            assert resolve_preferences(dict(project_fields(video)), {"preferences": {"music": "off"}}).music == "energetic"
         (root / "project.txt").write_text("para: multitas\nritmo: calm\n")
         assert "ritmo" not in dict(project_fields(stage))
 

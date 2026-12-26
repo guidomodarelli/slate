@@ -350,11 +350,11 @@ def opening_pulse(samples):
     frames = section[:count*size].reshape(count, size, -1)
     spectrum = np.abs(np.fft.rfft(frames * np.hanning(size)[None, :, None], axis=1)).mean(axis=2)
     reference = np.percentile(np.linalg.norm(spectrum, axis=1), 95)
-    flux = np.linalg.norm(np.maximum(0, np.diff(spectrum, axis=0)), axis=1)
+    flux = np.linalg.norm(np.maximum(0, np.diff(spectrum, axis=0, prepend=0.)), axis=1)
     attacks = []
     for index in np.flatnonzero(flux > max(reference, 1e-8) * ATTACK_THRESHOLD):
-        if not attacks or index + 1 - attacks[-1] >= ATTACK_SEPARATION_WINDOWS:
-            attacks.append(int(index) + 1)
+        if not attacks or index - attacks[-1] >= ATTACK_SEPARATION_WINDOWS:
+            attacks.append(int(index))
     seconds = count / PULSE_WINDOW_HZ
     return {"first": attacks[0] / PULSE_WINDOW_HZ if attacks else seconds, "rate": len(attacks) / seconds}
 

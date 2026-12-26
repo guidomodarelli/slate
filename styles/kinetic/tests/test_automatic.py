@@ -1066,6 +1066,9 @@ def test_opening_pulse_tracks_percussive_attacks_without_confusing_gain_with_ene
     assert opening_pulse(samples * .1) == opening_pulse(samples)
     samples[:2*SAMPLE_RATE] = 0
     assert pulse_issue(opening_pulse(samples))
+    samples[:1200] = np.hanning(1200)[:, None]
+    assert opening_pulse(samples)["first"] == 0
+    assert not pulse_issue(opening_pulse(samples))
 
 
 def test_piece_can_turn_music_off_and_keep_the_dynamic_opening(tmp_path):
@@ -1078,6 +1081,12 @@ def test_piece_can_turn_music_off_and_keep_the_dynamic_opening(tmp_path):
     calm = native_plan(tmp_path, text=LONG_TALK, editorial={"cues": []})
     assert calm.music_path == "tema.wav"
     assert not any(0 < time <= 1 for time in transition_times(calm))
+
+
+def test_short_hook_is_ready_for_a_longer_join(tmp_path):
+    from direction_guard import transition_times
+    plan = native_plan(tmp_path, editorial={"cues": []})
+    assert any(0 < time <= 1 for time in transition_times(plan))
 
 
 def test_opening_photo_keeps_a_visible_transition(tmp_path):

@@ -56,10 +56,19 @@ def project_fields(reel_path):
     if session.is_file() and not session.is_symlink():
         draft = json.loads(session.read_text(encoding="utf-8-sig"))
         if isinstance(draft, dict) and draft.get("profile") == dict(fields).get("para"):
-            if draft.get("no_music") is True:
-                fields.append(("musica", "off"))
-            elif draft.get("music") and "musica" not in dict(fields):
+            # A resumed draft can replace --no-music. The active job and published
+            # director report reflect finish, while session.json describes the draft.
+            rendering = destination != Path(reel_path).absolute()
+            record = stage / "job.json" if rendering else destination.with_suffix(".director.json")
+            selected = draft.get("music")
+            if record.is_file() and not record.is_symlink():
+                music = json.loads(record.read_text(encoding="utf-8-sig")).get("music")
+                track = music.get("path") if isinstance(music, dict) else music
+                selected = track and (selected or draft.get("no_music") is True)
+            if selected:
                 fields.append(("_selected_music", True))
+            elif draft.get("no_music") is True:
+                fields.append(("musica", "off"))
     return fields
 
 

@@ -20,9 +20,8 @@ from text_layers import TitleLine, WordBlock, WordSpec, build_stack, build_title
 from transcript import COMPARISON_PUNCTUATION, DISPLAY_TRIMMED_PUNCTUATION, Transcript
 from typography import GROTESK, HEAVY, SERIF, fit_size
 
-from editorial_lint.constants import OPENING_BEAT_SECONDS, MIN_LINT_SECONDS
+from editorial_lint.constants import OPENING_BEAT_SECONDS
 from direction_guard import Direction, apply_identity, project_preferences, transition_times
-from editorial_lint.direction import opening_issue
 from effects import Pixelate
 from director.beats import CONNECTORS
 from director.direction import CLOSING_REQUESTS
@@ -317,7 +316,7 @@ def _timeline(events, centers, duration, zoom, span, words=(), *, protected=Fals
                 else:
                     angle = 0
             angles[event["start"]] = angle
-    if dynamic and duration >= MIN_LINT_SECONDS and not any(0 < time <= OPENING_BEAT_SECONDS for time in angles):
+    if dynamic and duration > OPENING_BEAT_SECONDS and not any(0 < time <= OPENING_BEAT_SECONDS for time in angles):
         # Open tight and release on a spoken beat. Do not duplicate an existing early cut.
         beat = next((word["start"] for word in words if .45 <= word["start"] <= OPENING_BEAT_SECONDS), .56)
         minimum_scales[0] = MIN_SHOT_STEP * (1 + ZOOM_DRIFT)
@@ -459,7 +458,8 @@ def _build(job, words, events, duration, cuts, centers, span, folder, *, protect
         premium=job.get("premium") is True,
     )
     stabilize_icons(plan, centers, cuts)
-    if dynamic and opening_issue(duration, transition_times(plan)):
+    if (dynamic and duration > OPENING_BEAT_SECONDS
+            and not any(0 < time <= OPENING_BEAT_SECONDS for time in transition_times(plan))):
         # An insert can hide the camera cut. Carry its beat over the composed frame.
         beat = next(time for time in timeline.cut_times() if 0 < time <= OPENING_BEAT_SECONDS)
         plan.pixelates.insert(0, Pixelate(beat))
