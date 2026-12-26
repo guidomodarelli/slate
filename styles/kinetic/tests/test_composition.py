@@ -14,7 +14,7 @@ from auto_plan import _captions, build_job_plan
 from composition import check_split_layout
 from face_avoidance import ink_boxes
 from fonts import current_brand_fonts, find_font
-from render import _scene_at
+from frame_composer import scene_at
 from split_stage import SplitStage
 from text_layers import WordBlock
 
@@ -49,19 +49,19 @@ def test_caption_moves_only_when_split_begins(tmp_path):
 
 def test_comparison_reserves_caption_space_and_blocks_collisions(tmp_path):
     plan, track = _plan(tmp_path, "auto")
-    assert isinstance(_scene_at(plan.scenes, 5), SplitStage)
-    check_split_layout(plan, len(track), track, _scene_at)
+    assert isinstance(scene_at(plan.scenes, 5), SplitStage)
+    check_split_layout(plan, len(track), track, scene_at)
     caption = next(block for block in plan.text_blocks if isinstance(block, WordBlock)
                    and block.is_visible(block.moment_at(5)))
     caption.translate(0, 390)
     with pytest.raises(ValueError, match="invade el gráfico"):
-        check_split_layout(plan, len(track), track, _scene_at)
+        check_split_layout(plan, len(track), track, scene_at)
 
 
 def test_only_explanations_use_the_split_automatically(tmp_path):
     for mode, comparison, expected in [(None, True, False), ("auto", False, False), ("full", True, False), ("split", False, True)]:
         plan, _ = _plan(tmp_path, mode, comparison)
-        assert isinstance(_scene_at(plan.scenes, 5), SplitStage) is expected
+        assert isinstance(scene_at(plan.scenes, 5), SplitStage) is expected
     with pytest.raises(ValueError, match="composition"):
         _plan(tmp_path, "unknown")
 
@@ -98,7 +98,7 @@ def test_split_rejects_a_caption_over_the_speakers_eyes(tmp_path):
                    and block.is_visible(block.moment_at(5)))
     caption.translate(0, 1000)
     with pytest.raises(ValueError, match="invade el rostro"):
-        check_split_layout(plan, len(track), track, _scene_at)
+        check_split_layout(plan, len(track), track, scene_at)
 
 
 def test_caption_avoids_a_break_after_a_preposition():

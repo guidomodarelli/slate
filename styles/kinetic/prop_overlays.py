@@ -97,9 +97,8 @@ class PixelPropSequence(Overlay):
     («top»: crece hacia abajo; «bottom»: hacia arriba; «center»). Si tapa la cara, el render lo corre hacia el costado
     (avoid_face=False lo deja quieto).
 
-    morph_seconds: con 0 (lo de siempre) cambia de golpe, con un saltito; con más (pixel_morph.MORPH_SECONDS en los
-    planes nuevos), cada cambio transforma el dibujo anterior en el nuevo celda por celda durante ese tiempo
-    (pixel_morph.py), sin cortar."""
+    With morph_seconds=0 the artwork switches instantly with a small bounce. A positive duration lets pixel_morph
+    transform one drawing into the next cell by cell."""
 
     def translate(self, delta_x, delta_y):
         """Corre el gráfico entero (para la zona segura)."""

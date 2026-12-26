@@ -25,8 +25,7 @@ from fonts import current_brand_fonts, set_brand_fonts
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from face_avoidance import keep_off_face
 from face_size import EyeSpan, estimate_eye_span, sample_frames
-from frame_composer import (compose, job_at, paint, segment_job, source_of, source_still,
-                            draw_element as _draw, element_time as _element_time, scene_at as _scene_at)
+from frame_composer import compose, job_at, paint, scene_at, segment_job, source_of, source_still
 from layout_record import LayoutRecorder
 from legibility import keep_readable
 from loudness_normalization import normalization_for_input
@@ -255,18 +254,18 @@ def _prepare(plan, *, video_cut_times=None):
         if isinstance(scene, GraphicCutaway):
             scene.speaker_corner = None
     prepare_graphics(plan.text_blocks, premium=plan.premium)
-    warn_about_scenes(plan.scenes, frame_count, _scene_at)
+    warn_about_scenes(plan.scenes, frame_count, scene_at)
     _warn_if_the_wall_breaks_the_mask(plan, frame_count)
     print("[1/3] Siguiendo tus ojos cuadro a cuadro…", flush=True)
     eye_track = _eye_track(plan, frame_count)
     plan.eye_span_in_use = _measure_eye_span(plan, frame_count, eye_track).in_use
     keep_readable(plan, frame_count, eye_track,
-                  lambda frame_index: _read_still(plan.video_path, frame_index, ANALYSIS_SIZE), _scene_at)
-    keep_off_face(plan, frame_count, eye_track, plan.eye_span_in_use, _scene_at,
+                  lambda frame_index: _read_still(plan.video_path, frame_index, ANALYSIS_SIZE), scene_at)
+    keep_off_face(plan, frame_count, eye_track, plan.eye_span_in_use, scene_at,
                   video_cut_times=video_cut_times)
     _prepare_cutaways(plan, frame_count)
     from composition import check_split_layout
-    check_split_layout(plan, frame_count, eye_track, _scene_at)
+    check_split_layout(plan, frame_count, eye_track, scene_at)
     return frame_count, eye_track
 
 

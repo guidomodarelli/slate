@@ -103,13 +103,6 @@ def _read_frames(reel_path, frames, tile_size):
     return [Image.fromarray(tile) for tile in pixels]
 
 
-def _font():
-    try:
-        return ImageFont.load_default(size=LABEL_FONT_PX)
-    except TypeError:   # Pillow viejo, sin tamaño
-        return ImageFont.load_default()
-
-
 def _draw_face(draw, scaled, face_box, eye_point, scale):
     """La caja de la cara y, encima, el punto de los ojos: un círculo con una cruz."""
     if face_box is not None:
@@ -172,7 +165,7 @@ def make_contact_sheet(reel_path, fps, frame_count, frame_size, layout=None, wor
             elif element.kind == KIND_FACE:
                 faces.update(element.boxes)
                 eyes.update(element.eyes or {})
-    font = _font()
+    font = ImageFont.load_default(size=LABEL_FONT_PX)
     decorated = [_decorate(tile, frame, fps, frame_size, boxes_by_frame.get(frame, []), font, faces.get(frame),
                            eyes.get(frame))
                  for tile, frame in zip(tiles, frames)]

@@ -211,11 +211,9 @@ def _bitmap_strike(path, size):
     return None
 
 
-@lru_cache(maxsize=None)
-def load_emoji_font(size):
-    """La fuente de emojis a ese tamaño. Si es de mapa de bits y no trae ese tamaño (NotoColorEmoji, Apple Color
-    Emoji), la del tamaño que trae, escalada (ScaledBitmapFont)."""
-    path = resolve_font(FONT_EMOJI)
+@lru_cache(maxsize=32)
+def load_emoji_font(path, size):
+    """Scale a bitmap strike when the selected emoji font lacks the requested size."""
     try:
         return ImageFont.FreeTypeFont(path, size)
     except OSError as error:
@@ -228,7 +226,7 @@ def load_emoji_font(size):
 
 def emoji_font_for(font):
     """Fuente de emojis del tamaño que acompaña a font."""
-    return load_emoji_font(max(8, round(font.size * EMOJI_SIZE_RATIO)))
+    return load_emoji_font(resolve_font(FONT_EMOJI), max(8, round(font.size * EMOJI_SIZE_RATIO)))
 
 
 def _draw_run(image, x, baseline, run, font, fill, embedded_color):

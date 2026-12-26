@@ -7,9 +7,8 @@ equivalente con las mismas medidas (Liberation). Se busca primero en KINETIC_FON
 separadas por «;» en Windows y por «:» en Mac y Linux), después en las carpetas de fuentes del sistema. Si falta alguna, el error dice cuál,
 qué archivos se buscaron y dónde, y cómo arreglarlo.
 
-En Windows sale exactamente lo de siempre (C:/Windows/Fonts). En Mac y Linux la búsqueda está probada con carpetas de
-prueba, no renderizando un reel entero: mirá los cuadros la primera vez (Segoe UI y los emojis a color no vienen en
-Mac; se usan Arial y Apple Color Emoji).
+Revisá los cuadros al estrenar una tipografía en otra plataforma. Por ejemplo, en macOS se pueden usar Arial y
+Apple Color Emoji para la interfaz y la bio.
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -82,11 +81,16 @@ def _find_in(folder, filename, recursive):
 
 
 def find_font(role, extra_folders=(), platform=None):
-    """La ruta de la fuente de ese papel (grotesk, heavy, serif, ui, ui_bold, ui_semibold, mono, emoji)."""
+    """Resolve a role using the current configured directories and platform search order."""
+    return _find_font(role, tuple(_configured_folders(extra_folders)), tuple(system_font_folders(platform)))
+
+
+@lru_cache(maxsize=len(FONT_ROLES))
+def _find_font(role, configured, system):
+    """Cache each role together with the folders that determined its file."""
     if role not in FONT_ROLES:
         raise ValueError(f"fonts.find_font: papel «{role}» desconocido; usá uno de {', '.join(FONT_ROLES)}")
     display, candidates = FONT_ROLES[role]
-    configured, system = _configured_folders(extra_folders), system_font_folders(platform)
     # Primero cada carpeta pedida a mano, con cualquiera de los nombres posibles: si ahí está Liberation, gana aunque
     # el sistema tenga Arial. Después, las del sistema por orden de preferencia de los nombres.
     for folder, recursive in configured:
@@ -177,11 +181,6 @@ def use_brand_fonts(mapping):
         _brand.reset(token)
 
 
-@lru_cache(maxsize=None)
-def _default_font(role):
-    return find_font(role)
-
-
 def resolve(font):
     """Resolve role names in the active edit while preserving explicit paths."""
     return font_identity(font)[0]
@@ -191,7 +190,4 @@ def font_identity(font):
     """Scope each brand file to one render, keeping the system font cache shared."""
     if font not in FONT_ROLES:
         return font, None
-    return _brand.get().get(font) or (_default_font(font), None)
-
-
-resolve.cache_clear = _default_font.cache_clear
+    return _brand.get().get(font) or (find_font(font), None)

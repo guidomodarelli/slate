@@ -107,10 +107,7 @@ def _font():
             return ImageFont.truetype(name, LABEL_FONT_PX)
         except OSError:
             continue
-    try:
-        return ImageFont.load_default(size=LABEL_FONT_PX)
-    except TypeError:   # Pillow viejo, sin tamaño
-        return ImageFont.load_default()
+    return ImageFont.load_default(size=LABEL_FONT_PX)
 
 
 def _short(text):
