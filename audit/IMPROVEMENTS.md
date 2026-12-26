@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 170 hechas (29 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 171 hechas (30 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (170)
+## Hecho (171)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -180,6 +180,7 @@
 | 2026-12-25 | *sin commit todavía* | M82 | **Sostener un mismo público desde la idea hasta el cierre.** Cada marca distingue datos confirmados de hipótesis. Las tres aperturas comparten público, necesidad y prueba. El estudio de Guido propone quince escenas, cinco por profesión. Multitas separa a quien recibió la multa de quien redacta para clientes. Las referencias se traducen en aperturas propias y el análisis se limita al gancho publicado y a sus resultados conocidos. | El verificador local aceptó las nueve aperturas de tres guiones de ejemplo sobre horas extra, versiones de archivos y una multa con foto borrosa. Rechazó seis variantes con alcance incoherente o con una cita de identificación fuera del gancho. No se midieron resultados de audiencia. |
 | 2026-12-25 | *sin commit todavía* | M83 | **Comprobar en cada gancho dónde se reconoce la misma persona.** La revisión privada pide una sola necesidad, un tema y una situación compartida o un subnicho. Cada apertura aporta una emoción prevista y una cita de voz, placa o toma de ese gancho. Se rechazan las declaraciones incompatibles entre marca, pieza y variantes. La identificación real requiere criterio editorial y resultados. | 63 pruebas de guiones con EKIA en un servidor temporal y el modelo de guardado contrastado con TLC. 111 pruebas del verificador, incluido el vínculo con el guion mediante --script-id antes o después del video. No se modificaron guiones guardados. |
 | 2026-12-26 | *sin commit todavía* | M84 | **Comprobar el propósito y el trabajo que resuelve cada guion.** La revisión privada contrasta con cada apertura un resultado anterior al pedido final. Al vender pide qué se entrega. Para las demostraciones de IA de Guido pide el trabajo manual, cómo empezar y dónde interviene el profesional. Se revisan voz, rol y público. El valor práctico, el realismo y la generalización de una corrección requieren criterio editorial. El perfil de Guido prioriza contenido orgánico y pedidos de cotización de autos particulares. La configuración de dirección refleja ese público. | 80 pruebas de verificación y guiones con el kit real de EKIA y un servicio local aislado. La prueba de integración detecta desvíos en título, descripción y apertura alternativa antes de escribir. Se conserva la revisión privada fuera del servidor. |
+| 2026-12-26 | *sin commit todavía* | M85 | **Sugerir una apertura directa cuando los tres ganchos de Guido usan intriga.** Tres guiones pasaban el control de variedad con nueve aperturas basadas en intriga. La ficha de Guido ahora compara una propuesta útil de entrada, una preocupación y una incógnita. El aviso profile.intrigue revisa los modos declarados en las tres alternativas y permite guardar. La emoción se evalúa leyendo cada apertura con su primera imagen. | Con el kit de EKIA, el control avisa en los tres guiones originales y en ninguno de los tres revisados. Las pruebas cubren la ficha privada y la del guion, otras marcas, menos de tres alternativas, una revisión vencida y la combinación de enfoques. |
 
 ## En curso (1)
 

@@ -1,6 +1,7 @@
 """Editorial signals. An author can explain a deliberate choice, never waive a missing proof."""
 import re
 
+from .constants import INTRIGUE_MODE
 from .evidence import check_quantities, meaningful, resolve
 from .timeline import CLOSING, OPENING, longest_gap, match_quote, clean
 
@@ -76,7 +77,7 @@ def check_curiosity(timeline, item, review, script, answer, trigger, row, reject
     if item.get("mode") == "direct":
         return
     clue = timeline.locate(item.get("clue"))
-    if item.get("mode") == "intrigue" and (not clue or clue.section != OPENING):
+    if item.get("mode") == INTRIGUE_MODE and (not clue or clue.section != OPENING):
         reject("intrigue.clue", "Ubicá la pista inicial en la voz, la placa o la primera toma.")
     _early_reveal(timeline, proof, answer, reject, flag)
     if timeline.silent or not trigger:

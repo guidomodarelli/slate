@@ -2,6 +2,7 @@
 import re
 
 from closing_question import FORMATS, INTENTIONS, REQUEST_TYPES
+from .constants import GUIDO_PROFILE
 from .evidence import explained
 from .timeline import caption_request, clean, closing_can_show_result
 
@@ -39,7 +40,7 @@ def _visible(timeline, anchor, *, excluding=()):
 
 def _professional_example(timeline, script, review):
     """Only audience-facing mentions trigger Guido's rule. Production notes may also mention AI."""
-    if script.get("profile", review.get("profile")) != "guido" or script["intencion"] not in ("educar", "vender"):
+    if script.get("profile", review.get("profile")) != GUIDO_PROFILE or script["intencion"] not in ("educar", "vender"):
         return False
     if any(AI_MENTION.search(clean(closing)) for closing in script.get("cierres_extra") or []):
         return True

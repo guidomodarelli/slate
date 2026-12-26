@@ -1,6 +1,7 @@
 """Flag recognisable changes of speaker and sales coaching before the editorial review."""
 import re
 
+from .constants import GUIDO_PROFILE
 from .timeline import clean
 
 # High-signal forms only. A suffix rule would mark nouns like «auto» and «modelo».
@@ -41,16 +42,16 @@ def _published_text(script, openings):
 def check_voice(script, openings, review, flag):
     """Limit the speaker's preferences to his profiles. Allow a documented false positive."""
     profile = script.get("profile", review.get("profile"))
-    if profile not in ("guido", "multitas"):
+    if profile not in (GUIDO_PROFILE, "multitas"):
         return
     fields = list(_published_text(script, openings))
     for location, value in fields:
         text = clean(value)
         if FIRST_PERSON.search(text):
             flag(f"{location} profile.voice", "Posible primera persona. Hablale de vos al público o contá el caso en tercera persona.")
-        if profile == "guido" and SALES_COACHING.search(text):
+        if profile == GUIDO_PROFILE and SALES_COACHING.search(text):
             flag(f"{location} profile.role", "Guido aplica IA a procesos. Mostrá qué trabajo resuelve y dejá la conversación comercial al profesional.")
-    if profile == "guido":
+    if profile == GUIDO_PROFILE:
         fields.extend((field, review.get(field)) for field in ("viewer", "subniche", "topic", "need"))
         for location, value in fields:
             if FLEET.search(clean(value)):

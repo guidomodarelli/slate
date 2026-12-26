@@ -4,6 +4,7 @@ import json
 import math
 
 from closing_question import review_script
+from .constants import GUIDO_PROFILE, INTRIGUE_MODE
 from .evidence import explained, meaningful, resolve
 from .intrigue import check_curiosity, opening_signals
 from .patterns import check_catalog, check_support, selection
@@ -13,7 +14,8 @@ from .variety import compare_openings
 from .voice import check_voice
 
 EXPLANATIONS = {"demo", "comparacion", "pasos", "lista", "tip", "antes_despues", "mito", "error"}
-MODES = {"intrigue", "direct", "story"}
+MODES = {INTRIGUE_MODE, "direct", "story"}
+FULL_OPENING_COUNT = 3
 FOCUSED = "focused"
 REACH = "reach"
 SHARED_AUDIENCE = ("scope", "subniche", "viewer", "need", "topic", "profile")
@@ -154,4 +156,11 @@ def check(packet):
                  proofs if isinstance(proofs, dict) else {}, script, f"G{index + 1}", review, report)
     check_catalog(review, report)
     compare_openings(openings, items, report, lambda code, detail: _decision(review, report, code, detail))
+    # A shared structure is a cue to reconsider, not evidence of identical emotions.
+    if (script.get("profile", review.get("profile")) == GUIDO_PROFILE
+            and len(items) == len(openings) == FULL_OPENING_COUNT
+            and all(isinstance(item, dict) and item.get("mode") == INTRIGUE_MODE for item in items)):
+        report["warnings"].append(
+            "[profile.intrigue] Las tres aperturas usan intriga. Probá mostrar el beneficio de entrada en una "
+            "y compará qué emoción despierta cada versión.")
     return report
