@@ -78,6 +78,8 @@ Elegí un solo destinatario para las tres aperturas. Los datos de marca, públic
 - Con `focused`, agregá `subniche` con la especialidad o el caso. «Abogados que preparan descargos de fotomultas» permite elegir una escena concreta. «Abogados» todavía abarca situaciones muy distintas.
 - Con `reach`, omití `subniche`. Describí en `viewer` una situación compartida, por ejemplo, recibir datos de un cliente en varios audios. La solución tiene que servirle a ese mismo público hasta el cierre. Reservá los casos de especialidad para otros reels que se entiendan por separado.
 
+La emoción de la apertura puede ser curiosidad y el beneficio final, alivio. En ventas contrastá la escena de `benefit` con el cambio que se declara en `purpose.change` según [el beneficio vivido](../../skill-rules/estudios/sales-structure.md#el-beneficio-vivido). El control comprueba las citas. La interpretación emocional requiere criterio editorial. Un tutorial claro no necesita convertir el resultado en una promesa emocional.
+
 En cada apertura agregá `emotion` como hipótesis y `recognition` como cita exacta de esa apertura, por ejemplo `{"at":"G","field":"card","quote":"Cinco audios del mismo cliente"}`. También sirven la voz o una acción visible. Puede coincidir con lo que despierta curiosidad. El verificador comprueba la cita. Revisá vos si permite reconocerse y si el resultado cumple la promesa para esa misma persona.
 
 Completá cada elemento de `openings` en el orden de las variantes.

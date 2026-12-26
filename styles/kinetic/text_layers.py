@@ -72,6 +72,7 @@ class PlacedWord:
     weight: str = None
     web_type: tuple = None
     motion_frames: dict = field(default_factory=dict, repr=False, compare=False)
+    accent_until: float | None = None  # Video time when the next spoken item takes focus.
 
 
 @dataclass
@@ -205,6 +206,10 @@ class WordBlock:
         else:
             image = sprite if block_scale == 1 else sprite.resize(
                 tuple(max(1, round(side * block_scale)) for side in sprite.size), Image.Resampling.BICUBIC)
+        if word.accent_until is not None and self.video_time_of(time) >= word.accent_until:
+            # Desaturate the finished word without retriggering its entrance or changing its box.
+            gray = image.convert("L")
+            image = Image.merge("RGBA", (gray, gray, gray, image.getchannel("A")))
         offset_x = offset_y = 0.0
         blur_x, blur_y = recede_blur
         gaussian_radius = 0.0

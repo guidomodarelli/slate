@@ -373,6 +373,7 @@ SOUND_LEVELS = (SOUND_LEVEL_SUBTLE, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG)
 # while the voice sounds minus the loud parts of the voice, and pause_above_voice_db the same in the pauses (null if the
 # reel has none). A record without the key has no music.
 SOUND_MUSIC_KEY = "music"
+SOUND_MUSIC_PULSE = "opening_pulse"
 SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_START_KEY, SOUND_MUSIC_END_KEY = "file", "start", "end"
 SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_ABOVE_VOICE_KEY = "level_db", "above_voice_db"
 SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY = "pause_above_voice_db"

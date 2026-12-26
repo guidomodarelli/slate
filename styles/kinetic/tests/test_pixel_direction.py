@@ -484,3 +484,13 @@ def test_unassigned_destination_never_borrows_the_source_profile(tmp_path):
     plan.video_path = str(source / "input.mp4")
     plan.idea_glitch = False
     check_direction(plan)
+
+
+def test_recurring_presenter_requires_a_camera_opening_before_render(tmp_path):
+    from direction_guard import check_direction
+    from scenes import TalkingScene
+    (tmp_path / "project.txt").write_text("para: guido\nestilo: kinetic\n")
+    plan, _ = _plan(tmp_path, "Un ejemplo de IA.")
+    plan.scenes = [scene for scene in plan.scenes if not isinstance(scene, TalkingScene)]
+    with pytest.raises(ValueError, match="Abrí con el hablante"):
+        check_direction(plan)

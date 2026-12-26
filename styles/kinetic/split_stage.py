@@ -1,7 +1,8 @@
 """Keep one stable graphic stage above an eye-tracked speaker, without a second inset."""
 import math
 
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageFilter
 
 from constants import CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, FRAMES_PER_SECOND
 from layout_record import KIND_GRAPHIC, active_recorder, ink_box
@@ -16,6 +17,41 @@ SPLIT_Y = 896
 EYE_Y = 1320  # Keep hair and headroom above the eyes even during a forward lean.
 EYE_SPAN = 145
 DARK_MATTE = (16, 16, 16)
+
+
+SOFT_SPLIT_START = 706
+SOFT_SPLIT_END = 970
+PORTRAIT_PUSH = 1.22
+PORTRAIT_EYE_Y = 1280
+PORTRAIT_CENTER_X = 488
+EDGE_SAFE_SPANS = 1.55
+EDGE_PUSH = 1.41
+
+
+def portrait_geometry(context):
+    """Map the actual crop to the recording coordinates, including off-centre subjects."""
+    eye_x, eye_y = context.eye_center
+    # Keep original edges at the edge of the screen if the camera already cropped the head.
+    margin = min(eye_x, CANVAS_WIDTH - eye_x)
+    proximity = max(0., min(1., (EDGE_SAFE_SPANS * context.eye_span - margin) / context.eye_span))
+    scale = PORTRAIT_PUSH + proximity * (EDGE_PUSH - PORTRAIT_PUSH)
+    left = round(min(0, max(CANVAS_WIDTH * (1-scale), PORTRAIT_CENTER_X - scale * eye_x)))
+    top = round(PORTRAIT_EYE_Y - scale * eye_y)
+    return (left, top), (left + scale * eye_x, top + scale * eye_y), scale
+
+
+def blend_portrait(canvas, context):
+    """Reveal the live shot over the existing background, feathering the horizontal seam."""
+    offset, _, scale = portrait_geometry(context)
+    width, height = context.display.size
+    speaker = context.display.resize((round(width * scale), round(height * scale)), Image.Resampling.LANCZOS)
+    left, top = offset
+    vertical = np.clip((np.arange(speaker.height) + top - SOFT_SPLIT_START) / (SOFT_SPLIT_END - SOFT_SPLIT_START), 0, 1)
+    mask = Image.fromarray(np.uint8(255 * vertical[:, None])).resize(speaker.size)
+    canvas.paste(speaker, offset, mask)
+    recorder = active_recorder()
+    if recorder is not None:
+        recorder.record_camera((left, top, left + speaker.width, top + speaker.height), "soft-split-speaker")
 
 
 def _portrait(context):
@@ -91,11 +127,17 @@ class SplitStage(Scene):
     def layout_parts(self, time):
         return [part for part, *_ in self._layers(time)]
 
+    @property
+    def soft_portrait(self):
+        return getattr(self.scene, "use_footage", False)
+
     def eye_point(self, context):
+        if self.soft_portrait:
+            return portrait_geometry(context)[1]
         return _portrait(context)[1]
 
     def face_box(self, context):
-        _, eyes, scale = _portrait(context)
+        _, eyes, scale = portrait_geometry(context) if self.soft_portrait else _portrait(context)
         return _face_box_around(*eyes, scale, context.eye_span)
 
     def render(self, context):
@@ -103,12 +145,18 @@ class SplitStage(Scene):
         if isinstance(self.scene, PixelStageScene):
             canvas.paste(self.scene.background, (0, 0))
         canvas = canvas.convert("RGBA")
-        crop, _, _ = _portrait(context)
-        speaker = context.display.resize((CANVAS_WIDTH, CANVAS_HEIGHT-SPLIT_Y), Image.Resampling.LANCZOS, box=crop)
-        canvas.paste(speaker, (0, SPLIT_Y))
         recorder = active_recorder()
-        if recorder is not None:
-            recorder.record_camera(crop, self._part_id("speaker-camera"))
+        if self.soft_portrait:
+            source = context.display.resize((81, 144)).filter(ImageFilter.GaussianBlur(6))
+            canvas = Image.blend(Image.new("RGBA", CANVAS_SIZE, DARK_MATTE),
+                                 source.convert("RGBA").resize(CANVAS_SIZE), .43)
+            blend_portrait(canvas, context)
+        else:
+            crop, _, _ = _portrait(context)
+            speaker = context.display.resize((CANVAS_WIDTH, CANVAS_HEIGHT-SPLIT_Y), Image.Resampling.LANCZOS, box=crop)
+            canvas.paste(speaker, (0, SPLIT_Y))
+            if recorder is not None:
+                recorder.record_camera(crop, self._part_id("speaker-camera"))
         for part, sprite, left, top in self._layers(context.time):
             if recorder is not None and not isinstance(self.scene, PixelStageScene):
                 recorder.record_camera(part.box, self._part_id("insert-camera"))

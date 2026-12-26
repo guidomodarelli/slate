@@ -5,15 +5,20 @@ from pathlib import Path
 
 import hyperframes
 from editorial.plan import render_preferences
+from editorial_lint.constants import PULSE_SAMPLE_SECONDS, MIN_LINT_SECONDS
 from editorial_lint.context import project_fields
-from editorial_lint.direction import direction_issues, protected_identity, zoom_directions
+from editorial_lint.direction import direction_issues, opening_issue, reel_preferences, pulse_issue, zoom_directions
 from reel_contracts import SOUND_LEVEL_SUBTLE
 from scenes import GraphicCutaway, TalkingScene
 from constants import FRAMES_PER_SECOND, PIXELATE_HALF_SECONDS
 
 
+def project_preferences(output):
+    return reel_preferences(project_fields(output))
+
+
 def project_identity(output):
-    return protected_identity(project_fields(output))
+    return project_preferences(output).identity
 
 
 def apply_identity(job, identity):
@@ -84,11 +89,42 @@ class Direction:
                 yield f"Se redujeron los recursos de Kinetic ({label}, de {int(before)} a {int(after)})."
 
 
+def apply_backdrop(plan, preferences):
+    """Apply the destination preference even to pixel scenes added after direction."""
+    from pixel_stage import PixelStageScene
+    for entry in plan.scenes:
+        scene = getattr(entry, "scene", entry)
+        if isinstance(scene, PixelStageScene):
+            scene.use_footage = preferences.footage
+
+
 def check_direction(plan):
-    if plan.silent_text or not project_identity(plan.output_path):
+    if plan.silent_text:
         return
     from auto_inserts import InsertScene
     issues = []
+    preferences = project_preferences(plan.output_path)
+    apply_backdrop(plan, preferences)
+    duration = max((scene.end for scene in plan.scenes), default=0)
+    if preferences.recurring_presenter and not any(
+            isinstance(scene, TalkingScene) and scene.start <= 0 < scene.end for scene in plan.scenes):
+        issues.append("Abrí con el hablante a cámara. Para voz en off usá presentador: auto en la pieza.")
+    if preferences.dynamic:
+        issue = opening_issue(duration, transition_times(plan))
+        if issue:
+            issues.append(issue)
+    if plan.music_path and preferences.music == "off":
+        issues.append("La pieza pide omitir la música añadida.")
+    if plan.music_path and duration >= MIN_LINT_SECONDS and preferences.music == "energetic":
+        from sound import decode_audio, opening_pulse
+        samples = decode_audio(plan.music_path, "Kinetic", seconds=min(duration, PULSE_SAMPLE_SECONDS))
+        issue = pulse_issue(opening_pulse(samples))
+        if issue:
+            issues.append(issue)
+    if not preferences.identity:
+        if issues:
+            raise ValueError("Revisá el ritmo de la pieza. " + " ".join(issues))
+        return
     if not hyperframes.available():
         issues.append("HyperFrames está desactivado o falta una dependencia. Revisá EKIA_HYPERFRAMES y el kit local.")
     cutaways = any(isinstance(scene, GraphicCutaway) for scene in plan.scenes)
@@ -100,7 +136,6 @@ def check_direction(plan):
         issues.append("Partí de build_job_plan para comparar los ajustes con la dirección de Kinetic.")
     else:
         issues.extend(plan.baseline.losses(Direction.measure(plan)))
-    duration = max((scene.end for scene in plan.scenes), default=0)
     graphics = (getattr(scene, "scene", scene) for scene in plan.scenes)
     stills = sum(scene.end - scene.start for scene in graphics if isinstance(scene, InsertScene) and scene.still)
     talking = [scene for scene in plan.scenes if isinstance(scene, TalkingScene)]

@@ -130,3 +130,31 @@ MISSING_LAYER_RULE = "layers.missing"
 # Keep them supplemental. Use the existing long-reel window, not a quota per reference reel.
 MAX_STILL_SHARE = .5
 DIRECTION_GAP_SECONDS = 15.0
+OPENING_BEAT_SECONDS = 1.0
+PULSE_SAMPLE_SECONDS = 16
+MIN_ATTACKS_PER_SECOND = 1.5
+
+# Body emphasis is measured against the ordinary caption height of the same edit.
+BODY_MARGIN_SECONDS = 2
+EMPHASIS_HEIGHT_RATIO = 1.2
+CONCEPT_OVERLAP_SECONDS = .12
+CONCEPT_BREAK_SECONDS = .45
+MAX_UNDERLINE_GAP_RATIO = .025
+ENUMERATED_CONCEPTS = ("marca modelo y año",)
+CAPTION_CONCEPTS = (*ENUMERATED_CONCEPTS, "inteligencia artificial", "boca en boca", "redes sociales", "marca personal",
+                    "mercado libre", "video animado", "dos redes", "a la misma hora")
+
+# Compare the edges of full-frame cutaways. The central prop can change independently.
+BACKGROUND_FPS = 3
+BACKGROUND_SAMPLE_SIZE = (36, 64)
+BACKGROUND_CHANNEL_TOLERANCE = 8
+BACKGROUND_MIN_OCCURRENCES = 3
+BACKGROUND_MIN_SHARE = .5
+BACKGROUND_SIZE_TOLERANCE = .1
+
+# Advisory thresholds for the phone pass. A still reading beat can be intentional.
+MAX_PRESENTER_GAP_SECONDS = 7.0
+MIN_GRAPHIC_CHANGE_SHARE = .12
+MAX_GRAPHIC_HOLD_SECONDS = 1.6
+MIN_WORD_HOLD_SECONDS = .44
+READING_CHARACTERS_PER_SECOND = 18

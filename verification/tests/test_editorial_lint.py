@@ -43,7 +43,7 @@ FPS = 25
 FRAME_SIZE = (1080, 1920)
 POOR_SECONDS = 22.8
 RICH_SECONDS = 41.5
-ALL_RULE_IDS = {"kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
+ALL_RULE_IDS = {"camera.presenter", "graphics.hold", "text.reading", "graphics.repeated-background", "text.kinetic-emphasis", "kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds",
                 "rhythm.no-rest", "text.two-at-once", "sound.too-many"}
@@ -480,7 +480,7 @@ def _write_reel_files(folder, context, name="reel.mp4"):
         if element.weight:
             item["weight"] = element.weight
         elements.append(item)
-    layout = {"schema": LAYOUT_SCHEMA, "size": list(context.size), "fps": context.fps, "transition_times": [],
+    layout = {"schema": LAYOUT_SCHEMA, "size": list(context.size), "fps": context.fps, "transition_times": context.transitions,
               "frame_count": round(context.duration * context.fps), "camera_motion": True, "elements": elements}
     with open(companion_path(reel, LAYOUT_SUFFIX), "w", encoding="utf-8") as layout_file:
         json.dump(layout, layout_file)
@@ -514,7 +514,7 @@ def test_story_uses_the_actual_viewer_and_word_time_and_respects_exceptions():
 def test_the_cli_exits_with_1_on_errors_and_0_on_a_rich_reel_and_speaks_json_for_agents():
     with tempfile.TemporaryDirectory() as poor_folder, tempfile.TemporaryDirectory() as rich_folder:
         poor = _write_reel_files(poor_folder, poor_context())
-        rich = _write_reel_files(rich_folder, rich_context())
+        rich = _write_reel_files(rich_folder, rich_context(transitions=(.9, 7.2, 9.4, 17.7, 29.8)))
         assert lint_main([poor, "--no-video"]) == 1
         assert lint_main([rich, "--no-video"]) == 0
         completed = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "lint_reel.py"), poor,
@@ -707,7 +707,7 @@ def test_camera_reversal_is_measured_from_the_end_of_each_gradual_move():
 
 def test_inset_speaker_does_not_count_as_a_camera_move_or_extend_talking_time():
     face = _face(16, [(0, 4, 400), (4, 12, 200), (12, 16, 400)])
-    protected = rich_context(protected=True, hyperframes=True, duration=16, transitions=(8,))
+    protected = rich_context(protected=True, hyperframes=True, duration=16, transitions=(.6, 8,))
     inset = replace(face, secondary_face_frames=frozenset(_frames(4, 12)))
     assert "kinetic.direction" in _found(replace(protected, elements=(inset,)))
     short = replace(face, secondary_face_frames=frozenset(_frames(4, 13)))
@@ -716,7 +716,7 @@ def test_inset_speaker_does_not_count_as_a_camera_move_or_extend_talking_time():
 
 def test_protected_direction_rejects_missing_motion_and_clustered_cues():
     from reel_contracts import STILL_INSERT_LABEL
-    good = rich_context(protected=True, hyperframes=True, transitions=(5, 15, 25, 35))
+    good = rich_context(protected=True, hyperframes=True, transitions=(.6, 5, 15, 25, 35))
     assert "kinetic.direction" not in _found(good)
     still = _illustration("insert", 3.33, 38.44, 420, 400, label=STILL_INSERT_LABEL)
     for changes in (dict(hyperframes=False), dict(transitions=(3.33, 38.44)),
@@ -725,6 +725,179 @@ def test_protected_direction_rejects_missing_motion_and_clustered_cues():
         bad = replace(good, exceptions={"kinetic.direction": "omitir"}, **changes)
         assert _found(bad)["kinetic.direction"] == ERROR
         assert "kinetic.direction" not in _found(replace(bad, protected=False))
+
+
+def test_each_reel_setting_falls_back_independently():
+    from editorial_lint.direction import reel_preferences, resolve_preferences
+    for name in ("guido", "multitas", "ezequiel", "sin-ficha"):
+        settings = reel_preferences([("para", name)])
+        assert settings.dynamic and settings.music == "energetic"
+        assert bool(settings.identity) == (name == "guido")
+    assert resolve_preferences({}, {"reels": {"rhythm": "calm"}}).music == "energetic"
+    assert resolve_preferences({}, {"reels": {"music": "calm"}}).dynamic
+    assert resolve_preferences({}, {"preferences": {"music": "off"}}).music == "off"
+    chosen = resolve_preferences({"musica": "off"}, {"reels": {"rhythm": "calm", "music": "energetic"}})
+    assert not chosen.dynamic and chosen.music == "off"
+
+
+def test_general_energy_can_be_overridden_by_the_piece_without_sharing_personal_identity():
+    from editorial_lint.direction import reel_preferences
+    dynamic = reel_preferences([])
+    quiet = reel_preferences([("ritmo", "calm")])
+    music = {"opening_pulse": {"rate": .69, "first": .02}}
+    sample = rich_context(transitions=(1.85,), reel_preferences=dynamic)
+    assert "kinetic.direction" in _found(sample)
+    assert "kinetic.direction" not in _found(replace(sample, reel_preferences=quiet))
+    song = replace(sample, transitions=(.33,), sound={**sample.sound, "music": [music]})
+    assert "kinetic.direction" in _found(song)
+    assert "kinetic.direction" not in _found(replace(song, reel_preferences=replace(dynamic, music="calm")))
+    music["opening_pulse"] = {"rate": 3.44, "first": .1}
+    assert "kinetic.direction" not in _found(song)
+    assert "kinetic.direction" in _found(replace(song, reel_preferences=replace(dynamic, music="off")))
+
+
+def test_ekia_checks_visible_motion_and_preserves_a_no_music_request():
+    from editorial_checks import check_reel_energy
+    report = dict(width=1080, height=1920, duration=15, events=[dict(layer="text", start=0)])
+    assert check_reel_energy(report, [])[0].status == ERROR
+    assert not check_reel_energy(report, [("ritmo", "calm")])
+    report["events"].append(dict(layer="graphic", start=.2))
+    assert not check_reel_energy(report, [])
+    report["audio"] = {"has_music": True}
+    assert check_reel_energy(report, [("musica", "off")])[0].status == ERROR
+    assert check_reel_energy(report, [])[0].status == WARNING
+    report.update(duration=4, events=[])
+    assert not check_reel_energy(report, [])
+    assert check_reel_energy(report, [("musica", "off")])[0].status == ERROR
+    assert check_reel_energy(report, [], duration=12)[0].status == ERROR
+    assert check_reel_energy(report, [], duration=12, opening=False)[0].status == WARNING
+    assert check_reel_energy(report, [("musica", "off")], duration=12, opening=False)[0].status == ERROR
+
+
+def test_director_attempt_inherits_the_destination_and_music_choice():
+    from pathlib import Path
+    from editorial_lint.context import project_fields
+    from editorial_lint.direction import resolve_preferences
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        output = root / "v1" / "reel_v1.mp4"
+        work = output.with_suffix(".work")
+        stage = work / "render-test" / "attempt-1" / output.name
+        stage.parent.mkdir(parents=True)
+        (work / "project.txt").write_text("para: guido\nestilo: kinetic\n")
+        (root / "project.txt").write_text("para: guido\nritmo: calm\nmusica: off\n")
+        assert dict(project_fields(stage))["musica"] == "off"
+        (root / "project.txt").write_text("para: guido\nritmo: calm\n")
+        (work / "session.json").write_text(json.dumps(dict(profile="guido", music="music.wav")))
+        for video in (stage, output):
+            choice = resolve_preferences(dict(project_fields(video)), {"reels": {"music": "off"}})
+            assert not choice.dynamic and choice.music == "energetic"
+        (work / "session.json").write_text(json.dumps(dict(profile="guido", no_music=True)))
+        assert dict(project_fields(stage))["musica"] == "off"
+        (stage.parent / "job.json").write_text(json.dumps(dict(music="new.wav")))
+        output.with_suffix(".director.json").write_text(json.dumps(dict(music=dict(path="new.wav"))))
+        for video in (stage, output):
+            assert resolve_preferences(dict(project_fields(video)), {"preferences": {"music": "off"}}).music == "energetic"
+        (root / "project.txt").write_text("para: multitas\nritmo: calm\n")
+        assert "ritmo" not in dict(project_fields(stage))
+
+
+def test_emphasis_needs_real_size_and_compound_words_share_frames():
+    from review_sheets import complete_caption_frames
+    from layout_checks import Layout
+    normal = _word(2, 3, "una")
+    small = _word(3, 4, "PREGUNTA", accent=True, weight="heavy")
+    first = _word(4, 5, "inteligencia")
+    last = replace(_word(5, 5.5, "artificial", weight="heavy"), id="text-0004-02")
+    sample = rich_context(protected=True, elements=(normal, small))
+    assert _found(sample)["text.kinetic-emphasis"] == ERROR
+    big = _word(3, 4, "PREGUNTA", accent=True, weight="heavy", height=125)
+    split = (normal, big, first, last)
+    assert _found(replace(sample, elements=split))["text.kinetic-emphasis"] == ERROR
+    together = (normal, big, _word(4, 5, "inteligencia", seconds=1), last)
+    assert "text.kinetic-emphasis" not in _found(replace(sample, elements=together))
+    layout = Layout(FRAME_SIZE, FPS, 300, together, True)
+    shared = sorted(set(last.boxes).intersection(together[2].boxes))
+    middle = shared[len(shared) // 2]
+    selection = complete_caption_frames([0, 1, middle - 1], replace(layout, transitions=(1 / FPS,)))
+    assert middle in selection and middle - 1 not in selection and 1 not in selection
+    from reel_contracts import ACCENT_LABEL
+    stroke = _illustration("line", 5, 5.3, 300, 10, ACCENT_LABEL)
+    floating = replace(stroke, boxes={frame: (180, 1401, 430, 1411) for frame in stroke.boxes})
+    assert _found(replace(sample, elements=together + (floating,)))["text.kinetic-emphasis"] == ERROR
+    attached = replace(stroke, boxes={frame: (180, 1301, 430, 1311) for frame in stroke.boxes})
+    assert "text.kinetic-emphasis" not in _found(replace(sample, elements=together + (attached,)))
+
+
+def test_recognizes_repeated_backdrops_even_when_the_central_illustration_changes():
+    from editorial_lint.video_measure import measure_recurring_background
+    props = [_illustration(f"item-{index}", index, index + 1, 320, 310) for index in range(3)]
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "colors.mp4")
+        for palette, expected in [(["navy"] * 3, 3), (["red", "green", "blue"], 0)]:
+            sources = [f"color=c={color}:s=108x192:d=1:r=25,drawbox=x=40:y=75:w={10+index*5}:h=30:c=white:t=fill[clip{index}]"
+                       for index, color in enumerate(palette)]
+            graph = ";".join([*sources, "[clip0][clip1][clip2]concat=n=3:v=1:a=0"])
+            subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", graph, path], check=True)
+            spans = measure_recurring_background(path, props, FPS)
+            assert len(spans) == expected
+            varied = [_illustration(f"art-{index}", index, index + 1, 300 + index * 135, 320) for index in range(3)]
+            assert measure_recurring_background(path, varied, FPS) == ()
+            assert ("graphics.repeated-background" in _found(rich_context(recurring_background=spans))) == bool(expected)
+        assert measure_recurring_background(path, props + [_face(3, [(0, 3, 370)])], FPS) == ()
+
+
+def test_each_list_item_needs_its_own_emphasis():
+    sequence = tuple(_word(index, 4 + index * .2, label, True, "heavy", 130, 1)
+                     for index, label in enumerate(["MARCA", "MODELO", "Y", "AÑO"]))
+    good = rich_context(elements=sequence, protected=True)
+    assert "text.kinetic-emphasis" not in _found(good)
+    from review_sheets import complete_caption_frames
+    from layout_checks import Layout
+    selected = complete_caption_frames([], Layout(FRAME_SIZE, FPS, 300, sequence, True))
+    assert len(selected) == 3 and selected[0] < min(sequence[1].boxes) <= selected[1] < min(sequence[3].boxes) <= selected[2]
+    fixed = tuple(replace(word, accent=word.label == "MODELO") for word in sequence)
+    assert "text.kinetic-emphasis" in _found(replace(good, elements=fixed))
+    plain = replace(sequence[1], label="modelo", weight="bold")
+    assert "text.kinetic-emphasis" in _found(replace(good, elements=(sequence[0], plain, *sequence[2:])))
+
+
+def test_graphic_hold_ignores_small_wobble_and_resets_on_action():
+    from editorial_lint.direction import resolve_preferences
+    graphic = _illustration("logo", 0, 3, 380, 340)
+    preferences = resolve_preferences({}, {})
+    for distance, expected in [(15, True), (210, False)]:
+        for frame in graphic.boxes:
+            left = 150 + distance * (frame // FPS % 2)
+            graphic.boxes[frame] = (left, 530, left + 380, 870)
+        context = rich_context(elements=(graphic,), reel_preferences=preferences)
+        assert ("graphics.hold" in _found(context)) == expected
+        assert "graphics.hold" not in _found(replace(context, reel_preferences=replace(preferences, dynamic=False)))
+
+
+def test_presenter_is_local_to_the_profile_and_includes_last_gap():
+    from editorial_lint.direction import resolve_preferences
+    profile = {"reels": {"presenter": "recurring"}}
+    context = rich_context(duration=10, elements=(_face(10, [(0, 2, 340)]),),
+                           reel_preferences=resolve_preferences({}, profile))
+    assert "camera.presenter" in _found(context)
+    assert "camera.presenter" not in _found(replace(context, reel_preferences=resolve_preferences({"presentador": "auto"}, profile)))
+    assert "camera.presenter" in _found(replace(context, elements=(_face(10, [(1, 10, 340)]),)))
+    split = replace(_face(10, [(0, 2, 340), (7, 10, 340)]), secondary_face_frames=frozenset(_frames(7, 10)))
+    assert "camera.presenter" not in _found(replace(context, elements=(split,)))
+
+
+def test_reading_identifies_brief_words_and_competing_captions():
+    from editorial_lint.direction import resolve_preferences
+    stable = _word(1, 3, "consulta", seconds=2)
+    other = _word(2, 3, "seguro", seconds=2)
+    for frame in other.boxes:
+        other.boxes[frame] = (180, 300, 450, 420)
+    context = rich_context(reel_preferences=resolve_preferences({}, {}), elements=(stable,))
+    assert "text.reading" not in _found(context)
+    assert "text.reading" in _found(replace(context, elements=(stable, other)))
+    assert "text.reading" in _found(replace(context, elements=(_word(3, 1, seconds=.21),)))
+    assert "text.reading" in _found(replace(context, elements=(_word(3, 1, "inteligencia", seconds=.5),)))
 
 
 def run_all():

@@ -58,3 +58,14 @@ def test_a_transparent_border_never_darkens(tmp_path, time):
     assert len(visible) and np.abs(visible[:, :3] - (240, 200, 40)).mean(0).max() < 1, (
         "ERROR: el borde del dibujo cambia de color. POR QUÉ: se vería un contorno oscuro sobre el fondo. "
         "CÓMO: reescalá con el color multiplicado por la transparencia en _draw_at (styles/kinetic/auto_inserts.py).")
+
+
+def test_each_new_state_punches_in_and_settles_for_reading(tmp_path):
+    path = tmp_path / "drawing.png"
+    _photo(path)
+    entries = [dict(path=str(path), start=index, end=index+1, id=str(index)) for index in range(2)]
+    scene = InsertScene(entries, tmp_path, 0, 2)
+    scene.punch = True
+    for start in (0, 1):
+        assert _size(scene, start)[0] < .8 * _size(scene, start+.4)[0]
+        assert abs(_size(scene, start+.8)[0] / _size(scene, start+.4)[0] - 1) < .05

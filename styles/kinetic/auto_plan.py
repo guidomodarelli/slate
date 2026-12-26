@@ -20,7 +20,9 @@ from text_layers import TitleLine, WordBlock, WordSpec, build_stack, build_title
 from transcript import COMPARISON_PUNCTUATION, DISPLAY_TRIMMED_PUNCTUATION, Transcript
 from typography import GROTESK, HEAVY, SERIF, fit_size
 
-from direction_guard import Direction, apply_identity, project_identity
+from editorial_lint.constants import CAPTION_CONCEPTS, ENUMERATED_CONCEPTS, MIN_LINT_SECONDS, OPENING_BEAT_SECONDS
+from direction_guard import Direction, apply_backdrop, apply_identity, project_preferences, transition_times
+from effects import Pixelate
 from director.beats import CONNECTORS
 from director.direction import CLOSING_REQUESTS
 from director.profile_data import validate_preferences
@@ -163,34 +165,56 @@ def _links_forward(word):
     return token.casefold().strip(COMPARISON_PUNCTUATION) in KEEP_WITH_NEXT and not token.endswith((",", ".", ":", "?", "!"))
 
 
+BRAND_NAMES = {"instagram": "Instagram", "facebook": "Facebook", "whatsapp": "WhatsApp"}
+
+
 def _chunks(words, highlights, duration, closing):
-    """Preserve reading time, then keep connectors with their phrase and avoid orphans."""
+    """Lay out compound concepts as a unit without advancing the spoken timing."""
+    tokens = [word["word"].strip(COMPARISON_PUNCTUATION).casefold() for word in words]
+    concepts = [concept.split() for concept in CAPTION_CONCEPTS]
     for group in phrases(words):
-        # Every possible break has at most four successors. Save the best continuation per word.
-        costs = {group.stop: (0, 0, 0, 0)}
-        breaks = {}
-        for start in reversed(group):
-            limit = min(group.stop, start + MAX_STACK_WORDS)
-            if start in highlights:
-                limit = min(limit, start + 2)
-            elif start + 1 in highlights:
-                limit = min(limit, start + 3)
-            options = []
-            for stop in range(start + 1, limit + 1):
-                if closing is not None and start <= closing < stop and (start != closing or stop != closing + 2):
-                    continue
-                next_start = words[stop]["start"] if stop < len(words) else duration
-                available = next_start - words[stop - 1]["start"]
-                deficit = round(max(0, MIN_READING_SECONDS - available) * FRAMES_PER_SECOND)
-                missing, broken_links, orphans, stacks = costs[stop]
-                broken = stop < group.stop and _links_forward(words[stop - 1])
-                cost = (missing + deficit, broken_links + int(broken), orphans + int(stop - start == 1), stacks + 1)
-                options.append((cost, stop))
-            costs[start], breaks[start] = min(options)
         start = group.start
-        while start < group.stop:
-            yield range(start, breaks[start])
-            start = breaks[start]
+        for index in group:
+            if index < start:
+                continue
+            match = next((parts for parts in concepts
+                          if tokens[index:min(group.stop, index + len(parts))] == parts), None)
+            if match and (closing is None or index + len(match) <= closing):
+                if index > start:
+                    yield from _phrase_chunks(words, highlights, duration, closing, range(start, index))
+                start = index + len(match)
+                yield range(index, start)
+        if start < group.stop:
+            yield from _phrase_chunks(words, highlights, duration, closing, range(start, group.stop))
+
+
+def _phrase_chunks(words, highlights, duration, closing, group):
+    """Preserve reading time, then keep connectors with their phrase and avoid orphans."""
+    # Every possible break has at most four successors. Save the best continuation per word.
+    costs = {group.stop: (0, 0, 0, 0)}
+    breaks = {}
+    for start in reversed(group):
+        limit = min(group.stop, start + MAX_STACK_WORDS)
+        if start in highlights:
+            limit = min(limit, start + 2)
+        elif start + 1 in highlights:
+            limit = min(limit, start + 3)
+        options = []
+        for stop in range(start + 1, limit + 1):
+            if closing is not None and start <= closing < stop and (start != closing or stop != closing + 2):
+                continue
+            next_start = words[stop]["start"] if stop < len(words) else duration
+            available = next_start - words[stop - 1]["start"]
+            deficit = round(max(0, MIN_READING_SECONDS - available) * FRAMES_PER_SECOND)
+            missing, broken_links, orphans, stacks = costs[stop]
+            broken = stop < group.stop and _links_forward(words[stop - 1])
+            cost = (missing + deficit, broken_links + int(broken), orphans + int(stop - start == 1), stacks + 1)
+            options.append((cost, stop))
+        costs[start], breaks[start] = min(options)
+    start = group.start
+    while start < group.stop:
+        yield range(start, breaks[start])
+        start = breaks[start]
 
 
 def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS, colored=()):
@@ -214,12 +238,43 @@ def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS, c
                 else word.display_text()
             )
             text = text.replace("*", "")
+            text = BRAND_NAMES.get(text.casefold(), text)
             magnitude = KEYWORD_SCALE if index in accents and group.start != closing else 1
             specs.append(WordSpec(text, word.start, color, magnitude))
         align = "right" if number % 2 else "left"
+        phrase = " ".join(spec.text.casefold().strip(COMPARISON_PUNCTUATION) for spec in specs)
+        focus = next((index for index in group if index in accents and len(spoken[index].key) > 2
+                      and spoken[index].key not in BRAND_NAMES), None)
         if group.start == closing:
             lines = [TitleLine("serif", specs[:1]), TitleLine("heavy", specs[1:])]
             placed = build_title(lines, TITLE_WIDTH, heavy_max_size=HEAVY_MAX, serif_size=SERIF_MAX)
+        elif phrase in ENUMERATED_CONCEPTS:
+            items = [WordSpec(spec.text.upper(), spec.start, WHITE if index == 2 else YELLOW)
+                     for index, spec in enumerate(specs)]
+            lines = [TitleLine("heavy", row) for row in (items[:1], items[1:2], items[2:])]
+            placed = build_title(lines, MAX_STACK_WIDTH, heavy_max_size=HEAVY_MAX)
+            placed[0].accent_until = placed[1].start - lead
+            placed[1].accent_until = placed[3].start - lead
+        elif focus is not None and duration >= MIN_LINT_SECONDS:
+            # Fit the focal line independently so wrapping never shrinks the whole caption.
+            position = focus - group.start
+            if phrase in CAPTION_CONCEPTS:
+                lines = [TitleLine("heavy", [WordSpec(spec.text.upper(), spec.start, YELLOW)]) for spec in specs]
+                if len(lines) > 2:
+                    lines = [TitleLine("heavy", [line.words[0] for line in lines[:2]]),
+                             TitleLine("heavy", [line.words[0] for line in lines[2:]])]
+            else:
+                key = specs[position]
+                lines = [TitleLine("grotesk", specs[:position]),
+                         TitleLine("heavy", [WordSpec(key.text.upper(), key.start, key.color)]),
+                         TitleLine("grotesk", specs[position+1:])]
+                lines = [line for line in lines if line.words]
+            for line in lines:
+                if line.kind == "grotesk":
+                    for spec in line.words:
+                        spec.scale = 1
+                    line.size = fit_size([" ".join(spec.text for spec in line.words)], GROTESK, MAX_STACK_WIDTH, 78)
+            placed = build_title(lines, MAX_STACK_WIDTH, heavy_max_size=156, fit_each_heavy_line=True)
         else:
             split = 1 if group.start + 1 in highlights else 2
             if len(specs) > 2 and _links_forward(words[group.start + split - 1]):
@@ -253,7 +308,7 @@ def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS, c
                 block.offset = (round(UPPER_CENTER_X - (left + right) / 2), round(SAFE_TOP + TITLE_INSET - top))
         yield block
         for index, word in zip(group, placed):
-            if index in highlights:
+            if index in highlights and word.weight != "heavy":
                 event = highlights[index]
                 yield Accent(
                     event,
@@ -289,7 +344,7 @@ def _halfway(tight, pull, zoom):
     return (sqrt(close * wide) - 1) / zoom
 
 
-def _timeline(events, centers, duration, zoom, span, words=(), *, protected=False):
+def _timeline(events, centers, duration, zoom, span, words=(), *, protected=False, dynamic=True):
     # Aim toward a close talking shot. Avoid magnifying a face that already fills the frame.
     push = min(MAX_PUSH, max(ZOOM_PULL, EYE_SPAN_SOURCE_PX / span - 1)) / DEFAULT_STRENGTH
     phrases_with_steps = repeated_phrases(words)
@@ -319,6 +374,15 @@ def _timeline(events, centers, duration, zoom, span, words=(), *, protected=Fals
         # A close face takes smaller steps, but each one has to be noticeable.
         peak = min(MAX_PUSH, max(push * DEFAULT_STRENGTH, ZOOM_PULL * len(phrase.beats)))
         _step_through(phrase, words, angles, kept, peak, duration)
+    if dynamic and duration > OPENING_BEAT_SECONDS and not any(0 < time <= OPENING_BEAT_SECONDS for time in angles):
+        # Open tight and release on a spoken beat. Do not duplicate an existing early cut.
+        beat = next((word["start"] for word in words if .45 <= word["start"] <= OPENING_BEAT_SECONDS), .56)
+        minimum_scales[0] = MIN_SHOT_STEP * (1 + ZOOM_DRIFT)
+        angles[beat] = 0.
+    if not dynamic:
+        # Repeated phrases can also introduce steps, including one at time zero.
+        angles = {0: 0., **{time: scale for time, scale in angles.items() if time > OPENING_BEAT_SECONDS}}
+        minimum_scales.pop(0, None)
     keyframes = []
     starts = sorted(angles)
     for moment, stop in zip(starts, [*starts[1:], duration]):
@@ -392,20 +456,29 @@ def _series_counter(job, scenes, centers, span, duration):
 def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
     """Use one set of times for the image, the stack and the mix."""
     with use_brand_fonts(project_fonts(job["output"], job["input"])):
-        identity = project_identity(job["output"])
+        preferences = project_preferences(job["output"])
+        identity = preferences.identity
+        if preferences.music == "off":
+            job = {**job, "music": None}
         plan = _build(apply_identity(job, identity), words, events, duration, cuts, centers, span, folder,
-                      protected=bool(identity))
+                      protected=bool(identity), dynamic=preferences.dynamic)
+        apply_backdrop(plan, preferences)
         if identity:
             plan.baseline = Direction.measure(plan)
         return plan
 
 
-def _build(job, words, events, duration, cuts, centers, span, folder, *, protected):
-    zoom = job["editorial"].get("zoom", 1.0)
+def _build(job, words, events, duration, cuts, centers, span, folder, *, protected, dynamic):
+    zoom = render_preferences(job).get("zoom", 1.0)
     level = job.get("music_level_db", MUSIC_DEFAULT_LEVEL_DB)
     validate_preferences({"music_level_db": level, "zoom": zoom})
-    timeline = _timeline(events, centers, duration, zoom, span, words, protected=protected)
+    timeline = _timeline(events, centers, duration, zoom, span, words, protected=protected, dynamic=dynamic)
     scenes, icons = build_scenes(job, timeline, duration, folder, centers)
+    if dynamic:
+        from auto_inserts import InsertScene
+        for scene in scenes:
+            if isinstance(scene, InsertScene):
+                scene.punch = True
     comment, title_start = _comment(job, words, scenes, centers, span, duration)
     title = _title(job["hook"], duration, title_start)
     title_end = title_start + MAX_TITLE_SECONDS
@@ -439,4 +512,9 @@ def _build(job, words, events, duration, cuts, centers, span, folder, *, protect
         premium=job.get("premium") is True,
     )
     stabilize_icons(plan, centers, cuts)
+    if (dynamic and duration > OPENING_BEAT_SECONDS
+            and not any(0 < time <= OPENING_BEAT_SECONDS for time in transition_times(plan))):
+        # An insert can hide the camera cut. Carry its beat over the composed frame.
+        beat = next(time for time in timeline.cut_times() if 0 < time <= OPENING_BEAT_SECONDS)
+        plan.pixelates.insert(0, Pixelate(beat))
     return plan

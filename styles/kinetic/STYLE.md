@@ -122,7 +122,19 @@ Es una **hipótesis, no una regla comprobada**. En una lista o una demostración
 - 2026-11-26 · **Las manitos tienen los cuatro dedos bien separados** (índice, tres doblados con su rayita y el pulgar): la anterior parecía que le faltaba uno. Una prueba lo controla.
 - 2026-11-29 · **Los objetos pixel con partes repetidas van parejos y centrados** (Guido, con #4 · gancho 3 · v9: «este y este pixel art está desalineada las columnas»). Columnas, renglones, ventanas o barras de un dibujo tienen el mismo ancho y el mismo espacio entre sí, y quedan centradas en el objeto (simétricas respecto de su eje, como el frontón del edificio). En un dibujo nuevo de `pixel_props.py`, contá las celdas: el total tiene que dar el mismo margen a los dos lados. Arreglado en el edificio oficial (`building`), con su prueba.
 
+## Variedad visual según la dirección
+
+Aplicá [variedad entre ideas](../../skill-rules/editar-reels.md#variedad-entre-ideas). El fondo de los actores pixel puede ser la toma desenfocada con `reels.backdrop` en el perfil o `fondo` en el proyecto, valor `footage`. El valor `style` conserva el fondo del estilo. Verificá los actores agregados a mano antes de dibujar. Compará la composición en el MP4, incluso si cambia el dibujo. En la enumeración «marca, modelo y año», el acento de color pasa al elemento que entra. Conservá la lista legible al final.
+
+## Jerarquía de la palabra y libertad visual
+
+El estilo guía el movimiento, el color y el ritmo. Combiná la mascota y el pixel art con tipografía de impacto, capturas auténticas, logos reconocibles y otros recursos si explican mejor lo que cambia. Al nombrar Instagram y Facebook, hacé entrar cada logo con su palabra y reunilos al mostrar la publicación simultánea. Evitá duplicar la misma información en un título, subtítulo e ilustración.
+
+En el cuerpo elegí el sustantivo, cifra o verbo que cambia la idea. Dale una línea propia, mayúsculas, mayor tamaño legible y entrada sincronizada. Un subrayado solo se pierde en el teléfono. Reservá contraste para los próximos golpes. Conservá el nombre y la ortografía de cada marca. En frases como «inteligencia artificial» mantené la primera palabra hasta que se lea la última, con cada entrada a tiempo de voz. Revisá cada aparición en las hojas de teléfono. Si otra expresión se parte, probala en otra pieza antes de extender la lista común.
+
 ## Control de entrega
+
+Aplicá la [base de reels](../../skill-rules/editar-reels.md#ritmo-y-música) por campo. En la apertura dinámica, entrá con un plano cercano y soltalo sobre una palabra de la primera frase si todavía no hay un cambio. En ilustraciones de varios estados, cada novedad tiene su propio impulso breve. Conservá espacio para leer, la cara libre y el movimiento lateral de los personajes. Una base enérgica acompaña la voz desde el inicio.
 
 Con `protect_kinetic: true` en la ficha del director, partí de `build_job_plan` con la persona en `project.txt`. Se hereda su identidad pixel. Personalizá sobre ese plan y revisá la diferencia. Podés sincronizar un gesto con otra palabra, sumar un movimiento o sustituir una escena por otra que explique mejor la acción. Antes de dibujar cuadros o video, el motor compara cantidades de sonidos, sonidos pixel, acentos, transiciones y escenas pixel y comprueba que conserve la música elegida. Mantené activos el retrato automático y la transición de idea cuando haya escenas de apoyo. El encuadre sigue sujeto a la revisión de la cara.
 
@@ -182,3 +194,7 @@ Cuando una idea termina justo antes de una pausa protegida, el objeto y el gesto
 `pixel_direction.py` reserva una escena por idea cuando hay espacio. Puede anticipar su entrada hasta 120 ms dentro de una pausa disponible. El dibujo conserva el tamaño con tres veces más detalle por eje. Solo el actor que se mueve rápido lleva desenfoque, con una exposición de medio cuadro y un rastro máximo de 18 px. Las letras, la cara y los objetos quietos conservan sus bordes. En un plan manual activalo en `StageActor` con `motion_blur=True`. Antes de mezclar, revisá el recorrido completo frente al texto y la cara. El registro final identifica la secuencia para controlar su duración y repetición.
 
 `pixel_audio.py` sintetiza seis gestos originales. La entrada asciende, el problema cae, el descubrimiento recorre tres notas, el cierre resuelve y el aire acompaña una transición suave. La verificación usa un solo toque en el cambio de dirección de la tilde. Cada pico respeta la separación entre efectos y solo una idea puede llevar intensidad media. En todas las mezclas kinéticas automáticas la voz atenúa los efectos hasta 6 dB. En una pausa recuperan gradualmente su nivel. En un plan manual se activa con `ReelPlan(…, duck_effects=True)`. Comprobá el nivel efectivo en `.sound.json` y escuchá la mezcla.
+
+### Acción y lectura
+
+Aplicá [acción y lectura](../../skill-rules/editar-reels.md#acción-y-lectura-en-todo-el-reel) desde el plan. Revisá los intervalos de `graphics.hold`, `text.reading` y `camera.presenter` en el video. El movimiento interno requiere revisión visual. En una división registrá la caja y los ojos del recorte efectivo. Con fondo de toma y actores pixel, usá `SplitStage` para el acercamiento con fundido. Para arte propio reutilizá `blend_portrait` y `portrait_geometry` en render y medición. Evitá que el recorte oculte pelo, ojos o mentón.

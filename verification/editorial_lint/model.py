@@ -1,5 +1,9 @@
 """Editorial linter types: what each rule measures, what it finds and the rule registry."""
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .direction import ReelPreferences
 
 from results import ERROR, INFO, WARNING  # noqa: F401  (re-exported for the rules)
 
@@ -45,6 +49,8 @@ class LintContext:
     protected: bool = False
     hyperframes: bool = False
     transitions: tuple = ()
+    reel_preferences: "ReelPreferences | None" = None
+    recurring_background: tuple | None = ()
 
     def of_kind(self, kind):
         return [element for element in self.elements if element.kind == kind]

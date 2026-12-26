@@ -79,3 +79,20 @@ def test_spawn_replays_a_split_with_no_shared_recorder():
     split = SplitStage(PixelStageScene(0, 1, [actor]))
     with multiprocessing.get_context("spawn").Pool(1) as pool:
         assert pool.apply(split.layout_parts, (.52,)) == split.layout_parts(.52)
+
+
+def test_footage_split_centers_off_axis_eyes_and_feathers_the_join():
+    actor = StageActor(next(iter(PROPS)), ((0, (500, 700)),), 0)
+    base = PixelStageScene(0, 1, [actor])
+    base.use_footage = True
+    split = SplitStage(base, graphic_top=400)
+    frame = Image.new("RGB", CANVAS_SIZE, "lime")
+    ImageDraw.Draw(frame).ellipse((150, 625, 180, 655), fill="blue")
+    context = FrameContext(.5, frame, None, (165, 640), eye_span=175)
+    image = np.asarray(split.render(context))
+    x, y = map(round, split.eye_point(context))
+    assert 200 < x < 250 and tuple(image[y, x, :3]) == (0, 0, 255)
+    assert tuple(image[y, 0, :3]) == (0, 255, 0)
+    assert split.face_box(context) == split.face_box(FrameContext(.5, None, None, (165, 640), eye_span=175))
+    assert 0 < int(image[925, 730, 1]) - int(image[880, 730, 1]) < 70
+    assert image[980, 730, 1] == 255

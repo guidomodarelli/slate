@@ -655,7 +655,7 @@ def test_a_rest_the_person_asked_for_stays_white(tmp_path):
     cues = [{"word_index": 3, "intent": "focus"},
             *({"word_index": index, "intent": "rest"} for index in (7, 11, 16, 19, 24, 28, 32, 36))]
     plan = native_plan(tmp_path, text=PLAIN_TALK, editorial={"gap": 1.5, "cues": cues})
-    assert _colored(plan)[1] == ["nueva"], diagnosis(
+    assert _colored(plan)[1] == ["NUEVA"], diagnosis(
         f"se pintó un descanso pedido {_colored(plan)[1]}", "la indicación de la persona manda", "keywords.py")
 
 
@@ -1053,3 +1053,113 @@ def test_reviewer_recognizes_repeated_icons_and_the_whole_transition(tmp_path):
     assert "one" in report.detail and "two" in report.detail and "menos" in report.detail, diagnosis(
         f"no se detectó la secuencia fugaz ({report.detail})", "cada secuencia cuenta como una escena", "auto_inserts.py"
     )
+
+
+def test_opening_pulse_tracks_percussive_attacks_without_confusing_gain_with_energy():
+    from sound import opening_pulse, SAMPLE_RATE
+    from editorial_lint.direction import pulse_issue
+    samples = np.zeros((SAMPLE_RATE * 8, 2))
+    assert pulse_issue(opening_pulse(samples))
+    for start in range(SAMPLE_RATE // 4, len(samples), SAMPLE_RATE // 4):
+        samples[start:start+1200] = np.hanning(1200)[:, None]
+    assert not pulse_issue(opening_pulse(samples))
+    assert opening_pulse(samples * .1) == opening_pulse(samples)
+    samples[:2*SAMPLE_RATE] = 0
+    assert pulse_issue(opening_pulse(samples))
+    samples[:1200] = np.hanning(1200)[:, None]
+    assert opening_pulse(samples)["first"] == 0
+    assert not pulse_issue(opening_pulse(samples))
+
+
+def test_piece_can_turn_music_off_and_keep_the_dynamic_opening(tmp_path):
+    from direction_guard import transition_times
+    (tmp_path / "project.txt").write_text("para: ezequiel\nmusica: off\n")
+    plan = native_plan(tmp_path, text=LONG_TALK, editorial={"cues": []})
+    assert plan.music_path is None
+    assert any(0 < time <= 1 for time in transition_times(plan))
+    (tmp_path / "project.txt").write_text("para: ezequiel\nritmo: calm\n")
+    calm = native_plan(tmp_path, text=LONG_TALK, editorial={"cues": []})
+    assert calm.music_path == "tema.wav"
+    assert not any(0 < time <= 1 for time in transition_times(calm))
+
+
+def test_short_hook_is_ready_for_a_longer_join(tmp_path):
+    from direction_guard import transition_times
+    plan = native_plan(tmp_path, editorial={"cues": []})
+    assert any(0 < time <= 1 for time in transition_times(plan))
+
+
+def test_opening_photo_keeps_a_visible_transition(tmp_path):
+    from PIL import Image
+    from direction_guard import transition_times
+    path = tmp_path / "photo.jpg"
+    Image.new("RGB", (540, 960), "blue").save(path)
+    plan = native_plan(tmp_path, text=LONG_TALK, inserts=[dict(path=str(path), start=0, end=2)])
+    assert any(0 < time <= 1 for time in transition_times(plan))
+
+
+def test_calm_profile_preserves_zoom_and_edge_protection(tmp_path):
+    from editorial_lint.direction import zoom_directions
+    (tmp_path / "project.txt").write_text("para: guido\nritmo: calm\n")
+    plan = native_plan(tmp_path, text=LONG_TALK, zoom=.1, centers=np.tile([160., 760.], (600, 1)))
+    assert plan.framing_timeline.keyframes[0][1].face_x == 0
+    assert zoom_directions(plan.framing_timeline.base_zooms) == {"acercamiento", "alejamiento"}
+
+
+def test_calm_opening_holds_even_during_a_list(tmp_path):
+    (tmp_path / "project.txt").write_text("ritmo: calm\n")
+    plan = native_plan(tmp_path, text="Sin jefe. Sin horarios. Sin excusas. " + LONG_TALK)
+    assert plan.framing_timeline.keyframes[0][1].zoom == 1
+    assert all(time > 1 for time in plan.framing_timeline.cut_times())
+
+
+def test_compound_focus_builds_together_without_a_premature_stroke(tmp_path):
+    from auto_plan import StageCaption, Accent
+    text = "Usá inteligencia artificial para crear un video animado. " + LONG_TALK
+    plan = native_plan(tmp_path, text=text, editorial={"cues": [dict(word_index=1, intent="focus")]})
+    concept = next(block for block in plan.text_blocks if isinstance(block, StageCaption)
+                   and any(word.text == "INTELIGENCIA" for word in block.words))
+    assert [word.text for word in concept.words] == ["INTELIGENCIA", "ARTIFICIAL"]
+    assert concept.words[0].start < concept.words[1].start < concept.end
+    assert all(word.weight == "heavy" for word in concept.words)
+    assert not any(isinstance(block, Accent) and block.caption is concept for block in plan.text_blocks)
+
+
+def test_list_emphasizes_every_item_on_the_spoken_beat(tmp_path):
+    from auto_plan import StageCaption
+    plan = native_plan(tmp_path, text="Elegí marca, modelo y año. " + LONG_TALK)
+    group = next(block for block in plan.text_blocks if isinstance(block, StageCaption)
+                 and any(word.text == "MARCA" for word in block.words))
+    assert [word.text for word in group.words] == ["MARCA", "MODELO", "Y", "AÑO"]
+    assert [word.start for word in group.words] == pytest.approx([.28, .56, .84, 1.12])
+
+    from PIL import Image
+    for time, expected in [(.4, 0), (.68, 1), (1.19, 3)]:
+        accented = []
+        for index in (0, 1, 3):
+            canvas = Image.new("RGBA", (1080, 1920))
+            group.draw(canvas, group.moment_at(time), only_word=index)
+            pixels = np.asarray(canvas)
+            if np.any((pixels[..., 0] > 185) & (pixels[..., 2] < 80) & (pixels[..., 3] > 150)):
+                accented.append(index)
+        assert accented == [expected]
+
+
+def test_pixel_backdrop_uses_the_active_footage_only_when_requested(tmp_path):
+    from PIL import Image
+    from direction_guard import apply_backdrop, project_preferences
+    from pixel_stage import PixelStageScene, StageActor
+    from scenes import FrameContext
+    plan = native_plan(tmp_path)
+    stage = PixelStageScene(0, 2, [StageActor("robot", ((0, (480, 715)),), 0, height=310)])
+    plan.scenes.append(stage)
+    footage = Image.new("RGB", (1080, 1920), "red")
+    context = FrameContext(.7, footage, None, (540, 850))
+    record = tmp_path / "project.txt"
+    record.write_text("para: guido\n")
+    apply_backdrop(plan, project_preferences(plan.output_path))
+    red, green, blue = stage.render(context).getpixel((155, 730))
+    assert red > green + 50 and red > blue + 50
+    record.write_text("para: guido\nfondo: style\n")
+    apply_backdrop(plan, project_preferences(plan.output_path))
+    assert stage.render(context).getpixel((155, 730))[0] < red

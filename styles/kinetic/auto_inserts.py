@@ -18,7 +18,7 @@ from face_avoidance import face_boxes, ink_boxes, keep_off_face
 from reel_contracts import CLIP_INSERT_LABEL, SCENE_LINK, STILL_INSERT_LABEL
 from graphics import vignette_image
 from layout_record import KIND_GRAPHIC, active_recorder
-from motion import ease_out_cubic, paste_rgba
+from motion import ease_out_cubic, paste_rgba, spring_pop
 from overlays import POP_SECONDS, Overlay
 from pixel_morph import MORPH_SECONDS, switch_order
 from pixel_stage import BOB_PERIOD_SECONDS, BOB_PX, DEFAULT_BACKGROUND_PIXEL, pixel_grid_background
@@ -36,6 +36,9 @@ from editorial_lint.constants import MIN_ILLUSTRATION_SIDE_PX
 CONTENT_SIZE = (SAFE_RIGHT - SAFE_LEFT - 56, 570)
 CONTENT_CENTER_Y = 810
 INTRO_SCALE = 0.88
+PUNCH_SECONDS = .32
+PUNCH_START_SCALE = .70
+PUNCH_DRIFT = .055
 # The longest side of the drawing at rest: the smallest the editorial lint accepts on a phone.
 ICON_SIDE = MIN_ILLUSTRATION_SIDE_PX
 ICON_MARGIN = 20
@@ -158,6 +161,7 @@ class InsertScene(GraphicCutaway):
         entry = entries[0]
         super().__init__(entry["start"], entries[-1]["end"])
         self.states = entries
+        self.punch = False
         self.layout_scene = SCENE_LINK.join(item["id"] for item in entries)
         self.path = Path(entry["path"])
         self.still = self.path.suffix.casefold() in STILL_IMAGES
@@ -215,6 +219,12 @@ class InsertScene(GraphicCutaway):
 
     def _box(self, time):
         scale = INTRO_SCALE + (1 - INTRO_SCALE) * ease_out_cubic(self.progress(time))
+        if self.punch and self.still:
+            state = next(item for item in reversed(self.states) if item["start"] <= time)
+            elapsed = time - state["start"]
+            progress = min(1., elapsed / max(.01, state["end"] - state["start"]))
+            scale = PUNCH_START_SCALE + (1 - PUNCH_START_SCALE) * spring_pop(elapsed, PUNCH_SECONDS)
+            scale += PUNCH_DRIFT * progress
         size = self.size if self.still else self._clip(time)[1]
         width, height = (max(1, round(value * scale)) for value in size)
         left = round(SAFE_CENTER_X - width / 2)

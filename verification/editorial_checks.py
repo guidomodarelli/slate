@@ -6,7 +6,8 @@ import sys
 from reel_contracts import (EDITORIAL_SUFFIX, JOINED_EDITORIAL_KEY, JOINED_PATH_KEYS, JOINED_PIECES_KEY,
                             KIND_GRAPHIC, KIND_TEXT,
                             SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, WORDS_SUFFIX, companion_path)
-from editorial_lint.constants import MISSING_LAYER_RULE
+from editorial_lint.constants import MISSING_LAYER_RULE, MIN_LINT_SECONDS, OPENING_BEAT_SECONDS
+from editorial_lint.direction import reel_preferences
 from editorial_lint.context import parse_exceptions, project_fields
 from kinetic_delivery import is_illustration
 from results import CheckResult, ERROR, INFO, OK, WARNING
@@ -22,7 +23,26 @@ def has_editorial_report(video_path):
     return os.path.isfile(companion_path(video_path, EDITORIAL_SUFFIX))
 
 
-def _review_report(video_path, transcription_path=None, *, partial=False):
+def check_reel_energy(report, fields, *, duration=None, opening=True):
+    """The EKIA report proves the opening cues and music presence but not the source track's pulse."""
+    if report["height"] <= report["width"]:
+        return []
+    settings = reel_preferences(fields)
+    results = []
+    long_enough = (report["duration"] if duration is None else duration) >= MIN_LINT_SECONDS
+    if opening and long_enough and settings.dynamic and not any(event["layer"] in {"camera", "graphic"}
+                                    and 0 <= event["start"] <= OPENING_BEAT_SECONDS for event in report["events"]):
+        results.append(CheckResult(CHECK_NAME, ERROR, "Apertura quieta. Mové la cámara o animá una idea en el primer segundo."))
+    if report.get("audio", {}).get("has_music"):
+        if settings.music == "off":
+            results.append(CheckResult(CHECK_NAME, ERROR, "La pieza pide omitir la música añadida."))
+        elif long_enough and settings.music == "energetic":
+            results.append(CheckResult(CHECK_NAME, WARNING,
+                                       "El informe no mide el pulso de la pista. Escuchá su arranque y la mezcla con la voz."))
+    return results
+
+
+def _review_report(video_path, transcription_path=None, *, delivery=None, duration=None, opening=True):
     """Reuse the kit checks against the current MP4 and preserve any findings from the render."""
     tools = os.path.join(KIT_FOLDER, "tools")
     if tools not in sys.path:
@@ -39,8 +59,10 @@ def _review_report(video_path, transcription_path=None, *, partial=False):
         layers = {event["layer"] for event in report["events"]}
         missing = {label for layer, label in REQUIRED.items() if layer not in layers}
         findings = dict.fromkeys((SEVERITIES[issue["severity"]], issue["message"]) for issue in issues
-                                 if not (partial and issue["code"] == "missing_layer"))
+                                 if not (delivery and issue["code"] == "missing_layer"))
         results = [CheckResult(CHECK_NAME, status, message) for status, message in findings]
+        results.extend(check_reel_energy(report, project_fields(delivery or video_path),
+                                         duration=duration, opening=opening))
     except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError, ZeroDivisionError) as error:
         return [CheckResult(CHECK_NAME, ERROR, f"ERROR: no pude verificar «{path}» ({error}). POR QUÉ: falta "
                             "confirmar las capas del video. CÓMO: revisá la instalación de EKIA y conservá los "
@@ -85,7 +107,7 @@ def _editorial_videos(manifest, cuts_path):
     return videos
 
 
-def check_joined_editorial(manifest, cuts_path):
+def check_joined_editorial(manifest, cuts_path, duration):
     """Check each public render on its own timeline. Its first camera cue starts at the piece boundary."""
     findings = []
     missing_in_all = None
@@ -95,8 +117,8 @@ def check_joined_editorial(manifest, cuts_path):
         return [CheckResult(CHECK_NAME, ERROR, f"ERROR: no pude recorrer las piezas de «{cuts_path}» ({error}). "
                             "POR QUÉ: no se pueden verificar los informes originales. CÓMO: restaurá las listas "
                             "de cortes de las piezas y revisá sus rutas antes de volver a unir.")]
-    for video in videos:
-        results, missing = _review_report(video, partial=True)
+    for index, video in enumerate(videos):
+        results, missing = _review_report(video, delivery=cuts_path, duration=duration, opening=index == 0)
         missing_in_all = missing if missing_in_all is None else missing_in_all & missing
         for result in results:
             findings.append(CheckResult(result.name, result.status, f"{os.path.basename(video)} · {result.detail}"))
