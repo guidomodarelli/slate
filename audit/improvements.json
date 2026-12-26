@@ -3219,6 +3219,26 @@
         "skill-rules/estudios/sales-structure.md",
         "skill-rules/preproduccion.md"
       ]
+    },
+    {
+      "id": "M79",
+      "title": "Unificar el proyecto, la transcripción y la lista de cortes",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Unificar el formato de trabajo y retirar compatibilidad con versiones anteriores sin alterar los originales.",
+      "date": "2026-12-25",
+      "commit": "1b68db300ccf",
+      "evidence": "Dos lectores podían aplicar estilos o excepciones distintos a la misma pieza. Ahora buscan project.txt dentro de 3 Edited y leen .cuts.json. Un archivo que mezcla listas de una y de varias fuentes se rechaza antes de editar. No se migran ni se borran los originales.",
+      "verified_by": "Pasaron 51 pruebas de corte, 35 de transcripción y 162 de verificación en esta capa. Se probaron el límite de búsqueda del proyecto, la lectura por fuente y el rechazo de listas ambiguas con datos sintéticos. Se excluyeron casos de crudos privados y de otras plataformas.",
+      "files": [
+        "AGENTS.md",
+        "cutting/cut_manifest.py",
+        "transcription/transcribe.py",
+        "verification/reel_contracts.py",
+        "verification/tests/test_project_layout.py",
+        "verification/tests/test_verification.py"
+      ]
     }
   ],
   "renamed_paths": [
@@ -3423,12 +3443,12 @@
       "assets/guido/instagram/profile_photo.png"
     ],
     [
-      "<reel>.cortes.json (se sigue leyendo)",
+      "<reel>.cortes.json",
       "<reel>.cuts.json"
     ],
     [
-      "3 Editados/<proyecto>/proyecto.txt (se sigue leyendo)",
-      "3 Editados/<proyecto>/project.txt"
+      "3 Editados/<proyecto>/proyecto.txt",
+      "3 Edited/<proyecto>/project.txt"
     ],
     [
       "<carpeta del reel>/revision/<reel>_cuadros.jpg",
