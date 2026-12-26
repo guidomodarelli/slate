@@ -3472,6 +3472,46 @@
         "verification/reel_contracts.py",
         "verification/tests/test_editorial_lint.py"
       ]
+    },
+    {
+      "id": "M87",
+      "title": "Dar impulso al inicio y heredar ritmo y música por separado",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió que los reels capten la atención desde el inicio y que cada cliente pueda cambiar solo lo que necesita.",
+      "date": "2026-12-26",
+      "commit": null,
+      "evidence": "El primer cambio de plano del borrador v4 llegaba a los 1,85 s. La pista tenía menos de un ataque marcado por segundo. En la v5 el plano cambia a los 0,33 s y la pista supera tres ataques por segundo. El ritmo de la voz, la pertinencia y el interés se revisan escuchando la mezcla y mirando el montaje.",
+      "verified_by": "Comparación de las pistas y de los dos planes. El control de apertura rechaza la v4 y acepta la v5. Pruebas de ritmo y música independientes, anulación por pieza, herencia en los tres perfiles y conservación del volumen relativo a la voz.",
+      "files": [
+        "AGENTS.md",
+        "cutting/piece_join.py",
+        "verification/checks.py",
+        "verification/pre_upload_hook.py",
+        "profiles/ezequiel.director.json",
+        "profiles/ezequiel.md",
+        "profiles/guido.md",
+        "profiles/multitas.md",
+        "skill-rules/editar-reels.md",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/auto_inserts.py",
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/direction_guard.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/sound.py",
+        "styles/kinetic/tests/test_automatic.py",
+        "styles/kinetic/tests/test_insert_scale.py",
+        "verification/editorial_checks.py",
+        "verification/editorial_lint/README.md",
+        "verification/editorial_lint/constants.py",
+        "verification/editorial_lint/context.py",
+        "verification/editorial_lint/direction.py",
+        "verification/editorial_lint/model.py",
+        "verification/editorial_lint/rules/direction.py",
+        "verification/reel_contracts.py",
+        "verification/tests/test_editorial_lint.py"
+      ]
     }
   ],
   "renamed_paths": [

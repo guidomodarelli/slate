@@ -361,14 +361,15 @@ def _report(upload):
     from reel_contracts import find_cuts_manifest
     from terminal_report import Reporter
     try:
-        if upload.skill != REEL_SKILL and not looks_like_reel(probe_video(upload.video)):
+        info = probe_video(upload.video) if upload.skill != REEL_SKILL else None
+        if info and not looks_like_reel(info):
             if has_editorial_report(upload.video):
                 results = check_editorial_report(upload.video, upload.transcription)
             else:
                 cuts_path = find_cuts_manifest(upload.video)
                 if cuts_path is None:
                     return None
-                results = check_joined_editorial(load_cuts_manifest(cuts_path), cuts_path)
+                results = check_joined_editorial(load_cuts_manifest(cuts_path), cuts_path, info["duration"])
         else:
             results, _ = verify_reel(upload.video, upload.transcription, director_sheets=False)
     except Exception as error:   # fallar cerrado: lo que no se pudo verificar no se sube

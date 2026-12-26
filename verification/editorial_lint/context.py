@@ -1,14 +1,16 @@
 """Reads what the rules measure: layout, sound, video and the project exceptions."""
 import json
 import os
+from itertools import chain
+from pathlib import Path
 
 from layout_checks import layout_path_for, load_layout
-from reel_contracts import KIND_FACE, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, has_kinetic_record, project_files
+from reel_contracts import KIND_FACE, WORK_SUFFIX, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, has_kinetic_record, project_files
 from sound_checks import load_sound_record
 
 from .constants import (EXCEPTION_KEY, EXCEPTION_SEPARATOR, KINETIC_STYLE, MOTION_GRAPHICS_STYLES,
                         STUDIO_DURATION_TOLERANCE_SECONDS, STUDIO_MOVIE, STYLE_KEY)
-from .direction import protected_identity
+from .direction import reel_preferences
 from .model import LintContext
 from .rules.story import review_reel
 from .breath_measure import measure_kept_breaths
@@ -32,11 +34,32 @@ def project_records(reel_path):
 def project_fields(reel_path):
     """Local review notes replace exceptions without erasing the project's identity."""
     fields = []
-    for index, (_, record) in enumerate(project_records(reel_path)):
-        missing = {"para", STYLE_KEY} - dict(fields).keys()
-        fields.extend((key, value) for key, value in record if index == 0 or key in missing)
-        if {"para", STYLE_KEY} <= dict(fields).keys():
+    destination = Path(reel_path).absolute()
+    records = project_records(destination)
+    stage = destination.parent
+    work = stage.parent.parent
+    # The director stages each attempt two levels below <output>.work.
+    if (stage.name.startswith("attempt-") and stage.parent.name.startswith("render-")
+            and work.name == destination.with_suffix(WORK_SUFFIX).name):
+        destination = work.parent / destination.name
+        records = chain(records, project_records(destination))
+    inherited = {"para", STYLE_KEY, "ritmo", "musica"}
+    for index, (_, record) in enumerate(records):
+        current, parent = dict(fields).get("para"), dict(record).get("para")
+        if current and parent and current.casefold() != parent.casefold():
             break
+        missing = inherited - dict(fields).keys()
+        fields.extend((key, value) for key, value in record if index == 0 or key in missing)
+        if inherited <= dict(fields).keys():
+            break
+    session = destination.with_suffix(WORK_SUFFIX) / "session.json"
+    if session.is_file() and not session.is_symlink():
+        draft = json.loads(session.read_text(encoding="utf-8-sig"))
+        if isinstance(draft, dict) and draft.get("profile") == dict(fields).get("para"):
+            if draft.get("no_music") is True:
+                fields.append(("musica", "off"))
+            elif draft.get("music") and "musica" not in dict(fields):
+                fields.append(("_selected_music", True))
     return fields
 
 
@@ -107,7 +130,8 @@ def load_context(reel_path, measure_video=True):
     if sound is None and motion_graphics:
         sound = studio_sound(reel_path, duration)
     try:
-        protected = bool(layout and not layout.silent_text and protected_identity(fields))
+        preferences = reel_preferences(fields) if layout and not layout.silent_text else None
+        protected = bool(preferences and preferences.identity)
     except (ValueError, OSError) as error:
         raise LintInputError(f"No pude validar el perfil de Kinetic. {error}") from error
     return LintContext(duration, fps, size, elements, sound,
@@ -117,4 +141,4 @@ def load_context(reel_path, measure_video=True):
                        review_reel(reel_path, duration), motion_graphics, layout is not None,
                        measure_rests(reel_path) if measure_video and motion_graphics else None,
                        layout is None or layout.camera_motion, protected, bool(layout and layout.hyperframes),
-                       layout.transitions if layout else ())
+                       layout.transitions if layout else (), preferences)

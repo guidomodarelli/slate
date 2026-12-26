@@ -20,7 +20,10 @@ from text_layers import TitleLine, WordBlock, WordSpec, build_stack, build_title
 from transcript import COMPARISON_PUNCTUATION, DISPLAY_TRIMMED_PUNCTUATION, Transcript
 from typography import GROTESK, HEAVY, SERIF, fit_size
 
-from direction_guard import Direction, apply_identity, project_identity
+from editorial_lint.constants import OPENING_BEAT_SECONDS, MIN_LINT_SECONDS
+from direction_guard import Direction, apply_identity, project_preferences, transition_times
+from editorial_lint.direction import opening_issue
+from effects import Pixelate
 from director.beats import CONNECTORS
 from director.direction import CLOSING_REQUESTS
 from director.profile_data import validate_preferences
@@ -289,7 +292,7 @@ def _halfway(tight, pull, zoom):
     return (sqrt(close * wide) - 1) / zoom
 
 
-def _timeline(events, centers, duration, zoom, span, words=(), *, protected=False):
+def _timeline(events, centers, duration, zoom, span, words=(), *, protected=False, dynamic=True):
     # Aim toward a close talking shot. Avoid magnifying a face that already fills the frame.
     push = min(MAX_PUSH, max(ZOOM_PULL, EYE_SPAN_SOURCE_PX / span - 1)) / DEFAULT_STRENGTH
     phrases_with_steps = repeated_phrases(words)
@@ -314,11 +317,20 @@ def _timeline(events, centers, duration, zoom, span, words=(), *, protected=Fals
                 else:
                     angle = 0
             angles[event["start"]] = angle
+    if dynamic and duration >= MIN_LINT_SECONDS and not any(0 < time <= OPENING_BEAT_SECONDS for time in angles):
+        # Open tight and release on a spoken beat. Do not duplicate an existing early cut.
+        beat = next((word["start"] for word in words if .45 <= word["start"] <= OPENING_BEAT_SECONDS), .56)
+        minimum_scales[0] = MIN_SHOT_STEP * (1 + ZOOM_DRIFT)
+        angles[beat] = 0.
     kept = sorted(angles)
     for phrase in phrases_with_steps:
         # A close face takes smaller steps, but each one has to be noticeable.
         peak = min(MAX_PUSH, max(push * DEFAULT_STRENGTH, ZOOM_PULL * len(phrase.beats)))
         _step_through(phrase, words, angles, kept, peak, duration)
+    if not dynamic:
+        # Repeated phrases can also introduce steps, including one at time zero.
+        angles = {0: 0., **{time: scale for time, scale in angles.items() if time > OPENING_BEAT_SECONDS}}
+        minimum_scales.pop(0, None)
     keyframes = []
     starts = sorted(angles)
     for moment, stop in zip(starts, [*starts[1:], duration]):
@@ -392,20 +404,28 @@ def _series_counter(job, scenes, centers, span, duration):
 def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
     """Use one set of times for the image, the stack and the mix."""
     with use_brand_fonts(project_fonts(job["output"], job["input"])):
-        identity = project_identity(job["output"])
+        preferences = project_preferences(job["output"])
+        identity = preferences.identity
+        if preferences.music == "off":
+            job = {**job, "music": None}
         plan = _build(apply_identity(job, identity), words, events, duration, cuts, centers, span, folder,
-                      protected=bool(identity))
+                      protected=bool(identity), dynamic=preferences.dynamic)
         if identity:
             plan.baseline = Direction.measure(plan)
         return plan
 
 
-def _build(job, words, events, duration, cuts, centers, span, folder, *, protected):
-    zoom = job["editorial"].get("zoom", 1.0)
+def _build(job, words, events, duration, cuts, centers, span, folder, *, protected, dynamic):
+    zoom = render_preferences(job).get("zoom", 1.0)
     level = job.get("music_level_db", MUSIC_DEFAULT_LEVEL_DB)
     validate_preferences({"music_level_db": level, "zoom": zoom})
-    timeline = _timeline(events, centers, duration, zoom, span, words, protected=protected)
+    timeline = _timeline(events, centers, duration, zoom, span, words, protected=protected, dynamic=dynamic)
     scenes, icons = build_scenes(job, timeline, duration, folder, centers)
+    if dynamic:
+        from auto_inserts import InsertScene
+        for scene in scenes:
+            if isinstance(scene, InsertScene):
+                scene.punch = True
     comment, title_start = _comment(job, words, scenes, centers, span, duration)
     title = _title(job["hook"], duration, title_start)
     title_end = title_start + MAX_TITLE_SECONDS
@@ -439,4 +459,8 @@ def _build(job, words, events, duration, cuts, centers, span, folder, *, protect
         premium=job.get("premium") is True,
     )
     stabilize_icons(plan, centers, cuts)
+    if dynamic and opening_issue(duration, transition_times(plan)):
+        # An insert can hide the camera cut. Carry its beat over the composed frame.
+        beat = next(time for time in timeline.cut_times() if 0 < time <= OPENING_BEAT_SECONDS)
+        plan.pixelates.insert(0, Pixelate(beat))
     return plan

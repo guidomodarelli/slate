@@ -130,3 +130,6 @@ MISSING_LAYER_RULE = "layers.missing"
 # Keep them supplemental. Use the existing long-reel window, not a quota per reference reel.
 MAX_STILL_SHARE = .5
 DIRECTION_GAP_SECONDS = 15.0
+OPENING_BEAT_SECONDS = 1.0
+PULSE_SAMPLE_SECONDS = 16
+MIN_ATTACKS_PER_SECOND = 1.5

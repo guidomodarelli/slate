@@ -18,6 +18,7 @@ import segments
 import video_encoder
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
                        FRAMES_PER_SECOND, GRAIN_STRENGTH, TRACKING_SIZE, VIDEO_CRF)
+from reel_contracts import SOUND_MUSIC_PULSE
 from direction_guard import Direction, check_direction, idea_transition, project_identity, transition_times
 from audio_preflight import warn_before_mix
 from editorial_lint.rules.story import review_words
@@ -368,7 +369,8 @@ def _music_record(soundtrack):
     music = soundtrack.music
     if music is None:
         return []
-    return [{SOUND_MUSIC_FILE_KEY: music.file, SOUND_MUSIC_START_KEY: 0.0, SOUND_MUSIC_END_KEY: music.duration,
+    return [{**({SOUND_MUSIC_PULSE: music.opening_pulse} if music.opening_pulse else {}),
+             SOUND_MUSIC_FILE_KEY: music.file, SOUND_MUSIC_START_KEY: 0.0, SOUND_MUSIC_END_KEY: music.duration,
              SOUND_MUSIC_LEVEL_KEY: music.level_db, SOUND_MUSIC_ABOVE_VOICE_KEY: music.above_voice_db,
              SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY: music.pause_above_voice_db}]
 

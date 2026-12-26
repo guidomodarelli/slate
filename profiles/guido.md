@@ -36,7 +36,7 @@ El pixel art 2D identifica a Guido. Usalo para contar lo que cambia, con voz y t
 
 ## Lo que le gusta y lo que no
 
-- **26/12/2026 · Kinetic.** Mejorá el plan existente. Conservá los sonidos pixel, las transiciones, los acercamientos y los alejamientos. El robot participa en la acción, por ejemplo mira la pregunta y señala lo que preparó. Revisá el [control del estilo](../styles/kinetic/STYLE.md#control-de-entrega) antes del borrador.
+- **26/12/2026 · Kinetic.** Mejorá el plan existente. Aplicá la [apertura dinámica y música enérgica](../skill-rules/editar-reels.md#ritmo-y-música) comunes. Conservá los sonidos pixel, las transiciones, los acercamientos y los alejamientos. El robot participa en la acción, por ejemplo mira la pregunta y señala lo que preparó. Revisá el [control del estilo](../styles/kinetic/STYLE.md#control-de-entrega) antes del borrador.
 - No le gusta: palabras separadas con huecos grandes (líneas repartidas a lo ancho). Siempre espacio normal entre palabras. Tampoco su cara en elementos gráficos (documentos, papeles).
 - **Le gusta mucho el pixel art:** los gráficos de sus videos (robotito, manitos, íconos, cosas de juego) van en pixel art.
 - **Prefiere sus assets 2D** (el robotito y los objetos de `assets/`, planos, con contorno oscuro) al pixel art 3D: el 27/11/2026 vio la prueba de Ink Studio (edificio, informe que cae y tilde, en 3D con aspecto pixel) al lado de sus assets y dijo «Me gusta más los assets de Guido». Las animaciones se arman con la escena pixel del motor (`PixelStageScene`) y sus assets; Ink Studio no se usa.

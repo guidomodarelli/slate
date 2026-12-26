@@ -36,7 +36,12 @@ from reel_contracts import (SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE, SOUND_F
 from thresholds import MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB
 from video_io import FFMPEG
 
+from editorial_lint.constants import PULSE_SAMPLE_SECONDS
+
 SAMPLE_RATE = 48000
+PULSE_WINDOW_HZ = 50
+ATTACK_THRESHOLD = .38
+ATTACK_SEPARATION_WINDOWS = 6
 CHANNELS = 2
 PEAK_LIMIT = 0.97
 SOUND_KINDS = ("whoosh", "soft_whoosh", "impact", "click", "chime", "pop", "tick")
@@ -167,6 +172,7 @@ class MixedMusic:
     level_db: float
     above_voice_db: float
     pause_above_voice_db: float = None
+    opening_pulse: dict = None
 
 
 @dataclass
@@ -334,9 +340,29 @@ def mix_effect(mix, effect, start):
     return mixed
 
 
-def decode_audio(media_path, operation="sound.decode_audio"):
+def opening_pulse(samples):
+    """Count distinct spectral attacks relative to the track's own loud frames, before ducking."""
+    size = SAMPLE_RATE // PULSE_WINDOW_HZ
+    section = samples[:SAMPLE_RATE * PULSE_SAMPLE_SECONDS]
+    count = len(section) // size
+    if not count:
+        return {"first": 0., "rate": 0.}
+    frames = section[:count*size].reshape(count, size, -1)
+    spectrum = np.abs(np.fft.rfft(frames * np.hanning(size)[None, :, None], axis=1)).mean(axis=2)
+    reference = np.percentile(np.linalg.norm(spectrum, axis=1), 95)
+    flux = np.linalg.norm(np.maximum(0, np.diff(spectrum, axis=0)), axis=1)
+    attacks = []
+    for index in np.flatnonzero(flux > max(reference, 1e-8) * ATTACK_THRESHOLD):
+        if not attacks or index + 1 - attacks[-1] >= ATTACK_SEPARATION_WINDOWS:
+            attacks.append(int(index) + 1)
+    seconds = count / PULSE_WINDOW_HZ
+    return {"first": attacks[0] / PULSE_WINDOW_HZ if attacks else seconds, "rate": len(attacks) / seconds}
+
+
+def decode_audio(media_path, operation="sound.decode_audio", *, seconds=None):
     """The audio of a video or audio file as float samples × CHANNELS at SAMPLE_RATE."""
-    result = subprocess.run([FFMPEG, "-v", "error", "-i", media_path, "-vn", "-ac", str(CHANNELS), "-ar", str(SAMPLE_RATE),
+    limit = [] if seconds is None else ["-t", str(seconds)]
+    result = subprocess.run([FFMPEG, "-v", "error", "-i", media_path, *limit, "-vn", "-ac", str(CHANNELS), "-ar", str(SAMPLE_RATE),
                              "-f", "s16le", "-"], capture_output=True)
     if result.returncode != 0:
         raise RuntimeError(f"{operation}: ffmpeg no pudo leer el audio de «{media_path}»: "
@@ -509,11 +535,12 @@ def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects
                                      EFFECT_DUCK_LOOKAHEAD_SECONDS, EFFECT_DUCK_ATTACK_SECONDS,
                                      EFFECT_DUCK_RELEASE_SECONDS)
     if music is not None:
-        bed, above, in_pauses = music_bed(decode_audio(music.path, "sound.build_soundtrack"), voice, reference,
+        track = decode_audio(music.path, "sound.build_soundtrack")
+        bed, above, in_pauses = music_bed(track, voice, reference,
                                           music.level_db, music.path)
         mix += bed
         report.music = MixedMusic(os.path.basename(music.path), round(len(voice) / SAMPLE_RATE, 3), music.level_db,
-                                  above, in_pauses)
+                                  above, in_pauses, opening_pulse(track[:len(voice)]))
     for seed, event in enumerate(events):
         raw = event.synthesize(seed)
         target_dbfs = reference + SOUND_LEVEL_DB[event.family][event.level]

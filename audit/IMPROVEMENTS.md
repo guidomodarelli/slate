@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 172 hechas (31 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 173 hechas (32 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (172)
+## Hecho (173)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -182,6 +182,7 @@
 | 2026-12-26 | *sin commit todavía* | M84 | **Comprobar el propósito y el trabajo que resuelve cada guion.** La revisión privada contrasta con cada apertura un resultado anterior al pedido final. Al vender pide qué se entrega. Para las demostraciones de IA de Guido pide el trabajo manual, cómo empezar y dónde interviene el profesional. Se revisan voz, rol y público. El valor práctico, el realismo y la generalización de una corrección requieren criterio editorial. El perfil de Guido prioriza contenido orgánico y pedidos de cotización de autos particulares. La configuración de dirección refleja ese público. | 80 pruebas de verificación y guiones con el kit real de EKIA y un servicio local aislado. La prueba de integración detecta desvíos en título, descripción y apertura alternativa antes de escribir. Se conserva la revisión privada fuera del servidor. |
 | 2026-12-26 | *sin commit todavía* | M85 | **Sugerir una apertura directa cuando los tres ganchos de Guido usan intriga.** Tres guiones pasaban el control de variedad con nueve aperturas basadas en intriga. La ficha de Guido ahora compara una propuesta útil de entrada, una preocupación y una incógnita. El aviso profile.intrigue revisa los modos declarados en las tres alternativas y permite guardar. La emoción se evalúa leyendo cada apertura con su primera imagen. | Con el kit de EKIA, el control avisa en los tres guiones originales y en ninguno de los tres revisados. Las pruebas cubren la ficha privada y la del guion, otras marcas, menos de tres alternativas, una revisión vencida y la combinación de enfoques. |
 | 2026-12-26 | *sin commit todavía* | M86 | **Conservar la dirección de Kinetic al personalizar una edición.** El borrador v2 de One-question-two-networks reemplazaba los sonidos pixel y dejaba 35,11 s sin transición. El perfil de Guido ahora protege la dirección antes del render y la comprueba en el archivo exportado. La mirada del robot anticipa el globo o la mano que señala. | La reproducción aislada de la v2 se bloqueó antes de renderizar. La v4 pasó la verificación y el control de subida con HyperFrames, tres escalas de cámara, 14 transiciones y 18 efectos. Se revisaron los cuadros y se escuchó la mezcla completa. |
+| 2026-12-26 | *sin commit todavía* | M87 | **Dar impulso al inicio y heredar ritmo y música por separado.** El primer cambio de plano del borrador v4 llegaba a los 1,85 s. La pista tenía menos de un ataque marcado por segundo. En la v5 el plano cambia a los 0,33 s y la pista supera tres ataques por segundo. El ritmo de la voz, la pertinencia y el interés se revisan escuchando la mezcla y mirando el montaje. | Comparación de las pistas y de los dos planes. El control de apertura rechaza la v4 y acepta la v5. Pruebas de ritmo y música independientes, anulación por pieza, herencia en los tres perfiles y conservación del volumen relativo a la voz. |
 
 ## En curso (1)
 

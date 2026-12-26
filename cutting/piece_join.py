@@ -474,7 +474,7 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
     pieces = [probe_piece(path) for path in piece_paths]
     check_compatible(pieces)
     cuts, warnings = merge_cuts(piece_paths, reel_path, [piece.duration for piece in pieces])
-    for finding in check_joined_editorial(cuts, targets["cuts"]):
+    for finding in check_joined_editorial(cuts, targets["cuts"], sum(piece.duration for piece in pieces)):
         if finding.status == ERROR:
             raise JoinError(finding.detail)
         if finding.status == WARNING:

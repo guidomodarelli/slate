@@ -1053,3 +1053,52 @@ def test_reviewer_recognizes_repeated_icons_and_the_whole_transition(tmp_path):
     assert "one" in report.detail and "two" in report.detail and "menos" in report.detail, diagnosis(
         f"no se detectó la secuencia fugaz ({report.detail})", "cada secuencia cuenta como una escena", "auto_inserts.py"
     )
+
+
+def test_opening_pulse_tracks_percussive_attacks_without_confusing_gain_with_energy():
+    from sound import opening_pulse, SAMPLE_RATE
+    from editorial_lint.direction import pulse_issue
+    samples = np.zeros((SAMPLE_RATE * 8, 2))
+    assert pulse_issue(opening_pulse(samples))
+    for start in range(SAMPLE_RATE // 4, len(samples), SAMPLE_RATE // 4):
+        samples[start:start+1200] = np.hanning(1200)[:, None]
+    assert not pulse_issue(opening_pulse(samples))
+    assert opening_pulse(samples * .1) == opening_pulse(samples)
+    samples[:2*SAMPLE_RATE] = 0
+    assert pulse_issue(opening_pulse(samples))
+
+
+def test_piece_can_turn_music_off_and_keep_the_dynamic_opening(tmp_path):
+    from direction_guard import transition_times
+    (tmp_path / "project.txt").write_text("para: ezequiel\nmusica: off\n")
+    plan = native_plan(tmp_path, text=LONG_TALK, editorial={"cues": []})
+    assert plan.music_path is None
+    assert any(0 < time <= 1 for time in transition_times(plan))
+    (tmp_path / "project.txt").write_text("para: ezequiel\nritmo: calm\n")
+    calm = native_plan(tmp_path, text=LONG_TALK, editorial={"cues": []})
+    assert calm.music_path == "tema.wav"
+    assert not any(0 < time <= 1 for time in transition_times(calm))
+
+
+def test_opening_photo_keeps_a_visible_transition(tmp_path):
+    from PIL import Image
+    from direction_guard import transition_times
+    path = tmp_path / "photo.jpg"
+    Image.new("RGB", (540, 960), "blue").save(path)
+    plan = native_plan(tmp_path, text=LONG_TALK, inserts=[dict(path=str(path), start=0, end=2)])
+    assert any(0 < time <= 1 for time in transition_times(plan))
+
+
+def test_calm_profile_preserves_zoom_and_edge_protection(tmp_path):
+    from editorial_lint.direction import zoom_directions
+    (tmp_path / "project.txt").write_text("para: guido\nritmo: calm\n")
+    plan = native_plan(tmp_path, text=LONG_TALK, zoom=.1, centers=np.tile([160., 760.], (600, 1)))
+    assert plan.framing_timeline.keyframes[0][1].face_x == 0
+    assert zoom_directions(plan.framing_timeline.base_zooms) == {"acercamiento", "alejamiento"}
+
+
+def test_calm_opening_holds_even_during_a_list(tmp_path):
+    (tmp_path / "project.txt").write_text("ritmo: calm\n")
+    plan = native_plan(tmp_path, text="Sin jefe. Sin horarios. Sin excusas. " + LONG_TALK)
+    assert plan.framing_timeline.keyframes[0][1].zoom == 1
+    assert all(time > 1 for time in plan.framing_timeline.cut_times())

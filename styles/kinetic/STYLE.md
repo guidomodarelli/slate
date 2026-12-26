@@ -124,6 +124,8 @@ Es una **hipótesis, no una regla comprobada**. En una lista o una demostración
 
 ## Control de entrega
 
+Aplicá la [base de reels](../../skill-rules/editar-reels.md#ritmo-y-música) por campo. En la apertura dinámica, entrá con un plano cercano y soltalo sobre una palabra de la primera frase si todavía no hay un cambio. En ilustraciones de varios estados, cada novedad tiene su propio impulso breve. Conservá espacio para leer, la cara libre y el movimiento lateral de los personajes. Una base enérgica acompaña la voz desde el inicio.
+
 Con `protect_kinetic: true` en la ficha del director, partí de `build_job_plan` con la persona en `project.txt`. Se hereda su identidad pixel. Personalizá sobre ese plan y revisá la diferencia. Podés sincronizar un gesto con otra palabra, sumar un movimiento o sustituir una escena por otra que explique mejor la acción. Antes de dibujar cuadros o video, el motor compara cantidades de sonidos, sonidos pixel, acentos, transiciones y escenas pixel y comprueba que conserve la música elegida. Mantené activos el retrato automático y la transición de idea cuando haya escenas de apoyo. El encuadre sigue sujeto a la revisión de la cara.
 
 En este perfil con voz se exige HyperFrames. Si falla, resolvé la dependencia antes de seguir. El control de entrega [kinetic.direction](../../verification/editorial_lint/README.md) vuelve a medir la versión exportada. Las mediciones no deciden si una ilustración es pertinente. Por ejemplo, para una pregunta de clientes usá la conversación del celular y reservá la fila para una espera presencial.

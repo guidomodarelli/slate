@@ -536,7 +536,7 @@ def _spoken_reel_results(reel_path, info, transcription_path, cuts_path, notify)
     manifest = None
     if cut_results[0].status != ERROR:
         manifest = load_cuts_manifest(cuts_path)
-        piece_checks = check_joined_editorial(manifest, cuts_path)
+        piece_checks = check_joined_editorial(manifest, cuts_path, info["duration"])
         results += piece_checks
     notify("Textos y zonas de Instagram")
     layout = None
