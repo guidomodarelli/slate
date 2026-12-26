@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guiones · Qué corregir primero</title>
+<style>
+:root{--bg:#faf9f5;--ink:#15252c;--muted:#506269;--green:#00634c;--mint:#d8f0e3;--rule:#ccd3ce;--blue:#2047a5;--amber:#844219;--mono:ui-monospace,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box}
+html{color:var(--ink);background:var(--bg);font-family:Inter,"Segoe UI",system-ui,sans-serif;line-height:1.5;-webkit-text-size-adjust:100%}
+body{margin:0;border-top:.32rem solid var(--green)}
+main{max-width:68rem;padding:0 clamp(1rem,4vw,3rem) 3.5rem;margin:auto}
+a{color:var(--blue);text-underline-offset:.18em}
+p,h1,h2,h3,h4,ul,ol,dl,dd{margin:0}
+h1,h2,h3,.what,.intro{letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(2.1rem,5vw,3.85rem);line-height:1.02;letter-spacing:-.06em;font-weight:755}
+h1 span{color:var(--green);display:block}
+h2{font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.1}
+h3{font-size:1.12rem;line-height:1.22}
+h4,.tag,.what small,.num,.priority,.meta,.method,.eyebrow,.level{font:600 .73rem/1.5 var(--mono);text-transform:uppercase;letter-spacing:.055em}
+.mast,.hero,.line,.score,.tools,.search,.sources,.stat{display:flex;align-items:center}
+.mast,.line,.tools{justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.mast{padding:1.1rem 0;border-bottom:1px solid var(--rule);font:600 .71rem/1.5 var(--mono);color:var(--muted);letter-spacing:.05em}
+.brand{display:flex;gap:.65rem;align-items:center;color:var(--green)}
+.brand svg{width:1.6rem;height:1.6rem}
+.hero{justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;padding:2rem 0 1.2rem}
+.eyebrow{margin-bottom:.6rem;color:var(--green)}
+.intro{margin-top:.9rem;color:var(--muted);font-size:clamp(1.02rem,2vw,1.2rem);line-height:1.43;max-width:51ch;letter-spacing:-.013em;text-wrap:pretty}
+.score{gap:.6rem;color:var(--green);padding-top:.2rem}
+.score strong{font-size:2.4rem;letter-spacing:-.07em;font-weight:700;line-height:1}
+.score small{font:.98rem var(--mono);letter-spacing:-.04em}
+.scorebar{display:block;background:#d5dfd7;height:.3rem;margin-top:.4rem}
+.scorebar:after{content:"";display:block;height:100%;width:90%;background:var(--green)}
+.plan{padding:1rem 0 .85rem;list-style:none;display:grid;gap:.85rem}
+.plan li{display:grid;grid-template-columns:2.1rem 1fr;gap:0 .75rem;position:relative}
+.plan b{font:600 .88rem var(--mono);border-radius:50%;background:var(--mint);color:var(--green);display:grid;place-items:center;align-self:start;aspect-ratio:1}
+.plan p{font-size:.94rem;color:var(--muted);margin-top:.3rem;max-width:52ch}
+.plan li:not(:last-child):after{content:"";width:1px;height:calc(100% - 1.7rem);background:var(--rule);position:absolute;left:1.05rem;top:2.25rem}
+summary,button,select{cursor:pointer}
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:.2rem solid var(--blue);outline-offset:.17rem}
+details[open]>summary .toggle:before{transform:rotate(90deg)}
+.toggle{display:inline-block;width:1.25rem;height:1.25rem;position:relative;align-self:center;flex-shrink:0}
+.toggle:before,.toggle:after{content:"";position:absolute;background:currentColor}
+.toggle:before{inset:15% calc(50% - .06rem)}
+.toggle:after{inset:calc(50% - .06rem) 15%}
+.note{border-bottom:1px solid var(--rule);color:var(--green)}
+.note summary{display:flex;align-items:center;gap:.5rem;min-height:2.9rem;padding:.4rem 0;font-weight:630;font-size:.91rem}
+.note>div{color:var(--ink);font-size:.95rem;max-width:74ch;padding:.3rem 0 1.3rem}
+.note p+p,.note p+ul,.note ul+p{margin-top:.65rem}
+.note li{margin-bottom:.35rem}
+.note ul{padding-left:1.2rem}
+.diagram{margin:1rem 0;font-variant-numeric:tabular-nums}
+.stat{gap:.75rem;margin:.5rem 0}
+.stat>strong{flex:0 0 6.35rem;color:var(--green);font:.86rem var(--mono)}
+.stat>span{flex:1;display:flex;height:.75rem;background:#e1e7df}
+.stat>span:before{content:"";width:var(--start);background:#04795e}
+.stat>span:after{content:"";width:var(--rest);background:#91b3a2}
+.stat>em{font:600 .82rem var(--mono);min-width:3rem}
+.statkey{font-size:.83rem;color:var(--muted)}
+.index{margin-top:2.15rem}
+.line{align-items:baseline}
+.meta{color:var(--muted)}
+.tools{padding:.9rem 0 .75rem;align-items:stretch}
+.filters{display:flex;flex-wrap:wrap;gap:.25rem}
+button,input,select{font:inherit;color:inherit;min-height:2.7rem;max-width:100%}
+button{border:none;border-radius:.33rem;background:transparent;padding:.55rem .7rem;font-weight:620}
+.filters button{font-size:.88rem;text-align:left}
+.filters button b{font:600 .78rem var(--mono);margin-left:.1rem}
+button:hover,.finding:not([open]) summary:hover{background:#ecf1ed}
+.filters button[aria-pressed=true]{background:var(--ink);color:white}
+.filters button[aria-pressed=true] b{color:#99efd2}
+.search{gap:.5rem;flex-wrap:wrap;flex:1 1 100%;padding-top:.3rem}
+input,select{border:1px solid #98a7a2;padding:.58rem .8rem;background:transparent;border-radius:.3rem;font-size:1rem}
+input{flex:1 1 15rem;width:100%;min-width:0}
+select{flex:1 1 9rem}
+.reset{color:var(--green);text-decoration:underline;text-underline-offset:.24rem;font-size:.88rem}
+.count{font-size:.91rem;color:var(--muted);margin:0 0 1rem}
+.finding{border-top:1px solid var(--rule)}
+.finding summary{display:grid;grid-template-columns:1.45rem 1fr 1.25rem;align-items:center;gap:.35rem .5rem;min-height:4.8rem;padding:1rem .08rem}
+.num{color:var(--muted);font-size:.87rem;align-self:start;margin-top:.02rem}
+.what{font-weight:630;font-size:1.03rem;line-height:1.35;letter-spacing:-.012em;text-wrap:pretty}
+.what small{display:block;color:var(--muted);margin-bottom:.24rem;letter-spacing:.035em}
+.priority{font-size:.68rem;letter-spacing:.01em;border-radius:.2rem;background:#e6ece9;color:#35534a;padding:.16rem .43rem;justify-self:start;grid-row:2;grid-column:2}
+.priority[data-stage="Primero"]{color:var(--amber);background:#f9e8ce}
+.priority[data-stage="Parcial"],.priority[data-stage="Resuelto"]{color:var(--green);background:var(--mint)}
+.finding[open]{border-color:var(--green)}
+.finding[open] .what,.finding[open] .toggle,.finding[open] .num{color:var(--green)}
+.evidence{padding:0 .1rem 1.7rem 2rem;max-width:81ch;font-size:.97rem;overflow-wrap:anywhere}
+.short{color:var(--ink);font-weight:590;font-size:1.04rem;margin:.15rem 0 .8rem}
+.evidence h4{margin:1.08rem 0 .28rem;color:var(--muted)}
+.decision{border-left:.2rem solid var(--green);padding-left:.9rem}
+.decision h4{color:var(--green)}
+.progress{margin:.8rem 0;color:var(--green);background:var(--mint);padding:.65rem .8rem}
+.sources{flex-wrap:wrap;gap:.1rem .9rem}
+.sources a{font:.79rem/1.45 var(--mono);padding:.45rem 0}
+.end{border-top:1px solid var(--rule);margin-top:.4rem;padding-top:1.1rem;font-size:.88rem;color:var(--muted)}
+.end p{max-width:81ch;margin-bottom:.6rem}
+[hidden]{display:none!important}
+.sr-only{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap}
+@media(min-width:42rem){
+ .hero{flex-wrap:nowrap;padding-top:2.65rem}
+ .score{flex-direction:column-reverse;align-items:start;min-width:9em;padding-top:1.95rem}
+ .score strong{font-size:3.4rem}.score small{font-size:1.35rem}
+ .plan{grid-template-columns:repeat(3,1fr);gap:1.7rem;padding:1.35rem 0 1.12rem}
+ .plan li{display:block}.plan b{width:2rem;margin-bottom:.7rem}
+ .plan li:not(:last-child):after{height:1px;width:calc(100% - 1.35rem);left:2.7rem;top:1rem;background:#b2c6bc}
+ .finding summary{grid-template-columns:2rem 1fr auto 1.25rem;column-gap:1rem;padding:1.02rem .3rem}
+ .priority{grid-row:auto;grid-column:auto;justify-self:end}
+ .what{font-size:1.1rem}
+ .evidence{padding-left:3.3rem}
+ .filters button{font-size:.94rem;padding:.58rem .82rem}
+ .search{display:grid;grid-template-columns:1fr minmax(10rem,30%) auto}
+}
+@media(max-width:41.99rem){
+ .mast{font-size:.65rem}.brand{gap:.36rem}
+ .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .filters button{padding:.45rem;font-size:.81rem}
+ .score strong{font-size:1.9rem}.score .tag{font-size:.65rem}
+ .hero{padding-bottom:.3rem}.index{margin-top:1.7rem}
+ .evidence{font-size:.95rem;padding-left:1.9rem}
+}
+@media print{
+ body{background:white;border:none}.tools,.count,.toggle{display:none}
+ main{padding:0}.finding,.note{break-inside:avoid}.sources a{font-size:.69rem}.plan{display:block}.plan li{margin-bottom:.6rem}
+ .plan li:after{display:none}.plan b{float:left;margin-right:.75rem}
+}
+</style>
+</head>
+<body>
+<main>
+<header class="mast">
+ <span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3"><path d="M2 5h5q5 0 9 8t10 3h4M2 16h28M2 27h5q5 0 9-8t10-3"/></svg> SLATE / EKIA</span>
+ <span>GUIONES &nbsp;·&nbsp; 25.12.2026</span>
+</header>
+<section class="hero" aria-labelledby="heading">
+ <div><p class="eyebrow">Mi recomendación</p>
+ <h1 id="heading">Tres ganchos para elegir.<span>Un reel para publicar.</span></h1>
+ <p class="intro">Empezaría por conservar el público de cada marca y revisar la versión que va a salir, con su cierre y su descripción.</p></div>
+ <aside class="score" aria-label="Grado de recomendación"><strong>9<small> / 10</small></strong><span class="tag">Prioridad alta<span class="scorebar" aria-hidden="true"></span></span></aside>
+</section>
+<ol class="plan" aria-label="Orden recomendado">
+ <li><b aria-hidden="true">1</b><div><h3>Fijá el público</h3><p>Usá la misma ficha al escribir, sumar un gancho y automatizar la campaña.</p></div></li>
+ <li><b aria-hidden="true">2</b><div><h3>Mostrá qué se consigue</h3><p>Adelantá un resultado comprobable o una pérdida concreta. Dejá abierta la pregunta de cómo se llega ahí.</p></div></li>
+ <li><b aria-hidden="true">3</b><div><h3>Revisá la versión elegida</h3><p>Comprobá que el video cumpla la promesa y que la última frase y la publicación pidan lo mismo.</p></div></li>
+</ol>
+<details class="note"><summary><span class="toggle" aria-hidden="true"></span>Por qué lo recomiendo y cuándo probaría las tres versiones</summary>
+<div><p>Cuando agregué otra apertura a un guion de Multitas, se perdió un aviso de vocabulario. En otra prueba, una promesa de ahorrar 12 horas dejó de exigir respaldo al pasar a un cierre alternativo. Corregir los dos recorridos sirve para más de una marca.</p>
+<p>El puntaje expresa mi recomendación. Falta medir el efecto en publicaciones reales. Si una cuenta tiene Reels de prueba habilitados y querés comparar las tres versiones, publicaría las tres como prueba y registraría cuál salió en cada video.</p>
+<p>Para tus reels mantendría tu revisión. En clientes automatizaría el control y te consultaría ante una excepción, como una promesa sin respaldo.</p></div></details>
+<details class="note"><summary><span class="toggle" aria-hidden="true"></span>Cuánto puede durar un gancho</summary>
+<div><p><strong>En un reel hablado, los primeros cinco segundos orientan la apertura.</strong> Una frase puede seguir después. El objetivo es que ya se entienda qué vale la pena mirar.</p>
+<div class="diagram" role="img" aria-label="En el ejemplo de las fotos, el primer gancho dura 2,3 segundos, el segundo 10,5 y el tercero 5,4. Los videos completos duran aproximadamente 19, 27 y 22 segundos.">
+<div class="stat"><strong>G1 · 2,3 s</strong><span style="--start:8.5%;--rest:61.5%"></span><em>19 s</em></div>
+<div class="stat"><strong>G2 · 10,5 s</strong><span style="--start:38.9%;--rest:61.1%"></span><em>27 s</em></div>
+<div class="stat"><strong>G3 · 5,4 s</strong><span style="--start:20%;--rest:61.4%"></span><em>22 s</em></div>
+</div>
+<p class="statkey">Verde oscuro · apertura. Verde claro · cuerpo y cierre. A la derecha, duración total estimada.</p>
+<p>El ejemplo compara dos fotos de una taza. Elegiría G2 si se ve la diferencia desde el primer cuadro. Aunque la voz tarda más, ya sabés dónde mirar y querés descubrir qué cambió.</p>
+<p>Las tres aperturas pasaron la revisión local con la misma explicación y un ritmo de 2,58 palabras por segundo. Son estimaciones. Si el encargo tiene un máximo expreso, comprobaría la duración del video terminado. Las piezas sin voz tienen sus propios límites de lectura.</p></div></details>
+<details class="note"><summary><span class="toggle" aria-hidden="true"></span>Qué quedó corregido en esta revisión</summary>
+<div><ul><li>Slate y EKIA trabajan con el formato vigente. Se retiraron las rutas antiguas de guiones, cortes y verificación. Los originales quedan guardados. Un proyecto viejo puede necesitar que vuelvas a generar sus archivos.</li>
+<li>El guion tiene un gancho principal y hasta dos alternativas. La indicación visual queda en su frase. La guía de grabación ya no depende de un plan aparte.</li>
+<li>Sin una acción elegida, el editor muestra «Cierre». El ejemplo de las fotos ahora incluye descripción, cámara fija e indicaciones para editar.</li></ul>
+<p>La lista registra lo observado antes de los cambios. Las marcas «Resuelto» y «Parcial» indican qué cambió en cada caso. El resto son propuestas.</p></div></details>
+<section class="index" aria-labelledby="findings-heading">
+ <div class="line"><h2 id="findings-heading">Qué corregir primero</h2><span class="meta">41 hallazgos · por prioridad</span></div>
+ <div class="tools" id="tools" hidden>
+  <div role="group" aria-label="Tipo de hallazgo" class="filters"><button type="button" data-filter="Choque" aria-pressed="true">Contradicciones <b>14</b></button>
+<button type="button" data-filter="Brecha" aria-pressed="false">Controles faltantes <b>19</b></button>
+<button type="button" data-filter="Ambigüedad" aria-pressed="false">Ambigüedades <b>8</b></button>
+<button type="button" data-filter="" aria-pressed="false">Todos <b>41</b></button></div>
+  <div class="search">
+   <label class="sr-only" for="search">Buscar en el informe</label>
+   <input type="search" id="search" placeholder="Buscar en los 41 casos" autocomplete="off">
+   <label class="sr-only" for="topic">Filtrar por tema</label>
+   <select id="topic"><option value="">Todos los temas</option><option>Automatización</option>
+<option>Cierre</option>
+<option>Descripción</option>
+<option>Duración</option>
+<option>Ganchos</option>
+<option>Grabación</option>
+<option>Guido</option>
+<option>Multitas</option>
+<option>Pruebas</option>
+<option>Publicación</option>
+<option>Público</option>
+<option>Resultados</option>
+<option>Revisión</option></select>
+   <button class="reset" type="button" id="clear">Restablecer</button>
+  </div>
+ </div>
+ <p class="count" role="status" id="count">Abrí cada caso para ver la prueba y la solución propuesta.</p>
+ <div id="cases"><details class="finding" id="caso-1" data-kind="Brecha" data-priority="1" data-topic="Público">
+<summary><span class="num">01</span><span class="what"><small>Público · Brecha</small>Al sumar un gancho se pierde el público de la marca</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La palabra que activó un aviso al crear el guion puede pasar sin revisión al agregar otra apertura.</p>
+<p>EKIA consulta la ficha al crear el texto. Retira los datos privados al guardarlo. Al sumar una apertura recupera el texto de Reloop y revisa sin ese diccionario.</p><h4>Ejemplo</h4><p>Con Multitas, «El descargo empieza con tu multa» disparó el aviso de jerga al crear el guion. Al agregarla como segunda apertura desapareció ese aviso. En ambos casos seguía faltando la revisión completa.</p>
+<div class="decision"><h4>Qué haría</h4><p>Vincular localmente cada guion a su marca y público. Recuperar esa referencia en nuevas versiones y aperturas, sin mandar la ficha privada a Reloop.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba CLI</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L17" title="slate/skill-rules/preproduccion.md · L17" aria-label="slate/skill-rules/preproduccion.md · L17" target="_blank" rel="noopener noreferrer">preproduccion.md · 17</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L36" title="slate/skill-rules/preproduccion.md · L36" aria-label="slate/skill-rules/preproduccion.md · L36" target="_blank" rel="noopener noreferrer">preproduccion.md · 36</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L841-L853" title="ekia/tools/preproduction.py · L841-L853" aria-label="ekia/tools/preproduction.py · L841-L853" target="_blank" rel="noopener noreferrer">preproduction.py · 841–853</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L1113-L1124" title="ekia/tools/preproduction.py · L1113-L1124" aria-label="ekia/tools/preproduction.py · L1113-L1124" target="_blank" rel="noopener noreferrer">preproduction.py · 1113–1124</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L1279-L1293" title="ekia/tools/preproduction.py · L1279-L1293" aria-label="ekia/tools/preproduction.py · L1279-L1293" target="_blank" rel="noopener noreferrer">preproduction.py · 1279–1293</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/editorial/narrative.py#L96-L104" title="ekia/tools/editorial/narrative.py · L96-L104" aria-label="ekia/tools/editorial/narrative.py · L96-L104" target="_blank" rel="noopener noreferrer">narrative.py · 96–104</a></div></footer></div>
+</details>
+<details class="finding" id="caso-2" data-kind="Brecha" data-priority="1" data-topic="Revisión">
+<summary><span class="num">02</span><span class="what"><small>Revisión · Brecha</small>La misma versión recibe controles distintos según dónde la edites</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Un cambio manual puede dejar la revisión desactualizada sin que se note al grabar.</p>
+<p>Slate exige revisar la versión final. La guía técnica reconoce que la página y otros clientes de la API quedan fuera del control local. El editor guarda cambios sin volver a comprobar la promesa y el cierre.</p><h4>Ejemplo</h4><p>En Reloop cambié «¿Cuál usarías?» por «Tocá el botón». El servidor guardó el texto como pregunta final. El validador de Slate sí detectó ese tipo de error en una prueba equivalente.</p>
+<div class="decision"><h4>Qué haría</h4><p>Permitir editar libremente. Marcar como pendiente lo que cambie y revisar la versión elegida antes de grabar o entregar. Automatizar el control donde corresponda.</p></div>
+<footer><h4>Cómo lo comprobé · Navegador y API</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/AGENTS.md#L148" title="slate/AGENTS.md · L148" aria-label="slate/AGENTS.md · L148" target="_blank" rel="noopener noreferrer">AGENTS.md · 148</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/README.md#L20" title="slate/verification/script_lint/README.md · L20" aria-label="slate/verification/script_lint/README.md · L20" target="_blank" rel="noopener noreferrer">README.md · 20</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-editor.tsx#L365-L375" title="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L365-L375" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L365-L375" target="_blank" rel="noopener noreferrer">script-editor.tsx · 365–375</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-page.tsx#L218-L225" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L218-L225" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L218-L225" target="_blank" rel="noopener noreferrer">preproduction-page.tsx · 218–225</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/routes/preproduction.ts#L247-L260" title="ekia/reloop/web/src/server/routes/preproduction.ts · L247-L260" aria-label="ekia/reloop/web/src/server/routes/preproduction.ts · L247-L260" target="_blank" rel="noopener noreferrer">preproduction.ts · 247–260</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/preproduction.ts#L540-L570" title="ekia/reloop/web/src/server/storage/preproduction.ts · L540-L570" aria-label="ekia/reloop/web/src/server/storage/preproduction.ts · L540-L570" target="_blank" rel="noopener noreferrer">preproduction.ts · 540–570</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/closing_question.py#L137-L154" title="slate/verification/closing_question.py · L137-L154" aria-label="slate/verification/closing_question.py · L137-L154" target="_blank" rel="noopener noreferrer">closing_question.py · 137–154</a></div></footer></div>
+</details>
+<details class="finding" id="caso-3" data-kind="Brecha" data-priority="1" data-topic="Pruebas">
+<summary><span class="num">03</span><span class="what"><small>Pruebas · Brecha</small>Una promesa puede pasar el control solo por estar en un cierre alternativo</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Las alternativas se pueden intercambiar sin la misma comprobación de cifras.</p>
+<p>La revisión comprueba el tipo de pedido en los cierres alternativos. La comprobación de pruebas y tiempos recorre el cuerpo con el cierre elegido. El editor permite cambiarlo.</p><h4>Ejemplo</h4><p>«Tocá el botón y ahorrá 12 horas» exigió sustento como cierre principal. Como cierre alternativo no generó ese aviso.</p>
+<div class="decision"><h4>Qué haría</h4><p>Verificar la combinación que se vaya a usar cuando cambie el cierre. Recalcular el tiempo de cada gancho con ese único final.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba local</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L79-L82" title="slate/skill-rules/preproduccion.md · L79-L82" aria-label="slate/skill-rules/preproduccion.md · L79-L82" target="_blank" rel="noopener noreferrer">preproduccion.md · 79–82</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/__init__.py#L86-L93" title="slate/verification/script_lint/__init__.py · L86-L93" aria-label="slate/verification/script_lint/__init__.py · L86-L93" target="_blank" rel="noopener noreferrer">__init__.py · 86–93</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/timeline.py#L67-L97" title="slate/verification/script_lint/timeline.py · L67-L97" aria-label="slate/verification/script_lint/timeline.py · L67-L97" target="_blank" rel="noopener noreferrer">timeline.py · 67–97</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/evidence.py#L91-L117" title="slate/verification/script_lint/evidence.py · L91-L117" aria-label="slate/verification/script_lint/evidence.py · L91-L117" target="_blank" rel="noopener noreferrer">evidence.py · 91–117</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/preproduction.ts#L561-L564" title="ekia/reloop/web/src/server/storage/preproduction.ts · L561-L564" aria-label="ekia/reloop/web/src/server/storage/preproduction.ts · L561-L564" target="_blank" rel="noopener noreferrer">preproduction.ts · 561–564</a></div></footer></div>
+</details>
+<details class="finding" id="caso-4" data-kind="Brecha" data-priority="1" data-topic="Pruebas">
+<summary><span class="num">04</span><span class="what"><small>Pruebas · Brecha</small>Escribir una cifra en letras cambia el control</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La misma afirmación cambia de tratamiento según cómo se escriba.</p>
+<p>Slate pidió respaldo para «12 horas» y dejó pasar «doce horas» y «12 semanas». EKIA sí marcó «12 semanas» en el control de ventas.</p><h4>Ejemplo</h4><p>Probé la misma promesa con distintas cantidades. «Veinte horas» activó el aviso y «doce horas» pasó sin él. El riesgo de prometer un ahorro sin pruebas es el mismo.</p>
+<div class="decision"><h4>Qué haría</h4><p>Normalizar números y unidades habituales. En la revisión editorial, contrastar cada promesa con su fuente, aunque el detector guarde silencio.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba local</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L34" title="slate/skill-rules/preproduccion.md · L34" aria-label="slate/skill-rules/preproduccion.md · L34" target="_blank" rel="noopener noreferrer">preproduccion.md · 34</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L139" title="slate/skill-rules/preproduccion.md · L139" aria-label="slate/skill-rules/preproduccion.md · L139" target="_blank" rel="noopener noreferrer">preproduccion.md · 139</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/README.md#L52" title="slate/verification/script_lint/README.md · L52" aria-label="slate/verification/script_lint/README.md · L52" target="_blank" rel="noopener noreferrer">README.md · 52</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/evidence.py#L8-L14" title="slate/verification/script_lint/evidence.py · L8-L14" aria-label="slate/verification/script_lint/evidence.py · L8-L14" target="_blank" rel="noopener noreferrer">evidence.py · 8–14</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/evidence.py#L91-L117" title="slate/verification/script_lint/evidence.py · L91-L117" aria-label="slate/verification/script_lint/evidence.py · L91-L117" target="_blank" rel="noopener noreferrer">evidence.py · 91–117</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/editorial/narrative.py#L24-L31" title="ekia/tools/editorial/narrative.py · L24-L31" aria-label="ekia/tools/editorial/narrative.py · L24-L31" target="_blank" rel="noopener noreferrer">narrative.py · 24–31</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/editorial/narrative.py#L92-L95" title="ekia/tools/editorial/narrative.py · L92-L95" aria-label="ekia/tools/editorial/narrative.py · L92-L95" target="_blank" rel="noopener noreferrer">narrative.py · 92–95</a></div></footer></div>
+</details>
+<details class="finding" id="caso-5" data-kind="Brecha" data-priority="1" data-topic="Automatización">
+<summary><span class="num">05</span><span class="what"><small>Automatización · Brecha</small>La campaña automática redacta antes de aplicar el perfil</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La campaña puede evaluar un anuncio de venta como si fuera un consejo educativo.</p>
+<p>La ruta específica de campañas le pasa al redactor el encargo y las ideas. Su comprobación usa educar, texto corto y guardar. Anota el perfil en el proyecto después de redactar. La verificación posterior del video cumple otra función.</p><h4>Ejemplo</h4><p>Un encargo de Multitas que pide tocar un botón puede entrar al mismo control que un consejo para guardar. El encargo podría aclararlo a mano, pero el perfil por sí solo no adapta la redacción.</p>
+<div class="decision"><h4>Qué haría</h4><p>Resolver marca, destinatario, canal, intención y acción antes de generar. Reutilizar la revisión previa al render. Si la campaña solo admite consejos, declarar ese alcance al iniciarla.</p></div>
+<footer><h4>Cómo lo comprobé · Recorrido del código</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L17-L25" title="slate/skill-rules/preproduccion.md · L17-L25" aria-label="slate/skill-rules/preproduccion.md · L17-L25" target="_blank" rel="noopener noreferrer">preproduccion.md · 17–25</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L19" title="slate/profiles/multitas.md · L19" aria-label="slate/profiles/multitas.md · L19" target="_blank" rel="noopener noreferrer">multitas.md · 19</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/campaign/__init__.py#L18-L25" title="ekia/tools/campaign/__init__.py · L18-L25" aria-label="ekia/tools/campaign/__init__.py · L18-L25" target="_blank" rel="noopener noreferrer">__init__.py · 18–25</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/campaign/__init__.py#L34-L45" title="ekia/tools/campaign/__init__.py · L34-L45" aria-label="ekia/tools/campaign/__init__.py · L34-L45" target="_blank" rel="noopener noreferrer">__init__.py · 34–45</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/campaign/__init__.py#L62-L84" title="ekia/tools/campaign/__init__.py · L62-L84" aria-label="ekia/tools/campaign/__init__.py · L62-L84" target="_blank" rel="noopener noreferrer">__init__.py · 62–84</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/README.md#L20" title="slate/verification/script_lint/README.md · L20" aria-label="slate/verification/script_lint/README.md · L20" target="_blank" rel="noopener noreferrer">README.md · 20</a></div></footer></div>
+</details>
+<details class="finding" id="caso-6" data-kind="Choque" data-priority="1" data-topic="Automatización">
+<summary><span class="num">06</span><span class="what"><small>Automatización · Choque</small>«Que Claude proponga» tiene dos significados</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La persona espera elegir y el encargo ya toma la decisión.</p>
+<p>En la guía interactiva significa ayudar a elegir. La página transmite que faltan decisiones y el encargo de producción las trata como delegadas. La guía permite delegar cuando realmente no hay nadie para responder.</p><h4>Ejemplo</h4><p>Podés pedir una propuesta de formato y recibir directamente un guion con formato, gancho y cierre elegidos.</p>
+<div class="decision"><h4>Qué haría</h4><p>Separar «Mostrame opciones» de «Elegí por mí». En tu flujo, conservar la elección personal. En encargos automáticos, usar lo delegado y registrar qué se eligió.</p></div>
+<footer><h4>Cómo lo comprobé · Guía y código</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L76" title="slate/skill-rules/preproduccion.md · L76" aria-label="slate/skill-rules/preproduccion.md · L76" target="_blank" rel="noopener noreferrer">preproduccion.md · 76</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L147-L153" title="slate/skill-rules/preproduccion.md · L147-L153" aria-label="slate/skill-rules/preproduccion.md · L147-L153" target="_blank" rel="noopener noreferrer">preproduccion.md · 147–153</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-page.tsx#L376-L384" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L376-L384" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L376-L384" target="_blank" rel="noopener noreferrer">preproduction-page.tsx · 376–384</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-text.ts#L240-L247" title="ekia/reloop/web/src/app/routes/preproduction/script-text.ts · L240-L247" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-text.ts · L240-L247" target="_blank" rel="noopener noreferrer">script-text.ts · 240–247</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-text.ts#L269-L283" title="ekia/reloop/web/src/app/routes/preproduction/script-text.ts · L269-L283" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-text.ts · L269-L283" target="_blank" rel="noopener noreferrer">script-text.ts · 269–283</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/production_jobs.py#L44-L53" title="ekia/tools/production_jobs.py · L44-L53" aria-label="ekia/tools/production_jobs.py · L44-L53" target="_blank" rel="noopener noreferrer">production_jobs.py · 44–53</a></div></footer></div>
+</details>
+<details class="finding" id="caso-7" data-kind="Choque" data-priority="1" data-topic="Publicación">
+<summary><span class="num">07</span><span class="what"><small>Publicación · Choque</small>El editor invita a publicar los tres ganchos y tu perfil pide elegir uno</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La disponibilidad de Reels de prueba depende de cada cuenta.</p>
+<p>Crear tres opciones y publicar una es compatible. El conflicto aparece en la recomendación del editor, que da por disponible el modo de prueba e invita a publicar todas.</p><h4>Ejemplo</h4><p>Con tres aperturas abrí «Otros 2 ganchos» y apareció «publicá los 3 en Trial Reels». Fue una indicación visual. No se publicó nada.</p>
+<div class="decision"><h4>Qué haría</h4><p>Guardar las tres, destacar una recomendada y ofrecer la comparación solo si la cuenta tiene la función confirmada y se quiere experimentar.</p></div>
+<footer><h4>Cómo lo comprobé · Navegador</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/guido.md#L102-L105" title="slate/profiles/guido.md · L102-L105" aria-label="slate/profiles/guido.md · L102-L105" target="_blank" rel="noopener noreferrer">guido.md · 102–105</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L72" title="slate/skill-rules/preproduccion.md · L72" aria-label="slate/skill-rules/preproduccion.md · L72" target="_blank" rel="noopener noreferrer">preproduccion.md · 72</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L137" title="slate/skill-rules/preproduccion.md · L137" aria-label="slate/skill-rules/preproduccion.md · L137" target="_blank" rel="noopener noreferrer">preproduccion.md · 137</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L171" title="slate/skill-rules/preproduccion.md · L171" aria-label="slate/skill-rules/preproduccion.md · L171" target="_blank" rel="noopener noreferrer">preproduccion.md · 171</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-editor.tsx#L645-L652" title="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L645-L652" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L645-L652" target="_blank" rel="noopener noreferrer">script-editor.tsx · 645–652</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-editor.tsx#L765" title="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L765" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L765" target="_blank" rel="noopener noreferrer">script-editor.tsx · 765</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-editor.tsx#L804" title="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L804" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L804" target="_blank" rel="noopener noreferrer">script-editor.tsx · 804</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-editor.tsx#L848" title="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L848" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L848" target="_blank" rel="noopener noreferrer">script-editor.tsx · 848</a></div></footer></div>
+</details>
+<details class="finding" id="caso-8" data-kind="Choque" data-priority="1" data-topic="Cierre">
+<summary><span class="num">08</span><span class="what"><small>Cierre · Choque</small>La guía de venta exige una acción y el control admite «ninguno»</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Se puede exigir una acción que el autor decidió omitir.</p>
+<p>La estructura de ventas dice que el pedido es obligatorio. La guía general prioriza la decisión explícita y el verificador admite vender sin cierre. En un anuncio de Multitas sí hay una instrucción específica para el botón real.</p><h4>Ejemplo</h4><p>Un guion de venta con pedido «ninguno» y sin cierre pasó el verificador local de Slate.</p>
+<div class="decision"><h4>Qué haría</h4><p>En venta, recomendar una sola acción por defecto. Respetar «ninguno» cuando el encargo lo permita. Si el anuncio exige un botón, resolver la incompatibilidad antes de escribir.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba local</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L39" title="slate/skill-rules/preproduccion.md · L39" aria-label="slate/skill-rules/preproduccion.md · L39" target="_blank" rel="noopener noreferrer">preproduccion.md · 39</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L73-L76" title="slate/skill-rules/preproduccion.md · L73-L76" aria-label="slate/skill-rules/preproduccion.md · L73-L76" target="_blank" rel="noopener noreferrer">preproduccion.md · 73–76</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/estudios/sales-structure.md#L11-L15" title="slate/skill-rules/estudios/sales-structure.md · L11-L15" aria-label="slate/skill-rules/estudios/sales-structure.md · L11-L15" target="_blank" rel="noopener noreferrer">sales-structure.md · 11–15</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L19" title="slate/profiles/multitas.md · L19" aria-label="slate/profiles/multitas.md · L19" target="_blank" rel="noopener noreferrer">multitas.md · 19</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/closing_question.py#L137-L154" title="slate/verification/closing_question.py · L137-L154" aria-label="slate/verification/closing_question.py · L137-L154" target="_blank" rel="noopener noreferrer">closing_question.py · 137–154</a></div></footer></div>
+</details>
+<details class="finding" id="caso-9" data-kind="Brecha" data-priority="1" data-topic="Cierre">
+<summary><span class="num">09</span><span class="what"><small>Cierre · Brecha</small>El tipo de pedido y la frase final pueden contradecirse</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Una etiqueta correcta puede esconder una acción equivocada.</p>
+<p>El control comprueba condiciones específicas en preguntas y pedidos con palabra clave. Para otros tipos, acepta texto sin verificar que pida la acción elegida. Con «ninguno» puede quedar una invitación explícita.</p><h4>Ejemplo</h4><p>En Slate pasaron «guardar» con «Tocá el botón», «enlace» con «Preguntá en los comentarios» y «ninguno» con «Escribime ahora».</p>
+<div class="decision"><h4>Qué haría</h4><p>Comparar el sentido de la última invitación con la acción elegida en la revisión final. Permitir un remate narrativo cuando se elija «ninguno».</p></div>
+<footer><h4>Cómo lo comprobé · Prueba local</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L73-L82" title="slate/skill-rules/preproduccion.md · L73-L82" aria-label="slate/skill-rules/preproduccion.md · L73-L82" target="_blank" rel="noopener noreferrer">preproduccion.md · 73–82</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/closing_question.py#L137-L173" title="slate/verification/closing_question.py · L137-L173" aria-label="slate/verification/closing_question.py · L137-L173" target="_blank" rel="noopener noreferrer">closing_question.py · 137–173</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/__init__.py#L86-L90" title="slate/verification/script_lint/__init__.py · L86-L90" aria-label="slate/verification/script_lint/__init__.py · L86-L90" target="_blank" rel="noopener noreferrer">__init__.py · 86–90</a></div></footer></div>
+</details>
+<details class="finding" id="caso-10" data-kind="Brecha" data-priority="1" data-topic="Descripción">
+<summary><span class="num">10</span><span class="what"><small>Descripción · Brecha</small>Un reel sin voz se puede guardar sin explicación</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La descripción contiene la parte que enseña y el pedido. Puede guardarse vacía.</p>
+<p>En texto corto el desarrollo va en la publicación. EKIA avisa en algunos casos. El servidor comprueba las frases en pantalla y el tiempo, y permite que falte la explicación.</p><h4>Ejemplo</h4><p>La API guardó un texto corto con pedido «guardar», descripción vacía y sin cierre. Cambiar el texto de publicación también puede modificar lo prometido después de la revisión.</p>
+<div class="decision"><h4>Qué haría</h4><p>Dejar guardar borradores incompletos. Exigir desarrollo y acción coherente al finalizar una pieza sin voz. Volver a revisar si cambia la descripción.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba de API</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L168" title="slate/skill-rules/preproduccion.md · L168" aria-label="slate/skill-rules/preproduccion.md · L168" target="_blank" rel="noopener noreferrer">preproduccion.md · 168</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/editar-reels.md#L33" title="slate/skill-rules/editar-reels.md · L33" aria-label="slate/skill-rules/editar-reels.md · L33" target="_blank" rel="noopener noreferrer">editar-reels.md · 33</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L898-L900" title="ekia/tools/preproduction.py · L898-L900" aria-label="ekia/tools/preproduction.py · L898-L900" target="_blank" rel="noopener noreferrer">preproduction.py · 898–900</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L1173-L1192" title="ekia/tools/preproduction.py · L1173-L1192" aria-label="ekia/tools/preproduction.py · L1173-L1192" target="_blank" rel="noopener noreferrer">preproduction.py · 1173–1192</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/closing_question.py#L167-L173" title="slate/verification/closing_question.py · L167-L173" aria-label="slate/verification/closing_question.py · L167-L173" target="_blank" rel="noopener noreferrer">closing_question.py · 167–173</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/preproduction.ts#L423-L428" title="ekia/reloop/web/src/server/storage/preproduction.ts · L423-L428" aria-label="ekia/reloop/web/src/server/storage/preproduction.ts · L423-L428" target="_blank" rel="noopener noreferrer">preproduction.ts · 423–428</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/preproduction.ts#L561-L567" title="ekia/reloop/web/src/server/storage/preproduction.ts · L561-L567" aria-label="ekia/reloop/web/src/server/storage/preproduction.ts · L561-L567" target="_blank" rel="noopener noreferrer">preproduction.ts · 561–567</a></div></footer></div>
+</details>
+<details class="finding" id="caso-11" data-kind="Choque" data-priority="1" data-topic="Multitas">
+<summary><span class="num">11</span><span class="what"><small>Multitas · Choque</small>El control objeta un gancho que Multitas recomienda</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La pregunta de curiosidad sobre la patente pide una justificación adicional.</p>
+<p>El ejemplo de la ficha nombra una situación muy concreta. El detector de ventas busca ciertas expresiones de segunda persona. Cuando faltan, avisa que no reconoce al público. Slate pide corregir o justificar ese aviso.</p><h4>Ejemplo</h4><p>Probé los tres ganchos de la ficha con el mismo cuerpo. Pasaron los dos primeros. «¿Coincide la patente de la foto con la que figura en la multa?» fue el único que activó el aviso de público.</p>
+<div class="decision"><h4>Qué haría</h4><p>Aceptar que una escena identifique al espectador. Tratar la coincidencia de palabras como sugerencia, manteniendo la revisión de sentido y de la prueba.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba local</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L13" title="slate/profiles/multitas.md · L13" aria-label="slate/profiles/multitas.md · L13" target="_blank" rel="noopener noreferrer">multitas.md · 13</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/editorial/narrative.py#L8-L14" title="ekia/tools/editorial/narrative.py · L8-L14" aria-label="ekia/tools/editorial/narrative.py · L8-L14" target="_blank" rel="noopener noreferrer">narrative.py · 8–14</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/editorial/narrative.py#L105-L115" title="ekia/tools/editorial/narrative.py · L105-L115" aria-label="ekia/tools/editorial/narrative.py · L105-L115" target="_blank" rel="noopener noreferrer">narrative.py · 105–115</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L942-L947" title="ekia/tools/preproduction.py · L942-L947" aria-label="ekia/tools/preproduction.py · L942-L947" target="_blank" rel="noopener noreferrer">preproduction.py · 942–947</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/__init__.py#L91-L93" title="slate/verification/script_lint/__init__.py · L91-L93" aria-label="slate/verification/script_lint/__init__.py · L91-L93" target="_blank" rel="noopener noreferrer">__init__.py · 91–93</a></div></footer></div>
+</details>
+<details class="finding" id="caso-12" data-kind="Choque" data-priority="1" data-topic="Multitas">
+<summary><span class="num">12</span><span class="what"><small>Multitas · Choque</small>La herramienta permite explicar una palabra que la marca prohíbe</span>
+<span class="priority" data-stage="Primero">Primero</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">El anuncio puede terminar usando «descargo» aunque se haya revisado la jerga.</p>
+<p>La ficha dice que hacia el público se usa «reclamo». El diccionario de EKIA propone explicar el tecnicismo antes de nombrarlo. El tratamiento profesional requiere instrucciones propias.</p><h4>Ejemplo</h4><p>«¿Te llegó una multa? Mirá el descargo» dio aviso. «¿Te llegó una multa? Este reclamo por escrito se llama descargo» pasó el detector de jerga.</p>
+<div class="decision"><h4>Qué haría</h4><p>Distinguir términos excluidos de términos que se pueden explicar. En anuncios a conductores usar «reclamo». Mantener la terminología técnica en el trabajo interno y definir por separado el público profesional.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba local</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L9" title="slate/profiles/multitas.md · L9" aria-label="slate/profiles/multitas.md · L9" target="_blank" rel="noopener noreferrer">multitas.md · 9</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L14-L16" title="slate/profiles/multitas.md · L14-L16" aria-label="slate/profiles/multitas.md · L14-L16" target="_blank" rel="noopener noreferrer">multitas.md · 14–16</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L42" title="slate/profiles/multitas.md · L42" aria-label="slate/profiles/multitas.md · L42" target="_blank" rel="noopener noreferrer">multitas.md · 42</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.director.json#L18-L24" title="slate/profiles/multitas.director.json · L18-L24" aria-label="slate/profiles/multitas.director.json · L18-L24" target="_blank" rel="noopener noreferrer">multitas.director.json · 18–24</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/estudios/audience.md#L12" title="slate/skill-rules/estudios/audience.md · L12" aria-label="slate/skill-rules/estudios/audience.md · L12" target="_blank" rel="noopener noreferrer">audience.md · 12</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/editorial/narrative.py#L96-L104" title="ekia/tools/editorial/narrative.py · L96-L104" aria-label="ekia/tools/editorial/narrative.py · L96-L104" target="_blank" rel="noopener noreferrer">narrative.py · 96–104</a></div></footer></div>
+</details>
+<details class="finding" id="caso-13" data-kind="Ambigüedad" data-priority="2" data-topic="Multitas">
+<summary><span class="num">13</span><span class="what"><small>Multitas · Ambigüedad</small>Multitas presupone que siempre le habla a un conductor</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">El perfil escrito también admite profesionales y otros motivos para mirar.</p>
+<p>El encargo automático predeterminado de Multitas se orienta a un anuncio para conductores. La ficha permite comparar patentes o mostrar cómo preparar el reclamo y distingue a quienes llevan muchos casos. El proyecto puede reemplazar el público entero, incluido su glosario.</p><h4>Ejemplo</h4><p>En una pieza para un estudio, el interés podría ser preparar varios borradores. Cambiar solo el público puede dejar el encargo inicial dirigido a quien recibió una multa.</p>
+<div class="decision"><h4>Qué haría</h4><p>Mantener el conductor como opción predeterminada. Cuando el proyecto indique profesionales, alinear en conjunto el encargo, el glosario, la prueba y el beneficio.</p></div>
+<footer><h4>Cómo lo comprobé · Guía y código</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L5-L9" title="slate/profiles/multitas.md · L5-L9" aria-label="slate/profiles/multitas.md · L5-L9" target="_blank" rel="noopener noreferrer">multitas.md · 5–9</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L13" title="slate/profiles/multitas.md · L13" aria-label="slate/profiles/multitas.md · L13" target="_blank" rel="noopener noreferrer">multitas.md · 13</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.director.json#L5-L17" title="slate/profiles/multitas.director.json · L5-L17" aria-label="slate/profiles/multitas.director.json · L5-L17" target="_blank" rel="noopener noreferrer">multitas.director.json · 5–17</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/director/drafts.py#L109-L116" title="ekia/tools/director/drafts.py · L109-L116" aria-label="ekia/tools/director/drafts.py · L109-L116" target="_blank" rel="noopener noreferrer">drafts.py · 109–116</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L841-L853" title="ekia/tools/preproduction.py · L841-L853" aria-label="ekia/tools/preproduction.py · L841-L853" target="_blank" rel="noopener noreferrer">preproduction.py · 841–853</a></div></footer></div>
+</details>
+<details class="finding" id="caso-14" data-kind="Brecha" data-priority="2" data-topic="Multitas">
+<summary><span class="num">14</span><span class="what"><small>Multitas · Brecha</small>El rango del anuncio se activa por intención de venta</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">El sistema usa la intención como sustituto del canal.</p>
+<p>La ficha fija de 20 a 40 segundos para anuncios de Multitas. El verificador mira si la marca es Multitas, si vende y si hay voz. No consulta si es publicidad paga.</p><h4>Ejemplo</h4><p>Con las mismas versiones de 13 a 16 segundos y el perfil de Multitas, elegir «vender» exigió justificar la duración. Con «educar» desapareció ese aviso. Probé qué lo activa sin publicar campañas.</p>
+<div class="decision"><h4>Qué haría</h4><p>Aplicar el rango al encargo publicitario que corresponda. Distinguir el canal de la intención y hacer explícita la excepción para piezas sin voz.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba local</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L8" title="slate/profiles/multitas.md · L8" aria-label="slate/profiles/multitas.md · L8" target="_blank" rel="noopener noreferrer">multitas.md · 8</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L19-L20" title="slate/profiles/multitas.md · L19-L20" aria-label="slate/profiles/multitas.md · L19-L20" target="_blank" rel="noopener noreferrer">multitas.md · 19–20</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L168" title="slate/skill-rules/preproduccion.md · L168" aria-label="slate/skill-rules/preproduccion.md · L168" target="_blank" rel="noopener noreferrer">preproduccion.md · 168</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/__init__.py#L66-L73" title="slate/verification/script_lint/__init__.py · L66-L73" aria-label="slate/verification/script_lint/__init__.py · L66-L73" target="_blank" rel="noopener noreferrer">__init__.py · 66–73</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/README.md#L33" title="slate/verification/script_lint/README.md · L33" aria-label="slate/verification/script_lint/README.md · L33" target="_blank" rel="noopener noreferrer">README.md · 33</a></div></footer></div>
+</details>
+<details class="finding" id="caso-15" data-kind="Choque" data-priority="2" data-topic="Público">
+<summary><span class="num">15</span><span class="what"><small>Público · Choque</small>La guía común conserva preferencias personales de Guido</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Puede forzar el tono de un profesional argentino en piezas de otros rubros.</p>
+<p>La guía pide separar marcas. Más adelante desaconseja abrir con «Antes…» por gusto de Guido, supone que el público es profesional, menciona ARCA y honorarios y pregunta qué diría al compartir con un colega.</p><h4>Ejemplo</h4><p>Un tutorial de cocina o una campaña para un conductor puede interesar sin hablar de clientes, trabajo o colegas.</p>
+<div class="decision"><h4>Qué haría</h4><p>Dejar en la guía común la situación reconocible y lo que se lleva el espectador. Trasladar ejemplos, giros y exclusiones de nicho al perfil de Guido.</p></div>
+<footer><h4>Cómo lo comprobé · Cruce de reglas</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/AGENTS.md#L174" title="slate/AGENTS.md · L174" aria-label="slate/AGENTS.md · L174" target="_blank" rel="noopener noreferrer">AGENTS.md · 174</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L3-L6" title="slate/skill-rules/preproduccion.md · L3-L6" aria-label="slate/skill-rules/preproduccion.md · L3-L6" target="_blank" rel="noopener noreferrer">preproduccion.md · 3–6</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L17" title="slate/skill-rules/preproduccion.md · L17" aria-label="slate/skill-rules/preproduccion.md · L17" target="_blank" rel="noopener noreferrer">preproduccion.md · 17</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L104" title="slate/skill-rules/preproduccion.md · L104" aria-label="slate/skill-rules/preproduccion.md · L104" target="_blank" rel="noopener noreferrer">preproduccion.md · 104</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L124-L130" title="slate/skill-rules/preproduccion.md · L124-L130" aria-label="slate/skill-rules/preproduccion.md · L124-L130" target="_blank" rel="noopener noreferrer">preproduccion.md · 124–130</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L136" title="slate/skill-rules/preproduccion.md · L136" aria-label="slate/skill-rules/preproduccion.md · L136" target="_blank" rel="noopener noreferrer">preproduccion.md · 136</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L9" title="slate/profiles/multitas.md · L9" aria-label="slate/profiles/multitas.md · L9" target="_blank" rel="noopener noreferrer">multitas.md · 9</a></div></footer></div>
+</details>
+<details class="finding" id="caso-16" data-kind="Ambigüedad" data-priority="2" data-topic="Público">
+<summary><span class="num">16</span><span class="what"><small>Público · Ambigüedad</small>Un cliente nuevo parece necesitar tres fichas antes de empezar</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La regla de arranque y las instrucciones de lectura tienen requisitos diferentes.</p>
+<p>La guía permite usar el encargo si faltan archivos. Una regla anterior exige leer la ficha y el estudio. Si se pasa el nombre del perfil a EKIA, busca su configuración técnica. Una ficha de texto por sí sola no alcanza para ese parámetro.</p><h4>Ejemplo</h4><p>Un cliente nuevo puede arrancar con un público declarado. Si se invoca un perfil que todavía carece de configuración, la herramienta lo rechaza. Multitas tiene ficha y configuración, pero carece de estudio propio en la versión auditada.</p>
+<div class="decision"><h4>Qué haría</h4><p>Leer los archivos disponibles. Usar el público explícito como alternativa al perfil técnico y señalar qué queda por confirmar. Evitar traer datos de Guido para llenar huecos.</p></div>
+<footer><h4>Cómo lo comprobé · Guía y código</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/AGENTS.md#L133-L135" title="slate/AGENTS.md · L133-L135" aria-label="slate/AGENTS.md · L133-L135" target="_blank" rel="noopener noreferrer">AGENTS.md · 133–135</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L17-L21" title="slate/skill-rules/preproduccion.md · L17-L21" aria-label="slate/skill-rules/preproduccion.md · L17-L21" target="_blank" rel="noopener noreferrer">preproduccion.md · 17–21</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L130" title="slate/skill-rules/preproduccion.md · L130" aria-label="slate/skill-rules/preproduccion.md · L130" target="_blank" rel="noopener noreferrer">preproduccion.md · 130</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L841-L853" title="ekia/tools/preproduction.py · L841-L853" aria-label="ekia/tools/preproduction.py · L841-L853" target="_blank" rel="noopener noreferrer">preproduction.py · 841–853</a></div></footer></div>
+</details>
+<details class="finding" id="caso-17" data-kind="Choque" data-priority="2" data-topic="Guido">
+<summary><span class="num">17</span><span class="what"><small>Guido · Choque</small>En el perfil de Guido, el profesional a veces posterga y a veces rechaza al cliente</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Las escenas cuentan dos problemas distintos.</p>
+<p>La ficha detalla que ofrece una fecha lejana y el cliente puede irse. En las secciones de beneficios y dolores reaparecen «los que hoy rechaza» y «tiene que decir que no».</p><h4>Ejemplo</h4><p>«Recién te puedo atender el mes que viene» permite mostrar que el cliente eligió a otra persona sin atribuirle un rechazo al profesional.</p>
+<div class="decision"><h4>Qué haría</h4><p>Unificar las escenas de agenda llena alrededor de la espera. Usar un rechazo directo únicamente cuando sea parte de un caso real documentado.</p></div>
+<footer><h4>Cómo lo comprobé · Cruce de reglas</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/guido.md#L32-L37" title="slate/profiles/guido.md · L32-L37" aria-label="slate/profiles/guido.md · L32-L37" target="_blank" rel="noopener noreferrer">guido.md · 32–37</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/guido.md#L70" title="slate/profiles/guido.md · L70" aria-label="slate/profiles/guido.md · L70" target="_blank" rel="noopener noreferrer">guido.md · 70</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/guido.md#L76" title="slate/profiles/guido.md · L76" aria-label="slate/profiles/guido.md · L76" target="_blank" rel="noopener noreferrer">guido.md · 76</a></div></footer></div>
+</details>
+<details class="finding" id="caso-18" data-kind="Ambigüedad" data-priority="2" data-topic="Guido">
+<summary><span class="num">18</span><span class="what"><small>Guido · Ambigüedad</small>El filtro de agenda llena puede descartar buenos ganchos</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La propia ficha ofrece ejemplos que también podría decir alguien con poca demanda.</p>
+<p>Se pide descartar toda apertura que una persona con problemas de dinero pudiera usar. Eso es más amplio que evitar una promesa de rescate económico. Dos ejemplos de ganancia y curiosidad no exigen tener la agenda llena.</p><h4>Ejemplo</h4><p>«¿Cómo llegarías al próximo turno con el borrador ya armado?» también sirve para alguien con un solo turno. Sigue mostrando un beneficio concreto.</p>
+<div class="decision"><h4>Qué haría</h4><p>Aplicar el filtro de saturación a ventas dirigidas a ese segmento. Evaluar el gancho con su primera imagen y conservar la condición de trabajar las mismas horas si se habla de mayores ingresos.</p></div>
+<footer><h4>Cómo lo comprobé · Cruce de reglas</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/guido.md#L31-L40" title="slate/profiles/guido.md · L31-L40" aria-label="slate/profiles/guido.md · L31-L40" target="_blank" rel="noopener noreferrer">guido.md · 31–40</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/guido.md#L63" title="slate/profiles/guido.md · L63" aria-label="slate/profiles/guido.md · L63" target="_blank" rel="noopener noreferrer">guido.md · 63</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L88-L93" title="slate/skill-rules/preproduccion.md · L88-L93" aria-label="slate/skill-rules/preproduccion.md · L88-L93" target="_blank" rel="noopener noreferrer">preproduccion.md · 88–93</a></div></footer></div>
+</details>
+<details class="finding" id="caso-19" data-kind="Choque" data-priority="2" data-topic="Guido">
+<summary><span class="num">19</span><span class="what"><small>Guido · Choque</small>La pregunta de diagnóstico figura como opcional y obligatoria</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Puede imponer una conversación de consultoría en cualquier video.</p>
+<p>Una sección presenta la estructura de entrevista como una opción. Otra dice que en cada video debe haber una pregunta que dé vuelta el problema. Esto se refiere al desarrollo, independientemente del tipo de cierre.</p><h4>Ejemplo</h4><p>Una demo que muestra un borrador completo y después los tres datos que lo generaron puede sostenerse sin una escena de preguntas al cliente.</p>
+<div class="decision"><h4>Qué haría</h4><p>Limitar la pregunta de diagnóstico a videos de consultoría. En el resto, usar las preguntas del espectador como guía interna.</p></div>
+<footer><h4>Cómo lo comprobé · Cruce de reglas</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/guido.md#L50-L59" title="slate/profiles/guido.md · L50-L59" aria-label="slate/profiles/guido.md · L50-L59" target="_blank" rel="noopener noreferrer">guido.md · 50–59</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L26-L28" title="slate/skill-rules/preproduccion.md · L26-L28" aria-label="slate/skill-rules/preproduccion.md · L26-L28" target="_blank" rel="noopener noreferrer">preproduccion.md · 26–28</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L87-L93" title="slate/skill-rules/preproduccion.md · L87-L93" aria-label="slate/skill-rules/preproduccion.md · L87-L93" target="_blank" rel="noopener noreferrer">preproduccion.md · 87–93</a></div></footer></div>
+</details>
+<details class="finding" id="caso-20" data-kind="Choque" data-priority="2" data-topic="Grabación">
+<summary><span class="num">20</span><span class="what"><small>Grabación · Choque</small>La escena actuada vuelve a exigir preparativos</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Aparecen cambios de ropa o lugar a pesar del criterio de grabación simple.</p>
+<p>La ficha de Guido describe la actuación con cambio de ropa o de lugar. El pedido de producción indica cámara fija, a lo sumo un cambio de ángulo y apoyos agregados después.</p><h4>Ejemplo</h4><p>En un diálogo cliente y asesor, un corte, la mirada y un rótulo permiten distinguir quién habla sin cambiar de ropa.</p>
+<div class="decision"><h4>Qué haría</h4><p>Dejar la toma simple como base. Reservar la puesta en escena para un pedido expreso y conservar la diferencia entre actuación y testimonio.</p></div>
+<footer><h4>Cómo lo comprobé · Cruce de reglas</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/guido.md#L91-L94" title="slate/profiles/guido.md · L91-L94" aria-label="slate/profiles/guido.md · L91-L94" target="_blank" rel="noopener noreferrer">guido.md · 91–94</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L155-L156" title="slate/skill-rules/preproduccion.md · L155-L156" aria-label="slate/skill-rules/preproduccion.md · L155-L156" target="_blank" rel="noopener noreferrer">preproduccion.md · 155–156</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/production_jobs.py#L31-L33" title="ekia/tools/production_jobs.py · L31-L33" aria-label="ekia/tools/production_jobs.py · L31-L33" target="_blank" rel="noopener noreferrer">production_jobs.py · 31–33</a></div></footer></div>
+</details>
+<details class="finding" id="caso-21" data-kind="Choque" data-priority="2" data-topic="Descripción">
+<summary><span class="num">21</span><span class="what"><small>Descripción · Choque</small>La cantidad de hashtags depende del camino que uses</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La edición pide unos cinco y el encargo de Reloop admite hasta tres.</p>
+<p>La guía de edición siempre pide hashtags y muestra un ejemplo con cinco. El encargo de producción admite hasta tres si aportan. El modelo local de campañas pide dos oraciones sin emojis ni enlaces.</p><h4>Ejemplo</h4><p>Un mismo video puede recibir una introducción con cinco hashtags al editarlo y otra con tres o ninguno al pedir el guion.</p>
+<div class="decision"><h4>Qué haría</h4><p>Para Guido, usar una introducción, párrafos breves, uno o dos emojis pertinentes y tres hashtags específicos como base. Mantener aparte las preferencias de cada cliente.</p></div>
+<footer><h4>Cómo lo comprobé · Cruce de reglas</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/editar-reels.md#L19-L21" title="slate/skill-rules/editar-reels.md · L19-L21" aria-label="slate/skill-rules/editar-reels.md · L19-L21" target="_blank" rel="noopener noreferrer">editar-reels.md · 19–21</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/editar-reels.md#L30-L33" title="slate/skill-rules/editar-reels.md · L30-L33" aria-label="slate/skill-rules/editar-reels.md · L30-L33" target="_blank" rel="noopener noreferrer">editar-reels.md · 30–33</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/production_jobs.py#L34-L36" title="ekia/tools/production_jobs.py · L34-L36" aria-label="ekia/tools/production_jobs.py · L34-L36" target="_blank" rel="noopener noreferrer">production_jobs.py · 34–36</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L53" title="ekia/tools/preproduction.py · L53" aria-label="ekia/tools/preproduction.py · L53" target="_blank" rel="noopener noreferrer">preproduction.py · 53</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/campaign/__init__.py#L37-L42" title="ekia/tools/campaign/__init__.py · L37-L42" aria-label="ekia/tools/campaign/__init__.py · L37-L42" target="_blank" rel="noopener noreferrer">__init__.py · 37–42</a></div></footer></div>
+</details>
+<details class="finding" id="caso-22" data-kind="Brecha" data-priority="2" data-topic="Descripción">
+<summary><span class="num">22</span><span class="what"><small>Descripción · Brecha</small>El guion nuevo puede pasar sin descripción</span>
+<span class="priority" data-stage="Parcial">Parcial</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La instrucción para crear un guion exige una introducción que el control deja omitir.</p>
+<p>El redactor recibe la indicación de incluirla en cada guion nuevo. El control local de un video hablado permite omitirla. El ejemplo usado para enseñar el proceso tampoco incluye ese campo.</p><h4>Ejemplo</h4><p>Ejecuté la revisión del ejemplo de las dos fotos con su archivo de control y el ritmo correspondiente. Pasó sin descripción.</p>
+<div class="decision"><h4>Qué haría</h4><p>Permitir guardar un borrador y verificar que haya una introducción cuando se entregue la versión para publicar.</p></div><p class="progress">Corregí el ejemplo de la taza. Falta distinguir el borrador de la versión lista para publicar.</p>
+<footer><h4>Cómo lo comprobé · Prueba CLI</h4><div class="sources"><a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/production_jobs.py#L34-L36" title="ekia/tools/production_jobs.py · L34-L36" aria-label="ekia/tools/production_jobs.py · L34-L36" target="_blank" rel="noopener noreferrer">production_jobs.py · 34–36</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/estudios/hook-example.json#L1-L12" title="slate/skill-rules/estudios/hook-example.json · L1-L12" aria-label="slate/skill-rules/estudios/hook-example.json · L1-L12" target="_blank" rel="noopener noreferrer">hook-example.json · 1–12</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/estudios/hook-example.json#L58-L70" title="slate/skill-rules/estudios/hook-example.json · L58-L70" aria-label="slate/skill-rules/estudios/hook-example.json · L58-L70" target="_blank" rel="noopener noreferrer">hook-example.json · 58–70</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/README.md#L24" title="slate/verification/script_lint/README.md · L24" aria-label="slate/verification/script_lint/README.md · L24" target="_blank" rel="noopener noreferrer">README.md · 24</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L629-L633" title="ekia/tools/preproduction.py · L629-L633" aria-label="ekia/tools/preproduction.py · L629-L633" target="_blank" rel="noopener noreferrer">preproduction.py · 629–633</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L898-L900" title="ekia/tools/preproduction.py · L898-L900" aria-label="ekia/tools/preproduction.py · L898-L900" target="_blank" rel="noopener noreferrer">preproduction.py · 898–900</a></div></footer></div>
+</details>
+<details class="finding" id="caso-23" data-kind="Ambigüedad" data-priority="2" data-topic="Cierre">
+<summary><span class="num">23</span><span class="what"><small>Cierre · Ambigüedad</small>El recurso puede quedarse corto frente a lo que promete el video</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Una persona que pide una plantilla o un paso a paso podría recibir una explicación incompleta.</p>
+<p>La regla de recursos prescribe dar el porqué. Otras instrucciones obligan a entregar lo ofrecido y a enseñar el paso prometido. La implementación a medida se puede reservar para una conversación.</p><h4>Ejemplo</h4><p>Si el video promete una tabla para calcular horas, recibir un PDF sobre la importancia de medir el tiempo deja la promesa sin cumplir.</p>
+<div class="decision"><h4>Qué haría</h4><p>Hacer que el recurso cumpla exactamente lo ofrecido. Reservar la personalización para la consulta y comprobar que el archivo exista antes de publicar.</p></div>
+<footer><h4>Cómo lo comprobé · Cruce de reglas</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L39" title="slate/skill-rules/preproduccion.md · L39" aria-label="slate/skill-rules/preproduccion.md · L39" target="_blank" rel="noopener noreferrer">preproduccion.md · 39</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L81" title="slate/skill-rules/preproduccion.md · L81" aria-label="slate/skill-rules/preproduccion.md · L81" target="_blank" rel="noopener noreferrer">preproduccion.md · 81</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L157-L160" title="slate/skill-rules/preproduccion.md · L157-L160" aria-label="slate/skill-rules/preproduccion.md · L157-L160" target="_blank" rel="noopener noreferrer">preproduccion.md · 157–160</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/estudios/sales-structure.md#L9" title="slate/skill-rules/estudios/sales-structure.md · L9" aria-label="slate/skill-rules/estudios/sales-structure.md · L9" target="_blank" rel="noopener noreferrer">sales-structure.md · 9</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/estudios/sales-structure.md#L25-L27" title="slate/skill-rules/estudios/sales-structure.md · L25-L27" aria-label="slate/skill-rules/estudios/sales-structure.md · L25-L27" target="_blank" rel="noopener noreferrer">sales-structure.md · 25–27</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/editar-reels.md#L28" title="slate/skill-rules/editar-reels.md · L28" aria-label="slate/skill-rules/editar-reels.md · L28" target="_blank" rel="noopener noreferrer">editar-reels.md · 28</a></div></footer></div>
+</details>
+<details class="finding" id="caso-24" data-kind="Brecha" data-priority="2" data-topic="Grabación">
+<summary><span class="num">24</span><span class="what"><small>Grabación · Brecha</small>El comando rápido de otro gancho deja afuera la indicación de cámara</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Al sumar una apertura desde el comando rápido faltan las tomas.</p>
+<p>La guía pide indicar la toma en cada línea y en cada alternativa. El formato completo admite esas instrucciones. La ruta rápida de otro gancho solo arma texto, placa y ángulo editorial. Una demostración puede depender de una acción visible.</p><h4>Ejemplo</h4><p>Se puede sumar «Mirá cómo queda» sin registrar en esa apertura qué hay que mostrar. En el guion completo sí se puede adjuntar la toma.</p>
+<div class="decision"><h4>Qué haría</h4><p>Heredar el plano fijo como opción predeterminada. Admitir la acción visible cuando es imprescindible, o usar el guardado completo para esa variante.</p></div>
+<footer><h4>Cómo lo comprobé · Recorrido del código</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L117" title="slate/skill-rules/preproduccion.md · L117" aria-label="slate/skill-rules/preproduccion.md · L117" target="_blank" rel="noopener noreferrer">preproduccion.md · 117</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L128" title="slate/skill-rules/preproduccion.md · L128" aria-label="slate/skill-rules/preproduccion.md · L128" target="_blank" rel="noopener noreferrer">preproduccion.md · 128</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L155" title="slate/skill-rules/preproduccion.md · L155" aria-label="slate/skill-rules/preproduccion.md · L155" target="_blank" rel="noopener noreferrer">preproduccion.md · 155</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L106-L112" title="ekia/tools/preproduction.py · L106-L112" aria-label="ekia/tools/preproduction.py · L106-L112" target="_blank" rel="noopener noreferrer">preproduction.py · 106–112</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L1279-L1293" title="ekia/tools/preproduction.py · L1279-L1293" aria-label="ekia/tools/preproduction.py · L1279-L1293" target="_blank" rel="noopener noreferrer">preproduction.py · 1279–1293</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/evidence.py#L60-L64" title="slate/verification/script_lint/evidence.py · L60-L64" aria-label="slate/verification/script_lint/evidence.py · L60-L64" target="_blank" rel="noopener noreferrer">evidence.py · 60–64</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/production_jobs.py#L50-L52" title="ekia/tools/production_jobs.py · L50-L52" aria-label="ekia/tools/production_jobs.py · L50-L52" target="_blank" rel="noopener noreferrer">production_jobs.py · 50–52</a></div></footer></div>
+</details>
+<details class="finding" id="caso-25" data-kind="Ambigüedad" data-priority="2" data-topic="Grabación">
+<summary><span class="num">25</span><span class="what"><small>Grabación · Ambigüedad</small>El ejemplo pedía preparar objetos y cambiar de plano</span>
+<span class="priority" data-stage="Resuelto">Resuelto</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">El caso de la taza contradecía la pauta de grabación simple.</p>
+<p>La guía de grabación indica cámara fija. Al mismo tiempo remitía a una demostración con taza, ventana, celular, varios planos y una lista de preparativos.</p><h4>Ejemplo</h4><p>Al auditarlo, el ejemplo pasaba la revisión con todos esos preparativos. Era fácil copiarlo como si cada video hablado requiriera producir esa escena.</p>
+<div class="decision"><h4>Qué haría</h4><p>Usar cámara fija y sumar la comparación con las fotos reales durante la edición. Verificar que se vea la diferencia antes de publicar.</p></div><p class="progress">Actualicé el ejemplo. Las tres aperturas pasaron la revisión con cámara fija y la misma explicación.</p>
+<footer><h4>Cómo lo comprobé · Prueba CLI</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L155-L156" title="slate/skill-rules/preproduccion.md · L155-L156" aria-label="slate/skill-rules/preproduccion.md · L155-L156" target="_blank" rel="noopener noreferrer">preproduccion.md · 155–156</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/README.md#L24" title="slate/verification/script_lint/README.md · L24" aria-label="slate/verification/script_lint/README.md · L24" target="_blank" rel="noopener noreferrer">README.md · 24</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/estudios/hook-example.json#L12-L32" title="slate/skill-rules/estudios/hook-example.json · L12-L32" aria-label="slate/skill-rules/estudios/hook-example.json · L12-L32" target="_blank" rel="noopener noreferrer">hook-example.json · 12–32</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/estudios/hook-example.json#L44-L72" title="slate/skill-rules/estudios/hook-example.json · L44-L72" aria-label="slate/skill-rules/estudios/hook-example.json · L44-L72" target="_blank" rel="noopener noreferrer">hook-example.json · 44–72</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/production_jobs.py#L31-L33" title="ekia/tools/production_jobs.py · L31-L33" aria-label="ekia/tools/production_jobs.py · L31-L33" target="_blank" rel="noopener noreferrer">production_jobs.py · 31–33</a></div></footer></div>
+</details>
+<details class="finding" id="caso-26" data-kind="Brecha" data-priority="2" data-topic="Grabación">
+<summary><span class="num">26</span><span class="what"><small>Grabación · Brecha</small>Al cambiar la frase puede quedar la placa del gancho anterior</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La voz y el título pueden prometer cosas distintas.</p>
+<p>Si falta placa, Reloop copia los primeros 40 caracteres del texto. Después, al editar la frase principal, solo cambia lo que se dice. EKIA aplica sus advertencias sobre longitud y signos cuando vuelve a revisar.</p><h4>Ejemplo</h4><p>En el servidor de prueba cambié el gancho y se conservó la placa generada a partir del anterior. El riesgo aparece al volver a usarla en edición.</p>
+<div class="decision"><h4>Qué haría</h4><p>Actualizar las placas automáticas con su frase. Si la placa fue escrita a mano, conservarla y señalar que conviene revisarla con la nueva apertura.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba de API</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L37" title="slate/skill-rules/preproduccion.md · L37" aria-label="slate/skill-rules/preproduccion.md · L37" target="_blank" rel="noopener noreferrer">preproduccion.md · 37</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L117" title="slate/skill-rules/preproduccion.md · L117" aria-label="slate/skill-rules/preproduccion.md · L117" target="_blank" rel="noopener noreferrer">preproduccion.md · 117</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/preproduction.ts#L453-L465" title="ekia/reloop/web/src/server/storage/preproduction.ts · L453-L465" aria-label="ekia/reloop/web/src/server/storage/preproduction.ts · L453-L465" target="_blank" rel="noopener noreferrer">preproduction.ts · 453–465</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/preproduction.ts#L543-L549" title="ekia/reloop/web/src/server/storage/preproduction.ts · L543-L549" aria-label="ekia/reloop/web/src/server/storage/preproduction.ts · L543-L549" target="_blank" rel="noopener noreferrer">preproduction.ts · 543–549</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L902-L908" title="ekia/tools/preproduction.py · L902-L908" aria-label="ekia/tools/preproduction.py · L902-L908" target="_blank" rel="noopener noreferrer">preproduction.py · 902–908</a></div></footer></div>
+</details>
+<details class="finding" id="caso-27" data-kind="Choque" data-priority="2" data-topic="Duración">
+<summary><span class="num">27</span><span class="what"><small>Duración · Choque</small>Sin elegir duración podés arrancar con un objetivo de 30 segundos</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">El chat parte de duración libre y el formulario nuevo propone entre 25 y 35 segundos.</p>
+<p>La guía pide guardar cero cuando no se indicó duración. La página abre con 30 segundos o recupera la preferencia anterior. Al enviar, el pedido incluye ese rango para el guion hablado.</p><h4>Ejemplo</h4><p>Abrí Reloop sin preferencias y vi «25–35 s». Ese rango sirve como referencia. La herramienta no recorta el audio ni limita la duración de cada oración.</p>
+<div class="decision"><h4>Qué haría</h4><p>Iniciar en duración libre. Recordar un tiempo por cliente solo cuando se eligió conservarlo y mostrar que viene de esa preferencia.</p></div>
+<footer><h4>Cómo lo comprobé · Navegador</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L44-L54" title="slate/skill-rules/preproduccion.md · L44-L54" aria-label="slate/skill-rules/preproduccion.md · L44-L54" target="_blank" rel="noopener noreferrer">preproduccion.md · 44–54</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L63" title="slate/skill-rules/preproduccion.md · L63" aria-label="slate/skill-rules/preproduccion.md · L63" target="_blank" rel="noopener noreferrer">preproduccion.md · 63</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L60-L63" title="ekia/tools/preproduction.py · L60-L63" aria-label="ekia/tools/preproduction.py · L60-L63" target="_blank" rel="noopener noreferrer">preproduction.py · 60–63</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-page.tsx#L117-L122" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L117-L122" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L117-L122" target="_blank" rel="noopener noreferrer">preproduction-page.tsx · 117–122</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-constants.ts#L26-L29" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-constants.ts · L26-L29" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-constants.ts · L26-L29" target="_blank" rel="noopener noreferrer">preproduction-constants.ts · 26–29</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-page.tsx#L376-L384" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L376-L384" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L376-L384" target="_blank" rel="noopener noreferrer">preproduction-page.tsx · 376–384</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-text.ts#L275-L283" title="ekia/reloop/web/src/app/routes/preproduction/script-text.ts · L275-L283" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-text.ts · L275-L283" target="_blank" rel="noopener noreferrer">script-text.ts · 275–283</a></div></footer></div>
+</details>
+<details class="finding" id="caso-28" data-kind="Brecha" data-priority="2" data-topic="Duración">
+<summary><span class="num">28</span><span class="what"><small>Duración · Brecha</small>«Hasta 60 segundos» y «alrededor de 60» se guardan igual</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">El rango orientativo puede mostrar como válida una versión que excede el máximo pedido.</p>
+<p>La guía distingue duración libre, referencia, límite y tiempo exacto. El campo estructurado modela segundos de referencia. El pedido escrito puede conservar el matiz, pero la tabla del editor calcula el mismo margen.</p><h4>Ejemplo</h4><p>Con 60 segundos de referencia, la pantalla muestra de 50 a 70. Un texto de 66 cabe en ese rango y excede en seis segundos un pedido de «hasta 60».</p>
+<div class="decision"><h4>Qué haría</h4><p>Registrar si el tiempo se eligió como referencia o límite. Ante un máximo explícito, comprobar el video final y evitar mostrarlo como dentro de rango si se pasa.</p></div>
+<footer><h4>Cómo lo comprobé · Guía y código</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L44-L54" title="slate/skill-rules/preproduccion.md · L44-L54" aria-label="slate/skill-rules/preproduccion.md · L44-L54" target="_blank" rel="noopener noreferrer">preproduccion.md · 44–54</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L60-L63" title="ekia/tools/preproduction.py · L60-L63" aria-label="ekia/tools/preproduction.py · L60-L63" target="_blank" rel="noopener noreferrer">preproduction.py · 60–63</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/preproduction.ts#L430-L436" title="ekia/reloop/web/src/server/storage/preproduction.ts · L430-L436" aria-label="ekia/reloop/web/src/server/storage/preproduction.ts · L430-L436" target="_blank" rel="noopener noreferrer">preproduction.ts · 430–436</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-text.ts#L275-L283" title="ekia/reloop/web/src/app/routes/preproduction/script-text.ts · L275-L283" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-text.ts · L275-L283" target="_blank" rel="noopener noreferrer">script-text.ts · 275–283</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-durations.tsx#L25-L32" title="ekia/reloop/web/src/app/routes/preproduction/script-durations.tsx · L25-L32" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-durations.tsx · L25-L32" target="_blank" rel="noopener noreferrer">script-durations.tsx · 25–32</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/production_jobs.py#L53-L55" title="ekia/tools/production_jobs.py · L53-L55" aria-label="ekia/tools/production_jobs.py · L53-L55" target="_blank" rel="noopener noreferrer">production_jobs.py · 53–55</a></div></footer></div>
+</details>
+<details class="finding" id="caso-29" data-kind="Brecha" data-priority="2" data-topic="Duración">
+<summary><span class="num">29</span><span class="what"><small>Duración · Brecha</small>La duración solicitada se ajusta sin avisar</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">El selector nuevo y el servidor admiten intervalos distintos.</p>
+<p>La interfaz ofrece duración libre o una escala habitual de 15 a 90 segundos. Puede mostrar trabajos anteriores más largos. El servidor conserva cero y limita otras referencias a entre 5 y 600 segundos.</p><h4>Ejemplo</h4><p>Por API, una referencia de 3 segundos volvió como 5 y una de 720 volvió como 600. Es el objetivo guardado. El archivo de video no se recorta por este mecanismo.</p>
+<div class="decision"><h4>Qué haría</h4><p>Conservar el valor personalizado cuando esté permitido. Mostrar el límite técnico antes de guardar y ofrecer duración libre si queda afuera.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba de API</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L54" title="slate/skill-rules/preproduccion.md · L54" aria-label="slate/skill-rules/preproduccion.md · L54" target="_blank" rel="noopener noreferrer">preproduccion.md · 54</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-constants.ts#L26-L29" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-constants.ts · L26-L29" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-constants.ts · L26-L29" target="_blank" rel="noopener noreferrer">preproduction-constants.ts · 26–29</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/length-picker.tsx#L1-L6" title="ekia/reloop/web/src/app/routes/preproduction/length-picker.tsx · L1-L6" aria-label="ekia/reloop/web/src/app/routes/preproduction/length-picker.tsx · L1-L6" target="_blank" rel="noopener noreferrer">length-picker.tsx · 1–6</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/preproduction.ts#L39-L40" title="ekia/reloop/web/src/server/storage/preproduction.ts · L39-L40" aria-label="ekia/reloop/web/src/server/storage/preproduction.ts · L39-L40" target="_blank" rel="noopener noreferrer">preproduction.ts · 39–40</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/preproduction.ts#L430-L436" title="ekia/reloop/web/src/server/storage/preproduction.ts · L430-L436" aria-label="ekia/reloop/web/src/server/storage/preproduction.ts · L430-L436" target="_blank" rel="noopener noreferrer">preproduction.ts · 430–436</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/preproduction.ts#L555" title="ekia/reloop/web/src/server/storage/preproduction.ts · L555" aria-label="ekia/reloop/web/src/server/storage/preproduction.ts · L555" target="_blank" rel="noopener noreferrer">preproduction.ts · 555</a></div></footer></div>
+</details>
+<details class="finding" id="caso-30" data-kind="Brecha" data-priority="2" data-topic="Duración">
+<summary><span class="num">30</span><span class="what"><small>Duración · Brecha</small>El ritmo de otra voz puede alterar la duración estimada</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La estimación del editor toma una velocidad general del espacio.</p>
+<p>Reloop guarda un ritmo por espacio y una copia en el guion. La página usa el del listado. El verificador incluye la velocidad en la huella de revisión, por lo que un cambio puede volver obsoleto un control previo.</p><h4>Ejemplo</h4><p>En la prueba el guion mantuvo 2,58 palabras por segundo y el listado devolvió 2. Con 100 palabras son unos 39 frente a 50 segundos. La misma revisión pidió actualizarse al modificar solo el ritmo.</p>
+<div class="decision"><h4>Qué haría</h4><p>Conservar la velocidad elegida para esa voz y versión. Compartirla si habla la misma persona en dos marcas. Ofrecer recalcular al actualizar la medición.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba CLI y API</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L40" title="slate/skill-rules/preproduccion.md · L40" aria-label="slate/skill-rules/preproduccion.md · L40" target="_blank" rel="noopener noreferrer">preproduccion.md · 40</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L62" title="slate/skill-rules/preproduccion.md · L62" aria-label="slate/skill-rules/preproduccion.md · L62" target="_blank" rel="noopener noreferrer">preproduccion.md · 62</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/routes/preproduction.ts#L53" title="ekia/reloop/web/src/server/routes/preproduction.ts · L53" aria-label="ekia/reloop/web/src/server/routes/preproduction.ts · L53" target="_blank" rel="noopener noreferrer">preproduction.ts · 53</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/routes/preproduction.ts#L110-L126" title="ekia/reloop/web/src/server/routes/preproduction.ts · L110-L126" aria-label="ekia/reloop/web/src/server/routes/preproduction.ts · L110-L126" target="_blank" rel="noopener noreferrer">preproduction.ts · 110–126</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-page.tsx#L212-L215" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L212-L215" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L212-L215" target="_blank" rel="noopener noreferrer">preproduction-page.tsx · 212–215</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-page.tsx#L638-L641" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L638-L641" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L638-L641" target="_blank" rel="noopener noreferrer">preproduction-page.tsx · 638–641</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L1106-L1114" title="ekia/tools/preproduction.py · L1106-L1114" aria-label="ekia/tools/preproduction.py · L1106-L1114" target="_blank" rel="noopener noreferrer">preproduction.py · 1106–1114</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/preproduction.ts#L530" title="ekia/reloop/web/src/server/storage/preproduction.ts · L530" aria-label="ekia/reloop/web/src/server/storage/preproduction.ts · L530" target="_blank" rel="noopener noreferrer">preproduction.ts · 530</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/__init__.py#L19-L22" title="slate/verification/script_lint/__init__.py · L19-L22" aria-label="slate/verification/script_lint/__init__.py · L19-L22" target="_blank" rel="noopener noreferrer">__init__.py · 19–22</a></div></footer></div>
+</details>
+<details class="finding" id="caso-31" data-kind="Brecha" data-priority="2" data-topic="Duración">
+<summary><span class="num">31</span><span class="what"><small>Duración · Brecha</small>El aviso de los tres segundos puede frenar el guardado</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Un aviso orientativo de ventas puede impedir el guardado hasta que alguien lo justifique.</p>
+<p>El control de ventas de EKIA observa cuándo se reconoce a la persona. Slate convierte esos avisos en decisiones obligatorias. En cambio, las alertas de intriga a los siete segundos y de tramos de diez quedan como recomendaciones. Miden cosas distintas.</p><h4>Ejemplo</h4><p>En una entrada donde «te llegó una multa» apareció a los 4,7 segundos, EKIA avisó. Al entregar el aviso a Slate se exigió corregir o justificar. No hay un tope de tres segundos para el gancho.</p>
+<div class="decision"><h4>Qué haría</h4><p>Dejar los tiempos estimados como pistas. Exigir intervención si realmente falta contexto, si el video incumple un límite expreso o si la promesa carece de sustento.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba local</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L15" title="slate/skill-rules/preproduccion.md · L15" aria-label="slate/skill-rules/preproduccion.md · L15" target="_blank" rel="noopener noreferrer">preproduccion.md · 15</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L88-L95" title="slate/skill-rules/preproduccion.md · L88-L95" aria-label="slate/skill-rules/preproduccion.md · L88-L95" target="_blank" rel="noopener noreferrer">preproduccion.md · 88–95</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/editorial/narrative.py#L8-L13" title="ekia/tools/editorial/narrative.py · L8-L13" aria-label="ekia/tools/editorial/narrative.py · L8-L13" target="_blank" rel="noopener noreferrer">narrative.py · 8–13</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/editorial/narrative.py#L107-L115" title="ekia/tools/editorial/narrative.py · L107-L115" aria-label="ekia/tools/editorial/narrative.py · L107-L115" target="_blank" rel="noopener noreferrer">narrative.py · 107–115</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/intrigue.py#L8-L9" title="slate/verification/script_lint/intrigue.py · L8-L9" aria-label="slate/verification/script_lint/intrigue.py · L8-L9" target="_blank" rel="noopener noreferrer">intrigue.py · 8–9</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/intrigue.py#L84-L91" title="slate/verification/script_lint/intrigue.py · L84-L91" aria-label="slate/verification/script_lint/intrigue.py · L84-L91" target="_blank" rel="noopener noreferrer">intrigue.py · 84–91</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/__init__.py#L37-L42" title="slate/verification/script_lint/__init__.py · L37-L42" aria-label="slate/verification/script_lint/__init__.py · L37-L42" target="_blank" rel="noopener noreferrer">__init__.py · 37–42</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/__init__.py#L91-L93" title="slate/verification/script_lint/__init__.py · L91-L93" aria-label="slate/verification/script_lint/__init__.py · L91-L93" target="_blank" rel="noopener noreferrer">__init__.py · 91–93</a></div></footer></div>
+</details>
+<details class="finding" id="caso-32" data-kind="Choque" data-priority="2" data-topic="Duración">
+<summary><span class="num">32</span><span class="what"><small>Duración · Choque</small>La lista y el editor muestran tiempos distintos para un reel sin voz</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La lista indica el objetivo hablado y el editor, cuánto lleva leer la primera apertura.</p>
+<p>El formato pide una o dos frases y una pieza final de 7 a 15 segundos. El servidor calcula cada apertura. La cabecera usa solo la primera, los tiempos por línea usan la velocidad hablada y la lista imprime la referencia guardada.</p><h4>Ejemplo</h4><p>Guardé un texto corto con referencia de 60. El listado mostró 50–70 s y el detalle «Se lee en 7 s». El cálculo real de lectura dio 7, 11 y 6 segundos según la apertura. La pieza final debe respetar el mínimo de 7.</p>
+<div class="decision"><h4>Qué haría</h4><p>Mostrar tiempo de lectura por apertura y duración de pantalla según el formato. Ignorar el objetivo hablado al cambiar a texto sin voz.</p></div>
+<footer><h4>Cómo lo comprobé · Navegador y API</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L168" title="slate/skill-rules/preproduccion.md · L168" aria-label="slate/skill-rules/preproduccion.md · L168" target="_blank" rel="noopener noreferrer">preproduccion.md · 168</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/silent_piece.py#L21-L22" title="slate/verification/silent_piece.py · L21-L22" aria-label="slate/verification/silent_piece.py · L21-L22" target="_blank" rel="noopener noreferrer">silent_piece.py · 21–22</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/server/storage/short-text.ts#L30-L54" title="ekia/reloop/web/src/server/storage/short-text.ts · L30-L54" aria-label="ekia/reloop/web/src/server/storage/short-text.ts · L30-L54" target="_blank" rel="noopener noreferrer">short-text.ts · 30–54</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-list.tsx#L65-L81" title="ekia/reloop/web/src/app/routes/preproduction/script-list.tsx · L65-L81" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-list.tsx · L65-L81" target="_blank" rel="noopener noreferrer">script-list.tsx · 65–81</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-editor.tsx#L633-L642" title="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L633-L642" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L633-L642" target="_blank" rel="noopener noreferrer">script-editor.tsx · 633–642</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-editor.tsx#L668-L672" title="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L668-L672" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L668-L672" target="_blank" rel="noopener noreferrer">script-editor.tsx · 668–672</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/script-editor.tsx#L853-L855" title="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L853-L855" aria-label="ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx · L853-L855" target="_blank" rel="noopener noreferrer">script-editor.tsx · 853–855</a></div></footer></div>
+</details>
+<details class="finding" id="caso-33" data-kind="Brecha" data-priority="2" data-topic="Público">
+<summary><span class="num">33</span><span class="what"><small>Público · Brecha</small>Una idea suelta puede heredar decisiones de otro guion</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Las preferencias recuperadas pueden confundirse con elecciones para la pieza actual.</p>
+<p>Al abrir una idea, el formulario toma el texto y su origen, conservando intención y formato previos. En un episodio sí reemplaza esos valores y limpia lo que falta. Esto importa al compartir navegador y espacio.</p><h4>Ejemplo</h4><p>Si el último trabajo era de venta, la próxima idea educativa podría salir con «vender» ya seleccionado. El campo sigue visible y se puede corregir.</p>
+<div class="decision"><h4>Qué haría</h4><p>Traer las decisiones del encargo actual y dejar abiertas las que falten. Si se desea recordar preferencias, asociarlas a la cuenta y marcarlas como sugeridas.</p></div>
+<footer><h4>Cómo lo comprobé · Recorrido del código</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L17" title="slate/skill-rules/preproduccion.md · L17" aria-label="slate/skill-rules/preproduccion.md · L17" target="_blank" rel="noopener noreferrer">preproduccion.md · 17</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L148" title="slate/skill-rules/preproduccion.md · L148" aria-label="slate/skill-rules/preproduccion.md · L148" target="_blank" rel="noopener noreferrer">preproduccion.md · 148</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-page.tsx#L175-L182" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L175-L182" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L175-L182" target="_blank" rel="noopener noreferrer">preproduction-page.tsx · 175–182</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-page.tsx#L396-L406" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L396-L406" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L396-L406" target="_blank" rel="noopener noreferrer">preproduction-page.tsx · 396–406</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-page.tsx#L421-L435" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L421-L435" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L421-L435" target="_blank" rel="noopener noreferrer">preproduction-page.tsx · 421–435</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-constants.ts#L5-L18" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-constants.ts · L5-L18" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-constants.ts · L5-L18" target="_blank" rel="noopener noreferrer">preproduction-constants.ts · 5–18</a></div></footer></div>
+</details>
+<details class="finding" id="caso-34" data-kind="Brecha" data-priority="2" data-topic="Resultados">
+<summary><span class="num">34</span><span class="what"><small>Resultados · Brecha</small>Al comparar resultados se pueden mezclar anuncios y publicaciones orgánicas</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Sin segmentación, el resultado de otra marca puede influir en el siguiente guion.</p>
+<p>La guía exige atribuir los datos a cada cuenta. El informe calcula una mediana para todos los videos con vistas del catálogo a partir de cinco registros. Un espacio exclusivo por cliente reduce el riesgo, pero puede seguir mezclando pauta y orgánico.</p><h4>Ejemplo</h4><p>En un catálogo sintético de tres piezas orgánicas y dos anuncios apareció una sola mediana de 125 vistas. Ningún grupo alcanzaba cinco por separado. La prueba no indica que tus datos reales estén mezclados.</p>
+<div class="decision"><h4>Qué haría</h4><p>Comparar por marca, canal y período equivalentes. Si el grupo es chico, mostrar los resultados sin elegir un ganador.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba CLI</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L17" title="slate/skill-rules/preproduccion.md · L17" aria-label="slate/skill-rules/preproduccion.md · L17" target="_blank" rel="noopener noreferrer">preproduccion.md · 17</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L162" title="slate/skill-rules/preproduccion.md · L162" aria-label="slate/skill-rules/preproduccion.md · L162" target="_blank" rel="noopener noreferrer">preproduccion.md · 162</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L171" title="slate/skill-rules/preproduccion.md · L171" aria-label="slate/skill-rules/preproduccion.md · L171" target="_blank" rel="noopener noreferrer">preproduccion.md · 171</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/profiles/multitas.md#L8" title="slate/profiles/multitas.md · L8" aria-label="slate/profiles/multitas.md · L8" target="_blank" rel="noopener noreferrer">multitas.md · 8</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/reel_learnings.py#L10-L15" title="ekia/tools/reel_learnings.py · L10-L15" aria-label="ekia/tools/reel_learnings.py · L10-L15" target="_blank" rel="noopener noreferrer">reel_learnings.py · 10–15</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/reel_learnings.py#L67-L89" title="ekia/tools/reel_learnings.py · L67-L89" aria-label="ekia/tools/reel_learnings.py · L67-L89" target="_blank" rel="noopener noreferrer">reel_learnings.py · 67–89</a></div></footer></div>
+</details>
+<details class="finding" id="caso-35" data-kind="Brecha" data-priority="2" data-topic="Resultados">
+<summary><span class="num">35</span><span class="what"><small>Resultados · Brecha</small>Las métricas de una publicación aparecen junto a los tres ganchos</span>
+<span class="priority" data-stage="Después">Después</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">El informe por sí solo no permite atribuir el resultado a una apertura.</p>
+<p>La vinculación usa el guion asociado al video o a su código de versión. El informe enumera todos los ganchos guardados sin indicar cuál salió en ese montaje.</p><h4>Ejemplo</h4><p>Con un video de prueba de 7.400 vistas y un guion con tres opciones, aparecieron juntas G1, G2 y G3. Ninguna quedó identificada como publicada.</p>
+<div class="decision"><h4>Qué haría</h4><p>Guardar la apertura usada al asociar el video. Si falta el dato, separar el resultado del video de cualquier hipótesis sobre el gancho.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba CLI</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L72" title="slate/skill-rules/preproduccion.md · L72" aria-label="slate/skill-rules/preproduccion.md · L72" target="_blank" rel="noopener noreferrer">preproduccion.md · 72</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L85" title="slate/skill-rules/preproduccion.md · L85" aria-label="slate/skill-rules/preproduccion.md · L85" target="_blank" rel="noopener noreferrer">preproduccion.md · 85</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L108" title="slate/skill-rules/preproduccion.md · L108" aria-label="slate/skill-rules/preproduccion.md · L108" target="_blank" rel="noopener noreferrer">preproduccion.md · 108</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/reel_learnings.py#L29-L40" title="ekia/tools/reel_learnings.py · L29-L40" aria-label="ekia/tools/reel_learnings.py · L29-L40" target="_blank" rel="noopener noreferrer">reel_learnings.py · 29–40</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/reel_learnings.py#L43-L62" title="ekia/tools/reel_learnings.py · L43-L62" aria-label="ekia/tools/reel_learnings.py · L43-L62" target="_blank" rel="noopener noreferrer">reel_learnings.py · 43–62</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/reel_learnings.py#L90-L97" title="ekia/tools/reel_learnings.py · L90-L97" aria-label="ekia/tools/reel_learnings.py · L90-L97" target="_blank" rel="noopener noreferrer">reel_learnings.py · 90–97</a></div></footer></div>
+</details>
+<details class="finding" id="caso-36" data-kind="Ambigüedad" data-priority="3" data-topic="Ganchos">
+<summary><span class="num">36</span><span class="what"><small>Ganchos · Ambigüedad</small>Dos enfoques distintos pueden compartir la misma estructura</span>
+<span class="priority" data-stage="Afinar">Afinar</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Tener tres razones para mirar y usar tres estructuras distintas son exigencias diferentes.</p>
+<p>La guía invita a explorar pérdida, ganancia y curiosidad, con reemplazos si no encajan. El catálogo agrupa posibilidad y costo en una misma familia. El verificador rechaza repetir una familia numerada o un motivo aunque las frases cambien.</p><h4>Ejemplo</h4><p>«¿Cuánto tiempo perdés copiando datos?» y «¿Cuánto tiempo recuperarías?» pueden ser la misma apertura invertida. También pueden llevar a pruebas diferentes si cambia lo que se intenta descubrir.</p>
+<div class="decision"><h4>Qué haría</h4><p>Comparar primero la pregunta y la prueba de cada alternativa. Usar la familia como señal de parecido y mantener el rechazo de copias o de la misma promesa repetida.</p></div>
+<footer><h4>Cómo lo comprobé · Guía y código</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L21" title="slate/skill-rules/preproduccion.md · L21" aria-label="slate/skill-rules/preproduccion.md · L21" target="_blank" rel="noopener noreferrer">preproduccion.md · 21</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L108" title="slate/skill-rules/preproduccion.md · L108" aria-label="slate/skill-rules/preproduccion.md · L108" target="_blank" rel="noopener noreferrer">preproduccion.md · 108</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/estudios/hook-patterns.md#L13-L19" title="slate/skill-rules/estudios/hook-patterns.md · L13-L19" aria-label="slate/skill-rules/estudios/hook-patterns.md · L13-L19" target="_blank" rel="noopener noreferrer">hook-patterns.md · 13–19</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/patterns.py#L8-L18" title="slate/verification/script_lint/patterns.py · L8-L18" aria-label="slate/verification/script_lint/patterns.py · L8-L18" target="_blank" rel="noopener noreferrer">patterns.py · 8–18</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/variety.py#L32-L56" title="slate/verification/script_lint/variety.py · L32-L56" aria-label="slate/verification/script_lint/variety.py · L32-L56" target="_blank" rel="noopener noreferrer">variety.py · 32–56</a></div></footer></div>
+</details>
+<details class="finding" id="caso-37" data-kind="Ambigüedad" data-priority="3" data-topic="Ganchos">
+<summary><span class="num">37</span><span class="what"><small>Ganchos · Ambigüedad</small>Hasta un solo gancho exige justificar qué pasó con las once familias</span>
+<span class="priority" data-stage="Afinar">Afinar</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Es una exigencia de proceso que puede sumar trabajo sin mejorar lo que ve la persona.</p>
+<p>La guía permite pedir una sola opción. La revisión exige registrar las familias elegidas o justificar por grupos el descarte de las restantes. Esto afecta la tarea del redactor, no el largo del guion.</p><h4>Ejemplo</h4><p>Al pedir un ajuste puntual de la apertura, siguen siendo obligatorios los descartes del catálogo para completar una revisión nueva.</p>
+<div class="decision"><h4>Qué haría</h4><p>Mantener el catálogo como inspiración. Exigir la promesa, la prueba y, cuando haya varias opciones, la diferencia entre ellas. Reservar el análisis completo para cuando sea útil.</p></div>
+<footer><h4>Cómo lo comprobé · Guía y código</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L21" title="slate/skill-rules/preproduccion.md · L21" aria-label="slate/skill-rules/preproduccion.md · L21" target="_blank" rel="noopener noreferrer">preproduccion.md · 21</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/estudios/hook-patterns.md#L13-L19" title="slate/skill-rules/estudios/hook-patterns.md · L13-L19" aria-label="slate/skill-rules/estudios/hook-patterns.md · L13-L19" target="_blank" rel="noopener noreferrer">hook-patterns.md · 13–19</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/README.md#L56-L62" title="slate/verification/script_lint/README.md · L56-L62" aria-label="slate/verification/script_lint/README.md · L56-L62" target="_blank" rel="noopener noreferrer">README.md · 56–62</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/patterns.py#L57-L77" title="slate/verification/script_lint/patterns.py · L57-L77" aria-label="slate/verification/script_lint/patterns.py · L57-L77" target="_blank" rel="noopener noreferrer">patterns.py · 57–77</a></div></footer></div>
+</details>
+<details class="finding" id="caso-38" data-kind="Ambigüedad" data-priority="3" data-topic="Ganchos">
+<summary><span class="num">38</span><span class="what"><small>Ganchos · Ambigüedad</small>Una técnica para enseñar puede leerse como una obligación</span>
+<span class="priority" data-stage="Afinar">Afinar</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">La consigna de mostrar algo fuera de lugar puede competir con una demostración directa.</p>
+<p>La guía permite empezar con el resultado y dejar abierta la pregunta de cómo conseguirlo. Otro apartado recomienda ir al grano y a la vez usa un imperativo para el objeto inesperado. La guía de público pide abrir con una duda.</p><h4>Ejemplo</h4><p>Un sándwich terminado ya deja una pregunta útil sobre cómo se consigue esa textura. Agregar un objeto extraño puede distraer de la receta.</p>
+<div class="decision"><h4>Qué haría</h4><p>Tratar la duda como lo que siente el espectador. Permitir que la imagen la provoque. Usar objeto inesperado, contraste o pausa solo cuando aporten a la explicación.</p></div>
+<footer><h4>Cómo lo comprobé · Cruce de reglas</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L87-L100" title="slate/skill-rules/preproduccion.md · L87-L100" aria-label="slate/skill-rules/preproduccion.md · L87-L100" target="_blank" rel="noopener noreferrer">preproduccion.md · 87–100</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/estudios/audience.md#L11" title="slate/skill-rules/estudios/audience.md · L11" aria-label="slate/skill-rules/estudios/audience.md · L11" target="_blank" rel="noopener noreferrer">audience.md · 11</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/verification/script_lint/__init__.py#L13-L15" title="slate/verification/script_lint/__init__.py · L13-L15" aria-label="slate/verification/script_lint/__init__.py · L13-L15" target="_blank" rel="noopener noreferrer">__init__.py · 13–15</a></div></footer></div>
+</details>
+<details class="finding" id="caso-39" data-kind="Choque" data-priority="3" data-topic="Automatización">
+<summary><span class="num">39</span><span class="what"><small>Automatización · Choque</small>La campaña automática obliga a empezar con una pregunta</span>
+<span class="priority" data-stage="Afinar">Afinar</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">El redactor de campañas pide una pregunta y una acción de hasta nueve palabras cada una.</p>
+<p>La pauta común prepara tres alternativas y elige según la prueba. La ruta automática de texto corto pide una sola apertura interrogativa y dos oraciones para la descripción. Ese límite lo recibe el modelo. El comprobador mide la legibilidad.</p><h4>Ejemplo</h4><p>La función de campaña admitió una apertura declarativa de diez palabras. El límite de nueve pertenece a la instrucción del redactor local y no se aplica a tus reels hablados.</p>
+<div class="decision"><h4>Qué haría</h4><p>Explorar internamente aperturas distintas, elegir una y medir si entra en pantalla. Mantener la salida final de dos frases cuando la campaña use ese formato.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba local</h4><div class="sources"><a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L21" title="slate/skill-rules/preproduccion.md · L21" aria-label="slate/skill-rules/preproduccion.md · L21" target="_blank" rel="noopener noreferrer">preproduccion.md · 21</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L90-L92" title="slate/skill-rules/preproduccion.md · L90-L92" aria-label="slate/skill-rules/preproduccion.md · L90-L92" target="_blank" rel="noopener noreferrer">preproduccion.md · 90–92</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L168" title="slate/skill-rules/preproduccion.md · L168" aria-label="slate/skill-rules/preproduccion.md · L168" target="_blank" rel="noopener noreferrer">preproduccion.md · 168</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/production_jobs.py#L27-L30" title="ekia/tools/production_jobs.py · L27-L30" aria-label="ekia/tools/production_jobs.py · L27-L30" target="_blank" rel="noopener noreferrer">production_jobs.py · 27–30</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/campaign/__init__.py#L18-L25" title="ekia/tools/campaign/__init__.py · L18-L25" aria-label="ekia/tools/campaign/__init__.py · L18-L25" target="_blank" rel="noopener noreferrer">__init__.py · 18–25</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/campaign/__init__.py#L34-L42" title="ekia/tools/campaign/__init__.py · L34-L42" aria-label="ekia/tools/campaign/__init__.py · L34-L42" target="_blank" rel="noopener noreferrer">__init__.py · 34–42</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/campaign/README.md#L23-L35" title="ekia/tools/campaign/README.md · L23-L35" aria-label="ekia/tools/campaign/README.md · L23-L35" target="_blank" rel="noopener noreferrer">README.md · 23–35</a></div></footer></div>
+</details>
+<details class="finding" id="caso-40" data-kind="Brecha" data-priority="3" data-topic="Ganchos">
+<summary><span class="num">40</span><span class="what"><small>Ganchos · Brecha</small>El formulario pide más frases aunque cuenta palabras</span>
+<span class="priority" data-stage="Afinar">Afinar</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">Una idea concreta de tres palabras no se puede enviar desde esa pantalla.</p>
+<p>El formulario exige un mínimo de cuatro palabras para iniciar el pedido y su aviso sugiere escribir dos o tres frases. Esa comprobación afecta la idea que ingresás, no una línea del guion resultante.</p><h4>Ejemplo</h4><p>El navegador rechazó «Mi agenda llena». Por separado, el control local aceptó una línea hablada de 200 palabras sin errores de longitud. Eso no indica que sea una buena frase.</p>
+<div class="decision"><h4>Qué haría</h4><p>Permitir una idea breve con contexto suficiente. Si hace falta precisar algo, pedir el dato que falta o explicar el mínimo real.</p></div>
+<footer><h4>Cómo lo comprobé · Navegador y CLI</h4><div class="sources"><a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-constants.ts#L34" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-constants.ts · L34" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-constants.ts · L34" target="_blank" rel="noopener noreferrer">preproduction-constants.ts · 34</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/reloop/web/src/app/routes/preproduction/preproduction-page.tsx#L376-L384" title="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L376-L384" aria-label="ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx · L376-L384" target="_blank" rel="noopener noreferrer">preproduction-page.tsx · 376–384</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L15" title="slate/skill-rules/preproduccion.md · L15" aria-label="slate/skill-rules/preproduccion.md · L15" target="_blank" rel="noopener noreferrer">preproduccion.md · 15</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L38" title="slate/skill-rules/preproduccion.md · L38" aria-label="slate/skill-rules/preproduccion.md · L38" target="_blank" rel="noopener noreferrer">preproduccion.md · 38</a>
+<a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L973-L979" title="ekia/tools/preproduction.py · L973-L979" aria-label="ekia/tools/preproduction.py · L973-L979" target="_blank" rel="noopener noreferrer">preproduction.py · 973–979</a></div></footer></div>
+</details>
+<details class="finding" id="caso-41" data-kind="Choque" data-priority="3" data-topic="Duración">
+<summary><span class="num">41</span><span class="what"><small>Duración · Choque</small>La explicación del ritmo de voz y el cálculo difieren</span>
+<span class="priority" data-stage="Afinar">Afinar</span><span class="toggle" aria-hidden="true"></span></summary>
+<div class="evidence"><p class="short">El comentario del código dice 0,6 segundos y la operación usa 0,95.</p>
+<p>La medición recorta los intervalos largos entre comienzos de palabras a 0,95 segundos y añade 0,35 al final. La explicación técnica refiere otro límite. Esto afecta la interpretación de la calibración.</p><h4>Ejemplo</h4><p>Con 25 palabras separadas por un segundo, el cálculo devolvió 1,08 palabras por segundo. Coincide con el límite de 0,95 y el ajuste final.</p>
+<div class="decision"><h4>Qué haría</h4><p>Corregir la explicación y fijar una prueba de la fórmula. Recalibrar el valor solo con una lectura real que justifique el cambio.</p></div>
+<footer><h4>Cómo lo comprobé · Prueba local</h4><div class="sources"><a href="https://github.com/guidomodarelli/ekia/blob/1f6cf5846e258d8ab8a33e2cffafc51c4f51841d/tools/preproduction.py#L313-L320" title="ekia/tools/preproduction.py · L313-L320" aria-label="ekia/tools/preproduction.py · L313-L320" target="_blank" rel="noopener noreferrer">preproduction.py · 313–320</a>
+<a href="https://github.com/guidomodarelli/slate/blob/2c0944efc720c4d22a8b14c215d491097568ab82/skill-rules/preproduccion.md#L62" title="slate/skill-rules/preproduccion.md · L62" aria-label="slate/skill-rules/preproduccion.md · L62" target="_blank" rel="noopener noreferrer">preproduccion.md · 62</a></div></footer></div>
+</details></div>
+</section>
+<footer class="end">
+ <p><strong>Cómo leer la lista.</strong> Un choque enfrenta dos instrucciones. Una brecha indica que una regla se pierde en algún recorrido. Una ambigüedad tiene más de una lectura razonable. El orden prioriza los riesgos para el público, la promesa y la publicación.</p>
+ <p>Revisé reglas, perfiles, controles y datos de prueba en Reloop. Los ejemplos técnicos se hicieron en copias aisladas, sin publicar ni medir resultados de campañas reales. Los enlaces llevan a las versiones auditadas en GitHub. Slate requiere acceso al repositorio privado.</p>
+ <p class="meta">SLATE 2c0944e · EKIA 1f6cf58</p>
+</footer>
+</main>
+<script>
+const tools = document.getElementById("tools");
+const search = document.getElementById("search");
+const topic = document.getElementById("topic");
+const count = document.getElementById("count");
+const buttons = [...tools.querySelectorAll("[data-filter]")];
+const simplify = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+const cases = [...document.querySelectorAll("details.finding")].map(row => ({ row, text: simplify(row.textContent) }));
+const descriptions = {
+  "Choque": "Dos instrucciones que piden cosas distintas.",
+  "Brecha": "Una regla que se pierde en algún paso.",
+  "Ambigüedad": "Una regla que admite distintas interpretaciones.",
+  "": "Abrí cada caso para ver la prueba y la solución."
+};
+let kind = "Choque";
+function filterCases() {
+  const query = simplify(search.value);
+  const candidates = cases.filter(item => (!topic.value || item.row.dataset.topic === topic.value) && item.text.includes(query));
+  for (const button of buttons) {
+    const label = button.dataset.filter;
+    button.setAttribute("aria-pressed", String(kind === label));
+    button.querySelector("b").textContent = candidates.filter(({row}) => !label || row.dataset.kind === label).length;
+  }
+  const visible = new Set(candidates.filter(({row}) => !kind || row.dataset.kind === kind));
+  for (const item of cases) item.row.hidden = !visible.has(item);
+  const total = visible.size;
+  count.textContent = total ? total + (total === 1 ? " caso. " : " casos. ") + descriptions[kind] : "Sin coincidencias. Probá otro tema o restablecé los filtros.";
+}
+for (const button of buttons) button.addEventListener("click", () => {kind = button.dataset.filter; filterCases()});
+function searchAll() {kind = ""; filterCases()}
+search.addEventListener("input", searchAll);
+topic.addEventListener("change", searchAll);
+document.getElementById("clear").addEventListener("click", () => {
+  search.value = "";
+  topic.value = "";
+  kind = "Choque";
+  filterCases();
+  buttons[0].focus();
+});
+function revealCase() {
+  const target = document.getElementById(location.hash.slice(1));
+  if (!target?.matches("details.finding")) return;
+  search.value = "";
+  topic.value = "";
+  searchAll();
+  target.open = true;
+  target.scrollIntoView({block:"start"});
+}
+let previous = [];
+window.addEventListener("beforeprint", () => {
+  previous = [...document.querySelectorAll("details")].map(row => [row, row.open, row.hidden]);
+  for (const [row] of previous) {row.open = true; row.hidden = false}
+});
+window.addEventListener("afterprint", () => {
+  for (const [row, open, hidden] of previous) {row.open = open; row.hidden = hidden}
+});
+tools.hidden = false;
+filterCases();
+window.addEventListener("hashchange", revealCase);
+revealCase();
+</script>
+</body>
+</html>

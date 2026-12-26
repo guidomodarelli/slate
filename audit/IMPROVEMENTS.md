@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 163 hechas (27 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 164 hechas (28 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (163)
+## Hecho (164)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -173,6 +173,7 @@
 | 2026-12-25 | *sin commit todavía* | M75 | **Elegir qué mostrar al abrir un reel y revisar el ritmo sin bloquear el guardado.** La curiosidad puede estar en el método, en el camino o en el desenlace. Las preguntas de apertura distinguen esas promesas y piden ubicarlas en el cuerpo. Las referencias de 7 y 10 segundos generaban errores aunque la lectura fuese natural. Ahora solo avisan. Las tres alternativas comparten cuerpo y la grabación hablada conserva la cámara fija con un cambio de ángulo opcional. | 59 pruebas de guiones, incluidas la integración con EKIA y la comparación de decisiones con TLC. Se verificó que mostrar el resultado permite reservar el método y que adelantar ese método sigue requiriendo revisión. |
 | 2026-12-25 | *sin commit todavía* | M76 | **Compartir criterios de guion entre clientes y separar cada intención de las preferencias personales.** Las alternativas de pérdida, ganancia y curiosidad se evaluaban en la ficha de Guido. La guía común ahora las ofrece a cualquier cuenta. Las ventas distinguen productos y servicios. La ficha de cada cuenta conserva su público, sus ejemplos y sus condiciones. | Se revisaron las referencias entre las guías y las fichas y el recorrido para cuentas sin ficha. Pasaron 59 pruebas de guiones con EKIA y TLC, además de las del estudio de intriga. La comprobación de las skills instaladas se omitió porque el kit no las tiene instaladas localmente. |
 | 2026-12-25 | *sin commit todavía* | M77 | **Leer y escribir un único formato vigente en toda la edición.** Algunos lectores todavía aceptaban rutas, efectos, máscaras o mediciones que el editor ya había descartado. Se unificaron project.txt, cuts/, .cuts.json y los registros de composición y sonido con los que produce el motor. Los originales se conservan. Un proyecto antiguo puede requerir volver a generar los archivos de trabajo. | Se probaron el corte y la unión de piezas, las fuentes, la composición, el sonido y la verificación de entregas con material sintético. Se comprobó el intercambio de archivos con el kit actual. Se omitieron los casos que necesitan crudos personales y los exclusivos de Windows. |
+| 2026-12-25 | *sin commit todavía* | M78 | **Documentar las contradicciones de guion y actualizar el ejemplo de grabación.** La auditoría distingue 14 contradicciones, 19 controles faltantes y 8 ambigüedades y enlaza las revisiones analizadas. El ejemplo ubica la cámara y los apoyos en cada frase y entrega la introducción del reel con emojis y etiquetas. Las propuestas que siguen abiertas se distinguen de las correcciones. | Pasaron las tres aperturas del ejemplo con el control de EKIA y se guardaron en Reloop aislado. Se verificaron las fuentes, la generación del informe y la navegación y los filtros en Chromium y WebKit. |
 
 ## En curso (1)
 

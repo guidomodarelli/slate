@@ -3244,6 +3244,27 @@
         "verification/sound_checks.py",
         "verification/tests/test_verification.py"
       ]
+    },
+    {
+      "id": "M78",
+      "title": "Documentar las contradicciones de guion y actualizar el ejemplo de grabación",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Guido pidió identificar contradicciones entre las reglas y los controles de guion para todos los perfiles.",
+      "date": "2026-12-25",
+      "commit": null,
+      "evidence": "La auditoría distingue 14 contradicciones, 19 controles faltantes y 8 ambigüedades y enlaza las revisiones analizadas. El ejemplo ubica la cámara y los apoyos en cada frase y entrega la introducción del reel con emojis y etiquetas. Las propuestas que siguen abiertas se distinguen de las correcciones.",
+      "verified_by": "Pasaron las tres aperturas del ejemplo con el control de EKIA y se guardaron en Reloop aislado. Se verificaron las fuentes, la generación del informe y la navegación y los filtros en Chromium y WebKit.",
+      "files": [
+        "skill-rules/estudios/README.md",
+        "skill-rules/preproduccion.md",
+        "skill-rules/estudios/hook-example.json",
+        "skill-rules/estudios/hook-example.review.json",
+        "skill-rules/estudios/script-audit/study.json",
+        "skill-rules/estudios/script-audit/index.html",
+        "skill-rules/estudios/script-audit/tests/test_script_audit.py"
+      ]
     }
   ],
   "renamed_paths": [

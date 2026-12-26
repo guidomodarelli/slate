@@ -1,0 +1,849 @@
+{
+  "date": "2026-12-25",
+  "revisions": {
+    "slate": "2c0944efc720c4d22a8b14c215d491097568ab82",
+    "ekia": "1f6cf5846e258d8ab8a33e2cffafc51c4f51841d"
+  },
+  "files": {
+    "P": "slate/skill-rules/preproduccion.md",
+    "ED": "slate/skill-rules/editar-reels.md",
+    "A": "slate/AGENTS.md",
+    "G": "slate/profiles/guido.md",
+    "M": "slate/profiles/multitas.md",
+    "MD": "slate/profiles/multitas.director.json",
+    "SALE": "slate/skill-rules/estudios/sales-structure.md",
+    "AUD": "slate/skill-rules/estudios/audience.md",
+    "EX": "slate/skill-rules/estudios/hook-example.json",
+    "HP": "slate/skill-rules/estudios/hook-patterns.md",
+    "CL": "slate/verification/closing_question.py",
+    "L": "slate/verification/script_lint/__init__.py",
+    "VR": "slate/verification/script_lint/README.md",
+    "EVD": "slate/verification/script_lint/evidence.py",
+    "PAT": "slate/verification/script_lint/patterns.py",
+    "V": "slate/verification/script_lint/variety.py",
+    "T": "slate/verification/script_lint/timeline.py",
+    "I": "slate/verification/script_lint/intrigue.py",
+    "SIL": "slate/verification/silent_piece.py",
+    "PR": "ekia/tools/preproduction.py",
+    "JOB": "ekia/tools/production_jobs.py",
+    "NE": "ekia/tools/editorial/narrative.py",
+    "RE": "ekia/tools/reel_learnings.py",
+    "CMP": "ekia/tools/campaign/__init__.py",
+    "CR": "ekia/tools/campaign/README.md",
+    "R": "ekia/reloop/web/src/server/storage/preproduction.ts",
+    "API": "ekia/reloop/web/src/server/routes/preproduction.ts",
+    "DIR": "ekia/tools/director/drafts.py",
+    "PAGE": "ekia/reloop/web/src/app/routes/preproduction/preproduction-page.tsx",
+    "EDIT": "ekia/reloop/web/src/app/routes/preproduction/script-editor.tsx",
+    "WORDS": "ekia/reloop/web/src/app/routes/preproduction/preproduction-constants.ts",
+    "SCRIPT": "ekia/reloop/web/src/app/routes/preproduction/script-text.ts",
+    "LIST": "ekia/reloop/web/src/app/routes/preproduction/script-list.tsx",
+    "LENGTH": "ekia/reloop/web/src/app/routes/preproduction/length-picker.tsx",
+    "DUR": "ekia/reloop/web/src/app/routes/preproduction/script-durations.tsx",
+    "SS": "ekia/reloop/web/src/server/storage/short-text.ts"
+  },
+  "items": [
+    {
+      "id": 1,
+      "priority": 1,
+      "kind": "Brecha",
+      "topic": "Público",
+      "title": "Al sumar un gancho se pierde el público de la marca",
+      "short": "La palabra que activó un aviso al crear el guion puede pasar sin revisión al agregar otra apertura.",
+      "detail": "EKIA consulta la ficha al crear el texto. Retira los datos privados al guardarlo. Al sumar una apertura recupera el texto de Reloop y revisa sin ese diccionario.",
+      "example": "Con Multitas, «El descargo empieza con tu multa» disparó el aviso de jerga al crear el guion. Al agregarla como segunda apertura desapareció ese aviso. En ambos casos seguía faltando la revisión completa.",
+      "fix": "Vincular localmente cada guion a su marca y público. Recuperar esa referencia en nuevas versiones y aperturas, sin mandar la ficha privada a Reloop.",
+      "refs": [
+        "P17",
+        "P36",
+        "PR841-853",
+        "PR1113-1124",
+        "PR1279-1293",
+        "NE96-104"
+      ],
+      "method": "Prueba CLI"
+    },
+    {
+      "id": 2,
+      "priority": 1,
+      "kind": "Brecha",
+      "topic": "Revisión",
+      "title": "La misma versión recibe controles distintos según dónde la edites",
+      "short": "Un cambio manual puede dejar la revisión desactualizada sin que se note al grabar.",
+      "detail": "Slate exige revisar la versión final. La guía técnica reconoce que la página y otros clientes de la API quedan fuera del control local. El editor guarda cambios sin volver a comprobar la promesa y el cierre.",
+      "example": "En Reloop cambié «¿Cuál usarías?» por «Tocá el botón». El servidor guardó el texto como pregunta final. El validador de Slate sí detectó ese tipo de error en una prueba equivalente.",
+      "fix": "Permitir editar libremente. Marcar como pendiente lo que cambie y revisar la versión elegida antes de grabar o entregar. Automatizar el control donde corresponda.",
+      "refs": [
+        "A148",
+        "VR20",
+        "EDIT365-375",
+        "PAGE218-225",
+        "API247-260",
+        "R540-570",
+        "CL137-154"
+      ],
+      "method": "Navegador y API"
+    },
+    {
+      "id": 3,
+      "priority": 1,
+      "kind": "Brecha",
+      "topic": "Pruebas",
+      "title": "Una promesa puede pasar el control solo por estar en un cierre alternativo",
+      "short": "Las alternativas se pueden intercambiar sin la misma comprobación de cifras.",
+      "detail": "La revisión comprueba el tipo de pedido en los cierres alternativos. La comprobación de pruebas y tiempos recorre el cuerpo con el cierre elegido. El editor permite cambiarlo.",
+      "example": "«Tocá el botón y ahorrá 12 horas» exigió sustento como cierre principal. Como cierre alternativo no generó ese aviso.",
+      "fix": "Verificar la combinación que se vaya a usar cuando cambie el cierre. Recalcular el tiempo de cada gancho con ese único final.",
+      "refs": [
+        "P79-82",
+        "L86-93",
+        "T67-97",
+        "EVD91-117",
+        "R561-564"
+      ],
+      "method": "Prueba local"
+    },
+    {
+      "id": 4,
+      "priority": 1,
+      "kind": "Brecha",
+      "topic": "Pruebas",
+      "title": "Escribir una cifra en letras cambia el control",
+      "short": "La misma afirmación cambia de tratamiento según cómo se escriba.",
+      "detail": "Slate pidió respaldo para «12 horas» y dejó pasar «doce horas» y «12 semanas». EKIA sí marcó «12 semanas» en el control de ventas.",
+      "example": "Probé la misma promesa con distintas cantidades. «Veinte horas» activó el aviso y «doce horas» pasó sin él. El riesgo de prometer un ahorro sin pruebas es el mismo.",
+      "fix": "Normalizar números y unidades habituales. En la revisión editorial, contrastar cada promesa con su fuente, aunque el detector guarde silencio.",
+      "refs": [
+        "P34",
+        "P139",
+        "VR52",
+        "EVD8-14",
+        "EVD91-117",
+        "NE24-31",
+        "NE92-95"
+      ],
+      "method": "Prueba local"
+    },
+    {
+      "id": 5,
+      "priority": 1,
+      "kind": "Brecha",
+      "topic": "Automatización",
+      "title": "La campaña automática redacta antes de aplicar el perfil",
+      "short": "La campaña puede evaluar un anuncio de venta como si fuera un consejo educativo.",
+      "detail": "La ruta específica de campañas le pasa al redactor el encargo y las ideas. Su comprobación usa educar, texto corto y guardar. Anota el perfil en el proyecto después de redactar. La verificación posterior del video cumple otra función.",
+      "example": "Un encargo de Multitas que pide tocar un botón puede entrar al mismo control que un consejo para guardar. El encargo podría aclararlo a mano, pero el perfil por sí solo no adapta la redacción.",
+      "fix": "Resolver marca, destinatario, canal, intención y acción antes de generar. Reutilizar la revisión previa al render. Si la campaña solo admite consejos, declarar ese alcance al iniciarla.",
+      "refs": [
+        "P17-25",
+        "M19",
+        "CMP18-25",
+        "CMP34-45",
+        "CMP62-84",
+        "VR20"
+      ],
+      "method": "Recorrido del código"
+    },
+    {
+      "id": 6,
+      "priority": 1,
+      "kind": "Choque",
+      "topic": "Automatización",
+      "title": "«Que Claude proponga» tiene dos significados",
+      "short": "La persona espera elegir y el encargo ya toma la decisión.",
+      "detail": "En la guía interactiva significa ayudar a elegir. La página transmite que faltan decisiones y el encargo de producción las trata como delegadas. La guía permite delegar cuando realmente no hay nadie para responder.",
+      "example": "Podés pedir una propuesta de formato y recibir directamente un guion con formato, gancho y cierre elegidos.",
+      "fix": "Separar «Mostrame opciones» de «Elegí por mí». En tu flujo, conservar la elección personal. En encargos automáticos, usar lo delegado y registrar qué se eligió.",
+      "refs": [
+        "P76",
+        "P147-153",
+        "PAGE376-384",
+        "SCRIPT240-247",
+        "SCRIPT269-283",
+        "JOB44-53"
+      ],
+      "method": "Guía y código"
+    },
+    {
+      "id": 7,
+      "priority": 1,
+      "kind": "Choque",
+      "topic": "Publicación",
+      "title": "El editor invita a publicar los tres ganchos y tu perfil pide elegir uno",
+      "short": "La disponibilidad de Reels de prueba depende de cada cuenta.",
+      "detail": "Crear tres opciones y publicar una es compatible. El conflicto aparece en la recomendación del editor, que da por disponible el modo de prueba e invita a publicar todas.",
+      "example": "Con tres aperturas abrí «Otros 2 ganchos» y apareció «publicá los 3 en Trial Reels». Fue una indicación visual. No se publicó nada.",
+      "fix": "Guardar las tres, destacar una recomendada y ofrecer la comparación solo si la cuenta tiene la función confirmada y se quiere experimentar.",
+      "refs": [
+        "G102-105",
+        "P72",
+        "P137",
+        "P171",
+        "EDIT645-652",
+        "EDIT765",
+        "EDIT804",
+        "EDIT848"
+      ],
+      "method": "Navegador"
+    },
+    {
+      "id": 8,
+      "priority": 1,
+      "kind": "Choque",
+      "topic": "Cierre",
+      "title": "La guía de venta exige una acción y el control admite «ninguno»",
+      "short": "Se puede exigir una acción que el autor decidió omitir.",
+      "detail": "La estructura de ventas dice que el pedido es obligatorio. La guía general prioriza la decisión explícita y el verificador admite vender sin cierre. En un anuncio de Multitas sí hay una instrucción específica para el botón real.",
+      "example": "Un guion de venta con pedido «ninguno» y sin cierre pasó el verificador local de Slate.",
+      "fix": "En venta, recomendar una sola acción por defecto. Respetar «ninguno» cuando el encargo lo permita. Si el anuncio exige un botón, resolver la incompatibilidad antes de escribir.",
+      "refs": [
+        "P39",
+        "P73-76",
+        "SALE11-15",
+        "M19",
+        "CL137-154"
+      ],
+      "method": "Prueba local"
+    },
+    {
+      "id": 9,
+      "priority": 1,
+      "kind": "Brecha",
+      "topic": "Cierre",
+      "title": "El tipo de pedido y la frase final pueden contradecirse",
+      "short": "Una etiqueta correcta puede esconder una acción equivocada.",
+      "detail": "El control comprueba condiciones específicas en preguntas y pedidos con palabra clave. Para otros tipos, acepta texto sin verificar que pida la acción elegida. Con «ninguno» puede quedar una invitación explícita.",
+      "example": "En Slate pasaron «guardar» con «Tocá el botón», «enlace» con «Preguntá en los comentarios» y «ninguno» con «Escribime ahora».",
+      "fix": "Comparar el sentido de la última invitación con la acción elegida en la revisión final. Permitir un remate narrativo cuando se elija «ninguno».",
+      "refs": [
+        "P73-82",
+        "CL137-173",
+        "L86-90"
+      ],
+      "method": "Prueba local"
+    },
+    {
+      "id": 10,
+      "priority": 1,
+      "kind": "Brecha",
+      "topic": "Descripción",
+      "title": "Un reel sin voz se puede guardar sin explicación",
+      "short": "La descripción contiene la parte que enseña y el pedido. Puede guardarse vacía.",
+      "detail": "En texto corto el desarrollo va en la publicación. EKIA avisa en algunos casos. El servidor comprueba las frases en pantalla y el tiempo, y permite que falte la explicación.",
+      "example": "La API guardó un texto corto con pedido «guardar», descripción vacía y sin cierre. Cambiar el texto de publicación también puede modificar lo prometido después de la revisión.",
+      "fix": "Dejar guardar borradores incompletos. Exigir desarrollo y acción coherente al finalizar una pieza sin voz. Volver a revisar si cambia la descripción.",
+      "refs": [
+        "P168",
+        "ED33",
+        "PR898-900",
+        "PR1173-1192",
+        "CL167-173",
+        "R423-428",
+        "R561-567"
+      ],
+      "method": "Prueba de API"
+    },
+    {
+      "id": 11,
+      "priority": 1,
+      "kind": "Choque",
+      "topic": "Multitas",
+      "title": "El control objeta un gancho que Multitas recomienda",
+      "short": "La pregunta de curiosidad sobre la patente pide una justificación adicional.",
+      "detail": "El ejemplo de la ficha nombra una situación muy concreta. El detector de ventas busca ciertas expresiones de segunda persona. Cuando faltan, avisa que no reconoce al público. Slate pide corregir o justificar ese aviso.",
+      "example": "Probé los tres ganchos de la ficha con el mismo cuerpo. Pasaron los dos primeros. «¿Coincide la patente de la foto con la que figura en la multa?» fue el único que activó el aviso de público.",
+      "fix": "Aceptar que una escena identifique al espectador. Tratar la coincidencia de palabras como sugerencia, manteniendo la revisión de sentido y de la prueba.",
+      "refs": [
+        "M13",
+        "NE8-14",
+        "NE105-115",
+        "PR942-947",
+        "L91-93"
+      ],
+      "method": "Prueba local"
+    },
+    {
+      "id": 12,
+      "priority": 1,
+      "kind": "Choque",
+      "topic": "Multitas",
+      "title": "La herramienta permite explicar una palabra que la marca prohíbe",
+      "short": "El anuncio puede terminar usando «descargo» aunque se haya revisado la jerga.",
+      "detail": "La ficha dice que hacia el público se usa «reclamo». El diccionario de EKIA propone explicar el tecnicismo antes de nombrarlo. El tratamiento profesional requiere instrucciones propias.",
+      "example": "«¿Te llegó una multa? Mirá el descargo» dio aviso. «¿Te llegó una multa? Este reclamo por escrito se llama descargo» pasó el detector de jerga.",
+      "fix": "Distinguir términos excluidos de términos que se pueden explicar. En anuncios a conductores usar «reclamo». Mantener la terminología técnica en el trabajo interno y definir por separado el público profesional.",
+      "refs": [
+        "M9",
+        "M14-16",
+        "M42",
+        "MD18-24",
+        "AUD12",
+        "NE96-104"
+      ],
+      "method": "Prueba local"
+    },
+    {
+      "id": 13,
+      "priority": 2,
+      "kind": "Ambigüedad",
+      "topic": "Multitas",
+      "title": "Multitas presupone que siempre le habla a un conductor",
+      "short": "El perfil escrito también admite profesionales y otros motivos para mirar.",
+      "detail": "El encargo automático predeterminado de Multitas se orienta a un anuncio para conductores. La ficha permite comparar patentes o mostrar cómo preparar el reclamo y distingue a quienes llevan muchos casos. El proyecto puede reemplazar el público entero, incluido su glosario.",
+      "example": "En una pieza para un estudio, el interés podría ser preparar varios borradores. Cambiar solo el público puede dejar el encargo inicial dirigido a quien recibió una multa.",
+      "fix": "Mantener el conductor como opción predeterminada. Cuando el proyecto indique profesionales, alinear en conjunto el encargo, el glosario, la prueba y el beneficio.",
+      "refs": [
+        "M5-9",
+        "M13",
+        "MD5-17",
+        "DIR109-116",
+        "PR841-853"
+      ],
+      "method": "Guía y código"
+    },
+    {
+      "id": 14,
+      "priority": 2,
+      "kind": "Brecha",
+      "topic": "Multitas",
+      "title": "El rango del anuncio se activa por intención de venta",
+      "short": "El sistema usa la intención como sustituto del canal.",
+      "detail": "La ficha fija de 20 a 40 segundos para anuncios de Multitas. El verificador mira si la marca es Multitas, si vende y si hay voz. No consulta si es publicidad paga.",
+      "example": "Con las mismas versiones de 13 a 16 segundos y el perfil de Multitas, elegir «vender» exigió justificar la duración. Con «educar» desapareció ese aviso. Probé qué lo activa sin publicar campañas.",
+      "fix": "Aplicar el rango al encargo publicitario que corresponda. Distinguir el canal de la intención y hacer explícita la excepción para piezas sin voz.",
+      "refs": [
+        "M8",
+        "M19-20",
+        "P168",
+        "L66-73",
+        "VR33"
+      ],
+      "method": "Prueba local"
+    },
+    {
+      "id": 15,
+      "priority": 2,
+      "kind": "Choque",
+      "topic": "Público",
+      "title": "La guía común conserva preferencias personales de Guido",
+      "short": "Puede forzar el tono de un profesional argentino en piezas de otros rubros.",
+      "detail": "La guía pide separar marcas. Más adelante desaconseja abrir con «Antes…» por gusto de Guido, supone que el público es profesional, menciona ARCA y honorarios y pregunta qué diría al compartir con un colega.",
+      "example": "Un tutorial de cocina o una campaña para un conductor puede interesar sin hablar de clientes, trabajo o colegas.",
+      "fix": "Dejar en la guía común la situación reconocible y lo que se lleva el espectador. Trasladar ejemplos, giros y exclusiones de nicho al perfil de Guido.",
+      "refs": [
+        "A174",
+        "P3-6",
+        "P17",
+        "P104",
+        "P124-130",
+        "P136",
+        "M9"
+      ],
+      "method": "Cruce de reglas"
+    },
+    {
+      "id": 16,
+      "priority": 2,
+      "kind": "Ambigüedad",
+      "topic": "Público",
+      "title": "Un cliente nuevo parece necesitar tres fichas antes de empezar",
+      "short": "La regla de arranque y las instrucciones de lectura tienen requisitos diferentes.",
+      "detail": "La guía permite usar el encargo si faltan archivos. Una regla anterior exige leer la ficha y el estudio. Si se pasa el nombre del perfil a EKIA, busca su configuración técnica. Una ficha de texto por sí sola no alcanza para ese parámetro.",
+      "example": "Un cliente nuevo puede arrancar con un público declarado. Si se invoca un perfil que todavía carece de configuración, la herramienta lo rechaza. Multitas tiene ficha y configuración, pero carece de estudio propio en la versión auditada.",
+      "fix": "Leer los archivos disponibles. Usar el público explícito como alternativa al perfil técnico y señalar qué queda por confirmar. Evitar traer datos de Guido para llenar huecos.",
+      "refs": [
+        "A133-135",
+        "P17-21",
+        "P130",
+        "PR841-853"
+      ],
+      "method": "Guía y código"
+    },
+    {
+      "id": 17,
+      "priority": 2,
+      "kind": "Choque",
+      "topic": "Guido",
+      "title": "En el perfil de Guido, el profesional a veces posterga y a veces rechaza al cliente",
+      "short": "Las escenas cuentan dos problemas distintos.",
+      "detail": "La ficha detalla que ofrece una fecha lejana y el cliente puede irse. En las secciones de beneficios y dolores reaparecen «los que hoy rechaza» y «tiene que decir que no».",
+      "example": "«Recién te puedo atender el mes que viene» permite mostrar que el cliente eligió a otra persona sin atribuirle un rechazo al profesional.",
+      "fix": "Unificar las escenas de agenda llena alrededor de la espera. Usar un rechazo directo únicamente cuando sea parte de un caso real documentado.",
+      "refs": [
+        "G32-37",
+        "G70",
+        "G76"
+      ],
+      "method": "Cruce de reglas"
+    },
+    {
+      "id": 18,
+      "priority": 2,
+      "kind": "Ambigüedad",
+      "topic": "Guido",
+      "title": "El filtro de agenda llena puede descartar buenos ganchos",
+      "short": "La propia ficha ofrece ejemplos que también podría decir alguien con poca demanda.",
+      "detail": "Se pide descartar toda apertura que una persona con problemas de dinero pudiera usar. Eso es más amplio que evitar una promesa de rescate económico. Dos ejemplos de ganancia y curiosidad no exigen tener la agenda llena.",
+      "example": "«¿Cómo llegarías al próximo turno con el borrador ya armado?» también sirve para alguien con un solo turno. Sigue mostrando un beneficio concreto.",
+      "fix": "Aplicar el filtro de saturación a ventas dirigidas a ese segmento. Evaluar el gancho con su primera imagen y conservar la condición de trabajar las mismas horas si se habla de mayores ingresos.",
+      "refs": [
+        "G31-40",
+        "G63",
+        "P88-93"
+      ],
+      "method": "Cruce de reglas"
+    },
+    {
+      "id": 19,
+      "priority": 2,
+      "kind": "Choque",
+      "topic": "Guido",
+      "title": "La pregunta de diagnóstico figura como opcional y obligatoria",
+      "short": "Puede imponer una conversación de consultoría en cualquier video.",
+      "detail": "Una sección presenta la estructura de entrevista como una opción. Otra dice que en cada video debe haber una pregunta que dé vuelta el problema. Esto se refiere al desarrollo, independientemente del tipo de cierre.",
+      "example": "Una demo que muestra un borrador completo y después los tres datos que lo generaron puede sostenerse sin una escena de preguntas al cliente.",
+      "fix": "Limitar la pregunta de diagnóstico a videos de consultoría. En el resto, usar las preguntas del espectador como guía interna.",
+      "refs": [
+        "G50-59",
+        "P26-28",
+        "P87-93"
+      ],
+      "method": "Cruce de reglas"
+    },
+    {
+      "id": 20,
+      "priority": 2,
+      "kind": "Choque",
+      "topic": "Grabación",
+      "title": "La escena actuada vuelve a exigir preparativos",
+      "short": "Aparecen cambios de ropa o lugar a pesar del criterio de grabación simple.",
+      "detail": "La ficha de Guido describe la actuación con cambio de ropa o de lugar. El pedido de producción indica cámara fija, a lo sumo un cambio de ángulo y apoyos agregados después.",
+      "example": "En un diálogo cliente y asesor, un corte, la mirada y un rótulo permiten distinguir quién habla sin cambiar de ropa.",
+      "fix": "Dejar la toma simple como base. Reservar la puesta en escena para un pedido expreso y conservar la diferencia entre actuación y testimonio.",
+      "refs": [
+        "G91-94",
+        "P155-156",
+        "JOB31-33"
+      ],
+      "method": "Cruce de reglas"
+    },
+    {
+      "id": 21,
+      "priority": 2,
+      "kind": "Choque",
+      "topic": "Descripción",
+      "title": "La cantidad de hashtags depende del camino que uses",
+      "short": "La edición pide unos cinco y el encargo de Reloop admite hasta tres.",
+      "detail": "La guía de edición siempre pide hashtags y muestra un ejemplo con cinco. El encargo de producción admite hasta tres si aportan. El modelo local de campañas pide dos oraciones sin emojis ni enlaces.",
+      "example": "Un mismo video puede recibir una introducción con cinco hashtags al editarlo y otra con tres o ninguno al pedir el guion.",
+      "fix": "Para Guido, usar una introducción, párrafos breves, uno o dos emojis pertinentes y tres hashtags específicos como base. Mantener aparte las preferencias de cada cliente.",
+      "refs": [
+        "ED19-21",
+        "ED30-33",
+        "JOB34-36",
+        "PR53",
+        "CMP37-42"
+      ],
+      "method": "Cruce de reglas"
+    },
+    {
+      "id": 22,
+      "priority": 2,
+      "kind": "Brecha",
+      "topic": "Descripción",
+      "title": "El guion nuevo puede pasar sin descripción",
+      "short": "La instrucción para crear un guion exige una introducción que el control deja omitir.",
+      "detail": "El redactor recibe la indicación de incluirla en cada guion nuevo. El control local de un video hablado permite omitirla. El ejemplo usado para enseñar el proceso tampoco incluye ese campo.",
+      "example": "Ejecuté la revisión del ejemplo de las dos fotos con su archivo de control y el ritmo correspondiente. Pasó sin descripción.",
+      "fix": "Permitir guardar un borrador y verificar que haya una introducción cuando se entregue la versión para publicar.",
+      "refs": [
+        "JOB34-36",
+        "EX1-12",
+        "EX58-70",
+        "VR24",
+        "PR629-633",
+        "PR898-900"
+      ],
+      "method": "Prueba CLI",
+      "status": "Corregí el ejemplo de la taza. Falta distinguir el borrador de la versión lista para publicar."
+    },
+    {
+      "id": 23,
+      "priority": 2,
+      "kind": "Ambigüedad",
+      "topic": "Cierre",
+      "title": "El recurso puede quedarse corto frente a lo que promete el video",
+      "short": "Una persona que pide una plantilla o un paso a paso podría recibir una explicación incompleta.",
+      "detail": "La regla de recursos prescribe dar el porqué. Otras instrucciones obligan a entregar lo ofrecido y a enseñar el paso prometido. La implementación a medida se puede reservar para una conversación.",
+      "example": "Si el video promete una tabla para calcular horas, recibir un PDF sobre la importancia de medir el tiempo deja la promesa sin cumplir.",
+      "fix": "Hacer que el recurso cumpla exactamente lo ofrecido. Reservar la personalización para la consulta y comprobar que el archivo exista antes de publicar.",
+      "refs": [
+        "P39",
+        "P81",
+        "P157-160",
+        "SALE9",
+        "SALE25-27",
+        "ED28"
+      ],
+      "method": "Cruce de reglas"
+    },
+    {
+      "id": 24,
+      "priority": 2,
+      "kind": "Brecha",
+      "topic": "Grabación",
+      "title": "El comando rápido de otro gancho deja afuera la indicación de cámara",
+      "short": "Al sumar una apertura desde el comando rápido faltan las tomas.",
+      "detail": "La guía pide indicar la toma en cada línea y en cada alternativa. El formato completo admite esas instrucciones. La ruta rápida de otro gancho solo arma texto, placa y ángulo editorial. Una demostración puede depender de una acción visible.",
+      "example": "Se puede sumar «Mirá cómo queda» sin registrar en esa apertura qué hay que mostrar. En el guion completo sí se puede adjuntar la toma.",
+      "fix": "Heredar el plano fijo como opción predeterminada. Admitir la acción visible cuando es imprescindible, o usar el guardado completo para esa variante.",
+      "refs": [
+        "P117",
+        "P128",
+        "P155",
+        "PR106-112",
+        "PR1279-1293",
+        "EVD60-64",
+        "JOB50-52"
+      ],
+      "method": "Recorrido del código"
+    },
+    {
+      "id": 25,
+      "priority": 2,
+      "kind": "Ambigüedad",
+      "topic": "Grabación",
+      "title": "El ejemplo pedía preparar objetos y cambiar de plano",
+      "short": "El caso de la taza contradecía la pauta de grabación simple.",
+      "detail": "La guía de grabación indica cámara fija. Al mismo tiempo remitía a una demostración con taza, ventana, celular, varios planos y una lista de preparativos.",
+      "example": "Al auditarlo, el ejemplo pasaba la revisión con todos esos preparativos. Era fácil copiarlo como si cada video hablado requiriera producir esa escena.",
+      "fix": "Usar cámara fija y sumar la comparación con las fotos reales durante la edición. Verificar que se vea la diferencia antes de publicar.",
+      "refs": [
+        "P155-156",
+        "VR24",
+        "EX12-32",
+        "EX44-72",
+        "JOB31-33"
+      ],
+      "method": "Prueba CLI",
+      "status": "Actualicé el ejemplo. Las tres aperturas pasaron la revisión con cámara fija y la misma explicación.",
+      "resolved": true
+    },
+    {
+      "id": 26,
+      "priority": 2,
+      "kind": "Brecha",
+      "topic": "Grabación",
+      "title": "Al cambiar la frase puede quedar la placa del gancho anterior",
+      "short": "La voz y el título pueden prometer cosas distintas.",
+      "detail": "Si falta placa, Reloop copia los primeros 40 caracteres del texto. Después, al editar la frase principal, solo cambia lo que se dice. EKIA aplica sus advertencias sobre longitud y signos cuando vuelve a revisar.",
+      "example": "En el servidor de prueba cambié el gancho y se conservó la placa generada a partir del anterior. El riesgo aparece al volver a usarla en edición.",
+      "fix": "Actualizar las placas automáticas con su frase. Si la placa fue escrita a mano, conservarla y señalar que conviene revisarla con la nueva apertura.",
+      "refs": [
+        "P37",
+        "P117",
+        "R453-465",
+        "R543-549",
+        "PR902-908"
+      ],
+      "method": "Prueba de API"
+    },
+    {
+      "id": 27,
+      "priority": 2,
+      "kind": "Choque",
+      "topic": "Duración",
+      "title": "Sin elegir duración podés arrancar con un objetivo de 30 segundos",
+      "short": "El chat parte de duración libre y el formulario nuevo propone entre 25 y 35 segundos.",
+      "detail": "La guía pide guardar cero cuando no se indicó duración. La página abre con 30 segundos o recupera la preferencia anterior. Al enviar, el pedido incluye ese rango para el guion hablado.",
+      "example": "Abrí Reloop sin preferencias y vi «25–35 s». Ese rango sirve como referencia. La herramienta no recorta el audio ni limita la duración de cada oración.",
+      "fix": "Iniciar en duración libre. Recordar un tiempo por cliente solo cuando se eligió conservarlo y mostrar que viene de esa preferencia.",
+      "refs": [
+        "P44-54",
+        "P63",
+        "PR60-63",
+        "PAGE117-122",
+        "WORDS26-29",
+        "PAGE376-384",
+        "SCRIPT275-283"
+      ],
+      "method": "Navegador"
+    },
+    {
+      "id": 28,
+      "priority": 2,
+      "kind": "Brecha",
+      "topic": "Duración",
+      "title": "«Hasta 60 segundos» y «alrededor de 60» se guardan igual",
+      "short": "El rango orientativo puede mostrar como válida una versión que excede el máximo pedido.",
+      "detail": "La guía distingue duración libre, referencia, límite y tiempo exacto. El campo estructurado modela segundos de referencia. El pedido escrito puede conservar el matiz, pero la tabla del editor calcula el mismo margen.",
+      "example": "Con 60 segundos de referencia, la pantalla muestra de 50 a 70. Un texto de 66 cabe en ese rango y excede en seis segundos un pedido de «hasta 60».",
+      "fix": "Registrar si el tiempo se eligió como referencia o límite. Ante un máximo explícito, comprobar el video final y evitar mostrarlo como dentro de rango si se pasa.",
+      "refs": [
+        "P44-54",
+        "PR60-63",
+        "R430-436",
+        "SCRIPT275-283",
+        "DUR25-32",
+        "JOB53-55"
+      ],
+      "method": "Guía y código"
+    },
+    {
+      "id": 29,
+      "priority": 2,
+      "kind": "Brecha",
+      "topic": "Duración",
+      "title": "La duración solicitada se ajusta sin avisar",
+      "short": "El selector nuevo y el servidor admiten intervalos distintos.",
+      "detail": "La interfaz ofrece duración libre o una escala habitual de 15 a 90 segundos. Puede mostrar trabajos anteriores más largos. El servidor conserva cero y limita otras referencias a entre 5 y 600 segundos.",
+      "example": "Por API, una referencia de 3 segundos volvió como 5 y una de 720 volvió como 600. Es el objetivo guardado. El archivo de video no se recorta por este mecanismo.",
+      "fix": "Conservar el valor personalizado cuando esté permitido. Mostrar el límite técnico antes de guardar y ofrecer duración libre si queda afuera.",
+      "refs": [
+        "P54",
+        "WORDS26-29",
+        "LENGTH1-6",
+        "R39-40",
+        "R430-436",
+        "R555"
+      ],
+      "method": "Prueba de API"
+    },
+    {
+      "id": 30,
+      "priority": 2,
+      "kind": "Brecha",
+      "topic": "Duración",
+      "title": "El ritmo de otra voz puede alterar la duración estimada",
+      "short": "La estimación del editor toma una velocidad general del espacio.",
+      "detail": "Reloop guarda un ritmo por espacio y una copia en el guion. La página usa el del listado. El verificador incluye la velocidad en la huella de revisión, por lo que un cambio puede volver obsoleto un control previo.",
+      "example": "En la prueba el guion mantuvo 2,58 palabras por segundo y el listado devolvió 2. Con 100 palabras son unos 39 frente a 50 segundos. La misma revisión pidió actualizarse al modificar solo el ritmo.",
+      "fix": "Conservar la velocidad elegida para esa voz y versión. Compartirla si habla la misma persona en dos marcas. Ofrecer recalcular al actualizar la medición.",
+      "refs": [
+        "P40",
+        "P62",
+        "API53",
+        "API110-126",
+        "PAGE212-215",
+        "PAGE638-641",
+        "PR1106-1114",
+        "R530",
+        "L19-22"
+      ],
+      "method": "Prueba CLI y API"
+    },
+    {
+      "id": 31,
+      "priority": 2,
+      "kind": "Brecha",
+      "topic": "Duración",
+      "title": "El aviso de los tres segundos puede frenar el guardado",
+      "short": "Un aviso orientativo de ventas puede impedir el guardado hasta que alguien lo justifique.",
+      "detail": "El control de ventas de EKIA observa cuándo se reconoce a la persona. Slate convierte esos avisos en decisiones obligatorias. En cambio, las alertas de intriga a los siete segundos y de tramos de diez quedan como recomendaciones. Miden cosas distintas.",
+      "example": "En una entrada donde «te llegó una multa» apareció a los 4,7 segundos, EKIA avisó. Al entregar el aviso a Slate se exigió corregir o justificar. No hay un tope de tres segundos para el gancho.",
+      "fix": "Dejar los tiempos estimados como pistas. Exigir intervención si realmente falta contexto, si el video incumple un límite expreso o si la promesa carece de sustento.",
+      "refs": [
+        "P15",
+        "P88-95",
+        "NE8-13",
+        "NE107-115",
+        "I8-9",
+        "I84-91",
+        "L37-42",
+        "L91-93"
+      ],
+      "method": "Prueba local"
+    },
+    {
+      "id": 32,
+      "priority": 2,
+      "kind": "Choque",
+      "topic": "Duración",
+      "title": "La lista y el editor muestran tiempos distintos para un reel sin voz",
+      "short": "La lista indica el objetivo hablado y el editor, cuánto lleva leer la primera apertura.",
+      "detail": "El formato pide una o dos frases y una pieza final de 7 a 15 segundos. El servidor calcula cada apertura. La cabecera usa solo la primera, los tiempos por línea usan la velocidad hablada y la lista imprime la referencia guardada.",
+      "example": "Guardé un texto corto con referencia de 60. El listado mostró 50–70 s y el detalle «Se lee en 7 s». El cálculo real de lectura dio 7, 11 y 6 segundos según la apertura. La pieza final debe respetar el mínimo de 7.",
+      "fix": "Mostrar tiempo de lectura por apertura y duración de pantalla según el formato. Ignorar el objetivo hablado al cambiar a texto sin voz.",
+      "refs": [
+        "P168",
+        "SIL21-22",
+        "SS30-54",
+        "LIST65-81",
+        "EDIT633-642",
+        "EDIT668-672",
+        "EDIT853-855"
+      ],
+      "method": "Navegador y API"
+    },
+    {
+      "id": 33,
+      "priority": 2,
+      "kind": "Brecha",
+      "topic": "Público",
+      "title": "Una idea suelta puede heredar decisiones de otro guion",
+      "short": "Las preferencias recuperadas pueden confundirse con elecciones para la pieza actual.",
+      "detail": "Al abrir una idea, el formulario toma el texto y su origen, conservando intención y formato previos. En un episodio sí reemplaza esos valores y limpia lo que falta. Esto importa al compartir navegador y espacio.",
+      "example": "Si el último trabajo era de venta, la próxima idea educativa podría salir con «vender» ya seleccionado. El campo sigue visible y se puede corregir.",
+      "fix": "Traer las decisiones del encargo actual y dejar abiertas las que falten. Si se desea recordar preferencias, asociarlas a la cuenta y marcarlas como sugeridas.",
+      "refs": [
+        "P17",
+        "P148",
+        "PAGE175-182",
+        "PAGE396-406",
+        "PAGE421-435",
+        "WORDS5-18"
+      ],
+      "method": "Recorrido del código"
+    },
+    {
+      "id": 34,
+      "priority": 2,
+      "kind": "Brecha",
+      "topic": "Resultados",
+      "title": "Al comparar resultados se pueden mezclar anuncios y publicaciones orgánicas",
+      "short": "Sin segmentación, el resultado de otra marca puede influir en el siguiente guion.",
+      "detail": "La guía exige atribuir los datos a cada cuenta. El informe calcula una mediana para todos los videos con vistas del catálogo a partir de cinco registros. Un espacio exclusivo por cliente reduce el riesgo, pero puede seguir mezclando pauta y orgánico.",
+      "example": "En un catálogo sintético de tres piezas orgánicas y dos anuncios apareció una sola mediana de 125 vistas. Ningún grupo alcanzaba cinco por separado. La prueba no indica que tus datos reales estén mezclados.",
+      "fix": "Comparar por marca, canal y período equivalentes. Si el grupo es chico, mostrar los resultados sin elegir un ganador.",
+      "refs": [
+        "P17",
+        "P162",
+        "P171",
+        "M8",
+        "RE10-15",
+        "RE67-89"
+      ],
+      "method": "Prueba CLI"
+    },
+    {
+      "id": 35,
+      "priority": 2,
+      "kind": "Brecha",
+      "topic": "Resultados",
+      "title": "Las métricas de una publicación aparecen junto a los tres ganchos",
+      "short": "El informe por sí solo no permite atribuir el resultado a una apertura.",
+      "detail": "La vinculación usa el guion asociado al video o a su código de versión. El informe enumera todos los ganchos guardados sin indicar cuál salió en ese montaje.",
+      "example": "Con un video de prueba de 7.400 vistas y un guion con tres opciones, aparecieron juntas G1, G2 y G3. Ninguna quedó identificada como publicada.",
+      "fix": "Guardar la apertura usada al asociar el video. Si falta el dato, separar el resultado del video de cualquier hipótesis sobre el gancho.",
+      "refs": [
+        "P72",
+        "P85",
+        "P108",
+        "RE29-40",
+        "RE43-62",
+        "RE90-97"
+      ],
+      "method": "Prueba CLI"
+    },
+    {
+      "id": 36,
+      "priority": 3,
+      "kind": "Ambigüedad",
+      "topic": "Ganchos",
+      "title": "Dos enfoques distintos pueden compartir la misma estructura",
+      "short": "Tener tres razones para mirar y usar tres estructuras distintas son exigencias diferentes.",
+      "detail": "La guía invita a explorar pérdida, ganancia y curiosidad, con reemplazos si no encajan. El catálogo agrupa posibilidad y costo en una misma familia. El verificador rechaza repetir una familia numerada o un motivo aunque las frases cambien.",
+      "example": "«¿Cuánto tiempo perdés copiando datos?» y «¿Cuánto tiempo recuperarías?» pueden ser la misma apertura invertida. También pueden llevar a pruebas diferentes si cambia lo que se intenta descubrir.",
+      "fix": "Comparar primero la pregunta y la prueba de cada alternativa. Usar la familia como señal de parecido y mantener el rechazo de copias o de la misma promesa repetida.",
+      "refs": [
+        "P21",
+        "P108",
+        "HP13-19",
+        "PAT8-18",
+        "V32-56"
+      ],
+      "method": "Guía y código"
+    },
+    {
+      "id": 37,
+      "priority": 3,
+      "kind": "Ambigüedad",
+      "topic": "Ganchos",
+      "title": "Hasta un solo gancho exige justificar qué pasó con las once familias",
+      "short": "Es una exigencia de proceso que puede sumar trabajo sin mejorar lo que ve la persona.",
+      "detail": "La guía permite pedir una sola opción. La revisión exige registrar las familias elegidas o justificar por grupos el descarte de las restantes. Esto afecta la tarea del redactor, no el largo del guion.",
+      "example": "Al pedir un ajuste puntual de la apertura, siguen siendo obligatorios los descartes del catálogo para completar una revisión nueva.",
+      "fix": "Mantener el catálogo como inspiración. Exigir la promesa, la prueba y, cuando haya varias opciones, la diferencia entre ellas. Reservar el análisis completo para cuando sea útil.",
+      "refs": [
+        "P21",
+        "HP13-19",
+        "VR56-62",
+        "PAT57-77"
+      ],
+      "method": "Guía y código"
+    },
+    {
+      "id": 38,
+      "priority": 3,
+      "kind": "Ambigüedad",
+      "topic": "Ganchos",
+      "title": "Una técnica para enseñar puede leerse como una obligación",
+      "short": "La consigna de mostrar algo fuera de lugar puede competir con una demostración directa.",
+      "detail": "La guía permite empezar con el resultado y dejar abierta la pregunta de cómo conseguirlo. Otro apartado recomienda ir al grano y a la vez usa un imperativo para el objeto inesperado. La guía de público pide abrir con una duda.",
+      "example": "Un sándwich terminado ya deja una pregunta útil sobre cómo se consigue esa textura. Agregar un objeto extraño puede distraer de la receta.",
+      "fix": "Tratar la duda como lo que siente el espectador. Permitir que la imagen la provoque. Usar objeto inesperado, contraste o pausa solo cuando aporten a la explicación.",
+      "refs": [
+        "P87-100",
+        "AUD11",
+        "L13-15"
+      ],
+      "method": "Cruce de reglas"
+    },
+    {
+      "id": 39,
+      "priority": 3,
+      "kind": "Choque",
+      "topic": "Automatización",
+      "title": "La campaña automática obliga a empezar con una pregunta",
+      "short": "El redactor de campañas pide una pregunta y una acción de hasta nueve palabras cada una.",
+      "detail": "La pauta común prepara tres alternativas y elige según la prueba. La ruta automática de texto corto pide una sola apertura interrogativa y dos oraciones para la descripción. Ese límite lo recibe el modelo. El comprobador mide la legibilidad.",
+      "example": "La función de campaña admitió una apertura declarativa de diez palabras. El límite de nueve pertenece a la instrucción del redactor local y no se aplica a tus reels hablados.",
+      "fix": "Explorar internamente aperturas distintas, elegir una y medir si entra en pantalla. Mantener la salida final de dos frases cuando la campaña use ese formato.",
+      "refs": [
+        "P21",
+        "P90-92",
+        "P168",
+        "JOB27-30",
+        "CMP18-25",
+        "CMP34-42",
+        "CR23-35"
+      ],
+      "method": "Prueba local"
+    },
+    {
+      "id": 40,
+      "priority": 3,
+      "kind": "Brecha",
+      "topic": "Ganchos",
+      "title": "El formulario pide más frases aunque cuenta palabras",
+      "short": "Una idea concreta de tres palabras no se puede enviar desde esa pantalla.",
+      "detail": "El formulario exige un mínimo de cuatro palabras para iniciar el pedido y su aviso sugiere escribir dos o tres frases. Esa comprobación afecta la idea que ingresás, no una línea del guion resultante.",
+      "example": "El navegador rechazó «Mi agenda llena». Por separado, el control local aceptó una línea hablada de 200 palabras sin errores de longitud. Eso no indica que sea una buena frase.",
+      "fix": "Permitir una idea breve con contexto suficiente. Si hace falta precisar algo, pedir el dato que falta o explicar el mínimo real.",
+      "refs": [
+        "WORDS34",
+        "PAGE376-384",
+        "P15",
+        "P38",
+        "PR973-979"
+      ],
+      "method": "Navegador y CLI"
+    },
+    {
+      "id": 41,
+      "priority": 3,
+      "kind": "Choque",
+      "topic": "Duración",
+      "title": "La explicación del ritmo de voz y el cálculo difieren",
+      "short": "El comentario del código dice 0,6 segundos y la operación usa 0,95.",
+      "detail": "La medición recorta los intervalos largos entre comienzos de palabras a 0,95 segundos y añade 0,35 al final. La explicación técnica refiere otro límite. Esto afecta la interpretación de la calibración.",
+      "example": "Con 25 palabras separadas por un segundo, el cálculo devolvió 1,08 palabras por segundo. Coincide con el límite de 0,95 y el ajuste final.",
+      "fix": "Corregir la explicación y fijar una prueba de la fórmula. Recalibrar el valor solo con una lectura real que justifique el cambio.",
+      "refs": [
+        "PR313-320",
+        "P62"
+      ],
+      "method": "Prueba local"
+    }
+  ]
+}
