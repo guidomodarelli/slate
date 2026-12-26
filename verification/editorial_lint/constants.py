@@ -125,3 +125,8 @@ SECONDS_PER_SOUND = 2.0
 # Its "excepcion:" line in project.txt lets a piece go without one of the four layers: the «Capas» and «Dirección
 # kinética» checks and the rules that ask for that layer accept it.
 MISSING_LAYER_RULE = "layers.missing"
+
+# The rejected draft used stills for 36.28/48.56 s with 35.11 s between transitions.
+# Keep them supplemental. Use the existing long-reel window, not a quota per reference reel.
+MAX_STILL_SHARE = .5
+DIRECTION_GAP_SECONDS = 15.0

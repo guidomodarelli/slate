@@ -42,6 +42,9 @@ class LintContext:
     has_layout: bool = True              # False: a 3D piece, whose engine writes no layout
     rests: list = None                   # [(start, end)] with a still image, or None if not measured
     camera_moves: bool = True
+    protected: bool = False
+    hyperframes: bool = False
+    transitions: tuple = ()
 
     def of_kind(self, kind):
         return [element for element in self.elements if element.kind == kind]

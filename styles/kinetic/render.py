@@ -18,6 +18,7 @@ import segments
 import video_encoder
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
                        FRAMES_PER_SECOND, GRAIN_STRENGTH, TRACKING_SIZE, VIDEO_CRF)
+from direction_guard import Direction, check_direction, idea_transition, project_identity, transition_times
 from audio_preflight import warn_before_mix
 from editorial_lint.rules.story import review_words
 from brand import with_plan_fonts
@@ -105,6 +106,8 @@ class ReelPlan:
     duck_effects: bool = False
     silent_text: bool = False
     take_sound: str = None
+    baseline: Direction = None
+    hyperframes_used: bool = field(default=False, init=False)
     glitch_start: float = field(default=None, init=False, repr=False)
     eye_span_in_use: float = field(default=None, init=False, repr=False)
 
@@ -253,7 +256,9 @@ def _prepare(plan, *, video_cut_times=None):
     for scene in plan.scenes:
         if isinstance(scene, GraphicCutaway):
             scene.speaker_corner = None
-    prepare_graphics(plan.text_blocks, premium=plan.premium)
+    plan.hyperframes_used = prepare_graphics(plan.text_blocks, premium=plan.premium)
+    if not plan.hyperframes_used and not plan.silent_text and project_identity(plan.output_path):
+        raise ValueError("HyperFrames no generó entradas animadas. Revisá los textos antes de exportar.")
     warn_about_scenes(plan.scenes, frame_count, scene_at)
     _warn_if_the_wall_breaks_the_mask(plan, frame_count)
     print("[1/3] Siguiendo tus ojos cuadro a cuadro…", flush=True)
@@ -270,22 +275,9 @@ def _prepare(plan, *, video_cut_times=None):
 
 
 def _prepare_cutaways(plan, frame_count):
-    from constants import PIXELATE_HALF_SECONDS
     from speaker_window import place_windows
     place_windows(plan, frame_count)
-    plan.glitch_start = None
-    if plan.idea_glitch:
-        for scene in plan.scenes:
-            if not isinstance(scene, GraphicCutaway) or scene.start <= 0:
-                continue
-            if not any(abs(event.time - scene.start) <= 1 / FRAMES_PER_SECOND for event in plan.sound_events):
-                continue
-            if all(
-                abs(effect.peak_time - scene.start) > PIXELATE_HALF_SECONDS + 2 / FRAMES_PER_SECOND
-                for effect in plan.pixelates
-            ):
-                plan.glitch_start = scene.start
-                break
+    plan.glitch_start = idea_transition(plan)
 
 
 def _copy_cuts_manifest(video_path, output_path):
@@ -495,6 +487,7 @@ def _report_sound(plan, soundtrack, loudness):
 
 @with_plan_fonts
 def render(plan):
+    check_direction(plan)
     with TemporaryDirectory(prefix="kinetic-") as folder:
         _render(plan, os.path.join(folder, "mix.wav"))
 
@@ -528,12 +521,8 @@ def _render(plan, audio_path):
 
     codec = _export_video(plan, frame_count, encode)
     print(f'  · codificador de video: {codec}', flush=True)
-    transitions = [effect.peak_time for effect in plan.pixelates]
-    if plan.glitch_start is not None:
-        transitions.append(plan.glitch_start)
-    transitions.extend(moment for scene in plan.scenes if isinstance(scene, TalkingScene)
-                       for moment in scene.timeline.cut_times() if scene.start <= moment < scene.end)
-    layout_path = completed.write(plan.output_path, frame_count, transitions=transitions, silent_text=plan.silent_text)
+    layout_path = completed.write(plan.output_path, frame_count, transitions=transition_times(plan),
+                                  hyperframes=plan.hyperframes_used, silent_text=plan.silent_text)
     if not plan.silent_text:
         _copy_input_companions(plan.video_path, plan.output_path)
     sound_path = write_sound_record(plan.output_path, soundtrack)
@@ -561,6 +550,7 @@ def render_stills(plan, times, output_folder):
 
     Each frame is sought directly in the video (nothing before it is decoded) and the eye tracking comes from the cache:
     5 frames take a few seconds instead of half a minute. They are the same frames as in the render."""
+    check_direction(plan)
     _use_utf8_output()
     os.makedirs(output_folder, exist_ok=True)
     frame_count, eye_track = _prepare(plan)

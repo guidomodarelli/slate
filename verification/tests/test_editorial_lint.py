@@ -43,7 +43,7 @@ FPS = 25
 FRAME_SIZE = (1080, 1920)
 POOR_SECONDS = 22.8
 RICH_SECONDS = 41.5
-ALL_RULE_IDS = {"story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
+ALL_RULE_IDS = {"kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds",
                 "rhythm.no-rest", "text.two-at-once", "sound.too-many"}
@@ -696,6 +696,35 @@ def test_a_breath_between_two_words_counts_only_if_the_cut_did_not_lower_it():
 def test_without_a_cuts_list_the_breaths_cannot_be_measured():
     with tempfile.TemporaryDirectory() as folder:
         assert measure_kept_breaths(os.path.join(folder, "reel.mp4")) is None
+
+
+def test_camera_reversal_is_measured_from_the_end_of_each_gradual_move():
+    from editorial_lint.direction import zoom_directions
+    assert zoom_directions([400, 450, 495, 430]) == {"acercamiento", "alejamiento"}
+    assert zoom_directions([495, 430, 400, 450]) == {"acercamiento", "alejamiento"}
+    assert zoom_directions([400, 450, 495, 470]) == {"acercamiento"}
+
+
+def test_inset_speaker_does_not_count_as_a_camera_move_or_extend_talking_time():
+    face = _face(16, [(0, 4, 400), (4, 12, 200), (12, 16, 400)])
+    protected = rich_context(protected=True, hyperframes=True, duration=16, transitions=(8,))
+    inset = replace(face, secondary_face_frames=frozenset(_frames(4, 12)))
+    assert "kinetic.direction" in _found(replace(protected, elements=(inset,)))
+    short = replace(face, secondary_face_frames=frozenset(_frames(4, 13)))
+    assert "kinetic.direction" not in _found(replace(protected, elements=(short,)))
+
+
+def test_protected_direction_rejects_missing_motion_and_clustered_cues():
+    from reel_contracts import STILL_INSERT_LABEL
+    good = rich_context(protected=True, hyperframes=True, transitions=(5, 15, 25, 35))
+    assert "kinetic.direction" not in _found(good)
+    still = _illustration("insert", 3.33, 38.44, 420, 400, label=STILL_INSERT_LABEL)
+    for changes in (dict(hyperframes=False), dict(transitions=(3.33, 38.44)),
+                    dict(sound=_sound(["medium"] * 5)), dict(elements=good.elements+(still,)),
+                    dict(elements=(_face(RICH_SECONDS, [(0, 20, 370), (20, 42, 480)]),))):
+        bad = replace(good, exceptions={"kinetic.direction": "omitir"}, **changes)
+        assert _found(bad)["kinetic.direction"] == ERROR
+        assert "kinetic.direction" not in _found(replace(bad, protected=False))
 
 
 def run_all():

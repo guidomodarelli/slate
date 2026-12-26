@@ -89,7 +89,7 @@ CSS = ".kinetic-sprite{position:absolute;inset:0;margin:auto;max-width:none;max-
 def _bake(entrances, renderer, premium):
     cells, targets, fonts = _cells(entrances, renderer, premium)
     if not cells:
-        return
+        return False
     layers = renderer.render_cells(cells, css=font_faces(fonts) + CSS, pose=POSE)
     for (destination, index, size), layer in zip(targets, layers, strict=True):
         if size is None:
@@ -98,12 +98,15 @@ def _bake(entrances, renderer, premium):
         with Image.open(io.BytesIO(layer)) as frame:
             left, top = ((whole - side) // 2 for whole, side in zip(frame.size, size))
             destination[index] = frame.crop((left, top, left + size[0], top + size[1])).convert("RGBA")
+    return True
 
 
 def prepare_graphics(blocks, *, premium=False):
     """The kit owns the browser runtime. Without it (EKIA_HYPERFRAMES) Pillow draws the entrances."""
     entrances = list(_entrances(blocks, hyperframes.available()))
-    _bake(entrances, hyperframes, premium)
+    baked = _bake(entrances, hyperframes, premium)
+    return baked and any(word.motion_frames for block in blocks if isinstance(block, WordBlock)
+                         for word in block.words)
 
 
 def sprite_at(frames, video_time):

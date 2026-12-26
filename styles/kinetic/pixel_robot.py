@@ -602,12 +602,12 @@ def grid_to_image(grid, palette, pixel_size):
     return display_size(Image.fromarray(pixels), pixel_size)
 
 
-@lru_cache(maxsize=1)
-def speaker_head():
+@lru_cache(maxsize=2)
+def speaker_head(*, looking_at_reply=False):
     """Use exactly the same face, hair, headphones and microphone as the standing mascot."""
     look = PIXEL_LOOKS[DEFAULT_LOOK]
     parts = _Parts(look)
-    _head(parts, look, RobotPose(look=.5), PIXEL_OUTFITS[DEFAULT_OUTFIT])
+    _head(parts, look, RobotPose(look=1 if looking_at_reply else 0), PIXEL_OUTFITS[DEFAULT_OUTFIT])
     _mic(parts, look)
     head = grid_to_image(parts.grid, palette_for(DEFAULT_LOOK), DETAIL)
     return head.crop(head.getbbox())

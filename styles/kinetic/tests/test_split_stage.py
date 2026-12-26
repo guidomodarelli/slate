@@ -61,11 +61,14 @@ def test_split_keeps_one_tracked_speaker_and_measures_only_the_transformed_graph
         layout = recorder.as_dict(25)
     assert layout["camera_motion"]
     face, = [item for item in layout["elements"] if item["kind"] == "face"]
+    assert face["secondary_face_frames"] == [[12], [16]]
     assert face["eyes"] == [[12, 540, EYE_Y], [16, 540, EYE_Y]]
     graphic, = [item for item in layout["elements"] if item["kind"] == "graphic"]
     assert graphic["boxes"] == expected
     assert expected[0][1:] != expected[1][1:]
     if insert:
+        from reel_contracts import STILL_INSERT_LABEL
+        assert graphic["label"] == STILL_INSERT_LABEL
         assert graphic["scene"] == "graphic"
 
 

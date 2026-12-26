@@ -1,0 +1,113 @@
+"""Check the effective plan at the shared entry to stills and video, before drawing or mixing."""
+from dataclasses import dataclass
+from math import ceil
+from pathlib import Path
+
+import hyperframes
+from editorial.plan import render_preferences
+from editorial_lint.context import project_fields
+from editorial_lint.direction import direction_issues, protected_identity, zoom_directions
+from reel_contracts import SOUND_LEVEL_SUBTLE
+from scenes import GraphicCutaway, TalkingScene
+from constants import FRAMES_PER_SECOND, PIXELATE_HALF_SECONDS
+
+
+def project_identity(output):
+    return protected_identity(project_fields(output))
+
+
+def apply_identity(job, identity):
+    if not identity:
+        return job
+    requested = render_preferences(job).get("identity", identity)
+    if requested != identity:
+        raise ValueError(f"El perfil pide identity={identity}. Revisá la dirección de la pieza.")
+    return {**job, "editorial": {**job["editorial"], "identity": identity}}
+
+
+def idea_transition(plan):
+    """Resolve the automatic glitch before the first snapshot and after every change."""
+    if plan.idea_glitch:
+        for scene in plan.scenes:
+            if not isinstance(scene, GraphicCutaway) or scene.start <= 0:
+                continue
+            if not any(abs(event.time - scene.start) <= 1 / FRAMES_PER_SECOND for event in plan.sound_events):
+                continue
+            if all(
+                abs(effect.peak_time - scene.start) > PIXELATE_HALF_SECONDS + 2 / FRAMES_PER_SECOND
+                for effect in plan.pixelates
+            ):
+                return scene.start
+    return None
+
+
+def transition_times(plan):
+    times = [effect.peak_time for effect in plan.pixelates]
+    glitch = idea_transition(plan)
+    if glitch is not None:
+        times.append(glitch)
+    times.extend(moment for scene in plan.scenes if isinstance(scene, TalkingScene)
+                 for moment in scene.timeline.cut_times() if scene.start <= moment < scene.end)
+    return sorted(set(times))
+
+
+@dataclass(frozen=True)
+class Direction:
+    """Snapshot values, never mutable references to the plan being customized."""
+    sounds: int
+    pixel_sounds: int
+    accents: int
+    angles: int
+    stages: int
+    music: Path | None
+
+    @classmethod
+    def measure(cls, plan):
+        from pixel_stage import PixelStageScene
+        from pixel_audio import PixelSound
+        duration = max((scene.end for scene in plan.scenes), default=0)
+        audible = [sound for sound in plan.sound_events if 0 <= sound.time < duration]
+        return cls(len(audible), sum(isinstance(sound, PixelSound) for sound in audible),
+                   sum(sound.level != SOUND_LEVEL_SUBTLE for sound in audible),
+                   sum(0 < time < duration for time in transition_times(plan)),
+                   sum(isinstance(getattr(scene, "scene", scene), PixelStageScene) for scene in plan.scenes),
+                   Path(plan.music_path).resolve() if plan.music_path else None)
+
+    def losses(self, current):
+        if self.music and self.music != current.music:
+            yield "Conservá la música elegida en la dirección de Kinetic."
+        for key, label in (("sounds", "efectos de sonido"), ("pixel_sounds", "sonidos pixel"),
+                           ("accents", "acentos sonoros"),
+                           ("angles", "transiciones"), ("stages", "escenas pixel")):
+            before, after = getattr(self, key), getattr(current, key)
+            if after < before:
+                yield f"Se redujeron los recursos de Kinetic ({label}, de {int(before)} a {int(after)})."
+
+
+def check_direction(plan):
+    if plan.silent_text or not project_identity(plan.output_path):
+        return
+    from auto_inserts import InsertScene
+    issues = []
+    if not hyperframes.available():
+        issues.append("HyperFrames está desactivado o falta una dependencia. Revisá EKIA_HYPERFRAMES y el kit local.")
+    cutaways = any(isinstance(scene, GraphicCutaway) for scene in plan.scenes)
+    if cutaways and not plan.speaker_window:
+        issues.append("Dejá que Kinetic ubique el retrato cuando haya espacio.")
+    if cutaways and not plan.idea_glitch:
+        issues.append("Conservá la transición automática de la primera idea.")
+    if plan.baseline is None:
+        issues.append("Partí de build_job_plan para comparar los ajustes con la dirección de Kinetic.")
+    else:
+        issues.extend(plan.baseline.losses(Direction.measure(plan)))
+    duration = max((scene.end for scene in plan.scenes), default=0)
+    graphics = (getattr(scene, "scene", scene) for scene in plan.scenes)
+    stills = sum(scene.end - scene.start for scene in graphics if isinstance(scene, InsertScene) and scene.still)
+    talking = [scene for scene in plan.scenes if isinstance(scene, TalkingScene)]
+    widths = [scene.timeline.at(frame / FRAMES_PER_SECOND)[1] for scene in talking
+              for frame in range(ceil(scene.start * FRAMES_PER_SECOND), ceil(scene.end * FRAMES_PER_SECOND))]
+    issues.extend(direction_issues(duration, stills, sum(scene.end - scene.start for scene in talking),
+                                   zoom_directions(widths), transition_times(plan),
+                                   [sound.time for sound in plan.sound_events]))
+    if issues:
+        raise ValueError("Revisá la dirección kinética antes de renderizar. " + " ".join(issues))

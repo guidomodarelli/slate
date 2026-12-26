@@ -1,5 +1,6 @@
 {
   "style": "kinetic",
+  "protect_kinetic": true,
   "graphics": "2d",
   "library": "props",
   "preferences": {

@@ -5,7 +5,7 @@ from math import cos, radians, sin
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from fine_documents import FINE_DOCUMENTS, GREEN, PIXEL_GLYPHS, review_page
+from fine_documents import FINE_DOCUMENTS, GREEN, PIXEL_GLYPHS, review_page, robot_conversation
 from fine_icons import FINE_ICONS
 from fine_scenes import BASE_TOP, FAT, FINE_SCENES, THIN
 from fine_signs import FINE_SIGNS
@@ -139,4 +139,12 @@ def verification_step(step, steps):
     """One native frame of the check being written on the paper."""
     layer = Image.new("RGBA", PROPS["review_page"].native_size)
     review_page(ImageDraw.Draw(layer), step / steps)
+    return _finish(layer)
+
+
+@lru_cache(maxsize=48)
+def reply_step(step, steps):
+    """Render the gaze and the typing beats on the same grid as the resting head."""
+    layer = Image.new("RGBA", PROPS["robot_head"].native_size)
+    robot_conversation(ImageDraw.Draw(layer), step / steps)
     return _finish(layer)

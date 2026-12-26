@@ -145,9 +145,13 @@ def next_version_number(project_folder):
 
 
 def find_project_file(folder):
-    """The project.txt that applies to a folder: its own or, going up at most
+    return next(project_files(folder), None)
+
+
+def project_files(folder):
+    """Applicable project files, nearest first: its own or, going up at most
     PROJECT_SEARCH_LEVELS levels, the one of its project (v12 -> hook-1, cuts -> the project). Never the folders
-    above «3 Edited». None if there is none."""
+    above «3 Edited»."""
     folder = os.path.abspath(folder)
     for level in range(PROJECT_SEARCH_LEVELS):
         at_root = os.path.basename(folder) == EDITED_FOLDER
@@ -155,7 +159,7 @@ def find_project_file(folder):
             break
         path = os.path.join(folder, PROJECT_FILENAME)
         if os.path.isfile(path):
-            return path
+            yield path
         parent = os.path.dirname(folder)
         if at_root or parent == folder:
             break
@@ -289,6 +293,10 @@ TRANSITIONS = "transition_times"
 SCENE_LINK = " → "
 LAYOUT_SUFFIX = ".layout.json"
 LAYOUT_CAMERA_KEY = "camera_motion"
+LAYOUT_SECONDARY_FACE = "secondary_face_frames"
+LAYOUT_HYPERFRAMES = "hyperframes"
+STILL_INSERT_LABEL = "imagen de apoyo"
+CLIP_INSERT_LABEL = "video de apoyo"
 LAYOUT_SCHEMA = "slate.reel_layout/2"
 # The face box the engine writes in the layout (scenes._face_box_around) and the eye band the verifier derives from it
 # (eye_band_box), both in eye spans (the distance between the eyes): the box goes half a face to each side, the forehead

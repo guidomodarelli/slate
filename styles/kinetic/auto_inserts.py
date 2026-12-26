@@ -15,7 +15,7 @@ from PIL import Image, ImageChops, ImageOps
 
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
 from face_avoidance import face_boxes, ink_boxes, keep_off_face
-from reel_contracts import SCENE_LINK
+from reel_contracts import CLIP_INSERT_LABEL, SCENE_LINK, STILL_INSERT_LABEL
 from graphics import vignette_image
 from layout_record import KIND_GRAPHIC, active_recorder
 from motion import ease_out_cubic, paste_rgba
@@ -161,6 +161,7 @@ class InsertScene(GraphicCutaway):
         self.layout_scene = SCENE_LINK.join(item["id"] for item in entries)
         self.path = Path(entry["path"])
         self.still = self.path.suffix.casefold() in STILL_IMAGES
+        self.layout_label = STILL_INSERT_LABEL if self.still else CLIP_INSERT_LABEL
         if self.still:
             self.size = CONTENT_SIZE if len(entries) > 1 else ImageOps.contain(_image(self.path), CONTENT_SIZE).size
         else:
@@ -247,7 +248,7 @@ class InsertScene(GraphicCutaway):
         if recorder is not None:
             recorder.record_camera((left, top, right, bottom), self._part_id("camera"))
             drawing = recorder.element(
-                self._part_id("insert"), KIND_GRAPHIC, "plano de apoyo", canvas, scene=self.layout_scene
+                self._part_id("insert"), KIND_GRAPHIC, self.layout_label, canvas, scene=self.layout_scene
             )
         with drawing:
             paste_rgba(canvas, self._draw_at(context.time, (right - left, bottom - top)), left, top)
@@ -256,7 +257,7 @@ class InsertScene(GraphicCutaway):
         return canvas
 
     def layout_parts(self, time):
-        return [ScenePart(self._part_id("insert"), "plano de apoyo", self._box(time))]
+        return [ScenePart(self._part_id("insert"), self.layout_label, self._box(time))]
 
 
 def _placement(entry):

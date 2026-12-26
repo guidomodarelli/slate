@@ -58,7 +58,8 @@ def face_widths(elements):
     """{frame: face box width}, or {} if the layout has no face."""
     for element in elements:
         if element.kind == KIND_FACE:
-            return {frame: box[2] - box[0] for frame, box in element.boxes.items()}
+            return {frame: box[2] - box[0] for frame, box in element.boxes.items()
+                    if frame not in element.secondary_face_frames}
     return {}
 
 

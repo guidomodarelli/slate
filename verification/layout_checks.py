@@ -45,7 +45,7 @@ from dataclasses import dataclass
 from reel_contracts import TRANSITIONS, VIDEO_DIGEST
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
                              FRAME_SIZE, cautions, intrusions, stands_out)
-from reel_contracts import (eye_band_box, KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_LETTERS_KEY,
+from reel_contracts import (eye_band_box, KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_LETTERS_KEY,
                             LAYOUT_SILENT_KEY, LAYOUT_SCHEMA, LAYOUT_SUFFIX, LAYOUT_WEIGHTS,
                             companion_path, text_block_of)
 from results import ERROR, INFO, OK, WARNING, CheckResult
@@ -74,6 +74,7 @@ class Element:
     accent: bool = False          # texto de color (amarillo, rojo…), no blanco ni gris
     weight: str = ""              # grosor de la letra (LAYOUT_WEIGHTS) o "" si el layout no lo dice
     eyes: dict = None             # cuadro → (x, y): el punto de los ojos que usó el motor (solo la cara)
+    secondary_face_frames: frozenset = frozenset()
     letters: bool = False         # un gráfico que son letras: en la zona de precaución se juzga como un texto
 
 
@@ -86,6 +87,7 @@ class Layout:
     camera_motion: bool
     video_digest: str = ""
     transitions: tuple = ()
+    hyperframes: bool = False
     silent_text: bool = False   # a short piece without a voice, as marked by the engine (LAYOUT_SILENT_KEY)
 
 
@@ -137,10 +139,16 @@ def _parse_element(index, item, name):
             raise ValueError(f"{where} («{item['id']}») tiene un «{LAYOUT_EYES_KEY}» que no es [cuadro, x, y] con "
                              f"enteros: {str(entry)[:80]}")
         eyes[entry[0]] = tuple(entry[1:])
+    secondary = item.get(LAYOUT_SECONDARY_FACE, [])
+    if not isinstance(secondary, list) or any(
+            not isinstance(row, list) or len(row) != 1 or not _is_integer(row[0]) or row[0] not in boxes
+            for row in secondary):
+        raise ValueError(f"{where} tiene cuadros de retrato sin caja de cara. Regenerá el layout.")
     return Element(item["id"], item["kind"], item["label"], boxes, bool(item.get("behind_person", False)),
                    scene if isinstance(scene, str) else "", visible,
                    item.get("unmasked_of") if isinstance(item.get("unmasked_of"), str) else "",
-                   item.get("accent", False), item.get("weight", ""), eyes, item.get(LAYOUT_LETTERS_KEY, False))
+                   item.get("accent", False), item.get("weight", ""), eyes,
+                   secondary_face_frames=frozenset(row[0] for row in secondary), letters=item.get(LAYOUT_LETTERS_KEY, False))
 
 
 def read_layout_record(path):
@@ -179,6 +187,7 @@ def load_layout(path):
     return Layout(tuple(data["size"]), float(data["fps"]), data["frame_count"], elements,
                   camera_motion=data[LAYOUT_CAMERA_KEY], video_digest=data.get(VIDEO_DIGEST, ""),
                   transitions=tuple(data[TRANSITIONS]),
+                  hyperframes=data.get(LAYOUT_HYPERFRAMES) is True,
                   silent_text=data.get(LAYOUT_SILENT_KEY) is True)
 
 

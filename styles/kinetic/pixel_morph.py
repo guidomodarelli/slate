@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image
 
 from pixel_detail import DETAIL, display_size
-from pixel_props import native_prop, verification_step
+from pixel_props import native_prop, reply_step, verification_step
 from pixel_robot import DEFAULT_LOOK, DEFAULT_OUTFIT, grid_to_image, palette_for, pixel_robot_grid, pixel_size_for
 from robot import RobotPose
 
@@ -76,6 +76,8 @@ def _offset(canvas_size, size, anchor):
 
 @lru_cache(maxsize=128)
 def _mixed_cells(source, target, step, anchor):
+    if source.kind == "robot_head" and target.kind == "robot_reply":
+        return reply_step(step, MORPH_STEPS), (0, 0), (0, 0)
     if source.kind == "review_page" and target.kind == "report_checked" and step:
         return verification_step(step, MORPH_STEPS), (0, 0), (0, 0)
     source_cells, target_cells = drawing_cells(source), drawing_cells(target)

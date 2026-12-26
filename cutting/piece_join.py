@@ -41,7 +41,7 @@ from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JO
 from kinetic_delivery import video_digest
 from layout_checks import read_layout_record
 from sound_checks import load_sound_record
-from reel_contracts import TRANSITIONS, VIDEO_DIGEST
+from reel_contracts import LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, TRANSITIONS, VIDEO_DIGEST
 from loudness_normalization import MODE_ONE_PASS, LoudnessError, plan_normalization, run_measurement  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_SCHEMA, LAYOUT_SUFFIX,  # noqa: E402
                             MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,
@@ -56,7 +56,7 @@ from thresholds import FFMPEG, FFPROBE  # noqa: E402
 
 FACE_ELEMENT_ID = "face"
 NUMBERED_ID_PATTERN = re.compile(r"^(.*?-)(\d+)(.*)$")
-FRAME_KEYS = ("boxes", "visible", LAYOUT_EYES_KEY)     # listas cuyo primer valor es el número de cuadro
+FRAME_KEYS = ("boxes", "visible", LAYOUT_EYES_KEY, LAYOUT_SECONDARY_FACE)     # listas cuyo primer valor es el número de cuadro
 DESCRIPTION_KEY = "descripcion"
 TOOL_KEY = "herramienta"
 TOOL_LABEL = f"cutting/join_pieces.py {JOIN_TOOL_VERSION}"
@@ -288,6 +288,7 @@ def merge_layouts(pieces):
         return None, [f"sin layout en {', '.join(missing)}: el reel sale sin layout y el verificador no revisa dónde caen "
                       "los textos (solo la hoja de cuadros)"]
     elements, face, offset = [], None, 0
+    hyperframes = True
     camera_motion = False
     transitions = []
     for index, (piece, path) in enumerate(zip(pieces, paths), 1):
@@ -306,6 +307,7 @@ def merge_layouts(pieces):
         if layout[VIDEO_DIGEST] != video_digest(piece.path):
             raise JoinError(f"El layout de «{name}» pertenece a otra exportación. Renderizá la pieza de nuevo.")
         transitions.extend(offset / float(piece.fps) + time for time in layout[TRANSITIONS])
+        hyperframes = hyperframes and layout.get(LAYOUT_HYPERFRAMES) is True
         camera_motion = camera_motion or layout[LAYOUT_CAMERA_KEY]
         for element in layout["elements"]:
             moved = dict(element)
@@ -317,7 +319,7 @@ def merge_layouts(pieces):
                     face = moved
                     elements.append(face)
                 else:
-                    for key in ("boxes", LAYOUT_EYES_KEY):
+                    for key in ("boxes", LAYOUT_EYES_KEY, LAYOUT_SECONDARY_FACE):
                         if moved.get(key):
                             face[key] = face.get(key, []) + moved[key]
                 continue
@@ -328,7 +330,8 @@ def merge_layouts(pieces):
         offset += piece.frames
     first = pieces[0]
     return ({"schema": LAYOUT_SCHEMA, "size": [first.width, first.height], "fps": float(first.fps),
-             "frame_count": offset, "elements": elements, TRANSITIONS: transitions, LAYOUT_CAMERA_KEY: camera_motion}, [])
+             "frame_count": offset, "elements": elements, TRANSITIONS: transitions,
+             LAYOUT_HYPERFRAMES: hyperframes, LAYOUT_CAMERA_KEY: camera_motion}, [])
 
 
 # ---------------------------------------------------------------- sonido
