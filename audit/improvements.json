@@ -1496,7 +1496,7 @@
       ],
       "date": "2026-11-28",
       "commit": "f5e05b0",
-      "verified_by": "SoundEvent tiene align (ALIGN_START, lo de siempre, o ALIGN_PEAK) y peak_sound(segundo, tipo) arma uno con el pico ahí: el motor mide la envolvente (volumen eficaz en una ventana de 10 ms) del efecto que va a sonar, con su semilla, y lo corre. Lo que caería antes del principio del reel se recorta. Un SoundEvent de antes arranca en la misma muestra que siempre (los planes de 3 Editados no cambian de sonido). El plan de ejemplo usa peak_sound sin compensaciones y la ficha del estilo lo pide para los planes nuevos (regla del 2026-11-28); CLAUDE.md, para el whoosh del final de cada gancho. Prueba nueva: en la mezcla, el pico de un whoosh pedido a 1,0 s cae a menos de 5 ms, uno pedido a 0,1 s también (sin fallar) y un «ding» de siempre arranca en su muestra; falla con el motor de main."
+      "verified_by": "En la medición original, el pico del whoosh quedó a menos de 5 ms del instante pedido, incluso al ubicarlo a 0,1 s del comienzo. M80 extendió el criterio a todos los SoundEvent. El motor actual mide el volumen eficaz en ventanas de 10 ms, alinea el pico y recorta las muestras anteriores al primer cuadro."
     },
     {
       "id": "M25",
@@ -3219,6 +3219,64 @@
         "skill-rules/estudios/sales-structure.md",
         "skill-rules/preproduccion.md"
       ]
+    },
+    {
+      "id": "M79",
+      "title": "Unificar el proyecto, la transcripción y la lista de cortes",
+      "area": "cutting",
+      "impact": "high",
+      "status": "done",
+      "source": "Unificar el formato de trabajo y retirar compatibilidad con versiones anteriores sin alterar los originales.",
+      "date": "2026-12-25",
+      "commit": "1b68db300ccf",
+      "evidence": "Dos lectores podían aplicar estilos o excepciones distintos a la misma pieza. Ahora buscan project.txt dentro de 3 Edited y leen .cuts.json. Un archivo que mezcla listas de una y de varias fuentes se rechaza antes de editar. No se migran ni se borran los originales.",
+      "verified_by": "Pasaron 51 pruebas de corte, 35 de transcripción y 162 de verificación en esta capa. Se probaron el límite de búsqueda del proyecto, la lectura por fuente y el rechazo de listas ambiguas con datos sintéticos. Se excluyeron casos de crudos privados y de otras plataformas.",
+      "files": [
+        "AGENTS.md",
+        "cutting/cut_manifest.py",
+        "transcription/transcribe.py",
+        "verification/reel_contracts.py",
+        "verification/tests/test_project_layout.py",
+        "verification/tests/test_verification.py"
+      ]
+    },
+    {
+      "id": "M80",
+      "title": "Sincronizar cada efecto por su pico y separar las vistas previas",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Unificar el formato de trabajo y retirar compatibilidad con versiones anteriores sin alterar los originales.",
+      "date": "2026-12-25",
+      "commit": "4bf11cfd5b2a",
+      "evidence": "SoundEvent y peak_sound colocan el pico medido en el instante pedido. El motor recorta el inicio si cae antes del primer cuadro. Las vistas previas usan frames_vN y dejan libre la versión de entrega. El motor comprueba los cortes antes de dibujar para evitar una exportación parcial.",
+      "verified_by": "Pasaron 586 pruebas del motor con material sintético. En test_kinetic_style.py se comprobó el pico de los efectos, se previsualizó dos veces sin ocupar la versión siguiente y se rechazó una lista inválida antes de abrir el video.",
+      "files": [
+        "styles/kinetic/sound.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
+    },
+    {
+      "id": "M81",
+      "title": "Resolver las fuentes por configuración y compartir la composición",
+      "area": "styles",
+      "impact": "high",
+      "status": "done",
+      "source": "Unificar el formato de trabajo y retirar compatibilidad con versiones anteriores sin alterar los originales.",
+      "date": "2026-12-25",
+      "commit": "1401e4d3f9d9",
+      "evidence": "La caché podía devolver una tipografía de otra carpeta. Su clave incluye el rol y las carpetas de búsqueda. Se consulta KINETIC_FONTS_DIR y después el sistema. El motor y las hojas de revisión usan la composición actual sin alias anteriores.",
+      "verified_by": "Pasaron 587 pruebas del motor, incluidos el cambio de carpeta de fuentes en el mismo proceso, la selección por marca y la composición en cuadros sintéticos.",
+      "files": [
+        "styles/kinetic/fonts.py",
+        "styles/kinetic/typography.py",
+        "styles/kinetic/tests/test_brand_fonts.py",
+        "styles/kinetic/tests/test_composition.py",
+        "verification/contact_sheet.py",
+        "verification/review_sheets.py"
+      ]
     }
   ],
   "renamed_paths": [
@@ -3423,12 +3481,12 @@
       "assets/guido/instagram/profile_photo.png"
     ],
     [
-      "<reel>.cortes.json (se sigue leyendo)",
+      "<reel>.cortes.json",
       "<reel>.cuts.json"
     ],
     [
-      "3 Editados/<proyecto>/proyecto.txt (se sigue leyendo)",
-      "3 Editados/<proyecto>/project.txt"
+      "3 Editados/<proyecto>/proyecto.txt",
+      "3 Edited/<proyecto>/project.txt"
     ],
     [
       "<carpeta del reel>/revision/<reel>_cuadros.jpg",
