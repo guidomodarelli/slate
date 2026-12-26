@@ -15,7 +15,7 @@ from constants import (ANALYSIS_SIZE, CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, 
 from effects import defocus, idea_glitch
 from fonts import set_brand_fonts
 from layout_record import KIND_FACE, KIND_GRAPHIC, LayoutRecorder, element_identity
-from scenes import FrameContext, GraphicCutaway
+from scenes import FrameContext, GraphicCutaway, TalkingScene
 from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
 
 FACE_ELEMENT_ID = "face"
@@ -171,6 +171,8 @@ def compose(job, context, recorder=None):
         if face is not None:
             recorder.add_box(FACE_ELEMENT_ID, KIND_FACE, FACE_LABEL, face)
             recorder.add_eye_point(FACE_ELEMENT_ID, scene.eye_point(context))
+            if not isinstance(scene, TalkingScene):
+                recorder.mark_secondary_face(FACE_ELEMENT_ID)
         for part in scene.layout_parts(time):   # what the scene draws on top of its background (robot, phone…)
             recorder.add_box(part.id, KIND_GRAPHIC, part.label, part.box, part.look,
                              scene=getattr(scene, "layout_scene", None))

@@ -366,3 +366,121 @@ def test_kinetic_style_and_director_keep_a_personal_still_out_of_an_animated_phr
     reserve_animations(plan, words, context["animation_terms"]["pixel"], {"page"})
     assert plan["inserts"] == []
     assert plan["decisions"] == [{**image, "verdict": "reserved_animation"}]
+
+
+def test_guarded_project_inherits_identity_and_refuses_downgrade(tmp_path):
+    (tmp_path / "project.txt").write_text("para: guido\nestilo: kinetic\n")
+    inherited, _ = _plan(tmp_path, "Un ejemplo de IA.", identity=None)
+    assert _artwork(inherited) == ("robot_head", "robot_reply")
+    with pytest.raises(ValueError, match="identity"):
+        _plan(tmp_path, identity="classic")
+
+
+def test_render_checks_overrides_before_opening_a_video(tmp_path, monkeypatch):
+    from render import render, render_stills
+    (tmp_path / "project.txt").write_text("para: guido\nestilo: kinetic\n")
+    plan, _ = _plan(tmp_path, "Un ejemplo de IA.")
+    monkeypatch.setenv("EKIA_HYPERFRAMES", "off")
+    plan.sound_events.clear()
+    plan.speaker_window = False
+    for function, args in [(render, ()), (render_stills, ([0], str(tmp_path / "preview")))]:
+        with pytest.raises(ValueError, match="HyperFrames") as failure:
+            function(plan, *args)
+        assert "sonido" in str(failure.value)
+        assert "retrato" in str(failure.value)
+    assert not Path(plan.output_path).exists()
+    assert not (tmp_path / "preview").exists()
+
+
+def test_reply_looks_first_then_types_without_redrawing_the_head():
+    from pixel_props import native_prop, reply_step
+    frames = [np.asarray(reply_step(step, 10)) for step in (0, 1, 3, 5, 7, 10)]
+    assert np.array_equal(frames[0], np.asarray(native_prop("robot_head")))
+    assert np.array_equal(frames[-1], np.asarray(native_prop("robot_reply")))
+    assert not np.array_equal(frames[0], frames[1])
+    assert all(np.array_equal(frame[:, :65], frames[1][:, :65]) for frame in frames[2:])
+    changed = [np.where(np.any(before != after, axis=2))[1] for before, after in zip(frames[2:], frames[3:])]
+    assert changed[0].max() < changed[1].min() < changed[2].min()
+
+
+def test_robot_leads_the_hand_with_its_eyes():
+    from pixel_stage import StageActor
+    actor = StageActor("robot", ((0, (300, 700)),), 0, point_right_at=1)
+    rest, look, point = (actor.pose_at(time) for time in (.9, 1.1, 1.6))
+    assert rest.look == 0 and look.look == point.look == 1
+    assert rest.right_arm_deg == look.right_arm_deg and point.right_arm_deg < 0
+    assert rest.left_arm_deg == point.left_arm_deg
+
+
+def test_editorial_plan_recognizes_a_customer_question_and_an_actual_queue(tmp_path):
+    question, _ = _plan(tmp_path, "Una pregunta de tus clientes.")
+    queue, _ = _plan(tmp_path, "Una fila de clientes.")
+    assert _artwork(question) == ("phone_unread", "chat")
+    assert _artwork(queue) == ("client", "queue")
+
+
+def test_project_review_notes_keep_direction_but_allow_retiming(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from direction_guard import check_direction
+    (tmp_path / "project.txt").write_text("para: guido\nestilo: kinetic\n")
+    (tmp_path / "v1").mkdir()
+    (tmp_path / "v1/project.txt").write_text("excepcion: rhythm.bare-stretch | cierre\n")
+    plan, _ = _plan(tmp_path, "Un ejemplo de IA.", identity=None)
+    assert _artwork(plan) == ("robot_head", "robot_reply")
+    (tmp_path / "symbols.json").write_text('{"ai":"dialogue"}')
+    assert _artwork(_plan(tmp_path, "Un ejemplo de IA.")[0]) == ("dialogue", "dialogue_reply")
+    (tmp_path / "v1/symbols.json").write_text('{"ai":"robot_chat"}')
+    assert _artwork(_plan(tmp_path, "Un ejemplo de IA.")[0]) == ("robot_head", "robot_reply")
+    monkeypatch.setenv("EKIA_HYPERFRAMES", "on")
+    plan.sound_events[0] = replace(plan.sound_events[0], time=plan.sound_events[0].time+.04)
+    check_direction(plan)
+    with pytest.raises(ValueError, match="build_job_plan"):
+        check_direction(replace(plan, baseline=None))
+    plan.sound_events.pop()
+    with pytest.raises(ValueError, match="efectos de sonido"):
+        check_direction(plan)
+
+
+@pytest.mark.parametrize("zoom", [1, .5, .1])
+def test_close_speaker_gets_visible_pushes_and_pulls_without_losing_the_left_edge(zoom):
+    from auto_plan import _timeline
+    from framing import map_point
+    from editorial_lint.direction import zoom_directions
+    track = np.tile([314., 710.], (16*FRAMES_PER_SECOND, 1))
+    events = [dict(layer="camera", word_index=index, kind=kind, strength=.6, start=4*index)
+              for index, kind in enumerate(("push", "pull", "push"), 1)]
+    timeline = _timeline(events, track, 16, zoom, 175.55, protected=True)
+    scales = [timeline.at(time)[1] for time in (0, 4, 8, 12)]
+    assert zoom_directions(scales) == {"acercamiento", "alejamiento"}
+    assert scales[3] / scales[1] > 1.12
+    for moment in (4, 12):
+        framing, scale, *_ = timeline.at(moment)
+        assert map_point(framing, scale, (0, 710))[0] == 0
+
+
+def test_direction_resolves_the_automatic_transition_before_drawing_and_tracks_the_music(tmp_path):
+    from direction_guard import Direction, transition_times
+    plan, _ = _plan(tmp_path, "Un ejemplo de IA.")
+    scene = next(scene for scene in plan.scenes if isinstance(scene, ConceptStage))
+    plan.pixelates = []
+    plan.glitch_start = None
+    plan.sound_events = [gesture(scene.start, "entrance")]
+    plan.music_path = tmp_path / "theme.wav"
+    assert scene.start in transition_times(plan)
+    baseline = Direction.measure(plan)
+    _prepare_cutaways(plan, 200)
+    assert plan.glitch_start == scene.start
+    assert Direction.measure(plan) == baseline
+    plan.music_path = tmp_path / "other.wav"
+    assert any("música" in loss for loss in baseline.losses(Direction.measure(plan)))
+
+
+def test_unassigned_destination_never_borrows_the_source_profile(tmp_path):
+    from direction_guard import check_direction
+    plan, _ = _plan(tmp_path, identity=None)
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "project.txt").write_text("para: guido\nestilo: kinetic\n")
+    plan.video_path = str(source / "input.mp4")
+    plan.idea_glitch = False
+    check_direction(plan)

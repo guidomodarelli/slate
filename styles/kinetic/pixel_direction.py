@@ -28,6 +28,7 @@ FRAME_SECONDS = 1 / FRAMES_PER_SECOND
 MAX_VISUAL_LEAD_SECONDS = .12
 CHANGE_SHARE = .38
 CHECK_DRAW_SECONDS = .28
+REPLY_SECONDS = .55
 TASK_REVEAL_SECONDS = .12
 MIN_REVEAL_SECONDS = 3 * FRAME_SECONDS
 REVEAL_HOLD_SECONDS = 2 * FRAME_SECONDS
@@ -55,12 +56,14 @@ class ConceptStage(PixelStageScene):
             if key == "result":
                 change = start + POP_SECONDS
                 transition = CHECK_DRAW_SECONDS
+            if artwork[0] == "robot_head":
+                transition = min(REPLY_SECONDS, leave - change - REVEAL_HOLD_SECONDS)
             if reveal_at is not None:
                 change = reveal_at
                 transition = min(transition, leave - change - REVEAL_HOLD_SECONDS)
             changes = ((change, artwork[1]),)
         actor = StageActor(artwork[0], ((start, CENTER),), start, pixel_size=MAX_ART_SIZE//size,
-                           bob=key not in {"result", "same_hours"}, leave=leave, changes=changes,
+                           bob=artwork[0] != "robot_head" and key not in {"result", "same_hours"}, leave=leave, changes=changes,
                            morph_seconds=transition, motion_blur=True)
         super().__init__(start, end, [actor])
 

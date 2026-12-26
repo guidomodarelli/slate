@@ -5,7 +5,7 @@ from math import ceil, sqrt
 from PIL import Image
 
 import kinetic_paths  # noqa: F401
-from constants import EYE_SPAN_SOURCE_PX, FRAMES_PER_SECOND, RED, TEXT_LEAD_SECONDS, WHITE, YELLOW
+from constants import CANVAS_WIDTH, EYE_SPAN_SOURCE_PX, FRAMES_PER_SECOND, RED, TEXT_LEAD_SECONDS, WHITE, YELLOW
 from frame_composer import scene_at
 from framing import Framing, FramingTimeline
 from motion import paste_rgba
@@ -20,6 +20,7 @@ from text_layers import TitleLine, WordBlock, WordSpec, build_stack, build_title
 from transcript import COMPARISON_PUNCTUATION, DISPLAY_TRIMMED_PUNCTUATION, Transcript
 from typography import GROTESK, HEAVY, SERIF, fit_size
 
+from direction_guard import Direction, apply_identity, project_identity
 from director.beats import CONNECTORS
 from director.direction import CLOSING_REQUESTS
 from director.profile_data import validate_preferences
@@ -288,11 +289,12 @@ def _halfway(tight, pull, zoom):
     return (sqrt(close * wide) - 1) / zoom
 
 
-def _timeline(events, centers, duration, zoom, span, words=()):
+def _timeline(events, centers, duration, zoom, span, words=(), *, protected=False):
     # Aim toward a close talking shot. Avoid magnifying a face that already fills the frame.
     push = min(MAX_PUSH, max(ZOOM_PULL, EYE_SPAN_SOURCE_PX / span - 1)) / DEFAULT_STRENGTH
     phrases_with_steps = repeated_phrases(words)
     angles = {0: 0.0}
+    minimum_scales = {}
     pushes = 0
     for event in events:
         if event["layer"] == "camera" and not any(event["word_index"] in phrase for phrase in phrases_with_steps):
@@ -302,6 +304,15 @@ def _timeline(events, centers, duration, zoom, span, words=()):
                 # Every other approach stops halfway: only wide and tight become predictable.
                 angle = _halfway(angle, event["strength"] * ZOOM_PULL, zoom) if pushes % 2 else angle
                 pushes += 1
+            if protected:
+                # Leave enough room for the previous shot's drift before the next push.
+                minimum = MIN_SHOT_STEP * (1 + ZOOM_DRIFT)
+                if pushes % 2 == 0 and span * minimum * MIN_SHOT_STEP < CANVAS_WIDTH / 4:
+                    minimum *= MIN_SHOT_STEP
+                if event["kind"] == "push":
+                    minimum_scales[event["start"]] = minimum
+                else:
+                    angle = 0
             angles[event["start"]] = angle
     kept = sorted(angles)
     for phrase in phrases_with_steps:
@@ -312,8 +323,15 @@ def _timeline(events, centers, duration, zoom, span, words=()):
     starts = sorted(angles)
     for moment, stop in zip(starts, [*starts[1:], duration]):
         point = tuple(centers[min(len(centers) - 1, round(moment * FRAMES_PER_SECOND))])
+        if protected:
+            # Keep the nearest edge when the speaker already leans out of frame.
+            if point[0] < 2 * span:
+                point = (0, point[1])
+            elif point[0] > CANVAS_WIDTH - 2 * span:
+                point = (CANVAS_WIDTH, point[1])
         drift = zoom * ZOOM_DRIFT / max(stop - moment, 1)
-        framing = Framing(1 + zoom * angles[moment], *point, source_point=point, push_per_second=drift)
+        scale = max(1 + zoom * angles[moment], minimum_scales.get(moment, 1))
+        framing = Framing(scale, *point, source_point=point, push_per_second=drift)
         keyframes.append((moment, framing))
     return FramingTimeline(keyframes)
 
@@ -374,14 +392,19 @@ def _series_counter(job, scenes, centers, span, duration):
 def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
     """Use one set of times for the image, the stack and the mix."""
     with use_brand_fonts(project_fonts(job["output"], job["input"])):
-        return _build(job, words, events, duration, cuts, centers, span, folder)
+        identity = project_identity(job["output"])
+        plan = _build(apply_identity(job, identity), words, events, duration, cuts, centers, span, folder,
+                      protected=bool(identity))
+        if identity:
+            plan.baseline = Direction.measure(plan)
+        return plan
 
 
-def _build(job, words, events, duration, cuts, centers, span, folder):
+def _build(job, words, events, duration, cuts, centers, span, folder, *, protected):
     zoom = job["editorial"].get("zoom", 1.0)
     level = job.get("music_level_db", MUSIC_DEFAULT_LEVEL_DB)
     validate_preferences({"music_level_db": level, "zoom": zoom})
-    timeline = _timeline(events, centers, duration, zoom, span, words)
+    timeline = _timeline(events, centers, duration, zoom, span, words, protected=protected)
     scenes, icons = build_scenes(job, timeline, duration, folder, centers)
     comment, title_start = _comment(job, words, scenes, centers, span, duration)
     title = _title(job["hook"], duration, title_start)

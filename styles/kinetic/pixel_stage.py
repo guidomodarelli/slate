@@ -19,7 +19,7 @@ tapa y el render lo avisa antes de dibujar (safe_layout.warn_about_scenes).
 The current document animation uses a single check. Speech bubbles follow the dialogue cue.
 """
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from PIL import Image
@@ -49,6 +49,9 @@ SHUTTER_SECONDS = .5 / FRAMES_PER_SECOND
 MIN_TRAIL_PX = 6
 MAX_TRAIL_PX = 18
 EXPOSURES = 5
+GAZE_LEAD_SECONDS = .14
+ARM_LIFT_SECONDS = .36
+POINT_ANGLE_DEGREES = -12
 
 
 def pixel_grid_background(pixel_size):
@@ -90,6 +93,16 @@ class StageActor:
     changes: tuple = ()
     morph_seconds: float = MORPH_SECONDS
     motion_blur: bool = False
+    point_right_at: float = None
+
+    def pose_at(self, time):
+        """Lead the pointing hand with the gaze, then settle on the object to the right."""
+        pose = self.pose or RobotPose()
+        if self.point_right_at is None or time < self.point_right_at:
+            return pose
+        elapsed = time - self.point_right_at
+        lift = spring_pop(max(0, elapsed - GAZE_LEAD_SECONDS), ARM_LIFT_SECONDS)
+        return replace(pose, look=1, right_arm_deg=pose.right_arm_deg * (1 - lift) + POINT_ANGLE_DEGREES * lift)
 
     def __post_init__(self):
         if not self.path:
@@ -128,9 +141,9 @@ class StageActor:
             return current, None, 1.0, since
         return current, previous, (time - since) / self.morph_seconds, since
 
-    def drawing(self, kind):
+    def drawing(self, kind, time=0):
         """El dibujo de pixel_morph para una de las formas del actor (el robotito, con su pose y su vestuario)."""
-        return Drawing(kind, self.pose, self.outfit) if kind == ROBOT else Drawing(kind)
+        return Drawing(kind, self.pose_at(time), self.outfit) if kind == ROBOT else Drawing(kind)
 
     def pixel_size_of(self, kind):
         """El tamaño del píxel de un dibujo del actor: el del robotito sale de su alto; el de un objeto, pixel_size."""
@@ -212,7 +225,7 @@ class PixelStageScene(GraphicCutaway):
             height = round(actor.height * presence / canvas_height) * canvas_height
             if height <= 0:
                 return None
-            image = render_pixel_robot(actor.pose or RobotPose(), height, DEFAULT_LOOK, actor.outfit)
+            image = render_pixel_robot(actor.pose_at(time), height, DEFAULT_LOOK, actor.outfit)
             pixel = pixel_size_for(DEFAULT_LOOK, height)
         else:
             pixel = round(actor.pixel_size * presence)
@@ -240,7 +253,7 @@ class PixelStageScene(GraphicCutaway):
         # unos cuadros; nunca baja del píxel más chico de los dos dibujos
         drawing_pixel = max(min(from_pixel, to_pixel), lerp(from_pixel, to_pixel, blend))
         pixel = round(drawing_pixel * presence)
-        frame = morph_frame(actor.drawing(previous), actor.drawing(kind), progress, pixel)
+        frame = morph_frame(actor.drawing(previous, time), actor.drawing(kind, time), progress, pixel)
         if frame is None:
             return None
         left, top = self._grid_place(actor, time, *reference_size(frame), frame.pixel_size)

@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
+import unittest
 
 CUTTING_FOLDER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, CUTTING_FOLDER)
@@ -276,13 +277,21 @@ def test_join_verifies_each_piece_and_rebases_transition_times():
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder)
         for name, frames in (("hook", HOOK_FRAMES), ("body", BODY_FRAMES)):
-            layout = dict(_layout(paths[name], frames, 1), transition_times=[0.25])
+            layout = dict(_layout(paths[name], frames, 1), transition_times=[0.25], hyperframes=True)
+            layout["elements"][0]["secondary_face_frames"] = [[0]]
             _write(os.path.splitext(paths[name])[0] + ".layout.json", layout)
         output = os.path.join(folder, "final.mp4")
         pieces = [paths["hook"], paths["body"]]
         joined = load_layout(join_pieces(pieces, output).layout)
         assert joined.video_digest == video_digest(output)
         assert joined.transitions == (0.25, HOOK_FRAMES / FPS + 0.25)
+        assert joined.hyperframes
+        face = next(element for element in joined.elements if element.kind == "face")
+        assert face.secondary_face_frames == {0, HOOK_FRAMES}
+        layout["hyperframes"] = False
+        _write(os.path.splitext(paths["body"])[0] + ".layout.json", layout)
+        mixed = join_pieces(pieces, os.path.join(folder, "mixed.mp4"))
+        assert not load_layout(mixed.layout).hyperframes
         with open(os.path.join(folder, "final.sound.json"), encoding="utf-8") as mix_file:
             assert "light_leaks" not in json.load(mix_file)
         layout["video_sha256"] = video_digest(output)
@@ -611,7 +620,7 @@ def test_command_json_and_usage_errors():
         assert again.returncode == 2 and "--force" in again.stderr
 
 
-class Skipped(Exception):
+class Skipped(unittest.SkipTest):
     """La prueba no aplica en esta compu (el motivo va en el mensaje)."""
 
 

@@ -169,7 +169,7 @@ Revisá los avisos del guion, del corte y del render en contexto. En ventas, sep
 ### Control obligatorio de la edición completa
 
 - Antes de renderizar guardá la persona y el estilo en el proyecto, también en automático. Contrastá el pedido, la ficha de la persona y el estilo. Anotá en la dirección de cada versión qué imágenes explican el relato, dónde cambia el plano y qué sonidos acompañan los gestos. Si el plan automático omite recursos necesarios, completalo antes de exportar. Aplicá las excepciones del pedido solo a esa pieza.
-- Para cada reel kinético seguí el [control de entrega del estilo](styles/kinetic/STYLE.md#control-de-entrega). Los subrayados solos no alcanzan. No entregues ni subas un MP4 que falle en `verification/verify_reel.py`. Si cambia la imagen o la mezcla, regenerá los informes desde el render y repetí la revisión. Nunca copies mediciones de otro MP4.
+- Para cada reel kinético partí del plan generado con el perfil. Conservá su dirección al personalizarlo y seguí el [control de entrega del estilo](styles/kinetic/STYLE.md#control-de-entrega). Los subrayados solos no alcanzan. No entregues ni subas un MP4 que falle en `verification/verify_reel.py`. Si cambia la imagen o la mezcla, regenerá los informes desde el render y repetí la revisión. Nunca copies mediciones de otro MP4.
 - Antes de entregar, resolvé los avisos con el guion y la revisión como director. Dejá por escrito los segundos revisados y el motivo de cada excepción. Si no pudiste ver y escuchar la versión completa, dejala pendiente de revisión y explicá qué faltó.
 
 ## Antes de editar un video

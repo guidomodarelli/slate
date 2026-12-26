@@ -39,8 +39,8 @@ import numpy as np
 import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato del layout)
 # Los tipos de elemento se re-exportan: render.py, scenes.py y overlays.py los toman de acá (KIND_FACE no se usa acá)
 from kinetic_delivery import video_digest
-from reel_contracts import TRANSITIONS, VIDEO_DIGEST
-from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_LETTERS_KEY,  # noqa: F401
+from reel_contracts import LAYOUT_SECONDARY_FACE, TRANSITIONS, VIDEO_DIGEST
+from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_HYPERFRAMES, LAYOUT_EYES_KEY, LAYOUT_LETTERS_KEY,  # noqa: F401
                             LAYOUT_SCHEMA, LAYOUT_SILENT_KEY, LAYOUT_SUFFIX, companion_path)
 
 INK_ALPHA_THRESHOLD = 128
@@ -285,8 +285,9 @@ class LayoutRecorder:
             self.elements[element["id"]]["boxes"].extend(element["boxes"])
             if "visible" in element:
                 self.elements[element["id"]]["visible"].extend(element["visible"])
-            if LAYOUT_EYES_KEY in element:
-                self.elements[element["id"]].setdefault(LAYOUT_EYES_KEY, []).extend(element[LAYOUT_EYES_KEY])
+            for key in (LAYOUT_EYES_KEY, LAYOUT_SECONDARY_FACE):
+                if key in element:
+                    self.elements[element["id"]].setdefault(key, []).extend(element[key])
 
     def add_box(self, element_id, kind, label, box, look=None, *, scene=None):
         """Una caja calculada aparte (por ejemplo, la cara). Con look (LetterLook), el elemento son letras."""
@@ -294,6 +295,10 @@ class LayoutRecorder:
             self._register(element_id, kind, label, accent=look.accent, weight=look.weight, letters=True)
         with self.element(element_id, kind, label, target=None, scene=scene):
             self._union(box)
+
+    def mark_secondary_face(self, element_id):
+        """Keep the face for overlap checks but exclude insets from the speaker's camera scale."""
+        self.elements[element_id].setdefault(LAYOUT_SECONDARY_FACE, []).append([self.frame])
 
     def add_eye_point(self, element_id, point):
         """El punto de los ojos que usó el motor en el cuadro actual, en el elemento de la cara (ya registrado con
@@ -362,16 +367,18 @@ class LayoutRecorder:
             element["boxes"].sort()
             element.get("visible", []).sort()
             element.get(LAYOUT_EYES_KEY, []).sort()
+            element.get(LAYOUT_SECONDARY_FACE, []).sort()
         return {"schema": LAYOUT_SCHEMA, "size": list(self.size), "fps": self.fps, "frame_count": frame_count,
                 LAYOUT_CAMERA_KEY: self.camera_motion, TRANSITIONS: [], "elements": elements}
 
-    def write(self, reel_path, frame_count, *, transitions=None, silent_text=False):
+    def write(self, reel_path, frame_count, *, transitions=None, silent_text=False, hyperframes=False):
         """Bind a finished layout to its MP4. Frame previews have no export or transition timeline."""
         path = companion_path(reel_path, LAYOUT_SUFFIX)
         temporary = path + TEMPORARY_SUFFIX
         with open(temporary, "w", encoding="utf-8") as layout_file:
             data = self.as_dict(frame_count)
             if transitions is not None:
+                data[LAYOUT_HYPERFRAMES] = hyperframes
                 data[VIDEO_DIGEST] = video_digest(reel_path)
                 data[TRANSITIONS] = sorted(set(transitions))
             if silent_text:

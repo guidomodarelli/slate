@@ -5,7 +5,7 @@ import re
 
 import kinetic_paths
 from director.profile_data import identifier, local_path, read_record
-from reel_contracts import find_project_file
+from editorial_lint.context import project_records
 
 # A choice can change how an idea is drawn but cannot change its meaning.
 AI_SYMBOLS = {"dialogue": ("dialogue", "dialogue_reply"), "robot_chat": ("robot_head", "robot_reply")}
@@ -14,20 +14,18 @@ DEFAULT_AI = "dialogue"
 
 def ai_symbol(output):
     """An unassigned project never inherits the speaker from the installation or a source clip."""
-    project = find_project_file(Path(output).parent)
-    if not project:
-        return DEFAULT_AI
-    project = Path(project)
     profile = ""
-    for line in project.read_text(encoding="utf-8-sig").splitlines():
-        key, _, value = line.partition(":")
-        if key.strip().casefold() == "para":
-            profile = value.strip().casefold()
+    selected = {}
+    for project, record in project_records(output):
+        if not selected:
+            selected = read_record(local_path(Path(project).parent.resolve(), "symbols.json"))
+        profile = dict(record).get("para", "").casefold()
+        if profile:
+            break
     settings = {}
     if profile and re.fullmatch(r"[a-z0-9_-]+", profile):
         path = local_path(Path(kinetic_paths.REPO_FOLDER).resolve(), "profiles", identifier(profile, "para")+".symbols.json")
         settings = read_record(path)
-    selected = read_record(local_path(project.parent.resolve(), "symbols.json"))
     symbol = selected.get("ai", settings.get("ai", DEFAULT_AI))
     if not isinstance(symbol, str) or symbol not in AI_SYMBOLS or (settings.keys() | selected.keys()) - {"ai"}:
         raise ValueError("Revisá symbols.json. Para ai elegí dialogue o robot_chat.")
@@ -55,6 +53,8 @@ CONCEPTS = {
     "mechanism": Concept("engranaje engranajes engrane", ("gear",), "air"),
     "hardware": Concept("cpu chip procesador procesadores microprocesador", ("processor", "processor_active"), "air"),
     "client": Concept("cliente", ("client",), "entrance"),
+    "consultation": Concept("", ("phone_unread", "chat"), "entrance"),
+    "script": Concept("guion guiones", ("contract_blank", "review_page"), "air"),
     "clients": Concept("clientes fila", ("client", "queue"), "entrance"),
     "documents": Concept("documento documentos archivo archivos papeles", ("review_page",), "air"),
     "report": Concept("informe informes grafico graficos", ("report",), "air"),
@@ -88,6 +88,11 @@ def literal_concept(tokens, group, index):
         return "ai"
     if term == "fuente" and following[:1] == ["oficial"]:
         return "research"
+    if term in {"cliente", "clientes"}:
+        # A customer question is a conversation, not a queue at a counter.
+        nearby = tokens[max(group.start, index-4):min(group.stop, index+5)]
+        if {"pregunta", "preguntas", "consulta", "consultas", "mensaje", "mensajes"}.intersection(nearby):
+            return "consultation"
     key = LOOKUP.get(term)
     if key == "hardware" and following:
         needs_context = following[0] in {"de", "del"} or (

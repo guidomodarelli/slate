@@ -74,7 +74,7 @@ class SplitStage(Scene):
             box = self.scene._box(time)
             size = box[2]-box[0], box[3]-box[1]
             image = None if measure else self.scene._draw_at(time, size)
-            yield self.scene._part_id("insert"), "plano de apoyo", image, box
+            yield self.scene._part_id("insert"), self.scene.layout_label, image, box
 
     def _layers(self, time):
         for identifier, label, image, (x0, y0, x1, y1) in self._art(time):

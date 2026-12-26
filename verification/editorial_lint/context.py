@@ -3,11 +3,12 @@ import json
 import os
 
 from layout_checks import layout_path_for, load_layout
-from reel_contracts import KIND_FACE, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, find_project_file, has_kinetic_record
+from reel_contracts import KIND_FACE, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, has_kinetic_record, project_files
 from sound_checks import load_sound_record
 
 from .constants import (EXCEPTION_KEY, EXCEPTION_SEPARATOR, KINETIC_STYLE, MOTION_GRAPHICS_STYLES,
                         STUDIO_DURATION_TOLERANCE_SECONDS, STUDIO_MOVIE, STYLE_KEY)
+from .direction import protected_identity
 from .model import LintContext
 from .rules.story import review_reel
 from .breath_measure import measure_kept_breaths
@@ -19,14 +20,24 @@ class LintInputError(Exception):
     """A file the linter needs to measure is missing or broken."""
 
 
+def project_records(reel_path):
+    """Read each applicable record once, nearest first, preserving repeated exception lines."""
+    for path in project_files(os.path.dirname(os.path.abspath(reel_path))):
+        with open(path, encoding="utf-8-sig") as project_file:
+            fields = [(key.strip().casefold(), value.strip()) for key, _, value in
+                      (line.partition(":") for line in project_file) if value.strip()]
+        yield path, fields
+
+
 def project_fields(reel_path):
-    """Read style and exceptions from the same project as the render and delivery checks."""
-    path = find_project_file(os.path.dirname(os.path.abspath(reel_path)))
-    if path is None:
-        return []
-    with open(path, encoding="utf-8-sig") as project_file:
-        return [(key.strip().casefold(), value.strip()) for key, _, value in
-                (line.partition(":") for line in project_file) if value.strip()]
+    """Local review notes replace exceptions without erasing the project's identity."""
+    fields = []
+    for index, (_, record) in enumerate(project_records(reel_path)):
+        missing = {"para", STYLE_KEY} - dict(fields).keys()
+        fields.extend((key, value) for key, value in record if index == 0 or key in missing)
+        if {"para", STYLE_KEY} <= dict(fields).keys():
+            break
+    return fields
 
 
 def parse_exceptions(fields):
@@ -95,10 +106,15 @@ def load_context(reel_path, measure_video=True):
     sound, _ = load_sound_record(reel_path)
     if sound is None and motion_graphics:
         sound = studio_sound(reel_path, duration)
+    try:
+        protected = bool(layout and not layout.silent_text and protected_identity(fields))
+    except (ValueError, OSError) as error:
+        raise LintInputError(f"No pude validar el perfil de Kinetic. {error}") from error
     return LintContext(duration, fps, size, elements, sound,
                        measure_pixelates(reel_path, fps) if measure_video and layout is not None else None,
                        parse_exceptions(fields), measure_kept_breaths(reel_path) if measure_video else None,
                        measure_continuity(reel_path, duration, fps) if measure_video else None,
                        review_reel(reel_path, duration), motion_graphics, layout is not None,
                        measure_rests(reel_path) if measure_video and motion_graphics else None,
-                       layout is None or layout.camera_motion)
+                       layout is None or layout.camera_motion, protected, bool(layout and layout.hyperframes),
+                       layout.transitions if layout else ())

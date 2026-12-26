@@ -225,25 +225,26 @@ def _hours(draw):
         draw.line((55, y-9, 60, y-5, 66, y-12), PINE, width=3)
 
 
-def _reply(draw, left, top):
+def _reply(draw, left, top, dots=3):
     _plate(draw, (left, top, left+55, top+33), INK, 7)
     _plate(draw, (left+2, top+1, left+54, top+30), AMBER, 6)
     _plate(draw, (left+2, top+1, left+53, top+27), GOLD, 6)
     draw.polygon([(left+9, top+27), (left+6, top+42), (left+26, top+27)], INK)
     draw.polygon([(left+11, top+25), (left+10, top+37), (left+25, top+25)], GOLD)
-    for offset in (14, 28, 42):
+    for offset in (14, 28, 42)[:dots]:
         draw.ellipse((left+offset-4, top+11, left+offset+3, top+18), INK)
 
 
-def _robot(draw, reply=False):
-    face = speaker_head()
+def robot_conversation(draw, progress=0):
+    """The eyes lead the reply. Keep the silhouette still while the dots appear."""
+    face = speaker_head(looking_at_reply=progress > 0)
     for y in range(face.height):
         for x in range(face.width):
             color = face.getpixel((x, y))
             if color[3]:
                 draw.point((x, 96-face.height+y), color)
-    if reply:
-        _reply(draw, 73, 0)
+    if progress >= .25:
+        _reply(draw, 73, 0, sum(progress >= beat for beat in (.4, .65, .9)))
 
 
 def _dialogue(draw, reply=False):
@@ -268,6 +269,7 @@ FINE_DOCUMENTS = {
     "tasks_pending": partial(_tasks, count=0, clock=False),
     "checklist": partial(_tasks, count=3, clock=False), "tasks_open": partial(_tasks, count=0),
     "tasks_first": partial(_tasks, count=1), "tasks_next": partial(_tasks, count=2),
-    "tasks_done": partial(_tasks, count=3), "robot_head": _robot, "robot_reply": partial(_robot, reply=True),
+    "tasks_done": partial(_tasks, count=3), "robot_head": robot_conversation,
+    "robot_reply": partial(robot_conversation, progress=1),
     "dialogue": _dialogue, "dialogue_reply": partial(_dialogue, reply=True),
 }

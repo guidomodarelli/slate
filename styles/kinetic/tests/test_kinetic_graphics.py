@@ -16,13 +16,13 @@ def test_animated_sprites(monkeypatch):
     second = PlacedWord(Image.new("RGBA", image.size, "blue"), 0, 0, .38, "slam")
     block = WordBlock([first, second], (100, 100), .8)
     monkeypatch.setenv("EKIA_HYPERFRAMES", "off")
-    prepare_graphics([block])
+    assert prepare_graphics([block]) is False
     assert not first.motion_frames
     hyperframes = pytest.importorskip("hyperframes")
     monkeypatch.delenv("EKIA_HYPERFRAMES")
     if not hyperframes.available():
         pytest.skip("Falta HyperFrames")
-    prepare_graphics([block])
+    assert prepare_graphics([block]) is True
     assert set(first.motion_frames) == {1, 2, 3}
     assert set(second.motion_frames) == {6, 7, 8, 9}
     early = sprite_at(first.motion_frames, .04)
@@ -35,7 +35,7 @@ def test_animated_sprites(monkeypatch):
     block.draw(canvas, block.moment_at(.04))
     assert canvas.getbbox() and canvas.getpixel((100, 100))[0] == 255
     monkeypatch.setenv("EKIA_HYPERFRAMES", "off")
-    prepare_graphics([block])
+    assert prepare_graphics([block]) is False
     assert not first.motion_frames
 
 

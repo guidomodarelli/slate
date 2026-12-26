@@ -6,6 +6,7 @@ from results import ERROR, INFO, OK, WARNING, CheckResult
 from . import rules  # noqa: F401  (registers the rules)
 from .constants import MIN_LINT_SECONDS, MISSING_LAYER_RULE
 from .context import LintInputError, is_kinetic_project, load_context, project_fields
+from .direction import RULE_ID as DIRECTION_RULE
 from .measures import absent_layers
 from .model import REGISTRY, Finding
 
@@ -26,7 +27,7 @@ def lint_context(context):
         for finding in registered.check(context):
             reason = (context.exceptions.get(finding.rule_id)
                       or (missing_layer_reason if registered.layer in left_out else None))
-            if reason and finding.severity in (ERROR, WARNING):
+            if reason and finding.rule_id != DIRECTION_RULE and finding.severity in (ERROR, WARNING):
                 finding = replace(finding, severity=INFO, message=f"{EXCEPTION_PREFIX}{reason}. {finding.message}")
             findings.append(finding)
     return findings
@@ -42,7 +43,8 @@ def lint_reel(reel_path, measure_video=True):
         return [Finding("lint.cannot-measure", severity, str(error),
                         "renderizá el reel con el motor kinético y dejá su .layout.json al lado del MP4")]
     if context.duration < MIN_LINT_SECONDS:
-        return [Finding("lint.too-short", INFO, f"el reel dura {context.duration:.1f} s: menos de {MIN_LINT_SECONDS:g} s "
+        from .rules.direction import check_direction
+        return [*check_direction(context), Finding("lint.too-short", INFO, f"el reel dura {context.duration:.1f} s: menos de {MIN_LINT_SECONDS:g} s "
                         "no tiene ritmo que medir", "")]
     return lint_context(context)
 
