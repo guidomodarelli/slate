@@ -1,11 +1,7 @@
 """Efectos de sonido sintetizados (sin descargar nada): whoosh, golpe grave y click, mezclados con tu voz.
 
-Dónde cae cada efecto (M24): un SoundEvent se ubica por su principio (ALIGN_START, lo de siempre) o por su pico
-medido (ALIGN_PEAK, con peak_sound): el máximo de su envolvente cae justo en el segundo pedido. Un whoosh tiene su pico
-a los ~0,27 s y un «ding» a los 0,23 s; un click, un pop o un golpe, casi al principio. Los planes de antes compensaban
-a mano (SoundEvent(leak.peak_time - 0.13, "whoosh")) y siguen cayendo igual porque el principio es lo de siempre; los
-planes nuevos usan peak_sound(segundo, tipo) y ponen el segundo en el que tiene que pegar (el corte o la palabra), sin
-restar nada.
+The event time is the measured peak of the effect, even when its attack starts before the first frame.
+Use peak_sound(time, kind, level) to place the peak directly on the intended word or gesture.
 
 Qué tan fuerte suena cada efecto (30/11/2026, con «La cocina» v2): se mide contra la voz, no contra el máximo del
 archivo. Antes cada tipo tenía un volumen fijo en dBFS; con una voz baja (la de «La cocina», −39 dBFS en sus partes
@@ -55,9 +51,6 @@ SOUND_LEVEL_DB = {
 DEFAULT_SOUND_LEVEL = {SOUND_FAMILY_ACCENT: SOUND_LEVEL_MEDIUM, SOUND_FAMILY_INTERFACE: SOUND_LEVEL_SUBTLE}
 CHIME_NOTES_HZ = (1046.5, 1318.5, 1568.0, 2093.0)
 CHIME_NOTE_SECONDS = 0.075
-ALIGN_START = "start"   # el efecto arranca en el segundo pedido (lo de siempre: los planes viejos compensan a mano)
-ALIGN_PEAK = "peak"     # el pico medido del efecto cae en el segundo pedido (los planes nuevos, con peak_sound)
-SOUND_ALIGNMENTS = (ALIGN_START, ALIGN_PEAK)
 # La envolvente es el volumen eficaz (RMS) en una ventana centrada de 10 ms: sigue la forma del whoosh sin saltar con
 # el ruido y corre un transitorio (un click) a lo sumo medio ventana, 5 ms (un octavo de cuadro a 25 cps).
 ENVELOPE_WINDOW_SECONDS = 0.01
@@ -111,19 +104,14 @@ def sound_family(kind):
 
 @dataclass
 class SoundEvent:
-    """Un efecto en el segundo time del reel. level es su intensidad (subtle, medium o strong; si no se pide, la de su
-    familia) y align dice qué parte del efecto cae ahí: su principio (ALIGN_START, lo de siempre) o su pico medido
-    (ALIGN_PEAK, lo que usan los planes nuevos con peak_sound)."""
+    """An effect whose envelope peaks at time. The family supplies the default level."""
     time: float
     kind: str
     level: str = None
-    align: str = ALIGN_START
 
     def __post_init__(self):
         if self.kind not in SOUND_KINDS:
             raise ValueError(f"SoundEvent: tipo «{self.kind}» desconocido; usá uno de {SOUND_KINDS}")
-        if self.align not in SOUND_ALIGNMENTS:
-            raise ValueError(f"SoundEvent: align «{self.align}» desconocido; usá uno de {SOUND_ALIGNMENTS}")
         family = sound_family(self.kind)
         if self.level is None:
             self.level = DEFAULT_SOUND_LEVEL[family]
@@ -141,9 +129,8 @@ class SoundEvent:
 
 
 def peak_sound(time, kind, level=None):
-    """Un efecto con su pico medido justo en time (el corte o la palabra): lo de los planes nuevos (M24). level es la
-    intensidad según lo que se dice ahí (subtle, medium o strong); sin pedirla, la de su familia."""
-    return SoundEvent(time, kind, level, ALIGN_PEAK)
+    """Create a plan cue at the measured peak of its effect."""
+    return SoundEvent(time, kind, level)
 
 
 @dataclass
@@ -330,12 +317,8 @@ def effect_peak_seconds(kind, seed=0):
 
 
 def effect_start_sample(event, effect):
-    """La muestra del reel donde arranca el efecto: la de event.time o, con ALIGN_PEAK, la que deja su pico ahí.
-
-    Con el principio se redondea como siempre (hacia abajo), así un plan viejo suena muestra por muestra igual."""
-    if event.align == ALIGN_PEAK:
-        return int(round((event.time - envelope_peak_seconds(effect)) * SAMPLE_RATE))
-    return int(event.time * SAMPLE_RATE)
+    """Align the peak of this waveform to the requested instant, to the nearest sample."""
+    return int(round((event.time - envelope_peak_seconds(effect)) * SAMPLE_RATE))
 
 
 def mix_effect(mix, effect, start):

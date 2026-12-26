@@ -128,19 +128,30 @@ def test_a_failed_render_leaves_nothing_next_to_the_reel(tmp_path, monkeypatch):
     import pytest
     import render
 
+    from constants import FACE_SOURCE_POINT
+    from framing import Framing, FramingTimeline
+    from scenes import TalkingScene
+    from tracking import write_eye_track
+
+    monkeypatch.setenv("EKIA_VIDEO_ENCODER", "cpu")
+    monkeypatch.setenv("KINETIC_WORKERS", "1")
     source = tmp_path / "source.mp4"
     subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:d=1",
                     "-f", "lavfi", "-i", "sine=duration=1", source], check=True)
-    plan = render.ReelPlan(str(source), str(tmp_path / "video.mp4"), [], [], None, (0, (0, 0)))
-
-    def fail(*_):
-        raise RuntimeError("sin espacio en el disco")
-    monkeypatch.setattr(render, "_prepare", lambda _: (25, [(0, 0)] * 25))
-    monkeypatch.setattr(render, "_export_video", fail)
-    with pytest.raises(RuntimeError, match="sin espacio"):
+    eyes = tmp_path / "source.eyes.json"
+    write_eye_track(str(eyes), [FACE_SOURCE_POINT] * FRAMES_PER_SECOND, FRAMES_PER_SECOND, "Prueba sintética")
+    timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+    # Block the final rename with a real directory. The audio mix and encoding must still clean up.
+    output = tmp_path / "video.mp4"
+    output.mkdir()
+    plan = render.ReelPlan(str(source), str(output), [TalkingScene(0, 1, timeline)], [], timeline,
+                           (0, FACE_SOURCE_POINT), eye_track_path=str(eyes), eye_span_px=120, defocus_intro=False)
+    with pytest.raises(OSError) as failure:
         render.render(plan)
+    assert failure.value.filename2 == str(output), failure.value
+    assert output.is_dir() and not list(output.iterdir()), output
     left = sorted(path.name for path in tmp_path.iterdir())
-    assert left == ["source.mp4"], (
+    assert left == ["source.eyes.json", "source.mp4", "video.mp4"], (
         f"ERROR: quedaron archivos de un render que falló: {left}. POR QUÉ: se confunden con los del reel y ocupan lugar. "
         "CÓMO: armá la mezcla en la carpeta temporal de render() en styles/kinetic/render.py.")
 

@@ -23,7 +23,8 @@ sys.path.insert(0, ENGINE_FOLDER)
 
 from constants import (BLOCK_EXIT_SECONDS, CANVAS_SIZE, FACE_SOURCE_POINT, FOLLOW_BLUE, FONT_UI,  # noqa: E402
                        FRAMES_PER_SECOND, INK, SOCIAL_DARK_BACKGROUND, WHITE, WORD_SPACE_EM, YELLOW)
-from effects import LightLeak, zoom_blur  # noqa: E402
+from effects import zoom_blur  # noqa: E402
+from frame_composer import scene_at  # noqa: E402
 from framing import (Framing, FramingTimeline, apply_framing, apply_framing_to_size, coverage_zoom,  # noqa: E402
                      crop_center, face_framing, map_point)
 from graphics import make_card  # noqa: E402
@@ -228,14 +229,11 @@ def test_karaoke_shows_one_word_at_a_time():
     assert visible_at == {0.2: [0], 0.7: [1], 1.2: [2]}
 
 
-def test_light_leak_peaks_at_its_time_and_disappears_away_from_it():
-    leak = LightLeak(5.0)
-    assert abs(leak.intensity(5.0) - 1.0) < FLOAT_TOLERANCE
-    assert leak.intensity(4.0) == 0.0 and leak.intensity(6.0) == 0.0
-    assert leak.intensity(4.95) < leak.intensity(4.99)
-    frame = np.full((CANVAS_SIZE[1], CANVAS_SIZE[0], 3), 60, np.uint8)
-    assert leak.apply(frame, 5.0).mean() > frame.mean() + 80
-    assert leak.apply(frame, 7.0) is frame
+def test_a_kinetic_plan_cannot_request_light_leaks():
+    from render import ReelPlan
+
+    assert _raises(TypeError, ReelPlan, video_path="cut.mp4", output_path="reel.mp4", scenes=[], text_blocks=[],
+                   framing_timeline=None, eye_tracking_start=(0.0, FACE_SOURCE_POINT), light_leaks=[1.5])
 
 
 def test_a_cut_between_angles_gets_a_zoom_blur_and_frames_away_from_it_stay_sharp():
@@ -381,7 +379,7 @@ def test_sound_event_takes_its_family_level_by_default_and_rejects_unknown_value
     assert _raises(ValueError, SoundEvent, 1.0, "pop", SOUND_LEVEL_STRONG)
     assert _raises(ValueError, SoundEvent, 1.0, "impact", "fortísimo")
     assert _raises(ValueError, SoundEvent, 1.0, "explosion")
-    assert _raises(ValueError, SoundEvent, 1.0, "whoosh", None, "middle")
+    assert _raises(TypeError, SoundEvent, 1.0, "whoosh", align="start")
 
 
 def _voice_file(folder, voice_dbfs, seconds=4.0, voiced_from=3.0):
@@ -441,8 +439,7 @@ def test_a_soundtrack_without_voice_fails_explicitly():
 
 
 def test_the_render_leaves_the_sound_record_next_to_the_reel():
-    """El render deja <reel>.sound.json con los destellos y cada efecto medido contra la voz: con eso el verificador
-    controla que no vuelvan los destellos, que los de interfaz no sobresalgan y que los «boom» no se amontonen."""
+    """A mix record reports the active effects and their level relative to the voice."""
     from reel_contracts import (SOUND_EFFECTS_KEY, SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX,
                                 SOUND_VOICE_REFERENCE_KEY)
     from render import write_sound_record
@@ -451,12 +448,12 @@ def test_the_render_leaves_the_sound_record_next_to_the_reel():
         voice = _voice_file(folder, -30.0)
         report = build_soundtrack(voice, [peak_sound(0.5, "click")], os.path.join(folder, "mezcla.wav"))
         reel = os.path.join(folder, "reel_v1.mp4")
-        path = write_sound_record(reel, [LightLeak(1.2)], report)
+        path = write_sound_record(reel, report)
         assert path == companion_path(reel, SOUND_SUFFIX)
         with open(path, encoding="utf-8") as record_file:
             record = json.load(record_file)
     assert record["schema"] == SOUND_SCHEMA and abs(record[SOUND_VOICE_REFERENCE_KEY] + 30.0) < 1.0
-    assert record[SOUND_LIGHT_LEAKS_KEY] == [1.2]
+    assert SOUND_LIGHT_LEAKS_KEY not in record
     [effect] = record[SOUND_EFFECTS_KEY]
     assert effect["kind"] == "click" and effect["family"] == "interface" and effect["level"] == "subtle"
     assert effect["time"] == 0.5 and -13 < effect["above_voice_db"] < -11, effect
@@ -645,7 +642,7 @@ def test_a_reel_rendered_with_music_and_a_pixelate_records_its_music_next_to_the
     normalization and leaves it in <reel>.sound.json, measured against the voice."""
     import render
     from effects import Pixelate
-    from reel_contracts import SOUND_MUSIC_KEY, SOUND_SUFFIX
+    from reel_contracts import SOUND_LIGHT_LEAKS_KEY, SOUND_MUSIC_KEY, SOUND_SUFFIX
     from scenes import TalkingScene
     with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
         video = os.path.join(folder, "crudo.mp4")
@@ -665,6 +662,7 @@ def test_a_reel_rendered_with_music_and_a_pixelate_records_its_music_next_to_the
         assert layout.video_digest == video_digest(reel)
         with open(companion_path(reel, SOUND_SUFFIX), encoding="utf-8") as record_file:
             record = json.load(record_file)
+    assert SOUND_LIGHT_LEAKS_KEY not in record
     [track] = record[SOUND_MUSIC_KEY]
     assert track["file"] == "tema.wav" and track["level_db"] == -22.0 and track["start"] == 0.0
     assert abs(track["end"] - 2.0) < 0.05 and abs(track["above_voice_db"] + 22.0) < 0.5, track
@@ -678,11 +676,8 @@ def _read_stereo_wav(path):
     return np.frombuffer(frames, np.int16).reshape(-1, 2).astype(np.float32) / 32768
 
 
-def test_a_peak_sound_lands_its_measured_peak_on_the_requested_time():
-    """M24: con peak_sound, el pico medido del efecto (el máximo de su envolvente) cae justo en el segundo pedido: el
-    whoosh en el corte, sin restarle 0,13 s a mano. Un SoundEvent de siempre sigue arrancando en su segundo, muestra por
-    muestra igual que antes (los planes viejos no cambian de sonido), y un pico pedido al principio del reel recorta
-    lo que caería antes del cero en vez de fallar."""
+def test_every_effect_lands_its_measured_peak_on_the_requested_time():
+    """Measure actual mixed audio, including a peak whose attack starts before the video."""
     from sound import SAMPLE_RATE, build_soundtrack, effect_peak_seconds, envelope_peak_seconds, peak_sound
     assert 0.2 < effect_peak_seconds("whoosh") < 0.35 and effect_peak_seconds("click") < 0.01
     with tempfile.TemporaryDirectory() as folder:
@@ -694,9 +689,7 @@ def test_a_peak_sound_lands_its_measured_peak_on_the_requested_time():
         return start + envelope_peak_seconds(samples[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)])
     assert abs(peak_between(0.6, 1.5) - 1.0) < 0.005, peak_between(0.6, 1.5)
     assert abs(peak_between(0.0, 0.5) - 0.1) < 0.005, peak_between(0.0, 0.5)
-    first_sound = int(1.6 * SAMPLE_RATE) + np.flatnonzero(np.abs(samples[int(1.6 * SAMPLE_RATE):]).max(axis=1) > 0)[0]
-    assert 0 <= first_sound - int(2.0 * SAMPLE_RATE) <= SAMPLE_RATE // 1000, ("el «ding» de siempre arranca en su "
-                                                                             "segundo", first_sound / SAMPLE_RATE)
+    assert abs(peak_between(1.6, 2.7) - 2.0) < 0.005, peak_between(1.6, 2.7)
 
 
 def test_a_spring_passes_its_target_a_little_and_comes_back():
@@ -1483,6 +1476,40 @@ def test_the_reel_of_a_video_joined_from_clips_keeps_the_raw_of_every_piece():
     assert [piece["duracion"] for piece in manifest["piezas"]] == [1.0, 1.0]
 
 
+def test_previewing_a_copied_plan_twice_leaves_the_next_output_version_free():
+    import runpy
+    from reel_contracts import next_version_number
+    from unittest.mock import patch
+    with tempfile.TemporaryDirectory(dir=ENGINE_FOLDER) as project, _cache_in(project), patch.dict(os.environ):
+        for key in ("CUADROS_DIR", "KINETIC_EXAMPLE_OUTPUT"):
+            os.environ.pop(key, None)
+        plan_path = shutil.copy(EXAMPLE_PLAN, os.path.join(project, "reel_plan.py"))
+        plan = runpy.run_path(plan_path)
+        assert os.path.commonpath([project, plan["STILLS_FOLDER"]]) == project
+        assert plan["OUTPUT_PATH"] == os.path.join(project, "v1", "reel_v1.mp4")
+        for _ in range(2):
+            os.makedirs(plan["STILLS_FOLDER"], exist_ok=True)
+            assert next_version_number(project) == 1
+
+
+def test_preparation_rejects_invalid_cuts_before_probing_the_input_video():
+    import render
+    from types import SimpleNamespace
+    with tempfile.TemporaryDirectory() as folder:
+        video = os.path.join(folder, "prueba.mp4")
+        manifest = companion_path(video, CUTS_MANIFEST_SUFFIX)
+        assert render._video_cut_times(video) == []
+        with open(manifest, "w", encoding="utf-8") as cuts:
+            json.dump({"sin_cortes_verificables": "Toma continua"}, cuts)
+        assert render._video_cut_times(video) == []
+        for invalid in ({"fuente": "voz.mp4", "segmentos": [[0, 1]], "piezas": ["voz"]},
+                        {"sin_cortes_verificables": ""}, {"sin_cortes_verificables": "Toma continua", "piezas": []}, {}):
+            with open(manifest, "w", encoding="utf-8") as cuts:
+                json.dump(invalid, cuts)
+            assert _raises(TranscriptError, render._video_cut_times, video), invalid
+            assert _raises(TranscriptError, render._prepare, SimpleNamespace(video_path=video)), invalid
+
+
 def test_the_example_plan_resolves_against_its_versioned_transcript_and_draws_every_scene():
     """El plan de ejemplo del repo se arma sin el video: sus frases están en la transcripción versionada y cada
     escena dibuja un cuadro."""
@@ -1507,28 +1534,24 @@ def test_the_example_plan_resolves_against_its_versioned_transcript_and_draws_ev
 
 
 def test_the_example_plan_teaches_the_sound_and_transitions_of_today():
-    """The mold of new plans (Guido, 03/12/2026: «Muchos, sin tapar la voz»): no light leaks, an effect on every cut
-    and on the appearances, a pixelate on a cut and no "boom" stepping on another. It passes the same check the
-    verifier runs on a reel."""
+    """The example demonstrates a few distinct gestures, leaving routine cuts silent."""
     import importlib.util
-    from reel_contracts import SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE
+    from reel_contracts import KINETIC_SOUND_GAP_SECONDS, SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE
     from sound import SOUND_LEVEL_DB
     from sound_checks import check_booms
     with tempfile.TemporaryDirectory() as folder, _cache_in(folder):
         spec = importlib.util.spec_from_file_location("account_intro_plan_sound", EXAMPLE_PLAN)
         example = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(example)
-    assert example.PLAN.light_leaks == [], "el ejemplo no lleva destellos"
     assert [pixelate.peak_time for pixelate in example.PLAN.pixelates] == [example.CUT_IDEA], "pixelado en un corte"
-    events = example.PLAN.sound_events
+    events = sorted(example.PLAN.sound_events, key=lambda event: event.time)
     record = {"effects": [{"time": event.time, "kind": event.kind, "family": event.family,
                            "above_voice_db": SOUND_LEVEL_DB[event.family][event.level]} for event in events]}
     booms = check_booms(record)
     assert booms.status == "ok", booms.detail
-    for cut in (example.CUT_HELLO, example.CUT_CONTENT, example.CUT_IDEA, example.CUT_CLOSING):
-        assert any(abs(event.time - cut) < 0.05 for event in events), f"el corte de {cut:.2f} s lleva su efecto"
-    interface = [event for event in events if event.family == SOUND_FAMILY_INTERFACE]
-    assert len(interface) >= example.CUTS.duration, f"{len(interface)} efectos de interfaz: uno en cada aparición"
+    assert all(second.time - first.time >= KINETIC_SOUND_GAP_SECONDS for first, second in zip(events, events[1:]))
+    assert all(abs(event.time - cut) >= 0.05 for cut in example.CUTS.boundaries for event in events)
+    assert any(event.family == SOUND_FAMILY_INTERFACE for event in events), events
     assert any(event.family == SOUND_FAMILY_ACCENT for event in events), "el ejemplo muestra dónde va un «boom»"
 
 LAYOUT_TOLERANCE_PX = 16
@@ -2292,6 +2315,8 @@ COPIED_PLAN_SCRIPT = """
 import runpy, sys
 module = runpy.run_path(sys.argv[1], run_name="plan_copiado")
 print(module["ENGINE"])
+print(module["PLAN"].video_path)
+print(module["PLAN"].output_path)
 print(len(module["PLAN"].text_blocks))
 """
 
@@ -2308,15 +2333,20 @@ def test_the_example_plan_still_works_when_copied_into_a_project_folder():
                 shutil.copytree(os.path.join(repo, needed), os.path.join(work, needed),
                                 ignore=shutil.ignore_patterns("__pycache__", "tests"))
         project = os.path.join(work, "3 Edited", "PROYECTO")
-        os.makedirs(project)
+        os.makedirs(os.path.join(project, "v3"))
         copied = os.path.join(project, "reel_plan.py")
         shutil.copy(EXAMPLE_PLAN, copied)
         environment = {**os.environ, "PYTHONIOENCODING": "utf-8", "KINETIC_CACHE_DIR": os.path.join(folder, "cache")}
+        environment.pop("KINETIC_EXAMPLE_VIDEO", None)
+        environment.pop("KINETIC_EXAMPLE_OUTPUT", None)
         result = subprocess.run([sys.executable, "-c", COPIED_PLAN_SCRIPT, copied], capture_output=True, text=True,
                                 encoding="utf-8", env=environment, cwd=project)
-        engine_used = result.stdout.splitlines()[-2] if result.returncode == 0 else ""
         assert result.returncode == 0, result.stderr[-ERROR_TAIL_CHARACTERS:]
+        engine_used, video, output, block_count = result.stdout.splitlines()[-4:]
         assert os.path.samefile(engine_used, os.path.join(work, "styles", "kinetic")), engine_used
+        assert int(block_count) > 0
+        assert video == os.path.join(project, "cuts", "EXEN6302_cut.mp4"), video
+        assert output == os.path.join(project, "v4", "reel_v4.mp4"), output
 
 
 def test_the_fonts_folder_asked_for_wins_over_the_system_one():

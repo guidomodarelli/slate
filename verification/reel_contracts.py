@@ -340,18 +340,13 @@ EYES_FPS_KEY = "fps"
 EYES_CENTERS_KEY = "centros"
 EYES_DESCRIPTION_KEY = "descripcion"
 
-# ── Sonido del reel (<reel>.sound.json, desde el 30/11/2026) ──
-# El motor kinético lo deja al lado de cada reel: los destellos del plan (segundos de su pico) y cada efecto de sonido
-# medido contra la voz, como quedó en la mezcla:
-#   {"schema": "slate.reel_sound/1", "voice_reference_dbfs": -39.0, "light_leaks": [3.2, …],
-#    "effects": [{"time": 2.0, "kind": "pop", "family": "interface", "level": "subtle", "above_voice_db": -18.0}, …]}
-# voice_reference_dbfs son las partes fuertes de la voz (el percentil 90 de su volumen en ventanas de 50 ms) y
-# above_voice_db, la ventana de 50 ms más fuerte del efecto menos esa referencia (negativo: por debajo de la voz). Un
-# reel sin este archivo se renderizó antes de la regla (o no es del motor kinético) y no se controla.
+# ── Kinetic mix record (<reel>.sound.json) ──
+# The reference is the 90th percentile of 50 ms voice windows. Each above_voice_db measures the effect's loudest
+# 50 ms relative to that reference. The effects list can be empty when the plan calls for a quiet mix.
 SOUND_SUFFIX = ".sound.json"
 SOUND_SCHEMA = "slate.reel_sound/1"
 SOUND_VOICE_REFERENCE_KEY = "voice_reference_dbfs"
-SOUND_LIGHT_LEAKS_KEY = "light_leaks"
+SOUND_LIGHT_LEAKS_KEY = "light_leaks"  # A reported leak blocks delivery, including in a joined piece.
 SOUND_EFFECTS_KEY = "effects"
 SOUND_EFFECT_TIME_KEY, SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_FAMILY_KEY = "time", "kind", "family"
 SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_ABOVE_VOICE_KEY = "level", "above_voice_db"

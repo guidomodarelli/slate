@@ -34,10 +34,6 @@ PARCHMENT_DARK = (128, 88, 46)
 PARCHMENT_LIGHT = (232, 198, 142)
 PARCHMENT_LAND = (138, 96, 50)
 PARCHMENT_INK = (74, 46, 22)
-LEAK_HIGHLIGHT = (255, 246, 200)
-LEAK_YELLOW = (255, 206, 50)
-LEAK_ORANGE = (246, 120, 28)
-LEAK_STROKE = (228, 86, 24)
 # Interfaz tipo red social (genérica, sin logos)
 FOLLOW_BLUE = (0, 149, 246)
 FOLLOW_BLUE_PRESSED = (0, 112, 196)
@@ -113,8 +109,6 @@ EXIT_BLUR_RADIUS_PX = 20
 RECEDE_SECONDS = 0.24
 
 # Transiciones
-LIGHT_LEAK_RISE_SECONDS = 0.12
-LIGHT_LEAK_FALL_SECONDS = 0.30
 # Zoom blur on each side of a cut between angles and pixelate on a cut (back on 03/12/2026, Guido)
 ZOOM_BLUR_FRAMES = 2
 ZOOM_BLUR_STRENGTH = 0.075
