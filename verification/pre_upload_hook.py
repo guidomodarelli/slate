@@ -3,8 +3,8 @@
 Encuentra las subidas en el comando que Claude va a correr con Bash o PowerShell:
   · «reloop.py upload <video> …», con el script por ruta, en una variable del mismo comando o con «python -m reloop»;
   · «scale.py make <tablero> <pedido> --video <video>» (scale.py sube ese video por dentro).
-Lee los argumentos con la misma gramática que reloop.py (argparse: opciones en cualquier orden, «--opcion=valor» y
-abreviaturas) y resuelve la ruta como la shell: cd, pushd, Set-Location, Push-Location, subshells, ~, $HOME, ${HOME},
+Lee los argumentos con la misma gramática que reloop.py (opciones en cualquier orden y «--opcion=valor»)
+y resuelve la ruta como la shell: cd, pushd, Set-Location, Push-Location, subshells, ~, $HOME, ${HOME},
 $env:NOMBRE y las variables asignadas en el mismo comando.
 
 Verifica los reels (--skill reel, o videos 1080×1920 con audio) y los informes editoriales de EKIA, incluso
@@ -30,7 +30,7 @@ SCALE_SCRIPT = "scale.py"
 SCALE_UPLOAD_ACTION = "make"
 REEL_SKILL = "reel"
 MODULE_FLAG = "-m"
-UPLOAD_OPTIONS = ("--title", "--folder", "--status", "--fps", "--skill", "--transcript", "--code")  # reloop.py build_parser, «upload»
+UPLOAD_OPTIONS = ("--title", "--folder", "--status", "--fps", "--skill", "--transcript", "--script-id", "--code")
 SCALE_POSITIONALS = ("board", "job")
 SCALE_OPTIONS = ("--video", "--chat", "--name")
 SCALE_REPEATED_OPTIONS = ("--piece",)
@@ -96,8 +96,9 @@ class _CommandParser(argparse.ArgumentParser):
 
 def _upload_parser():
     """La misma gramática que «reloop.py upload» (reloop.py, build_parser)."""
-    parser = _CommandParser(prog=f"{UPLOAD_SCRIPT} {UPLOAD_ACTION}", add_help=False)
+    parser = _CommandParser(prog=f"{UPLOAD_SCRIPT} {UPLOAD_ACTION}", add_help=False, allow_abbrev=False)
     parser.add_argument("video")
+    parser.add_argument("--pauses", nargs="+")
     for option in UPLOAD_OPTIONS:
         parser.add_argument(option)
     return parser

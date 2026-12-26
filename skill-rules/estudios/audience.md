@@ -2,30 +2,64 @@
 
 Este control sirve para cualquier persona, rubro, estilo e idioma. La revisión automática de vocabulario admite un diccionario por público. Las señales de redacción son heurísticas en español. Revisá el sentido escuchando la voz y leyendo el contexto. El diagnóstico no predice retención, ventas ni veracidad.
 
+## Perfil de cada marca
+
+El pedido y la ficha de la marca mandan, aunque varias compartan cuenta o presentador. Antes de elegir una idea, leé su estudio y sus referencias. Usá el material que ya haya. Cuando prepares el perfil de una marca nueva, reuní en `profiles/<marca>.md` su oferta, su voz, sus límites y las pruebas autorizadas. Dejá el detalle de su público en `profiles/<marca>.study.md`. Si solo hay un encargo, resolvé la pieza con eso. No le pases un formulario ni guardes preferencias por tu cuenta.
+
+Separá lo confirmado, con fecha y fuente, de las hipótesis para probar. Por cada público distinguí **deseo o sueño** (adónde quiere llegar), **problema** (qué se lo impide), **dolor concreto** (qué le cuesta hoy), **miedo** (qué teme que pase) y **objeción** (qué le hace dudar de la propuesta). Armá cinco filas con una escena por fila cuando haya base. Dejá pendientes los datos que falten. No conviertas una duda posible en palabras de un cliente ni una aspiración en un resultado.
+
 ## Antes de escribir
 
-Mirá primero qué enseñan los reels publicados con `preproduction.py learnings`. Con pocos reels medidos, la comparación todavía no dice nada.
+Elegí una persona, una necesidad y una intención. Hay dos formas de llegar a ella. Elegí una y mantenela desde las tres aperturas hasta el cierre, también en las imágenes y la descripción. El filtro ocurre entre videos. En las piezas para una especialidad, proponé una tarea que permita verla trabajando. Un nicho puede ser una profesión. Un subnicho combina especialidad y situación. «Consultores independientes» o «profesionales que elaboran informes» no dicen qué necesita resolver alguien hoy. Para productos, identificá a quien decide o usa el producto en ese momento. Si cambian la necesidad o la prueba, hacé piezas distintas.
 
-1. Elegí una persona que mira, una intención y una situación que esa persona nombraría. Separá al comprador del profesional, al usuario del decisor y a quien pide un servicio de quien compra un producto. Hacé guiones distintos cuando cambien el problema o el pedido.
-2. Usá la ficha, la voz, el pedido y las pruebas disponibles. Identificá qué le cuesta el problema, qué teme, qué probó, qué objeción tendría, qué cambia, cómo lo vas a mostrar y cuál es el próximo paso. Señalá las hipótesis. Si falta un dato, omitilo o proponé una demostración posible. Nunca inventes clientes, ahorros, resultados ni experiencias.
-3. Para vender, traducí cada función a un beneficio y una situación concreta. Para enseñar, abrí con una duda y entregá la respuesta. Para inspirar o entretener, usá la tensión del relato y su resolución. No fuerces dolor, oferta ni pedido comercial donde no corresponde.
-4. Usá las palabras de quien mira, también en las placas. Reemplazá jerga por una acción observable. Si el término hace falta, explicalo antes y nombralo después. Un tecnicismo puede ser apropiado para especialistas. Conservá los términos de citas y subtítulos fieles a la voz.
+| Alcance de la pieza | Cómo probar la idea |
+| --- | --- |
+| De subnicho (`focused`) | ¿Qué detalle le indica desde el gancho que es para su especialidad? Si el consejo solo sirve para quienes liquidan sueldos, mostrá la planilla de horas extra de entrada. |
+| De alcance (`reach`) | ¿Qué situación concreta comparten personas de oficios incluso imprevistos? Tanto el ejemplo como la solución tienen que servirles. Evitá empezar para muchos y terminar hablando solo a un rubro. |
+
+Un reel de alcance resuelve la necesidad completa sin depender de otro video. Un reel de subnicho puede atraer a quien necesita una solución específica. El alcance y la intención son decisiones distintas. Podés educar con cualquiera de los dos enfoques. Elegí las palabras que esa persona usa, también en las placas. Una explicación simple puede conservar términos de su oficio. Para vender, mostrá el beneficio que se pueda probar. Para una historia, elegí una tensión y su desenlace. Para un consejo, andá al grano. Evitá forzar dolor o venta.
+
+### De la referencia a la apertura
+
+Ejemplo inventado. Un video compara dos fotos de una taza junto a una ventana. La sombra cambia y la taza sigue quieta. Al aplicar las [cinco preguntas](../preproduccion.md#partir-de-un-video-ajeno), la curiosidad podría venir de esa diferencia. Se pone en duda que haya que tocar el brillo. Alguien podría mandárselo a quien saca fotos en casa o comentar qué posición probó. Son hipótesis. Si no hubiese indicios de una creencia o de conversación, correspondería decirlo.
+
+Tomá el recurso de **dos versiones casi iguales con una diferencia decisiva**. De ahí salen dos ideas para videos separados.
+
+**De alcance.** «Te mandaron dos archivos que dicen “final”. ¿Cuál reenviás?». En edición, mostrá los dos archivos y el mensaje con la última corrección. Buscá en cuál se incorporó antes de enviarlo. Si ambos la incluyen y quedan dudas, confirmá con quien hizo el cambio. Podés cerrar con «¿Cómo distinguís la versión correcta?».
+
+**De subnicho.** Para quien liquida sueldos en una pyme, la idea es comprobar las horas extra con la última corrección. En esta simulación hay tres maneras de abrir el mismo reel.
+
+| Apertura | Primera imagen o placa | Emoción que podría despertar |
+| --- | --- | --- |
+| ¿Qué cambió en las horas extra del sábado si las dos planillas dicen “final”? | Dos filas de horas extra con el mismo título. | Curiosidad |
+| ¿Cómo sabés si las horas extra están al día antes de cerrar sueldos? | El mail junto a la planilla de horas extra. | Alivio |
+| ¿Y si cerrar las horas extra más rápido te hace trabajar dos veces? | La planilla cerrada y el aviso de un mail nuevo. | Inquietud |
+
+Elegiría la primera si se pueden leer las dos filas. La tercera permite [cuestionar una costumbre](hook-patterns.md#8-contra-la-corriente) si la marca está de acuerdo. En el cuerpo común, identificá el ejemplo. La planilla dice que el turno terminó a las cinco y el mail recién llegado dice a las seis. Pedile a la IA que marque el cambio y cotejá vos la fila con el último mail. Si el turno ya estaba confirmado, se podía cerrar antes. Para conversar, «¿Cómo manejás los cambios de turno a último momento?».
 
 ## Antes de grabar
 
-- Contrastá cada apertura con el guion entero. Identificá qué sabe quien mira, qué va a querer descubrir y en qué frase o imagen recibe la respuesta. Verificá que la primera línea del cuerpo se entienda después de cualquiera de los tres ganchos. Usá [el método de selección y adaptación](hook-patterns.md#cómo-se-usa-al-ofrecer-ganchos). Para comparar, conservá cuerpo, oferta y cierre. Si cambia el relato, tratá la pieza como otra hipótesis.
-- En cada frase anotá qué información nueva aparece, qué duda deja o responde y qué se ve. Si se repite sin un propósito, sacala. Indicá el ángulo en `tomas` y cómo se verá la prueba al editar. No proyectes datos privados.
-- Para un anuncio corto se puede ensayar identificación en la apertura, curiosidad, consecuencia, demostración, beneficio, prueba y acción. Ajustá el orden según el caso. No fijes cortes por cronómetro. Una sola invitación después del valor suele alcanzar.
-- En el JSON local de `preproduction.py save` usá `profile` para tomar la ficha o `audience` para reemplazar el público de esa pieza. Seguí la [revisión por apertura](../preproduccion.md#cómo-guardarlo-en-reloop) también al agregar un gancho. El chequeo estructural `check_script` solo cubre parte de esa revisión. Corregí o justificá cada aviso antes de grabar. Los tiempos son estimados y `intencion` decide si se evalúa la venta.
-- Contestá cinco preguntas con una frase del guion o un plano concreto. ¿Se reconoce? ¿Hay una razón para seguir mirando? ¿Qué cambia o aprende? ¿Qué puede comprobar? ¿Queda claro qué hacer, cuando hay pedido? Reescribí las partes débiles y volvé a comprobar. No conviertas dudas de criterio en bloqueos automáticos.
+- En las tres alternativas ubicá la frase o imagen que identifica al mismo espectador. Decidí qué emoción podría despertar cada una y qué respuesta espera. Comprobá que la primera línea común entre después de cualquiera y que la demostración y el cierre sirvan a esa misma persona. Aplicá [la comparación de patrones](hook-patterns.md#cómo-se-usa-al-ofrecer-ganchos).
+- En cada frase señalá qué agrega, qué duda deja o responde y qué se ve. En `tomas` indicá el encuadre y cómo mostrar la prueba en edición, sin datos privados. Tapá la voz. ¿Se entiende la situación al ver la primera imagen o leer la placa? Sumá la voz. ¿Prometen lo mismo? Revisá también la descripción de la elegida.
+- Seguí la [revisión por apertura](../preproduccion.md#cómo-guardarlo-en-reloop), incluso al sumar un gancho. Contrastá los avisos con el guion entero. Antes de grabar tenés una estimación. Comprobá con personas del público si se reconocen de verdad.
 
 ## Antes de renderizar y entregar
 
-- En la ficha privada usá `preferences.audience`. Para otra audiencia dejá `audience.json` junto a `project.txt` con el objeto que la reemplaza. Un objeto vacío excluye los criterios específicos. En el director revisá `narrative.json` en la carpeta de trabajo y la sección `direction.narrative` del informe. Los segundos salen del corte. Si ya se grabó, sugerí una toma complementaria cuando haga falta. No alteres la voz ni ocultes condiciones.
+- En la ficha privada usá `preferences.audience` como base. Si la audiencia del guion es otra, llevá el público y el vocabulario de esa pieza a `audience.json` junto a `project.txt`. Un objeto vacío excluye los criterios específicos. En el director revisá `narrative.json` en la carpeta de trabajo y la sección `direction.narrative` del informe. Los segundos salen del corte. Si ya se grabó, sugerí una toma complementaria cuando haga falta. No alteres la voz ni ocultes condiciones.
 - Probá cada símbolo con la pregunta «¿Qué va a entender quien lo vea sin escuchar la explicación?». Preferí la acción que reconoce esa persona. Reservá los símbolos técnicos para el público y el sentido que los justifican. Mostrá un resultado confirmado solo si la frase lo afirma. Usá una imagen neutra ante una pregunta o una condición.
 - La identidad `pixel` es opcional en perfiles kinéticos verticales. Reservá el dibujo para una idea difícil de ver. Una captura real autorizada tiene prioridad para demostrar. Mantené una sola jerarquía de texto. Acentuá cambios de idea, dejá respirar las reacciones y revisá que el sonido acompañe al gesto sin ráfagas. Conservá los controles técnicos y revisá las excepciones justificadas.
 - Revisá al finalizar la transcripción y las placas. El linter de Slate vuelve a medir el guion hablado en el MP4 kinético con el público declarado. La evidencia semántica indica dónde revisar, nunca que el resultado esté probado.
 
+Cuando corresponda subir la versión para revisión y conozcas el guion, agregá su identificador a la orden habitual, `reloop.py upload … --transcript <archivo.words.json> --script-id <id>`. El vínculo entre el archivo y el guion queda en el equipo. La subida para revisión no confirma qué apertura se publicó ni con qué resultado.
+
 ## Después de publicar
 
-En Resultados de Reloop registrá por video las mediciones que comparta la persona. Usá la misma campaña, audiencia, fechas, canal y definición de conversión. Contrastá variantes donde cambie una sola cosa. Dejá en blanco lo desconocido y conservá el cero medido. Compará costos en la misma moneda. Para vender priorizá clientes y costo por cliente. Para alcance o educación mirá la retención inicial, la curva, el tiempo medio, la finalización y los compartidos. Revisá el segundo de la caída con su frase y su escena, formulá una hipótesis y probá una variante. Ni las diferencias ni una muestra chica prueban causalidad. No cambies perfiles, publiques en redes ni declares un ganador por tu cuenta.
+En Resultados de Reloop usá solo los datos recibidos. Conservá los ceros medidos y dejá en blanco lo desconocido. Para preparar la próxima idea de una marca conocida, consultá `preproduction.py learnings --profile <id>`. Sin filtro podés ver las cuentas por separado. Contrastá el alcance, el subnicho cuando corresponda, el tema y la emoción propuesta de la apertura **identificada en el video publicado**. Si no se sabe cuál salió, no atribuyas el resultado a G1, al recomendado ni a los otros ganchos. Si faltan mediciones, dejá la comparación pendiente.
+
+- **Para alcance**, el total de Reloop no distingue a quienes todavía no seguían la cuenta. Solo podés saberlo con un desglose real. Los compartidos o seguidores nuevos son señales auxiliares. **Para subnicho**, buscá consultas o comentarios que describan esa tarea. Compará cada grupo por separado.
+- **Según la intención**, para educar mirá guardados y usos que la gente cuente. Para inspirar, respuestas con historias propias. Para entretener, finalización y envíos. Para vender, consultas pertinentes, clientes y costo por cliente. Una polémica puede traer desacuerdos útiles o solo ruido. Leé qué se discutió antes de tomar el número de comentarios como buena señal.
+- Compará piezas con el mismo objetivo, público, canal, campaña, período, moneda y definición de cada métrica. Mirá la retención inicial, la curva y el tiempo medio donde estén disponibles. Localizá la frase y la imagen de una caída. Formulá una hipótesis y probá un cambio por vez. Una muestra chica o una diferencia entre reels no demuestra la causa. No declares un ganador, publiques en redes ni cambies perfiles automáticamente.
+
+## De dónde sale este criterio
+
+El 25/12/2026 se revisó **Agente Viral de AI Mastery**. La guía en PDF, el Markdown para ChatGPT y el paquete para Claude comparten nueve secciones. El último suma errores a evitar. De ahí tomamos la idea de contrastar deseos y obstáculos, estudiar por qué alguien podría compartir una pieza y llevar esa hipótesis a una escena propia. La elección entre hablarle a una especialidad o abrir el alcance sale del pedido de Guido. Las matrices, los ejemplos y la mezcla de publicaciones son propuestas editoriales. Falta medir cómo responde cada cuenta.

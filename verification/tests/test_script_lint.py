@@ -49,6 +49,10 @@ def reviewed():
     packet["review"] = {
         "fingerprint": check(packet)["fingerprint"],
         "viewer": "Quien recibió una multa y tiene un recibo.",
+        "scope": "focused",
+        "subniche": "Conductores con una fotomulta durante una reparación",
+        "need": "Contrastar el horario de la foto con la estadía en el taller.",
+        "topic": "Comprobantes del taller",
         "discardedPatterns": [
             {"ids": [1, 3, 8, 10], "reason": "El recibo no acredita un error ni una objeción real."},
             {"ids": [2, 4, 9], "reason": "Se observa una coincidencia sin enseñar un proceso o enumerar pasos."},
@@ -59,10 +63,12 @@ def reviewed():
                             "scope": "Ilustra una coincidencia entre horarios, sin atribuir la causa."}},
         "openings": [
             {"mode": "intrigue", "trigger": "Qué horario", "promise": "¿Qué horario cae dentro de la estadía?",
+             "emotion": "inquietud", "recognition": {"at": "G", "field": "shot", "quote": "Mostrá el recibo"},
              "pattern": {"id": 11, "motive": "contraste", "fit": "Contrasta la hora de la foto con la del recibo."},
              "expects": "comparison", "answer": "time", "reason": "Las once está entre la entrada y la salida.",
              "clue": {"at": "G", "field": "shot", "quote": "Mostrá el recibo."}},
             {"mode": "intrigue", "trigger": "una pista", "promise": "¿Qué detalle de la foto puedo comparar?",
+             "emotion": "curiosidad", "recognition": {"at": "G", "quote": "foto"},
              "pattern": {"id": "propio", "motive": "reto", "fit": "La foto invita a buscar una pista a simple vista."},
              "expects": "comparison", "answer": "time", "reason": "La hora permite contrastar la foto y el recibo.",
              "clue": {"at": "G", "quote": "esta foto"}},
@@ -82,6 +88,49 @@ class ScriptTests(unittest.TestCase):
     def problem(self, packet, code):
         reasons = check(packet)["errors"]
         self.assertTrue(any(code in issue for issue in reasons), f"Falta {code} en {reasons}")
+
+    def test_one_shared_problem_can_reach_multiple_specialties_without_mixing_goals(self):
+        packet = reviewed()
+        review = packet["review"]
+        review.update(scope="reach", viewer="Quienes reciben comprobantes con horarios distintos")
+        self.problem(packet, "audience.subniche")
+        del review["subniche"]
+        self.assertEqual(check(packet)["errors"], [])
+        for field in ("scope", "need", "topic"):
+            with self.subTest(field=field):
+                self.problem({**packet, "review": {**review, field: "Por definir"}}, f"audience.{field}")
+        review["scope"] = "focused"
+        self.problem(packet, "audience.subniche")
+        review["subniche"] = "Abogados"
+        self.problem(packet, "audience.subniche")
+
+    def test_each_opening_needs_its_own_recognition_cue_and_expected_emotion(self):
+        packet = reviewed()
+        first, second = packet["review"]["openings"]
+        first["recognition"] = {"at": "G", "field": "card", "quote": "Una multa"}
+        self.assertEqual(check(packet)["errors"], [])
+        for cue in (None, first["recognition"], {"at": "B1", "quote": "el auto"},
+                    {"at": "G", "quote": "!"}):
+            with self.subTest(cue=cue):
+                second["recognition"] = cue
+                self.problem(packet, "G2 audience.recognition")
+        first["emotion"] = "Pendiente"
+        self.problem(packet, "G1 audience.emotion")
+
+    def test_a_variant_cannot_change_the_audience_or_the_shared_need(self):
+        for field, value in (("scope", "reach"), ("subniche", "Abogados de familia"),
+                             ("viewer", "Quien prepara un divorcio"), ("need", "Reunir partidas")):
+            with self.subTest(field=field):
+                packet = reviewed()
+                packet["review"]["openings"][1][field] = value
+                self.problem(packet, "G2 audience.conflict")
+
+    def test_review_brief_cannot_override_the_brand_of_the_script(self):
+        packet = reviewed()
+        packet["script"]["profile"] = "estudio"
+        packet["review"]["profile"] = "otra"
+        refresh(packet)
+        self.problem(packet, "audience.profile")
 
     def test_pending_text_does_not_complete_any_required_explanation(self):
         packet = reviewed()
@@ -239,6 +288,7 @@ class ScriptTests(unittest.TestCase):
                                 cierre="", cierres_extra=[], partes=[{"texto": "Una foto, un dato."}])
         packet["openings"] = [{"dice": "Compará los horarios de este ejemplo."}]
         packet["review"].update(openings=[{"mode": "direct", "trigger": "Compará los horarios",
+                                           "emotion": "alivio", "recognition": {"at": "G", "quote": "los horarios"},
                                            "pattern": {"id": 11, "motive": "accion",
                                                        "fit": "Muestra cómo comparar dos horarios al instante."},
                                            "promise": "Qué comparar", "expects": "method", "answer": "time",

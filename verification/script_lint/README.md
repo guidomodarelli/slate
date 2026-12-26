@@ -30,7 +30,14 @@ Leé juntos el [guion de las dos fotos](../../skill-rules/estudios/hook-example.
 | `C` | El cierre elegido. Si no hay pedido ni cierres alternativos, puede mostrar el resultado, la toma que lo demuestra, sus condiciones y lo que se lleva la persona. |
 | `D` | La descripción del formato `texto_corto`. No se le asignan tiempos de voz. |
 
-En la raíz guardá `fingerprint`, `viewer` con la situación concreta, `proofs` con pruebas identificadas y `openings` en orden de grabación. Para una venta, `benefit` cita el cambio para la persona antes del pedido. Para educación y explicaciones de venta, `use` cita qué puede hacer sin comprar. Si el guion ya guardado perdió su campo privado `profile`, recuperá la ficha original y registrala en la revisión cuando corresponda. El intervalo de 20 a 40 segundos pertenece a los anuncios de Multitas.
+En la raíz guardá `fingerprint`, `proofs` con pruebas identificadas y `openings` en orden de grabación. Para una venta, `benefit` cita el cambio para la persona antes del pedido. Para educación y explicaciones de venta, `use` cita qué puede hacer sin comprar. Si el guion guardado carece de la ficha privada `profile`, recuperá la original y registrala en la revisión cuando corresponda. El intervalo de 20 a 40 segundos pertenece a los anuncios de Multitas.
+
+Elegí un solo destinatario para las tres aperturas. Los datos de marca, público, necesidad y tema van una sola vez en la raíz de la revisión. Si indicás una marca, debe coincidir con la del guion. En la raíz describí en `viewer` a quién le pasa, en `need` qué necesita resolver y en `topic` el tema que vas a reconocer al mirar los resultados. Elegí el alcance con `scope`.
+
+- Con `focused`, agregá `subniche` con la especialidad o el caso. «Abogados que preparan descargos de fotomultas» permite elegir una escena concreta. «Abogados» todavía abarca situaciones muy distintas.
+- Con `reach`, omití `subniche`. Describí en `viewer` una situación compartida, por ejemplo, recibir datos de un cliente en varios audios. La solución tiene que servirle a ese mismo público hasta el cierre. Reservá los casos de especialidad para otros reels que se entiendan por separado.
+
+En cada apertura agregá `emotion` como hipótesis y `recognition` como cita exacta de esa apertura, por ejemplo `{"at":"G","field":"card","quote":"Cinco audios del mismo cliente"}`. También sirven la voz o una acción visible. Puede coincidir con lo que despierta curiosidad. El verificador comprueba la cita. Revisá vos si permite reconocerse y si el resultado cumple la promesa para esa misma persona.
 
 Completá cada elemento de `openings` en el orden de las variantes.
 
@@ -73,7 +80,7 @@ En [la revisión de las dos fotos](../../skill-rules/estudios/hook-example.revie
 
 El informe devuelve los identificadores en `patterns` y los pares revisados en `comparedPairs`. Una familia numerada repetida, el mismo motivo, la misma justificación, una promesa idéntica o una frase copiada impiden guardar. La comparación ignora mayúsculas, énfasis y puntuación. Una alerta como `G1/G3 variety.similar` pide revisar ese par, incluso si se declararon patrones distintos. Puede aparecer por la última pregunta, por reformular la búsqueda de diferencias o por compartir gran parte de las palabras en el mismo orden. El umbral de similitud de 0,8 sirve para localizar posibles repeticiones y carece de valor predictivo sobre las vistas.
 
-Leé cada par sin mirar los nombres elegidos. Si ambas aperturas piden lo mismo, reescribí una. Si el parecido es intencional, explicá qué cambia para quien mira en la decisión de ese par. El programa comprueba las declaraciones y las citas. El criterio sobre el sentido de la frase y la credibilidad del ejemplo sigue en manos de quien prepara el guion. Medí la recepción con los Trial Reels.
+Leé cada par sin mirar los nombres elegidos. Si ambas aperturas piden lo mismo, reescribí una. Si el parecido es intencional, explicá qué cambia para quien mira en la decisión de ese par. El programa comprueba las declaraciones y las citas. El criterio sobre el sentido de la frase y la credibilidad del ejemplo sigue en manos de quien prepara el guion. Medí la recepción de la [versión publicada](../../skill-rules/estudios/audience.md#después-de-publicar).
 
 ## Cómo leer el resultado
 

@@ -32,7 +32,7 @@ Las situaciones reales de Guido, listas para proponer. «Pendiente» es un dato 
 | En su trabajo, la IA hacía las cosas sin contexto y él tenía que estar encima. | Pendiente | Armó una carpeta con sus documentos y una guía que la IA lee siempre. Pasó de horas a minutos. | Perder horas y corregir mucho lo que entrega. | Guiones «Lo que la IA no ve, no existe» y «No es escribir más» |
 | Ayudó a un amigo que estudia abogacía y hace informes de actas de infracción. | Pendiente (el amigo y Guido) | Contrastaron lo que decía la IA con las leyes y su fuente oficial, y le dieron el contexto y las plantillas. Ahora el amigo corrobora datos que antes no corroboraba. | Que la IA invente datos o leyes. | Guion «La prueba del empleado nuevo» |
 
-**Preguntas para sumar más** (de a dos o tres por vez, cuando venga al caso). De cada respuesta se anota qué pasó, qué sintió, qué hizo y qué aprendió.
+**Ideas para cuando quiera contar más.** Usá solo la pregunta que aporte a esa historia. De cada respuesta se anota qué pasó, qué sintió, qué hizo y qué aprendió.
 1. ¿Qué tarea del trabajo te daba bronca antes de resolverla?
 2. ¿Cuándo entregaste algo y después encontraste un error?
 3. ¿Qué te hizo perder una tarde entera y hoy te lleva minutos?
@@ -50,21 +50,43 @@ Las situaciones reales de Guido, listas para proponer. «Pendiente» es un dato 
 15. ¿Qué te preguntan siempre cuando contás a qué te dedicás?
 
 ## Su público
-- **Quiénes son:** profesionales que **no publican contenido en redes**. Tienen su trabajo y escriben, por ejemplo, informes (Guido, 30/11).
-- **Quiénes no son:** creadores de contenido, community managers ni gente que quiere crecer en redes (Guido, 30/11).
-- **Rubros variados, no siempre abogados** (Guido, 30/11: «No quiero que siempre menciones abogados»):
-  - contadores, productores de seguros, abogados y otros que escriben informes;
-  - en su idea original nombró «abogados, contadores, no sé, maestras, aunque maestras no me interesa tanto» (28/11).
 
-  Se reparten entre guiones: si el último fue de abogados, el siguiente es de otro rubro.
-- **Qué hacen todo el día:** informes, escritos, contratos, revisar documentos, citar leyes, contestar a clientes, cotizaciones, pólizas y siniestros.
-  - La información la tienen desparramada: mails, WhatsApp, Word en Drive u OneDrive, o en la cabeza (guiones del 28/11; #3 y #4).
-- **Qué les duele** (#2 y #4; guiones del 28/11):
-  - que la IA invente datos o leyes;
-  - corregir mucho lo que entrega;
-  - resultados genéricos;
-  - perder horas;
-  - creer que la solución es pagar una IA más cara.
+**Confirmado por Guido** (30/11, 08/12 y 25/12/2026). Trabaja con personas que atienden clientes y tienen la agenda llena. No les enseña a crecer en redes. Una profesión como contador, abogado o productor de seguros es un **nicho**. Cuando buscás llegar a quien trabaja en una especialidad, elegí un **subnicho** por reel. La especialidad y la tarea tienen que permitirle a alguien decir «eso me pasa a mí». Cambiá de especialidad entre piezas. Si la solución cambia según el rubro, tenés ideas separadas. Para [alcance](guido.md#variedad-entre-reels), partí de una tarea compartida y resolvela para todos los que la hacen.
+
+**Escenas para explorar.** Guido propuso divorcios, despidos de empleados de grandes empresas y descargos de multas de tránsito. El caso de su amigo está documentado arriba. Los detalles de las escenas y las demás propuestas son hipótesis. Usá ejemplos identificados y datos ficticios o material autorizado. El criterio profesional y la revisión final son de quien mira.
+
+| Profesión | Especialidad y situación | Qué se puede mostrar |
+| --- | --- | --- |
+| Abogacía | Familia, primera consulta por un divorcio | Ordenar las fechas que dio la pareja y marcar las que faltan. |
+| Abogacía | Laboral, despido de un empleado de una gran empresa | Armar una cronología con los recibos y las comunicaciones del despido. |
+| Abogacía | Tránsito, preparar un descargo por una multa | Comparar el horario de la foto con el del comprobante. |
+| Abogacía | Sucesiones, reunir partidas de distintos familiares | Señalar qué partida falta en la carpeta de cada persona. |
+| Abogacía | Alquileres, renovar un contrato | Comparar las cláusulas que cambiaron entre dos borradores. |
+| Contabilidad | Sueldos, cerrar el mes de una pyme | Cotejar las horas extra de la planilla con las correcciones por mail. |
+| Contabilidad | Impuestos, preparar el IVA de un comercio | Encontrar una factura repetida al cruzar las compras con los comprobantes. |
+| Contabilidad | Monotributo, revisar la facturación de un cliente | Ubicar el mes que quedó afuera del resumen. |
+| Contabilidad | Auditoría, conciliar la cuenta de un consorcio | Vincular un depósito del extracto con el recibo pendiente. |
+| Contabilidad | Costos, actualizar el costo de un plato | Marcar qué insumo sigue con el precio de la compra anterior. |
+| Producción de seguros | Automotor, renovar una póliza | Cotejar la franquicia anterior con la de la nueva cotización. |
+| Producción de seguros | Hogar, armar la carpeta tras una inundación | Relacionar cada foto con el ambiente y el daño declarado. |
+| Producción de seguros | Flotas, incorporar un vehículo | Comparar las patentes del listado con las de la póliza. |
+| Producción de seguros | Comercio, actualizar la cobertura del local | Detectar equipos nuevos que faltan en el inventario anterior. |
+| Producción de seguros | Transporte de mercadería, documentar una rotura | Ordenar las fotos del embalaje y la constancia de entrega. |
+
+### Qué puede estar en juego
+
+Hipótesis a partir de la [ficha](guido.md) y del banco de experiencias. Cada fila propone una escena distinta. Las objeciones son dudas posibles, sin atribuirlas a clientes.
+
+| Deseo o sueño | Problema | Dolor concreto | Miedo | Objeción |
+| --- | --- | --- | --- | --- |
+| Cerrar sueldos a tiempo y cenar en casa | Las horas extra se corrigen por mail | Rehacer la planilla a la noche | Pagar una hora de menos | ¿Cómo sé qué corrección tomó? |
+| Darle un turno antes a otro empleado despedido | Los recibos y mensajes llegan desordenados | La primera consulta se va en buscar fechas | Que el próximo cliente no espere | ¿No tardo más en preparar los archivos? |
+| Que los asegurados vuelvan a renovar | La cotización cambia la franquicia | Volver a llamar por una diferencia que se pasó por alto | Perder la confianza del asegurado | ¿Y si la IA compara coberturas distintas? |
+| Revisar un descargo con tranquilidad | Una cita llega sin respaldo | Volver a buscar cada artículo antes de firmar | Presentar una referencia inexistente | Si igual lo reviso, ¿qué gano? |
+| Tomar otra cuenta sin ampliar la jornada | Las facturas del comercio llegan por varios canales | Buscar de nuevo un comprobante ya cargado | Duplicar un importe en el cierre | ¿Me sirve si ya uso un sistema contable? |
+
+### Cómo nombrar su trabajo
+
 - **Qué saben de IA:** conocen o usan ChatGPT. Los videos les hablan de ChatGPT y de «crear un proyecto» ahí (#2, #3 y #4) y les aclaran que no hace falta saber de tecnología (#1 y #3).
 - **Usan una sola IA** (Guido, 30/11): la mayoría usa solo ChatGPT o solo Claude, y quien no sabe nada de IA, por lo general, solo ChatGPT. Si un ejemplo necesita nombrar una IA, es ChatGPT. No se compara entre IA ni se dice «la podés usar en varias»: se explica el concepto en general (una skill no es de una IA sola) sin nombrar herramientas que no hacen falta.
 - **Palabras que usan:** informe, escrito, contrato, expediente, cliente, ley, artículo, inciso, fuente oficial, plantilla, carpeta, mail, WhatsApp, Word, Drive, póliza, siniestro, cotización.
@@ -74,20 +96,11 @@ Las situaciones reales de Guido, listas para proponer. «Pendiente» es un dato 
   - «contexto» como término técnico: mejor «lo que necesita saber».
 
 ## Ejemplos: cuáles sí y cuáles no
-- **Sí:** lo que hace en su trabajo alguien que escribe informes.
-  - informes con fuentes verificables (#4);
-  - revisar un contrato (#3);
-  - informes de actas de infracción;
-  - escritos y modelos de escritos;
-  - el expediente y los mails con el cliente;
-  - planillas e informes de un contador;
-  - una carpeta por caso con su guía;
-  - la cotización, la póliza o el informe de un siniestro de un productor de seguros.
-- **No:** posts, carruseles, «publicar», crecer en redes, ni negocios que venden por redes (Guido, 30/11). El 30/11 el guion «Pedido vago vs. pedido claro» se pasó de «un post para mi negocio» a «un informe de este siniestro» por eso.
-- **Ni muy general ni muy específico: un punto intermedio** (Guido, 30/11, con «Pedido vago vs. pedido claro»). Una carta documento por un despido era demasiado específico (jerga de un rubro); «un informe para mi cliente, para que entienda su caso» quedó «demasiado generalista». Lo que quedó: una situación concreta que cualquier profesional reconoce (un cliente que reclama por mail porque su trámite se demora, con los mails y los papeles del caso) y, de pasada, cómo se ve en cada rubro («al abogado con un expediente, al contador con ARCA, al productor de seguros con un siniestro»).
-- **Los videos son para conseguir seguidores** (Guido, 30/11: «es un video para conseguir […] suscriptores»): conseguir seguidores es el **resultado que busca la cuenta**, no la intención de cada guion (**07/12/2026:** Guido pidió que «cada video tenga una intención clara —por ejemplo, educar, inspirar, entretener o vender— y que, según esa intención, pueda tomar distintos formatos»; la intención de cada guion se elige entre esas, ver `skill-rules/preproduccion.md`). Pueden durar hasta 90 s si hace falta explayarse; lo que se suma tiene que aportar (su experiencia real, un paso más que se pueda usar), no relleno.
+- **Sí.** Para quien liquida sueldos, «Ya cerraste las horas extra y te llega un mail que corrige el turno del sábado». En edición, mostrá el sábado de la planilla y la corrección. El cierre puede preguntar «¿Cómo te avisan los cambios de turno después del cierre?».
+- **Evitá** juntar un expediente, una planilla y una póliza para abarcar más gente. Una tarea concreta vale aunque solo la haga una parte de la audiencia. No uses como ejemplo hacer posts o conseguir seguidores.
+- **Conseguir seguidores** es un objetivo de la cuenta (30/11/2026). Elegí la [intención](../skill-rules/preproduccion.md#criterios-por-intención) de cada reel por lo que se lleva quien mira. Con duración libre, dejá que el ritmo y la prueba definan cuánto lleva.
 - **Cuidado con «tu estudio»:** da por hecho un estudio jurídico o contable; para un productor de seguros u otros rubros, «tu trabajo» u «oficina».
-- **Ojo con «Si sos [profesión]…»:** está gastado en el nicho (`skill-rules/estudios/ganchos-desarrollo-cierre-y-camara.md`). La profesión entra como ejemplo, no como filtro.
+- En vez de abrir con «Si sos [profesión]…», empezá por la tarea que esa persona reconoce.
 
 ## Temas de la cuenta
 (Propuesta del 22/12/2026, a confirmar por Guido. Sale de los temas que ya repite.) Cada idea lleva uno como primera etiqueta en la página Ideas. Al proponer, se mira cuál hace más que no se usa.
@@ -100,7 +113,7 @@ Las situaciones reales de Guido, listas para proponer. «Pendiente» es un dato 
 | Personal (`personal`) | lo que aprende al empezar, tiempo de calidad, el detrás de sus videos |
 
 ## Temas que se repiten y cómo los enfoca
-- **Lo que más le gusta: ideas que sirven para cualquier profesión y cualquier tarea** (Guido, 30/11, sobre el guion «Una skill: resolverlo una vez»: «Este tipo de contenidos son los que a mí me gustan. Porque se aplica literalmente a cualquier profesión y a cualquier cosa que hagas»). El concepto es universal y el ejemplo, concreto pero de punto intermedio.
+- **Una idea puede servir en varias profesiones** (30/11/2026). Adaptala por separado. Un reel de subnicho puede seguir la corrección de horas extra y otro el cambio de franquicia al renovar una póliza.
 - **Preparar a la IA en vez de cambiar de IA:** #2, #3 y #4, y los guiones del 28/11. Sale de *Learn Harness Engineering* (walkinglabs), traducido a profesionales y sin nombrarlo.
 - **Lo que la IA no ve, no existe:** darle la información, ordenada en una carpeta con una hoja guía.
 - **Reglas por escrito:** las que hoy tiene en la cabeza.
@@ -138,7 +151,7 @@ Están en `profiles/guido.md` (ficha) y en las reglas de su estilo (`styles/kine
 ## Lo que falta saber (preguntárselo cuando venga al caso)
 1. ¿A qué se dedica hoy, el trabajo en el que la IA le pasó de horas a minutos? ¿Se puede decir en los videos?
 2. ¿Cómo es el servicio que ofrece con «Escribime y trabajemos juntos»: qué incluye y cómo se trabaja? (Qué consigue el cliente ya lo dijo: tiempo de calidad.)
-3. ¿Cuáles son los 3 a 5 rubros prioritarios, y conoce a alguien real de cada uno para sacar ejemplos verdaderos?
+3. ¿De qué especialidades tiene ejemplos reales autorizados para mostrar?
 4. ¿Qué IA usa su público (ChatGPT gratis o pago, Gemini, Copilot) y cuál usa él?
 5. ¿Le habla solo a Argentina (ARCA, monotributo) o también al resto de Latinoamérica y a España?
 6. Cuando tenga sus primeros clientes: ¿qué preguntas les hizo, qué le pidieron y cuál era el problema de verdad? Con eso se reemplazan las preguntas propuestas de `profiles/guido.md`.
@@ -146,4 +159,4 @@ Están en `profiles/guido.md` (ficha) y en las reglas de su estilo (`styles/kine
 ## Lo que hoy no cierra con este perfil (30/11/2026)
 - **Abogados de más:** 7 de sus 9 guiones (los «por grabar») y 3 de sus videos (#3, #4 y La cocina) son de abogados, muchos con «Si sos abogado…». De contadores hay uno; de productores de seguros, ninguno.
 - **#2 y #3 dicen «Harness Engineering» en cámara**, y el 28/11 pidió no nombrarlo.
-- **#1 y la bio son genéricos** («no importa a qué te dediques», «Potenciá tu trabajo»): no nombran a profesionales que escriben informes. El nombre de la cuenta sí dice «IA para profesionales».
+- **#1 y la bio de entonces eran genéricos**. La descripción actual está en la [ficha](guido.md).

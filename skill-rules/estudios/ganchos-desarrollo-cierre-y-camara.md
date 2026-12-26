@@ -23,7 +23,7 @@ Hecho el 30/11/2026 a pedido de Guido («investigá en profundidad… sacá caso
   - «Bloqueado… me he saturado», en 5.500 («habla de lo que a él le pasa, y eso es irrelevante para la gente»).
   - Ganaron temas universales: «cómo los ricos hacen dinero con deuda», más de 10 M; «5 cosas que nunca debés hacer en EE. UU.», 3 M.
 - En roikon_ pasa lo mismo, con el mismo estilo de edición en todos: «Dinámica en tus videos», una promesa para cualquiera que grabe, hizo 1,6 M. Los reels sobre un efecto puntual, 8–12 mil.
-- **Para Guido:** su historia (horas corrigiendo a la IA, el amigo que estudia abogacía) es la prueba de algo que le importa a cualquier profesional: tiempo, errores, plata, quedar mal con un cliente. El video no es «cómo configuro la IA», es «por qué tardás el doble y cómo dejé de hacerlo».
+- **Aplicación actual.** Estos ejemplos no prueban que convenga abrir para un público amplio y luego filtrarlo. Elegí [el público de la pieza](audience.md#antes-de-escribir) y sostenelo del comienzo al cierre. Una experiencia propia sirve si ilustra lo que esa persona quiere resolver.
 
 ### 2. El primer cuadro muestra algo concreto
 - **@herasmedia:** sus 8 reels de más de 160 mil vistas muestran desde el primer cuadro algo concreto:
@@ -57,10 +57,7 @@ Hecho el 30/11/2026 a pedido de Guido («investigá en profundidad… sacá caso
 - Los reels flojos de Heras duran 79–104 s, todos explicación; sus éxitos, 41–65 s.
 - Sofi Pasos hizo 543 mil con 81 s: una lista de 6 configuraciones con advertencia, con envíos del 45 % de los me gusta.
 - En el nicho, los tutoriales que suben de nivel («¿querés más? te subo de nivel») aguantan 2–3 minutos (maxmaxdata, 122–727 mil).
-- **Regla práctica:**
-  - una opinión, 30–60 s;
-  - una lista o un paso a paso con algo que llevarse, puede durar más;
-  - una explicación sin estructura no sostiene más de 45 s.
+- **Al escribir**, ajustá la duración al encargo y a la lectura. Esos tiempos describen ejemplos. [Cómo estimar cada versión](../preproduccion.md#cuánto-puede-durar).
 
 ### 5. El cierre sale del pedido y cambia la señal que junta
 - **La palabra clave en el pie** («comentá PLÁTANO y te lo mando») dispara comentarios: 7,2 mil comentarios sobre 12,5 mil me gusta; LOBO, 4 mil sobre 8,7 mil.
@@ -145,7 +142,7 @@ Se logran con cualquier intención bien hecha; lo aprendido en este estudio sigu
 
 | Resultado buscado | Lo que se aprendió | Intención y formato donde más aparece |
 |---|---|---|
-| **Alcance** (que lo vea gente que no te sigue) | tema universal; una sola idea; promesa temprano; título grande y el resultado a la vista; el valor práctico es motivo para compartir (Kallaway); la lista útil es lo que más se manda | educar con `lista` o `pasos`; cierre «mandáselo a…» o «guardalo» (envíos) |
+| **Alcance** (que lo vea gente que no te sigue) | una situación compartida de principio a fin, una sola idea y promesa temprana, título grande y el resultado a la vista; el valor práctico es motivo para compartir (Kallaway); la lista útil es lo que más se manda | educar con `lista` o `pasos`; cierre «mandáselo a…» o «guardalo» (envíos) |
 | **Cercanía y confianza** (que te elijan por cómo sos) | **yapping**: selfie, auto, sillón, caminando; sin editar salvo subtítulos y errores; confesión o vulnerabilidad («la IA casi me hace mandar un escrito con una ley que no existe»); ubicación, qué hice, qué pensé, una frase de diálogo y moraleja; junta reposts y envíos | inspirar con `historia` o `caso`; cierre ninguno o pregunta abierta |
 | **Autoridad** (que te vean como el que sabe) | a cámara producido, con el lugar y la ropa de quien ya hace lo que enseña (escritorio con expedientes, ropa de oficina); edición prolija; postura firme con credencial real y «teasing the proof»; contra la creencia común → prueba → plan | educar con `mito` o `error`, o vender con `caso`; cierre con moraleja, sin pedido o pedido suave |
 
@@ -175,7 +172,7 @@ Se logran con cualquier intención bien hecha; lo aprendido en este estudio sigu
 | `orbita` | gira alrededor de la persona | un momento de énfasis, con moderación |
 | transición `mano_al_lente` | tapa el lente con la mano y aparece en otro lugar | cambiar de lugar sin efecto de edición (roikon_, maxmaxdata) |
 
-Para elegir: cada toma nueva cambia al menos una cosa (distancia, ángulo o lugar) y suma información. Dos tomas seguidas iguales no tienen razón de ser. El pedido final va en un lugar o plano distinto, para que se note que terminó la recompensa. Cuántos lugares y objetos se usan lo decide `skill-rules/preproduccion.md`, «Simple de grabar».
+Estos recursos describen posibilidades. Para un reel hablado usá la [grabación simple](../preproduccion.md#elección-y-grabación). Puede mantenerse el mismo encuadre hasta el cierre. Sumá los apoyos en edición.
 
 ## El nicho «IA para profesionales»: qué está gastado y qué falta
 - **Gastado** (no sonar así):
