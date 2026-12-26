@@ -8,7 +8,7 @@ from layout_checks import eye_cover_runs   # the same eye-band measure as the ve
 
 from ..constants import MIN_ACCENT_WORDS_PER_10_SECONDS, MIN_LINT_SECONDS
 from ..constants import BODY_MARGIN_SECONDS, CAPTION_CONCEPTS, CONCEPT_OVERLAP_SECONDS, EMPHASIS_HEIGHT_RATIO
-from ..constants import CONCEPT_BREAK_SECONDS, MAX_UNDERLINE_GAP_RATIO
+from ..constants import CONCEPT_BREAK_SECONDS, ENUMERATED_CONCEPTS, MAX_UNDERLINE_GAP_RATIO
 from ..measures import text_height, text_words
 from ..model import ERROR, WARNING, ON_CAMERA, Finding, rule
 
@@ -102,8 +102,36 @@ def check_kinetic_emphasis(context):
             if any(min(after.boxes) - max(before.boxes) > context.fps * CONCEPT_BREAK_SECONDS
                    for before, after in zip(group, group[1:])):
                 continue
+            if concept in ENUMERATED_CONCEPTS and any(
+                    not item.accent or not item.label.isupper() or item.weight != "heavy" for item in group if item.label.casefold() != "y"):
+                yield Finding("text.kinetic-emphasis", ERROR, f"Falta destacar un elemento de «{concept}».",
+                              "Dale una entrada propia a cada elemento al nombrarlo y dejalos juntos al final.")
             shared = set.intersection(*(set(item.boxes) for item in group))
             if len(shared) < context.fps * CONCEPT_OVERLAP_SECONDS:
                 yield Finding("text.kinetic-emphasis", ERROR,
                               f"«{concept}» se separa a los {min(word.boxes) / context.fps:.2f} s.",
                               "Mantené la primera palabra mientras entra la última al ritmo de la voz.")
+
+
+@rule("text.reading", "tiempo de lectura y focos simultáneos", scope=ON_CAMERA, needs_layout=True)
+def check_reading(context):
+    from ..constants import MIN_WORD_HOLD_SECONDS, READING_CHARACTERS_PER_SECOND, TWO_TEXTS_MIN_SECONDS
+    from ..measures import competing_texts
+    from ..model import span_text
+    if not context.reel_preferences:
+        return
+    brief = set()
+    for word in text_words(context.elements):
+        if not word.boxes:
+            continue
+        minimum = max(MIN_WORD_HOLD_SECONDS, len(word.label.strip()) / READING_CHARACTERS_PER_SECOND)
+        if len(word.boxes) < minimum * context.fps:
+            brief.add((min(word.boxes) / context.fps, (max(word.boxes) + 1) / context.fps))
+    if brief:
+        spans = tuple(sorted(brief))
+        yield Finding("text.reading", WARNING, f"Texto fugaz en {span_text(spans)}",
+                      "Mostrá la frase junta y sostenela. Acortá el texto antes de acelerar la lectura.", spans)
+    busy = competing_texts(context.elements, context.fps, TWO_TEXTS_MIN_SECONDS)
+    if busy:
+        yield Finding("text.reading", WARNING, f"Focos de lectura simultáneos en {span_text(busy)}",
+                      "Priorizá la demostración o el subtítulo. Quitá repeticiones.", tuple(busy))

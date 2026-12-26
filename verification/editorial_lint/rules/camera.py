@@ -19,3 +19,23 @@ def check_zoom_levels(context):
                     "ancho y cerrado solos se vuelven predecibles",
                     "sumá un tercer encuadre en el FramingTimeline del plan (styles/kinetic/framing.py): un plano muy "
                     "cerrado en la palabra de énfasis, o un acercamiento lento dentro de una toma")]
+
+
+@rule("camera.presenter", "apertura y regresos a cámara", needs_layout=True)
+def check_presenter(context):
+    from ..constants import MAX_PRESENTER_GAP_SECONDS
+    from reel_contracts import KIND_FACE
+    if not context.reel_preferences or not context.reel_preferences.recurring_presenter:
+        return
+    faces = context.of_kind(KIND_FACE)
+    frames = sorted({frame for face in faces for frame in face.boxes})
+    if not any(0 in face.boxes and 0 not in face.secondary_face_frames for face in faces):
+        yield Finding("camera.presenter", WARNING, "Falta la cara principal al abrir.",
+                      "Verificá la toma y el registro de cara desde el primer cuadro.")
+    previous = -1
+    for frame in [*frames, round(context.duration * context.fps)]:
+        start, end = (previous + 1) / context.fps, frame / context.fps
+        if end - start >= MAX_PRESENTER_GAP_SECONDS:
+            yield Finding("camera.presenter", WARNING, f"Sin presentador entre {start:.2f} y {end:.2f} s.",
+                          "Volvé a cámara o integrá el rostro en la demostración. Verificá el recorte.", ((start, end),))
+        previous = frame

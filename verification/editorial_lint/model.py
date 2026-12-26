@@ -50,6 +50,7 @@ class LintContext:
     hyperframes: bool = False
     transitions: tuple = ()
     reel_preferences: "ReelPreferences | None" = None
+    recurring_background: tuple | None = ()
 
     def of_kind(self, kind):
         return [element for element in self.elements if element.kind == kind]

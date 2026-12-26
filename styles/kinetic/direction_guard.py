@@ -89,13 +89,26 @@ class Direction:
                 yield f"Se redujeron los recursos de Kinetic ({label}, de {int(before)} a {int(after)})."
 
 
+def apply_backdrop(plan, preferences):
+    """Apply the destination preference even to pixel scenes added after direction."""
+    from pixel_stage import PixelStageScene
+    for entry in plan.scenes:
+        scene = getattr(entry, "scene", entry)
+        if isinstance(scene, PixelStageScene):
+            scene.use_footage = preferences.footage
+
+
 def check_direction(plan):
     if plan.silent_text:
         return
     from auto_inserts import InsertScene
     issues = []
     preferences = project_preferences(plan.output_path)
+    apply_backdrop(plan, preferences)
     duration = max((scene.end for scene in plan.scenes), default=0)
+    if preferences.recurring_presenter and not any(
+            isinstance(scene, TalkingScene) and scene.start <= 0 < scene.end for scene in plan.scenes):
+        issues.append("Abrí con el hablante a cámara. Para voz en off usá presentador: auto en la pieza.")
     if preferences.dynamic:
         issue = opening_issue(duration, transition_times(plan))
         if issue:

@@ -22,7 +22,7 @@ import math
 from dataclasses import dataclass, replace
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from constants import ANALYSIS_BACKGROUND_BOTTOM, ANALYSIS_BACKGROUND_TOP, CANVAS_HEIGHT, CANVAS_WIDTH, FRAMES_PER_SECOND
 from graphics import vignette_mask
@@ -194,6 +194,14 @@ def _expose_actor(sprite, actor, time, scene_end):
     return layer.convert("RGBA"), left - border, top - border
 
 
+def defocused_footage(context, exposure=.4):
+    """Blur the real graded frame at low resolution, keeping the subject behind the artwork."""
+    source = (Image.fromarray(context.analysis) if context.analysis is not None else context.display).convert("RGB")
+    small = source.resize((81, 144)).filter(ImageFilter.GaussianBlur(6))
+    shade = Image.blend(Image.new("RGB", small.size, (8, 8, 10)), small, exposure)
+    return shade.resize((CANVAS_WIDTH, CANVAS_HEIGHT), Image.Resampling.BILINEAR).convert("RGBA")
+
+
 class PixelStageScene(GraphicCutaway):
     """Actores pixel (objetos y el robotito) que entran, se mueven y se van a pantalla completa, sin la persona."""
 
@@ -202,6 +210,7 @@ class PixelStageScene(GraphicCutaway):
         if not actors:
             raise ValueError("PixelStageScene: hace falta al menos un actor")
         self.actors = list(actors)
+        self.use_footage = False
         self.background = pixel_grid_background(int(background_pixel_size))
 
     def _sprite(self, actor, time):
@@ -270,7 +279,7 @@ class PixelStageScene(GraphicCutaway):
         return visible_parts(parts)
 
     def render(self, context):
-        canvas = self.background.convert("RGBA")
+        canvas = defocused_footage(context) if self.use_footage else self.background.convert("RGBA")
         for actor in self.actors:   # en el orden del plan: el último queda adelante
             sprite = self._sprite(actor, context.time)
             if sprite is not None:

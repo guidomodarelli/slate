@@ -39,3 +39,43 @@ def check_big_scene(context):
                     "armá una escena para la idea más importante con PixelStageScene (styles/kinetic/pixel_stage.py: "
                     "StageActor con objetos que entran, se mueven y se transforman) o con una InsertScene (styles/kinetic/auto_inserts.py) a pantalla completa, en el momento "
                     "de la frase clave")]
+
+
+@rule("graphics.repeated-background", "variedad de escenas gráficas", needs_layout=True)
+def check_background(context):
+    spans = context.recurring_background
+    if spans is None:
+        yield Finding("graphics.repeated-background", WARNING, "No se pudieron comparar los fondos del video.",
+                      "Revisá la lectura del MP4 y compará las escenas en las hojas del teléfono.")
+    elif spans:
+        yield Finding("graphics.repeated-background", WARNING,
+                      f"Se repiten el fondo y el tamaño de los gráficos en {len(spans)} escenas gráficas. {span_text(spans)}",
+                      "Compará la composición. Alterná una demostración, cámara o tipografía si cambia la idea. "
+                      "Conservá la continuidad cuando muestre una misma acción.", spans)
+
+
+@rule("graphics.hold", "continuidad de la acción gráfica", needs_layout=True)
+def check_graphic_holds(context):
+    """Compare against the last meaningful change, ignoring small oscillations and captions."""
+    from ..constants import MAX_GRAPHIC_HOLD_SECONDS, MIN_GRAPHIC_CHANGE_SHARE
+    from ..measures import is_illustration
+    if not context.reel_preferences or not context.reel_preferences.dynamic:
+        return
+    frames = {}
+    for element in context.elements:
+        if is_illustration(element):
+            for frame, box in element.boxes.items():
+                frames.setdefault(frame, {})[element.id] = box
+    threshold = context.size[0] * MIN_GRAPHIC_CHANGE_SHARE
+    anchor, start, previous = {}, 0, -1
+    for frame in [*sorted(frames), round(context.fps * context.duration)]:
+        current = frames.get(frame, {})
+        if (frame != previous + 1 or current.keys() != anchor.keys() or
+                any(abs(left - right) >= threshold for key in current
+                    for left, right in zip(current[key], anchor[key]))):
+            if anchor and previous + 1 - start >= context.fps * MAX_GRAPHIC_HOLD_SECONDS:
+                span = start / context.fps, (previous + 1) / context.fps
+                yield Finding("graphics.hold", WARNING, f"Composición gráfica sostenida de {span[0]:.2f} a {span[1]:.2f} s.",
+                              "Comprobá si cambia la acción interna o hace falta leer. Si sobra tiempo, mostrá el siguiente paso.", (span,))
+            anchor, start = current, frame
+        previous = frame

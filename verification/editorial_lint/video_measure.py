@@ -30,14 +30,16 @@ def _read_exactly(stream, size):
     return b"".join(chunks)
 
 
-def _measure_gray_frames(video_path, size, measure, fps=None):
-    """[measure(frame)] for each frame (gray, downscaled to `size`, `fps` per second if given), or None if ffmpeg could
+def _measure_frames(video_path, size, measure, fps=None, *, color=False):
+    """[measure(frame)] for each frame (gray or RGB, downscaled to `size`, `fps` per second if given), or None if ffmpeg could
     not read the video. Streams one frame at a time so memory does not grow with the video length."""
     width, height = size
-    frame_bytes = width * height
+    shape = (height, width, 3) if color else (height, width)
+    pixel_format = "rgb24" if color else "gray"
+    frame_bytes = width * height * (3 if color else 1)
     sampling = f"fps={fps}," if fps else ""
     command = [FFMPEG, "-v", "error", "-i", video_path, "-vf",
-               f"{sampling}scale={width}:{height}:flags=area,format=gray", "-f", "rawvideo", "-"]
+               f"{sampling}scale={width}:{height}:flags=area,format={pixel_format}", "-f", "rawvideo", "-"]
     try:
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError:
@@ -56,7 +58,7 @@ def _measure_gray_frames(video_path, size, measure, fps=None):
             raw = _read_exactly(process.stdout, frame_bytes)
             if len(raw) < frame_bytes:
                 break
-            measured.append(measure(np.frombuffer(raw, np.uint8).reshape(height, width).astype(np.float32)))
+            measured.append(measure(np.frombuffer(raw, np.uint8).reshape(shape).astype(np.float32)))
     except (OSError, ValueError):
         return None
     finally:
@@ -72,7 +74,7 @@ def _measure_gray_frames(video_path, size, measure, fps=None):
 
 def edge_energy_per_frame(video_path):
     """Horizontal edge energy of each frame, or None if the video could not be read."""
-    energies = _measure_gray_frames(video_path, PIXELATE_ANALYSIS_SIZE,
+    energies = _measure_frames(video_path, PIXELATE_ANALYSIS_SIZE,
                                     lambda frame: float(np.abs(np.diff(frame, axis=1)).mean()))
     return None if energies is None else np.array(energies)
 
@@ -101,7 +103,7 @@ def measure_rests(video_path):
         previous[:] = [frame]
         return share
 
-    shares = _measure_gray_frames(video_path, REST_ANALYSIS_SIZE, moving_share, REST_ANALYSIS_FPS)
+    shares = _measure_frames(video_path, REST_ANALYSIS_SIZE, moving_share, REST_ANALYSIS_FPS)
     return None if shares is None else rests_from_moving_shares(shares[1:], REST_ANALYSIS_FPS)
 
 
@@ -144,3 +146,52 @@ def measure_pixelates(video_path, fps):
     """Seconds with a pixelate in the video, or None if it could not be read."""
     energy = edge_energy_per_frame(video_path)
     return None if energy is None else pixelate_times_from_energy(energy, fps)
+
+
+def measure_recurring_background(video_path, elements, fps):
+    """Return intervals with matching outer bands, or None when the MP4 cannot be measured."""
+    from .constants import (BACKGROUND_CHANNEL_TOLERANCE, BACKGROUND_FPS, BACKGROUND_MIN_OCCURRENCES,
+                            BACKGROUND_MIN_SHARE, BACKGROUND_SAMPLE_SIZE, BACKGROUND_SIZE_TOLERANCE,
+                            MIN_ILLUSTRATION_SIDE_PX)
+    from .measures import illustrations_of, face_widths
+
+    faces = face_widths(elements)
+    spans = []
+    for item in illustrations_of(elements):
+        start, end = item.seconds(fps)
+        if item.longest_side < MIN_ILLUSTRATION_SIDE_PX or end - start < 2 / BACKGROUND_FPS:
+            continue
+        if (item.first_frame + item.last_frame) // 2 in faces:
+            continue
+        dimensions = np.array([item.peak_width, item.peak_height])
+        if spans and start < spans[-1][1]:
+            first, last, previous = spans[-1]
+            spans[-1] = (first, max(last, end), np.maximum(previous, dimensions))
+        else:
+            spans.append((start, end, dimensions))
+    if len(spans) < BACKGROUND_MIN_OCCURRENCES:
+        return ()
+
+    def margins(frame):
+        return np.stack([band.mean(axis=(0, 1)) for band in
+                         (frame[:, :4], frame[:, -4:], frame[:8], frame[-8:])])
+
+    samples = _measure_frames(video_path, BACKGROUND_SAMPLE_SIZE, margins, BACKGROUND_FPS, color=True)
+    if not samples or spans[-1][1] > (len(samples) + 1) / BACKGROUND_FPS:
+        return None
+    groups = []
+    for start, end, dimensions in spans:
+        region = samples[round(start * BACKGROUND_FPS):round(end * BACKGROUND_FPS)]
+        if not region:
+            return None
+        signature = np.median(region, axis=0)
+        for reference, size, matches in groups:
+            # A blurred take can legitimately tie different compositions together.
+            comparable = np.all(np.abs(size - dimensions) <= BACKGROUND_SIZE_TOLERANCE * size)
+            if comparable and np.max(np.abs(reference - signature)) <= BACKGROUND_CHANNEL_TOLERANCE:
+                matches.append((start, end))
+                break
+        else:
+            groups.append((signature, dimensions, [(start, end)]))
+    repeated = max((matches for _, _, matches in groups), key=len)
+    return tuple(repeated) if len(repeated) >= max(BACKGROUND_MIN_OCCURRENCES, len(spans) * BACKGROUND_MIN_SHARE) else ()

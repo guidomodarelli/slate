@@ -20,8 +20,8 @@ from text_layers import TitleLine, WordBlock, WordSpec, build_stack, build_title
 from transcript import COMPARISON_PUNCTUATION, DISPLAY_TRIMMED_PUNCTUATION, Transcript
 from typography import GROTESK, HEAVY, SERIF, fit_size
 
-from editorial_lint.constants import CAPTION_CONCEPTS, MIN_LINT_SECONDS, OPENING_BEAT_SECONDS
-from direction_guard import Direction, apply_identity, project_preferences, transition_times
+from editorial_lint.constants import CAPTION_CONCEPTS, ENUMERATED_CONCEPTS, MIN_LINT_SECONDS, OPENING_BEAT_SECONDS
+from direction_guard import Direction, apply_backdrop, apply_identity, project_preferences, transition_times
 from effects import Pixelate
 from director.beats import CONNECTORS
 from director.direction import CLOSING_REQUESTS
@@ -242,15 +242,23 @@ def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS, c
             magnitude = KEYWORD_SCALE if index in accents and group.start != closing else 1
             specs.append(WordSpec(text, word.start, color, magnitude))
         align = "right" if number % 2 else "left"
-        focus = next((index for index in group if index in accents and len(spoken[index].key) > 2 and spoken[index].key not in BRAND_NAMES), None)
+        phrase = " ".join(spec.text.casefold().strip(COMPARISON_PUNCTUATION) for spec in specs)
+        focus = next((index for index in group if index in accents and len(spoken[index].key) > 2
+                      and spoken[index].key not in BRAND_NAMES), None)
         if group.start == closing:
             lines = [TitleLine("serif", specs[:1]), TitleLine("heavy", specs[1:])]
             placed = build_title(lines, TITLE_WIDTH, heavy_max_size=HEAVY_MAX, serif_size=SERIF_MAX)
+        elif phrase in ENUMERATED_CONCEPTS:
+            items = [WordSpec(spec.text.upper(), spec.start, WHITE if index == 2 else YELLOW)
+                     for index, spec in enumerate(specs)]
+            lines = [TitleLine("heavy", row) for row in (items[:1], items[1:2], items[2:])]
+            placed = build_title(lines, MAX_STACK_WIDTH, heavy_max_size=HEAVY_MAX)
+            placed[0].accent_until = placed[1].start - lead
+            placed[1].accent_until = placed[3].start - lead
         elif focus is not None and duration >= MIN_LINT_SECONDS:
             # Fit the focal line independently so wrapping never shrinks the whole caption.
             position = focus - group.start
-            compound = " ".join(spec.text.casefold() for spec in specs) in CAPTION_CONCEPTS
-            if compound:
+            if phrase in CAPTION_CONCEPTS:
                 lines = [TitleLine("heavy", [WordSpec(spec.text.upper(), spec.start, YELLOW)]) for spec in specs]
                 if len(lines) > 2:
                     lines = [TitleLine("heavy", [line.words[0] for line in lines[:2]]),
@@ -454,6 +462,7 @@ def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
             job = {**job, "music": None}
         plan = _build(apply_identity(job, identity), words, events, duration, cuts, centers, span, folder,
                       protected=bool(identity), dynamic=preferences.dynamic)
+        apply_backdrop(plan, preferences)
         if identity:
             plan.baseline = Direction.measure(plan)
         return plan

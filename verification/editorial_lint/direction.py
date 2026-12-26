@@ -34,6 +34,8 @@ class ReelPreferences:
     dynamic: bool
     music: str
     identity: str | None
+    footage: bool = False
+    recurring_presenter: bool = False
 
 
 def reel_preferences(fields):
@@ -45,7 +47,7 @@ def reel_preferences(fields):
 def resolve_preferences(project, profile):
     personal = profile.get("reels", {})
     preferences = profile.get("preferences", {})
-    if not isinstance(personal, dict) or set(personal) - {"rhythm", "music"} or not isinstance(preferences, dict):
+    if not isinstance(personal, dict) or set(personal) - {"rhythm", "music", "backdrop", "presenter"} or not isinstance(preferences, dict):
         raise ValueError("Revisá reels.rhythm y reels.music en el perfil de edición.")
     rhythm = project.get("ritmo", personal.get("rhythm", "dynamic"))
     music = "off" if preferences.get("music") == "off" else personal.get("music", "energetic")
@@ -54,7 +56,13 @@ def resolve_preferences(project, profile):
     music = project.get("musica", music)
     if rhythm not in ("dynamic", "calm") or music not in ("energetic", "calm", "off"):
         raise ValueError("Usá dynamic o calm para el ritmo y energetic, calm u off para la música.")
-    return ReelPreferences(rhythm == "dynamic", music, _identity(profile))
+    backdrop = project.get("fondo", personal.get("backdrop", "style"))
+    if backdrop not in ("style", "footage"):
+        raise ValueError("Usá style o footage para el fondo.")
+    presenter = project.get("presentador", personal.get("presenter", "auto"))
+    if presenter not in ("recurring", "auto"):
+        raise ValueError("Usá recurring o auto para el presentador.")
+    return ReelPreferences(rhythm == "dynamic", music, _identity(profile), backdrop == "footage", presenter == "recurring")
 
 
 def _identity(profile):

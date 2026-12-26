@@ -43,7 +43,7 @@ FPS = 25
 FRAME_SIZE = (1080, 1920)
 POOR_SECONDS = 22.8
 RICH_SECONDS = 41.5
-ALL_RULE_IDS = {"text.kinetic-emphasis", "kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
+ALL_RULE_IDS = {"camera.presenter", "graphics.hold", "text.reading", "graphics.repeated-background", "text.kinetic-emphasis", "kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds",
                 "rhythm.no-rest", "text.two-at-once", "sound.too-many"}
@@ -827,6 +827,77 @@ def test_emphasis_needs_real_size_and_compound_words_share_frames():
     assert _found(replace(sample, elements=together + (floating,)))["text.kinetic-emphasis"] == ERROR
     attached = replace(stroke, boxes={frame: (180, 1301, 430, 1311) for frame in stroke.boxes})
     assert "text.kinetic-emphasis" not in _found(replace(sample, elements=together + (attached,)))
+
+
+def test_recognizes_repeated_backdrops_even_when_the_central_illustration_changes():
+    from editorial_lint.video_measure import measure_recurring_background
+    props = [_illustration(f"item-{index}", index, index + 1, 320, 310) for index in range(3)]
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "colors.mp4")
+        for palette, expected in [(["navy"] * 3, 3), (["red", "green", "blue"], 0)]:
+            sources = [f"color=c={color}:s=108x192:d=1:r=25,drawbox=x=40:y=75:w={10+index*5}:h=30:c=white:t=fill[clip{index}]"
+                       for index, color in enumerate(palette)]
+            graph = ";".join([*sources, "[clip0][clip1][clip2]concat=n=3:v=1:a=0"])
+            subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", graph, path], check=True)
+            spans = measure_recurring_background(path, props, FPS)
+            assert len(spans) == expected
+            varied = [_illustration(f"art-{index}", index, index + 1, 300 + index * 135, 320) for index in range(3)]
+            assert measure_recurring_background(path, varied, FPS) == ()
+            assert ("graphics.repeated-background" in _found(rich_context(recurring_background=spans))) == bool(expected)
+        assert measure_recurring_background(path, props + [_face(3, [(0, 3, 370)])], FPS) == ()
+
+
+def test_each_list_item_needs_its_own_emphasis():
+    sequence = tuple(_word(index, 4 + index * .2, label, True, "heavy", 130, 1)
+                     for index, label in enumerate(["MARCA", "MODELO", "Y", "AÑO"]))
+    good = rich_context(elements=sequence, protected=True)
+    assert "text.kinetic-emphasis" not in _found(good)
+    from review_sheets import complete_caption_frames
+    from layout_checks import Layout
+    selected = complete_caption_frames([], Layout(FRAME_SIZE, FPS, 300, sequence, True))
+    assert len(selected) == 3 and selected[0] < min(sequence[1].boxes) <= selected[1] < min(sequence[3].boxes) <= selected[2]
+    fixed = tuple(replace(word, accent=word.label == "MODELO") for word in sequence)
+    assert "text.kinetic-emphasis" in _found(replace(good, elements=fixed))
+    plain = replace(sequence[1], label="modelo", weight="bold")
+    assert "text.kinetic-emphasis" in _found(replace(good, elements=(sequence[0], plain, *sequence[2:])))
+
+
+def test_graphic_hold_ignores_small_wobble_and_resets_on_action():
+    from editorial_lint.direction import resolve_preferences
+    graphic = _illustration("logo", 0, 3, 380, 340)
+    preferences = resolve_preferences({}, {})
+    for distance, expected in [(15, True), (210, False)]:
+        for frame in graphic.boxes:
+            left = 150 + distance * (frame // FPS % 2)
+            graphic.boxes[frame] = (left, 530, left + 380, 870)
+        context = rich_context(elements=(graphic,), reel_preferences=preferences)
+        assert ("graphics.hold" in _found(context)) == expected
+        assert "graphics.hold" not in _found(replace(context, reel_preferences=replace(preferences, dynamic=False)))
+
+
+def test_presenter_is_local_to_the_profile_and_includes_last_gap():
+    from editorial_lint.direction import resolve_preferences
+    profile = {"reels": {"presenter": "recurring"}}
+    context = rich_context(duration=10, elements=(_face(10, [(0, 2, 340)]),),
+                           reel_preferences=resolve_preferences({}, profile))
+    assert "camera.presenter" in _found(context)
+    assert "camera.presenter" not in _found(replace(context, reel_preferences=resolve_preferences({"presentador": "auto"}, profile)))
+    assert "camera.presenter" in _found(replace(context, elements=(_face(10, [(1, 10, 340)]),)))
+    split = replace(_face(10, [(0, 2, 340), (7, 10, 340)]), secondary_face_frames=frozenset(_frames(7, 10)))
+    assert "camera.presenter" not in _found(replace(context, elements=(split,)))
+
+
+def test_reading_identifies_brief_words_and_competing_captions():
+    from editorial_lint.direction import resolve_preferences
+    stable = _word(1, 3, "consulta", seconds=2)
+    other = _word(2, 3, "seguro", seconds=2)
+    for frame in other.boxes:
+        other.boxes[frame] = (180, 300, 450, 420)
+    context = rich_context(reel_preferences=resolve_preferences({}, {}), elements=(stable,))
+    assert "text.reading" not in _found(context)
+    assert "text.reading" in _found(replace(context, elements=(stable, other)))
+    assert "text.reading" in _found(replace(context, elements=(_word(3, 1, seconds=.21),)))
+    assert "text.reading" in _found(replace(context, elements=(_word(3, 1, "inteligencia", seconds=.5),)))
 
 
 def run_all():

@@ -2,6 +2,14 @@
 
 Aplicá esta guía al vender, junto con los [criterios por intención](../preproduccion.md#criterios-por-intención). Elegí la estructura según el formato y la oferta. Si hay un relato, podés abrir con el problema o con la consecuencia y reconstruir el camino.
 
+## El beneficio vivido
+
+En cada venta identificá qué ofrece el servicio, qué cambia para la persona y dónde se ve. Preguntate qué podría sentir al conseguirlo y si esa lectura mejora la escena. Usá `deliverable` para lo entregado, `purpose.change` para el cambio y `benefit` para la prueba antes del pedido. Si lo que decide la compra es un dato concreto, mostralo directamente. No hay obligación de emocionar ni de nombrar emociones.
+
+Por ejemplo, una publicación en dos redes es la función. El alivio posible es terminar de asesorar sin otra tarea pendiente. Mostrá que una consulta real o identificada como ejemplo deja preparada una publicación en las dos cuentas y que el productor sigue a cargo de la cotización. No prometas que va a sentirse de cierta forma, que ganará clientes o que se ahorrará una cantidad de horas sin evidencia.
+
+En otra cuenta, ordenar comprobantes puede devolver control. Mostrá cómo se encuentra el recibo que faltaba. Si la escena seguiría igual al cambiar la oferta por cualquier producto, precisá qué acción concreta habilita esta oferta.
+
 ## Las partes, en orden
 1. **Gancho.** Elegí [quién mira](audience.md#antes-de-escribir) y hablale desde el primer cuadro. Mostrá un problema, un resultado o una duda de esa persona. Si la oferta es para un subnicho, su tarea o su situación deben reconocerse ya en cada alternativa.
 2. **Qué recibe.** Ya en el gancho o al pasar al cuerpo, explicá qué vendés y mostralo en uso. «Una ayuda para organizarte» deja el servicio abierto. «El servicio incluye una agenda que reúne los cambios de horario de los audios y te señala qué citas se superponen» permite mostrar dos audios y el conflicto que la persona resuelve. Citá esta entrega en `deliverable`.

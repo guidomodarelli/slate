@@ -3540,6 +3540,48 @@
         "verification/review_sheets.py",
         "verification/tests/test_editorial_lint.py"
       ]
+    },
+    {
+      "id": "M89",
+      "title": "Mejorar lectura, movimiento, presencia a cámara y beneficio vivido",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió evitar placas y fondos repetidos, mantener su timbre, marcar cada elemento y evaluar la emoción de venta según la pieza.",
+      "date": "2026-12-26",
+      "commit": null,
+      "evidence": "El control reconoce fondos similares aunque cambie el objeto. Al comparar la lista se vio que solo la segunda palabra conservaba el color. La toma desenfocada reemplaza la trama de los actores pixel del perfil de Guido. La v11 sostenía cinco composiciones y mostraba palabras fugaces. En la v12 faltaba medir el rostro de la composición dividida.",
+      "verified_by": "Comparación de la v5, la v8 y la v9, pruebas con videos de paleta fija y variable, render de palabras en tres momentos, resolución de fondo por perfil y pieza y revisión independiente de los borradores. El valor emocional se evalúa con las citas de beneficio ya existentes. Casos de oscilación, lectura, regreso a cámara y degradado con los ojos fuera del centro.",
+      "files": [
+        "profiles/guido.director.json",
+        "profiles/guido.md",
+        "profiles/guido.references.md",
+        "skill-rules/editar-reels.md",
+        "skill-rules/estudios/sales-structure.md",
+        "skill-rules/preproduccion.md",
+        "skill-rules/revisor-reels.md",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/direction_guard.py",
+        "styles/kinetic/pixel_stage.py",
+        "styles/kinetic/split_stage.py",
+        "styles/kinetic/tests/test_automatic.py",
+        "styles/kinetic/tests/test_pixel_direction.py",
+        "styles/kinetic/tests/test_split_stage.py",
+        "styles/kinetic/text_layers.py",
+        "verification/editorial_lint/README.md",
+        "verification/editorial_lint/constants.py",
+        "verification/editorial_lint/context.py",
+        "verification/editorial_lint/direction.py",
+        "verification/editorial_lint/model.py",
+        "verification/editorial_lint/rules/camera.py",
+        "verification/editorial_lint/rules/graphics.py",
+        "verification/editorial_lint/rules/text.py",
+        "verification/editorial_lint/video_measure.py",
+        "verification/review_sheets.py",
+        "verification/script_lint/README.md",
+        "verification/tests/test_editorial_lint.py"
+      ]
     }
   ],
   "renamed_paths": [

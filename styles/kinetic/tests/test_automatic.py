@@ -1123,3 +1123,43 @@ def test_compound_focus_builds_together_without_a_premature_stroke(tmp_path):
     assert concept.words[0].start < concept.words[1].start < concept.end
     assert all(word.weight == "heavy" for word in concept.words)
     assert not any(isinstance(block, Accent) and block.caption is concept for block in plan.text_blocks)
+
+
+def test_list_emphasizes_every_item_on_the_spoken_beat(tmp_path):
+    from auto_plan import StageCaption
+    plan = native_plan(tmp_path, text="Elegí marca, modelo y año. " + LONG_TALK)
+    group = next(block for block in plan.text_blocks if isinstance(block, StageCaption)
+                 and any(word.text == "MARCA" for word in block.words))
+    assert [word.text for word in group.words] == ["MARCA", "MODELO", "Y", "AÑO"]
+    assert [word.start for word in group.words] == pytest.approx([.28, .56, .84, 1.12])
+
+    from PIL import Image
+    for time, expected in [(.4, 0), (.68, 1), (1.19, 3)]:
+        accented = []
+        for index in (0, 1, 3):
+            canvas = Image.new("RGBA", (1080, 1920))
+            group.draw(canvas, group.moment_at(time), only_word=index)
+            pixels = np.asarray(canvas)
+            if np.any((pixels[..., 0] > 185) & (pixels[..., 2] < 80) & (pixels[..., 3] > 150)):
+                accented.append(index)
+        assert accented == [expected]
+
+
+def test_pixel_backdrop_uses_the_active_footage_only_when_requested(tmp_path):
+    from PIL import Image
+    from direction_guard import apply_backdrop, project_preferences
+    from pixel_stage import PixelStageScene, StageActor
+    from scenes import FrameContext
+    plan = native_plan(tmp_path)
+    stage = PixelStageScene(0, 2, [StageActor("robot", ((0, (480, 715)),), 0, height=310)])
+    plan.scenes.append(stage)
+    footage = Image.new("RGB", (1080, 1920), "red")
+    context = FrameContext(.7, footage, None, (540, 850))
+    record = tmp_path / "project.txt"
+    record.write_text("para: guido\n")
+    apply_backdrop(plan, project_preferences(plan.output_path))
+    red, green, blue = stage.render(context).getpixel((155, 730))
+    assert red > green + 50 and red > blue + 50
+    record.write_text("para: guido\nfondo: style\n")
+    apply_backdrop(plan, project_preferences(plan.output_path))
+    assert stage.render(context).getpixel((155, 730))[0] < red

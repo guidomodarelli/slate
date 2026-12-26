@@ -15,7 +15,7 @@ from .model import LintContext
 from .rules.story import review_reel
 from .breath_measure import measure_kept_breaths
 from .continuity_measure import measure_continuity
-from .video_measure import measure_pixelates, measure_rests, video_timing
+from .video_measure import measure_recurring_background, measure_pixelates, measure_rests, video_timing
 
 
 class LintInputError(Exception):
@@ -43,7 +43,7 @@ def project_fields(reel_path):
             and work.name == destination.with_suffix(WORK_SUFFIX).name):
         destination = work.parent / destination.name
         records = chain(records, project_records(destination))
-    inherited = {"para", STYLE_KEY, "ritmo", "musica"}
+    inherited = {"para", STYLE_KEY, "ritmo", "musica", "fondo", "presentador"}
     for index, (_, record) in enumerate(records):
         current, parent = dict(fields).get("para"), dict(record).get("para")
         if current and parent and current.casefold() != parent.casefold():
@@ -150,4 +150,5 @@ def load_context(reel_path, measure_video=True):
                        review_reel(reel_path, duration), motion_graphics, layout is not None,
                        measure_rests(reel_path) if measure_video and motion_graphics else None,
                        layout is None or layout.camera_motion, protected, bool(layout and layout.hyperframes),
-                       layout.transitions if layout else (), preferences)
+                       layout.transitions if layout else (), preferences,
+                       measure_recurring_background(reel_path, elements, fps) if measure_video and protected else ())
