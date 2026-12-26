@@ -1,5 +1,5 @@
 {
-  "fingerprint": "44ec9241662eef98af69cb6e47c6196a1f7fe49a4b4462bb7ad8bc475b6c1a25",
+  "fingerprint": "4981c6159fabe81dfafbb92fbce3eeca50647e4296b36c026656c3fd0c10b4e8",
   "viewer": "Quien empieza a fotografiar objetos en casa con el celular y luz de ventana.",
   "discardedPatterns": [
     {
@@ -83,7 +83,7 @@
       "promise": "¿Qué cambió si la taza y los ajustes siguen igual?",
       "answer": "position",
       "expects": "cause",
-      "reason": "La segunda toma muestra que la persona cambió de lugar al sacar la foto.",
+      "reason": "El esquema de la segunda línea muestra dónde se ubicó el celular para sacar la segunda foto.",
       "clue": {
         "at": "G",
         "quote": "La taza está en el mismo lugar"
