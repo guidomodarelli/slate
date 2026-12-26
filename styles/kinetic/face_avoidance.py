@@ -56,12 +56,13 @@ from PIL import Image
 
 import kinetic_paths  # noqa: F401  (suma verification/: «tapa la cara» se mide y se avisa como en el verificador)
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
+from frame_composer import element_time
 from layout_checks import face_cover_share  # noqa: E402
 from layout_record import KIND_GRAPHIC, LayoutRecorder, active_recorder, ink_box
 from overlays import POP_SECONDS, FaceShift
 from safe_layout import ICONS_TOP, SAFE_LEFT, SAFE_RIGHT, UPPER_RIGHT
 from scenes import FACE_HALF_WIDTH_EYE_SPANS, FrameContext
-from text_layers import ALL_LAYERS, WordBlock
+from text_layers import ALL_LAYERS
 from thresholds import GRAPHIC_FACE_COVER_RATIO  # noqa: E402
 
 # Aire entre el gráfico y la caja de la cara, en distancias entre los ojos: la caja llega a 1,1 distancias del centro a
@@ -174,12 +175,6 @@ def _union(first, second):
     return (min(first[0], second[0]), min(first[1], second[1]), max(first[2], second[2]), max(first[3], second[3]))
 
 
-def _moment(element, time):
-    """El momento en que el render dibuja el elemento en el cuadro de time: los textos van adelantados
-    (WordBlock.moment_at, como render._element_time); los gráficos, en su momento."""
-    return element.moment_at(time) if isinstance(element, WordBlock) else time
-
-
 def ink_boxes(element, frames, fps=FRAMES_PER_SECOND):
     """La caja de tinta de un gráfico o un texto del plan en cada cuadro en que se ve ({cuadro: (x0, y0, x1, y1)}), sin
     recortar al cuadro: la misma que anota el render en el layout (se dibuja con un registrador, en un lienzo que no se
@@ -188,7 +183,7 @@ def ink_boxes(element, frames, fps=FRAMES_PER_SECOND):
     boxes = {}
     if active_recorder() is not None:
         for frame in frames:
-            moment = _moment(element, frame / fps)
+            moment = element_time(element, frame / fps)
             if not element.is_visible(moment):
                 continue
             canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))
@@ -200,7 +195,7 @@ def ink_boxes(element, frames, fps=FRAMES_PER_SECOND):
     canvas = Image.new("RGBA", CANVAS_SIZE, (0, 0, 0, 0))   # lo que se pega acá no se mira: cuenta lo registrado
     with LayoutRecorder(CANVAS_SIZE, fps) as recorder:
         for frame in frames:
-            moment = _moment(element, frame / fps)
+            moment = element_time(element, frame / fps)
             if not element.is_visible(moment):
                 continue
             recorder.begin_frame(frame)

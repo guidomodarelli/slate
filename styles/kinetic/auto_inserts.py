@@ -22,7 +22,7 @@ from motion import ease_out_cubic, paste_rgba
 from overlays import POP_SECONDS, Overlay
 from pixel_morph import MORPH_SECONDS, switch_order
 from pixel_stage import BOB_PERIOD_SECONDS, BOB_PX, DEFAULT_BACKGROUND_PIXEL, pixel_grid_background
-from render import _scene_at
+from frame_composer import scene_at
 from safe_layout import ICONS_TOP, SAFE_CENTER_X, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X, UPPER_RIGHT
 from scenes import GraphicCutaway, ScenePart, TalkingScene
 from text_layers import WordBlock
@@ -318,7 +318,7 @@ def stabilize_icons(plan, centers, cuts):
         len(centers),
         centers,
         plan.eye_span_px,
-        _scene_at,
+        scene_at,
         report=logging.getLogger(__name__).debug,
         video_cut_times=cuts,
     )
@@ -328,7 +328,7 @@ def stabilize_icons(plan, centers, cuts):
         sides = {probe.x + shift < UPPER_CENTER_X for _, shift in probe.face_shift.points}
         if len(sides) > 1:
             first, stop = frame_range(icon.start, icon.end, len(centers) / FRAMES_PER_SECOND, FRAMES_PER_SECOND)
-            faces = face_boxes(plan.scenes, range(first, stop), centers, plan.eye_span_px, _scene_at)
+            faces = face_boxes(plan.scenes, range(first, stop), centers, plan.eye_span_px, scene_at)
             icon.lift_below_title(text, faces)
 
 

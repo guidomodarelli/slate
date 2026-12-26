@@ -33,6 +33,21 @@ def _registered_fonts():
     return Path(fonts.find_font("grotesk")), Path(fonts.find_font("serif"))
 
 
+def test_only_current_project_metadata_can_select_the_brand(tmp_path):
+    from brand import project_fonts
+    regular, serif = _registered_fonts()
+    shutil.copyfile(regular, tmp_path / "Display.ttf")
+    shutil.copyfile(serif, tmp_path / "Text.ttf")
+    expected = _manifest(tmp_path, {"heavy": "Display.ttf", "grotesk": "Text.ttf"})
+    video = tmp_path / "v1" / "reel_v1.mp4"
+    cut = tmp_path / "cuts" / "take_cut.mp4"
+    metadata = tmp_path / "proyecto.txt"
+    metadata.write_text("para: demo\n", encoding="utf8")
+    assert project_fonts(video, cut) == {}
+    metadata.rename(tmp_path / "project.txt")
+    assert project_fonts(video, cut) == expected
+
+
 def test_projects_share_neither_glyphs_nor_cached_sizes(tmp_path, monkeypatch):
     regular, serif = _registered_fonts()
     private = tmp_path / "local"

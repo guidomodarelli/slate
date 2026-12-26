@@ -6,12 +6,13 @@ from PIL import Image
 
 import kinetic_paths  # noqa: F401
 from constants import EYE_SPAN_SOURCE_PX, FRAMES_PER_SECOND, RED, TEXT_LEAD_SECONDS, WHITE, YELLOW
+from frame_composer import scene_at
 from framing import Framing, FramingTimeline
 from motion import paste_rgba
 from overlays import Overlay
 from results import explained
 from reel_contracts import ACCENT_LABEL, KINETIC_SOUND_GAP_SECONDS, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_SUBTLE
-from render import ReelPlan, _scene_at
+from render import ReelPlan
 from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X, UPPER_RIGHT, block_box, pin
 
 from sound import MUSIC_DEFAULT_LEVEL_DB, peak_sound
@@ -356,7 +357,7 @@ def _comment(job, words, scenes, centers, span, duration):
             f"usá un corte de {end + MIN_TITLE_SECONDS:.1f} s o más, o sacá comment"))
     comment = ScreenComment(text, end)
     frames = range(min(len(centers), ceil(end * FRAMES_PER_SECOND)))
-    comment.check_faces(face_boxes(scenes, frames, centers, span, _scene_at))
+    comment.check_faces(face_boxes(scenes, frames, centers, span, scene_at))
     return [comment], end
 
 
@@ -366,7 +367,7 @@ def _series_counter(job, scenes, centers, span, duration):
     if counter is None:
         return []
     block = SeriesCounter(counter, duration)
-    block.keep_off(face_boxes(scenes, range(len(centers)), centers, span, _scene_at))
+    block.keep_off(face_boxes(scenes, range(len(centers)), centers, span, scene_at))
     return [block]
 
 

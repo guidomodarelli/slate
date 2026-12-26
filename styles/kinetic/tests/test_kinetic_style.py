@@ -874,10 +874,9 @@ def test_a_robot_that_shrinks_into_a_one_pixel_prop_never_disappears_while_it_tr
 
 
 def test_a_morphing_stage_actor_under_instagram_is_warned_before_drawing():
-    import render
     from pixel_stage import PixelStageScene, StageActor
     actor = StageActor("report", ((0.0, (930, 1300)),), appear=0.0, bob=False, changes=((0.4, "report_checked"),))
-    warned = safe_layout.warn_about_scenes([PixelStageScene(0.0, 1.0, [actor])], FRAMES_PER_SECOND, render._scene_at,
+    warned = safe_layout.warn_about_scenes([PixelStageScene(0.0, 1.0, [actor])], FRAMES_PER_SECOND, scene_at,
                                            report=lambda message: None)
     assert warned and "«report_checked»" in warned[0] and "íconos" in warned[0], warned
 
@@ -1000,14 +999,14 @@ def test_a_bitmap_emoji_font_is_drawn_at_a_size_it_has_and_scaled():
     assert os.path.exists(BITMAP_STAND_IN_FONT), f"falta la fuente de mapa de bits de prueba «{BITMAP_STAND_IN_FONT}»"
     assert _raises(OSError, ImageFont.truetype, BITMAP_STAND_IN_FONT, 19), "a 19 px no abre, como NotoColorEmoji"
     previous = os.environ.get(fonts.FONTS_FOLDER_VARIABLE)
+    initial = fonts.resolve("emoji")
+    bio_font = load_font(FONT_UI, 21)
+    typography.emoji_font_for(bio_font)
     with tempfile.TemporaryDirectory() as folder:
         selected = os.path.join(folder, "NotoColorEmoji.ttf")
         shutil.copyfile(BITMAP_STAND_IN_FONT, selected)
         os.environ[fonts.FONTS_FOLDER_VARIABLE] = folder
-        fonts.resolve.cache_clear()
-        typography.load_emoji_font.cache_clear()
         try:
-            bio_font = load_font(FONT_UI, 21)
             emoji_font = typography.emoji_font_for(bio_font)
             image = Image.new("RGB", (300, 60), (0, 0, 0))
             end = draw_text_with_emoji(image, (10, 10), "🚀 hola", bio_font, WHITE)
@@ -1025,8 +1024,8 @@ def test_a_bitmap_emoji_font_is_drawn_at_a_size_it_has_and_scaled():
                 os.environ.pop(fonts.FONTS_FOLDER_VARIABLE, None)
             else:
                 os.environ[fonts.FONTS_FOLDER_VARIABLE] = previous
-            fonts.resolve.cache_clear()
             typography.load_emoji_font.cache_clear()
+        assert os.path.samefile(fonts.resolve("emoji"), initial)
 
 
 def test_long_bio_lines_wrap_by_words_within_the_width():
@@ -1903,13 +1902,12 @@ def test_every_text_and_graphic_of_the_example_plan_is_inside_the_safe_area():
     """Los textos y los gráficos del plan, y también lo que dibujan sus escenas (el celular, las tarjetas, la carpeta):
     el plan de ejemplo es el molde de los nuevos y no deja nada debajo de lo que pone Instagram."""
     import importlib.util
-    import render
     with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
         spec = importlib.util.spec_from_file_location("account_intro_plan_safe", EXAMPLE_PLAN)
         example = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(example)
     scene_warnings = safe_layout.warn_about_scenes(example.SCENES, int(example.CUTS.duration * FRAMES_PER_SECOND),
-                                                   render._scene_at, report=lambda message: None)
+                                                   scene_at, report=lambda message: None)
     assert not scene_warnings, scene_warnings
     for element in example.TEXT_BLOCKS:
         box = safe_layout.element_box(element)
@@ -2917,7 +2915,6 @@ def test_the_verifier_sees_the_system_scene_objects_that_instagram_covers():
     las escenas. Ahora el robotito y cada objeto van al layout como gráficos y el verificador avisa por la diana (y solo
     por ella); el render lo avisa antes de dibujar, con el mismo chequeo. La v2 (x 290 y 740, pixel_size=6) pasa sin
     avisos."""
-    import render
     from layout_checks import check_layout, load_layout
     from results import OK, WARNING
     found = {}
@@ -2930,7 +2927,7 @@ def test_the_verifier_sees_the_system_scene_objects_that_instagram_covers():
             graphics = {element.label for element in load_layout(os.path.splitext(reel)[0] + ".layout.json").elements
                         if element.kind == "graphic"}
             instagram = next(result for result in check_layout(reel) if result.name == "Instagram")
-            before = safe_layout.warn_about_scenes([scene], frame_count, render._scene_at, report=lambda message: None)
+            before = safe_layout.warn_about_scenes([scene], frame_count, scene_at, report=lambda message: None)
             found[version] = graphics, instagram, before
     graphics, instagram, before = found["v1"]
     assert graphics == {"robotito de la escena «sistema»"} | {f"objeto pixel «{prop}» de la escena «sistema»"
@@ -3494,8 +3491,8 @@ def test_a_scene_title_in_letters_is_judged_as_text_before_drawing_and_in_the_la
             return visible_parts([ScenePart(self._part_id("title"), "título de la escena", box, self.look)])
     frame_count = FRAMES_PER_SECOND
     big_yellow = TitleCardScene(0.0, 1.0, LetterLook(accent=True, weight="heavy"))
-    assert not safe_layout.warn_about_scenes([big_yellow], frame_count, render._scene_at, report=lambda message: None)
-    warnings = safe_layout.warn_about_scenes([TitleCardScene(0.0, 1.0, None)], frame_count, render._scene_at,
+    assert not safe_layout.warn_about_scenes([big_yellow], frame_count, scene_at, report=lambda message: None)
+    warnings = safe_layout.warn_about_scenes([TitleCardScene(0.0, 1.0, None)], frame_count, scene_at,
                                              report=lambda message: None)
     assert len(warnings) == 1 and "Reels Amigos" in warnings[0], warnings
     timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
@@ -3585,21 +3582,19 @@ def _walking_eyes(from_x, to_x, first_frame, last_frame):
 
 def _keep_off_face(plan, eye_span=SMALL_EYE_SPAN, eye_track=None):
     """face_avoidance.keep_off_face con esos ojos (quietos, si no se dicen): (decisiones, lo que avisó)."""
-    import render
     from face_avoidance import keep_off_face
     eye_track = _still_eyes() if eye_track is None else eye_track
     messages = []
-    decisions = keep_off_face(plan, len(eye_track), eye_track, eye_span, render._scene_at, report=messages.append)
+    decisions = keep_off_face(plan, len(eye_track), eye_track, eye_span, scene_at, report=messages.append)
     return decisions, messages
 
 
 def _faces_and_boxes(plan, graphic, eye_span=SMALL_EYE_SPAN, eye_track=None):
     """({cuadro: caja de la cara}, {cuadro: caja de tinta del gráfico}) en todos los cuadros de la prueba."""
-    import render
     from face_avoidance import face_boxes, ink_boxes
     eye_track = _still_eyes() if eye_track is None else eye_track
     frames = list(range(len(eye_track)))
-    return (face_boxes(plan.scenes, frames, eye_track, eye_span, render._scene_at), ink_boxes(graphic, frames))
+    return (face_boxes(plan.scenes, frames, eye_track, eye_span, scene_at), ink_boxes(graphic, frames))
 
 
 def _boxes_touch(first, second):
@@ -3926,14 +3921,13 @@ def test_the_pixel_stage_paints_its_actors_and_lays_out_their_ink():
 
 def test_the_pixel_stage_warns_before_drawing_an_actor_under_instagram():
     """Un actor debajo de la columna de íconos de Instagram se avisa antes de dibujar, como en las demás escenas."""
-    import render
     from pixel_stage import PixelStageScene, StageActor
     under_icons = PixelStageScene(0.0, 1.0, [StageActor("report", ((0.0, (930, 1300)),), appear=0.0, bob=False)])
     safe = PixelStageScene(0.0, 1.0, [StageActor("report", ((0.0, (540, 900)),), appear=0.0, bob=False)])
     frames = FRAMES_PER_SECOND
-    warned = safe_layout.warn_about_scenes([under_icons], frames, render._scene_at, report=lambda message: None)
+    warned = safe_layout.warn_about_scenes([under_icons], frames, scene_at, report=lambda message: None)
     assert warned and "«report»" in warned[0] and "íconos" in warned[0], warned
-    assert safe_layout.warn_about_scenes([safe], frames, render._scene_at, report=lambda message: None) == []
+    assert safe_layout.warn_about_scenes([safe], frames, scene_at, report=lambda message: None) == []
 
 
 def test_the_pixel_stage_refuses_unknown_props_and_paths_out_of_order():

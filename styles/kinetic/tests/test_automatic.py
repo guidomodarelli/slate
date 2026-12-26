@@ -12,6 +12,7 @@ ENGINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ENGINE))
 sys.path.append(str(Path.home() / "ekia" / "tools"))
 from auto_eyes import MissingSubject, complete_track, detect_landmarks
+from frame_composer import draw_element, element_time, scene_at
 
 
 def diagnosis(problem, reason, location="auto_eyes.py"):
@@ -267,7 +268,6 @@ def test_native_composition_has_four_layers_without_external_artwork(tmp_path):
 
 def test_a_photo_and_a_silent_source_of_motion_keep_their_content_and_timing(tmp_path):
     from PIL import Image
-    from render import _scene_at
     from scenes import FrameContext, TalkingScene
     from safe_layout import intrusions
     from video_io import FFMPEG
@@ -296,11 +296,11 @@ def test_a_photo_and_a_silent_source_of_motion_keep_their_content_and_timing(tmp
     )
     inserts = [{"path": str(still), "start": 0.28, "end": 1.2}, {"path": str(clip), "start": 1.2, "end": 2.2}]
     plan = native_plan(tmp_path, inserts=inserts)
-    assert isinstance(_scene_at(plan.scenes, 0.2), TalkingScene), diagnosis(
+    assert isinstance(scene_at(plan.scenes, 0.2), TalkingScene), diagnosis(
         "se perdió el plano de la introducción", "la escena aparece antes de tiempo", "auto_plan.py"
     )
     for time, channel, expected_ratio in [(0.28, 2, 2), (1.18, 2, 2), (1.2, 1, 4 / 3), (2.16, 1, 4 / 3)]:
-        scene = _scene_at(plan.scenes, time)
+        scene = scene_at(plan.scenes, time)
         assert not isinstance(scene, TalkingScene), diagnosis(
             f"falta el plano de apoyo de {time} s", "se pierde la demostración", "auto_plan.py"
         )
@@ -314,7 +314,7 @@ def test_a_photo_and_a_silent_source_of_motion_keep_their_content_and_timing(tmp
         assert color[channel] > 100 and color[channel] > max(color[:channel] + color[channel + 1 : 3]), diagnosis(
             "se sustituyó un apoyo por otro dibujo", "no se respeta el catálogo de la persona", "auto_plan.py"
         )
-    assert isinstance(_scene_at(plan.scenes, 2.24), TalkingScene), diagnosis(
+    assert isinstance(scene_at(plan.scenes, 2.24), TalkingScene), diagnosis(
         "no se volvió a la cámara", "la persona desaparece al finalizar la demostración", "auto_plan.py"
     )
 
@@ -336,7 +336,6 @@ def test_accent_sits_at_the_spoken_word_without_underlining_the_next_row():
     from constants import CANVAS_SIZE, FRAMES_PER_SECOND
     from layout_record import LayoutRecorder
     from PIL import Image
-    from render import _draw, _element_time
     from text_layers import FRONT_LAYER
 
     words = [
@@ -354,9 +353,9 @@ def test_accent_sits_at_the_spoken_word_without_underlining_the_next_row():
             recorder.begin_frame(frame)
             canvas = Image.new("RGBA", CANVAS_SIZE)
             for index, block in enumerate(blocks):
-                moment = _element_time(block, time)
+                moment = element_time(block, time)
                 if block.is_visible(moment):
-                    _draw(block, index, canvas, moment, FRONT_LAYER, recorder)
+                    draw_element(block, index, canvas, moment, FRONT_LAYER, recorder)
         elements = recorder.as_dict(21)["elements"]
     stroke = next(element for element in elements if element["kind"] == "graphic")
     word = next(element for element in elements if element["label"] == "hora")
@@ -389,7 +388,6 @@ def test_short_words_wait_for_a_readable_stack_and_keep_authorized_capitals():
     from text_layers import FRONT_LAYER
     from constants import CANVAS_SIZE, FRAMES_PER_SECOND
     from PIL import Image
-    from render import _draw, _element_time
 
     sentence = "es que tenés más trabajo del que te permiten tus HORAS"
     pauses = [2, 3, 10, 6, 8, 6, 4, 2, 14, 6, 10]
@@ -405,9 +403,9 @@ def test_short_words_wait_for_a_readable_stack_and_keep_authorized_capitals():
             recorder.begin_frame(frame)
             canvas = Image.new("RGBA", CANVAS_SIZE)
             for index, block in enumerate(blocks):
-                moment = _element_time(block, time)
+                moment = element_time(block, time)
                 if block.is_visible(moment):
-                    _draw(block, index, canvas, moment, FRONT_LAYER, recorder)
+                    draw_element(block, index, canvas, moment, FRONT_LAYER, recorder)
         elements = recorder.as_dict(starts[-1])["elements"]
     assert [element["label"] for element in elements] == sentence.split(), diagnosis(
         "se perdió una palabra breve o las mayúsculas autorizadas",
@@ -738,16 +736,15 @@ def test_isolated_icon_keeps_its_timing_without_room_or_if_already_readable(tmp_
 def test_extending_an_icon_across_a_cut_does_not_flash_on_the_other_side(tmp_path, eye_height):
     from auto_inserts import FloatingIcon
     from face_avoidance import face_boxes, ink_boxes, keep_off_face
-    from render import _scene_at
     from safe_layout import intrusions
 
     shot = _illustration(tmp_path, "prop", "green", 0.29, 1.15)
     track = np.array([(410, eye_height)] * 32 + [(655, eye_height)] * 49)
     plan = native_plan(tmp_path, inserts=[shot], centers=track)
-    keep_off_face(plan, 81, track, 130, _scene_at, video_cut_times=[1.25])
+    keep_off_face(plan, 81, track, 130, scene_at, video_cut_times=[1.25])
     icon = next(block for block in plan.text_blocks if isinstance(block, FloatingIcon))
     boxes = ink_boxes(icon, range(81))
-    faces = face_boxes(plan.scenes, boxes, track, 130, _scene_at)
+    faces = face_boxes(plan.scenes, boxes, track, 130, scene_at)
     title = ink_boxes(plan.text_blocks[0], boxes)
     for frame, box in boxes.items():
         left, top, right, bottom = box
@@ -770,16 +767,15 @@ def test_extending_an_icon_across_a_cut_does_not_flash_on_the_other_side(tmp_pat
 def test_long_icon_holds_its_side_across_a_cut_and_only_lifts_when_needed(tmp_path, after_cut):
     from auto_inserts import FloatingIcon
     from face_avoidance import face_boxes, ink_boxes, keep_off_face
-    from render import _scene_at
     from safe_layout import intrusions
 
     shot = _illustration(tmp_path, "moving", "green", 0.28, 2.68)
     track = np.array([(380, 760)] * 32 + [(after_cut, 760)] * 49)
     plan = native_plan(tmp_path, inserts=[shot], centers=track)
-    keep_off_face(plan, 81, track, 130, _scene_at, video_cut_times=[1.25])
+    keep_off_face(plan, 81, track, 130, scene_at, video_cut_times=[1.25])
     icon = next(block for block in plan.text_blocks if isinstance(block, FloatingIcon))
     boxes = ink_boxes(icon, range(81))
-    faces = face_boxes(plan.scenes, boxes, track, 130, _scene_at)
+    faces = face_boxes(plan.scenes, boxes, track, 130, scene_at)
     title = ink_boxes(plan.text_blocks[0], boxes)
     assert list(boxes) == list(range(8, 67)) and [sound.time for sound in plan.sound_events] == pytest.approx([.56, 2.52], abs=1e-8), diagnosis(
         "el ajuste cambió la duración o el sonido del apoyo", "el gesto nace en la palabra original", "auto_inserts.py"
@@ -811,14 +807,14 @@ def test_single_transparent_icon_springs_in_beside_the_moving_face(tmp_path):
     from face_avoidance import keep_off_face
     from layout_record import LayoutRecorder
     from PIL import Image
-    from render import _scene_at, _compose
+    from render import _compose
     from scenes import FrameContext
     from safe_layout import intrusions
 
     shot = _illustration(tmp_path, "state", "#00ff24", 0.28, 2.68)
     plan = native_plan(tmp_path, inserts=[shot])
     track = np.array([(380.0, 740.0)] * 32 + [(700.0, 740.0)] * 49)
-    keep_off_face(plan, 81, track, 130, _scene_at, video_cut_times=[1.28])
+    keep_off_face(plan, 81, track, 130, scene_at, video_cut_times=[1.28])
     canvas = Image.new("RGB", CANVAS_SIZE, "#305679")
     sampled = [8, 14, 22, 41, 50]
     with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
@@ -847,7 +843,6 @@ def test_single_transparent_icon_springs_in_beside_the_moving_face(tmp_path):
 
 
 def test_related_states_share_one_stage_with_no_flash_between_frames(tmp_path):
-    from render import _scene_at
     from scenes import FrameContext, TalkingScene
 
     inserts = [_illustration(tmp_path, "left", "blue", 0.24, 1.2), _illustration(tmp_path, "right", "red", 1.36, 2.6)]
@@ -856,9 +851,9 @@ def test_related_states_share_one_stage_with_no_flash_between_frames(tmp_path):
         for name, item in zip(["initial", "ready"], inserts)
     ]
     plan = native_plan(tmp_path, inserts=inserts, descriptions=descriptions)
-    stage = _scene_at(plan.scenes, 1.12)
+    stage = scene_at(plan.scenes, 1.12)
     assert all(
-        _scene_at(plan.scenes, frame / 25) is stage and not isinstance(stage, TalkingScene) for frame in range(6, 65)
+        scene_at(plan.scenes, frame / 25) is stage and not isinstance(stage, TalkingScene) for frame in range(6, 65)
     ), diagnosis(
         "hubo un destello de cámara entre dos estados",
         "se cortó la continuidad de una misma transformación",
@@ -876,7 +871,6 @@ def test_related_states_share_one_stage_with_no_flash_between_frames(tmp_path):
 
 
 def test_merely_adjacent_icons_from_different_families_do_not_hide_the_speaker(tmp_path):
-    from render import _scene_at
     from scenes import TalkingScene
 
     inserts = [_illustration(tmp_path, "first", "blue", 0.24, 1.2), _illustration(tmp_path, "second", "red", 1.2, 2.62)]
@@ -885,7 +879,7 @@ def test_merely_adjacent_icons_from_different_families_do_not_hide_the_speaker(t
         for name, item in zip(["first", "second"], inserts)
     ]
     plan = native_plan(tmp_path, inserts=inserts, descriptions=descriptions)
-    assert all(isinstance(_scene_at(plan.scenes, time), TalkingScene) for time in (0.6, 1.2, 1.6)), diagnosis(
+    assert all(isinstance(scene_at(plan.scenes, time), TalkingScene) for time in (0.6, 1.2, 1.6)), diagnosis(
         "dos iconos independientes ocultaron la cara",
         "la proximidad no los convierte en una secuencia de estados",
         "auto_inserts.py",
@@ -922,7 +916,6 @@ def test_spoken_closing_keyword_stays_above_the_face_without_duplication():
 
 def test_neighboring_rendered_states_keep_the_same_projection(tmp_path):
     from video_io import FFMPEG
-    from render import _scene_at
     from scenes import FrameContext
 
     entries = []
@@ -951,7 +944,7 @@ def test_neighboring_rendered_states_keep_the_same_projection(tmp_path):
     plan = native_plan(tmp_path, inserts=entries, descriptions=metadata)
     widths = []
     for time, channel in [(1.2, 2), (1.24, 1)]:
-        scene = _scene_at(plan.scenes, time)
+        scene = scene_at(plan.scenes, time)
         box = scene.layout_parts(time)[0].box
         widths.append(box[2] - box[0])
         frame = scene.render(FrameContext(time, None, None, (450, 810)))
@@ -996,7 +989,6 @@ def test_voice_emphasis_uses_larger_lettering_and_adapts_the_camera_to_face_size
 
 def test_rendered_scene_continues_the_kit_background(tmp_path):
     from video_io import FFMPEG
-    from render import _scene_at
     from scenes import FrameContext
     from editorial.b_roll import MATTE
 
@@ -1019,7 +1011,7 @@ def test_rendered_scene_continues_the_kit_background(tmp_path):
         check=True,
     )
     plan = native_plan(tmp_path, inserts=[dict(start=0.24, end=1.24, path=str(clip))])
-    scene = _scene_at(plan.scenes, 0.8)
+    scene = scene_at(plan.scenes, 0.8)
     frame = np.asarray(scene.render(FrameContext(0.8, None, None, (380, 770))))[:, :, :3].astype(int)
     assert np.max(np.abs(frame - MATTE)) < 5, diagnosis(
         "aparece un marco alrededor del apoyo generado", "el fondo tiene que continuar hasta el borde", "auto_inserts.py"
