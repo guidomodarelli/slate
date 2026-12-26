@@ -32,7 +32,7 @@ from legibility import keep_readable
 from loudness_normalization import normalization_for_input
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, SOUND_EFFECT_FAMILY_KEY,
                             SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
-                            SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY, WORD_END_KEY,
+                            SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY, WORD_END_KEY,
                             WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX, companion_path, find_cuts_manifest,
                             rebase_cuts_manifest)
 from reel_contracts import (SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_END_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
@@ -42,7 +42,7 @@ from scenes import GraphicCutaway, TalkingScene
 from segmentation import wall_foreground_share
 from sound import MUSIC_DEFAULT_LEVEL_DB, BackgroundMusic, build_silent_soundtrack, build_soundtrack
 from tracking import doubtful_stretches, load_eye_track, track_eye_band_with_similarity
-from transcript import CutList, Transcript, TranscriptError
+from transcript import CutList, Transcript
 from video_io import (FFMPEG, TRAILING_REPEAT_LIMIT, VideoReadError, frame_filters, output_filter, probe_duration,
                       read_frame_at)
 
@@ -90,7 +90,6 @@ class ReelPlan:
     text_blocks: list
     framing_timeline: object
     eye_tracking_start: tuple
-    light_leaks: list = field(default_factory=list)
     pixelates: list = field(default_factory=list)
     sound_events: list = field(default_factory=list)
     defocus_intro: bool = True
@@ -135,10 +134,11 @@ def _compose(plan, context, recorder=None):
 def _video_cut_times(video_path):
     """Dónde cae cada corte del video de entrada, según su lista de cortes (<video>.cuts.json): ahí la cara puede
     saltar aunque el plan no cambie de ángulo. Sin lista (o con una sin cortes verificables), ninguno."""
-    try:
-        return list(CutList.load_for(video_path).boundaries)
-    except TranscriptError:
+    path = find_cuts_manifest(video_path)
+    if path is None:
         return []
+    cuts = CutList.load(path, allow_unverifiable=True)
+    return cuts.boundaries if cuts is not None else []
 
 
 def _eye_track_cut_times(plan):
@@ -240,13 +240,15 @@ def _frame_count(plan):
     return int(probe_duration(plan.video_path) * FRAMES_PER_SECOND)
 
 
-def _prepare(plan):
+def _prepare(plan, *, video_cut_times=None):
     """Lo que se hace antes de dibujar: cuántos cuadros hay, avisar si un gráfico de una escena cae en una zona de
     Instagram (safe_layout.warn_about_scenes), el seguimiento de ojos, el tamaño de la cara (face_size.py: la caja de
     la cara usa la distancia entre los ojos de verdad si se grabó de lejos), que los textos de detrás de la persona se
     lleguen a leer (legibility.py: los sube o los pasa adelante si la cabeza los tapa siempre) y que los gráficos que
     van al costado de la cara no la tapen (face_avoidance.py: los corre hacia el costado del área segura y, si la cara
     se mueve, los mueve con ella: saltan en los cortes del plan y del video, y en una misma toma se deslizan)."""
+    if video_cut_times is None:
+        video_cut_times = _video_cut_times(plan.video_path)
     frame_count = _frame_count(plan)
     from kinetic_graphics import prepare_graphics
     for scene in plan.scenes:
@@ -261,7 +263,7 @@ def _prepare(plan):
     keep_readable(plan, frame_count, eye_track,
                   lambda frame_index: _read_still(plan.video_path, frame_index, ANALYSIS_SIZE), _scene_at)
     keep_off_face(plan, frame_count, eye_track, plan.eye_span_in_use, _scene_at,
-                  video_cut_times=_video_cut_times(plan.video_path))
+                  video_cut_times=video_cut_times)
     _prepare_cutaways(plan, frame_count)
     from composition import check_split_layout
     check_split_layout(plan, frame_count, eye_track, _scene_at)
@@ -288,9 +290,7 @@ def _prepare_cutaways(plan, frame_count):
 
 
 def _copy_cuts_manifest(video_path, output_path):
-    """Si el video de entrada trae su lista de cortes (<video>.cuts.json, o <video>.cortes.json en proyectos
-    anteriores), la deja junto al reel como <reel>.cuts.json: el verificador la usa para revisar que ningún corte se
-    coma el final de una palabra. Las rutas se escriben con «/», que sirve en Windows, Mac y Linux."""
+    """Copy the input cuts list next to the reel with paths relative to its new location."""
     source = find_cuts_manifest(video_path)
     if source is None:
         print(f"  · aviso: no hay «{os.path.basename(companion_path(video_path, CUTS_MANIFEST_SUFFIX))}»; el verificador "
@@ -382,15 +382,11 @@ def _music_record(soundtrack):
              SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY: music.pause_above_voice_db}]
 
 
-def write_sound_record(output_path, light_leaks, soundtrack):
-    """Deja al lado del reel su <reel>.sound.json (contrato en verification/reel_contracts.py): los destellos del plan y
-    cada efecto de sonido medido contra la voz en la mezcla. Con él, el verificador controla que no vuelvan los
-    destellos, que los efectos de interfaz no sobresalgan de la voz y que los «boom» no se amontonen (sound_checks.py).
-    Devuelve su ruta."""
+def write_sound_record(output_path, soundtrack):
+    """Write the measured effects and background music next to the finished reel."""
     record = {"schema": SOUND_SCHEMA,
               SOUND_VOICE_REFERENCE_KEY: None if soundtrack.voice_reference_dbfs is None
               else round(float(soundtrack.voice_reference_dbfs), 1),
-              SOUND_LIGHT_LEAKS_KEY: [round(float(leak.peak_time), 3) for leak in light_leaks],
               SOUND_EFFECTS_KEY: [{SOUND_EFFECT_TIME_KEY: round(float(effect.time), 3),
                                    SOUND_EFFECT_KIND_KEY: effect.kind, SOUND_EFFECT_FAMILY_KEY: effect.family,
                                    SOUND_EFFECT_LEVEL_KEY: effect.level,
@@ -509,12 +505,13 @@ def _render(plan, audio_path):
     started = clock.time()
     for issue in review_plan(plan):
         print(f"  · {issue['code']} en {issue['time']:.2f} s · {issue['advice']}", flush=True)
+    video_cut_times = _video_cut_times(plan.video_path)
     if not plan.silent_text:
-        warn_before_mix(plan.video_path, _video_cut_times(plan.video_path), plan.sound_events)
+        warn_before_mix(plan.video_path, video_cut_times, plan.sound_events)
     wait_for_table = raster.start_color_table(COLOR_GRADE)
     with ThreadPoolExecutor(1) as mixer:
         sound = mixer.submit(_mix_sound, plan, audio_path)
-        frame_count, eye_track = _prepare(plan)
+        frame_count, eye_track = _prepare(plan, video_cut_times=video_cut_times)
         _prime_scenes(plan, frame_count, eye_track)
         _announce_sound(plan)
         soundtrack, loudness = sound.result()
@@ -540,8 +537,8 @@ def _render(plan, audio_path):
     layout_path = completed.write(plan.output_path, frame_count, transitions=transitions, silent_text=plan.silent_text)
     if not plan.silent_text:
         _copy_input_companions(plan.video_path, plan.output_path)
-    sound_path = write_sound_record(plan.output_path, plan.light_leaks, soundtrack)
-    measured = "el sonido de la pieza" if plan.silent_text else "destellos, efectos de sonido y música medidos contra la voz"
+    sound_path = write_sound_record(plan.output_path, soundtrack)
+    measured = "el sonido de la pieza" if plan.silent_text else "efectos de sonido y música medidos contra la voz"
     print(f"  · {measured}: {os.path.basename(sound_path)}", flush=True)
     print(f"  · dónde quedó cada texto y cada gráfico: {os.path.basename(layout_path)}", flush=True)
     print(f"✔ {plan.output_path} ({clock.time() - started:.0f} s)", flush=True)

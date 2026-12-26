@@ -68,7 +68,6 @@ class SegmentJob:
     correction does not change the SegmentJob of a segment, that segment is not drawn again."""
     scenes: list
     numbered_blocks: list
-    light_leaks: list
     pixelates: list
     defocus_intro: bool
     glitch_start: float
@@ -90,7 +89,6 @@ def job_at(plan, times, eye_centers):
         [_scene_between(scene, times[0], times[-1]) for scene in scenes],
         [(index, block) for index, block in enumerate(plan.text_blocks, 1)
          if any(block.is_visible(element_time(block, time)) for time in times)],
-        [leak for leak in plan.light_leaks if any(leak.intensity(time) > 0 for time in times)],
         [effect for effect in plan.pixelates if any(effect.closeness(time) > 0 for time in times)],
         plan.defocus_intro and times[0] < DEFOCUS_SECONDS, glitch, plan.brand_fonts,
         [tuple(float(value) for value in center) for center in eye_centers],
@@ -177,8 +175,6 @@ def compose(job, context, recorder=None):
             recorder.add_box(part.id, KIND_GRAPHIC, part.label, part.box, part.look,
                              scene=getattr(scene, "layout_scene", None))
     frame = raster.pixels(canvas)
-    for leak in job.light_leaks:
-        frame = leak.apply(frame, time)
     for pixelate in job.pixelates:
         frame = pixelate.apply(frame, time)
     if job.defocus_intro:

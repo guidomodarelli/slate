@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import numpy as np
 
-from sound import ALIGN_PEAK, SAMPLE_RATE, SoundEvent, whoosh
+from sound import SAMPLE_RATE, SoundEvent, whoosh
 from reel_contracts import SOUND_LEVEL_MEDIUM, SOUND_LEVEL_SUBTLE
 
 # Keep the public sound family names in the mix report. The motif controls timbre and contour.
@@ -43,4 +43,4 @@ class PixelSound(SoundEvent):
 
 def gesture(time, motif, *, accent=False):
     level = SOUND_LEVEL_MEDIUM if accent else SOUND_LEVEL_SUBTLE
-    return PixelSound(time, MOTIFS[motif][0], level, ALIGN_PEAK, motif)
+    return PixelSound(time, MOTIFS[motif][0], level, motif=motif)

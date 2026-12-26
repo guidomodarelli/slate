@@ -17,7 +17,8 @@ from editorial.plan import build_plan
 from pixel_audio import MOTIFS, PixelSound, gesture
 from pixel_direction import CONCEPTS, ConceptStage
 from reel_contracts import KINETIC_SOUND_GAP_SECONDS
-from render import _compose, _prepare_cutaways, _scene_at
+from frame_composer import scene_at
+from render import _compose, _prepare_cutaways
 from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP
 from scenes import FrameContext
 from sound import SAMPLE_RATE, build_soundtrack, effect_start_sample, envelope_peak_seconds
@@ -69,7 +70,7 @@ def test_pixel_requires_opt_in_and_respects_demonstrations_and_rest(tmp_path):
     assert not any(isinstance(scene, ConceptStage) for scene in plain.scenes)
     assert all(not isinstance(sound, PixelSound) for sound in plain.sound_events)
     demo, _ = _plan(tmp_path, demonstration=True)
-    assert _scene_at(demo.scenes, 5).path.name == "demo.png"
+    assert scene_at(demo.scenes, 5).path.name == "demo.png"
     for phrase, cues in [("No existe problema.", []), ("Solo una idea.", []),
                          ("Dinero en efectivo.", [dict(word_index=8, intent="rest")])]:
         plan, _ = _plan(tmp_path, phrase, cues=cues)
@@ -82,10 +83,10 @@ def test_animation_and_spacing_survive_worker_transfer_and_layout_preflight(tmp_
     plan, track = _plan(tmp_path, "Cobrar en efectivo.", cues=[dict(word_index=8, intent="focus")])
     plan = pickle.loads(pickle.dumps(plan))
     assert plan.duck_effects
-    stage = _scene_at(plan.scenes, 4.5)
+    stage = scene_at(plan.scenes, 4.5)
     assert stage.concept == "income"
     assert stage.actors[0].drawing_at(5.4)[0] == "wallet_cash"
-    check_split_layout(plan, len(track), track, _scene_at)
+    check_split_layout(plan, len(track), track, scene_at)
     times = [event.time for event in plan.sound_events]
     assert 4. in times and all(right-left >= KINETIC_SOUND_GAP_SECONDS for left, right in zip(times, times[1:]))
     assert next(event for event in plan.sound_events if event.time == 4).motif == "discovery"
@@ -97,7 +98,7 @@ def test_animation_and_spacing_survive_worker_transfer_and_layout_preflight(tmp_
                    and block.is_visible(block.moment_at(4.5)))
     caption.translate(0, -610)
     with pytest.raises(ValueError, match="invade"):
-        check_split_layout(plan, len(track), track, _scene_at)
+        check_split_layout(plan, len(track), track, scene_at)
 
 
 @pytest.mark.parametrize("key", list(CONCEPTS))
@@ -348,7 +349,7 @@ def test_reveal_matches_the_last_word_before_a_protected_rest(tmp_path, text, in
     assert actor.drawing_at(5.4)[0] == artwork[0]
     assert actor.drawing_at(5.7)[:2] == (artwork[1], None)
     assert not stage.layout_parts(5.96)
-    check_split_layout(plan, len(track), track, _scene_at)
+    check_split_layout(plan, len(track), track, scene_at)
     accent, = [sound for sound in plan.sound_events if stage.start <= sound.time < stage.end]
     assert 5.46 <= accent.time <= 5.6
 
