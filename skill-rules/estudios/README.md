@@ -12,6 +12,7 @@ Acá quedan las investigaciones que cambian cómo se escriben, se graban y se ed
 | [Límites de guiones e historias](content-limits/index.html) | 21/12/2026 | Cifras, duración y cantidad de pantallas, con sus [fuentes](content-limits/sources.json) | `skill-rules/preproduccion.md`, `stories/guide.md` |
 | [Motion graphics sin saturar](motion-graphics-clarity/index.html) | 23/12/2026 | Cuándo una animación deja de entenderse y qué sacar primero. 15 videos medidos. Sus siete cambios a las reglas ya están aplicados (mejora M68) | `profiles/guido.md`, `styles/voxel-night/STYLE.md`, `verification/editorial_lint/` |
 | [Enseñar con intriga en 45 segundos](teaching-with-intrigue/report.md) | 23/12/2026 | Cómo enseñar entreteniendo, con curiosidad hasta el final. 65 fuentes y 39 videos medidos ([página](teaching-with-intrigue/index.html), [datos](teaching-with-intrigue/study.json)) | `skill-rules/preproduccion.md` |
+| [Contradicciones al escribir y publicar guiones](script-audit/index.html) | 25/12/2026 | Qué reglas chocan, qué falta comprobar y por dónde empezar. [41 casos con fuentes](script-audit/study.json) | `skill-rules/preproduccion.md`, EKIA y Reloop |
 
 ## Qué verifica cada investigación
 
@@ -25,6 +26,7 @@ Antes de ofrecer una apertura aplicá [las reglas de guion](../preproduccion.md)
 | Límites y duración · [#79](https://github.com/guidomodarelli/slate/pull/79), [#80](https://github.com/guidomodarelli/slate/pull/80), [#81](https://github.com/guidomodarelli/slate/pull/81) | Estimación por lectura, rango del kit y señales de cantidades sin respaldo. | Respetar los límites del pedido y el perfil, verificar cada cifra y distinguir un dato de una expresión figurada. Para historias rige [su guía](../../stories/guide.md). |
 | Enseñar con intriga · [#92](https://github.com/guidomodarelli/slate/pull/92) | Preguntas 1–7 con citas, tiempos, pistas y pruebas. Los casos medidos y las excepciones se reproducen en [las pruebas](../../verification/tests/test_script_lint.py). | Leer como espectador, probar que cada pregunta encuentra su respuesta y revisar la credibilidad de cualquier creencia atribuida al público. La comprensión se mide con personas. |
 | Claridad visual y edición · [#88](https://github.com/guidomodarelli/slate/pull/88), [#92](https://github.com/guidomodarelli/slate/pull/92), [#94](https://github.com/guidomodarelli/slate/pull/94) | El guion deja pendientes las preguntas 8–12. El [linter de edición](../../verification/editorial_lint/README.md) mide señales sobre la versión renderizada. | Revisar el video real con y sin sonido, comprobar la revelación y las pausas, sacar lo que distrae y respetar las excepciones del perfil. |
+| [Auditoría de guiones](script-audit/index.html) | Se comprobó el ejemplo con tres aperturas, cámara fija y recursos por frase en el kit y en Reloop. El informe enlaza las versiones auditadas. | Al cambiar una apertura, contrastar el público, la promesa, el cierre y la descripción de la versión elegida. Las propuestas pendientes están identificadas por separado. |
 
 ## Al sumar una
 
