@@ -7,8 +7,10 @@ from closing_question import review_script
 from .evidence import explained, meaningful, resolve
 from .intrigue import check_curiosity, opening_signals
 from .patterns import check_catalog, check_support, selection
+from .purpose import check_change, check_purpose
 from .timeline import OPENING, Timeline, clean
 from .variety import compare_openings
+from .voice import check_voice
 
 EXPLANATIONS = {"demo", "comparacion", "pasos", "lista", "tip", "antes_despues", "mito", "error"}
 MODES = {"intrigue", "direct", "story"}
@@ -67,6 +69,7 @@ def _variant(timeline, item, proofs, script, label, review, report):
     if not isinstance(item, dict):
         reject("review.missing", "Falta revisar esta apertura con el cuerpo común.")
         return
+    check_purpose(timeline, item, script, review, reject)
     choice = selection(item, label, report)
     if any(key in item for key in SHARED_AUDIENCE):
         reject("audience.conflict", "Definí marca, público, necesidad y tema una sola vez en la raíz de la revisión.")
@@ -119,8 +122,10 @@ def check(packet):
                                 for problem in review_script({**script, "cierre": ending}))
     invalid_closing = bool(report["errors"])
     review = packet.get("review")
+    current_review = review if isinstance(review, dict) and review.get("fingerprint") == report["fingerprint"] else {}
+    check_voice(script, openings, current_review, lambda code, reason: _decision(current_review, report, code, reason))
     for index, notice in enumerate(packet["notices"], 1):
-        _decision(review if isinstance(review, dict) else {}, report, f"kit.{index}", notice)
+        _decision(current_review, report, f"kit.{index}", notice)
     if not isinstance(review, dict) or review.get("fingerprint") != report["fingerprint"]:
         compare_openings(openings, [], report, lambda code, detail: report["warnings"].append(f"[{code}] {detail}"))
         for index, opening in enumerate(openings, 1):
@@ -134,6 +139,7 @@ def check(packet):
     if invalid_closing:
         return report
     _audience(review, report)
+    check_change(review, script, report)
     if "profile" in script and "profile" in review and script["profile"] != review["profile"]:
         report["errors"].append("[audience.profile] Usá la misma marca en el guion y en su revisión privada.")
     items = review.get("openings")

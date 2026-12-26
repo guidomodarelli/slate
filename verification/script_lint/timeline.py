@@ -19,6 +19,30 @@ def clean(value):
     return " ".join(unescape(text).casefold().split())
 
 
+def closing_can_show_result(script):
+    """Only a fixed closing without a request is shared evidence for every opening."""
+    return script["pedido"].get("tipo") == NO_REQUEST and not script.get("cierres_extra")
+
+
+def caption_request(script):
+    """Return the evidence limit and request. Keep offsets independent of repeated hashtags."""
+    value = script.get("descripcion")
+    if (script["forma"] != SHORT_TEXT_FORMAT or script["pedido"].get("tipo") == NO_REQUEST
+            or not isinstance(value, str)):
+        return None, ""
+    start = 0
+    last_start, request = None, ""
+    for boundary in re.finditer(r"(?<=[.!?…])\s+|\n+|\Z", value):
+        sentence = clean(value[start:boundary.start()])
+        words = re.sub(r"(?<!\w)#\w+", "", sentence).strip()
+        if any(character.isalnum() for character in words):
+            last_start, request = start, words
+        start = boundary.end()
+    if last_start is None:
+        return 0, ""
+    return len(clean(value[:last_start])), request
+
+
 def word_count(text):
     """Match the kit's pacing rule. Punctuation alone does not take a word of speech."""
     return sum(1 for token in text.split() if WORD_PATTERN.search(token))
@@ -67,7 +91,8 @@ class Timeline:
     def __init__(self, script, opening, pace):
         self.opening = opening
         self.silent = script["forma"] == SHORT_TEXT_FORMAT
-        self.final_result = script["pedido"].get("tipo") == NO_REQUEST and not script.get("cierres_extra")
+        self.final_result = closing_can_show_result(script)
+        self.request_start = None
         self.pace = pace
         self.fields = {}
         self.starts = {}
@@ -78,6 +103,7 @@ class Timeline:
         self._add(CLOSING, {"cierre": script.get("cierre"), "tomas": script.get("cierre_tomas")}, "cierre")
         if self.silent:
             self._add(DESCRIPTION, {"descripcion": script.get("descripcion")}, "descripcion")
+            self.request_start, _ = caption_request(script)
         self.duration = self.words / self.pace
 
     def _add(self, section, block, key):
@@ -95,6 +121,9 @@ class Timeline:
         """A closing can carry the result and its evidence only if fixed and free of requests."""
         point = self.locate(anchor, excluding=excluding)
         if point and point.section == CLOSING and not self.final_result:
+            return None
+        if (point and point.section == DESCRIPTION and self.request_start is not None
+                and point.offset + len(point.quote) > self.request_start):
             return None
         return point
 

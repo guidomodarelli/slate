@@ -21,7 +21,7 @@ Un reel de alcance resuelve la necesidad completa sin depender de otro video. Un
 
 ### De la referencia a la apertura
 
-Ejemplo inventado. Un video compara dos fotos de una taza junto a una ventana. La sombra cambia y la taza sigue quieta. Al aplicar las [cinco preguntas](../preproduccion.md#partir-de-un-video-ajeno), la curiosidad podría venir de esa diferencia. Se pone en duda que haya que tocar el brillo. Alguien podría mandárselo a quien saca fotos en casa o comentar qué posición probó. Son hipótesis. Si no hubiese indicios de una creencia o de conversación, correspondería decirlo.
+Ejemplo inventado. Un video compara dos fotos de una taza junto a una ventana. La sombra del asa se ve distinta desde cada ángulo y la taza sigue quieta. Al aplicar las [cinco preguntas](../preproduccion.md#partir-de-un-video-ajeno), la curiosidad podría venir de esa diferencia. Se pone en duda que haya que tocar el brillo. Alguien podría mandárselo a quien saca fotos en casa o comentar qué posición probó. Son hipótesis. Si no hubiese indicios de una creencia o de conversación, correspondería decirlo.
 
 Tomá el recurso de **dos versiones casi iguales con una diferencia decisiva**. De ahí salen dos ideas para videos separados.
 
@@ -35,7 +35,7 @@ Tomá el recurso de **dos versiones casi iguales con una diferencia decisiva**. 
 | ¿Cómo sabés si las horas extra están al día antes de cerrar sueldos? | El mail junto a la planilla de horas extra. | Alivio |
 | ¿Y si cerrar las horas extra más rápido te hace trabajar dos veces? | La planilla cerrada y el aviso de un mail nuevo. | Inquietud |
 
-Elegiría la primera si se pueden leer las dos filas. La tercera permite [cuestionar una costumbre](hook-patterns.md#8-contra-la-corriente) si la marca está de acuerdo. En el cuerpo común, identificá el ejemplo. La planilla dice que el turno terminó a las cinco y el mail recién llegado dice a las seis. Pedile a la IA que marque el cambio y cotejá vos la fila con el último mail. Si el turno ya estaba confirmado, se podía cerrar antes. Para conversar, «¿Cómo manejás los cambios de turno a último momento?».
+Elegiría la primera si se pueden leer las dos filas. La tercera permite [cuestionar una costumbre](hook-patterns.md#8-contra-la-corriente) si la marca está de acuerdo. En el cuerpo común, identificá el ejemplo. Las correcciones llegaron por mail y por audio. La IA extrae empleado, fecha y turno con la fuente de cada uno. La planilla cruza esos registros y marca dos horarios de salida distintos para el mismo sábado. Mostrá la fila junto a ambos mensajes. Quien liquida confirma cuál corresponde antes de cambiar el horario. Para conversar, «¿Cómo manejás los cambios de turno a último momento?».
 
 ## Antes de grabar
 

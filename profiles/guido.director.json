@@ -3,22 +3,28 @@
   "graphics": "2d",
   "library": "props",
   "preferences": {
-    "brief": "Reels dinámicos en español rioplatense. Priorizá el pixel art 2D cuando explica la frase y mantené la voz en primer plano. Elegí objetos que reconozca el público. Reservá los engranajes para máquinas. Para IA y trabajo en las mismas horas dejá espacio a la animación del motor.",
+    "brief": "Reels dinámicos en español rioplatense. Priorizá el pixel art 2D cuando explica la frase y mantené la voz en primer plano. Elegí objetos que reconozca el público. Reservá los engranajes para máquinas. Mostrá cómo se pasa de una publicación a una consulta cuando la pieza trata de captación. Identificá las simulaciones.",
     "music": "auto",
     "identity": "pixel",
     "audience": {
-      "viewer": "Quien tiene clientes esperando y revisa un borrador de la IA antes de entregarlo.",
-      "problem": "Al revisar el borrador termina rehaciendo el trabajo.",
-      "stakes": "Postergar el turno del próximo cliente o alargar la jornada.",
-      "objection": "¿Voy a terminar corrigiendo todo a mano?",
-      "benefit": "Tener más tiempo para atender clientes con las mismas horas de trabajo.",
-      "proof": "Mostrar un proceso real autorizado, qué se hacía a mano y qué sigue revisando la persona.",
+      "viewer": "Productor independiente de seguros de autos particulares que quiere ampliar su cartera y puede atender más pedidos.",
+      "problem": "Recibe pocas consultas nuevas o depende de recomendaciones. Parte sin automatizaciones de IA.",
+      "stakes": "Que pase otra semana sin pedidos de cotización y sin saber qué publicación ayudó.",
+      "fear": "Publicar algo incorrecto a su nombre o perder el trato personal.",
+      "attempts": "Boca a boca y contactos propios. Puede estar empezando sin historial en redes.",
+      "objection": "¿Cómo saber si el contenido trajo pedidos de cotización o solo vistas?",
+      "benefit": "Facilitar pedidos de cotización por WhatsApp con contenido orgánico en Instagram y Facebook, sin gestionar anuncios.",
+      "proof": "Mostrar una publicación, un mensaje con origen comprobable y la intervención del productor. Identificar la simulación. Si falta evidencia, dejar el origen desconocido.",
+      "action": "Cuando el propósito sea vender, invitar al productor a ver una demostración del proceso.",
       "jargon": {
         "prompt": "pedido a la IA",
         "prompts": "pedidos a la IA",
         "workflow": "pasos del trabajo",
         "pipeline": "proceso",
-        "tokens": "partes del texto"
+        "tokens": "partes del texto",
+        "lead": "persona interesada",
+        "leads": "personas interesadas",
+        "CTA": "invitación a actuar"
       }
     }
   },

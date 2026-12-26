@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 169 hechas (28 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 170 hechas (29 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (169)
+## Hecho (170)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -179,6 +179,7 @@
 | 2026-12-25 | `1401e4d3f9d9` | M81 | **Resolver las fuentes por configuración y compartir la composición.** La caché podía devolver una tipografía de otra carpeta. Su clave incluye el rol y las carpetas de búsqueda. Se consulta KINETIC_FONTS_DIR y después el sistema. El motor y las hojas de revisión usan la composición actual sin alias anteriores. | Pasaron 587 pruebas del motor, incluidos el cambio de carpeta de fuentes en el mismo proceso, la selección por marca y la composición en cuadros sintéticos. |
 | 2026-12-25 | *sin commit todavía* | M82 | **Sostener un mismo público desde la idea hasta el cierre.** Cada marca distingue datos confirmados de hipótesis. Las tres aperturas comparten público, necesidad y prueba. El estudio de Guido propone quince escenas, cinco por profesión. Multitas separa a quien recibió la multa de quien redacta para clientes. Las referencias se traducen en aperturas propias y el análisis se limita al gancho publicado y a sus resultados conocidos. | El verificador local aceptó las nueve aperturas de tres guiones de ejemplo sobre horas extra, versiones de archivos y una multa con foto borrosa. Rechazó seis variantes con alcance incoherente o con una cita de identificación fuera del gancho. No se midieron resultados de audiencia. |
 | 2026-12-25 | *sin commit todavía* | M83 | **Comprobar en cada gancho dónde se reconoce la misma persona.** La revisión privada pide una sola necesidad, un tema y una situación compartida o un subnicho. Cada apertura aporta una emoción prevista y una cita de voz, placa o toma de ese gancho. Se rechazan las declaraciones incompatibles entre marca, pieza y variantes. La identificación real requiere criterio editorial y resultados. | 63 pruebas de guiones con EKIA en un servidor temporal y el modelo de guardado contrastado con TLC. 111 pruebas del verificador, incluido el vínculo con el guion mediante --script-id antes o después del video. No se modificaron guiones guardados. |
+| 2026-12-26 | *sin commit todavía* | M84 | **Comprobar el propósito y el trabajo que resuelve cada guion.** La revisión privada contrasta con cada apertura un resultado anterior al pedido final. Al vender pide qué se entrega. Para las demostraciones de IA de Guido pide el trabajo manual, cómo empezar y dónde interviene el profesional. Se revisan voz, rol y público. El valor práctico, el realismo y la generalización de una corrección requieren criterio editorial. El perfil de Guido prioriza contenido orgánico y pedidos de cotización de autos particulares. La configuración de dirección refleja ese público. | 80 pruebas de verificación y guiones con el kit real de EKIA y un servicio local aislado. La prueba de integración detecta desvíos en título, descripción y apertura alternativa antes de escribir. Se conserva la revisión privada fuera del servidor. |
 
 ## En curso (1)
 

@@ -1,9 +1,14 @@
 {
-  "fingerprint": "4981c6159fabe81dfafbb92fbce3eeca50647e4296b36c026656c3fd0c10b4e8",
+  "fingerprint": "674e1347d8cb15098595c2842ab645e3b26728eed8c13a0147426d71a5cce4b3",
   "viewer": "Quien empieza a fotografiar objetos en casa con el celular y luz de ventana.",
   "scope": "reach",
-  "need": "Cambiar la sombra de un objeto sin tocar los ajustes del celular.",
+  "need": "Hacer visible la sombra de un objeto manteniendo los ajustes del celular.",
   "topic": "Luz de ventana",
+  "purpose": {
+    "change": "Quien fotografía objetos en casa puede elegir desde dónde se ve mejor la sombra sin tocar el brillo.",
+    "at": "B3",
+    "quote": "Compará cómo se ve la sombra del asa y elegí el ángulo donde más se distingue."
+  },
   "discardedPatterns": [
     {
       "ids": [1, 5, 7, 10],
@@ -67,10 +72,10 @@
         "motive": "contraste",
         "fit": "Invita a comparar la sombra en las dos imágenes sin tocar los ajustes."
       },
-      "promise": "¿Qué detalle cambia de una foto a la otra?",
+      "promise": "¿En qué foto se distingue mejor la sombra?",
       "answer": "shadow",
       "expects": "comparison",
-      "reason": "La comparación de las dos fotos vuelve al detalle que se señaló de entrada.",
+      "reason": "Al volver a las fotos se identifica desde qué ángulo se distingue mejor la sombra.",
       "clue": {
         "at": "G",
         "quote": "Señalá la sombra",
@@ -85,7 +90,7 @@
       "pattern": {
         "id": 3,
         "motive": "misterio",
-        "fit": "Aunque todo parece igual, la sombra cambia. Queda por descubrir qué se movió."
+        "fit": "Aunque todo parece igual, la sombra se ve distinta. Queda por descubrir qué se movió."
       },
       "promise": "¿Qué cambió si la taza y los ajustes siguen igual?",
       "answer": "position",

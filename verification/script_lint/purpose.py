@@ -1,0 +1,70 @@
+"""Check the shared purpose against what the audience can see in each version."""
+import re
+
+from closing_question import FORMATS, INTENTIONS, REQUEST_TYPES
+from .evidence import explained
+from .timeline import caption_request, clean, closing_can_show_result
+
+AI_MENTION = re.compile(r"\b(?:ia|inteligencia artificial|chatgpt)\b")
+
+
+def _words(value):
+    return re.findall(r"\w+", clean(value).replace("_", " "))
+
+
+def check_change(review, script, report):
+    """Reject restated labels. Only an editorial read can assess the value of the outcome."""
+    purpose = review.get("purpose")
+    change = purpose.get("change") if isinstance(purpose, dict) else None
+    labels = [review.get(key) for key in ("topic", "viewer", "subniche", "need")]
+    if not closing_can_show_result(script):
+        labels.extend([script.get("cierre"), *(script.get("cierres_extra") or [])])
+    _, request = caption_request(script)
+    if request:
+        labels.append(request)
+    intention, form, request_type = script["intencion"], script["forma"], script["pedido"].get("tipo")
+    categories = (intention, form, request_type, INTENTIONS.get(intention), FORMATS.get(form),
+                  REQUEST_TYPES.get(request_type))
+    words = _words(change)
+    if (not explained(change) or any(words == _words(label) for label in labels)
+            or set(words).issubset(word for category in categories for word in _words(category))):
+        report["errors"].append("[purpose.change] Explicá en una frase qué cambia para quien mira y para qué "
+                                "le sirve. La categoría, el tema o el pedido final solos no alcanzan.")
+
+
+def _visible(timeline, anchor, *, excluding=()):
+    point = timeline.locate_result(anchor, excluding=excluding)
+    return point if point and any(character.isalnum() for character in point.quote) else None
+
+
+def _professional_example(timeline, script, review):
+    """Only audience-facing mentions trigger Guido's rule. Production notes may also mention AI."""
+    if script.get("profile", review.get("profile")) != "guido" or script["intencion"] not in ("educar", "vender"):
+        return False
+    if any(AI_MENTION.search(clean(closing)) for closing in script.get("cierres_extra") or []):
+        return True
+    return any(AI_MENTION.search(value) for block in timeline.fields.values()
+               for field in ("text", "card") for value in block[field])
+
+
+def check_purpose(timeline, item, script, review, reject):
+    """Locate the payoff, the commercial deliverable and the professional's decision when relevant."""
+    if "purpose" in item or "deliverable" in item:
+        reject("purpose.conflict", "El propósito y lo que vendés van una sola vez en la raíz de la revisión.")
+    purpose = review.get("purpose")
+    result = _visible(timeline, purpose)
+    if not result:
+        reject("purpose.result", "Citá la frase o escena donde se cumple el propósito sin depender del pedido final.")
+    if script["intencion"] == "vender" and not _visible(timeline, review.get("deliverable")):
+        reject("sale.deliverable", "Citá en el video qué ofrecés y qué recibe la persona antes de invitarla a actuar.")
+    if not isinstance(purpose, dict) or not _professional_example(timeline, script, review):
+        return
+    work = purpose.get("manualWork")
+    if not explained(work) or _words(work) == _words(purpose.get("change")):
+        reject("purpose.work", "Identificá el trabajo manual que se ahorra y por qué aporta usar IA en esa tarea.")
+    decision = _visible(timeline, purpose.get("humanDecision"), excluding=(result,) if result else ())
+    if not decision:
+        reject("purpose.decision", "Citá aparte dónde el profesional comprueba el resultado o toma la decisión.")
+    occupied = tuple(point for point in (result, decision) if point)
+    if not _visible(timeline, purpose.get("start"), excluding=occupied):
+        reject("purpose.start", "Citá cómo se empieza desde cero. Mostrá qué adjuntar o qué servicio habría que configurar.")

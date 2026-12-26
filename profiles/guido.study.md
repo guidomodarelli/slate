@@ -5,12 +5,10 @@ Pedido de Guido (30/11/2026): «estudiame», un perfil que se lea siempre. **Se 
 Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y La cocina), de las ideas que contó en sus guiones de Guiones, de la página Ideas, de sus comentarios y de sus reglas. Cada dato cita su fuente; lo que es deducción dice «a confirmar». Cuando Guido aclare algo, se corrige acá con la fecha.
 
 ## Quién es y qué ofrece
-- **Su cuenta:** @guidomodarelli.ia (hasta el 08/12/2026, @guidoasesor.ia), «Guido | IA para profesionales» (Instagram y TikTok). La bio: «Potenciá tu trabajo con inteligencia artificial / Sé más productivo y mejorá tus resultados / Escribime y trabajemos juntos». Es una cuenta chica: el 30/11 tenía 6 publicaciones, 34 seguidores y 6 seguidos (`assets/guido/instagram/profile.json`). **Los números cambian: antes de decir cuántos seguidores o publicaciones tiene, mirá su perfil en Instagram** (el 30/11 se dijo «7 seguidores» leyendo el archivo viejo del 26/11 y tenía más de 30).
-- **Momento de la cuenta: nueva** (07/12/2026, deducido de esos números; Guido no lo dijo). Sirve para ordenar los formatos que se le proponen (`skill-rules/estudios/ganchos-desarrollo-cierre-y-camara.md`, «Qué formatos probar según el momento de la cuenta»). Si él dice que está estancada, se cambia acá.
-- **Qué promete:** usar la IA para hacer más en menos tiempo, «no importa a qué te dediques ni si tenés conocimientos técnicos» (#1).
-- **Qué vende:** más tiempo de calidad para su vida y lugar para atender a más clientes (más ingresos con las mismas horas, no más trabajo), con menos estrés (Guido, 07 y 08/12/2026). Para vender manda atender a más clientes y ganar más; el tiempo de calidad es para cercanía. Lo consigue volviéndose experto en el problema del cliente y dándole la solución; la IA es solo el medio. No se presenta como quien vende agentes, software ni automatizaciones. El detalle está en `profiles/guido.md`, «Su idea central». Conseguirle clientes potenciales con IA es algo que piensa investigar, no algo que haga hoy. Cómo es el servicio por dentro (asesorías, armarle el sistema a cada uno, un curso) no lo dijo (a confirmar).
-- **Tuvo un solo cliente, que es el amigo de «El caso de un amigo»** (Guido, 08/12/2026; ver «Clientes atendidos» en `guido.md`). No se da a entender que tuvo más, y sus resultados no se cuentan hasta que los diga en el testimonio y autorice publicarlos. Para mostrar cómo trabaja están las escenas actuadas, su propia experiencia y el caso del amigo, contado como amigo.
-- **A qué se dedica:** no lo dijo en ningún lado (a confirmar). No se nombra en los guiones hasta que lo diga.
+- **Cuenta y oferta vigentes.** @guidomodarelli.ia. Aplicá la [ficha de Guido](guido.md#cuenta) al escribir. Su decisión del 26/12/2026 es enfocarse en conseguir consultas mediante contenido orgánico con IA. Sus videos personales se revisan antes de publicar. Para sus clientes busca un proceso que pueda mantener con poca intervención y controles acordados.
+- **Alcance del servicio.** Contenido para Instagram y Facebook y seguimiento hasta entregar la consulta al profesional por WhatsApp. Guido excluyó expresamente la gestión de anuncios. El conocimiento del oficio, el precio, el asesoramiento y la venta son del profesional.
+- **Alcance de la evidencia.** Guido identifica un cliente real en seguros. La reunión de descubrimiento permite describir esa necesidad, sin inferir ventas, pagos ni testimonios. Los ejemplos anteriores de otros sectores documentan su aprendizaje y quedan fuera del foco inicial.
+
 - **Su experiencia real con IA** (lo único que se cuenta como propio; nunca se inventa otra):
   - Antes creía que, si la IA fallaba, era porque era mala. Se pasaba a una mejor, mejoraba un poco y se quedaba ahí: «cada una tenía su techo». Al principio no verificaba nada (guion «Antes de cambiar de IA: mi historia», 28/11).
   - Qué cambió:
@@ -21,7 +19,7 @@ Sale de lo que dijo en sus 5 videos (#1 EXEN6302, #2 TUSM1096, #3 IMG_4554, #4 y
     Siguió con la misma IA, con «un sistema, un paso a paso», y «el resultado mejoró muchísimo» (mismo guion).
   - En su trabajo, la IA hacía las cosas sin contexto, iteraba mucho y él tenía que estar encima. Armó una carpeta con sus documentos, le contó por micrófono lo que tenía en la cabeza, le explicó cómo se conectan los documentos y le dejó archivos para leer siempre. Pasó de horas a minutos, casi sin iteraciones (guiones «Lo que la IA no ve, no existe» y «No es escribir más», 28/11).
 - **No armó ninguna skill** (Guido, 30/11: «No armé ninguna skill»). Lo que armó es la carpeta con sus documentos y la guía que la IA lee siempre. Sus videos los edita la IA con skills que anotan cada corrección suya, pero él no las armó. Nunca se le atribuye algo que no contó: si un guion necesita una acción suya que no está en este estudio, se le pregunta antes.
-- **El caso de un amigo** (es también su único cliente hasta ahora; no se cuenta como dos casos)**:** estudia abogacía y hace informes de actas de infracción. Guido lo ayudó a contrastar lo que decía la IA con las leyes (artículo, inciso, subinciso y link a la fuente oficial) y a darle el contexto y las plantillas del curso que había hecho. Ahora los informes salen con «poca o nula intervención» (guion «La prueba del empleado nuevo»). Le salen más rápido que antes y con la misma calidad, incluso mejor: ahora busca información que antes no buscaba y corrobora datos que antes no corroboraba porque le llevaba muchísimo tiempo (Guido, 09/12/2026). Sirve de prueba de que el tiempo ganado también se vuelve calidad.
+- **El caso de un amigo.** Es una experiencia previa y solo se usa si es relevante y está autorizada. Estudia abogacía y hace informes de actas de infracción. Guido lo ayudó a contrastar lo que decía la IA con las leyes (artículo, inciso, subinciso y link a la fuente oficial) y a darle el contexto y las plantillas del curso que había hecho. Ahora los informes salen con «poca o nula intervención» (guion «La prueba del empleado nuevo»). Le salen más rápido que antes y con la misma calidad, incluso mejor: ahora busca información que antes no buscaba y corrobora datos que antes no corroboraba porque le llevaba muchísimo tiempo (Guido, 09/12/2026). Este antecedente no mide captación de clientes.
 
 ### Banco de experiencias
 Las situaciones reales de Guido, listas para proponer. «Pendiente» es un dato que no contó: se le pregunta, nunca se completa. Al usar una en un guion, se anota acá.
@@ -51,69 +49,74 @@ Las situaciones reales de Guido, listas para proponer. «Pendiente» es un dato 
 
 ## Su público
 
-**Confirmado por Guido** (30/11, 08/12 y 25/12/2026). Trabaja con personas que atienden clientes y tienen la agenda llena. No les enseña a crecer en redes. Una profesión como contador, abogado o productor de seguros es un **nicho**. Cuando buscás llegar a quien trabaja en una especialidad, elegí un **subnicho** por reel. La especialidad y la tarea tienen que permitirle a alguien decir «eso me pasa a mí». Cambiá de especialidad entre piezas. Si la solución cambia según el rubro, tenés ideas separadas. Para [alcance](guido.md#variedad-entre-reels), partí de una tarea compartida y resolvela para todos los que la hacen.
+**Decisión del 26/12/2026.** Buscá profesionales con capacidad para atender más clientes y pocas consultas nuevas o un flujo irregular. El primer subnicho es quien está formando o ampliando su cartera de seguros de autos particulares, atiende por WhatsApp y depende del boca a boca. Un productor experimentado que inicia su propia cartera también puede encajar. No exijas una edad, un ingreso, experiencia en redes, un segundo trabajo ni conocimientos de IA.
 
-**Escenas para explorar.** Guido propuso divorcios, despidos de empleados de grandes empresas y descargos de multas de tránsito. El caso de su amigo está documentado arriba. Los detalles de las escenas y las demás propuestas son hipótesis. Usá ejemplos identificados y datos ficticios o material autorizado. El criterio profesional y la revisión final son de quien mira.
+**Dos personas, dos decisiones.** Guido busca que un productor vea cómo conseguir pedidos de cotización y solicite una demostración. El productor busca que el dueño de un auto con una necesidad concreta le pida cotización. En [los reels de Guido](guido.md#rol-y-voz), el dueño del auto aparece dentro del ejemplo. Nunca cambies de destinatario a mitad de la pieza. Para otras cuentas investigá de nuevo a su comprador y sus motivos antes de adaptar el proceso.
 
-| Profesión | Especialidad y situación | Qué se puede mostrar |
-| --- | --- | --- |
-| Abogacía | Familia, primera consulta por un divorcio | Ordenar las fechas que dio la pareja y marcar las que faltan. |
-| Abogacía | Laboral, despido de un empleado de una gran empresa | Armar una cronología con los recibos y las comunicaciones del despido. |
-| Abogacía | Tránsito, preparar un descargo por una multa | Comparar el horario de la foto con el del comprobante. |
-| Abogacía | Sucesiones, reunir partidas de distintos familiares | Señalar qué partida falta en la carpeta de cada persona. |
-| Abogacía | Alquileres, renovar un contrato | Comparar las cláusulas que cambiaron entre dos borradores. |
-| Contabilidad | Sueldos, cerrar el mes de una pyme | Cotejar las horas extra de la planilla con las correcciones por mail. |
-| Contabilidad | Impuestos, preparar el IVA de un comercio | Encontrar una factura repetida al cruzar las compras con los comprobantes. |
-| Contabilidad | Monotributo, revisar la facturación de un cliente | Ubicar el mes que quedó afuera del resumen. |
-| Contabilidad | Auditoría, conciliar la cuenta de un consorcio | Vincular un depósito del extracto con el recibo pendiente. |
-| Contabilidad | Costos, actualizar el costo de un plato | Marcar qué insumo sigue con el precio de la compra anterior. |
-| Producción de seguros | Automotor, renovar una póliza | Cotejar la franquicia anterior con la de la nueva cotización. |
-| Producción de seguros | Hogar, armar la carpeta tras una inundación | Relacionar cada foto con el ambiente y el daño declarado. |
-| Producción de seguros | Flotas, incorporar un vehículo | Comparar las patentes del listado con las de la póliza. |
-| Producción de seguros | Comercio, actualizar la cobertura del local | Detectar equipos nuevos que faltan en el inventario anterior. |
-| Producción de seguros | Transporte de mercadería, documentar una rotura | Ordenar las fotos del embalaje y la constancia de entrega. |
+### Lo que se sabe
+
+Una entrevista de descubrimiento del 15/12/2026, para uso interno. Son las prioridades de ese caso. Las marcas de tiempo de la transcripción son aproximadas.
+
+- **05:39–07:46.** Empezaba a formar cartera y quería salir a buscar demanda. Mencionó recomendaciones, contactos, difusión local y redes. El punto de partida permite trabajar incluso sin historial.
+- **13:46–15:16.** Quería publicar en Instagram y Facebook, recibir el primer contacto por WhatsApp y tomar la conversación personalmente. La cotización y el cierre quedan a su cargo.
+- **15:20–16:21 y 18:08.** Distinguió consultas de clientes y quería que la inversión se sostuviera. Sus metas son aspiraciones individuales. Faltan costos, volumen de partida y resultados observados.
+- **28:37–30:01.** Prefería delegar el mantenimiento inicial. Buscar documentos era una aspiración posterior. El alcance comercial de Guido lo define la conversación del 26/12, aunque el entrevistado haya pedido otras prestaciones.
 
 ### Qué puede estar en juego
 
-Hipótesis a partir de la [ficha](guido.md) y del banco de experiencias. Cada fila propone una escena distinta. Las objeciones son dudas posibles, sin atribuirlas a clientes.
+**Carla** es un personaje ficticio para explorar este subnicho. Conoce de seguros, puede cotizar más autos y todavía no automatizó la captación. Puede resolver bien cada consulta y aun así tener semanas con pocas oportunidades. Las cinco situaciones son hipótesis, sin citas atribuidas.
 
-| Deseo o sueño | Problema | Dolor concreto | Miedo | Objeción |
-| --- | --- | --- | --- | --- |
-| Cerrar sueldos a tiempo y cenar en casa | Las horas extra se corrigen por mail | Rehacer la planilla a la noche | Pagar una hora de menos | ¿Cómo sé qué corrección tomó? |
-| Darle un turno antes a otro empleado despedido | Los recibos y mensajes llegan desordenados | La primera consulta se va en buscar fechas | Que el próximo cliente no espere | ¿No tardo más en preparar los archivos? |
-| Que los asegurados vuelvan a renovar | La cotización cambia la franquicia | Volver a llamar por una diferencia que se pasó por alto | Perder la confianza del asegurado | ¿Y si la IA compara coberturas distintas? |
-| Revisar un descargo con tranquilidad | Una cita llega sin respaldo | Volver a buscar cada artículo antes de firmar | Presentar una referencia inexistente | Si igual lo reviso, ¿qué gano? |
-| Tomar otra cuenta sin ampliar la jornada | Las facturas del comercio llegan por varios canales | Buscar de nuevo un comprobante ya cargado | Duplicar un importe en el cierre | ¿Me sirve si ya uso un sistema contable? |
+| Escena | Deseo | Problema | Dolor concreto | Miedo | Objeción |
+| --- | --- | --- | --- | --- | --- |
+| Sale del círculo de conocidos | Una cartera propia que crezca | Depende de que la recomienden | Pasa una semana sin un pedido nuevo | Que el negocio quede estancado | ¿Funciona al empezar sin seguidores? |
+| Quiere publicar esta semana | Ser la primera opción cuando alguien compra un auto | Le cuesta elegir temas útiles | Deja una idea a medio hacer por tener que grabar todo | Exponerse sin saber qué decir | ¿Tengo que aparecer en cada video? |
+| Ve el borrador de una publicación | Inspirar confianza con información precisa | Las condiciones dependen del caso | Tiene que revisar cada afirmación sin conocer su origen | Que salga un descuento inventado a su nombre | ¿Qué detiene una pieza dudosa? |
+| Abre WhatsApp después de publicar | Recibir pedidos que pueda cotizar | Se mezclan trámites, reacciones e interesados | Tiene que contar a mano qué conversaciones eran nuevas | Perder el trato personal | ¿Quién se hace cargo cuando preguntan por el precio? |
+| Decide si mantener el servicio | Saber qué le aporta cada tema | Ve reproducciones sin un origen claro de las consultas | No sabe qué conviene repetir | Sostener un gasto sin beneficio | ¿Qué evidencia hay de que llegó alguien por una publicación? |
+
+**Preguntas de validación.** ¿Cómo llegaron los últimos pedidos de cotización? Si todavía no hubo ninguno, ¿qué intentaste para llegar a la primera persona? ¿Qué hiciste la última semana sin consultas? ¿Cuántas nuevas podrías atender? ¿Qué necesitarías comprobar para sostener el servicio? Contrastá con ejemplos y decisiones reales. Si ya recibe suficientes consultas, identificá dónde se frenan antes de ofrecer captación.
+
+### La persona a la que busca el productor
+
+**Hipótesis para una pieza.** Una persona retira un usado el viernes. Quiere llegar a esa fecha con el seguro resuelto, duda de qué información necesita reunir y teme tener que volver a pedir datos al vendedor. Le serviría saber cómo iniciar una cotización por WhatsApp y quién va a atenderla. Validá con el productor qué preguntas recibe, qué puede publicar y qué información necesita realmente. No infieras su aseguradora, precio ni cobertura.
+
+**Ejemplo de trabajo.** Con dudas autorizadas y anónimas, la IA detecta temas que se repiten. Si no hay historial, tomá una sola pregunta aportada por el productor y presentala como ejemplo. Prepará una pieza con los datos que él haya validado, la invitación a cotizar y un origen reconocible por canal cuando sea posible. En la demo mostrale al productor la pieza, el mensaje recibido y el punto en que se hace cargo. Marcá lo simulado y no expongas conversaciones privadas.
+
+### Cómo validar el enfoque
+
+- **Para Guido**, registrá qué productores piden ver cómo funcionaría en su negocio. **Para el productor**, contá personas nuevas que piden cotizar un auto particular y dejan una vía para continuar. El mismo pedido en dos canales cuenta una vez. Separá saludos, consultas ambiguas, trámites y clientes existentes.
+- **Seguimiento propuesto.** Compará períodos equivalentes, por ejemplo 30 días antes y después, separando Instagram, Facebook, referidos y origen desconocido. Si falta una referencia inicial, el primer mes permite construirla. Conservá el origen declarado o la referencia de la pieza cuando exista. La proximidad temporal no prueba atribución.
+- **Decisión.** Si hay vistas y faltan consultas, probá cambiar un tema o el camino a WhatsApp y volvé a comparar. Si llegan consultas útiles, repetí el mecanismo y verificá si se sostiene. Si ya sobran pedidos, revisá la capacidad antes de sumar volumen. Cotizaciones enviadas y pólizas emitidas son resultados posteriores que el productor puede informar por separado. Sin datos, mantené la hipótesis abierta.
 
 ### Cómo nombrar su trabajo
 
-- **Qué saben de IA:** conocen o usan ChatGPT. Los videos les hablan de ChatGPT y de «crear un proyecto» ahí (#2, #3 y #4) y les aclaran que no hace falta saber de tecnología (#1 y #3).
-- **Usan una sola IA** (Guido, 30/11): la mayoría usa solo ChatGPT o solo Claude, y quien no sabe nada de IA, por lo general, solo ChatGPT. Si un ejemplo necesita nombrar una IA, es ChatGPT. No se compara entre IA ni se dice «la podés usar en varias»: se explica el concepto en general (una skill no es de una IA sola) sin nombrar herramientas que no hacen falta.
-- **Palabras que usan:** informe, escrito, contrato, expediente, cliente, ley, artículo, inciso, fuente oficial, plantilla, carpeta, mail, WhatsApp, Word, Drive, póliza, siniestro, cotización.
+- **Qué saben de IA.** Pueden haber probado un chat. Partí de una tarea hecha a mano y de cero automatizaciones. Aplicá el [punto de partida del perfil](guido.md#rol-y-voz).
+- **Una herramienta por ejemplo.** Si hace falta identificarla, preferí ChatGPT solo cuando esté verificado que permite la tarea. Si no, explicá qué tipo de archivos tendría que admitir. Evitá desviar la demostración a comparar herramientas.
+- **Palabras que usan.** Recomendación, boca a boca, pedido de cotización, WhatsApp, publicación, consulta, cartera, auto, póliza y renovación.
 - **Palabras que no van** (Guido, 28/11: «términos simples, nada de harness engineering, ni relacionado al software»):
   - harness o arnés, prompt, modelo, iterar, agente, repositorio, software;
   - regla, skill, AGENTS.md y CLAUDE.md (08/12/2026): qué decir en su lugar está en `profiles/guido.md`, «Quien mira no sabe nada de cómo funciona la IA por dentro»;
   - «contexto» como término técnico: mejor «lo que necesita saber».
 
-## Ejemplos: cuáles sí y cuáles no
-- **Sí.** Para quien liquida sueldos, «Ya cerraste las horas extra y te llega un mail que corrige el turno del sábado». En edición, mostrá el sábado de la planilla y la corrección. El cierre puede preguntar «¿Cómo te avisan los cambios de turno después del cierre?».
-- **Evitá** juntar un expediente, una planilla y una póliza para abarcar más gente. Una tarea concreta vale aunque solo la haga una parte de la audiencia. No uses como ejemplo hacer posts o conseguir seguidores.
-- **Conseguir seguidores** es un objetivo de la cuenta (30/11/2026). Elegí la [intención](../skill-rules/preproduccion.md#criterios-por-intención) de cada reel por lo que se lleva quien mira. Con duración libre, dejá que el ritmo y la prueba definan cuánto lleva.
-- **Cuidado con «tu estudio»:** da por hecho un estudio jurídico o contable; para un productor de seguros u otros rubros, «tu trabajo» u «oficina».
-- En vez de abrir con «Si sos [profesión]…», empezá por la tarea que esa persona reconoce.
+## Ejemplos para elegir
+
+- **Subnicho.** «¿Cuál de tus publicaciones terminó en un pedido de cotización de auto?». Mostrá un pedido de prueba, su referencia de origen y la verificación del productor. Sin referencia, el origen queda desconocido.
+- **Alcance.** «¿Cuántas personas nuevas te escribieron por lo que publicaste?». Mostrá la distinción entre reacciones, trámites y consultas con un caso que se entienda en varios oficios. Mantené esa amplitud hasta el cierre.
+- **Descartá** enseñar al productor cómo vender, sugerirle frases para una llamada, asegurar resultados por publicar más o usar un caso de otra profesión para hablarle a todas a la vez. Un consejo simple alcanza si deja una decisión útil y verificable.
 
 ## Temas de la cuenta
-(Propuesta del 22/12/2026, a confirmar por Guido. Sale de los temas que ya repite.) Cada idea lleva uno como primera etiqueta en la página Ideas. Al proponer, se mira cuál hace más que no se usa.
 
-| Tema (etiqueta) | Subtemas |
-|---|---|
-| Preparar a la IA (`preparar la ia`) | darle la información, pedido claro, dejar las reglas por escrito, un lugar fijo |
-| Confiar en el resultado (`confiar en el resultado`) | que no invente, citar la fuente, revisar antes de entregar |
-| Más clientes con las mismas horas (`mas clientes`) | la agenda llena, la causa de la demora, lo que cuesta seguir igual |
-| Personal (`personal`) | lo que aprende al empezar, tiempo de calidad, el detrás de sus videos |
+Usá la primera etiqueta en Ideas para identificar el tema. Las tareas internas se muestran si ayudan al propósito de la pieza o si se piden expresamente.
+
+| Tema (etiqueta) | Qué se puede mostrar |
+| --- | --- |
+| Captación (`mas clientes`) | Pasar del boca a boca a un pedido de cotización identificable. |
+| Crear contenido con IA (`preparar la ia`) | Partir de una duda real, preparar la pieza y publicarla en las dos redes. |
+| Comprobar el resultado (`confiar en el resultado`) | Frenar una afirmación sin respaldo o separar pedidos nuevos de trámites. |
+| Experiencia propia (`personal`) | Mostrar cómo se prueba el proceso de Guido con material ficticio o autorizado. |
 
 ## Temas que se repiten y cómo los enfoca
-- **Una idea puede servir en varias profesiones** (30/11/2026). Adaptala por separado. Un reel de subnicho puede seguir la corrección de horas extra y otro el cambio de franquicia al renovar una póliza.
+- **Una idea puede servir en varias profesiones** (30/11/2026). Adaptala por separado. El motivo de consulta, la prueba y el vocabulario se vuelven a estudiar para cada subnicho.
 - **Preparar a la IA en vez de cambiar de IA:** #2, #3 y #4, y los guiones del 28/11. Sale de *Learn Harness Engineering* (walkinglabs), traducido a profesionales y sin nombrarlo.
 - **Lo que la IA no ve, no existe:** darle la información, ordenada en una carpeta con una hoja guía.
 - **Reglas por escrito:** las que hoy tiene en la cabeza.
@@ -130,13 +133,13 @@ Hipótesis a partir de la [ficha](guido.md) y del banco de experiencias. Cada fi
   - el caballo con la montura mal puesta;
   - el empleado nuevo;
   - el carpintero sin martillo.
-- **Desde su experiencia o con una escena actuada:** el 28/11 pidió contar todo desde su experiencia, en primera persona; desde el 08/12/2026 también valen las escenas típicas, sin un caso suyo (`profiles/guido.md`, «Videos actuados»).
+- **Punto de vista.** Aplicá [el rol y la voz de Guido](guido.md#rol-y-voz) también para escenas actuadas. Mostrá la intervención de la IA y el criterio que conserva quien ejerce el oficio.
 
 ## Cómo habla
 - **Voseo rioplatense:** podés, tenés, imaginá, dale, verificá. Los subtítulos, «todo con vos».
 - **Al hablar dice «la inteligencia artificial» completo** (#1 a #4). En el guion, «IA» se lee igual; la primera vez conviene escribirla completa.
 - **Enumera los pasos:** «Primero… Segundo… Y cuarto».
-- **Frases que usa:** «Te doy un ejemplo», «Imaginá que…», «Así que…», «Significa que…».
+- **Frases de referencia.** «Mirá este ejemplo», «Imaginá que…», «Así que…», «Significa que…».
 - **Ritmo:** 2,58 palabras por segundo (`preproduction.py list`). Grabadas, sus frases miden de 12 a 25 palabras; lee bien las frases cortas de guion (La cocina).
 - **Muletillas al hablar suelto** (no van en el guion): «bueno», «o sea», «justamente», «en realidad», «básicamente».
 - **Tono:** didáctico, cercano, sin exagerar.
@@ -148,15 +151,6 @@ Están en `profiles/guido.md` (ficha) y en las reglas de su estilo (`styles/kine
   - en lo que dice: que la IA te reemplaza, no te reemplaza o te saca lo repetitivo; ganchos con fórmula fija, «Durante un tiempo…», moralejas cortadas («esas tres»), que siempre se nombre a abogados, las maestras como público;
   - en lo que se ve: escenas que no tienen que ver con lo que se dice, la pantalla «analizando».
 
-## Lo que falta saber (preguntárselo cuando venga al caso)
-1. ¿A qué se dedica hoy, el trabajo en el que la IA le pasó de horas a minutos? ¿Se puede decir en los videos?
-2. ¿Cómo es el servicio que ofrece con «Escribime y trabajemos juntos»: qué incluye y cómo se trabaja? (Qué consigue el cliente ya lo dijo: tiempo de calidad.)
-3. ¿De qué especialidades tiene ejemplos reales autorizados para mostrar?
-4. ¿Qué IA usa su público (ChatGPT gratis o pago, Gemini, Copilot) y cuál usa él?
-5. ¿Le habla solo a Argentina (ARCA, monotributo) o también al resto de Latinoamérica y a España?
-6. Cuando tenga sus primeros clientes: ¿qué preguntas les hizo, qué le pidieron y cuál era el problema de verdad? Con eso se reemplazan las preguntas propuestas de `profiles/guido.md`.
+## Datos pendientes
 
-## Lo que hoy no cierra con este perfil (30/11/2026)
-- **Abogados de más:** 7 de sus 9 guiones (los «por grabar») y 3 de sus videos (#3, #4 y La cocina) son de abogados, muchos con «Si sos abogado…». De contadores hay uno; de productores de seguros, ninguno.
-- **#2 y #3 dicen «Harness Engineering» en cámara**, y el 28/11 pidió no nombrarlo.
-- **#1 y la bio de entonces eran genéricos**. La descripción actual está en la [ficha](guido.md).
+Antes de mostrar una implementación real, confirmá qué parte ya funciona, qué fuentes se pueden usar y si hay autorización para compartir el caso. Para decisiones comerciales faltan el volumen inicial de consultas, la capacidad de respuesta y el valor que justificaría mantener el servicio. La ubicación del primer cliente no fija el alcance geográfico del perfil. Averiguá solo el dato que cambie la próxima decisión.
