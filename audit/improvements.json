@@ -3317,6 +3317,56 @@
         "skill-rules/estudios/script-audit/index.html",
         "skill-rules/estudios/script-audit/tests/test_script_audit.py"
       ]
+    },
+    {
+      "id": "M82",
+      "title": "Sostener un mismo público desde la idea hasta el cierre",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió aplicar las recomendaciones de Agente Viral y separar los reels de alcance de los que apuntan a un subnicho.",
+      "date": "2026-12-25",
+      "commit": null,
+      "evidence": "Cada marca distingue datos confirmados de hipótesis. Las tres aperturas comparten público, necesidad y prueba. El estudio de Guido propone quince escenas, cinco por profesión. Multitas separa a quien recibió la multa de quien redacta para clientes. Las referencias se traducen en aperturas propias y el análisis se limita al gancho publicado y a sus resultados conocidos.",
+      "verified_by": "El verificador local aceptó las nueve aperturas de tres guiones de ejemplo sobre horas extra, versiones de archivos y una multa con foto borrosa. Rechazó seis variantes con alcance incoherente o con una cita de identificación fuera del gancho. No se midieron resultados de audiencia.",
+      "files": [
+        "profiles/guido.director.json",
+        "profiles/guido.md",
+        "profiles/guido.references.md",
+        "profiles/guido.study.md",
+        "profiles/multitas.md",
+        "profiles/multitas.study.md",
+        "skill-rules/preproduccion.md",
+        "skill-rules/editar-reels.md",
+        "skill-rules/estudios/README.md",
+        "skill-rules/estudios/audience.md",
+        "skill-rules/estudios/ganchos-desarrollo-cierre-y-camara.md",
+        "skill-rules/estudios/hook-patterns.md",
+        "skill-rules/estudios/sales-structure.md",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "M83",
+      "title": "Comprobar en cada gancho dónde se reconoce la misma persona",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió sostener el público en la pieza completa y separar alcance de subnicho entre publicaciones.",
+      "date": "2026-12-25",
+      "commit": null,
+      "evidence": "La revisión privada pide una sola necesidad, un tema y una situación compartida o un subnicho. Cada apertura aporta una emoción prevista y una cita de voz, placa o toma de ese gancho. Se rechazan las declaraciones incompatibles entre marca, pieza y variantes. La identificación real requiere criterio editorial y resultados.",
+      "verified_by": "63 pruebas de guiones con EKIA en un servidor temporal y el modelo de guardado contrastado con TLC. 111 pruebas del verificador, incluido el vínculo con el guion mediante --script-id antes o después del video. No se modificaron guiones guardados.",
+      "files": [
+        "verification/pre_upload_hook.py",
+        "verification/tests/test_verification.py",
+        "verification/tests/test_script_kit.py",
+        "verification/script_lint/__init__.py",
+        "verification/script_lint/README.md",
+        "verification/tests/test_script_lint.py",
+        "verification/tests/test_script_model.py",
+        "skill-rules/estudios/hook-example.review.json"
+      ]
     }
   ],
   "renamed_paths": [

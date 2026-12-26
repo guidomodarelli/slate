@@ -26,14 +26,23 @@ class KitTests(unittest.TestCase):
             review = EXAMPLE.with_suffix(".review.json")
             evidence = json.loads(review.read_text(encoding="utf-8"))
 
-            def command(*options):
+            def command(*options, script="preproduction.py"):
                 return subprocess.run(
-                    [sys.executable, str(tools / "preproduction.py"), *options],
+                    [sys.executable, str(tools / script), *options],
                     env={**os.environ, "EKIA_HOME": folder, "RELOOP_URL": boundary.url, "PYTHONIOENCODING": "utf-8"},
                     cwd=folder, text=True, encoding="utf-8", capture_output=True, timeout=20)
 
             def save(path, *options):
                 return command("save", str(path), *options)
+
+            # The service lacks a catalog. Report the failed read without inventing results.
+            results = command("learnings", "--profile", "guido")
+            self.assertEqual(results.returncode, 1, results.stdout + results.stderr)
+            self.assertIn(("GET", "/api/production/catalog", None), boundary.requests)
+            upload = command("upload", "--script-id", boundary.script["id"], "reel.mp4", "--title", "Ejemplo",
+                             script="reloop.py")
+            self.assertEqual(upload.returncode, 1, upload.stdout + upload.stderr)
+            self.assertIn("reel.mp4", upload.stderr)
 
             refused = save(EXAMPLE)
             self.assertEqual(refused.returncode, 1)

@@ -22,6 +22,7 @@ def accepts(levels, current, selection):
     reviews = packet["review"]["openings"]
     openings.append({"dice": "¿Qué dato necesitás del taller?"})
     reviews.append({**reviews[0], "trigger": "Qué dato", "clue": {"at": "G", "quote": "del taller"},
+                    "recognition": {"at": "G", "quote": "del taller"}, "emotion": "confianza",
                     "promise": "¿Cómo uso el comprobante para ubicar la foto?",
                     "pattern": {"id": 4, "motive": "accion", "fit": "Del recibo a la hora que quiero cotejar."}})
     del openings[len(levels):]

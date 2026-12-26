@@ -8,14 +8,12 @@ Cuentas y videos de los que se puede aprender algo, con su contexto. Un video co
 - **Mediana de la cuenta:** la de sus últimos 12 reels o más, sin contar el que se anota. Se escribe con la fecha en que se miró.
 - **Cuántas veces la superó:** las vistas del video divididas por esa mediana.
 - **Qué se toma:** el tema, el gancho, el formato o el recurso visual. Nunca sus frases.
-- **Por qué funcionó:** una hipótesis, escrita como tal. Si dependía de que la persona es conocida, no se usa.
+- **Qué pudo influir.** Aplicá las [cinco preguntas para referencias](../skill-rules/preproduccion.md#partir-de-un-video-ajeno). Anotá el momento que te dio la pista, tu hipótesis y cómo cambia el recurso en una apertura propia. Si dependía de la fama del autor, descartalo.
 - Preferí cuentas que no vendan lo mismo que Guido. Lo que se trae de otro rubro se nota menos repetido.
 - Un dato que no se pudo ver se deja «sin dato». No se estima.
 
-Cómo pasar de una referencia a un guion: `skill-rules/preproduccion.md`, «Partir de un video ajeno, en dos pasos».
-
 ## Videos
-| Link | Cuenta y rubro | Vistas | Mediana de la cuenta (fecha) | Veces | Qué se toma | Por qué funcionó | Idea o guion que salió |
+| Link | Cuenta y rubro | Vistas | Mediana de la cuenta (fecha) | Veces | Recurso y momento | Hipótesis | Idea y apertura propia |
 |---|---|---|---|---|---|---|---|
 
 ## Cuentas para mirar

@@ -12,6 +12,9 @@ from .variety import compare_openings
 
 EXPLANATIONS = {"demo", "comparacion", "pasos", "lista", "tip", "antes_despues", "mito", "error"}
 MODES = {"intrigue", "direct", "story"}
+FOCUSED = "focused"
+REACH = "reach"
+SHARED_AUDIENCE = ("scope", "subniche", "viewer", "need", "topic", "profile")
 MULTITAS_AD_RANGE = (20, 40)
 VIDEO_CHECKS = (8, 9, 10, 11, 12)
 
@@ -30,6 +33,26 @@ def _decision(review, report, code, message):
         report["errors"].append(f"[{code}] {message} Corregilo o explicá la decisión en «decisions».")
 
 
+def _audience(review, report):
+    """Check a single intended audience for the entire script, including discovery pieces."""
+    errors = report["errors"]
+    if not explained(review.get("viewer")):
+        errors.append("[audience.missing] Identificá a quién le pasa y en qué situación.")
+    scope = review.get("scope")
+    if scope == FOCUSED:
+        if not explained(review.get("subniche")):
+            errors.append("[audience.subniche] Precisá la especialidad o el caso concreto que une a esas personas.")
+    elif scope == REACH:
+        if "subniche" in review:
+            errors.append("[audience.subniche] En alcance omití subniche. Describí la situación compartida en viewer.")
+    else:
+        errors.append("[audience.scope] Elegí focused para un caso específico o reach para atraer público nuevo.")
+    if not explained(review.get("need")):
+        errors.append("[audience.need] Contá qué necesita resolver esa persona.")
+    if not meaningful(review.get("topic")):
+        errors.append("[audience.topic] Nombrá el tema de esta pieza para poder comparar sus resultados.")
+
+
 def _variant(timeline, item, proofs, script, label, review, report):
     def reject(code, reason):
         report["errors"].append(f"[{label} {code}] {reason}")
@@ -45,6 +68,13 @@ def _variant(timeline, item, proofs, script, label, review, report):
         reject("review.missing", "Falta revisar esta apertura con el cuerpo común.")
         return
     choice = selection(item, label, report)
+    if any(key in item for key in SHARED_AUDIENCE):
+        reject("audience.conflict", "Definí marca, público, necesidad y tema una sola vez en la raíz de la revisión.")
+    if not meaningful(item.get("emotion")):
+        reject("audience.emotion", "Indicá qué emoción esperás despertar con esta apertura.")
+    cue = timeline.locate(item.get("recognition"))
+    if not cue or cue.section != OPENING or not any(character.isalnum() for character in cue.quote):
+        reject("audience.recognition", "Citá en G la frase, placa o toma donde el espectador se reconoce.")
     mode = item.get("mode")
     if not isinstance(mode, str) or mode not in MODES or not meaningful(item.get("promise")):
         reject("promise.missing", "Elegí el enfoque y expresá qué espera descubrir quien mira.")
@@ -103,8 +133,9 @@ def check(packet):
         return report
     if invalid_closing:
         return report
-    if not meaningful(review.get("viewer")):
-        report["errors"].append("[audience.missing] Identificá a quién le pasa y en qué situación.")
+    _audience(review, report)
+    if "profile" in script and "profile" in review and script["profile"] != review["profile"]:
+        report["errors"].append("[audience.profile] Usá la misma marca en el guion y en su revisión privada.")
     items = review.get("openings")
     if not isinstance(items, list):
         items = []

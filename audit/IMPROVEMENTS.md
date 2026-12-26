@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 167 hechas (26 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 169 hechas (28 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (167)
+## Hecho (169)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -177,6 +177,8 @@
 | 2026-12-25 | `1b68db300ccf` | M79 | **Unificar el proyecto, la transcripción y la lista de cortes.** Dos lectores podían aplicar estilos o excepciones distintos a la misma pieza. Ahora buscan project.txt dentro de 3 Edited y leen .cuts.json. Un archivo que mezcla listas de una y de varias fuentes se rechaza antes de editar. No se migran ni se borran los originales. | Pasaron 51 pruebas de corte, 35 de transcripción y 162 de verificación en esta capa. Se probaron el límite de búsqueda del proyecto, la lectura por fuente y el rechazo de listas ambiguas con datos sintéticos. Se excluyeron casos de crudos privados y de otras plataformas. |
 | 2026-12-25 | `4bf11cfd5b2a` | M80 | **Sincronizar cada efecto por su pico y separar las vistas previas.** SoundEvent y peak_sound colocan el pico medido en el instante pedido. El motor recorta el inicio si cae antes del primer cuadro. Las vistas previas usan frames_vN y dejan libre la versión de entrega. El motor comprueba los cortes antes de dibujar para evitar una exportación parcial. | Pasaron 586 pruebas del motor con material sintético. En test_kinetic_style.py se comprobó el pico de los efectos, se previsualizó dos veces sin ocupar la versión siguiente y se rechazó una lista inválida antes de abrir el video. |
 | 2026-12-25 | `1401e4d3f9d9` | M81 | **Resolver las fuentes por configuración y compartir la composición.** La caché podía devolver una tipografía de otra carpeta. Su clave incluye el rol y las carpetas de búsqueda. Se consulta KINETIC_FONTS_DIR y después el sistema. El motor y las hojas de revisión usan la composición actual sin alias anteriores. | Pasaron 587 pruebas del motor, incluidos el cambio de carpeta de fuentes en el mismo proceso, la selección por marca y la composición en cuadros sintéticos. |
+| 2026-12-25 | *sin commit todavía* | M82 | **Sostener un mismo público desde la idea hasta el cierre.** Cada marca distingue datos confirmados de hipótesis. Las tres aperturas comparten público, necesidad y prueba. El estudio de Guido propone quince escenas, cinco por profesión. Multitas separa a quien recibió la multa de quien redacta para clientes. Las referencias se traducen en aperturas propias y el análisis se limita al gancho publicado y a sus resultados conocidos. | El verificador local aceptó las nueve aperturas de tres guiones de ejemplo sobre horas extra, versiones de archivos y una multa con foto borrosa. Rechazó seis variantes con alcance incoherente o con una cita de identificación fuera del gancho. No se midieron resultados de audiencia. |
+| 2026-12-25 | *sin commit todavía* | M83 | **Comprobar en cada gancho dónde se reconoce la misma persona.** La revisión privada pide una sola necesidad, un tema y una situación compartida o un subnicho. Cada apertura aporta una emoción prevista y una cita de voz, placa o toma de ese gancho. Se rechazan las declaraciones incompatibles entre marca, pieza y variantes. La identificación real requiere criterio editorial y resultados. | 63 pruebas de guiones con EKIA en un servidor temporal y el modelo de guardado contrastado con TLC. 111 pruebas del verificador, incluido el vínculo con el guion mediante --script-id antes o después del video. No se modificaron guiones guardados. |
 
 ## En curso (1)
 

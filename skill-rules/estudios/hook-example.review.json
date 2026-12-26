@@ -1,6 +1,9 @@
 {
   "fingerprint": "4981c6159fabe81dfafbb92fbce3eeca50647e4296b36c026656c3fd0c10b4e8",
   "viewer": "Quien empieza a fotografiar objetos en casa con el celular y luz de ventana.",
+  "scope": "reach",
+  "need": "Cambiar la sombra de un objeto sin tocar los ajustes del celular.",
+  "topic": "Luz de ventana",
   "discardedPatterns": [
     {
       "ids": [1, 5, 7, 10],
@@ -57,6 +60,8 @@
     {
       "mode": "intrigue",
       "trigger": "sombra del asa",
+      "emotion": "sorpresa",
+      "recognition": {"at": "G", "field": "card", "quote": "La sombra del asa"},
       "pattern": {
         "id": 11,
         "motive": "contraste",
@@ -75,6 +80,8 @@
     {
       "mode": "intrigue",
       "trigger": "Por qué",
+      "emotion": "curiosidad",
+      "recognition": {"at": "G", "quote": "No toqué ningún ajuste del celu"},
       "pattern": {
         "id": 3,
         "motive": "misterio",
@@ -107,6 +114,8 @@
     {
       "mode": "direct",
       "trigger": "subirías el brillo",
+      "emotion": "alivio",
+      "recognition": {"at": "G", "quote": "Le subirías el brillo a la foto"},
       "pattern": {
         "id": 8,
         "motive": "accion",

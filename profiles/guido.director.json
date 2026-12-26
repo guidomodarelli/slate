@@ -7,9 +7,9 @@
     "music": "auto",
     "identity": "pixel",
     "audience": {
-      "viewer": "Profesionales independientes o estudios chicos con la agenda llena.",
-      "problem": "Pierden tiempo repitiendo tareas y revisando informes.",
-      "stakes": "Cuánto trabajo pueden aceptar sin alargar la jornada.",
+      "viewer": "Quien tiene clientes esperando y revisa un borrador de la IA antes de entregarlo.",
+      "problem": "Al revisar el borrador termina rehaciendo el trabajo.",
+      "stakes": "Postergar el turno del próximo cliente o alargar la jornada.",
       "objection": "¿Voy a terminar corrigiendo todo a mano?",
       "benefit": "Tener más tiempo para atender clientes con las mismas horas de trabajo.",
       "proof": "Mostrar un proceso real autorizado, qué se hacía a mano y qué sigue revisando la persona.",
