@@ -3219,6 +3219,31 @@
         "skill-rules/estudios/sales-structure.md",
         "skill-rules/preproduccion.md"
       ]
+    },
+    {
+      "id": "M77",
+      "title": "Leer y escribir un único formato vigente en toda la edición",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió eliminar la compatibilidad con versiones anteriores de los guiones, videos, estilos, fuentes y configuraciones.",
+      "date": "2026-12-25",
+      "commit": null,
+      "evidence": "Algunos lectores todavía aceptaban rutas, efectos, máscaras o mediciones que el editor ya había descartado. Se unificaron project.txt, cuts/, .cuts.json y los registros de composición y sonido con los que produce el motor. Los originales se conservan. Un proyecto antiguo puede requerir volver a generar los archivos de trabajo.",
+      "verified_by": "Se probaron el corte y la unión de piezas, las fuentes, la composición, el sonido y la verificación de entregas con material sintético. Se comprobó el intercambio de archivos con el kit actual. Se omitieron los casos que necesitan crudos personales y los exclusivos de Windows.",
+      "files": [
+        "AGENTS.md",
+        "cutting/cut_manifest.py",
+        "cutting/piece_join.py",
+        "transcription/settings.py",
+        "styles/kinetic/fonts.py",
+        "styles/kinetic/layout_record.py",
+        "styles/kinetic/sound.py",
+        "verification/reel_contracts.py",
+        "verification/layout_checks.py",
+        "verification/sound_checks.py",
+        "verification/tests/test_verification.py"
+      ]
     }
   ],
   "renamed_paths": [
@@ -3423,12 +3448,12 @@
       "assets/guido/instagram/profile_photo.png"
     ],
     [
-      "<reel>.cortes.json (se sigue leyendo)",
+      "<reel>.cortes.json",
       "<reel>.cuts.json"
     ],
     [
-      "3 Editados/<proyecto>/proyecto.txt (se sigue leyendo)",
-      "3 Editados/<proyecto>/project.txt"
+      "3 Editados/<proyecto>/proyecto.txt",
+      "3 Edited/<proyecto>/project.txt"
     ],
     [
       "<carpeta del reel>/revision/<reel>_cuadros.jpg",

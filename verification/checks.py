@@ -520,10 +520,13 @@ def _spoken_reel_results(reel_path, info, transcription_path, cuts_path, notify)
     results.append(check_loudness(measure_loudness(reel_path)))
     notify("Destellos y efectos de sonido")
     public_render = has_editorial_report(reel_path)
+    layout_path = layout_path_for(reel_path)
+    kinetic, required = project_requirements(reel_path)
+    kinetic = kinetic or has_kinetic_record(reel_path)
     if public_render:
         results += check_editorial_report(reel_path, transcription_path)
-    else:
-        results += check_sound(reel_path, info["duration"])
+    if kinetic or not public_render:
+        results += check_sound(reel_path, required=kinetic)
     notify("Final del audio")
     results.append(check_ending(reel_path, info["duration"], transcription_path))
     notify("Cortes")
@@ -536,23 +539,22 @@ def _spoken_reel_results(reel_path, info, transcription_path, cuts_path, notify)
         piece_checks = check_joined_editorial(manifest, cuts_path)
         results += piece_checks
     notify("Textos y zonas de Instagram")
-    layout_path = layout_path_for(reel_path)
-    kinetic, required = project_requirements(reel_path)
+    layout = None
     if kinetic or not public_render:
         results += check_layout(reel_path, layout_path, (info["width"], info["height"]))
         layout = _readable_layout(layout_path)
-        if kinetic or (layout and layout.video_digest):
+        if kinetic and (layout is not None or not os.path.isfile(layout_path)):
             results += check_delivery(reel_path, layout, manifest, required,
                                       layers_optional=missing_layer_reason(reel_path) is not None)
         if layout is not None:
             results.append(check_kinetic_layers(reel_path, layout))
-        elif not piece_checks:
+        elif not kinetic and not piece_checks:
             results.append(CheckResult(LAYERS_CHECK_NAME, WARNING,
                                        "No hay informes que permitan comprobar las cuatro capas. Revisá a mano el "
                                        "texto animado, la cámara, los gráficos animados y el sonido antes de entregar."))
     notify("Linter editorial")
     motion_graphics = is_motion_graphics_project(project_fields(reel_path))
-    if motion_graphics or ((kinetic or not public_render) and _readable_layout(layout_path) is not None):
+    if motion_graphics or layout is not None:
         # Without a readable layout, «Dirección kinética» and «Layout» already give the error. A 3D piece never has one.
         results += check_editorial_lint(reel_path)
     return results

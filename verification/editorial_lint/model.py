@@ -41,7 +41,7 @@ class LintContext:
     motion_graphics: bool = False
     has_layout: bool = True              # False: a 3D piece, whose engine writes no layout
     rests: list = None                   # [(start, end)] with a still image, or None if not measured
-    camera_moves: bool = True            # what the layout says; an old one does not say it
+    camera_moves: bool = True
 
     def of_kind(self, kind):
         return [element for element in self.elements if element.kind == kind]

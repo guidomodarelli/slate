@@ -4,6 +4,7 @@ El verificador lo usa para controlar que nada se salga del cuadro, caiga en las 
 otro texto o tape la cara. Contrato (el mismo que lee verification/; el sufijo, el esquema, los tipos y los grosores
 están en verification/reel_contracts.py):
     {"schema": "slate.reel_layout/2", "size": [1080, 1920], "fps": 25, "frame_count": N,
+     "camera_motion": true, "transition_times": [2.4], "video_sha256": "…",
      "elements": [{"id": "text-0001", "kind": "text", "label": "PROFESIÓN", "boxes": [[cuadro, x0, y0, x1, y1], …]}, …]}
 kind es text, graphic o face. Cada caja es la de tinta (los píxeles que de verdad se pintan, con alfa ≥ 50 %), en
 píxeles del cuadro de salida, enteros, x1/y1 exclusivos y sin recortar al cuadro. Los textos van de a una palabra
@@ -25,8 +26,7 @@ Cómo se registra: mientras el render dibuja un elemento (`with recorder.element
 se pega sobre otras imágenes (una etiqueta que se arma, la pantalla del celular) no cuenta: solo lo que va al cuadro.
 Los gráficos que dibujan las escenas encima de su fondo (el robotito y los objetos de la escena «sistema», las
 tarjetas, el celular, la carpeta) los dice la escena (Scene.layout_parts) y el render los suma con add_box, como la
-cara: la misma cuenta sirve para avisar antes de dibujar (safe_layout.warn_about_scenes). Esos layouts dicen
-"schema": "slate.reel_layout/2"; los de antes (/1) no los traen.
+cara. La misma cuenta sirve para avisar antes de dibujar (safe_layout.warn_about_scenes).
 """
 import json
 import os
@@ -363,10 +363,10 @@ class LayoutRecorder:
             element.get("visible", []).sort()
             element.get(LAYOUT_EYES_KEY, []).sort()
         return {"schema": LAYOUT_SCHEMA, "size": list(self.size), "fps": self.fps, "frame_count": frame_count,
-                LAYOUT_CAMERA_KEY: self.camera_motion, "elements": elements}
+                LAYOUT_CAMERA_KEY: self.camera_motion, TRANSITIONS: [], "elements": elements}
 
     def write(self, reel_path, frame_count, *, transitions=None, silent_text=False):
-        """Escribe <reel>.layout.json al lado del reel (a un temporal y después lo renombra)."""
+        """Bind a finished layout to its MP4. Frame previews have no export or transition timeline."""
         path = companion_path(reel_path, LAYOUT_SUFFIX)
         temporary = path + TEMPORARY_SUFFIX
         with open(temporary, "w", encoding="utf-8") as layout_file:

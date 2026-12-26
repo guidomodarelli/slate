@@ -19,9 +19,10 @@ sys.path.insert(0, CUTTING_FOLDER)
 import cutting_paths  # noqa: E402,F401
 from checks import load_cuts_manifest, probe_video  # noqa: E402
 from cli_common import use_utf8_output  # noqa: E402
+from kinetic_delivery import video_digest  # noqa: E402
 from layout_checks import load_layout  # noqa: E402
 from piece_join import JoinError, join_pieces, probe_piece, renumber_id  # noqa: E402
-from reel_contracts import (MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,  # noqa: E402
+from reel_contracts import (LAYOUT_SCHEMA, MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,  # noqa: E402
                             MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY,
                             cut_times_in_video, is_multi_source_manifest, text_block_of)
 from thresholds import FFMPEG  # noqa: E402
@@ -47,12 +48,13 @@ def _write(path, data):
         json.dump(data, output_file, ensure_ascii=False)
 
 
-def _layout(frames, text_number, with_eyes=True):
+def _layout(video, frames, text_number, with_eyes=True):
     face = {"id": "face", "kind": "face", "label": "cara", "boxes": [[0, 60, 80, 150, 200], [frames - 1, 62, 80, 152, 200]]}
     if with_eyes:
         face["eyes"] = [[0, 105, 120], [frames - 1, 107, 121]]
     text_id = f"text-{text_number:04d}"
-    return {"schema": "slate.reel_layout/2", "size": list(SIZE), "fps": FPS, "frame_count": frames,
+    return {"schema": LAYOUT_SCHEMA, "size": list(SIZE), "fps": FPS, "frame_count": frames,
+            "video_sha256": video_digest(video), "camera_motion": True, "transition_times": [],
             "elements": [face,
                          {"id": f"{text_id}-01", "kind": "text", "label": "HOLA", "boxes": [[2, 20, 300, 120, 340]],
                           "weight": "heavy", "accent": True, "behind_person": True, "visible": [[2, 0.9]]},
@@ -77,7 +79,8 @@ def _make_project(folder, body_source="raw.mp4", with_layout=True):
                {MANIFEST_SOURCE_KEY: f"../{source}", MANIFEST_TRANSCRIPTION_KEY: f"../{transcription}",
                 MANIFEST_SEGMENTS_KEY: RAW_SEGMENTS[name]})
         if with_layout:
-            _write(os.path.join(pieces, f"{name}_v1.layout.json"), _layout(frames, 3 if name == "hook" else 1))
+            _write(os.path.join(pieces, f"{name}_v1.layout.json"), _layout(video, frames, 3 if name == "hook" else 1))
+            _sound_record(video, [])
         _write(os.path.join(folder, f"{name}_cut.words.json"),
                [{"word": f"{name}uno", "start": 0.1, "end": 0.5, "conf": 0.9},
                 {"word": f"{name}dos", "start": 0.6, "end": 1.0}])
@@ -270,18 +273,18 @@ def test_same_source_rounding_never_moves_the_effects_away_from_the_cuts():
 
 
 def test_join_verifies_each_piece_and_rebases_transition_times():
-    from kinetic_delivery import video_digest
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder)
         for name, frames in (("hook", HOOK_FRAMES), ("body", BODY_FRAMES)):
-            layout = dict(_layout(frames, 1), camera_motion=True, transition_times=[0.25],
-                          video_sha256=video_digest(paths[name]))
+            layout = dict(_layout(paths[name], frames, 1), transition_times=[0.25])
             _write(os.path.splitext(paths[name])[0] + ".layout.json", layout)
         output = os.path.join(folder, "final.mp4")
         pieces = [paths["hook"], paths["body"]]
         joined = load_layout(join_pieces(pieces, output).layout)
         assert joined.video_digest == video_digest(output)
         assert joined.transitions == (0.25, HOOK_FRAMES / FPS + 0.25)
+        with open(os.path.join(folder, "final.sound.json"), encoding="utf-8") as mix_file:
+            assert "light_leaks" not in json.load(mix_file)
         layout["video_sha256"] = video_digest(output)
         _write(os.path.splitext(paths["body"])[0] + ".layout.json", layout)
         try:
@@ -292,11 +295,32 @@ def test_join_verifies_each_piece_and_rebases_transition_times():
             raise AssertionError("Una pieza con informes ajenos no debe producir un MP4 con huella válida.")
 
 
+def test_join_refuses_retired_or_incomplete_kinetic_layouts_before_writing_a_video():
+    with tempfile.TemporaryDirectory() as folder:
+        paths = _make_project(folder)
+        for field in ("schema", "camera_motion", "video_sha256", "transition_times"):
+            for name, frames in (("hook", HOOK_FRAMES), ("body", BODY_FRAMES)):
+                layout = _layout(paths[name], frames, 1)
+                if field == "schema":
+                    layout[field] = "slate.reel_layout/1"
+                elif name == "hook":
+                    layout.pop(field)
+                _write(os.path.splitext(paths[name])[0] + ".layout.json", layout)
+            output = os.path.join(folder, "joined.mp4")
+            try:
+                join_pieces(list(paths.values()), output)
+            except JoinError as error:
+                assert field in str(error) and "hook" in str(error), error
+            else:
+                raise AssertionError(f"Se unieron piezas con {field} inválido")
+            assert not os.path.exists(output)
+
+
 def test_camera_in_one_piece_counts_for_the_final_cut():
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder)
         for name, frames in (("hook", HOOK_FRAMES), ("body", BODY_FRAMES)):
-            layout = dict(_layout(frames, 1), camera_motion=name == "body")
+            layout = dict(_layout(paths[name], frames, 1), camera_motion=name == "body")
             _write(os.path.splitext(paths[name])[0] + ".layout.json", layout)
         output = os.path.join(folder, "final.mp4")
         result = join_pieces([paths["hook"], paths["body"]], output)
@@ -351,7 +375,8 @@ def _sound_record(piece_path, effects, light_leaks=(), music=()):
     """music: (file, start, end, above_voice_db) for each background track of the piece."""
     from reel_contracts import SOUND_SCHEMA, SOUND_SUFFIX, companion_path
     _write(companion_path(piece_path, SOUND_SUFFIX),
-           {"schema": SOUND_SCHEMA, "voice_reference_dbfs": -30.0, "light_leaks": list(light_leaks),
+           {"schema": SOUND_SCHEMA, "voice_reference_dbfs": -30.0,
+            **({"light_leaks": list(light_leaks)} if light_leaks else {}),
             "effects": [{"time": time, "kind": kind, "family": family, "level": level, "above_voice_db": above}
                         for time, kind, family, level, above in effects],
             "music": [{"file": file, "start": start, "end": end, "level_db": -20.0, "above_voice_db": above,
@@ -380,20 +405,27 @@ def test_joins_the_sound_records_so_the_verifier_sees_the_whole_reel():
         assert record["light_leaks"] == [round(hook_seconds, 3)]
         assert [(track["start"], track["end"], track["above_voice_db"]) for track in record["music"]] == [
             (0.0, 1.2, -20.0), (round(hook_seconds, 3), round(1.8 + hook_seconds, 3), -12.0)], record["music"]
-        statuses = {check.name: check.status for check in check_sound(reel, 3.0)}
+        statuses = {check.name: check.status for check in check_sound(reel)}
         assert statuses["Booms"] == "error" and statuses["Destellos"] == "error", statuses
         assert statuses["Música"] == "error", "la música del cuerpo, muy alta, se ve en el reel unido"
 
 
-def test_a_sound_record_in_only_some_pieces_is_left_out_with_a_warning():
-    from reel_contracts import SOUND_SUFFIX, companion_path
+def test_incomplete_kinetic_reports_cannot_be_dropped_during_a_join():
+    from reel_contracts import LAYOUT_SUFFIX, SOUND_SUFFIX, companion_path
+
     with tempfile.TemporaryDirectory() as folder:
         paths = _make_project(folder)
-        _sound_record(paths["body"], [])
         reel = os.path.join(folder, "reel.mp4")
-        result = join_pieces([paths["hook"], paths["body"]], reel)
-        assert not os.path.exists(companion_path(reel, SOUND_SUFFIX))
-        assert any("sonido" in warning for warning in result.warnings), result.warnings
+        for suffix in (SOUND_SUFFIX, LAYOUT_SUFFIX):
+            os.remove(companion_path(paths["hook"], suffix))
+            try:
+                join_pieces([paths["hook"], paths["body"]], reel)
+            except JoinError as error:
+                assert "hook_v1" + suffix in str(error), error
+            else:
+                raise AssertionError(f"Se publicó un reel con un informe {suffix} incompleto")
+            assert not os.path.exists(reel)
+            _sound_record(paths["hook"], [])
 
 QUIET_HOOK_DB, LOUD_BODY_DB = -32, -22     # el cuerpo suena 10 dB más fuerte que el gancho
 # Una voz de prueba: un tono parejo con un golpe corto (como una «p») cada 0,3 s, muy por encima de su volumen. Con
@@ -427,7 +459,7 @@ def test_the_joined_reel_is_at_minus_14_with_one_fixed_gain():
     from checks import measure_loudness
     from reel_contracts import TARGET_LOUDNESS_LUFS
     with tempfile.TemporaryDirectory() as folder:
-        paths = _make_project(folder)
+        paths = _make_project(folder, with_layout=False)
         _louder_body(paths)
         reel = os.path.join(folder, "reel_h1_v1.mp4")
         result = join_pieces([paths["hook"], paths["body"]], reel)

@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 162 hechas (26 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 163 hechas (27 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (162)
+## Hecho (163)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -172,6 +172,7 @@
 | 2026-12-24 | *sin commit todavía* | M74 | **Verificar la selección de los patrones de gancho y comparar los motivos para seguir mirando.** El control de promesa y prueba admitía nueve aperturas sin justificar qué patrón se había elegido. En un mismo anuncio, G1 y G3 pedían descubrir las diferencias entre dos fotos. Ahora se revisan las once familias, la pertenencia de las cinco variantes, las elecciones y descartes y cada par de aperturas. Sigue siendo posible justificar un enfoque propio. | Con las revisiones anteriores se detectaron nueve elecciones sin justificar y el parecido entre G1 y G3. En una copia de Reloop pasaron las nueve aperturas revisadas. Repetir el motivo en cualquiera de los nueve pares impidió guardar y conservó el contenido. TLC y Python coincidieron en 1.952 decisiones. Cinco fallos intencionales generaron contraejemplos. La revisión semántica y la medición con público siguen siendo necesarias. |
 | 2026-12-25 | *sin commit todavía* | M75 | **Elegir qué mostrar al abrir un reel y revisar el ritmo sin bloquear el guardado.** La curiosidad puede estar en el método, en el camino o en el desenlace. Las preguntas de apertura distinguen esas promesas y piden ubicarlas en el cuerpo. Las referencias de 7 y 10 segundos generaban errores aunque la lectura fuese natural. Ahora solo avisan. Las tres alternativas comparten cuerpo y la grabación hablada conserva la cámara fija con un cambio de ángulo opcional. | 59 pruebas de guiones, incluidas la integración con EKIA y la comparación de decisiones con TLC. Se verificó que mostrar el resultado permite reservar el método y que adelantar ese método sigue requiriendo revisión. |
 | 2026-12-25 | *sin commit todavía* | M76 | **Compartir criterios de guion entre clientes y separar cada intención de las preferencias personales.** Las alternativas de pérdida, ganancia y curiosidad se evaluaban en la ficha de Guido. La guía común ahora las ofrece a cualquier cuenta. Las ventas distinguen productos y servicios. La ficha de cada cuenta conserva su público, sus ejemplos y sus condiciones. | Se revisaron las referencias entre las guías y las fichas y el recorrido para cuentas sin ficha. Pasaron 59 pruebas de guiones con EKIA y TLC, además de las del estudio de intriga. La comprobación de las skills instaladas se omitió porque el kit no las tiene instaladas localmente. |
+| 2026-12-25 | *sin commit todavía* | M77 | **Leer y escribir un único formato vigente en toda la edición.** Algunos lectores todavía aceptaban rutas, efectos, máscaras o mediciones que el editor ya había descartado. Se unificaron project.txt, cuts/, .cuts.json y los registros de composición y sonido con los que produce el motor. Los originales se conservan. Un proyecto antiguo puede requerir volver a generar los archivos de trabajo. | Se probaron el corte y la unión de piezas, las fuentes, la composición, el sonido y la verificación de entregas con material sintético. Se comprobó el intercambio de archivos con el kit actual. Se omitieron los casos que necesitan crudos personales y los exclusivos de Windows. |
 
 ## En curso (1)
 
@@ -258,8 +259,8 @@ Los archivos y carpetas del repo pasaron a inglés y a minúsculas. El informe d
 | `Assets/objetos/documento_<tipo>.png` | `assets/objects/document_<kind>.png` |
 | `Assets/guido/instagram/perfil.json` | `assets/guido/instagram/profile.json` |
 | `Assets/guido/instagram/foto_perfil.png` | `assets/guido/instagram/profile_photo.png` |
-| `<reel>.cortes.json (se sigue leyendo)` | `<reel>.cuts.json` |
-| `3 Editados/<proyecto>/proyecto.txt (se sigue leyendo)` | `3 Editados/<proyecto>/project.txt` |
+| `<reel>.cortes.json` | `<reel>.cuts.json` |
+| `3 Editados/<proyecto>/proyecto.txt` | `3 Edited/<proyecto>/project.txt` |
 | `<carpeta del reel>/revision/<reel>_cuadros.jpg` | `<carpeta del reel>/review/<reel>_frames.jpg` |
 | `3 Editados/<proyecto>/cuadros_v<N>/` | `3 Editados/<proyecto>/frames_v<N>/` |
 | `3 Editados/<proyecto>/<crudo>_corte.mp4` | `3 Editados/<proyecto>/<crudo>_cut.mp4` |

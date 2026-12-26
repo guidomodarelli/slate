@@ -3,6 +3,7 @@
 El motor kinético escribe, por cada cuadro de salida, la caja de tinta de cada texto, de cada gráfico y de la cara
 (contrato «slate.reel_layout/2»; el sufijo, el esquema, los tipos y los grosores están en reel_contracts.py):
     {"schema": "slate.reel_layout/2", "size": [1080, 1920], "fps": 25, "frame_count": N,
+     "camera_motion": true, "transition_times": [2.4], "video_sha256": "…",
      "elements": [{"id": "text-0001", "kind": "text", "label": "PROFESIÓN", "boxes": [[cuadro, x0, y0, x1, y1], …]},
                   {"id": "xp-bar", "kind": "graphic", "label": "barra de XP", "boxes": […]},
                   {"id": "system-scene-05440-node-2", "kind": "graphic", "label": "objeto pixel «target» de la "
@@ -10,8 +11,7 @@ El motor kinético escribe, por cada cuadro de salida, la caja de tinta de cada 
                   {"id": "face", "kind": "face", "label": "cara", "boxes": […]}]}
 Los cuadros van desde 0; x1 e y1 son exclusivos y una caja se puede salir del cuadro (eso es lo que se controla).
 Los gráficos de las escenas (el robotito y los objetos de la escena «sistema», las tarjetas, el celular, la carpeta)
-van como cualquier gráfico desde el esquema /2; un layout /1 (motor anterior al 27/11/2026) no los trae, y el chequeo
-de Instagram lo dice.
+se verifican junto con los demás gráficos.
 Claves opcionales por elemento: «behind_person» (true si el texto va detrás de la persona: no tapa la cara), «scene»
 (el nombre de la escena gráfica a la que pertenece: sirve para ver escenas repetidas o muy cortas), «visible»
 ([[cuadro, fracción], …]: qué parte de la tinta de un texto de detrás no tapa la persona), «unmasked_of» (el id de
@@ -46,7 +46,7 @@ from reel_contracts import TRANSITIONS, VIDEO_DIGEST
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
                              FRAME_SIZE, cautions, intrusions, stands_out)
 from reel_contracts import (eye_band_box, KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_LETTERS_KEY,
-                            LAYOUT_SILENT_KEY, LAYOUT_SCHEMA, LAYOUT_SCHEMAS, LAYOUT_SUFFIX, LAYOUT_WEIGHTS, LEGACY_LAYOUT_SCHEMAS,
+                            LAYOUT_SILENT_KEY, LAYOUT_SCHEMA, LAYOUT_SUFFIX, LAYOUT_WEIGHTS,
                             companion_path, text_block_of)
 from results import ERROR, INFO, OK, WARNING, CheckResult
 from thresholds import (EYE_BAND_MIN_OVERLAP_RATIO, FACE_COVER_RATIO, FACE_OVAL_ROWS, FAST_MOTION_PX_PER_FRAME, GRAPHIC_FACE_COVER_RATIO,
@@ -58,9 +58,6 @@ BOX_FIELDS = 5
 EYE_FIELDS = 3
 MAX_LISTED_PROBLEMS = 6
 SIDE_NAMES = ("izquierdo", "de arriba", "derecho", "de abajo")
-LEGACY_LAYOUT_NOTE = ("el layout es de un motor anterior al 27/11/2026 y no anota los gráficos de las escenas (el "
-                      "robotito y los objetos de la escena «sistema», las tarjetas, el celular, la carpeta): si el reel "
-                      "tiene alguna, mirala en la hoja de cuadros o renderizalo de nuevo")
 
 
 @dataclass(frozen=True, eq=False)
@@ -86,8 +83,7 @@ class Layout:
     fps: float
     frame_count: int
     elements: tuple
-    schema: str = LAYOUT_SCHEMA   # el de un layout leído; uno de LEGACY_LAYOUT_SCHEMAS no trae las escenas
-    camera_motion: bool = None
+    camera_motion: bool
     video_digest: str = ""
     transitions: tuple = ()
     silent_text: bool = False   # a short piece without a voice, as marked by the engine (LAYOUT_SILENT_KEY)
@@ -147,17 +143,16 @@ def _parse_element(index, item, name):
                    item.get("accent", False), item.get("weight", ""), eyes, item.get(LAYOUT_LETTERS_KEY, False))
 
 
-def load_layout(path):
-    """Lee y revisa la forma de <reel>.layout.json. ValueError con lo que está mal."""
+def read_layout_record(path):
+    """Read the shared layout header, preserving raw frame arrays for joining pieces."""
     name = os.path.basename(path)
     try:
         with open(path, encoding="utf-8") as layout_file:
             data = json.load(layout_file)
     except json.JSONDecodeError as error:
         raise ValueError(f"«{name}» no es un JSON válido ({error.msg}, línea {error.lineno})") from error
-    if not isinstance(data, dict) or data.get("schema") not in LAYOUT_SCHEMAS:
-        raise ValueError(f"«{name}» tiene que decir \"schema\": \"{LAYOUT_SCHEMA}\" (o uno anterior: "
-                         f"{', '.join(LEGACY_LAYOUT_SCHEMAS)})")
+    if not isinstance(data, dict) or data.get("schema") != LAYOUT_SCHEMA:
+        raise ValueError(f"«{name}» requiere «schema» igual a «{LAYOUT_SCHEMA}». Volvé a renderizar la pieza.")
     size, fps, frame_count = data.get("size"), data.get("fps"), data.get("frame_count")
     if not (isinstance(size, list) and len(size) == 2 and all(_is_integer(value) and value > 0 for value in size)):
         raise ValueError(f"en «{name}», «size» tiene que ser [ancho, alto] en píxeles")
@@ -167,16 +162,23 @@ def load_layout(path):
         raise ValueError(f"en «{name}», «frame_count» tiene que ser un entero")
     if not isinstance(data.get("elements"), list):
         raise ValueError(f"en «{name}», «elements» tiene que ser una lista")
-    elements = tuple(_parse_element(index, item, name) for index, item in enumerate(data["elements"]))
-    camera_motion = data.get(LAYOUT_CAMERA_KEY)
-    if LAYOUT_CAMERA_KEY in data and not isinstance(camera_motion, bool):
+    if not isinstance(data.get(LAYOUT_CAMERA_KEY), bool):
         raise ValueError(f"En «{name}», {LAYOUT_CAMERA_KEY} debe ser true o false.")
-    transitions = data.get(TRANSITIONS, [])
+    transitions = data.get(TRANSITIONS)
     if not isinstance(transitions, list) or any(type(time) not in (int, float) or not math.isfinite(time)
                                                 for time in transitions):
-        raise ValueError(f"Transiciones inválidas en {path}. Regenerá el layout.")
-    return Layout(tuple(size), float(fps), frame_count, elements, camera_motion=camera_motion, schema=data["schema"],
-                  video_digest=data.get(VIDEO_DIGEST, ""), transitions=tuple(transitions),
+        raise ValueError(f"«{TRANSITIONS}» debe ser una lista de tiempos en «{name}». Regenerá el layout.")
+    return data
+
+
+def load_layout(path):
+    """Parse a layout into elements with frame-indexed bounds for visual checks."""
+    data = read_layout_record(path)
+    name = os.path.basename(path)
+    elements = tuple(_parse_element(index, item, name) for index, item in enumerate(data["elements"]))
+    return Layout(tuple(data["size"]), float(data["fps"]), data["frame_count"], elements,
+                  camera_motion=data[LAYOUT_CAMERA_KEY], video_digest=data.get(VIDEO_DIGEST, ""),
+                  transitions=tuple(data[TRANSITIONS]),
                   silent_text=data.get(LAYOUT_SILENT_KEY) is True)
 
 
@@ -296,8 +298,7 @@ def check_instagram_zones(layout):
     """Textos y gráficos debajo de lo que dibuja Instagram o pegados al borde (aviso). En la zona de precaución de
     arriba («+ Reels Amigos», solo en el primer reel) un texto que se distingue de la interfaz (stands_out) es
     información; uno que no, o un gráfico, es aviso: se confunde con los botones o lo tapa esa fila. Los gráficos de
-    las escenas cuentan como cualquier gráfico; si el layout es de antes de que el motor los anotara (esquema /1), se
-    dice que no se controlaron. Las letras de un gráfico («letters», el «LEVEL UP!» pixel) se juzgan como un texto
+    las escenas cuentan como cualquier gráfico. Las letras de un gráfico («letters», el «LEVEL UP!» pixel) se juzgan como un texto
     (Guido: «ciertas letras que son gruesas y grandes, no importa si van un poco por encima del borde superior»)."""
     width, height = layout.size
     problems = []
@@ -338,8 +339,6 @@ def check_instagram_zones(layout):
     if distinct:
         notes.append(f"en la zona de precaución de arriba van {', '.join(distinct)}, que se distingue"
                      f"{'n' if len(distinct) > 1 else ''} de la interfaz (en el primer reel ahí está «+ Reels Amigos»)")
-    if layout.schema in LEGACY_LAYOUT_SCHEMAS:
-        notes.append(LEGACY_LAYOUT_NOTE)
     if problems:
         result = _result("Instagram", WARNING, problems, "")
         return CheckResult(result.name, result.status, "\n".join([result.detail] + notes))

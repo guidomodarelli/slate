@@ -4,8 +4,9 @@ from pathlib import Path
 import numpy as np
 
 from phrase_continuity import intentional_cuts, join_warnings
-from reel_contracts import (JOINED_PATH_KEYS, JOINED_PIECES_KEY, PAUSES_SUFFIX, CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY, MANIFEST_SEGMENTS_KEY,
-                            MANIFEST_SOURCE_KEY, SOUND_SUFFIX, companion_path, cut_times_in_video, find_cuts_manifest,
+from reel_contracts import (CUT_SUFFIX, CUTS_FOLDER, CUTS_MANIFEST_SUFFIX, JOINED_PATH_KEYS, JOINED_PIECES_KEY,
+                            MANIFEST_PIECE_DURATION_KEY, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, PAUSES_SUFFIX,
+                            PIECES_FOLDER, SOUND_SUFFIX, companion_path, cut_times_in_video, find_cuts_manifest,
                             manifest_pieces, rebase_cuts_manifest)
 from thresholds import ANALYSIS_SAMPLE_RATE
 from voice_analysis import load_mono
@@ -15,13 +16,13 @@ def _cut_for(reel, manifest):
     from checks import load_cuts_manifest
 
     matches = []
-    folders = {reel.parent, reel.parent.parent / "cuts", reel.parent / "cuts"}
-    if reel.parent.parent.name == "pieces":
-        folders.add(reel.parent.parent.parent / "cuts")
+    folders = {reel.parent, reel.parent.parent / CUTS_FOLDER, reel.parent / CUTS_FOLDER}
+    if reel.parent.parent.name == PIECES_FOLDER:
+        folders.add(reel.parent.parent.parent / CUTS_FOLDER)
     for folder in folders:
         for sibling in folder.glob(f"*{CUTS_MANIFEST_SUFFIX}"):
             cut = sibling.with_name(sibling.name[:-len(CUTS_MANIFEST_SUFFIX)] + ".mp4")
-            if folder.name != "cuts" and not cut.stem.endswith(("_cut", "_corte")):
+            if folder.name != CUTS_FOLDER and not cut.stem.endswith(CUT_SUFFIX):
                 continue
             if cut.resolve() == reel or Path(companion_path(cut, SOUND_SUFFIX)).exists():
                 continue

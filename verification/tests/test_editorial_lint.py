@@ -2,8 +2,7 @@
 
 Run with the kit Python (no pytest needed):  python verification/tests/test_editorial_lint.py
 The example reels are built from the real measurements of the ones in "3 Edited" (a poor reel like reel_v6 from
-Multitas-descargo and a rich one like IMG_5167 reel_v2); if those files are in the project folder, the tests also run
-against them.
+Multitas-descargo and a rich one like IMG_5167 reel_v2). All MP4s are generated in temporary folders.
 """
 import json
 import os
@@ -29,7 +28,7 @@ from layout_checks import Element  # noqa: E402
 from lint_reel import main as lint_main  # noqa: E402
 from editorial_lint.measures import illustrations_of  # noqa: E402
 from reel_contracts import (COMMENT_LABEL_PREFIX, KIND_FACE, KIND_GRAPHIC, KIND_TEXT, SOUND_EFFECT_TIME_KEY,  # noqa: E402
-                            SOUND_EFFECTS_KEY)
+                            LAYOUT_SCHEMA, LAYOUT_SUFFIX, SOUND_EFFECTS_KEY, SOUND_SUFFIX, companion_path)
 from results import explained  # noqa: E402
 from results import ERROR, INFO, WARNING  # noqa: E402
 from thresholds import FFMPEG  # noqa: E402
@@ -44,7 +43,6 @@ FPS = 25
 FRAME_SIZE = (1080, 1920)
 POOR_SECONDS = 22.8
 RICH_SECONDS = 41.5
-REAL_REELS_RELATIVE = os.path.join("3 Edited", "Multitas-descargo", "hook-1")
 ALL_RULE_IDS = {"story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds",
@@ -482,11 +480,11 @@ def _write_reel_files(folder, context, name="reel.mp4"):
         if element.weight:
             item["weight"] = element.weight
         elements.append(item)
-    layout = {"schema": "slate.reel_layout/2", "size": list(context.size), "fps": context.fps,
+    layout = {"schema": LAYOUT_SCHEMA, "size": list(context.size), "fps": context.fps, "transition_times": [],
               "frame_count": round(context.duration * context.fps), "camera_motion": True, "elements": elements}
-    with open(os.path.join(folder, "reel.layout.json"), "w", encoding="utf-8") as layout_file:
+    with open(companion_path(reel, LAYOUT_SUFFIX), "w", encoding="utf-8") as layout_file:
         json.dump(layout, layout_file)
-    with open(os.path.join(folder, "reel.sound.json"), "w", encoding="utf-8") as sound_file:
+    with open(companion_path(reel, SOUND_SUFFIX), "w", encoding="utf-8") as sound_file:
         json.dump(context.sound, sound_file)
     return reel
 
@@ -544,46 +542,37 @@ def test_a_kinetic_reel_without_layout_is_an_error_and_another_format_is_only_in
         reel = os.path.join(folder, "reel.mp4")
         open(reel, "wb").close()
         assert [result.status for result in check_editorial_lint(reel, measure_video=False)] == [INFO]
-        with open(os.path.join(folder, "reel.sound.json"), "w", encoding="utf-8") as sound_file:
+        with open(companion_path(reel, SOUND_SUFFIX), "w", encoding="utf-8") as sound_file:
             json.dump(_sound(["subtle"]), sound_file)
         assert [result.status for result in check_editorial_lint(reel, measure_video=False)] == [ERROR]
+        os.remove(companion_path(reel, SOUND_SUFFIX))
+        with open(companion_path(reel, LAYOUT_SUFFIX), "w", encoding="utf-8") as layout_file:
+            json.dump({"schema": "slate.reel_layout/1", "elements": []}, layout_file)
+        assert [result.status for result in check_editorial_lint(reel, measure_video=False)] == [ERROR]
+        os.remove(companion_path(reel, LAYOUT_SUFFIX))
         with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project_file:
             project_file.write("estilo: kinetic\n")
-        os.remove(os.path.join(folder, "reel.sound.json"))
         assert [result.status for result in check_editorial_lint(reel, measure_video=False)] == [ERROR]
 
 
-def _real_reels_folder():
-    """The folder of the real reels: "3 Edited" is not in git, it lives in the repo main copy."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    try:
-        common = subprocess.run(["git", "-C", here, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                                capture_output=True, text=True, check=True).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return None
-    candidate = os.path.join(os.path.dirname(common), REAL_REELS_RELATIVE)
-    return candidate if os.path.isdir(candidate) else None
-
-
-def _real_reel(folder, name):
-    """A real reel in the one-folder-per-version layout (hook-1/v6/reel_v6.mp4) or in the old loose one."""
-    for candidate in (os.path.join(folder, name), os.path.join(folder, name[len("reel_"):-len(".mp4")], name)):
-        if os.path.isfile(candidate):
-            return candidate
-    return None
-
-
-def test_the_real_multitas_reels_v6_and_v8_fail():
-    folder = _real_reels_folder()
-    if folder is None or _real_reel(folder, "reel_v6.mp4") is None:
-        print("    (omitida: no está «3 Edited/Multitas-descargo» en esta copia)")
-        return
-    v6 = {finding.rule_id: finding.severity for finding in lint_reel(_real_reel(folder, "reel_v6.mp4"))}
-    assert v6["graphics.no-full-screen-scene"] == ERROR and v6["rhythm.bare-stretch"] == ERROR, v6
-    assert v6["transitions.no-pixelate"] == WARNING
-    v8 = {finding.rule_id: finding.severity for finding in lint_reel(_real_reel(folder, "reel_v8.mp4"))}
-    assert v8["graphics.too-small"] == ERROR and v8["graphics.no-full-screen-scene"] == ERROR, v8
-    assert "transitions.no-pixelate" not in v8
+def test_two_versions_of_the_same_project_use_their_own_illustrations_and_pixelates():
+    with tempfile.TemporaryDirectory() as folder:
+        plain = poor_context()
+        icons = tuple(_illustration(f"floating-icon-{index:04d}", 1 + index * 3, 2 + index * 3, 150, 209)
+                      for index in range(6))
+        with_icons = replace(plain, elements=plain.elements + icons)
+        reports = []
+        for version, context, pixelated in ((1, plain, set()), (2, with_icons, {38, 39, 40})):
+            version_folder = os.path.join(folder, "hook-1", f"v{version}")
+            os.makedirs(version_folder)
+            reel = _write_reel_files(version_folder, context, name=f"reel_v{version}.mp4")
+            _noise_video(reel, pixelated, count=round(context.duration * context.fps))
+            reports.append({finding.rule_id: finding.severity for finding in lint_reel(reel)})
+    initial, revised = reports
+    assert initial["graphics.no-full-screen-scene"] == initial["rhythm.bare-stretch"] == ERROR, initial
+    assert initial["transitions.no-pixelate"] == WARNING, initial
+    assert revised["graphics.too-small"] == revised["graphics.no-full-screen-scene"] == ERROR, revised
+    assert "transitions.no-pixelate" not in revised, revised
 
 
 # ── Breaths kept at full volume (IMG_5304 v1, 15/12/2026) ──

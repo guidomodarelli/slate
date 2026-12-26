@@ -4,14 +4,14 @@ The engine measures every effect and the background music against the voice when
 taking the reel to -14 LUFS, which moves everything by the same gain) and leaves it in the record (contract in
 reel_contracts.py). Guido, 03/12/2026: "siento como que le falta algo. Incluso pensaba poner alguna música de fondo",
 and he chose "Muchos, sin tapar la voz": many effects again, none of them louder than the voice. Checked here:
-  · Destellos (error): a new reel has no light leaks (LightLeak) on its cuts (Guido, 30/11/2026; still out).
+  · Destellos (error): any reported light leak blocks delivery.
   · Efectos de interfaz (error): pop, tick, click, soft_whoosh and chime stay at least -INTERFACE_MAX_ABOVE_VOICE_DB
     under the voice.
   · Booms (error): an impact or whoosh is never louder than the voice (EFFECT_MAX_ABOVE_VOICE_DB) and two of them never
     step on each other (closer than BOOM_MIN_GAP_SECONDS). There is no cap on how many since 03/12/2026.
   · Música (error): the background music stays MUSIC_MAX_ABOVE_VOICE_DB under the voice while it sounds and
     MUSIC_MAX_PAUSE_ABOVE_VOICE_DB in the pauses. A reel without music says so (info).
-Un reel sin registro se renderizó antes del 30/11/2026 (o no es del motor kinético): pasa, con una línea que lo dice.
+Each kinetic export includes a mix record even if its list of effects is empty.
 """
 import json
 import os
@@ -67,11 +67,9 @@ def check_light_leaks(record):
         return CheckResult(LIGHT_LEAKS_CHECK_NAME, OK, "sin destellos en los cortes")
     times = _listed([f"{time:.1f} s" for time in leaks])
     return CheckResult(LIGHT_LEAKS_CHECK_NAME, ERROR,
-                       f"ERROR: el reel tiene {len(leaks)} destellos (LightLeak) en {times}. POR QUÉ: Guido los sacó del "
-                       f"estilo kinético el 30/11/2026 («Quiero sacar el efecto visual de transición») y el 03/12/2026, "
-                       f"al volver las transiciones, eligió solo el zoom con desenfoque y el pixelado. CÓMO: en el "
-                       f"reel_plan.py dejá light_leaks=[] (o sacá el argumento); para marcar el corte, usá "
-                       f"pixelates=[Pixelate(segundo)]; {PLAN_FIX}.")
+                       f"ERROR: «{SOUND_LIGHT_LEAKS_KEY}» registra {len(leaks)} destellos en {times}. POR QUÉ: el "
+                       f"estilo kinético excluye los destellos. CÓMO: quitá ese efecto de las piezas afectadas, "
+                       f"usá un pixelado si querés marcar el corte y {PLAN_FIX}.")
 
 
 def check_interface_effects(record):
@@ -144,12 +142,13 @@ def has_music(reel_path):
     return bool((load_sound_record(reel_path)[0] or {}).get(SOUND_MUSIC_KEY))
 
 
-def check_sound(reel_path, duration_seconds):
-    """Los chequeos de destellos, efectos de sonido y música del reel (lista de CheckResult). duration_seconds queda
-    por compatibilidad: desde el 03/12/2026 los «boom» no tienen tope por duración."""
+def check_sound(reel_path, *, required=False):
+    """Check the recorded mix. Only the kinetic engine produces this report."""
     record, path = load_sound_record(reel_path)
     if record is None:
+        if required:
+            return [CheckResult(SOUND_CHECK_NAME, ERROR,
+                                f"Falta «{os.path.basename(path)}». Volvé a exportar el reel kinético con su mezcla.")]
         return [CheckResult(SOUND_CHECK_NAME, INFO,
-                            f"sin {os.path.basename(path)}: el reel se renderizó antes del 30/11/2026 o no es del "
-                            f"motor kinético, así que no se controlaron destellos, efectos de sonido ni música")]
+                            f"Sin «{os.path.basename(path)}» no se controlaron destellos, efectos de sonido ni música.")]
     return [check_light_leaks(record), check_interface_effects(record), check_booms(record), check_music(record)]
