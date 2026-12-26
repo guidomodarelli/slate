@@ -376,9 +376,41 @@ def make_motion_strips(reel_path, fps, frame_count, frame_size, layout=None, cut
     return pages, strips
 
 
+def complete_caption_frames(frames, layout):
+    """Reserve a phone sample with all the words of each highlighted stack on screen."""
+    blocks = {}
+    for word in layout.elements:
+        block = text_block_of(word.id)
+        if block and word.kind == KIND_TEXT and word.boxes:
+            blocks.setdefault(block, []).append(word)
+    required = set()
+    transitions = {round(time * layout.fps) for time in layout.transitions}
+    for words in blocks.values():
+        if len(words) < 2 or not any(word.weight == "heavy" for word in words):
+            continue
+        shared = sorted(set.intersection(*(set(word.boxes) for word in words)))
+        if shared:
+            clean = [frame for frame in shared if frame not in transitions] or shared
+            required.add(clean[len(clean) // 2])
+    # Keep the full sequence in the motion strips. Prefer a settled caption on the phone sheet.
+    nearby = {frame + delta for frame in required for delta in (-1, 0, 1)}
+    samples = set(frames)
+    other = sorted(samples - nearby - transitions)
+    if not other and not required:
+        return sorted(samples)
+    available = PHONE_SHEET_MAX_TILES - len(required)
+    if available <= 0:
+        return sorted(required)
+    if len(other) > available:
+        other = [other[round(index * (len(other) - 1) / max(1, available - 1))] for index in range(available)]
+    return sorted(required.union(other))
+
+
 def make_review_sheets(reel_path, fps, frame_count, frame_size, phone_frames, layout=None, cuts_path=None,
                        folder=None):
     """La hoja a tamaño celu (con phone_frames, los cuadros de la hoja de cuadros) y las tiras de movimiento."""
+    if layout:
+        phone_frames = complete_caption_frames(phone_frames, layout)
     phone_pages = make_phone_sheet(reel_path, phone_frames, fps, folder)
     motion_pages, strips = make_motion_strips(reel_path, fps, frame_count, frame_size, layout, cuts_path, folder)
     return ReviewSheets(tuple(phone_pages), tuple(motion_pages), len(strips))

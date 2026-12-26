@@ -8,6 +8,10 @@ estilo va a su ficha (`styles/<estilo>/STYLE.md`) y lo que es de una persona, a 
 En «Mis reglas» de la skill instalada queda solo una línea que apunta acá. Si aparecen reglas sueltas ahí,
 `python skill-rules/link_skill_rules.py` las pasa a este archivo.
 
+## Revisión creativa
+
+Antes de entregar cada borrador seguí la segunda mirada de AGENTS.md y la [plantilla del revisor](revisor-reels.md). Verificá si el público se reconoce inmediatamente sin leer el título del archivo. Por ejemplo, «boca en boca» sirve para muchos oficios. «Seguros de auto» en el primer cuadro ubica al productor. Si la voz promete un reel, mostrá su miniatura al terminar la transformación. Un informe de barras sugiere otro resultado. Si una línea todavía no entró, evitá subrayar el espacio vacío. Con letras grandes la jerarquía puede alcanzar por sí sola.
+
 ## Ritmo y música
 
 En todos los reels, resolvé cada decisión por separado. Primero manda el pedido de la pieza, después el perfil del cliente y por último esta base general. En `project.txt` podés fijar `ritmo: dynamic` o `ritmo: calm`, y `musica: energetic`, `musica: calm` o `musica: off`. En `profiles/<cliente>.director.json`, `reels.rhythm` y `reels.music` aceptan los mismos valores. Omití lo que se hereda. `preferences.music: auto` permite la selección general, `off` la desactiva. Una pieza sin música añadida sigue teniendo ritmo visual. No agregues una segunda pista sobre música existente.

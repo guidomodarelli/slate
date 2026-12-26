@@ -133,3 +133,12 @@ DIRECTION_GAP_SECONDS = 15.0
 OPENING_BEAT_SECONDS = 1.0
 PULSE_SAMPLE_SECONDS = 16
 MIN_ATTACKS_PER_SECOND = 1.5
+
+# Body emphasis is measured against the ordinary caption height of the same edit.
+BODY_MARGIN_SECONDS = 2
+EMPHASIS_HEIGHT_RATIO = 1.2
+CONCEPT_OVERLAP_SECONDS = .12
+CONCEPT_BREAK_SECONDS = .45
+MAX_UNDERLINE_GAP_RATIO = .025
+CAPTION_CONCEPTS = ("inteligencia artificial", "boca en boca", "redes sociales", "marca personal",
+                    "mercado libre", "video animado", "dos redes", "a la misma hora")

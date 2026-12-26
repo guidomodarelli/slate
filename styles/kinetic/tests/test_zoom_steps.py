@@ -111,3 +111,13 @@ def test_the_zoom_preference_also_scales_the_steps():
     full, soft = (dict(camera(words, [], zoom=zoom)) for zoom in (1.0, 0.3))
     last = words[4]["start"]
     assert 1 < soft[last] < full[last], diagnosis("ignora la preferencia de zoom", "se pidió una cámara suave", "auto_plan.py")
+
+
+def test_opening_beats_take_priority_over_the_fallback_cut():
+    words = spoken("Sin jefe. Sin horarios. Sin excusas. Y ahora viene lo mejor.")
+    for word in words:
+        for key in ("start", "end"):
+            word[key] = round(word[key] - 1, 2)
+    frames = dict(camera(words, []))
+    assert frames[0] < frames[.8] < frames[1.6]
+    assert frames[words[5]["end"]] == 1

@@ -43,7 +43,7 @@ FPS = 25
 FRAME_SIZE = (1080, 1920)
 POOR_SECONDS = 22.8
 RICH_SECONDS = 41.5
-ALL_RULE_IDS = {"kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
+ALL_RULE_IDS = {"text.kinetic-emphasis", "kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds",
                 "rhythm.no-rest", "text.two-at-once", "sound.too-many"}
@@ -800,6 +800,33 @@ def test_director_attempt_inherits_the_destination_and_music_choice():
             assert resolve_preferences(dict(project_fields(video)), {"preferences": {"music": "off"}}).music == "energetic"
         (root / "project.txt").write_text("para: multitas\nritmo: calm\n")
         assert "ritmo" not in dict(project_fields(stage))
+
+
+def test_emphasis_needs_real_size_and_compound_words_share_frames():
+    from review_sheets import complete_caption_frames
+    from layout_checks import Layout
+    normal = _word(2, 3, "una")
+    small = _word(3, 4, "PREGUNTA", accent=True, weight="heavy")
+    first = _word(4, 5, "inteligencia")
+    last = replace(_word(5, 5.5, "artificial", weight="heavy"), id="text-0004-02")
+    sample = rich_context(protected=True, elements=(normal, small))
+    assert _found(sample)["text.kinetic-emphasis"] == ERROR
+    big = _word(3, 4, "PREGUNTA", accent=True, weight="heavy", height=125)
+    split = (normal, big, first, last)
+    assert _found(replace(sample, elements=split))["text.kinetic-emphasis"] == ERROR
+    together = (normal, big, _word(4, 5, "inteligencia", seconds=1), last)
+    assert "text.kinetic-emphasis" not in _found(replace(sample, elements=together))
+    layout = Layout(FRAME_SIZE, FPS, 300, together, True)
+    shared = sorted(set(last.boxes).intersection(together[2].boxes))
+    middle = shared[len(shared) // 2]
+    selection = complete_caption_frames([0, 1, middle - 1], replace(layout, transitions=(1 / FPS,)))
+    assert middle in selection and middle - 1 not in selection and 1 not in selection
+    from reel_contracts import ACCENT_LABEL
+    stroke = _illustration("line", 5, 5.3, 300, 10, ACCENT_LABEL)
+    floating = replace(stroke, boxes={frame: (180, 1401, 430, 1411) for frame in stroke.boxes})
+    assert _found(replace(sample, elements=together + (floating,)))["text.kinetic-emphasis"] == ERROR
+    attached = replace(stroke, boxes={frame: (180, 1301, 430, 1311) for frame in stroke.boxes})
+    assert "text.kinetic-emphasis" not in _found(replace(sample, elements=together + (attached,)))
 
 
 def run_all():

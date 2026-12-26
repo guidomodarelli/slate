@@ -122,6 +122,12 @@ Es una **hipótesis, no una regla comprobada**. En una lista o una demostración
 - 2026-11-26 · **Las manitos tienen los cuatro dedos bien separados** (índice, tres doblados con su rayita y el pulgar): la anterior parecía que le faltaba uno. Una prueba lo controla.
 - 2026-11-29 · **Los objetos pixel con partes repetidas van parejos y centrados** (Guido, con #4 · gancho 3 · v9: «este y este pixel art está desalineada las columnas»). Columnas, renglones, ventanas o barras de un dibujo tienen el mismo ancho y el mismo espacio entre sí, y quedan centradas en el objeto (simétricas respecto de su eje, como el frontón del edificio). En un dibujo nuevo de `pixel_props.py`, contá las celdas: el total tiene que dar el mismo margen a los dos lados. Arreglado en el edificio oficial (`building`), con su prueba.
 
+## Jerarquía de la palabra y libertad visual
+
+El estilo guía el movimiento, el color y el ritmo. Combiná la mascota y el pixel art con tipografía de impacto, capturas auténticas, logos reconocibles y otros recursos si explican mejor lo que cambia. Al nombrar Instagram y Facebook, hacé entrar cada logo con su palabra y reunilos al mostrar la publicación simultánea. Evitá duplicar la misma información en un título, subtítulo e ilustración.
+
+En el cuerpo elegí el sustantivo, cifra o verbo que cambia la idea. Dale una línea propia, mayúsculas, mayor tamaño legible y entrada sincronizada. Un subrayado solo se pierde en el teléfono. Reservá contraste para los próximos golpes. Conservá el nombre y la ortografía de cada marca. En frases como «inteligencia artificial» mantené la primera palabra hasta que se lea la última, con cada entrada a tiempo de voz. Revisá cada aparición en las hojas de teléfono. Si otra expresión se parte, probala en otra pieza antes de extender la lista común.
+
 ## Control de entrega
 
 Aplicá la [base de reels](../../skill-rules/editar-reels.md#ritmo-y-música) por campo. En la apertura dinámica, entrá con un plano cercano y soltalo sobre una palabra de la primera frase si todavía no hay un cambio. En ilustraciones de varios estados, cada novedad tiene su propio impulso breve. Conservá espacio para leer, la cara libre y el movimiento lateral de los personajes. Una base enérgica acompaña la voz desde el inicio.

@@ -3512,6 +3512,34 @@
         "verification/reel_contracts.py",
         "verification/tests/test_editorial_lint.py"
       ]
+    },
+    {
+      "id": "M88",
+      "title": "Revisar el borrador con otra mirada y conservar las frases completas",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió un agente permanente que cuestione el montaje y los controles, énfasis visibles y conceptos completos.",
+      "date": "2026-12-26",
+      "commit": null,
+      "evidence": "La v5 separaba inteligencia artificial en las dos menciones. El revisor encontró un inicio genérico, un informe ajeno al relato y subrayados adelantados en la v6. La v7 resolvió los tres.",
+      "verified_by": "Codex descubrió el agente del proyecto. Segunda mirada real por versión. Se contrastan los cuadros compartidos, el tamaño de las letras, la cobertura de la hoja de teléfono y las enumeraciones iniciales.",
+      "files": [
+        ".claude/agents/revisor-reels.md",
+        ".codex/agents/revisor_reels.toml",
+        "AGENTS.md",
+        "skill-rules/editar-reels.md",
+        "skill-rules/revisor-reels.md",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/auto_plan.py",
+        "styles/kinetic/tests/test_automatic.py",
+        "styles/kinetic/tests/test_zoom_steps.py",
+        "verification/editorial_lint/README.md",
+        "verification/editorial_lint/constants.py",
+        "verification/editorial_lint/rules/text.py",
+        "verification/review_sheets.py",
+        "verification/tests/test_editorial_lint.py"
+      ]
     }
   ],
   "renamed_paths": [

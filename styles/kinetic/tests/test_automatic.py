@@ -655,7 +655,7 @@ def test_a_rest_the_person_asked_for_stays_white(tmp_path):
     cues = [{"word_index": 3, "intent": "focus"},
             *({"word_index": index, "intent": "rest"} for index in (7, 11, 16, 19, 24, 28, 32, 36))]
     plan = native_plan(tmp_path, text=PLAIN_TALK, editorial={"gap": 1.5, "cues": cues})
-    assert _colored(plan)[1] == ["nueva"], diagnosis(
+    assert _colored(plan)[1] == ["NUEVA"], diagnosis(
         f"se pintó un descanso pedido {_colored(plan)[1]}", "la indicación de la persona manda", "keywords.py")
 
 
@@ -1111,3 +1111,15 @@ def test_calm_opening_holds_even_during_a_list(tmp_path):
     plan = native_plan(tmp_path, text="Sin jefe. Sin horarios. Sin excusas. " + LONG_TALK)
     assert plan.framing_timeline.keyframes[0][1].zoom == 1
     assert all(time > 1 for time in plan.framing_timeline.cut_times())
+
+
+def test_compound_focus_builds_together_without_a_premature_stroke(tmp_path):
+    from auto_plan import StageCaption, Accent
+    text = "Usá inteligencia artificial para crear un video animado. " + LONG_TALK
+    plan = native_plan(tmp_path, text=text, editorial={"cues": [dict(word_index=1, intent="focus")]})
+    concept = next(block for block in plan.text_blocks if isinstance(block, StageCaption)
+                   and any(word.text == "INTELIGENCIA" for word in block.words))
+    assert [word.text for word in concept.words] == ["INTELIGENCIA", "ARTIFICIAL"]
+    assert concept.words[0].start < concept.words[1].start < concept.end
+    assert all(word.weight == "heavy" for word in concept.words)
+    assert not any(isinstance(block, Accent) and block.caption is concept for block in plan.text_blocks)
