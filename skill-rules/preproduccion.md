@@ -57,7 +57,7 @@ Si una versión queda fuera del rango, probala en voz alta con las pausas y los 
 
 ### Cómo guardarlo en Reloop
 
-Usá el Python del kit y `~/ekia/tools/preproduction.py`. El formato de `guion.json` está al comienzo de esa herramienta. Estas instrucciones también sirven si falta la skill instalada o conserva nombres de comandos antiguos.
+Usá el Python del kit y `~/ekia/tools/preproduction.py`. El formato de `guion.json` está al comienzo de esa herramienta. Estas instrucciones también sirven si falta la skill instalada.
 
 - Antes de escribir, consultá `list` para conocer el ritmo. Si no hay una medición, indicá que el tiempo es aproximado.
 - **Duración.** Guardá en `segundos` la referencia elegida. Para 60 s con rango de 50 a 70, guardá `"segundos": 60` aunque la lectura dure 54. Si eligió duración libre o pidió un guion nuevo sin indicar duración, usá `"segundos": 0`. Al modificar un guion guardado, omití `segundos` para mantener su elección. Usá cero para quitar un objetivo solo si lo pidió. En una versión nueva, trasladá la elección original a menos que indique otra cosa.
@@ -153,7 +153,7 @@ Usá el Python del kit y `~/ekia/tools/preproduction.py`. El formato de `guion.j
   - **Sin nadie para contestar** (un flujo automático) o con un «elegí vos»: usás tu recomendada en cada decisión y lo decís en una línea al entregar, con lo que dejaste afuera.
   - **Lo que se elige se guarda donde corresponde:** `intencion`, `forma` y `pedido` en el `guion.json`, y los ganchos en `gancho` y `ganchos_extra`. Nada de esto cambia lo que revisan `preproduction.py` y el hook de `verification/`.
 - **Grabación simple en reels hablados (25/12/2026).** Una cámara fija, hablando a cámara, con un solo cambio de ángulo opcional en todo el reel. Describí el encuadre en la línea correspondiente. Dejá objetos, demostraciones visuales, acercamientos y animaciones para la edición con IA. Usá ejemplos sin datos personales. Esta pauta prevalece sobre ejemplos de cámara de los estudios salvo pedido expreso.
-  - Recomendá uno de los tres ganchos y explicá por qué en una línea al entregar. Conservá los planes antiguos sin exigir ni generar `para_grabar` en guiones nuevos.
+  - Recomendá uno de los tres ganchos y explicá por qué en una línea al entregar. Dejá la dirección de cámara en las tomas de cada línea.
 - **Recursos para compartir.** Si se promete algo a quien comenta, preparalo junto con el guion.
   - **`recursos`, solo con el pedido `comenta`:** los archivos que se mandan, el mensaje que los acompaña y la pregunta que sigue cuando contestan. El mensaje es corto, como habla la persona, y pide algo fácil de contestar; la pregunta lleva la charla hacia el problema. La palabra clave no se repite: es `pedido.palabra`. `pedido.que` dice qué reciben en palabras de la persona, sin rutas de archivos.
   - **El recurso se hace junto con el guion** (imagen o PDF) y se guarda en `giveaways/`. Si falta un dato para hacerlo, se guarda el guion sin archivo, Reloop avisa que falta y se lo decís a la persona: no se publica un video que promete algo que no existe. El recurso da el porqué, no el cómo.
