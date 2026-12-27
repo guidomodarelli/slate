@@ -393,21 +393,15 @@ def complete_caption_frames(frames, layout):
             clean = [frame for frame in shared if frame not in transitions] or shared
             required.add(clean[len(clean) // 2])
     # Lists may span multiple text blocks. Preserve each handoff as well as the complete list.
+    from editorial_lint.concepts import layout_concepts, list_items
     from editorial_lint.constants import ENUMERATED_CONCEPTS
-    ordered = sorted((word for group in blocks.values() for word in group),
-                     key=lambda word: (min(word.boxes), word.id))
-    labels = [word.label.casefold().strip(".,;:¿?") for word in ordered]
-    for concept in ENUMERATED_CONCEPTS:
-        tokens = concept.split()
-        for index in range(len(ordered) - len(tokens) + 1):
-            if labels[index:index + len(tokens)] != tokens:
-                continue
-            items = [word for word in ordered[index:index + len(tokens)] if word.label.casefold() != "y"]
-            for position, word in enumerate(items):
-                stop = min(items[position + 1].boxes) if position + 1 < len(items) else layout.frame_count
-                active = sorted(frame for frame in word.boxes if frame < stop and frame not in transitions)
-                if active:
-                    required.add(active[len(active) // 2])
+    for concept, group in layout_concepts(layout.elements, layout.fps, ENUMERATED_CONCEPTS):
+        items = list_items(concept, group)
+        for position, word in enumerate(items):
+            stop = min(items[position + 1].frames) if position + 1 < len(items) else layout.frame_count
+            active = sorted(frame for frame in word.frames if frame < stop and frame not in transitions)
+            if active:
+                required.add(active[len(active) // 2])
     # Keep the full sequence in the motion strips. Prefer a settled caption on the phone sheet.
     nearby = {frame + delta for frame in required for delta in (-1, 0, 1)}
     samples = set(frames)

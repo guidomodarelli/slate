@@ -15,7 +15,7 @@ from .model import LintContext
 from .rules.story import review_reel
 from .breath_measure import measure_kept_breaths
 from .continuity_measure import measure_continuity
-from .video_measure import measure_recurring_background, measure_pixelates, measure_rests, video_timing
+from .video_measure import measure_motion, measure_recurring_background, measure_rests, video_timing
 
 
 class LintInputError(Exception):
@@ -144,7 +144,10 @@ def load_context(reel_path, measure_video=True):
             raise LintInputError(f"ffprobe no pudo leer la duración de «{os.path.basename(reel_path)}»")
         (duration, fps, size), elements = timing, ()
     motion_graphics = is_motion_graphics_project(fields) or not any(element.kind == KIND_FACE for element in elements)
-    sound, _ = load_sound_record(reel_path)
+    try:
+        sound, _ = load_sound_record(reel_path)
+    except (OSError, ValueError) as error:
+        raise LintInputError(str(error)) from error
     if sound is None and motion_graphics:
         sound = studio_sound(reel_path, duration)
     try:
@@ -152,12 +155,14 @@ def load_context(reel_path, measure_video=True):
         protected = bool(preferences and preferences.identity)
     except (ValueError, OSError) as error:
         raise LintInputError(f"No pude validar el perfil de Kinetic. {error}") from error
-    return LintContext(duration, fps, size, elements, sound,
-                       measure_pixelates(reel_path, fps) if measure_video and layout is not None else None,
+    pixelates, stretched = (measure_motion(reel_path, fps, layout.blender)
+                            if measure_video and layout is not None else (None, ()))
+    return LintContext(duration, fps, size, elements, sound, pixelates,
                        parse_exceptions(fields), measure_kept_breaths(reel_path) if measure_video else None,
                        measure_continuity(reel_path, duration, fps) if measure_video else None,
                        review_reel(reel_path, duration), motion_graphics, layout is not None,
                        measure_rests(reel_path) if measure_video and motion_graphics else None,
                        layout is None or layout.camera_motion, protected, bool(layout and layout.hyperframes),
                        layout.transitions if layout else (), preferences,
-                       measure_recurring_background(reel_path, elements, fps) if measure_video and protected else ())
+                       measure_recurring_background(reel_path, elements, fps) if measure_video and protected else (),
+                       stretched_edges=stretched)

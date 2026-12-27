@@ -3,12 +3,15 @@ from functools import lru_cache
 from hashlib import file_digest
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 import kinetic_paths  # noqa: F401
 from blender_library import SHOT_FIELD, asset_root, check_shots
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
+from editorial_lint.constants import EDGE_MIN_SECONDS, PIXELATE_ANALYSIS_SIZE
 from editorial_lint.context import project_fields, version_destination
+from editorial_lint.edge_motion import EdgeMotion
 from editorial_lint.direction import reel_preferences
 from layout_record import record_volume
 from pixel_stage import PixelStageScene, defocused_footage
@@ -43,17 +46,21 @@ class BlenderShot(GraphicCutaway):
         self.label = label
         self.folder = Path(folder)
         self._frame_digests = ()
+        self._edge_intervals = None
         if not scene_frames(self):
             raise ValueError(f"Blender, el plano «{shot}» no contiene cuadros.")
 
     def _path(self, frame):
         return self.folder / f"{frame - scene_frames(self).start + 1:04d}.png"
 
-    def check_files(self):
-        """Include the ordered PNG contents in the serialized segment job before the kit checks its cache."""
+    def check_files(self, *, version_folder=None):
+        """Bind each frame to this edit and include its contents in the segment cache key."""
         digests = []
         for frame in scene_frames(self):
             path = self._path(frame)
+            if version_folder is not None and not path.resolve().is_relative_to(version_folder):
+                raise ValueError(f"Blender, «{self.layout_scene}/{path.name}» está fuera de esta versión. "
+                                 "Reutilizá el modelo de la biblioteca y exportá el plano en la carpeta de trabajo actual.")
             try:
                 with path.open("rb") as source:
                     digests.append(file_digest(source, "sha256").digest())
@@ -62,7 +69,32 @@ class BlenderShot(GraphicCutaway):
                                  f"en {frame/FRAMES_PER_SECOND:.2f} s.") from error
         previous = self._frame_digests
         self._frame_digests = tuple(digests)
-        return previous != self._frame_digests
+        if previous == self._frame_digests:
+            return False
+        self._edge_intervals = None
+        return True
+
+    @property
+    def sequence_signature(self):
+        """Ordered PNG identities from the same read used to invalidate the render cache."""
+        return self._frame_digests
+
+    def inspect_edges(self):
+        """Check opaque plates before mixing. Transparent overlays need the final composite."""
+        frames = scene_frames(self)
+        if self._edge_intervals is not None:
+            return self._edge_intervals
+        if len(frames) - 1 < EDGE_MIN_SECONDS * FRAMES_PER_SECOND:
+            return ()
+        motion = EdgeMotion()
+        for frame in frames:
+            image, box = self._frame(frame / FRAMES_PER_SECOND)
+            if box != (0, 0, *CANVAS_SIZE) or image.getchannel("A").getextrema()[0] != 255:
+                continue
+            thumbnail = image.convert("L").resize(PIXELATE_ANALYSIS_SIZE, Image.Resampling.BOX)
+            motion.observe(frame, np.asarray(thumbnail), self.layout_scene)
+        self._edge_intervals = motion.intervals(FRAMES_PER_SECOND)
+        return self._edge_intervals
 
     def _frame(self, time):
         if not self._frame_digests:  # A split measures its artwork when constructed, before preflight.
@@ -148,14 +180,23 @@ def check_blender_plan(plan):
                                  "Sustituila por una escena original de Blender antes de renderizar.")
     require_approval = reel_preferences(fields).approve_models
     selected = check_shots(plan.output_path, fields, shots, approval_required=require_approval)
+    destination = version_destination(plan.output_path)
+    version_folder = destination.parent.resolve() if EDITED_FOLDER in destination.parts else None
     sources = set()
+    sequences = set()
     for entry, layer in zip(entries, layers):
         if isinstance(layer, BlenderShot):
             if require_approval:
                 selected.check_label(layer.layout_scene, layer.label)
             source = layer.folder.resolve()
-            if source in sources:
+            changed = layer.check_files(version_folder=version_folder)
+            if changed and isinstance(entry, SplitStage):
+                entry.fit_graphic()
+            if source in sources or layer.sequence_signature in sequences:
                 raise ValueError(f"Se repite la misma secuencia de Blender en {layer.start:.2f} s. Cambiá la escena.")
             sources.add(source)
-            if layer.check_files() and isinstance(entry, SplitStage):
-                entry.fit_graphic()
+            sequences.add(layer.sequence_signature)
+            if version_folder is not None and not isinstance(entry, SplitStage):
+                for start, end in layer.inspect_edges():
+                    print(f"  · aviso: Blender, «{layer.layout_scene}» tiene un posible borde estirado "
+                          f"de {start:.2f} a {end:.2f} s. Revisá la salida y ajustá la cámara.", flush=True)

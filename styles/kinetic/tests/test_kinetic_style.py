@@ -446,8 +446,8 @@ def test_the_render_leaves_the_sound_record_next_to_the_reel():
     from sound import build_soundtrack, peak_sound
     with tempfile.TemporaryDirectory() as folder:
         voice = _voice_file(folder, -30.0)
-        report = build_soundtrack(voice, [peak_sound(0.5, "click")], os.path.join(folder, "mezcla.wav"))
-        reel = os.path.join(folder, "reel_v1.mp4")
+        reel = os.path.join(folder, "mezcla.wav")
+        report = build_soundtrack(voice, [peak_sound(0.5, "click")], reel)
         path = write_sound_record(reel, report)
         assert path == companion_path(reel, SOUND_SUFFIX)
         with open(path, encoding="utf-8") as record_file:
@@ -506,6 +506,38 @@ def test_effects_follow_the_voice_without_moving_their_peak_or_raising_the_pause
         for time in peaks[1:-1]:
             window = effects[round((time-.08)*SAMPLE_RATE):round((time+.12)*SAMPLE_RATE)]
             assert abs(envelope_peak_seconds(window) - .08) < .003
+
+
+def test_local_effect_balance_hears_the_sum_but_spares_silence_and_ducked_words():
+    """A global peak can be legal while two simultaneous sounds overpower a quieter syllable."""
+    import wave
+    from render import write_sound_record
+    from sound import SAMPLE_RATE, build_soundtrack, peak_sound
+    from sound_checks import load_sound_record
+
+    with tempfile.TemporaryDirectory() as folder:
+        source = _voice_file(folder, -25., seconds=4, voiced_from=.75)
+        voice = _read_stereo_wav(source)
+        voice[2*SAMPLE_RATE:3*SAMPLE_RATE] *= 10 ** (-7 / 20)
+        with wave.open(source, "wb") as stream:
+            stream.setparams((2, 2, SAMPLE_RATE, 0, "NONE", "not compressed"))
+            stream.writeframes((voice * 32767).astype("<i2").tobytes())
+
+        def mix(times, duck=False):
+            events = [peak_sound(moment, "pop", "subtle") for moment in times]
+            reel = os.path.join(folder, "mix.wav")
+            measured = build_soundtrack(source, events, reel, duck_effects=duck)
+            write_sound_record(reel, measured)
+            return load_sound_record(reel)[0]
+
+        collision = mix([.26, 1.25, 2.42, 2.42])
+        assert all(effect["above_voice_db"] <= -11.9 for effect in collision["effects"])
+        [peak] = collision["speech_overlaps"]
+        assert abs(peak["time"] - 2.42) < .05
+        assert 0 < peak["effects_above_speech_db"] < 2.
+        assert not mix([.26, .26, 1.25, 2.42])["speech_overlaps"]
+        assert not mix([2.42, 2.42], duck=True)["speech_overlaps"]
+        assert not mix([])["speech_overlaps"]
 
 
 def test_an_entering_pixel_prop_stands_where_it_will_rest():
@@ -655,7 +687,7 @@ def test_a_reel_rendered_with_music_and_a_pixelate_records_its_music_next_to_the
                                music_level_db=-22.0)
         with contextlib.redirect_stdout(io.StringIO()) as output:
             render.render(plan)
-        from kinetic_delivery import video_digest
+        from reel_contracts import video_digest
         from layout_checks import load_layout, layout_path_for
         layout = load_layout(layout_path_for(reel))
         assert layout.transitions == (1.0,)
@@ -2516,6 +2548,27 @@ def test_the_rendered_reel_gets_the_transcript_of_its_input_video_and_the_verifi
     assert transcript_path and os.path.basename(transcript_path) == "reel_v1.words.json", transcript_path
     assert copied == CLOSING_QUESTION_WORDS, copied
     assert spoken == [word["word"] for word in CLOSING_QUESTION_WORDS], spoken
+
+
+def test_the_approved_transcript_follows_the_render_even_when_the_source_has_earlier_words():
+    """Reproduce a corrected transcript selected in the job while the original cut stays untouched."""
+    import render
+    from scenes import TalkingScene
+    with tempfile.TemporaryDirectory() as folder, _cache_in(folder), contextlib.redirect_stdout(io.StringIO()):
+        video = os.path.join(folder, "cut.mp4")
+        output = os.path.join(folder, "reel_v1.mp4")
+        approved = os.path.join(folder, "reviewed.words.json")
+        _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
+        _write_json(companion_path(video, WORDS_SUFFIX), EARLIER_WORDS)
+        _write_json(approved, CLOSING_QUESTION_WORDS)
+        timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
+        plan = render.ReelPlan(video_path=video, output_path=output, transcript_path=approved,
+                               scenes=[TalkingScene(0.0, SHORT_VIDEO_SECONDS, timeline)], text_blocks=[],
+                               framing_timeline=timeline, eye_tracking_start=(0.0, FACE_SOURCE_POINT),
+                               defocus_intro=False)
+        render.render(plan)
+        assert _read_json(companion_path(output, WORDS_SUFFIX)) == CLOSING_QUESTION_WORDS
+        assert _read_json(companion_path(video, WORDS_SUFFIX)) == EARLIER_WORDS
 
 
 def test_a_reel_from_an_input_video_without_transcript_keeps_its_cuts_list_and_gets_no_transcript():

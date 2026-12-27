@@ -52,6 +52,19 @@ def check_background(context):
                       "Conservá la continuidad cuando muestre una misma acción.", spans)
 
 
+@rule("graphics.stretched-edge", "borde estirado durante un movimiento", needs_layout=True)
+def check_stretched_edge(context):
+    spans = context.stretched_edges
+    if spans is None:
+        yield Finding("graphics.stretched-edge", WARNING, "No se pudieron leer las salidas de los planos de Blender.",
+                      "Comprobá el MP4 y revisá a mano cada objeto cuando cruza el borde.")
+    elif spans:
+        yield Finding("graphics.stretched-edge", WARNING,
+                      f"Posible borde estirado durante el movimiento en {span_text(spans)}.",
+                      "Seguí el objeto hasta salir. Si se alarga, reencuadrá con la cámara de Blender y exportá el plano.",
+                      spans)
+
+
 @rule("graphics.hold", "continuidad de la acción gráfica", needs_layout=True)
 def check_graphic_holds(context):
     """Compare against the last meaningful change, ignoring small oscillations and captions."""

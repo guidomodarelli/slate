@@ -1,4 +1,5 @@
 """Use real audio through ffmpeg, without altering the cut or the planned sound events."""
+import json
 from pathlib import Path
 import sys
 import wave
@@ -10,6 +11,43 @@ import kinetic_paths  # noqa: F401
 from audio_preflight import warn_before_mix
 from sound import peak_sound
 from thresholds import ANALYSIS_SAMPLE_RATE
+
+
+def test_a_quiet_closing_phrase_is_detected_before_mixing_and_on_the_export(tmp_path, capsys):
+    """The final word can be complete even when the invitation suddenly becomes hard to hear."""
+    from checks import check_ending
+    from results import OK, WARNING
+
+    clip = tmp_path / "voice.wav"
+    transcript = clip.with_suffix(".words.json")
+    words = [dict(word="ejemplo", start=index / 2, end=index / 2 + .4) for index in range(10)]
+    transcript.write_text(json.dumps(words))
+    times = np.arange(6 * ANALYSIS_SAMPLE_RATE) / ANALYSIS_SAMPLE_RATE
+
+    def verify(drop, start):
+        samples = np.sin(2 * np.pi * 280 * times) * 8200
+        samples[times >= start] *= 10 ** (-drop / 20)
+        samples[times > words[-1]["end"]] = 0
+        with wave.open(str(clip), "wb") as stream:
+            stream.setparams((1, 2, ANALYSIS_SAMPLE_RATE, 0, "NONE", ""))
+            stream.writeframes(samples.astype("<i2").tobytes())
+        warn_before_mix(clip, [], [])
+        return capsys.readouterr().out, check_ending(str(clip), 6., str(transcript))
+
+    preflight, final = verify(8, 3.4)
+    assert "cierre" in preflight and "8.0 dB" in preflight
+    assert final.status == WARNING and "cierre" in final.detail and "3.40" in final.detail
+    for drop, start in [(0, 3.4), (3, 3.4), (12, 4.7)]:
+        preflight, final = verify(drop, start)
+        assert not preflight and final.status == OK
+
+    transcript.write_text(json.dumps(words[-2:]))
+    preflight, final = verify(8, 3.4)
+    assert not preflight and final.status == OK
+    approved = tmp_path / "selected.words.json"
+    approved.write_text(json.dumps(words))
+    warn_before_mix(clip, [], [], transcript_path=approved)
+    assert "8.0 dB" in capsys.readouterr().out
 
 
 def test_measures_only_cut_boundaries_before_the_mix(tmp_path, capsys):
@@ -41,8 +79,6 @@ def test_effect_warnings_do_not_change_manual_events_or_require_cuts(tmp_path, c
 
 
 def test_targets_follow_the_previous_word_even_at_rounded_joins(tmp_path, capsys):
-    import json
-
     path = tmp_path / "cut.wav"
     times = np.arange(6 * ANALYSIS_SAMPLE_RATE) / ANALYSIS_SAMPLE_RATE
     samples = np.sin(2 * np.pi * 440 * times) * 12000

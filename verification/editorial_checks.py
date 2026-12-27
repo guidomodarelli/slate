@@ -146,7 +146,10 @@ def missing_layer_reason(video_path):
 def check_kinetic_layers(video_path, layout):
     animated = {element.kind for element in layout.elements
                 if (element.kind == KIND_TEXT or is_illustration(element)) and _has_motion(element, layout.frame_count)}
-    sound, _ = load_sound_record(video_path)
+    try:
+        sound, _ = load_sound_record(video_path)
+    except (OSError, ValueError) as error:
+        return CheckResult(CHECK_NAME, ERROR, str(error))
     duration = layout.frame_count / layout.fps
     evidence = {
         "texto animado": KIND_TEXT in animated,

@@ -41,6 +41,7 @@ Cómo se importa: transcription/ y cutting/ ya tienen verification/ en su sys.pa
 cutting/cutting_paths.py); el motor lo suma con styles/kinetic/kinetic_paths.py. Este módulo no importa nada del repo:
 lo puede cargar cualquiera sin arrastrar el resto del verificador.
 """
+import hashlib
 import os
 import re
 
@@ -348,11 +349,17 @@ EYES_DESCRIPTION_KEY = "descripcion"
 # ── Kinetic mix record (<reel>.sound.json) ──
 # The reference is the 90th percentile of 50 ms voice windows. Each above_voice_db measures the effect's loudest
 # 50 ms relative to that reference. The effects list can be empty when the plan calls for a quiet mix.
+# Every record is tied to the media bytes with VIDEO_DIGEST. Only an explicit empty list states no overlaps.
 SOUND_SUFFIX = ".sound.json"
-SOUND_SCHEMA = "slate.reel_sound/1"
+SOUND_SCHEMA = "slate.reel_sound/2"
 SOUND_VOICE_REFERENCE_KEY = "voice_reference_dbfs"
 SOUND_LIGHT_LEAKS_KEY = "light_leaks"  # A reported leak blocks delivery, including in a joined piece.
 SOUND_EFFECTS_KEY = "effects"
+# Simultaneous RMS of the entire effects bus and the unprocessed speech in the same window.
+# The time is the centre of the worst window in each continuous collision, in reel seconds.
+SOUND_SPEECH_OVERLAPS_KEY = "speech_overlaps"
+SOUND_OVERLAP_DB_KEY = "effects_above_speech_db"
+SOUND_LEVEL_WINDOW_SECONDS = .05
 SOUND_EFFECT_GESTURE_KEY = "gesture"
 SOUND_EFFECT_TIME_KEY, SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_FAMILY_KEY = "time", "kind", "family"
 SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_ABOVE_VOICE_KEY = "level", "above_voice_db"
@@ -394,6 +401,20 @@ def text_block_of(element_id):
 def companion_path(video_path, suffix):
     """El archivo que acompaña a un video con su mismo nombre: («reel_v5.mp4», «.cuts.json») → «reel_v5.cuts.json»."""
     return os.path.splitext(video_path)[0] + suffix
+
+
+def video_digest(path):
+    """Identify the exact export even when two versions have the same duration."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as video:
+        for chunk in iter(lambda: video.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def selected_transcript(video_path, selected=None):
+    """Use the transcript selected by the job on the same timeline as the recorded take."""
+    return selected or companion_path(video_path, WORDS_SUFFIX)
 
 
 def has_kinetic_record(video_path):

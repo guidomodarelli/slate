@@ -11,7 +11,7 @@ video, se juntan lo que acompaña a cada pieza, para que el reel unido se verifi
     donde empieza la pieza en el reel y sus ids renumerados para que no se pisen («text-0003-02» de la pieza 2 pasa a
     ser «text-20003-02»: el bloque de texto se sigue leyendo igual). La cara de todas las piezas es un solo elemento.
     Cada pieza kinética debe traer los informes de su propia exportación.
-  · El registro de sonido (<pieza>.sound.json, «slate.reel_sound/1»). Los destellos y los efectos
+  · El registro de sonido (<pieza>.sound.json, «slate.reel_sound/2»). Los destellos y los efectos
     de cada pieza corridos a donde empieza en el reel, así el verificador ve también dos «boom» pegados en la unión.
     Cada efecto ya viene medido contra la voz de su pieza, así que la referencia de la voz del reel queda en null.
     La música de fondo de cada pieza se corre a su lugar.
@@ -38,7 +38,7 @@ from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JO
                           JOIN_FRAME_TOLERANCE, JOIN_ID_PREFIX, JOIN_TOOL_VERSION, JOIN_VIDEO_CRF, OUTPUT_PIXEL_FORMAT,
                           PIECE_DURATION_DECIMALS,
                           SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TIME_DECIMALS, VIDEO_CODEC, VIDEO_PRESET)
-from kinetic_delivery import video_digest
+from reel_contracts import video_digest
 from layout_checks import read_layout_record
 from sound_checks import load_sound_record
 from reel_contracts import LAYOUT_BLENDER_KEY, LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, TRANSITIONS, VIDEO_DIGEST
@@ -47,7 +47,7 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_CAMERA_KEY, LAYOUT_EYES
                             MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,
                             MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY,
                             is_multi_source_manifest, manifest_pieces, SOUND_EFFECT_GESTURE_KEY, SOUND_EFFECT_TIME_KEY,
-                            SOUND_EFFECTS_KEY,
+                            SOUND_EFFECTS_KEY, SOUND_SPEECH_OVERLAPS_KEY,
                             SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY,
                             WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX,
                             companion_path, find_cuts_manifest, has_kinetic_record, relative_path)
@@ -346,6 +346,7 @@ def merge_layouts(pieces):
 def merge_sound_records(pieces):
     """Shift every kinetic piece's effects and music to its position in the joined reel."""
     effects, leaks, music, offset = [], [], [], 0.0
+    overlaps = []
     for index, piece in enumerate(pieces, 1):
         try:
             record, path = load_sound_record(piece.path)
@@ -354,6 +355,10 @@ def merge_sound_records(pieces):
         if record is None:
             raise JoinError(f"Falta «{os.path.basename(path)}». Volvé a exportar la pieza kinética con su mezcla.")
         leaks += [round(float(time) + offset, TIME_DECIMALS) for time in record.get(SOUND_LIGHT_LEAKS_KEY, [])]
+        for peak in record[SOUND_SPEECH_OVERLAPS_KEY]:
+            time = peak[SOUND_EFFECT_TIME_KEY]
+            if 0 <= time < piece.duration:
+                overlaps.append({**peak, SOUND_EFFECT_TIME_KEY: round(time + offset, TIME_DECIMALS)})
         for effect in record.get(SOUND_EFFECTS_KEY, []):
             shifted = dict(effect)
             shifted[SOUND_EFFECT_TIME_KEY] = round(float(effect[SOUND_EFFECT_TIME_KEY]) + offset, TIME_DECIMALS)
@@ -366,7 +371,8 @@ def merge_sound_records(pieces):
             music.append({**track, SOUND_MUSIC_START_KEY: round(float(track[SOUND_MUSIC_START_KEY]) + offset, TIME_DECIMALS),
                           SOUND_MUSIC_END_KEY: round(float(track[SOUND_MUSIC_END_KEY]) + offset, TIME_DECIMALS)})
         offset += piece.duration
-    joined = {"schema": SOUND_SCHEMA, SOUND_VOICE_REFERENCE_KEY: None, SOUND_EFFECTS_KEY: effects, SOUND_MUSIC_KEY: music}
+    joined = {"schema": SOUND_SCHEMA, SOUND_VOICE_REFERENCE_KEY: None, SOUND_EFFECTS_KEY: effects,
+              SOUND_SPEECH_OVERLAPS_KEY: overlaps, SOUND_MUSIC_KEY: music}
     if leaks:
         # Preserve evidence of forbidden effects so the final delivery check can block them.
         joined[SOUND_LIGHT_LEAKS_KEY] = leaks
@@ -512,6 +518,7 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
         if words is not None:
             staged["words"] = _write_json(targets["words"], words)
         if sound is not None:
+            sound[VIDEO_DIGEST] = layout[VIDEO_DIGEST]
             staged["sound"] = _write_json(targets["sound"], sound)
         staged["video"] = staged_video
         publish(staged, targets)

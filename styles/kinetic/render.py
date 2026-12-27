@@ -18,7 +18,7 @@ import segments
 import video_encoder
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
                        FRAMES_PER_SECOND, GRAIN_STRENGTH, TRACKING_SIZE, VIDEO_CRF)
-from reel_contracts import SOUND_MUSIC_PULSE
+from reel_contracts import SOUND_MUSIC_PULSE, SOUND_OVERLAP_DB_KEY, SOUND_SPEECH_OVERLAPS_KEY
 from direction_guard import Direction, check_direction, idea_transition, project_identity, transition_times
 from audio_preflight import warn_before_mix
 from blender_stage import check_blender_plan
@@ -36,7 +36,7 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, 
                             SOUND_EFFECT_GESTURE_KEY, SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
                             SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY, WORD_END_KEY,
                             WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX, companion_path, find_cuts_manifest,
-                            rebase_cuts_manifest)
+                            rebase_cuts_manifest, selected_transcript, VIDEO_DIGEST, video_digest)
 from reel_contracts import (SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_END_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
                             SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY)
 from safe_layout import warn_about_scenes
@@ -298,15 +298,14 @@ def _copy_cuts_manifest(video_path, output_path):
     _write_reel_companion(target, manifest, source)
 
 
-def _copy_transcript(video_path, output_path):
-    """Leaves the transcript of the input video (<video>.words.json) next to the reel as <reel>.words.json.
+def _copy_transcript(video_path, output_path, *, transcript_path=None):
+    """Leave the selected transcript next to the reel as <reel>.words.json.
 
     The reel keeps the timeline of its input video (it starts at the same moment and has the same frames), so every
     word keeps its times. The verifier reads it by default to check that the last word sounds complete, and it is the
-    one to pass to «reloop.py upload --transcript». Without a
-    transcript next to the input video nothing is written, as before; a transcript that does not have the shape of the
-    contract (reel_contracts.py: [{"word", "start", "end"}, …]) is not copied either. Both cases are reported."""
-    source = companion_path(video_path, WORDS_SUFFIX)
+    one to pass to «reloop.py upload --transcript». Missing or malformed transcripts are reported without
+    substituting a different source."""
+    source = selected_transcript(video_path, transcript_path)
     target = companion_path(output_path, WORDS_SUFFIX)
     if not os.path.exists(source):
         stale = (f"; ojo: al lado del reel quedó «{os.path.basename(target)}» de antes, que puede no ser la de este reel"
@@ -315,7 +314,7 @@ def _copy_transcript(video_path, output_path):
               f"mide el final solo por volumen{stale}", flush=True)
         return
     words = _read_transcript(source)
-    if words is not None:
+    if words is not None and (not os.path.exists(target) or not os.path.samefile(source, target)):
         _write_reel_companion(target, words, source)
 
 
@@ -358,11 +357,11 @@ def _differs_from_file(path, data):
         return True
 
 
-def _copy_input_companions(video_path, output_path):
+def _copy_input_companions(video_path, output_path, *, transcript_path=None):
     """Leaves next to the reel the files of its input video that describe the reel too: its cuts list and its
     transcript."""
     _copy_cuts_manifest(video_path, output_path)
-    _copy_transcript(video_path, output_path)
+    _copy_transcript(video_path, output_path, transcript_path=transcript_path)
 
 
 def _music_record(soundtrack):
@@ -378,7 +377,7 @@ def _music_record(soundtrack):
 
 def write_sound_record(output_path, soundtrack):
     """Write the measured effects and background music next to the finished reel."""
-    record = {"schema": SOUND_SCHEMA,
+    record = {"schema": SOUND_SCHEMA, VIDEO_DIGEST: video_digest(output_path),
               SOUND_VOICE_REFERENCE_KEY: None if soundtrack.voice_reference_dbfs is None
               else round(float(soundtrack.voice_reference_dbfs), 1),
               SOUND_EFFECTS_KEY: [{SOUND_EFFECT_TIME_KEY: round(float(effect.time), 3),
@@ -387,6 +386,7 @@ def write_sound_record(output_path, soundtrack):
                                    SOUND_EFFECT_ABOVE_VOICE_KEY: effect.above_voice_db,
                                    **({SOUND_EFFECT_GESTURE_KEY: effect.gesture} if effect.gesture else {})}
                                   for effect in soundtrack.effects],
+              SOUND_SPEECH_OVERLAPS_KEY: soundtrack.speech_overlaps,
               SOUND_MUSIC_KEY: _music_record(soundtrack)}
     path = companion_path(output_path, SOUND_SUFFIX)
     with open(path, "w", encoding="utf-8") as record_file:
@@ -461,7 +461,7 @@ def _export_video(plan, frame_count, encode):
 
 def review_plan(plan):
     """Check the approved caption file and the actual headline, independently of the source sidecar."""
-    words = plan.transcript_path or companion_path(plan.video_path, WORDS_SUFFIX)
+    words = selected_transcript(plan.video_path, plan.transcript_path)
     return review_words(plan.output_path, words, plan.opening_text)
 
 
@@ -506,7 +506,7 @@ def _render(plan, audio_path):
         print(f"  · {issue['code']} en {issue['time']:.2f} s · {issue['advice']}", flush=True)
     video_cut_times = _video_cut_times(plan.video_path)
     if not plan.silent_text:
-        warn_before_mix(plan.video_path, video_cut_times, plan.sound_events)
+        warn_before_mix(plan.video_path, video_cut_times, plan.sound_events, transcript_path=plan.transcript_path)
     wait_for_table = raster.start_color_table(COLOR_GRADE)
     with ThreadPoolExecutor(1) as mixer:
         sound = mixer.submit(_mix_sound, plan, audio_path)
@@ -515,6 +515,9 @@ def _render(plan, audio_path):
         _announce_sound(plan)
         soundtrack, loudness = sound.result()
     _report_sound(plan, soundtrack, loudness)
+    for peak in soundtrack.speech_overlaps:
+        print(f"  · Revisá la voz en {peak[SOUND_EFFECT_TIME_KEY]:.3f} s. Los efectos juntos quedan a "
+              f"{peak[SOUND_OVERLAP_DB_KEY]:+.1f} dB de ese tramo. Escuchá la palabra con y sin efectos.", flush=True)
     workers = render_workers(plan)
     in_parallel = f" en {workers} procesos" if workers > 1 else ""
     print(f"[3/3] Dibujando {frame_count} cuadros{in_parallel}…", flush=True)
@@ -531,7 +534,7 @@ def _render(plan, audio_path):
     layout_path = completed.write(plan.output_path, frame_count, transitions=transition_times(plan),
                                   hyperframes=plan.hyperframes_used, silent_text=plan.silent_text)
     if not plan.silent_text:
-        _copy_input_companions(plan.video_path, plan.output_path)
+        _copy_input_companions(plan.video_path, plan.output_path, transcript_path=plan.transcript_path)
     sound_path = write_sound_record(plan.output_path, soundtrack)
     measured = "el sonido de la pieza" if plan.silent_text else "efectos de sonido y música medidos contra la voz"
     print(f"  · {measured}: {os.path.basename(sound_path)}", flush=True)

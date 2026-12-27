@@ -596,7 +596,7 @@ def test_lets_through_commands_that_do_not_upload():
 
 
 def test_version_review_blocks_upload_until_the_actual_reel_has_timed_evidence():
-    from kinetic_delivery import video_digest
+    from reel_contracts import video_digest
 
     with tempfile.TemporaryDirectory() as folder:
         version = os.path.join(folder, "3 Edited", "Ejemplo", "hook-1", "v2b")
@@ -835,7 +835,8 @@ def test_a_reel_without_reports_needs_an_explicit_manual_layer_review():
 
 
 def test_kinetic_delivery_checks_actual_export_cuts_and_requested_artwork():
-    from kinetic_delivery import check_delivery, project_requirements, video_digest
+    from kinetic_delivery import check_delivery, project_requirements
+    from reel_contracts import video_digest
     from layout_checks import load_layout
 
     with tempfile.TemporaryDirectory() as folder:
@@ -900,7 +901,7 @@ def test_kinetic_project_cannot_drop_its_layout():
 
 
 def test_a_kinetic_export_requires_its_digest_and_mix_even_if_a_layer_is_optional():
-    from kinetic_delivery import video_digest
+    from reel_contracts import video_digest
 
     with tempfile.TemporaryDirectory() as folder:
         video = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
@@ -969,7 +970,7 @@ def test_a_layer_left_out_on_purpose_needs_its_reason_in_the_project():
 
 
 def test_the_delivery_check_accepts_the_layer_the_project_leaves_out():
-    from kinetic_delivery import video_digest
+    from reel_contracts import video_digest
 
     def delivery_errors(folder, exception, camera_motion, effects):
         video = os.path.join(folder, "reel.mp4")
@@ -1743,12 +1744,15 @@ def test_the_verifier_does_not_ask_a_reel_to_end_with_a_question():
 
 
 def _sound_record(folder, effects, light_leaks=(), name="reel.mp4", music=None):
-    """Escribe al lado de un reel (que no hace falta que exista) el registro de sonido del motor kinético. music, if
+    """Write a mix report bound to the media fixture, with an empty file for sound-only checks. music, if
     given, is a list of (file, start, end, level_db, above_voice_db, pause_above_voice_db)."""
     from reel_contracts import (SOUND_EFFECTS_KEY, SOUND_LIGHT_LEAKS_KEY, SOUND_MUSIC_KEY, SOUND_SCHEMA, SOUND_SUFFIX,
-                                SOUND_VOICE_REFERENCE_KEY, companion_path)
+                                SOUND_VOICE_REFERENCE_KEY, SOUND_SPEECH_OVERLAPS_KEY, VIDEO_DIGEST, companion_path, video_digest)
     reel = os.path.join(folder, name)
-    record = {"schema": SOUND_SCHEMA, SOUND_VOICE_REFERENCE_KEY: -39.0, SOUND_LIGHT_LEAKS_KEY: list(light_leaks),
+    if not os.path.exists(reel):
+        open(reel, "xb").close()
+    record = {"schema": SOUND_SCHEMA, VIDEO_DIGEST: video_digest(reel), SOUND_SPEECH_OVERLAPS_KEY: [],
+              SOUND_VOICE_REFERENCE_KEY: -39.0, SOUND_LIGHT_LEAKS_KEY: list(light_leaks),
               SOUND_EFFECTS_KEY: [{"time": time, "kind": kind, "family": family, "level": level,
                                    "above_voice_db": above} for time, kind, family, level, above in effects]}
     if music is not None:
@@ -1762,6 +1766,55 @@ def _sound_record(folder, effects, light_leaks=(), name="reel.mp4", music=None):
 def _sound_checks(reel):
     from sound_checks import check_sound
     return {result.name: result for result in check_sound(reel)}
+
+
+def test_audio_report_from_another_export_or_without_the_bus_measurement_is_rejected():
+    from reel_contracts import SOUND_SUFFIX, SOUND_SPEECH_OVERLAPS_KEY, companion_path
+    from sound_checks import SOUND_CHECK_NAME, load_sound_record
+    with tempfile.TemporaryDirectory() as folder:
+        first = _synthetic_video(folder, "first.mp4", GOOD_REEL_SPANS)
+        second = _synthetic_video(folder, "second.mp4", [(0.2, 0.7)])
+        _sound_record(folder, [(0.4, "click", "interface", "medium", -6)], name="first.mp4")
+        report, _ = load_sound_record(first)
+        incomplete = dict(report)
+        incomplete.pop(SOUND_SPEECH_OVERLAPS_KEY, None)
+        for target, data, expected in [(second, report, "MP4"), (first, incomplete, SOUND_SPEECH_OVERLAPS_KEY)]:
+            _write_json(companion_path(target, SOUND_SUFFIX), data)
+            issue = _sound_checks(target)[SOUND_CHECK_NAME]
+            assert issue.status == ERROR and expected in issue.detail
+            try:
+                load_sound_record(target)
+            except ValueError as error:
+                assert expected in str(error), error
+            else:
+                raise AssertionError(f"Se aceptó un informe ajeno o incompleto para {target}")
+
+
+def test_local_speech_overlap_rejects_broken_measurements():
+    """Invalid peaks must reach the editor as a mix record error, before cutting or reporting them."""
+    from reel_contracts import (SOUND_EFFECT_TIME_KEY, SOUND_OVERLAP_DB_KEY, SOUND_SPEECH_OVERLAPS_KEY,
+                                SOUND_SUFFIX, companion_path)
+    from sound_checks import load_sound_record
+    with tempfile.TemporaryDirectory() as folder:
+        reel = _sound_record(folder, [])
+        record, path = load_sound_record(reel)
+        assert path == companion_path(reel, SOUND_SUFFIX)
+        peak = {SOUND_EFFECT_TIME_KEY: 0, SOUND_OVERLAP_DB_KEY: -1.1}
+        for invalid in (None, {}, [None], [{}], [{**peak, SOUND_EFFECT_TIME_KEY: -0.1}],
+                        [{**peak, SOUND_EFFECT_TIME_KEY: True}], [{**peak, SOUND_EFFECT_TIME_KEY: float("nan")}],
+                        [{**peak, SOUND_OVERLAP_DB_KEY: 10 ** 500}],
+                        [{**peak, SOUND_OVERLAP_DB_KEY: "4"}], [{**peak, SOUND_OVERLAP_DB_KEY: float("inf")}]):
+            with open(path, "w", encoding="utf-8") as target:
+                json.dump({**record, SOUND_SPEECH_OVERLAPS_KEY: invalid}, target)
+            try:
+                load_sound_record(reel)
+            except ValueError as error:
+                assert SOUND_SPEECH_OVERLAPS_KEY in str(error) and os.path.basename(path) in str(error)
+            else:
+                raise AssertionError(invalid)
+        with open(path, "w", encoding="utf-8") as target:
+            json.dump({**record, SOUND_SPEECH_OVERLAPS_KEY: [peak]}, target)
+        assert load_sound_record(reel)[0][SOUND_SPEECH_OVERLAPS_KEY] == [peak]
 
 
 def test_a_non_kinetic_reel_can_have_no_sound_record():

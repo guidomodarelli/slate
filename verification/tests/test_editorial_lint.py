@@ -11,6 +11,7 @@ import sys
 import tempfile
 import traceback
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 
@@ -28,7 +29,8 @@ from layout_checks import Element  # noqa: E402
 from lint_reel import main as lint_main  # noqa: E402
 from editorial_lint.measures import illustrations_of  # noqa: E402
 from reel_contracts import (COMMENT_LABEL_PREFIX, KIND_FACE, KIND_GRAPHIC, KIND_TEXT, SOUND_EFFECT_TIME_KEY,  # noqa: E402
-                            LAYOUT_SCHEMA, LAYOUT_SUFFIX, SOUND_EFFECTS_KEY, SOUND_SUFFIX, companion_path)
+                            LAYOUT_SCHEMA, LAYOUT_SUFFIX, SOUND_EFFECTS_KEY, SOUND_SCHEMA, SOUND_SPEECH_OVERLAPS_KEY,
+                            SOUND_SUFFIX, VIDEO_DIGEST, companion_path, video_digest)
 from results import explained  # noqa: E402
 from results import ERROR, INFO, WARNING  # noqa: E402
 from thresholds import FFMPEG  # noqa: E402
@@ -43,10 +45,10 @@ FPS = 25
 FRAME_SIZE = (1080, 1920)
 POOR_SECONDS = 22.8
 RICH_SECONDS = 41.5
-ALL_RULE_IDS = {"camera.presenter", "graphics.hold", "text.reading", "graphics.repeated-background", "text.kinetic-emphasis", "kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
+ALL_RULE_IDS = {"graphics.stretched-edge", "camera.presenter", "graphics.hold", "text.reading", "graphics.repeated-background", "text.kinetic-emphasis", "kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds",
-                "rhythm.no-rest", "text.two-at-once", "sound.too-many"}
+                "rhythm.no-rest", "text.two-at-once", "sound.too-many", "sound.speech-overlap"}
 
 
 def _frames(start, end):
@@ -78,7 +80,7 @@ def _stroke(index, start):
 
 
 def _sound(levels, gap=2.0):
-    return {"schema": "slate.reel_sound/1", "effects": [{"time": 0.3 + index * gap, "kind": "click", "family": "interface",
+    return {"schema": SOUND_SCHEMA, SOUND_SPEECH_OVERLAPS_KEY: [], "effects": [{"time": 0.3 + index * gap, "kind": "click", "family": "interface",
                                                           "level": level, "above_voice_db": -12.0}
                                                          for index, level in enumerate(levels)]}
 
@@ -128,6 +130,20 @@ def test_a_poor_reel_like_reel_v6_fails_with_the_expected_rules():
     for warned in ("camera.few-zoom-levels", "text.few-highlights", "sound.no-strong-accent", "transitions.no-pixelate",
                    "hook.weak-first-seconds"):
         assert found[warned] == WARNING, (warned, found)
+
+
+def test_local_overlap_requests_a_listen_at_the_word_and_ignores_unused_tail():
+    sound = rich_context().sound
+    sound["speech_overlaps"] = [{"time": 2.42, "effects_above_speech_db": 1.3},
+                                {"time": RICH_SECONDS + .1, "effects_above_speech_db": 3.5}]
+    [finding] = lint_context(rich_context(sound=sound))
+    assert finding.rule_id == "sound.speech-overlap" and finding.severity == WARNING
+    assert len(finding.seconds) == 1
+    start, end = finding.seconds[0]
+    assert 0 <= start < 2.42 < end <= 2.5
+    assert "+1.3 dB" in finding.message
+    sound["speech_overlaps"] = []
+    assert not lint_context(rich_context(sound=sound))
 
 
 def test_a_rich_reel_like_img_5167_passes_without_findings():
@@ -335,6 +351,37 @@ def _noise_video(path, pixelated_frames, count=75):
     assert process.wait() == 0
 
 
+def test_extended_edges_on_a_moving_object_are_distinguished_from_a_natural_exit():
+    from editorial_lint.context import load_context
+    from reel_contracts import LAYOUT_BLENDER_KEY
+
+    with tempfile.TemporaryDirectory() as folder:
+        reel = os.path.join(folder, "reel.mp4")
+        # Each frame has a moving light against a dim background. Only a stretched strip
+        # copies the same moving gradient to the outer edge. The last two frames are a brief wipe.
+        rows, columns = np.indices((480, 270))
+        frames = []
+        for index in range(32):
+            distance = rows - (80 + index * 9)
+            image = 15 + 186 * np.exp(-((distance + (columns - 270) * .8) / 22) ** 2)
+            if index < 7 or 10 <= index <= 17 or index >= 30:
+                image[:, -12:] = 15 + 186 * np.exp(-(distance[:, -12:] / 22) ** 2)
+            frames.append(image.astype(np.uint8))
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray",
+                        "-s", "270x480", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "12", reel],
+                       input=np.asarray(frames).tobytes(), check=True)
+        _write_reel_files(folder, rich_context())
+        layout_path = Path(companion_path(reel, LAYOUT_SUFFIX))
+        layout = json.loads(layout_path.read_text(encoding="utf8"))
+        layout[LAYOUT_BLENDER_KEY] = {"plano": list(range(7, 26))}
+        layout_path.write_text(json.dumps(layout), encoding="utf8")
+        result = load_context(reel)
+        findings = [issue for issue in lint_context(result) if issue.rule_id == "graphics.stretched-edge"]
+        assert len(findings) == 1 and findings[0].severity == WARNING
+        assert findings[0].seconds == ((11 / FPS, 18 / FPS),)
+        assert "graphics.stretched-edge" not in _found(load_context(reel, measure_video=False))
+
+
 def test_the_pixelate_is_measured_in_the_image_and_a_plain_video_has_none():
     with tempfile.TemporaryDirectory() as folder:
         pixelated, plain = os.path.join(folder, "pixelated.mp4"), os.path.join(folder, "plain.mp4")
@@ -481,7 +528,7 @@ def test_the_sounds_of_another_version_of_a_3d_piece_are_not_counted():
 
 def _write_reel_files(folder, context, name="reel.mp4"):
     reel = os.path.join(folder, name)
-    open(reel, "wb").close()
+    Path(reel).touch()
     elements = []
     for element in context.elements:
         item = {"id": element.id, "kind": element.kind, "label": element.label,
@@ -496,7 +543,7 @@ def _write_reel_files(folder, context, name="reel.mp4"):
     with open(companion_path(reel, LAYOUT_SUFFIX), "w", encoding="utf-8") as layout_file:
         json.dump(layout, layout_file)
     with open(companion_path(reel, SOUND_SUFFIX), "w", encoding="utf-8") as sound_file:
-        json.dump(context.sound, sound_file)
+        json.dump({**context.sound, VIDEO_DIGEST: video_digest(reel)}, sound_file)
     return reel
 
 
@@ -554,7 +601,7 @@ def test_a_kinetic_reel_without_layout_is_an_error_and_another_format_is_only_in
         open(reel, "wb").close()
         assert [result.status for result in check_editorial_lint(reel, measure_video=False)] == [INFO]
         with open(companion_path(reel, SOUND_SUFFIX), "w", encoding="utf-8") as sound_file:
-            json.dump(_sound(["subtle"]), sound_file)
+            json.dump({**_sound(["subtle"]), VIDEO_DIGEST: video_digest(reel)}, sound_file)
         assert [result.status for result in check_editorial_lint(reel, measure_video=False)] == [ERROR]
         os.remove(companion_path(reel, SOUND_SUFFIX))
         with open(companion_path(reel, LAYOUT_SUFFIX), "w", encoding="utf-8") as layout_file:
@@ -576,8 +623,9 @@ def test_two_versions_of_the_same_project_use_their_own_illustrations_and_pixela
         for version, context, pixelated in ((1, plain, set()), (2, with_icons, {38, 39, 40})):
             version_folder = os.path.join(folder, "hook-1", f"v{version}")
             os.makedirs(version_folder)
-            reel = _write_reel_files(version_folder, context, name=f"reel_v{version}.mp4")
-            _noise_video(reel, pixelated, count=round(context.duration * context.fps))
+            name = f"reel_v{version}.mp4"
+            _noise_video(os.path.join(version_folder, name), pixelated, count=round(context.duration * context.fps))
+            reel = _write_reel_files(version_folder, context, name=name)
             reports.append({finding.rule_id: finding.severity for finding in lint_reel(reel)})
     initial, revised = reports
     assert initial["graphics.no-full-screen-scene"] == initial["rhythm.bare-stretch"] == ERROR, initial
@@ -786,7 +834,6 @@ def test_ekia_checks_visible_motion_and_preserves_a_no_music_request():
 
 
 def test_director_attempt_inherits_the_destination_and_music_choice():
-    from pathlib import Path
     from editorial_lint.context import project_fields
     from editorial_lint.direction import resolve_preferences
     with tempfile.TemporaryDirectory() as folder:
@@ -871,6 +918,32 @@ def test_each_list_item_needs_its_own_emphasis():
     assert "text.kinetic-emphasis" in _found(replace(good, elements=fixed))
     plain = replace(sequence[1], label="modelo", weight="bold")
     assert "text.kinetic-emphasis" in _found(replace(good, elements=(sequence[0], plain, *sequence[2:])))
+
+
+def test_each_occurrence_needs_distinct_entries_even_if_the_first_is_blender_type():
+    from layout_checks import Layout
+    from review_sheets import complete_caption_frames
+
+    first = tuple(replace(_illustration(f"line-{index}", 3 + index * .4, 5, 450, 110, label),
+                          letters=True, accent=True, weight="heavy", scene="datos")
+                  for index, label in enumerate(("MARCA", "MODELO", "Y AÑO")))
+    repeated = tuple(_word(index, 7, label, True, "heavy", 130, 1.7)
+                     for index, label in enumerate(("MARCA,", "MODELO", "Y", "AÑO")))
+    sample = rich_context(protected=True, elements=first + repeated)
+    issues = [issue for issue in lint_context(sample) if issue.rule_id == "text.kinetic-emphasis"]
+    assert len(issues) == 1 and issues[0].seconds[0][0] == 7 and "7.00" in issues[0].message
+
+    frames = complete_caption_frames([], Layout(FRAME_SIZE, FPS, 300, first, True))
+    assert len(frames) == 3 and frames[0] < min(first[1].boxes) <= frames[1] < min(first[2].boxes) <= frames[2]
+    corrected = tuple(_word(index, start, label, label != "Y", "heavy", 130, 1.3)
+                      for index, (start, label) in enumerate(zip((7., 7.28, 7.56, 7.56), ("MARCA,", "MODELO", "Y", "AÑO"))))
+    assert "text.kinetic-emphasis" not in _found(replace(sample, elements=first + corrected))
+    unmarked = (first[0], replace(first[1], accent=False), first[2])
+    issues = [issue for issue in lint_context(replace(sample, elements=unmarked + corrected))
+              if issue.rule_id == "text.kinetic-emphasis"]
+    assert len(issues) == 1 and "MODELO" in issues[0].message and issues[0].seconds[0][0] == 3
+    decorative = tuple(replace(item, letters=False) for item in unmarked)
+    assert "text.kinetic-emphasis" not in _found(replace(sample, elements=decorative + corrected))
 
 
 def test_graphic_hold_ignores_small_wobble_and_resets_on_action():

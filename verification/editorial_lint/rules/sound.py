@@ -1,7 +1,7 @@
 """Sound: review emphasis, clustered accents and breaths at full volume."""
 from kinetic_audio import RecordedCue, ungrouped_bursts
-from reel_contracts import (SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
-                            SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG)
+from reel_contracts import (SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, SOUND_LEVEL_MEDIUM,
+                            SOUND_LEVEL_STRONG, SOUND_LEVEL_WINDOW_SECONDS, SOUND_OVERLAP_DB_KEY, SOUND_SPEECH_OVERLAPS_KEY)
 from thresholds import ENERGY_WINDOW_SECONDS
 
 from ..constants import BURST_SECONDS, KEPT_BREATH_ERROR_SECONDS, STRONG_SOUND_MIN_REEL_SECONDS
@@ -24,6 +24,25 @@ def check_strong_accent(context):
                     f"ninguno de los {len(effects)} efectos se destaca. Revisá si conviene marcar "
                     "el momento clave",
                     "probá un impacto medio en la palabra clave y compará con la voz")]
+
+
+@rule("sound.speech-overlap", "efectos que pueden tapar una sílaba")
+def check_speech_overlap(context):
+    """Show an audible risk once, with every point to review, including intentional tap groups."""
+    half_window = SOUND_LEVEL_WINDOW_SECONDS / 2
+    peaks = [peak for peak in (context.sound or {}).get(SOUND_SPEECH_OVERLAPS_KEY, ())
+             if 0 <= peak[SOUND_EFFECT_TIME_KEY] < context.duration]
+    if not peaks:
+        return []
+    loudest = max(peaks, key=lambda peak: peak[SOUND_OVERLAP_DB_KEY])
+    spans = tuple((max(0, time - half_window), min(context.duration, time + half_window))
+                  for time in (peak[SOUND_EFFECT_TIME_KEY] for peak in peaks))
+    return [Finding("sound.speech-overlap", WARNING,
+                    f"Posible competencia con la voz en {len(peaks)} tramo(s). En {loudest[SOUND_EFFECT_TIME_KEY]:.3f} s "
+                    f"los efectos sumados quedan a {loudest[SOUND_OVERLAP_DB_KEY]:+.1f} dB de la voz de ese instante. "
+                    f"{span_text(spans)}",
+                    "Escuchá la palabra con y sin efectos. Si se pierde, bajá, desplazá o quitá el gesto secundario.",
+                    spans)]
 
 
 @rule("sound.burst", "tres o más efectos en un segundo")
