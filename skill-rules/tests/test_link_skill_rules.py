@@ -1,14 +1,14 @@
 """Pruebas de skill-rules/link_skill_rules.py: las reglas propias de las skills del kit viven en el repo.
 
 Correr con el Python del kit:  python skill-rules/tests/test_link_skill_rules.py
-Todo se prueba en carpetas temporales; solo la última prueba mira las skills instaladas de verdad (sin cambiarlas).
+Prueba con carpetas temporales y con las entradas reales de cada proyecto, sin depender del home.
 """
 import os
 import subprocess
 import sys
 import tempfile
 import traceback
-import unittest
+from pathlib import Path
 
 SKILL_RULES_FOLDER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, SKILL_RULES_FOLDER)
@@ -26,10 +26,6 @@ KIT_BODY = "---\nname: {name}\n---\n# Skill del kit\n\n## 1. Método\n- Paso del
 KIT_INTRO = "(Acá se suman las correcciones que dejes en Reloop, con la fecha. Si alguna choca, gana la tuya.)"
 RULE_A = "- 2026-11-25 · **Regla A** de la carpeta."
 RULE_B = "- 2026-11-26 · **Regla B**, larga,\n  que sigue en otra línea."
-
-
-class Skipped(unittest.SkipTest):
-    """La prueba no se puede correr en esta compu: se informa, no cuenta como falla."""
 
 
 def _skill(folder, name, rules=(), extra_body=""):
@@ -139,29 +135,60 @@ def test_a_computer_without_the_kit_skills_has_nothing_to_check():
     assert result.returncode == 0 and "nada que revisar" in result.stdout, result.stdout
 
 
-def test_the_installed_kit_skills_keep_their_rules_in_this_repo():
-    if not linker.kit_skills(linker.DEFAULT_SKILLS_FOLDER):
-        raise Skipped("las skills del kit no están instaladas en esta compu")
+def _project(root):
+    folder = Path(root)
+    rules = folder / "skill-rules"
+    rules.mkdir()
+    for name in ("editar-reels", "feedback-reloop"):
+        (rules / f"{name}.md").write_text("# Reglas compartidas", encoding="utf-8")
+        for runtime in (".agents", ".claude"):
+            path = folder / runtime / "skills" / name / "SKILL.md"
+            path.parent.mkdir(parents=True)
+            path.write_text(f"---\nname: {name}\ndescription: Probar las reglas.\n---\n# Operación\n\n"
+                            f"## Mis reglas\n{linker.pointer_for(name)}\n", encoding="utf-8")
+    return rules
+
+
+def test_the_project_skills_are_checked_even_on_a_new_computer():
     result = _run("--check")
-    assert result.returncode == 0, ("hay reglas en una skill del kit que no están en el repo (corré python "
-                                    f"skill-rules/link_skill_rules.py):\n{result.stdout}")
+    assert result.returncode == 0 and "editar-reels" in result.stdout and "feedback-reloop" in result.stdout, result.stdout
+
+
+def test_missing_or_divergent_project_instructions_cannot_pass_the_commit_gate():
+    with tempfile.TemporaryDirectory() as root:
+        rules = _project(root)
+        assert _run("--check", "--reglas", str(rules)).returncode == 0
+        entry = Path(root) / ".agents/skills/editar-reels/SKILL.md"
+        original = entry.read_text(encoding="utf-8")
+        for bad in ("", original.replace("editar-reels", "otro"), original+"- Preferencia suelta\n",
+                    original.replace("# Operación", "# Otro flujo"), original.replace("skill-rules/", "otra/")):
+            entry.write_text(bad, encoding="utf-8")
+            result = _run("--check", "--reglas", str(rules))
+            assert result.returncode == 1 and "editar-reels" in result.stdout, (bad, result.stdout)
+            assert entry.read_text(encoding="utf-8") == bad
+        entry.unlink()
+        assert _run("--check", "--reglas", str(rules)).returncode == 1
+
+
+def test_a_missing_project_guide_breaks_both_pointers():
+    with tempfile.TemporaryDirectory() as root:
+        rules = _project(root)
+        (rules / "feedback-reloop.md").unlink()
+        result = _run("--check", "--reglas", str(rules))
+        assert result.returncode == 1 and "feedback-reloop" in result.stdout, result.stdout
 
 
 def run_all():
     tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
-    failures = skipped = 0
+    failures = 0
     for name, function in tests:
         try:
             function()
             print(f"  ✔ {name}")
-        except Skipped as reason:
-            skipped += 1
-            print(f"  · {name} (omitida: {reason})")
         except Exception:
             failures += 1
             print(f"  ✘ {name}\n{traceback.format_exc()}")
-    ran = len(tests) - skipped
-    print(f"{ran - failures}/{ran} pruebas pasaron" + (f", {skipped} omitida(s)" if skipped else ""))
+    print(f"{len(tests) - failures}/{len(tests)} pruebas pasaron")
     return failures
 
 
