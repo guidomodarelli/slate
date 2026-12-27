@@ -66,7 +66,13 @@ def _artwork_records(video, layout):
         if element.kind != KIND_GRAPHIC or not element.boxes:
             continue
         label = element.label.casefold()
-        if label.startswith(UNSUPPORTED_ART) or label == "cronómetro":
+        # A new model can legitimately keep its storyboard label. Require coverage by its own shot.
+        if element.scene in rendered:
+            missing = element.boxes.keys() - rendered[element.scene]
+            if missing:
+                yield _error(f"Falta el plano de Blender de «{element.label}» en {min(missing) / layout.fps:.2f} s.")
+                continue
+        elif label.startswith(UNSUPPORTED_ART) or label == "cronómetro":
             yield _error(f"Quedó una ilustración del plan «{element.label}» en "
                          f"{min(element.boxes) / layout.fps:.2f} s. Modelá la escena en Blender.")
             continue
@@ -75,11 +81,6 @@ def _artwork_records(video, layout):
                 selected.check_label(element.scene, element.label)
             except ValueError as error:
                 yield _error(f"{error} Revisá {min(element.boxes) / layout.fps:.2f} s.")
-                continue
-        if element.scene in rendered:
-            missing = element.boxes.keys() - rendered.get(element.scene, set())
-            if missing:
-                yield _error(f"Falta el plano de Blender de «{element.label}» en {min(missing) / layout.fps:.2f} s.")
 
 
 def check_requested_resources(layout, required):

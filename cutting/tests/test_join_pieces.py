@@ -400,6 +400,36 @@ def _sound_record(piece_path, effects, light_leaks=(), music=()):
                        "pause_above_voice_db": None} for file, start, end, above in music]})
 
 
+def test_each_piece_keeps_its_own_tap_group_and_collisions_still_cross_the_cut():
+    from fractions import Fraction
+    from kinetic_audio import RecordedCue, timing_warnings, ungrouped_bursts
+    from piece_join import merge_sound_records, PieceVideo
+    from reel_contracts import SOUND_SCHEMA, SOUND_SUFFIX, companion_path
+
+    with tempfile.TemporaryDirectory() as folder:
+        pieces = []
+        for name in ("hook", "body"):
+            path = os.path.join(folder, name + ".mp4")
+            effects = [{"time": time, "gesture": "lista", "kind": "click", "level": "subtle",
+                        "family": "interface", "above_voice_db": -12} for time in (.2, .5, .8)]
+            _write(companion_path(path, SOUND_SUFFIX), {"schema": SOUND_SCHEMA, "effects": effects,
+                                                       "voice_reference_dbfs": -30, "music": []})
+            pieces.append(PieceVideo(path, 1080, 1920, Fraction(25), 75, True))
+
+        def joined(sequence):
+            return [RecordedCue.from_record(event) for event in merge_sound_records(sequence)["effects"]]
+
+        cues = joined(pieces)
+        assert [cue.time for cue in cues] == [.2, .5, .8, 3.2, 3.5, 3.8]
+        assert not list(timing_warnings(cues))
+        assert not list(ungrouped_bursts(cues, 1))
+        assert not list(timing_warnings(joined([pieces[0], pieces[0]])))
+        first = PieceVideo(pieces[0].path, 1080, 1920, Fraction(25), 25, True)
+        close = joined([first, pieces[1]])
+        assert list(timing_warnings(close))
+        assert list(ungrouped_bursts(close, 1)) == [(.5, 1.2), (.8, 1.5)]
+
+
 def test_joins_the_sound_records_so_the_verifier_sees_the_whole_reel():
     """El registro de sonido del motor (<pieza>.sound.json) se une como el layout: los efectos y destellos del cuerpo
     van corridos a donde empieza en el reel. Así el verificador ve dos «boom» pegados en la unión (el del final del

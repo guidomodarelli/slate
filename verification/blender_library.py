@@ -11,7 +11,7 @@ SHOT_FIELD = "blender"
 CATALOG_FILE = "catalogo.json"
 ROBOT_CATEGORY = "Robot"
 NAMED_MODELS = {"whatsapp": "WhatsApp", "instagram": "Instagram", "facebook": "Facebook",
-                "robotito": ROBOT_CATEGORY, "robot": ROBOT_CATEGORY}
+                "robotito": ROBOT_CATEGORY, "robot": ROBOT_CATEGORY, "cronómetro": "Hora"}
 UNSUPPORTED_ART = ("objeto pixel", "robotito de la escena pixel", "robotito profe", "robotito que saluda",
                    "robotito que corre", "barra de xp y «level up!»", "engranajes que giran",
                    "globo de chat con el pedido", "botón «seguir» con manito")
@@ -109,7 +109,8 @@ class ShotList:
 
     def check_label(self, name, label):
         """A matching timestamp alone cannot establish which brand or character was approved."""
-        expected = NAMED_MODELS.get(label.strip().casefold())
+        normalized = label.strip().casefold()
+        expected = ROBOT_CATEGORY if normalized.startswith("robotito ") else NAMED_MODELS.get(normalized)
         if expected and not any(self.categories[code] == expected for code in self.models.get(name, ())):
             raise ValueError(f"Falta el modelo de {expected} en el plano de Blender «{name or label}».")
 

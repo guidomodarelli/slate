@@ -239,7 +239,7 @@ def test_robot_performance_and_brand_coverage_follow_the_chosen_catalog_model(tm
     library = tmp_path / "assets" / "guido" / "blender"
     library.mkdir(parents=True)
     catalog = {}
-    for code, category in (("B3", "Robot"), ("I2", "Instagram")):
+    for code, category in (("B3", "Robot"), ("I2", "Instagram"), ("H1", "Hora")):
         model = library / f"{code}.blend"
         preview = model.with_suffix(".webp")
         model.write_bytes(code.encode())
@@ -249,7 +249,7 @@ def test_robot_performance_and_brand_coverage_follow_the_chosen_catalog_model(tm
                          "category": category, "status": "aprobado", "approval": f"Elijo {code}"}
     path = library / "catalogo.json"
     path.write_text(json.dumps({"profile": "guido", "assets": catalog}))
-    shot = "publicación | B3, I2"
+    shot = "publicación | B3, I2, H1"
     (video.parent / "project.txt").write_text(f"para: guido\nestilo: kinetic\nblender: {shot}\n")
     frames = list(range(15, 43))
     report = _report(video)
@@ -270,6 +270,9 @@ def test_robot_performance_and_brand_coverage_follow_the_chosen_catalog_model(tm
                 if item.status == ERROR]
 
     assert not errors(record())
+    for label in ("cronómetro", "robotito que saluda"):
+        assert not errors(record(label))
+        assert any("1.72" in issue for issue in errors(record(label, stop=44)))
     assert "robot" in check().detail
     report["robot"] = [{"at": 1., "intent": "Busca la consulta del cliente.",
                         "gesture": "Los ojos anticipan la mano.", "result": "Sonríe cuando sale el envío."}]
