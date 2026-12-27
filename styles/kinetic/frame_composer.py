@@ -109,7 +109,12 @@ def scene_at(scenes, time):
     for scene in scenes:
         if scene.start <= time < scene.end:
             return scene
-    return scenes[-1]
+    # A presenter can hold the screen. A Blender sequence has no image outside its own interval.
+    last = scenes[-1]
+    if hasattr(getattr(last, "scene", last), "blender_shot"):
+        raise ValueError(f"Falta un plano en {time:.2f} s. Revisá los empalmes y la duración de la animación "
+                         "antes de dibujar los cuadros de Blender.")
+    return last
 
 
 def draw_element(block, index, canvas, time, layer, recorder, behind_person=False):

@@ -5,7 +5,8 @@ import re
 
 import kinetic_paths
 from fonts import current_brand_fonts, load_brand_fonts, use_brand_fonts
-from reel_contracts import find_project_file
+from reel_contracts import EDITED_FOLDER, find_project_file
+from folder_layout import folder_for
 
 
 def project_fonts(output, source):
@@ -25,7 +26,14 @@ def project_fonts(output, source):
         key, _, name = line.partition(":")
         name = name.strip()
         if key.strip().casefold() == "para" and re.fullmatch(r"[\w-]+", name):
-            return load_brand_fonts(Path(kinetic_paths.REPO_FOLDER) / "profiles" / name) or current_brand_fonts()
+            workspace = next((folder.parent for folder in project.absolute().parents
+                              if folder.name == EDITED_FOLDER), Path(kinetic_paths.REPO_FOLDER))
+            assets = workspace / "assets"
+            resources = folder_for(assets / name, "perfil", "recursos")
+            if assets.is_symlink():
+                raise ValueError("Revisá el enlace a los recursos tipográficos del proyecto.")
+            return (load_brand_fonts(workspace / "profiles" / name)
+                    or load_brand_fonts(resources) or current_brand_fonts())
     return current_brand_fonts()
 
 

@@ -1,17 +1,17 @@
 """Use camera animation rendered in Blender in place of storyboard drawings, retaining Kinetic timing."""
 from functools import lru_cache
-from hashlib import file_digest
+from itertools import groupby
 from pathlib import Path
 
-import numpy as np
 from PIL import Image
 
 import kinetic_paths  # noqa: F401
 from blender_library import SHOT_FIELD, asset_root, check_shots
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
-from editorial_lint.constants import EDGE_MIN_SECONDS, PIXELATE_ANALYSIS_SIZE
+from editorial_lint.constants import EDGE_MIN_SECONDS, MAX_GRAPHIC_HOLD_SECONDS
+from folder_layout import folder_for
 from editorial_lint.context import project_fields, version_destination
-from editorial_lint.edge_motion import EdgeMotion
+from plate_inspection import digest_frame, inspect_plates, ordered_map
 from editorial_lint.direction import reel_preferences
 from layout_record import record_volume
 from pixel_stage import PixelStageScene, defocused_footage
@@ -47,6 +47,7 @@ class BlenderShot(GraphicCutaway):
         self.folder = Path(folder)
         self._frame_digests = ()
         self._edge_intervals = None
+        self.edge_returns = ()
         if not scene_frames(self):
             raise ValueError(f"Blender, el plano «{shot}» no contiene cuadros.")
 
@@ -55,23 +56,22 @@ class BlenderShot(GraphicCutaway):
 
     def check_files(self, *, version_folder=None):
         """Bind each frame to this edit and include its contents in the segment cache key."""
-        digests = []
-        for frame in scene_frames(self):
+        def read(frame):
             path = self._path(frame)
             if version_folder is not None and not path.resolve().is_relative_to(version_folder):
                 raise ValueError(f"Blender, «{self.layout_scene}/{path.name}» está fuera de esta versión. "
                                  "Reutilizá el modelo de la biblioteca y exportá el plano en la carpeta de trabajo actual.")
             try:
-                with path.open("rb") as source:
-                    digests.append(file_digest(source, "sha256").digest())
+                return digest_frame(path)
             except (FileNotFoundError, IsADirectoryError) as error:
                 raise ValueError(f"Blender, falta {self.folder.name}/{path.name} de «{self.layout_scene}» "
                                  f"en {frame/FRAMES_PER_SECOND:.2f} s.") from error
         previous = self._frame_digests
-        self._frame_digests = tuple(digests)
+        self._frame_digests = ordered_map(read, scene_frames(self))
         if previous == self._frame_digests:
             return False
         self._edge_intervals = None
+        self.edge_returns = ()
         return True
 
     @property
@@ -79,21 +79,25 @@ class BlenderShot(GraphicCutaway):
         """Ordered PNG identities from the same read used to invalidate the render cache."""
         return self._frame_digests
 
+    def held_frames(self):
+        """Locate identical Blender frames before composition. Other layers can still advance the shot."""
+        first = scene_frames(self).start
+        for _, group in groupby(self.sequence_signature):
+            count = sum(1 for _ in group)
+            if count >= FRAMES_PER_SECOND * MAX_GRAPHIC_HOLD_SECONDS:
+                yield first / FRAMES_PER_SECOND, (first + count) / FRAMES_PER_SECOND
+            first += count
+
     def inspect_edges(self):
-        """Check opaque plates before mixing. Transparent overlays need the final composite."""
+        """Inspect stretched opaque borders and fragments on transparent layers before mixing."""
         frames = scene_frames(self)
         if self._edge_intervals is not None:
             return self._edge_intervals
         if len(frames) - 1 < EDGE_MIN_SECONDS * FRAMES_PER_SECOND:
             return ()
-        motion = EdgeMotion()
-        for frame in frames:
-            image, box = self._frame(frame / FRAMES_PER_SECOND)
-            if box != (0, 0, *CANVAS_SIZE) or image.getchannel("A").getextrema()[0] != 255:
-                continue
-            thumbnail = image.convert("L").resize(PIXELATE_ANALYSIS_SIZE, Image.Resampling.BOX)
-            motion.observe(frame, np.asarray(thumbnail), self.layout_scene)
-        self._edge_intervals = motion.intervals(FRAMES_PER_SECOND)
+        if not self.sequence_signature:
+            self.check_files()
+        self._edge_intervals, self.edge_returns = inspect_plates(self, frames)
         return self._edge_intervals
 
     def _frame(self, time):
@@ -139,7 +143,7 @@ def _storyboard(element, assets):
                 if resolved.is_relative_to(root):
                     parts = resolved.relative_to(root).parts
                     if parts and (parts[0] in ("game", "hands", "props", "robot", "objects")
-                                  or parts[1:2] == ("blender",)):
+                                  or parts[1:2] in (("recursos",), ("fondos",))):
                         return True
     return False
 
@@ -154,7 +158,7 @@ def prepare_automatic_shots(plan):
     shots = [value for key, value in fields if key == SHOT_FIELD]
     slots = [(index, scene, scene_frames(scene)) for index, scene in enumerate(plan.scenes)
              if isinstance(scene, ConceptStage)]
-    root = version_destination(plan.output_path).with_suffix(WORK_SUFFIX) / "blender"
+    root = folder_for(version_destination(plan.output_path).with_suffix(WORK_SUFFIX), "trabajo", "escenas")
     if len(slots) != len(shots):
         ranges = ", ".join(f"{frames.start}-{frames.stop}" for _, _, frames in slots)
         raise ValueError(f"El plan y project.txt difieren en la cantidad de planos de Blender "
@@ -178,7 +182,8 @@ def check_blender_plan(plan):
             if _storyboard(layer, assets):
                 raise ValueError(f"Queda una ilustración del plan en {layer.start:.2f} s. "
                                  "Sustituila por una escena original de Blender antes de renderizar.")
-    require_approval = reel_preferences(fields).approve_models
+    preferences = reel_preferences(fields)
+    require_approval = preferences.approve_models
     selected = check_shots(plan.output_path, fields, shots, approval_required=require_approval)
     destination = version_destination(plan.output_path)
     version_folder = destination.parent.resolve() if EDITED_FOLDER in destination.parts else None
@@ -190,13 +195,23 @@ def check_blender_plan(plan):
                 selected.check_label(layer.layout_scene, layer.label)
             source = layer.folder.resolve()
             changed = layer.check_files(version_folder=version_folder)
+            if layer.layout_scene in selected.demonstrations and len(set(layer.sequence_signature)) < 2:
+                raise ValueError(f"La demostración «{layer.layout_scene}» queda inmóvil en {layer.start:.2f} s. "
+                                 f"Mostrá la acción prevista «{selected.demonstrations[layer.layout_scene]}».")
             if changed and isinstance(entry, SplitStage):
                 entry.fit_graphic()
             if source in sources or layer.sequence_signature in sequences:
                 raise ValueError(f"Se repite la misma secuencia de Blender en {layer.start:.2f} s. Cambiá la escena.")
             sources.add(source)
             sequences.add(layer.sequence_signature)
+            if preferences.dynamic:
+                for start, end in layer.held_frames():
+                    print(f"  · aviso: [graphics.hold] «{layer.layout_scene}» repite la misma imagen de "
+                          f"{start:.2f} a {end:.2f} s. Revisá si la acción continúa antes de exportar.", flush=True)
             if version_folder is not None and not isinstance(entry, SplitStage):
                 for start, end in layer.inspect_edges():
                     print(f"  · aviso: Blender, «{layer.layout_scene}» tiene un posible borde estirado "
                           f"de {start:.2f} a {end:.2f} s. Revisá la salida y ajustá la cámara.", flush=True)
+                for side, start, end in layer.edge_returns:
+                    print(f"  · aviso: Blender, en «{layer.layout_scene}» reaparece un fragmento en el borde "
+                          f"{side} de {start:.2f} a {end:.2f} s. Comprobá la salida en el plano completo.", flush=True)

@@ -4,9 +4,9 @@ import os
 from pathlib import Path
 
 from creative_review import check_creative_review
-from reel_contracts import video_digest
+from reel_contracts import selected_transcript, video_digest
 from reel_contracts import EDITED_FOLDER, PIECES_FOLDER, is_version_folder_name
-from results import ERROR, OK, CheckResult, explained
+from results import ERROR, OK, WARNING, CheckResult, explained
 from review_sheets import review_path
 from thresholds import (DIRECTOR_HOOK_SECONDS, DIRECTOR_REVIEW_SUFFIX, MAX_DIRECTOR_SCORE,
                         MIN_DIRECTOR_SCORE)
@@ -66,7 +66,7 @@ def _score(key, observation, duration, findings):
     return max(1, MAX_DIRECTOR_SCORE - len(deductions))
 
 
-def _evaluate(report, video, duration, layout):
+def _evaluate(report, video, duration, layout, words):
     if not isinstance(report, dict) or report.get("video_sha256") != video_digest(video):
         raise ValueError("el registro no identifica este MP4")
     reviewers = report.get("reviewer")
@@ -93,8 +93,9 @@ def _evaluate(report, video, duration, layout):
         if score < MIN_DIRECTOR_SCORE:
             raise ValueError(f"{detail}. El mínimo es {MIN_DIRECTOR_SCORE}")
         scores.append(detail)
-    check_creative_review(report, video, duration, layout, evidence)
-    return ", ".join(scores)
+    question, advice = check_creative_review(report, video, duration, layout, evidence, words)
+    details = " ".join(filter(None, [", ".join(scores), question, *advice]))
+    return CheckResult(CHECK_NAME, WARNING if advice else OK, details)
 
 
 def _versioned_reel(video):
@@ -105,7 +106,7 @@ def _versioned_reel(video):
     return group.name != PIECES_FOLDER or group.parent.name == EDITED_FOLDER
 
 
-def check_director_review(reel_path, duration, *, layout=None):
+def check_director_review(reel_path, duration, *, layout=None, words=None):
     """Require a review on versioned spoken reels, excluding individual pieces and private render attempts."""
     # Match the sheets' logical path, even when the library or the MP4 lives on another drive.
     video = Path(os.path.abspath(reel_path))
@@ -114,11 +115,14 @@ def check_director_review(reel_path, duration, *, layout=None):
         return []
     try:
         report = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_fields)
-        scores = _evaluate(report, video, duration, layout)
+        if words is None:
+            from checks import load_words
+            transcript = Path(selected_transcript(str(video)))
+            words = load_words(transcript) if transcript.is_file() else []
+        return [_evaluate(report, video, duration, layout, words)]
     except (OSError, ValueError) as error:
         reason = "falta el registro" if isinstance(error, FileNotFoundError) else str(error)
         return [CheckResult(CHECK_NAME, ERROR, explained(
             f"revisión pendiente en «{path.name}»", reason,
             "revisá el MP4 y las hojas, completá el registro en review/ según verification/director_review.md "
             "y volvé a verificar"))]
-    return [CheckResult(CHECK_NAME, OK, scores)]

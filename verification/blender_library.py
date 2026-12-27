@@ -5,9 +5,12 @@ import json
 from pathlib import Path
 import re
 
+from folder_layout import folder_for
 from reel_contracts import EDITED_FOLDER
+from script_lint.evidence import explained
 
 SHOT_FIELD = "blender"
+DEMONSTRATION_FIELD = "demostracion"
 CATALOG_FILE = "catalogo.json"
 ROBOT_CATEGORY = "Robot"
 NAMED_MODELS = {"whatsapp": "WhatsApp", "instagram": "Instagram", "facebook": "Facebook",
@@ -40,6 +43,20 @@ def _shots(descriptions):
     return result
 
 
+def _demonstrations(fields, used):
+    """Keep the shot's intended visible action separate from the viewer's independent account."""
+    actions = {}
+    for key, description in fields:
+        if key != DEMONSTRATION_FIELD:
+            continue
+        name, separator, action = description.partition("|")
+        name = name.strip()
+        if not separator or name not in used or name in actions or not explained(action):
+            raise ValueError(f"Revisá la demostración «{description}». Indicá una vez el plano y la acción visible.")
+        actions[name] = action.strip()
+    return actions
+
+
 def asset_root(video):
     """Locate the workspace of the export, including isolated previews and director attempts."""
     return next((folder.parent for folder in Path(video).absolute().parents if folder.name == EDITED_FOLDER),
@@ -50,8 +67,8 @@ def _catalog_path(video, profile):
     if not re.fullmatch(r"[\w-]+", profile):
         raise ValueError("Indicá el perfil de destino antes de usar modelos de la biblioteca de Blender.")
     assets = asset_root(video)
-    root = assets / profile / "blender"
-    if root.resolve() != assets.parent.resolve() / "assets" / profile / "blender":
+    root = folder_for(assets / profile, "perfil", "recursos")
+    if root.resolve() != assets.parent.resolve() / "assets" / profile / "recursos":
         raise ValueError(f"La biblioteca de Blender de {profile} debe estar dentro de la carpeta del perfil.")
     return root / CATALOG_FILE
 
@@ -78,7 +95,7 @@ def approved_categories(video, profile, codes):
         return {}
     path = _catalog_path(video, profile)
     if not path.is_file() or path.is_symlink():
-        raise ValueError(f"Falta la biblioteca de Blender de {profile} en assets/{profile}/blender/{CATALOG_FILE}.")
+        raise ValueError(f"Falta la biblioteca de Blender de {profile} en assets/{profile}/recursos/{CATALOG_FILE}.")
     catalog = json.loads(path.read_text(encoding="utf-8-sig"))
     if (not isinstance(catalog, dict) or catalog.get("profile") != profile
             or not isinstance(catalog.get("assets"), dict)):
@@ -102,6 +119,7 @@ class ShotList:
     """The codes and types actually used in each shot, independent of filenames and legacy labels."""
     models: dict
     categories: dict
+    demonstrations: dict
 
     def has_robot(self, description):
         name, _ = _shot(description)
@@ -129,4 +147,4 @@ def check_shots(video, fields, descriptions, *, approval_required):
             raise ValueError(f"Al plano de Blender «{name}» le faltan los códigos aprobados del catálogo.")
     profile = dict(fields).get("para", "").casefold()
     categories = approved_categories(video, profile, {code for codes in used.values() for code in codes})
-    return ShotList(used, categories)
+    return ShotList(used, categories, _demonstrations(fields, used))

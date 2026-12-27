@@ -21,6 +21,8 @@ def audience_review(duration=8):
                        "question": "¿Cómo llegó la consulta?",
                        "exit": {"at": 1.21, "evidence": "Después del giro podría perderse el propósito."}},
         "creative": {key: {"at": at, "evidence": note} for key, (at, note) in notes.items()},
+        "challenge": {"at": 1.16, "alternative": "El cliente desliza la foto hasta la mesa del asesor.",
+                      "keep": "La llave enlaza la pregunta con el auto sin sumar otro foco al título."},
         "arc": [{"at": .3, "energy": 3, "picture": "Primera consulta", "sound": "Entrada de bajo"},
                 {"at": 3., "energy": 1, "picture": "Lectura de la pregunta", "sound": "Cae la base"},
                 {"at": 6., "energy": 2, "picture": "Se descubre el auto", "sound": "Entra el motor"}],

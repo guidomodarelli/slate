@@ -2,7 +2,7 @@
 on camera, where the image never rests on a face."""
 import math
 
-from ..constants import MAX_SECONDS_WITHOUT_REST, REST_MIN_SECONDS, SECONDS_PER_SOUND, TWO_TEXTS_MIN_SECONDS
+from ..constants import DYNAMIC_REST_MIN_SECONDS, MAX_SECONDS_WITHOUT_REST, REST_MIN_SECONDS, SECONDS_PER_SOUND, TWO_TEXTS_MIN_SECONDS
 from ..measures import competing_texts, effect_times
 from ..model import INFO, MOTION_GRAPHICS, WARNING, Finding, rule, span_text
 
@@ -12,15 +12,15 @@ def check_rests(context):
     if context.rests is None:
         return [Finding("rhythm.no-rest", INFO, "no se midió el movimiento: no se leyó el video",
                         "corré el linter sin --no-video y verificá que el MP4 abra con ffmpeg")]
+    minimum = DYNAMIC_REST_MIN_SECONDS if context.reel_preferences and context.reel_preferences.dynamic else REST_MIN_SECONDS
     edges = [0.0, *(edge for rest in context.rests for edge in rest), context.duration]
     restless = [(start, end) for start, end in zip(edges[::2], edges[1::2]) if end - start > MAX_SECONDS_WITHOUT_REST]
     if not restless:
         return []
     return [Finding("rhythm.no-rest", WARNING,
-                    f"la imagen pasa más de {MAX_SECONDS_WITHOUT_REST:g} s sin quedarse quieta {REST_MIN_SECONDS:g} s: "
+                    f"la imagen pasa más de {MAX_SECONDS_WITHOUT_REST:g} s sin bajar la intensidad durante {minimum:g} s: "
                     f"{span_text(restless)}",
-                    f"después de cada idea clave, sostené la imagen {REST_MIN_SECONDS:g} s: cámara fija, fondo quieto y sin "
-                    "entradas nuevas", tuple(restless))]
+                    "Dejá leer la idea con un movimiento suave y sin sumar otro foco de atención.", tuple(restless))]
 
 
 @rule("text.two-at-once", "dos textos distintos para leer a la vez", scope=MOTION_GRAPHICS)
