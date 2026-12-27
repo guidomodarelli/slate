@@ -20,11 +20,7 @@
 
 **Propuesta de valor.** Contenido orgánico creado y publicado con IA para que quienes necesitan asegurar su auto puedan pedir una cotización por WhatsApp. El servicio incluye estudiar al cliente del productor, preparar piezas y publicarlas a la vez en Instagram y Facebook, identificar las consultas y derivarlas. Termina ahí. Quedan fuera la gestión de anuncios, la cotización y el cierre de ventas. El ahorro de tiempo es secundario.
 
-**Bio propuesta para la nueva etapa.** Es un borrador. La cuenta pública y los recursos que la reproducen conservan sus datos reales.
-
-> 🚗 ¿Vendés seguros de auto y dependés del boca a boca?
-> 📲 Contenido con IA para recibir consultas por WhatsApp.
-> 💬 Pedí una demo por mensaje.
+**[Bio elegida el 27/12/2026](../assets/guido/instagram/profile.json).** Guido eligió «atraer» para dejar claro que ayuda a conseguir clientes nuevos. Mantuvo la meta de 2027. La invitación pone primero el deseo de recibir más consultas y después la ventaja de delegar la publicación. Mostrá cómo se genera la oportunidad y distinguí la consulta de la venta.
 
 **Pruebas disponibles.** Guido reconoce un cliente real de seguros al 26/12. La ayuda al amigo que estudia abogacía es un antecedente distinto. Evitá sumar clientes, inferir pagos, presentar resultados aún sin medir o exponer datos de terceros. Para mostrar un caso real hacen falta fuente y autorización. Mientras tanto, identificá la simulación en pantalla.
 
@@ -99,7 +95,7 @@ Al revisar [resultados](../skill-rules/estudios/audience.md#después-de-publicar
 - **Su robotito en Blender.** Guido eligió el 27/12/2026 a «Medianoche» (`B3`), con visor oscuro, ojos y cejas ámbar, auriculares rojos, micrófono, traje azul, corbata y botas rojas. Para usar solo la cabeza eligió `B3-cara`. Reemplaza el diseño pixel de 2026-11-26. El robot actúa de forma distinta en cada aparición. Para explicar, puede señalar al costado. Si cambia la ropa por una fecha especial, mostrá la variante antes de usarla.
 - **Objetos modernos.** Si hay varias formas de representar una idea, elegí la que alguien usaría hoy. Para una llave de auto, el control remoto. Para reproducir un video, el celular. Para el reel, la claqueta. Conservá una excepción que Guido haya elegido, como el reloj de solapas. Preferí que el propio objeto explique el cambio, como la hoja de un sobre que se pliega y sale volando.
 - **Letras y redes en Blender.** Para énfasis usá Anton (`T1`) y para preguntas Bricolage Grotesque (`T3`). Los logos elegidos son WhatsApp de esmalte verde (`W1`), Instagram con degradado (`I1`) y Facebook circular azul (`F1`). Consultá `assets/guido/recursos/catalogo.json` para verificar el modelo elegido de cada recurso. Elegir un modelo permite reutilizarlo en otra escena original de Guido.
-- **Su perfil de Instagram real** (`assets/guido/instagram/profile.json` y `profile_photo.png`): usá la referencia real en modo oscuro. La bio propuesta sigue pendiente de publicación. Antes de usarlo en un video nuevo, actualizá los números (publicaciones, seguidores, seguidos).
+- **Su perfil de Instagram real** (`assets/guido/instagram/profile.json` y `profile_photo.png`): usá la referencia real en modo oscuro. El archivo guarda la bio elegida por Guido. Antes de mostrarla en un video nuevo, verificá la versión publicada y actualizá los números (publicaciones, seguidores, seguidos).
 
 ## Reglas aprendidas
 (Lo que se aprende del feedback de sus videos, con la fecha. Lo que es de un estilo va a la ficha de ese estilo.)
