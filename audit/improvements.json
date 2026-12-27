@@ -3842,6 +3842,55 @@
         "skill-rules/editar-reels.md",
         "skill-rules/revisor-reels.md"
       ]
+    },
+    {
+      "id": "M99",
+      "title": "Retirar el canal anterior al cambiar el sentido de la voz",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "La revisión de realización encontró un cruce entre el canal de consulta y las cuentas de publicación. Guido pidió llevar estos hallazgos al control y a la guía de revisión.",
+      "date": "2026-12-27",
+      "commit": null,
+      "evidence": "El logo y el texto de WhatsApp quedaban hasta los 34,32 s. La voz decía «cuentas» a los 34,17 s. Al retirarlos a los 34,04 s aún coincidían con «Con» a los 33,81 s. Adelantar solo la salida dejaba el gráfico 0,76 s, algo que se detectaba recién al exportar.",
+      "verified_by": "El control señaló los dos cruces en los montajes y en sus planes. Detectó el plano de 0,76 s antes de dibujar y aceptó el de 32,80 a 33,80 s. Se probaron el logo solo, el texto solo, ambos juntos, otros canales, la animación de salida, el corte exacto, pausas largas y un destino que sigue siendo la misma aplicación.",
+      "files": [
+        "skill-rules/revisor-reels.md",
+        "styles/kinetic/STYLE.md",
+        "styles/kinetic/direction_guard.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/tests/test_blender_stage.py",
+        "styles/kinetic/text_layers.py",
+        "verification/editorial_lint/README.md",
+        "verification/editorial_lint/constants.py",
+        "verification/editorial_lint/context.py",
+        "verification/editorial_lint/model.py",
+        "verification/editorial_lint/rules/__init__.py",
+        "verification/editorial_lint/rules/channels.py",
+        "verification/editorial_lint/runner.py",
+        "verification/tests/test_editorial_lint.py"
+      ]
+    },
+    {
+      "id": "M100",
+      "title": "Ejecutar juntas las pruebas del kit y distinguir ausencias de errores reales",
+      "area": "tests",
+      "impact": "medium",
+      "status": "done",
+      "source": "Al repetir los controles del reel juntos se mezclaron módulos de distintos estudios y motores. Las pruebas de archivos ausentes tampoco se interpretaban igual en pytest y en los ejecutores locales.",
+      "date": "2026-12-27",
+      "commit": null,
+      "evidence": "Los dos estudios importaban el mismo build.py por orden de carga. Vóxel y Kinetic compartían el nombre motion. Nueve ausencias de plataforma, grabación o instalación se contaban como errores. Una transcripción fallida con el original disponible y un modelo de reducción de ruido dañado podían pasar como ausencias.",
+      "verified_by": "Pruebas de estudios y motores en ambos órdenes, además de la ejecución conjunta del repositorio. Se conservaron los controles de crudos, la reducción de ruido y los fallos de transcripción con archivos presentes. El kit y el modelo formal se comprobaron con las dependencias opcionales.",
+      "files": [
+        "cutting/tests/test_cutting.py",
+        "cutting/tests/test_pause_sound.py",
+        "skill-rules/estudios/content-limits/tests/test_content_limits.py",
+        "skill-rules/estudios/teaching-with-intrigue/tests/test_teaching_with_intrigue.py",
+        "skill-rules/tests/test_link_skill_rules.py",
+        "styles/voxel-night/tests/test_template.py",
+        "transcription/tests/test_transcription.py"
+      ]
     }
   ],
   "renamed_paths": [

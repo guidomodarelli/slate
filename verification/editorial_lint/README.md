@@ -21,7 +21,7 @@ La mezcla debe identificar el MP4 exacto. El formato `slate.reel_sound/2` incluy
 
 El control lee `<reel>.layout.json` (cajas de cada texto, gráfico y la cara), `<reel>.sound.json` (efectos y niveles),
 los crudos de `<reel>.cuts.json` (la voz, para las respiraciones) y el propio video (los pixelados no los anota el motor: se miden en la imagen). Sin layout, un reel del motor kinético da
-error (`lint.cannot-measure`): el linter no deja pasar lo que no puede medir. Los reels de menos de 8 s no se juzgan.
+error (`lint.cannot-measure`). En reels de menos de 8 s se revisan la dirección y el cambio de canal. Se omiten los controles de ritmo.
 
 **Motion graphics:** es una pieza con `estilo: voxel-night` en su `project.txt`, o cuyo layout no tiene ninguna cara. Ahí no
 se piden los mínimos pensados para una persona a cámara (`camera.few-zoom-levels`, `transitions.no-pixelate` y
@@ -45,6 +45,7 @@ Multitas-descargo (los que rechazó Guido), `IMG_5167` `reel_v2` (el estilo de #
 
 | Id | Severidad | Falla cuando | Cómo se arregla con el motor |
 |---|---|---|---|
+| `story.channel-overlap` | aviso | La voz pasa de «por WhatsApp» a «cuentas conectadas» mientras se sigue viendo WhatsApp. También se revisan Telegram y Messenger. | Comprobá si el servicio recibe una consulta o si es la cuenta que se conecta. Ajustá la salida del logo y del texto al comienzo de la palabra que cambia el sentido. |
 | `story.audience` | aviso | se menciona jerga antes de explicarla, la persona tarda en reconocerse o falta revisar la prueba, el beneficio o la invitación en una venta | Revisá el segundo indicado y el público de `audience.json` o la ficha de `para`. Ajustá la placa o el guion y conservá la voz original. Ver [guía de público](../../skill-rules/estudios/audience.md). |
 | `rhythm.bare-stretch` | aviso desde 5 s, error desde 8 s | hay un tramo seguido sin ilustración, escena ni pixelado (solo cara y subtítulos) | `PixelProp`, `PixelPropSequence`, íconos de `auto_inserts.py`, `PixelStageScene` o `Pixelate` en cada idea nueva |
 | `rhythm.phrase-continuity` | aviso al superar el máximo | silencios entre voces en las uniones. Objetivos de 20–40 ms en una frase, 50–80 ms tras coma, dos puntos o punto y coma, 80–120 ms al final de oración. Sin palabras se usan 120 ms | Revisá el corte. Se respetan las pausas intencionales salvo marca explícita de acortar. En piezas unidas se comprueban las listas originales y se trasladan las marcas de cada unión interna al tiempo del reel. Se mide el corte sin mezcla con lista coincidente o los tramos del crudo. Sin evidencia o con --no-video se informa que falta la medición. |
@@ -74,6 +75,10 @@ Multitas-descargo (los que rechazó Guido), `IMG_5167` `reel_v2` (el estilo de #
 En Kinetic el registro de mezcla incluye `speech_overlaps`. La comparación usa la voz y todos los efectos ya atenuados, separados de la música. Descarta colas más de 20 dB por debajo de la referencia de voz y ventanas sin habla detectable. En cada tramo señala el instante de mayor riesgo, incluso para una serie intencional de toques. Un aviso pide escuchar la palabra.
 
 Antes de mezclar y en el control de final de `verify_reel.py`, se compara el nivel durante las palabras en los últimos 1,5 s hablados con los 2 s previos. El percentil 75 evita tomar como referencia un pico breve. Con al menos 0,6 s de palabras por lado, una caída de 5 dB activa la revisión del cierre. Una pausa o una cola musical posterior a la última palabra queda afuera.
+
+Kinetic anticipa ese cruce antes de los cuadros y del video. Usa la transcripción elegida, los tiempos de las palabras en pantalla y las etiquetas de los planos. Después compara las palabras con los cuadros visibles del texto y del gráfico. El cambio empieza en «Con» si se dice «Con tus cuentas conectadas». Busca «por» o «vía» y un servicio de mensajería hasta 1,5 s antes de «cuentas conectadas» o «redes vinculadas», incluidas «redes sociales» y «ya». Si la frase dice «conectadas a WhatsApp», puede seguir el logo de WhatsApp. La comprobación depende de que esté identificado en el texto o en la etiqueta del recurso. La revisión visual cubre los demás canales y giros del relato.
+
+Antes de dibujar, `graphics.short-shot` avisa cuando el tiempo reservado para un plano de Blender queda por debajo del mínimo de «Escenas» del verificador. Cuando el cambio de canal exige adelantar la salida, buscá tiempo antes del corte. Confirmá la lectura sobre los cuadros visibles al terminar.
 
 ## Qué no se mide
 

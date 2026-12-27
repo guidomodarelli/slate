@@ -146,9 +146,13 @@ class WordBlock:
         """Lo que dice el bloque, para el layout del reel (y para los avisos de la zona segura)."""
         return " ".join(word.text for word in self.words if word.text) or "texto"
 
+    @property
+    def visible_until(self):
+        """Exclusive end in block time, including the exit animation."""
+        return self.end + (0 if self.exit_style == "cut" else BLOCK_EXIT_SECONDS)
+
     def is_visible(self, time):
-        exit_seconds = 0 if self.exit_style == "cut" else BLOCK_EXIT_SECONDS
-        return self.start - EARLY_VISIBILITY_SECONDS <= time < self.end + exit_seconds
+        return self.start - EARLY_VISIBILITY_SECONDS <= time < self.visible_until
 
     def _block_transform(self, time):
         anchor_x, anchor_y = self.anchor

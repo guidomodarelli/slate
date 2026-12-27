@@ -1,14 +1,14 @@
 """Tests of the study: python skill-rules/estudios/teaching-with-intrigue/tests/test_teaching_with_intrigue.py"""
 import copy
-import os
+import importlib.util
 import re
-import sys
+from pathlib import Path
 import unittest
 
-STUDY_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, STUDY_FOLDER)
-
-import build  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("teaching_with_intrigue", ROOT / "build.py")
+build = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(build)
 
 
 class TeachingWithIntrigueTest(unittest.TestCase):

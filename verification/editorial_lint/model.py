@@ -52,6 +52,7 @@ class LintContext:
     reel_preferences: "ReelPreferences | None" = None
     recurring_background: tuple | None = ()
     stretched_edges: tuple | None = ()
+    transcript_path: str | None = None
 
     def of_kind(self, kind):
         return [element for element in self.elements if element.kind == kind]

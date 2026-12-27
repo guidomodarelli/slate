@@ -14,6 +14,8 @@ from reel_contracts import REEL_HEIGHT, REEL_WIDTH
 # ── Format ──
 FRAME_AREA_PX = REEL_WIDTH * REEL_HEIGHT
 MIN_LINT_SECONDS = 8.0          # a reel shorter than this has no rhythm to measure (the verifier's test reels)
+# A short phrase such as "con tus" can bridge contact and publication. Avoid joining unrelated sentences.
+MAX_CHANNEL_HANDOFF_SECONDS = 1.5
 
 # ── Rhythm: stretches without any illustration, scene or pixelate ──
 # v6 went 22.8 s straight without any; IMG_5167 (rich) has its longest bare stretch at 4.0 s (the opening); auto-2d has

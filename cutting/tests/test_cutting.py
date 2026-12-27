@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
+import unittest
 from fractions import Fraction
 
 import numpy as np
@@ -68,7 +69,7 @@ V7_REQUESTS = [("¿Te imaginas", "artificial?"), ("Hola, soy Guido", "potenciar 
 _cache = {}
 
 
-class Skipped(Exception):
+class Skipped(unittest.SkipTest):
     """La prueba no se puede correr en esta compu (falta un crudo real): se informa, no se cuenta como falla."""
 
 
@@ -863,7 +864,7 @@ def _real_exen_words(folder):
         result = subprocess.run([sys.executable, transcribe, RAW_EXEN6302, "--salida", work, "--json"],
                                 capture_output=True, text=True, encoding="utf-8")
         if result.returncode != 0:
-            raise Skipped(f"no se pudo transcribir el crudo real: {result.stdout[-300:]}")
+            raise AssertionError(f"Falló la transcripción del crudo de prueba. {(result.stderr or result.stdout)[-300:]}")
         _cache["exen"] = os.path.join(work, "EXEN6302.words.json")
     target = os.path.join(folder, "EXEN6302.words.json")
     with open(_cache["exen"], "rb") as source, open(target, "wb") as copy:

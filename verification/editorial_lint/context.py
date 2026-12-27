@@ -5,7 +5,8 @@ from itertools import chain
 from pathlib import Path
 
 from layout_checks import layout_path_for, load_layout
-from reel_contracts import KIND_FACE, WORK_SUFFIX, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, has_kinetic_record, project_files
+from reel_contracts import (KIND_FACE, WORK_SUFFIX, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, has_kinetic_record,
+                            project_files, selected_transcript)
 from sound_checks import load_sound_record
 
 from .constants import (EXCEPTION_KEY, EXCEPTION_SEPARATOR, KINETIC_STYLE, MOTION_GRAPHICS_STYLES,
@@ -165,4 +166,5 @@ def load_context(reel_path, measure_video=True):
                        layout is None or layout.camera_motion, protected, bool(layout and layout.hyperframes),
                        layout.transitions if layout else (), preferences,
                        measure_recurring_background(reel_path, elements, fps) if measure_video and protected else (),
-                       stretched_edges=stretched)
+                       stretched_edges=stretched,
+                       transcript_path=selected_transcript(reel_path) if layout and not layout.silent_text else None)

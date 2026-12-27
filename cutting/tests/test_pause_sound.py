@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
+import unittest
 
 import numpy as np
 
@@ -47,7 +48,7 @@ ATTACHED_S = (4.0, 4.18)
 ROOM_AMPLITUDE = 0.0008
 
 
-class Skipped(Exception):
+class Skipped(unittest.SkipTest):
     """La prueba no se puede correr en esta compu: se informa, no se cuenta como falla."""
 
 
@@ -178,10 +179,10 @@ def _video_project(folder):
 
 def _installed_model():
     """El modelo de arnndn instalado en esta compu (python cutting/install_models.py), o Skipped."""
-    try:
-        return check_arnndn_model(arnndn_model_path())
-    except DenoiserError as error:
-        raise Skipped(f"el modelo de arnndn no está instalado en esta compu ({error})")
+    installed = arnndn_model_path()
+    if not os.path.isfile(installed):
+        raise Skipped("el modelo de arnndn no está instalado en esta compu")
+    return check_arnndn_model(installed)
 
 
 def _level_db(samples, start, end):
@@ -303,9 +304,7 @@ def test_arnndn_needs_its_model_and_checks_it():
 
 def test_a_relative_model_path_is_resolved_so_ffmpeg_gets_a_folder():
     # Codex en el PR 6: con SLATE_ARNNDN_MODEL=std.rnnn la carpeta del modelo quedaba vacía y ffmpeg no arrancaba.
-    installed = arnndn_model_path()
-    if not os.path.isfile(installed):
-        raise Skipped("el modelo de arnndn no está instalado en esta compu")
+    installed = _installed_model()
     previous = os.getcwd()
     with tempfile.TemporaryDirectory() as folder:
         with open(installed, "rb") as source, open(os.path.join(folder, "std.rnnn"), "wb") as target:
