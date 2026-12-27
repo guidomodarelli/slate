@@ -3582,6 +3582,34 @@
         "verification/script_lint/README.md",
         "verification/tests/test_editorial_lint.py"
       ]
+    },
+    {
+      "id": "M90",
+      "title": "Justificar cada nota y detectar recortes laterales y efectos cercanos",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió aplicar las mejoras derivadas de una evaluación con ocho nueves sin descuentos explicados.",
+      "date": "2026-12-27",
+      "commit": null,
+      "evidence": "La v16 perdía parte de la cara en pantalla dividida de 7,00 a 8,12 s. Diez pares de efectos tenían menos de 1,5 s de separación y se informaba solo el primero. La v17 adelanta la transformación, recupera el encuadre y conecta el cierre con la apertura. En la nueva mezcla desaparecen esos pares.",
+      "verified_by": "Comparación de las dos versiones, revisión independiente por segundo y escucha completa. Pruebas de recortes continuos y transitorios, todos los pares cercanos, notas derivadas, evidencia incompleta, pendientes y rechazo de una revisión de otro MP4 desde el control real de subida. Cobertura de biblioteca enlazada y aviso para completar el informe sobre la misma versión.",
+      "files": [
+        "AGENTS.md",
+        "skill-rules/editar-reels.md",
+        "skill-rules/revisor-reels.md",
+        "verification/checks.py",
+        "verification/director_review.md",
+        "verification/director_review.py",
+        "verification/editorial_lint/README.md",
+        "verification/editorial_lint/rules/camera.py",
+        "verification/kinetic_delivery.py",
+        "verification/pre_upload_hook.py",
+        "verification/tests/test_director_review.py",
+        "verification/tests/test_editorial_lint.py",
+        "verification/tests/test_verification.py",
+        "verification/thresholds.py"
+      ]
     }
   ],
   "renamed_paths": [

@@ -9,6 +9,7 @@ import subprocess
 from dataclasses import dataclass
 
 from contact_sheet import make_contact_sheet
+from director_review import check_director_review
 from editorial_checks import (CHECK_NAME as LAYERS_CHECK_NAME, check_editorial_report, check_joined_editorial,
                               check_kinetic_layers, has_editorial_report, missing_layer_reason)
 from editorial_lint import check_editorial_lint, is_motion_graphics_project, project_fields
@@ -596,4 +597,6 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
     if director_sheets:
         notify("Hoja a tamaño celu y tiras de movimiento")
         results.append(check_director_sheets(reel_path, info, layout_path, cuts_path, sheet.frames))
+    if mark is None or mark.status != OK:
+        results.extend(check_director_review(reel_path, info["duration"]))
     return results, sheet.pages[0]

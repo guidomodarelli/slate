@@ -126,6 +126,10 @@ REVIEW_FOLDER = "review"
 CONTACT_SHEET_SUFFIX = "_frames.jpg"
 
 # Revisión como director (V10, review_sheets.py; los criterios están en AGENTS.md, «Revisión como director»).
+DIRECTOR_REVIEW_SUFFIX = ".review.json"
+MIN_DIRECTOR_SCORE = 8
+MAX_DIRECTOR_SCORE = 10
+DIRECTOR_HOOK_SECONDS = 2
 # Hoja a tamaño celu: los mismos cuadros de la hoja de cuadros a 360 px de ancho (el ancho de un celular en puntos),
 # 4 × 2 por página (1440 × 1280: se mira sin achicar) y a lo sumo 48.
 PHONE_SHEET_TILE = (360, 640)

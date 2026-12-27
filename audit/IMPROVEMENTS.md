@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 175 hechas (34 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 176 hechas (35 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (175)
+## Hecho (176)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -185,6 +185,7 @@
 | 2026-12-26 | *sin commit todavía* | M87 | **Dar impulso al inicio y heredar ritmo y música por separado.** El primer cambio de plano del borrador v4 llegaba a los 1,85 s. La pista tenía menos de un ataque marcado por segundo. En la v5 el plano cambia a los 0,33 s y la pista supera tres ataques por segundo. El ritmo de la voz, la pertinencia y el interés se revisan escuchando la mezcla y mirando el montaje. | Comparación de las pistas y de los dos planes. El control de apertura rechaza la v4 y acepta la v5. Pruebas de ritmo y música independientes, anulación por pieza, herencia en los tres perfiles y conservación del volumen relativo a la voz. |
 | 2026-12-26 | *sin commit todavía* | M88 | **Revisar el borrador con otra mirada y conservar las frases completas.** La v5 separaba inteligencia artificial en las dos menciones. El revisor encontró un inicio genérico, un informe ajeno al relato y subrayados adelantados en la v6. La v7 resolvió los tres. | Codex descubrió el agente del proyecto. Segunda mirada real por versión. Se contrastan los cuadros compartidos, el tamaño de las letras, la cobertura de la hoja de teléfono y las enumeraciones iniciales. |
 | 2026-12-26 | *sin commit todavía* | M89 | **Mejorar lectura, movimiento, presencia a cámara y beneficio vivido.** El control reconoce fondos similares aunque cambie el objeto. Al comparar la lista se vio que solo la segunda palabra conservaba el color. La toma desenfocada reemplaza la trama de los actores pixel del perfil de Guido. La v11 sostenía cinco composiciones y mostraba palabras fugaces. En la v12 faltaba medir el rostro de la composición dividida. | Comparación de la v5, la v8 y la v9, pruebas con videos de paleta fija y variable, render de palabras en tres momentos, resolución de fondo por perfil y pieza y revisión independiente de los borradores. El valor emocional se evalúa con las citas de beneficio ya existentes. Casos de oscilación, lectura, regreso a cámara y degradado con los ojos fuera del centro. |
+| 2026-12-27 | *sin commit todavía* | M90 | **Justificar cada nota y detectar recortes laterales y efectos cercanos.** La v16 perdía parte de la cara en pantalla dividida de 7,00 a 8,12 s. Diez pares de efectos tenían menos de 1,5 s de separación y se informaba solo el primero. La v17 adelanta la transformación, recupera el encuadre y conecta el cierre con la apertura. En la nueva mezcla desaparecen esos pares. | Comparación de las dos versiones, revisión independiente por segundo y escucha completa. Pruebas de recortes continuos y transitorios, todos los pares cercanos, notas derivadas, evidencia incompleta, pendientes y rechazo de una revisión de otro MP4 desde el control real de subida. Cobertura de biblioteca enlazada y aviso para completar el informe sobre la misma versión. |
 
 ## En curso (1)
 

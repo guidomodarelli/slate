@@ -900,6 +900,21 @@ def test_reading_identifies_brief_words_and_competing_captions():
     assert "text.reading" in _found(replace(context, elements=(_word(3, 1, "inteligencia", seconds=.5),)))
 
 
+def test_presenter_flags_sustained_edge_crop_only_on_the_secondary_face():
+    from editorial_lint.direction import resolve_preferences
+    choice = resolve_preferences({}, {"reels": {"presenter": "recurring"}})
+    for left, end, secondary, expected in [(-40, 3, True, True), (740, 3, True, True), (0, 3, True, False),
+                                           (-40, 2.16, True, False), (-40, 3, False, False)]:
+        frames = frozenset(_frames(2, end))
+        face = _face(6, [(0, 6, 380)])
+        face.boxes.update({frame: (left, 905, left + 380, 1470) for frame in frames})
+        if secondary:
+            face = replace(face, secondary_face_frames=frames)
+        context = rich_context(duration=6, elements=(face,), reel_preferences=choice)
+        findings = [item for item in lint_context(context) if item.rule_id == "camera.presenter"]
+        assert [item.seconds for item in findings] == ([((2., 3.),)] if expected else [])
+
+
 def run_all():
     tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
     failures = 0
