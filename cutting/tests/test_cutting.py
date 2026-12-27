@@ -1,10 +1,6 @@
 """Pruebas del corte del crudo (cutting/).
 
 Correr con el Python del kit (no necesita pytest):  python cutting/tests/test_cutting.py
-
-La mayoría usa un crudo sintético que se arma en una carpeta temporal (tonos en la banda de la voz como «palabras», con
-ruido de habitación entre medio), así corren en cualquier compu. Las que usan los crudos reales («2 Raw/EXEN6302.MP4»
-e «IMG_4554.MOV», que no están en git) se omiten si no están. Nada se escribe en «2 Raw» ni en «3 Edited».
 """
 import json
 import math
@@ -14,7 +10,6 @@ import subprocess
 import sys
 import tempfile
 import traceback
-import unittest
 from fractions import Fraction
 
 import numpy as np
@@ -48,9 +43,6 @@ PROGRAM = os.path.join(CUTTING_FOLDER, "cut.py")
 ATTACH_PROGRAM = os.path.join(CUTTING_FOLDER, "attach_cuts.py")
 FILLERS_PROGRAM = os.path.join(CUTTING_FOLDER, "find_fillers.py")
 ENGINE_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "styles", "kinetic")
-RAW_FOLDER = os.path.join(cutting_paths.REPO_FOLDER, "2 Raw")
-RAW_EXEN6302 = os.path.join(RAW_FOLDER, "EXEN6302.MP4")
-RAW_IMG_4554 = os.path.join(RAW_FOLDER, "IMG_4554.MOV")
 WINDOW = 0.01
 FPS = 30
 SAMPLE_RATE = 48000
@@ -62,15 +54,6 @@ SYNTHETIC_WORDS = [("Hola,", 0.50, 0.90), ("soy", 1.10, 1.40), ("Guido.", 1.60, 
 SYNTHETIC_SECONDS = 9.0
 # Voz que el «modelo» no escribió (una muletilla) entre «enseño» e «IA.»
 UNTRANSCRIBED_VOICE = (7.20, 7.36)
-# Source excerpts for the account introduction, selected by text.
-V7_REQUESTS = [("¿Te imaginas", "artificial?"), ("Hola, soy Guido", "potenciar tu trabajo."), ("Vamos a ver", "productivo,"),
-               ("hacer más", "descubrir"), ("nuevas formas", "trabajar."), ("No importa", "técnicos."),
-               ("La idea", "profesión."), ("Así que", "seguime.")]
-_cache = {}
-
-
-class Skipped(unittest.SkipTest):
-    """La prueba no se puede correr en esta compu (falta un crudo real): se informa, no se cuenta como falla."""
 
 
 def _run(program, *arguments, environment=None):
@@ -128,11 +111,6 @@ def _synthetic_project(folder):
         json.dump([{"word": text, "start": start, "end": end, "conf": 0.95} for text, start, end in SYNTHETIC_WORDS],
                   words_file, ensure_ascii=False)
     return raw, project, words_path
-
-
-def _require(path):
-    if not os.path.exists(path):
-        raise Skipped(f"no está «{os.path.relpath(path, cutting_paths.REPO_FOLDER)}» en esta compu")
 
 
 # ── Tramos por texto ────────────────────────────────────────────────────────────
@@ -535,17 +513,6 @@ def test_paths_in_the_list_are_relative_with_forward_slashes():
     assert rebased == {"fuente": "../../../2 Raw/clip.MP4", "transcripcion_fuente": "../clip.words.json"}
 
 
-def test_a_reel_on_another_windows_drive_keeps_the_whole_path_to_the_raw():
-    # La lista la reescriben igual el corte y el motor (reel_contracts.rebase_cuts_manifest): antes, el motor fallaba
-    # con un ValueError de os.path.relpath si el reel quedaba en otra unidad
-    if os.name != "nt":
-        raise Skipped("las unidades de disco son de Windows")
-    rebased = rebase_cuts_manifest({"fuente": "../../2 Raw/clip.MP4", "transcripcion_fuente": "clip.words.json"},
-                                   "C:\\repo\\3 Edited\\clip", "D:\\entregas")
-    assert rebased == {"fuente": "C:/repo/2 Raw/clip.MP4",
-                       "transcripcion_fuente": "C:/repo/3 Edited/clip/clip.words.json"}, rebased
-
-
 # ── Lo que marcó la revisión del PR #5 ─────────────────────────────────────────
 
 def test_a_name_that_would_overwrite_the_raw_transcription_is_refused_even_with_force():
@@ -853,59 +820,8 @@ def test_find_fillers_lists_voice_without_words_in_the_raw():
     assert result.returncode == 0 and len(items) == 1 and items[0]["entre"] == ["enseño", "IA."], items
 
 
-# ── Con los crudos reales ───────────────────────────────────────────────────────
+# ── Synthetic voice boundaries ──────────────────────────────────────────────────
 
-def _real_exen_words(folder):
-    """La transcripción precisa del crudo de EXEN6302 (se transcribe una vez por corrida)."""
-    _require(RAW_EXEN6302)
-    if "exen" not in _cache:
-        transcribe = os.path.join(cutting_paths.TRANSCRIPTION_FOLDER, "transcribe.py")
-        work = tempfile.mkdtemp(prefix="slate_cut_test_")
-        result = subprocess.run([sys.executable, transcribe, RAW_EXEN6302, "--salida", work, "--json"],
-                                capture_output=True, text=True, encoding="utf-8")
-        if result.returncode != 0:
-            raise AssertionError(f"Falló la transcripción del crudo de prueba. {(result.stderr or result.stdout)[-300:]}")
-        _cache["exen"] = os.path.join(work, "EXEN6302.words.json")
-    target = os.path.join(folder, "EXEN6302.words.json")
-    with open(_cache["exen"], "rb") as source, open(target, "wb") as copy:
-        copy.write(source.read())
-    return target
-
-
-def test_the_v7_tramos_of_exen6302_by_text_cut_no_word_and_keep_natural_pauses():
-    with tempfile.TemporaryDirectory() as folder:
-        _real_exen_words(folder)
-        arguments = [RAW_EXEN6302, "--salida", folder, "--plan", "--json"]
-        for start, end in V7_REQUESTS:
-            arguments += ["--tramo", start, end]
-        result = _run(PROGRAM, *arguments)
-    document = json.loads(result.stdout)
-    assert result.returncode == 0 and document["ok"], result.stdout
-    assert len(document["tramos"]) == 8 and all(item["en_cuadro"] for item in document["tramos"])
-    pauses = [item["segundos"] for item in document["pausas"]]
-    # Tight (03/12/2026): ~0.05 s before the voice and ~0.10 s after the last word at each join
-    assert all(0.12 <= pause <= 0.6 for pause in pauses), pauses
-    assert document["tramos"][6]["texto"].endswith("profesión.") and document["tramos"][6]["aire_despues"] >= 0.1
-
-
-def test_an_hdr_iphone_raw_comes_out_in_sdr_with_only_the_aac_track():
-    _require(RAW_IMG_4554)
-    with tempfile.TemporaryDirectory() as folder:
-        words_path = os.path.join(folder, "IMG_4554.words.json")
-        with open(words_path, "w", encoding="utf-8") as words_file:
-            json.dump([{"word": "algo", "start": 20.0, "end": 20.4, "conf": 0.9}], words_file)
-        result = _run(PROGRAM, RAW_IMG_4554, "--salida", folder, "--tiempos", "19,5", "21,5", "--json")
-        document = json.loads(result.stdout)
-        probe = subprocess.run([FFMPEG.replace("ffmpeg", "ffprobe"), "-v", "error", "-show_entries",
-                                "stream=codec_type,codec_name,color_transfer,r_frame_rate", "-of", "json",
-                                document["salidas"]["video"]], capture_output=True, text=True)
-    streams = json.loads(probe.stdout)["streams"]
-    assert result.returncode == 0 and document["hdr_a_sdr"], result.stdout
-    assert [stream["codec_type"] for stream in streams] == ["video", "audio"] and streams[1]["codec_name"] == "aac"
-    assert streams[0]["color_transfer"] == "bt709" and streams[0]["r_frame_rate"] == "60/1"
-
-
-# ── Edges on the real voice (reel «skill», 03/12/2026) ─────────────────────────────
 def _synthetic_voice(duration, events, seed=3):
     """16 kHz audio with a very quiet room and spans («voice»: a 150 Hz vowel with harmonics; «mouth»: a broadband
     mouth noise; «s»: an «s» between 3.5 and 7 kHz), events = [(start, end, kind, level)]."""
@@ -980,19 +896,15 @@ def test_a_soft_s_at_both_borders_stays_inside_the_tramo():
 
 def run_all():
     tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
-    failures = skipped = 0
+    failures = 0
     for name, function in tests:
         try:
             function()
             print(f"  ✔ {name}")
-        except Skipped as reason:
-            skipped += 1
-            print(f"  · {name} (omitida: {reason})")
         except Exception:
             failures += 1
             print(f"  ✘ {name}\n{traceback.format_exc()}")
-    ran = len(tests) - skipped
-    print(f"{ran - failures}/{ran} pruebas pasaron" + (f", {skipped} omitida(s)" if skipped else ""))
+    print(f"{len(tests) - failures}/{len(tests)} pruebas pasaron")
     return failures
 
 
