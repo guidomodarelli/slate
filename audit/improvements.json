@@ -3891,6 +3891,24 @@
         "styles/voxel-night/tests/test_template.py",
         "transcription/tests/test_transcription.py"
       ]
+    },
+    {
+      "id": "M101",
+      "title": "Separar las pruebas activas de las ediciones archivadas",
+      "area": "tests",
+      "impact": "medium",
+      "status": "done",
+      "source": "Guido pidió retirar las dos pruebas exclusivas de Windows y las siete que requerían las grabaciones antiguas. Se conserva el control de las reglas del kit.",
+      "date": "2026-12-27",
+      "commit": "a12cfef45661",
+      "evidence": "Al ejecutar pytest desde la raíz se importaban copias de pruebas guardadas en 3 Edited. Eso provocó 37 errores durante la búsqueda. Se excluyó esa carpeta de ediciones y se retiraron los nueve casos solicitados, junto con sus datos y funciones auxiliares.",
+      "verified_by": "El inventario de los 49 módulos versionados pasó de 1200 a 1191 casos. La diferencia coincide exactamente con los nueve pedidos. Pasaron 1190 pruebas y 2236 subpruebas. Solo se omitió la comprobación de las instrucciones locales de Claude. Los tres ejecutores independientes pasaron las 108 pruebas restantes.",
+      "files": [
+        "conftest.py",
+        "cutting/tests/test_cutting.py",
+        "cutting/tests/test_join_pieces.py",
+        "transcription/tests/test_transcription.py"
+      ]
     }
   ],
   "renamed_paths": [
