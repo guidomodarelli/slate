@@ -4,6 +4,12 @@ Aplicá esta guía al vender, junto con los [criterios por intención](../prepro
 
 ## El beneficio vivido
 
+En **cada apertura de venta**, preguntate qué quiere conseguir la persona y qué imagen, frase o gesto le permite reconocerlo en los primeros segundos. Ubicá esa pista en `openings[].desire` y explicá su relación con el beneficio. Se puede abrir por la pérdida, la duda o la ganancia. Mostrar el resultado deseado deja una pregunta útil cuando todavía falta descubrir cómo se llega a él. Si el método es la sorpresa, reservá el método.
+
+Una consulta que diga «¿Me cotizás?» identificada como simulación puede adelantar el deseo de recibir preguntas. Después debe verse por qué alguien escribiría, qué hace el servicio y qué sigue decidiendo el productor. En otro rubro, el recibo junto a la hora de la foto puede anticipar el deseo de comprobar qué pasó. En ambos casos cuidá la diferencia entre la posibilidad ilustrada y lo que se entrega efectivamente. Un logo, una emoción nombrada o el botón de compra solos dejan esa relación abierta.
+
+Antes de pedir otra grabación, escuchá la toma y probá el adelanto con imagen y sonido y, si tiene sentido, otro orden de las frases completas. Compará claridad de la oferta, naturalidad, tiempo hasta el ejemplo y fidelidad. Si una frase esencial falta, la voz contradice lo que se muestra o el corte cambia la promesa, explicá qué parte conviene regrabar y ofrecé la frase mínima. Reescribí todo solo si cambia la idea central.
+
 En cada venta identificá qué ofrece el servicio, qué cambia para la persona y dónde se ve. Preguntate qué podría sentir al conseguirlo y si esa lectura mejora la escena. Usá `deliverable` para lo entregado, `purpose.change` para el cambio y `benefit` para la prueba antes del pedido. Si lo que decide la compra es un dato concreto, mostralo directamente. No hay obligación de emocionar ni de nombrar emociones.
 
 Por ejemplo, una publicación en dos redes es la función. El alivio posible es terminar de asesorar sin otra tarea pendiente. Mostrá que una consulta real o identificada como ejemplo deja preparada una publicación en las dos cuentas y que el productor sigue a cargo de la cotización. No prometas que va a sentirse de cierta forma, que ganará clientes o que se ahorrará una cantidad de horas sin evidencia.

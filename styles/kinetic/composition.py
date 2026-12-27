@@ -1,8 +1,9 @@
 """Choose the speaker layout before positioning captions, then check the rendered ink."""
-from math import ceil
 
-from constants import FRAMES_PER_SECOND
+from constants import CANVAS_WIDTH, FRAMES_PER_SECOND
 from face_avoidance import face_boxes, ink_boxes
+from layout_checks import cropped_face_spans
+from scenes import scene_frames
 from split_stage import SplitStage
 
 CAPTION_STAGE_TOP = 510
@@ -38,15 +39,17 @@ def _overlap(first, second):
 
 
 def check_split_layout(plan, frame_count, eye_track, scene_at):
-    """Reject real collisions before mixing. Include the first and last animated frames."""
+    """Check framing throughout and reject real collisions in the explanation before mixing."""
+    faces = face_boxes(plan.scenes, range(frame_count), eye_track, plan.eye_span_in_use, scene_at)
+    for start, end in cropped_face_spans(faces, FRAMES_PER_SECOND, CANVAS_WIDTH):
+        print(f"  · aviso: el rostro sale del borde lateral entre {start:.2f} y {end:.2f} s. "
+              "Compará con la toma y ajustá el zoom o el anclaje antes de exportar.", flush=True)
     for scene in plan.scenes:
         if not isinstance(scene, SplitStage) and not getattr(scene, "check_artwork", False):
             continue
-        frames = range(max(0, ceil(scene.start * FRAMES_PER_SECOND)),
-                       min(frame_count, ceil(scene.end * FRAMES_PER_SECOND)))
+        frames = scene_frames(scene, frame_count)
         if not frames:
             continue
-        faces = face_boxes(plan.scenes, frames, eye_track, plan.eye_span_in_use, scene_at)
         artwork = {frame: [part.box for part in scene.layout_parts(frame / FRAMES_PER_SECOND)] for frame in frames}
         for frame in frames:
             if frame in faces and any(_overlap(faces[frame], box) for box in artwork[frame]):

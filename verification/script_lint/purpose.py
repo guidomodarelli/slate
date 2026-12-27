@@ -4,7 +4,7 @@ import re
 from closing_question import FORMATS, INTENTIONS, REQUEST_TYPES
 from .constants import GUIDO_PROFILE
 from .evidence import explained
-from .timeline import caption_request, clean, closing_can_show_result
+from .timeline import OPENING, caption_request, clean, closing_can_show_result
 
 AI_MENTION = re.compile(r"\b(?:ia|inteligencia artificial|chatgpt)\b")
 
@@ -56,8 +56,15 @@ def check_purpose(timeline, item, script, review, reject):
     result = _visible(timeline, purpose)
     if not result:
         reject("purpose.result", "Citá la frase o escena donde se cumple el propósito sin depender del pedido final.")
-    if script["intencion"] == "vender" and not _visible(timeline, review.get("deliverable")):
-        reject("sale.deliverable", "Citá en el video qué ofrecés y qué recibe la persona antes de invitarla a actuar.")
+    if script["intencion"] == "vender":
+        if not _visible(timeline, review.get("deliverable")):
+            reject("sale.deliverable", "Citá en el video qué ofrecés y qué recibe la persona antes de invitarla a actuar.")
+        desire = item.get("desire")
+        cue = _visible(timeline, desire)
+        if (not cue or cue.section != OPENING or not explained(desire.get("why"))
+                or _words(desire["why"]) == _words(cue.quote)):
+            reject("sale.desire", "Citá la pista del deseo en la voz, placa o toma de esta apertura (G) "
+                   "y explicá en why qué quiere conseguir la persona y cómo lo sugiere esa pista.")
     if not isinstance(purpose, dict) or not _professional_example(timeline, script, review):
         return
     work = purpose.get("manualWork")

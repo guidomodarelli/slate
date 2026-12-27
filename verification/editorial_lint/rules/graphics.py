@@ -19,9 +19,8 @@ def check_small_illustrations(context):
     return [Finding("graphics.too-small", severity,
                     f"{len(small)} de {len(illustrations)} ilustraciones miden menos de {MIN_ILLUSTRATION_SIDE_PX} px de "
                     f"lado mayor (la más grande de ellas, {biggest} px; a tamaño celu, un tercio): {span_text(spans)}",
-                    f"agrandalas a {MIN_ILLUSTRATION_SIDE_PX} px o más: PixelProp(…, pixel_size=…) más grande, o una "
-                    "PixelStageScene; un ícono de auto_inserts.py mide ese mínimo y solo queda más chico si no entra "
-                    "entre el título y la cara: pasalo a una escena. Sin tapar la cara (el motor las corre a los costados)", tuple(spans))]
+                    f"agrandalas a {MIN_ILLUSTRATION_SIDE_PX} px o más. Si compiten con el título o el rostro, "
+                    "usá un plano propio de Blender o una demostración a pantalla completa.", tuple(spans))]
 
 
 @rule("graphics.no-full-screen-scene", "ninguna escena grande a pantalla completa", needs_layout=True, layer=GRAPHICS_LAYER)
@@ -36,9 +35,8 @@ def check_big_scene(context):
     return [Finding("graphics.no-full-screen-scene", severity,
                     f"ningún gráfico ocupa al menos el {BIG_SCENE_MIN_AREA_SHARE:.0%} del cuadro (el mayor ocupa el "
                     f"{biggest:.1%}): el reel de {context.duration:.0f} s no tiene una escena que rompa con la cara",
-                    "armá una escena para la idea más importante con PixelStageScene (styles/kinetic/pixel_stage.py: "
-                    "StageActor con objetos que entran, se mueven y se transforman) o con una InsertScene (styles/kinetic/auto_inserts.py) a pantalla completa, en el momento "
-                    "de la frase clave")]
+                    "mostrá la transformación en un plano de BlenderShot o una demostración autorizada "
+                    "con InsertScene a pantalla completa en la frase clave.")]
 
 
 @rule("graphics.repeated-background", "variedad de escenas gráficas", needs_layout=True)

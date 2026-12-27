@@ -279,6 +279,7 @@ def test_join_verifies_each_piece_and_rebases_transition_times():
         for name, frames in (("hook", HOOK_FRAMES), ("body", BODY_FRAMES)):
             layout = dict(_layout(paths[name], frames, 1), transition_times=[0.25], hyperframes=True)
             layout["elements"][0]["secondary_face_frames"] = [[0]]
+            layout["blender_frames"] = {name: [0, 1]}
             _write(os.path.splitext(paths[name])[0] + ".layout.json", layout)
         output = os.path.join(folder, "final.mp4")
         pieces = [paths["hook"], paths["body"]]
@@ -286,6 +287,8 @@ def test_join_verifies_each_piece_and_rebases_transition_times():
         assert joined.video_digest == video_digest(output)
         assert joined.transitions == (0.25, HOOK_FRAMES / FPS + 0.25)
         assert joined.hyperframes
+        assert {name: list(frames) for name, frames in joined.blender.items()} == {
+            "hook": [0, 1], "body": [HOOK_FRAMES, HOOK_FRAMES + 1]}
         face = next(element for element in joined.elements if element.kind == "face")
         assert face.secondary_face_frames == {0, HOOK_FRAMES}
         layout["hyperframes"] = False
@@ -294,6 +297,11 @@ def test_join_verifies_each_piece_and_rebases_transition_times():
         assert not load_layout(mixed.layout).hyperframes
         with open(os.path.join(folder, "final.sound.json"), encoding="utf-8") as mix_file:
             assert "light_leaks" not in json.load(mix_file)
+        layout["blender_frames"] = {"hook": [0, 1]}
+        _write(os.path.splitext(paths["body"])[0] + ".layout.json", layout)
+        with unittest.TestCase().assertRaisesRegex(JoinError, "Se repite.*hook"):
+            join_pieces(pieces, os.path.join(folder, "repeated.mp4"))
+        layout["blender_frames"] = {"body": [0, 1]}
         layout["video_sha256"] = video_digest(output)
         _write(os.path.splitext(paths["body"])[0] + ".layout.json", layout)
         try:
@@ -390,6 +398,36 @@ def _sound_record(piece_path, effects, light_leaks=(), music=()):
                         for time, kind, family, level, above in effects],
             "music": [{"file": file, "start": start, "end": end, "level_db": -20.0, "above_voice_db": above,
                        "pause_above_voice_db": None} for file, start, end, above in music]})
+
+
+def test_each_piece_keeps_its_own_tap_group_and_collisions_still_cross_the_cut():
+    from fractions import Fraction
+    from kinetic_audio import RecordedCue, timing_warnings, ungrouped_bursts
+    from piece_join import merge_sound_records, PieceVideo
+    from reel_contracts import SOUND_SCHEMA, SOUND_SUFFIX, companion_path
+
+    with tempfile.TemporaryDirectory() as folder:
+        pieces = []
+        for name in ("hook", "body"):
+            path = os.path.join(folder, name + ".mp4")
+            effects = [{"time": time, "gesture": "lista", "kind": "click", "level": "subtle",
+                        "family": "interface", "above_voice_db": -12} for time in (.2, .5, .8)]
+            _write(companion_path(path, SOUND_SUFFIX), {"schema": SOUND_SCHEMA, "effects": effects,
+                                                       "voice_reference_dbfs": -30, "music": []})
+            pieces.append(PieceVideo(path, 1080, 1920, Fraction(25), 75, True))
+
+        def joined(sequence):
+            return [RecordedCue.from_record(event) for event in merge_sound_records(sequence)["effects"]]
+
+        cues = joined(pieces)
+        assert [cue.time for cue in cues] == [.2, .5, .8, 3.2, 3.5, 3.8]
+        assert not list(timing_warnings(cues))
+        assert not list(ungrouped_bursts(cues, 1))
+        assert not list(timing_warnings(joined([pieces[0], pieces[0]])))
+        first = PieceVideo(pieces[0].path, 1080, 1920, Fraction(25), 25, True)
+        close = joined([first, pieces[1]])
+        assert list(timing_warnings(close))
+        assert list(ungrouped_bursts(close, 1)) == [(.5, 1.2), (.8, 1.5)]
 
 
 def test_joins_the_sound_records_so_the_verifier_sees_the_whole_reel():

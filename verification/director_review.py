@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 
+from creative_review import check_creative_review
 from kinetic_delivery import video_digest
 from reel_contracts import EDITED_FOLDER, PIECES_FOLDER, is_version_folder_name
 from results import ERROR, OK, CheckResult, explained
@@ -65,11 +66,13 @@ def _score(key, observation, duration, findings):
     return max(1, MAX_DIRECTOR_SCORE - len(deductions))
 
 
-def _evaluate(report, video, duration):
+def _evaluate(report, video, duration, layout):
     if not isinstance(report, dict) or report.get("video_sha256") != video_digest(video):
         raise ValueError("el registro no identifica este MP4")
-    if not _text(report.get("reviewer")):
-        raise ValueError("falta identificar a quien revisó la versión")
+    reviewers = report.get("reviewer")
+    if (not isinstance(reviewers, dict) or set(reviewers) != {"editorial", "realization"}
+            or not all(_text(name) for name in reviewers.values())):
+        raise ValueError("falta identificar a quien hizo cada revisión, editorial y realización")
     criteria = report.get("criteria")
     if not isinstance(criteria, dict) or set(criteria) != set(CRITERIA):
         raise ValueError(f"se requieren los ocho criterios ({', '.join(CRITERIA)})")
@@ -90,6 +93,7 @@ def _evaluate(report, video, duration):
         if score < MIN_DIRECTOR_SCORE:
             raise ValueError(f"{detail}. El mínimo es {MIN_DIRECTOR_SCORE}")
         scores.append(detail)
+    check_creative_review(report, video, duration, layout, evidence)
     return ", ".join(scores)
 
 
@@ -101,7 +105,7 @@ def _versioned_reel(video):
     return group.name != PIECES_FOLDER or group.parent.name == EDITED_FOLDER
 
 
-def check_director_review(reel_path, duration):
+def check_director_review(reel_path, duration, *, layout=None):
     """Require a review on versioned spoken reels, excluding individual pieces and private render attempts."""
     # Match the sheets' logical path, even when the library or the MP4 lives on another drive.
     video = Path(os.path.abspath(reel_path))
@@ -110,7 +114,7 @@ def check_director_review(reel_path, duration):
         return []
     try:
         report = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_fields)
-        scores = _evaluate(report, video, duration)
+        scores = _evaluate(report, video, duration, layout)
     except (OSError, ValueError) as error:
         reason = "falta el registro" if isinstance(error, FileNotFoundError) else str(error)
         return [CheckResult(CHECK_NAME, ERROR, explained(

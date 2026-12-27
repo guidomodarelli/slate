@@ -224,6 +224,17 @@ def test_pdf_confirmation_is_distinct_from_a_burst():
     assert "sound.no-strong-accent" not in _found(rich_context(sound=_sound(["medium", "subtle"])))
 
 
+def test_burst_recognizes_an_enumeration_without_hiding_an_unrelated_cue():
+    taps = [{"time": time, "kind": kind, "level": "subtle", "gesture": "lista"}
+            for time, kind in ((19.78, "pop"), (20.25, "tick"), (20.66, "click"))]
+    context = rich_context(sound={"effects": taps})
+    assert "sound.burst" not in _found(context)
+    for change in ({"gesture": ""}, {"level": "medium"}, {"time": 20.23}):
+        assert "sound.burst" in _found(replace(context, sound={"effects": [*taps[:2], {**taps[2], **change}]}))
+    interleaved = [*taps, {"time": 20.3, "kind": "tick", "level": "subtle"}]
+    assert _found(replace(context, sound={"effects": interleaved}))["sound.burst"] == WARNING
+
+
 def test_no_strong_sound_matters_only_in_long_reels():
     short = poor_context(duration=12.0, sound=_sound(["subtle"] * 4))
     assert "sound.no-strong-accent" not in _found(short)
@@ -900,11 +911,12 @@ def test_reading_identifies_brief_words_and_competing_captions():
     assert "text.reading" in _found(replace(context, elements=(_word(3, 1, "inteligencia", seconds=.5),)))
 
 
-def test_presenter_flags_sustained_edge_crop_only_on_the_secondary_face():
+def test_presenter_flags_sustained_edge_crop_on_the_main_and_secondary_face():
     from editorial_lint.direction import resolve_preferences
     choice = resolve_preferences({}, {"reels": {"presenter": "recurring"}})
     for left, end, secondary, expected in [(-40, 3, True, True), (740, 3, True, True), (0, 3, True, False),
-                                           (-40, 2.16, True, False), (-40, 3, False, False)]:
+                                           (-40, 2.16, True, False), (-40, 3, False, True),
+                                           (740, 3, False, True), (-40, 2.16, False, False)]:
         frames = frozenset(_frames(2, end))
         face = _face(6, [(0, 6, 380)])
         face.boxes.update({frame: (left, 905, left + 380, 1470) for frame in frames})

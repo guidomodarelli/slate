@@ -12,6 +12,6 @@ Las muestras usan azul oscuro `#10284A` y amarillo `#FFCA47`, con la firma «Eze
 
 ## Reglas de edición
 
-El ritmo y la música se heredan de la [base de reels](../skill-rules/editar-reels.md#ritmo-y-música). Las muestras sin audio no establecen una preferencia permanente de silencio. Si el encargo pide una pieza muda, respetalo.
+El ritmo y la música se heredan de la [base de reels](../skill-rules/editar-reels.md#ritmo-y-música). Las muestras sin audio no establecen una preferencia permanente de silencio. Si el encargo pide una pieza muda, respetalo. Para reemplazar un gráfico pixel, seguí la [regla común de Blender](../skill-rules/editar-reels.md#volumen-en-blender) con objetos de su caso y sin mascotas ajenas.
 
 Fuente del 26/12/2026. Muestras de renovación, atención local, viaje y asistencia en ruta. No se trasladan datos de contacto ni identificadores de cuentas.

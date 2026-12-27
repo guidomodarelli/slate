@@ -1,9 +1,10 @@
 """Sound: review emphasis, clustered accents and breaths at full volume."""
-from reel_contracts import SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECTS_KEY, SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG
+from kinetic_audio import RecordedCue, ungrouped_bursts
+from reel_contracts import (SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
+                            SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG)
 from thresholds import ENERGY_WINDOW_SECONDS
 
 from ..constants import BURST_SECONDS, KEPT_BREATH_ERROR_SECONDS, STRONG_SOUND_MIN_REEL_SECONDS
-from ..measures import effect_times
 from ..model import SOUND_LAYER, ERROR, INFO, WARNING, Finding, rule, span_text
 
 
@@ -30,8 +31,9 @@ def check_burst(context):
     """Catch clustered peaks, even when each individual effect is quiet."""
     if not context.sound:
         return []
-    times = effect_times(context.sound, context.duration)
-    bursts = [(first, third) for first, third in zip(times, times[2:]) if third - first <= BURST_SECONDS]
+    cues = (RecordedCue.from_record(effect) for effect in context.sound.get(SOUND_EFFECTS_KEY, ())
+            if SOUND_EFFECT_TIME_KEY in effect and 0 <= float(effect[SOUND_EFFECT_TIME_KEY]) < context.duration)
+    bursts = list(ungrouped_bursts(cues, BURST_SECONDS))
     if not bursts:
         return []
     return [Finding("sound.burst", WARNING, f"Tres efectos en un segundo desde {bursts[0][0]:.2f} s.",

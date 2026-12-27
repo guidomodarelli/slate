@@ -31,17 +31,26 @@ def project_records(reel_path):
         yield path, fields
 
 
-def project_fields(reel_path):
-    """Local review notes replace exceptions without erasing the project's identity."""
-    fields = []
+def version_destination(reel_path):
+    """Resolve an isolated director attempt to its owning version before reading private resources."""
     destination = Path(reel_path).absolute()
-    records = project_records(destination)
     stage = destination.parent
     work = stage.parent.parent
     # The director stages each attempt two levels below <output>.work.
     if (stage.name.startswith("attempt-") and stage.parent.name.startswith("render-")
             and work.name == destination.with_suffix(WORK_SUFFIX).name):
-        destination = work.parent / destination.name
+        return work.parent / destination.name
+    return destination
+
+
+def project_fields(reel_path):
+    """Local review notes replace exceptions without erasing the project's identity."""
+    fields = []
+    original = Path(reel_path).absolute()
+    destination = version_destination(original)
+    stage = original.parent
+    records = project_records(original)
+    if destination != original:
         records = chain(records, project_records(destination))
     inherited = {"para", STYLE_KEY, "ritmo", "musica", "fondo", "presentador"}
     for index, (_, record) in enumerate(records):
@@ -58,7 +67,7 @@ def project_fields(reel_path):
         if isinstance(draft, dict) and draft.get("profile") == dict(fields).get("para"):
             # A resumed draft can replace --no-music. The active job and published
             # director report reflect finish, while session.json describes the draft.
-            rendering = destination != Path(reel_path).absolute()
+            rendering = destination != original
             record = stage / "job.json" if rendering else destination.with_suffix(".director.json")
             selected = draft.get("music")
             if record.is_file() and not record.is_symlink():

@@ -1,15 +1,14 @@
 """Keep one stable graphic stage above an eye-tracked speaker, without a second inset."""
-import math
 
 import numpy as np
 from PIL import Image, ImageFilter
 
 from constants import CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, FRAMES_PER_SECOND
-from layout_record import KIND_GRAPHIC, active_recorder, ink_box
+from layout_record import KIND_GRAPHIC, active_recorder, ink_box, record_volume
 from motion import paste_rgba
 from pixel_stage import PART_LABEL, PixelStageScene
 from safe_layout import SAFE_LEFT, UPPER_RIGHT
-from scenes import GraphicCutaway, Scene, ScenePart, _face_box_around
+from scenes import GraphicCutaway, Scene, ScenePart, _face_box_around, scene_frames
 
 GRAPHIC_TOP = 360
 GRAPHIC_BOTTOM = 870
@@ -70,16 +69,19 @@ class SplitStage(Scene):
     """Scale the whole animation envelope once so entrance and exit motions retain their amplitude."""
 
     def __init__(self, scene, *, graphic_top=GRAPHIC_TOP):
-        if not isinstance(scene, GraphicCutaway) or not (isinstance(scene, PixelStageScene) or hasattr(scene, "_draw_at")):
-            raise TypeError("SplitStage requiere PixelStageScene o InsertScene.")
+        if not isinstance(scene, GraphicCutaway) or not (
+                isinstance(scene, PixelStageScene) or hasattr(scene, "_draw_at") or hasattr(scene, "split_layer")):
+            raise TypeError("SplitStage requiere una animación de Blender o una escena con capas separables.")
         if not 0 <= graphic_top < GRAPHIC_BOTTOM:
             raise ValueError(f"SplitStage: graphic_top debe estar entre 0 y {GRAPHIC_BOTTOM - 1}.")
         super().__init__(scene.start, scene.end)
         self.scene = scene
         self.graphic_top = graphic_top
-        first = math.ceil(self.start * FRAMES_PER_SECOND)
-        stop = math.ceil(self.end * FRAMES_PER_SECOND)
-        boxes = [box for frame in range(first, stop)
+        self.fit_graphic()
+
+    def fit_graphic(self):
+        """Fit the current silhouettes, including a corrected sequence on an existing plan."""
+        boxes = [box for frame in scene_frames(self)
                  for _, _, _, box in self._art(frame / FRAMES_PER_SECOND, measure=True)]
         if not boxes:
             raise ValueError("SplitStage: el gráfico no se ve en ningún cuadro del tramo.")
@@ -87,9 +89,9 @@ class SplitStage(Scene):
         top = min(box[1] for box in boxes)
         width = max(box[2] for box in boxes) - left
         height = max(box[3] for box in boxes) - top
-        self.scale = min((UPPER_RIGHT - SAFE_LEFT) / width, (GRAPHIC_BOTTOM - graphic_top) / height)
+        self.scale = min((UPPER_RIGHT - SAFE_LEFT) / width, (GRAPHIC_BOTTOM - self.graphic_top) / height)
         self.offset_x = (SAFE_LEFT + UPPER_RIGHT - width*self.scale) / 2 - left*self.scale
-        self.offset_y = (graphic_top + GRAPHIC_BOTTOM - height*self.scale) / 2 - top*self.scale
+        self.offset_y = (self.graphic_top + GRAPHIC_BOTTOM - height*self.scale) / 2 - top*self.scale
 
     def _art(self, time, *, measure=False):
         # Never render the original scene onto a dummy canvas: it would record unscaled boxes.
@@ -106,6 +108,8 @@ class SplitStage(Scene):
                 box = left+x0, top+y0, left+x1, top+y1
                 yield (self.scene._part_id(f"actor-{index}"), PART_LABEL.format(actor=actor.label()),
                        None if measure else image.crop(bounds), box)
+        elif hasattr(self.scene, "split_layer"):
+            yield self.scene.split_layer(time, measure=measure)
         else:
             box = self.scene._box(time)
             size = box[2]-box[0], box[3]-box[1]
@@ -162,6 +166,8 @@ class SplitStage(Scene):
                 recorder.record_camera(part.box, self._part_id("insert-camera"))
                 with recorder.element(part.id, KIND_GRAPHIC, part.label, canvas, scene=self.scene.layout_scene):
                     paste_rgba(canvas, sprite, left, top)
+                if hasattr(self.scene, "blender_shot"):
+                    record_volume(self.scene.blender_shot)
             else:
                 paste_rgba(canvas, sprite, left, top)
         return canvas

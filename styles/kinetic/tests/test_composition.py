@@ -121,3 +121,14 @@ def test_caption_reserves_only_one_explanation_even_with_two_related_sequences(t
     scenes = [pair(0), pair(4), pair(8)]
     compose_explanation(scenes, [], 3.4, "auto")
     assert [type(scene) for scene in scenes] == [InsertScene, SplitStage, InsertScene]
+
+
+def test_preflight_reports_a_sustained_main_face_crop_only(tmp_path, capsys):
+    plan, track = _plan(tmp_path, "full")
+    track[25:29, 0] = 10
+    check_split_layout(plan, len(track), track, scene_at)
+    assert "borde lateral" not in capsys.readouterr().out
+    track[25:50, 0] = 10
+    check_split_layout(plan, len(track), track, scene_at)
+    warning = capsys.readouterr().out
+    assert "borde lateral" in warning and "1.00" in warning and "2.00" in warning

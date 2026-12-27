@@ -152,6 +152,11 @@ def compose(job, context, recorder=None):
     if isinstance(scene, GraphicCutaway) and scene.speaker_corner is not None:
         from speaker_window import draw_window
         draw_window(canvas, context, scene.speaker_corner)
+    # A cut can cross a sustained sentence. Transition the shot before composing its readable layers.
+    for pixelate in job.pixelates:
+        if pixelate.closeness(time) > 0:
+            pixels = pixelate.apply(raster.pixels(canvas), time)
+            canvas = Image.fromarray(pixels).convert("RGBA")
     visible = [(index, block) for index, block in job.numbered_blocks if block.is_visible(element_time(block, time))]
     behind = [(index, block) for index, block in visible if block.has_words_behind()]
     mask = scene.subject_mask(context) if behind and scene.supports_subject_mask else None
@@ -177,18 +182,16 @@ def compose(job, context, recorder=None):
             recorder.add_box(part.id, KIND_GRAPHIC, part.label, part.box, part.look,
                              scene=getattr(scene, "layout_scene", None))
     frame = raster.pixels(canvas)
-    for pixelate in job.pixelates:
-        frame = pixelate.apply(frame, time)
     if job.defocus_intro:
         frame = defocus(frame, time)
     return frame
 
 
 def paint(job, indexes, frames, emit):
-    """One segment, for segments.render. Returns what it recorded of the layout: (elements, first cameras, any motion)."""
+    """One segment, for segments.render. Returns what it recorded of the layout: elements, camera evidence and Blender frames."""
     set_brand_fonts(job.brand_fonts)
     with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
         for index, planar, eye_center in zip(indexes, frames, job.eye_centers, strict=True):
             recorder.begin_frame(index)
             emit(compose(job, SourceFrame(index / FRAMES_PER_SECOND, planar, eye_center, job.eye_span), recorder))
-        return recorder.as_dict(indexes.stop)["elements"], recorder.first_transforms, recorder.camera_motion
+        return recorder.as_dict(indexes.stop)["elements"], recorder.first_transforms, recorder.camera_motion, recorder.blender

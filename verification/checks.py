@@ -598,5 +598,5 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
         notify("Hoja a tamaño celu y tiras de movimiento")
         results.append(check_director_sheets(reel_path, info, layout_path, cuts_path, sheet.frames))
     if mark is None or mark.status != OK:
-        results.extend(check_director_review(reel_path, info["duration"]))
+        results.extend(check_director_review(reel_path, info["duration"], layout=layout))
     return results, sheet.pages[0]

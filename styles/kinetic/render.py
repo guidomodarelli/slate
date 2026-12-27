@@ -21,6 +21,7 @@ from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE, CO
 from reel_contracts import SOUND_MUSIC_PULSE
 from direction_guard import Direction, check_direction, idea_transition, project_identity, transition_times
 from audio_preflight import warn_before_mix
+from blender_stage import check_blender_plan
 from editorial_lint.rules.story import review_words
 from brand import with_plan_fonts
 from fonts import current_brand_fonts, set_brand_fonts
@@ -32,7 +33,7 @@ from layout_record import LayoutRecorder
 from legibility import keep_readable
 from loudness_normalization import normalization_for_input
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, SOUND_EFFECT_FAMILY_KEY,
-                            SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
+                            SOUND_EFFECT_GESTURE_KEY, SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
                             SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY, WORD_END_KEY,
                             WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX, companion_path, find_cuts_manifest,
                             rebase_cuts_manifest)
@@ -383,7 +384,8 @@ def write_sound_record(output_path, soundtrack):
               SOUND_EFFECTS_KEY: [{SOUND_EFFECT_TIME_KEY: round(float(effect.time), 3),
                                    SOUND_EFFECT_KIND_KEY: effect.kind, SOUND_EFFECT_FAMILY_KEY: effect.family,
                                    SOUND_EFFECT_LEVEL_KEY: effect.level,
-                                   SOUND_EFFECT_ABOVE_VOICE_KEY: effect.above_voice_db}
+                                   SOUND_EFFECT_ABOVE_VOICE_KEY: effect.above_voice_db,
+                                   **({SOUND_EFFECT_GESTURE_KEY: effect.gesture} if effect.gesture else {})}
                                   for effect in soundtrack.effects],
               SOUND_MUSIC_KEY: _music_record(soundtrack)}
     path = companion_path(output_path, SOUND_SUFFIX)
@@ -440,7 +442,9 @@ def _draw_attempt(plan, frame_count, eye_track, audio_path, audio_filter, worker
         output=destination, device_args=device_args, video_args=video_args,
         code=[kinetic_paths.ENGINE_FOLDER, kinetic_paths.VERIFICATION_FOLDER], workers=workers, progress=progress)
     recorder = LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND)
-    for elements, transforms, moved in reports:
+    for elements, transforms, moved, blender in reports:
+        for name, frames in blender.items():
+            recorder.blender.setdefault(name, set()).update(frames)
         for track, transform in transforms.items():
             recorder.record_camera(transform, track)
         recorder.camera_motion |= moved
@@ -490,6 +494,7 @@ def _report_sound(plan, soundtrack, loudness):
 @with_plan_fonts
 def render(plan):
     check_direction(plan)
+    check_blender_plan(plan)
     with TemporaryDirectory(prefix="kinetic-") as folder:
         _render(plan, os.path.join(folder, "mix.wav"))
 
@@ -553,6 +558,7 @@ def render_stills(plan, times, output_folder):
     Each frame is sought directly in the video (nothing before it is decoded) and the eye tracking comes from the cache:
     5 frames take a few seconds instead of half a minute. They are the same frames as in the render."""
     check_direction(plan)
+    check_blender_plan(plan)
     _use_utf8_output()
     os.makedirs(output_folder, exist_ok=True)
     frame_count, eye_track = _prepare(plan)

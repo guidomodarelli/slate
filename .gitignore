@@ -15,6 +15,9 @@
 1 References/
 3 Edited/
 
+# Biblioteca personal de Blender. Los editables y aprobaciones quedan en la máquina del cliente.
+assets/*/blender/
+
 # Se regeneran solos: hojas de cuadros y cuadros de prueba (review/ y frames_vN/; revision/ y cuadros_vN/ son los
 # nombres de antes, que siguen en los proyectos anteriores)
 **/review/

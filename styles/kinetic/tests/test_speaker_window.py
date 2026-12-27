@@ -84,3 +84,27 @@ def test_last_explanation_gets_one_large_soft_portrait():
     scenes[-1].speaker_cutaway = False
     _prepare_cutaways(plan, 50)
     assert scenes[-1].speaker_corner is None and scenes[0].speaker_corner is not None
+
+
+def test_pixelate_keeps_a_caption_sharp_through_the_cut():
+    from framing import Framing, FramingTimeline
+    from scenes import TalkingScene
+
+    eyes = (540, 840)
+    timeline = FramingTimeline([(0., Framing(1., *eyes))])
+    label = Image.new("RGBA", (215, 93))
+    ImageDraw.Draw(label).text((6, 6), "COTIZÁS", font_size=40, fill="yellow")
+    caption = WordBlock([PlacedWord(label, 0, 0, .1, "pop")], (383, 1170), 1.8)
+    scene = TalkingScene(0., 2., timeline)
+    plan = ReelPlan("", "", [scene], [caption], timeline, (0., eyes), defocus_intro=False)
+    footage = Image.new("RGB", CANVAS_SIZE, "black")
+    ImageDraw.Draw(footage).line((0, 440, 1040, 540), fill="blue", width=5)
+    for time in (.96, 1., 1.04):
+        context = FrameContext(time, footage, None, eyes)
+        plan.pixelates = []
+        plain = _compose(plan, context).copy()
+        plan.pixelates = [Pixelate(1.)]
+        transitioned = _compose(plan, context)
+        assert not np.array_equal(plain[:1000], transitioned[:1000])
+        assert np.count_nonzero(plain[1100:, :, 0]) > 300
+        np.testing.assert_array_equal(plain[1100:], transitioned[1100:])

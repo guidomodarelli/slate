@@ -41,12 +41,13 @@ from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JO
 from kinetic_delivery import video_digest
 from layout_checks import read_layout_record
 from sound_checks import load_sound_record
-from reel_contracts import LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, TRANSITIONS, VIDEO_DIGEST
+from reel_contracts import LAYOUT_BLENDER_KEY, LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, TRANSITIONS, VIDEO_DIGEST
 from loudness_normalization import MODE_ONE_PASS, LoudnessError, plan_normalization, run_measurement  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_SCHEMA, LAYOUT_SUFFIX,  # noqa: E402
                             MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,
                             MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY,
-                            is_multi_source_manifest, manifest_pieces, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
+                            is_multi_source_manifest, manifest_pieces, SOUND_EFFECT_GESTURE_KEY, SOUND_EFFECT_TIME_KEY,
+                            SOUND_EFFECTS_KEY,
                             SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY,
                             WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX,
                             companion_path, find_cuts_manifest, has_kinetic_record, relative_path)
@@ -291,6 +292,7 @@ def merge_layouts(pieces):
     hyperframes = True
     camera_motion = False
     transitions = []
+    blender = {}
     for index, (piece, path) in enumerate(zip(pieces, paths), 1):
         name = os.path.basename(piece.path)
         try:
@@ -306,6 +308,12 @@ def merge_layouts(pieces):
             raise JoinError(f"Falta «{VIDEO_DIGEST}» en el layout de «{name}». Renderizá la pieza de nuevo.")
         if layout[VIDEO_DIGEST] != video_digest(piece.path):
             raise JoinError(f"El layout de «{name}» pertenece a otra exportación. Renderizá la pieza de nuevo.")
+        for label, frames in layout.get(LAYOUT_BLENDER_KEY, {}).items():
+            shifted = [frame + offset for frame in frames if frame < piece.frames]
+            if shifted:
+                if label in blender:
+                    raise JoinError(f"Se repite el plano de Blender «{label}» en «{name}». Cambiá la escena.")
+                blender[label] = shifted
         transitions.extend(offset / float(piece.fps) + time for time in layout[TRANSITIONS])
         hyperframes = hyperframes and layout.get(LAYOUT_HYPERFRAMES) is True
         camera_motion = camera_motion or layout[LAYOUT_CAMERA_KEY]
@@ -330,7 +338,7 @@ def merge_layouts(pieces):
         offset += piece.frames
     first = pieces[0]
     return ({"schema": LAYOUT_SCHEMA, "size": [first.width, first.height], "fps": float(first.fps),
-             "frame_count": offset, "elements": elements, TRANSITIONS: transitions,
+             "frame_count": offset, "elements": elements, TRANSITIONS: transitions, LAYOUT_BLENDER_KEY: blender,
              LAYOUT_HYPERFRAMES: hyperframes, LAYOUT_CAMERA_KEY: camera_motion}, [])
 
 
@@ -338,7 +346,7 @@ def merge_layouts(pieces):
 def merge_sound_records(pieces):
     """Shift every kinetic piece's effects and music to its position in the joined reel."""
     effects, leaks, music, offset = [], [], [], 0.0
-    for piece in pieces:
+    for index, piece in enumerate(pieces, 1):
         try:
             record, path = load_sound_record(piece.path)
         except ValueError as error:
@@ -347,8 +355,13 @@ def merge_sound_records(pieces):
             raise JoinError(f"Falta «{os.path.basename(path)}». Volvé a exportar la pieza kinética con su mezcla.")
         leaks += [round(float(time) + offset, TIME_DECIMALS) for time in record.get(SOUND_LIGHT_LEAKS_KEY, [])]
         for effect in record.get(SOUND_EFFECTS_KEY, []):
-            effects.append({**effect, SOUND_EFFECT_TIME_KEY: round(float(effect[SOUND_EFFECT_TIME_KEY]) + offset,
-                                                                    TIME_DECIMALS)})
+            shifted = dict(effect)
+            shifted[SOUND_EFFECT_TIME_KEY] = round(float(effect[SOUND_EFFECT_TIME_KEY]) + offset, TIME_DECIMALS)
+            # The same name (or file) can recur. Only taps within this occurrence share a gesture.
+            gesture = effect.get(SOUND_EFFECT_GESTURE_KEY)
+            if isinstance(gesture, str) and gesture.strip():
+                shifted[SOUND_EFFECT_GESTURE_KEY] = f"{index}/{gesture}"
+            effects.append(shifted)
         for track in record.get(SOUND_MUSIC_KEY) or []:
             music.append({**track, SOUND_MUSIC_START_KEY: round(float(track[SOUND_MUSIC_START_KEY]) + offset, TIME_DECIMALS),
                           SOUND_MUSIC_END_KEY: round(float(track[SOUND_MUSIC_END_KEY]) + offset, TIME_DECIMALS)})

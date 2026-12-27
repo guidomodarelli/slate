@@ -1,8 +1,8 @@
 {
   "style": "kinetic",
-  "graphics": "2d",
+  "graphics": "auto",
   "preferences": {
-    "brief": "Anuncio para conductores de la provincia de Buenos Aires. Abrí por la multa y el bolsillo, en palabras de quien la recibe. Mostrá cómo revisar una foto o un dato. Presentá el reclamo escrito al final. Evitá garantías de ahorro o anulación. Voz clara y pixel art 2D.",
+    "brief": "Anuncio para conductores de la provincia de Buenos Aires. Abrí por la multa y el bolsillo, en palabras de quien la recibe. Mostrá cómo revisar una foto o un dato. Presentá el reclamo escrito al final. Evitá garantías de ahorro o anulación. Voz clara y objetos originales en Blender 3D, sin mascota personal. Mantené legibles las capturas y sin cambios el logo oficial.",
     "music": "auto",
     "identity": "pixel",
     "audience": {
