@@ -6,7 +6,6 @@ from consulta import pencil, sheet
 from direccion import key, relative, show, view, wheels
 from escena import stage
 from puesta import finish, line, mount, place, prop, set_up, studio, type_line
-from proyeccion import film
 
 
 def distribution():
@@ -37,56 +36,20 @@ def distribution():
         [12, 59],
         [(1, 0.012), (32, -0.038), (54, 0.044), (79, 0.066)],
     )
-    ribbon = mount("Película del ejemplo")
-    film(
-        "Vista previa de la película",
-        ribbon,
-        lambda t: (
-            -3.741 + 7.482 * t,
-            -0.415 - 0.395 * (1 - abs(t - 0.5) * 2) ** 2,
-            1.334 + 0.212 * (t - 0.52) + 1.43 * (t - 0.53) ** 2,
-        ),
-        lambda t: 0.674 + 0.135 * t,
-        (0, -1, 0),
-        "205383",
-        37,
-    )
-    stage(
-        ribbon,
-        [
-            (1, (-5.02, 0, 0.39), (0, 18, 0), 0.013),
-            (7, (-4.624, 0, 0.056), (0, 14, 0), 0.427),
-            (23, (-0.826, 0.018, 0.018), (0, 2, 0), 0.906),
-            (43, (0.002, 0, 0), (0, 0, 0), 1),
-            (59, (0.291, 0.043, 0.031), (0, -4, 0), 1.083),
-            (85, (0.676, 0.212, 0.024), (0, -6, 0), 1.2),
-        ],
-    )
-    clip = prop("A2", (-0.71, -0.941, 1.097))
-    stage(
-        clip,
-        [
-            (1, (-4.165, -0.761, 1.272), (0, 7, 19), 0.32),
-            (12, (-2.69, -0.811, 1.177), (0, 8, 4), 0.327),
-            (29, (-1.172, -0.984, 1.123), (0, 6, -18), 0.32),
-            (44, (-0.595, -1.041, 1.09), (0, 0, -24), 0.332),
-            (58, (-0.197, -1.12, 1.08), (0, -7, -26), 0.304),
-            (69, (-0.061, -1.174, 1.089), (0, -2, -39), 0.263),
-            (85, (0.052, -1.278, 1.103), (0, 1, -51), 0.253),
-        ],
-    )
-    wheels(clip, [(1, 0), (44, 10.9), (58, 12.182), (85, 13.293)])
+    from film_track import first_run
+
+    first_run()
     for side, code, offset in [(-1, "I1", 0), (1, "F1", 9)]:
         logo = prop(code, (0, 0, 0))
         stage(
             logo,
             [
                 (1, (0, 0.04, 1.307), (0, 0, 0), 0.0001),
-                (39 + offset, (0.068, 0.041, 1.319), (0, 0, -67 * side), 0.001),
-                (47 + offset, (0.786 * side, -0.824, 1.21), (13, 21 * side, -17 * side), 0.298),
-                (56 + offset, (1.547 * side, -1.226, 1.453), (3, -7 * side, 13 * side), 0.459),
-                (68 + offset, (1.527 * side, -1.309, 1.56), (0, 4 * side, -11 * side), 0.471),
-                (85, (1.502 * side, -1.42, 1.634), (-3, -4 * side, -15 * side), 0.46),
+                (39 + offset, (0.068, -0.233, 1.613), (0, 0, -67 * side), 0.001),
+                (47 + offset, (0.966 * side, -0.750, 1.923), (13, 21 * side, -17 * side), 0.298),
+                (56 + offset, (1.488 * side, -1.132, 2.083), (3, -7 * side, 13 * side), 0.459),
+                (68 + offset, (1.487 * side, -1.165, 2.172), (0, 4 * side, -11 * side), 0.471),
+                (85, (1.497 * side, -1.218, 2.205), (-3, -4 * side, -15 * side), 0.46),
             ],
         )
     view(
@@ -165,7 +128,9 @@ def quotation():
         frame = 13 + index * 2.4
         key(signature.data, "bevel_factor_end", frame, index / (len(points) - 1))
         key(pen, "location", frame, (position[0], -0.196, position[2]))
-        key(pen, "rotation_euler", frame, (radians(23), radians(62 - index * 1.3), radians(-8 + index * 0.52)))
+        key(
+            pen, "rotation_euler", frame, (radians(23), radians(62 - index * 1.3), radians(-8 + index * 0.52))
+        )
     relative(
         paper,
         [

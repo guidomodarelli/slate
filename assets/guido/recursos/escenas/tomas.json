@@ -586,11 +586,13 @@
     "frames": 85,
     "fps": 25,
     "audio": false,
-    "model": "escenas/mirada-cinta/mirada-cinta.blend",
-    "sha256": "4c009f963be0d0bde48d4e9dcd5f1c2daf6ad038d7d2cd65c8568e0ae405a30f",
+    "model": "escenas/mirada-cinta/apoyo.blend",
+    "sha256": "7be5888ca81e171d6a09a286714d01005afe558559c2f221854be3e807bb6117",
     "preview": "escenas/mirada-cinta/muestra.mp4",
     "poster": "escenas/mirada-cinta/muestra.webp",
-    "background": "edicion"
+    "background": "edicion",
+    "original": "escenas/mirada-cinta/mirada-cinta.blend",
+    "original_sha256": "4c009f963be0d0bde48d4e9dcd5f1c2daf6ad038d7d2cd65c8568e0ae405a30f"
   },
   {
     "id": "apertura-control",
@@ -721,6 +723,136 @@
     "sha256": "b877c595ea40f3585e3dccc2fba1745011b31cb1ecc3b27b9943f81eff097fd9",
     "preview": "escenas/presupuesto/muestra.mp4",
     "poster": "escenas/presupuesto/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "consulta-presencial",
+    "title": "La pregunta en persona",
+    "description": "El comprador señala la cupé en el aviso, el productor lo mira y acerca la hoja para responder",
+    "assets": [
+      "A2",
+      "T1",
+      "T3"
+    ],
+    "frames": 142,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/consulta-presencial/consulta-presencial.blend",
+    "sha256": "7ae49e9f18954fd035aec03fb51136a977bcf70bffac122c338aa730e93a2568",
+    "preview": "escenas/consulta-presencial/muestra.mp4",
+    "poster": "escenas/consulta-presencial/muestra.webp",
+    "background": "salon"
+  },
+  {
+    "id": "hoja-del-asesor",
+    "title": "El asesor elige los datos",
+    "description": "El mismo lápiz traza tres renglones y marca los datos elegidos en la hoja",
+    "assets": [
+      "E2",
+      "T1"
+    ],
+    "frames": 113,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/hoja-del-asesor/hoja-del-asesor.blend",
+    "sha256": "d244c1f6e8b8f8295ec20f5fd3174dfc26e775798579058e3f3f681cd95a7ba6",
+    "preview": "escenas/hoja-del-asesor/muestra.mp4",
+    "poster": "escenas/hoja-del-asesor/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "lista-guion",
+    "title": "De la lista al guion",
+    "description": "B3 recibe la hoja marcada y convierte sus tres renglones en guion",
+    "assets": [
+      "B3",
+      "E2",
+      "T1"
+    ],
+    "frames": 38,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/lista-guion/lista-guion.blend",
+    "sha256": "d7176fa532742b64f932ea19c87dc6f3ea48f3398796d294cf2977917f72bcae",
+    "preview": "escenas/lista-guion/muestra.mp4",
+    "poster": "escenas/lista-guion/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "pie-publicacion",
+    "title": "El texto debajo del video",
+    "description": "El texto se escribe debajo de la película dentro de la publicación",
+    "assets": [
+      "P1",
+      "A2",
+      "T3"
+    ],
+    "frames": 37,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/pie-publicacion/pie-publicacion.blend",
+    "sha256": "fe8b8778bd82240be891549e40dbafc2c85f2c9768e1dfe7d3f006114f3c92a0",
+    "preview": "escenas/pie-publicacion/muestra.mp4",
+    "poster": "escenas/pie-publicacion/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "proxima-salida",
+    "title": "El próximo reel se publica solo",
+    "description": "El siguiente reel sale automáticamente y llega al celular sin que B3 lo toque",
+    "assets": [
+      "B3",
+      "P1",
+      "A2"
+    ],
+    "frames": 58,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/proxima-salida/proxima-salida.blend",
+    "sha256": "02c9f7dd5769f61eb561c2793e68f0a1e140594f4350df35a947b66e6268ceba",
+    "preview": "escenas/proxima-salida/muestra.mp4",
+    "poster": "escenas/proxima-salida/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "consulta-recibida",
+    "title": "Del video al pedido de precio",
+    "description": "El espectador pulsa en la cupé y el avión entrega su pedido de precio en WhatsApp",
+    "assets": [
+      "P1",
+      "W1",
+      "E2",
+      "A2",
+      "T3",
+      "T1"
+    ],
+    "frames": 45,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/consulta-recibida/consulta-recibida.blend",
+    "sha256": "e4101be8b6f78141f03ac673e9f4055d15ee745922f63d65a9a7eca2da8f3fb0",
+    "preview": "escenas/consulta-recibida/muestra.mp4",
+    "poster": "escenas/consulta-recibida/muestra.webp",
+    "background": "oficina",
+    "source_takes": [
+      "envio"
+    ]
+  },
+  {
+    "id": "firma-del-asesor",
+    "title": "La firma del asesor",
+    "description": "La mano de manga azul señala los datos de la cupé y firma la cotización de ejemplo",
+    "assets": [
+      "A2",
+      "T1"
+    ],
+    "frames": 47,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/firma-del-asesor/firma-del-asesor.blend",
+    "sha256": "7b7ea09283626f474812709663e4f8298067956ee0d1f6ec79d53d1c458dd220",
+    "preview": "escenas/firma-del-asesor/muestra.mp4",
+    "poster": "escenas/firma-del-asesor/muestra.webp",
     "background": "oficina"
   }
 ]
