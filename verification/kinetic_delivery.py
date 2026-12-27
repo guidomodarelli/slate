@@ -70,10 +70,12 @@ def check_delivery(video, layout, manifest, required, layers_optional=False):
     if not peaks and not layers_optional:
         results.append(_error("Falta un efecto audible dentro del reel. Elegí un gesto importante para acompañar."))
     ordered = sorted(peaks)
-    for first, second in zip(ordered, ordered[1:]):
-        if round(second - first, 8) < KINETIC_SOUND_GAP_SECONDS:
+    for index, first in enumerate(ordered):
+        for following in range(index + 1, len(ordered)):
+            second = ordered[following]
+            if round(second - first, 8) >= KINETIC_SOUND_GAP_SECONDS:
+                break
             results.append(CheckResult("Dirección kinética", WARNING,
                                        f"Efectos muy juntos en {first:.2f} y {second:.2f} s. "
                                        "Revisá si alcanza con el acento principal."))
-            break
     return results

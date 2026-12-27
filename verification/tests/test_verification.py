@@ -595,6 +595,33 @@ def test_lets_through_commands_that_do_not_upload():
             assert _hook(command, folder) == (EXIT_ALLOW, ""), command
 
 
+def test_version_review_blocks_upload_until_the_actual_reel_has_timed_evidence():
+    from kinetic_delivery import video_digest
+
+    with tempfile.TemporaryDirectory() as folder:
+        version = os.path.join(folder, "3 Edited", "Ejemplo", "hook-1", "v2b")
+        os.makedirs(version)
+        reel = _synthetic_video(version, "reel_v2b.mp4", GOOD_REEL_SPANS)
+        _write_cuts_list(reel, reel, GOOD_REEL_WORDS, [[0.0, 2.0]])
+        command = f'{KIT_PYTHON} {KIT_TOOLS}/reloop.py upload "{reel}" --title v2b --skill reel'
+        results, sheet = verify_reel(reel)
+        assert os.path.isfile(sheet)
+        assert any(item.status == ERROR and "reel_v2b.review.json" in item.detail for item in results)
+        code, message = _hook(command, folder)
+        assert code == EXIT_BLOCK and "mismo MP4" in message, message
+
+        report = os.path.join(version, "review", "reel_v2b.review.json")
+        observations = ("hook", "legibility", "motion", "rhythm", "composition", "fidelity", "sound", "closing")
+        criteria = {key: {"at": 0.5, "evidence": f"Se comprobó {key} en la primera palabra.", "deductions": []}
+                    for key in observations}
+        criteria["sound"]["listened"] = True
+        _write_json(report, {"video_sha256": video_digest(reel), "reviewer": "Editor", "criteria": criteria})
+        assert _hook(command, folder)[0] == EXIT_ALLOW
+        _synthetic_video(version, "reel_v2b.mp4", GOOD_REEL_SPANS, duration=2.04)
+        code, message = _hook(command, folder)
+        assert code == EXIT_BLOCK and "MP4" in message and "reel_v2b.review.json" in message, message
+
+
 def test_blocks_a_cut_reel_and_lets_good_reels_and_other_formats_through():
     with tempfile.TemporaryDirectory() as folder:
         _synthetic_video(folder, "cortado.mp4", CUT_REEL_SPANS)
@@ -835,6 +862,12 @@ def test_kinetic_delivery_checks_actual_export_cuts_and_requested_artwork():
         assert not errors(layout)  # Speech can carry a cut without a second sound.
         _sound_record(folder, [(0.2, "click", "interface", "subtle", -12), (0.3, "pop", "interface", "subtle", -12)])
         assert any(item.status == WARNING for item in check_delivery(video, layout, manifest, required))
+        _sound_record(folder, [(start, "click", "interface", "subtle", -12) for start in (1.8, .2, .3, 1.9)])
+        close = [item for item in check_delivery(video, layout, manifest, required) if item.status == WARNING]
+        assert len(close) == 2  # Exactly 1.5 s between the two pairs is acceptable.
+        _sound_record(folder, [(start, "click", "interface", "subtle", -12) for start in (1.0, .2, .6)])
+        close = [item.detail for item in check_delivery(video, layout, manifest, required) if item.status == WARNING]
+        assert len(close) == 3 and any("0.20 y 1.00" in detail for detail in close), close
         _sound_record(folder, [])
         assert errors(layout)
         _synthetic_video(folder, "reel.mp4")
