@@ -32,7 +32,7 @@ Prepará **tres aperturas alternativas para la misma persona, necesidad, desarro
 
 | Intención | Qué debe recibir quien mira |
 | --- | --- |
-| Vender | Entender temprano qué se vende, quién lo hace y qué recibe. Mostrar el beneficio en uso antes del pedido. Aplicá la [guía de ventas](estudios/sales-structure.md). |
+| Vender | En cada apertura ubicar una pista del deseo en `desire` y explicar por qué importa. Entender temprano qué se vende, quién lo hace y qué recibe. Mostrar el beneficio en uso antes del pedido. Aplicá la [guía de ventas](estudios/sales-structure.md). |
 | Educar | Poder aplicar un criterio o una acción. Mostrá qué había, qué hiciste y cómo queda, con un ejemplo que pueda repetir. |
 | Inspirar | Reconocer una posibilidad nueva en la decisión de alguien y ver qué cambió gracias a ella. |
 | Entretener | Saber qué expectativa se abre y disfrutar del giro o remate que juega con ella. Puede terminar ahí. |

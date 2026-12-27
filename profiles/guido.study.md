@@ -146,7 +146,7 @@ Usá la primera etiqueta en Ideas para identificar el tema. Las tareas internas 
 
 ## Lo que le gusta y lo que no
 Están en `profiles/guido.md` (ficha) y en las reglas de su estilo (`styles/kinetic/STYLE.md`). En corto:
-- **Le gusta:** el pixel art y sus assets 2D, su robotito de traje, una animación que explique cada frase, términos simples y metáforas cotidianas, ritmo y ganchos fuertes.
+- **Le gusta:** los modelos originales de Blender con reflejos y sombra, las escenas variadas y la tipografía con personalidad (27/12/2026), su robotito de traje, una animación que explique cada frase, términos simples y metáforas cotidianas, ritmo y ganchos fuertes.
 - **No le gusta:**
   - en lo que dice: que la IA te reemplaza, no te reemplaza o te saca lo repetitivo; ganchos con fórmula fija, «Durante un tiempo…», moralejas cortadas («esas tres»), que siempre se nombre a abogados, las maestras como público;
   - en lo que se ve: escenas que no tienen que ver con lo que se dice, la pantalla «analizando».

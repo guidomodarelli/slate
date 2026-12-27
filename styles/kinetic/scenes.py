@@ -12,6 +12,7 @@ mientras cae, el cursor hasta que llega a la carpeta y, en el mapa, una tarjeta 
 cámara está pasando).
 """
 import bisect
+from decimal import Decimal
 import math
 import random
 from dataclasses import dataclass, field
@@ -152,6 +153,15 @@ class FrameContext:
 
     def source_mask_scale(self):
         return self.source_mask().width / CANVAS_WIDTH
+
+
+def scene_frames(scene, frame_count=None):
+    """Frames in [start, end). Keep decimal cut times exact, e.g. 0.28 s is frame 7 at 25 fps."""
+    first = math.ceil(Decimal(str(scene.start)) * FRAMES_PER_SECOND)
+    stop = math.ceil(Decimal(str(scene.end)) * FRAMES_PER_SECOND)
+    if frame_count is not None:
+        first, stop = max(0, first), min(frame_count, stop)
+    return range(first, stop)
 
 
 class Scene:

@@ -13,6 +13,10 @@ contrario: que no saturen.
 Código de salida 1 si hay errores. Los avisos no frenan, pero se resuelven o se justifican. También corre solo adentro de
 `verify_reel.py` (paso «Linter editorial») y, por lo tanto, del hook que bloquea la subida a Reloop.
 
+El control de cámara revisa los recortes laterales sostenidos en los planos principales y secundarios. Compará los segundos señalados con el crudo. En el audio, comprobá si los golpes regulares vuelven predecible el relato. Para acentos de una enumeración usá el mismo `gesture` en dos o tres toques sutiles consecutivos. Revisá separadamente cualquier sonido que compita con el grupo.
+
+La verificación de entrega cruza los planos de Blender con la [biblioteca del perfil](../../assets/README.md), los cuadros del montaje y la [revisión editorial y de realización](../director_review.md). La mirada humana confirma que el plano coincide con el modelo elegido y que se percibe su volumen en el teléfono.
+
 **De dónde lee:** `<reel>.layout.json` (cajas de cada texto, gráfico y la cara), `<reel>.sound.json` (efectos con su nivel),
 los crudos de `<reel>.cuts.json` (la voz, para las respiraciones) y el propio video (los pixelados no los anota el motor: se miden en la imagen). Sin layout, un reel del motor kinético da
 error (`lint.cannot-measure`): el linter no deja pasar lo que no puede medir. Los reels de menos de 8 s no se juzgan.

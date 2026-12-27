@@ -10,6 +10,8 @@ En «Mis reglas» de la skill instalada queda solo una línea que apunta acá. S
 
 ## Revisión creativa
 
+En el chat, mientras dure una edición larga, mostrá pequeños avances en momentos de decisión. Reutilizá cuadros reales ya autorizados o un fragmento breve del montaje. Decí los segundos, qué cambió y si falta el sonido. Reservá el video completo para la entrega verificada. Evitá reiterar la misma escena o subir pruebas parciales a Reloop.
+
 Antes de entregar cada borrador seguí la segunda mirada de AGENTS.md y la [plantilla del revisor](revisor-reels.md). Verificá si el público se reconoce inmediatamente sin leer el título del archivo. Por ejemplo, «boca en boca» sirve para muchos oficios. «Seguros de auto» en el primer cuadro ubica al productor. Si la voz promete un reel, mostrá su miniatura al terminar la transformación. Un informe de barras sugiere otro resultado. Si una línea todavía no entró, evitá subrayar el espacio vacío. Con letras grandes la jerarquía puede alcanzar por sí sola.
 
 ## Variedad entre ideas
@@ -64,3 +66,19 @@ En Kinetic se comprueban la apertura y los ataques de la pista antes de dibujar 
 ### Acción y lectura en todo el reel
 
 Recorré cada tramo a velocidad normal en el teléfono. Una consulta se convierte en publicación, se bifurca y llega a dos destinos. Si basta con agitar el mismo ícono para reproducir el movimiento, falta mostrar qué ocurre. Mantené un único foco de lectura. Sostené las frases completas, quitá subtítulos que repiten la demostración y conservá la transcripción íntegra. Revisá también mensajes, rótulos y texto de imágenes. Respetá las pausas que permiten entender el cambio.
+
+## Curva audiovisual y sorpresa
+
+- En cada pieza elegí qué se quiere sentir o conseguir y la acción que lo deja ver. En ventas mostrá una señal concreta del deseo en la apertura de acuerdo con la [guía de ventas](estudios/sales-structure.md). Si se trata de una simulación, identificala. En otros géneros puede bastar una pregunta, una dificultad reconocible o una demostración útil.
+- Con la toma grabada, compará el orden natural con adelantar la parte más reveladora cuando aporte. Escuchá cada empalme. Si el recorte demora la oferta, omite una condición o cambia el sentido, conservá la voz y probá adelantar la imagen y el sonido del resultado. Si todavía falta una idea decisiva, explicá qué frase conviene regrabar y por qué.
+- Diseñá una subida, un descanso y una recuperación al servicio de las ideas. Escuchá el contraste con la voz presente. Un silencio corto antes de un gesto puede ser más eficaz que otro golpe. Evitá efectos a intervalos idénticos por inercia. Una lista admite una sucesión breve de acentos suaves ligados a cada término. La música nunca tapa la voz. Contrastá con el original si una sílaba pierde naturalidad.
+- Buscá una escena que cambie lo que se entendía del plano anterior. Por ejemplo, la cámara atraviesa la llave y descubre el auto o se aleja de la calle y revela quién estaba mirando un reel. Elegí el recurso por lo que aclara. Usá el motivo que pertenezca a cada historia. Ningún objeto de estas referencias es obligatorio.
+- Si hay un personaje de marca, definí qué quiere, qué percibe, qué hace y cómo reacciona al resultado. La dirección de los ojos anticipa la acción y el gesto final la confirma. Verificá cada aparición en silencio, con su tamaño y duración de entrega.
+
+## Volumen en Blender
+
+En todos los perfiles y estilos, reemplazá cada gráfico pixel por un modelo original en Blender 3D, incluidos los estados intermedios. Diseñá frente, dorso, perfil, uniones y materiales desde cero. Descartá dibujos planos con espesor, cuadrículas extruidas y sombras pintadas. Respetá la marca y la evidencia real de cada cliente. La ficha de cada persona define su mascota y qué tiene que elegir de la [biblioteca privada](../assets/README.md) antes de integrar. Un visto bueno parcial vale solo para la parte elegida.
+
+En **cada plano de Blender** modelá caras, espesor, material y bordes. Usá luz principal, relleno o contraluz según la silueta. Hacé visibles reflejos que respondan al material y al ángulo de cámara, oclusión y sombra propia o de contacto coherente con la luz. En una superficie mate buscá una variación amplia y suave. Evitá brillos quemados, sombras pegadas a pantalla y reflejos que borren letras. Si el objeto se lee plano en el teléfono, corregí la perspectiva, luz o modelo antes de exportar.
+
+Compará entrada, vista más clara y salida a tamaño de destino. Buscá una cara lateral visible, un cambio de perspectiva o una oclusión que permita distinguir la profundidad. Comprobá el brillo y la sombra en la mezcla final. Podés volver a usar un modelo en una situación distinta. Cambiá lo que hace, la puesta y el resultado. No repitas la escena, aunque le cambies el nombre. Declará cada plano y, cuando corresponda, sus códigos en el `project.txt` de la versión según [Kinetic](../styles/kinetic/STYLE.md#escenas-originales-en-blender). Anotá las dos vistas y sus indicios en el [registro de revisión](../verification/director_review.md).

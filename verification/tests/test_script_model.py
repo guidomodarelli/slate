@@ -23,6 +23,8 @@ def accepts(levels, current, selection):
     openings.append({"dice": "¿Qué dato necesitás del taller?"})
     reviews.append({**reviews[0], "trigger": "Qué dato", "clue": {"at": "G", "quote": "del taller"},
                     "recognition": {"at": "G", "quote": "del taller"}, "emotion": "confianza",
+                    "desire": {"at": "G", "quote": "Qué dato necesitás del taller",
+                               "why": "Busca qué pedirle al taller para respaldar el horario de entrada."},
                     "promise": "¿Cómo uso el comprobante para ubicar la foto?",
                     "pattern": {"id": 4, "motive": "accion", "fit": "Del recibo a la hora que quiero cotejar."}})
     del openings[len(levels):]

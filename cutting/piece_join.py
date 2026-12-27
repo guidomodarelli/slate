@@ -41,7 +41,7 @@ from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JO
 from kinetic_delivery import video_digest
 from layout_checks import read_layout_record
 from sound_checks import load_sound_record
-from reel_contracts import LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, TRANSITIONS, VIDEO_DIGEST
+from reel_contracts import LAYOUT_BLENDER_KEY, LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, TRANSITIONS, VIDEO_DIGEST
 from loudness_normalization import MODE_ONE_PASS, LoudnessError, plan_normalization, run_measurement  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_SCHEMA, LAYOUT_SUFFIX,  # noqa: E402
                             MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,
@@ -291,6 +291,7 @@ def merge_layouts(pieces):
     hyperframes = True
     camera_motion = False
     transitions = []
+    blender = {}
     for index, (piece, path) in enumerate(zip(pieces, paths), 1):
         name = os.path.basename(piece.path)
         try:
@@ -306,6 +307,12 @@ def merge_layouts(pieces):
             raise JoinError(f"Falta «{VIDEO_DIGEST}» en el layout de «{name}». Renderizá la pieza de nuevo.")
         if layout[VIDEO_DIGEST] != video_digest(piece.path):
             raise JoinError(f"El layout de «{name}» pertenece a otra exportación. Renderizá la pieza de nuevo.")
+        for label, frames in layout.get(LAYOUT_BLENDER_KEY, {}).items():
+            shifted = [frame + offset for frame in frames if frame < piece.frames]
+            if shifted:
+                if label in blender:
+                    raise JoinError(f"Se repite el plano de Blender «{label}» en «{name}». Cambiá la escena.")
+                blender[label] = shifted
         transitions.extend(offset / float(piece.fps) + time for time in layout[TRANSITIONS])
         hyperframes = hyperframes and layout.get(LAYOUT_HYPERFRAMES) is True
         camera_motion = camera_motion or layout[LAYOUT_CAMERA_KEY]
@@ -330,7 +337,7 @@ def merge_layouts(pieces):
         offset += piece.frames
     first = pieces[0]
     return ({"schema": LAYOUT_SCHEMA, "size": [first.width, first.height], "fps": float(first.fps),
-             "frame_count": offset, "elements": elements, TRANSITIONS: transitions,
+             "frame_count": offset, "elements": elements, TRANSITIONS: transitions, LAYOUT_BLENDER_KEY: blender,
              LAYOUT_HYPERFRAMES: hyperframes, LAYOUT_CAMERA_KEY: camera_motion}, [])
 
 

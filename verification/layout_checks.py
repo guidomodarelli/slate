@@ -40,12 +40,12 @@ import json
 import math
 import os
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from reel_contracts import TRANSITIONS, VIDEO_DIGEST
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
                              FRAME_SIZE, cautions, intrusions, stands_out)
-from reel_contracts import (eye_band_box, KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_LETTERS_KEY,
+from reel_contracts import (LAYOUT_BLENDER_KEY, eye_band_box, KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_LETTERS_KEY,
                             LAYOUT_SILENT_KEY, LAYOUT_SCHEMA, LAYOUT_SUFFIX, LAYOUT_WEIGHTS,
                             companion_path, text_block_of)
 from results import ERROR, INFO, OK, WARNING, CheckResult
@@ -88,6 +88,7 @@ class Layout:
     video_digest: str = ""
     transitions: tuple = ()
     hyperframes: bool = False
+    blender: dict = field(default_factory=dict)
     silent_text: bool = False   # a short piece without a voice, as marked by the engine (LAYOUT_SILENT_KEY)
 
 
@@ -172,6 +173,12 @@ def read_layout_record(path):
         raise ValueError(f"en «{name}», «elements» tiene que ser una lista")
     if not isinstance(data.get(LAYOUT_CAMERA_KEY), bool):
         raise ValueError(f"En «{name}», {LAYOUT_CAMERA_KEY} debe ser true o false.")
+    blender = data.get(LAYOUT_BLENDER_KEY, {})
+    if not isinstance(blender, dict) or any(
+            not label.strip() or not isinstance(frames, list) or not frames
+            or not all(type(frame) is int and 0 <= frame < frame_count for frame in frames)
+            or frames != sorted(set(frames)) for label, frames in blender.items()):
+        raise ValueError(f"Revisá los cuadros de Blender en «{name}». Cada plano necesita cuadros válidos en orden.")
     transitions = data.get(TRANSITIONS)
     if not isinstance(transitions, list) or any(type(time) not in (int, float) or not math.isfinite(time)
                                                 for time in transitions):
@@ -186,7 +193,7 @@ def load_layout(path):
     elements = tuple(_parse_element(index, item, name) for index, item in enumerate(data["elements"]))
     return Layout(tuple(data["size"]), float(data["fps"]), data["frame_count"], elements,
                   camera_motion=data[LAYOUT_CAMERA_KEY], video_digest=data.get(VIDEO_DIGEST, ""),
-                  transitions=tuple(data[TRANSITIONS]),
+                  transitions=tuple(data[TRANSITIONS]), blender=data.get(LAYOUT_BLENDER_KEY, {}),
                   hyperframes=data.get(LAYOUT_HYPERFRAMES) is True,
                   silent_text=data.get(LAYOUT_SILENT_KEY) is True)
 
@@ -205,6 +212,13 @@ def visibility_runs(frames):
 def _long_runs(frames, fps):
     minimum = max(1, math.ceil(MIN_LAYOUT_ISSUE_SECONDS * fps - 1e-9))
     return [run for run in visibility_runs(frames) if run[1] - run[0] + 1 >= minimum]
+
+
+def cropped_face_spans(boxes, fps, width):
+    """A centered eye point cannot prove the temples fit, in a close-up or in a split."""
+    clipped = [frame for frame, (left, _, right, _) in boxes.items() if left < 0 or right > width]
+    for first, last in _long_runs(clipped, fps):
+        yield first / fps, (last + 1) / fps
 
 
 def _span(run, fps):

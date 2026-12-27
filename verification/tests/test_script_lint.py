@@ -66,11 +66,14 @@ def reviewed():
                             "scope": "Ilustra una coincidencia entre horarios, sin atribuir la causa."}},
         "openings": [
             {"mode": "intrigue", "trigger": "Qué horario", "promise": "¿Qué horario cae dentro de la estadía?",
+             "desire": {"at": "G", "field": "shot", "quote": "Mostrá el recibo",
+                        "why": "Quien recibió la multa busca cómo justificar el horario."},
              "emotion": "inquietud", "recognition": {"at": "G", "field": "shot", "quote": "Mostrá el recibo"},
              "pattern": {"id": 11, "motive": "contraste", "fit": "Contrasta la hora de la foto con la del recibo."},
              "expects": "comparison", "answer": "time", "reason": "Las once está entre la entrada y la salida.",
              "clue": {"at": "G", "field": "shot", "quote": "Mostrá el recibo."}},
             {"mode": "intrigue", "trigger": "una pista", "promise": "¿Qué detalle de la foto puedo comparar?",
+             "desire": {"at": "G", "quote": "esta foto", "why": "La foto puede aclarar qué pasó durante el arreglo."},
              "emotion": "curiosidad", "recognition": {"at": "G", "quote": "foto"},
              "pattern": {"id": "propio", "motive": "reto", "fit": "La foto invita a buscar una pista a simple vista."},
              "expects": "comparison", "answer": "time", "reason": "La hora permite contrastar la foto y el recibo.",
@@ -88,6 +91,19 @@ def refresh(packet):
 
 
 class ScriptTests(unittest.TestCase):
+    def test_sales_hooks_locate_a_hint_of_the_desired_outcome_in_each_opening(self):
+        packet = reviewed()
+        hook = packet["review"]["openings"][1]
+        for invalid in (None, {}, {"at": "B3", "quote": "Compará los horarios", "why": "Prueba la hora"},
+                        {"at": "G", "field": "shot", "quote": "Mostrá el recibo", "why": "Prueba la hora"},
+                        {"at": "G", "quote": "esta foto", "why": "OK"},
+                        {"at": "G", "quote": "esta foto", "why": "esta foto"}):
+            hook["desire"] = invalid
+            self.problem(packet, "G2 sale.desire")
+        hook["desire"] = {"at": "G", "field": "card", "quote": "La pista",
+                          "why": "Permite encontrar el dato para verificar la multa."}
+        self.assertEqual(check(packet)["errors"], [])
+
     def problem(self, packet, code):
         reasons = check(packet)["errors"]
         self.assertTrue(any(code in issue for issue in reasons), f"Falta {code} en {reasons}")

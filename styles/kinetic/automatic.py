@@ -13,6 +13,7 @@ from console_ui import Console
 from editorial.audio import has_audio
 from editorial.plan import build_plan
 from auto_plan import build_job_plan
+from blender_stage import prepare_automatic_shots
 from constants import FRAMES_PER_SECOND
 from render import render
 from screen_comment import read_comment
@@ -81,7 +82,7 @@ def run_reporting(console, work):
 
 def edit(console, arguments):
     if len(arguments) != 1:
-        raise ValueError("Uso: python styles/kinetic/automatic.py trabajo.json")
+        raise ValueError("Usá automatic.py con un archivo trabajo.json.")
     job, words, duration, cuts, events = read_job(Path(arguments[0]))
     output = Path(job["output"])
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -93,11 +94,16 @@ def edit(console, arguments):
     with tempfile.TemporaryDirectory(dir=output.parent) as folder:
         with console.spinner("Acomodando textos, planos y acentos"):
             plan = build_job_plan(job, words, events, duration, cuts, centers, span, Path(folder))
-            plan.eye_track_path = str(output.with_suffix(EYES_SUFFIX))
+            prepare_automatic_shots(plan)
+            # Keep the destination free so the same job can resume after a blocked preflight.
+            eyes = Path(folder) / output.with_suffix(EYES_SUFFIX).name
+            plan.eye_track_path = str(eyes)
             write_eye_track(plan.eye_track_path, centers, FRAMES_PER_SECOND, "Punto entre los ojos medido con YuNet.")
         console.status("ok", f"{len(words)} palabras")
         console.step(3, 3, "Render kinético")
         render(plan)
+        with output.with_suffix(EYES_SUFFIX).open("xb") as target:
+            target.write(eyes.read_bytes())
     output.with_suffix(WORDS_SUFFIX).write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
     console.summary("ok", "Edición kinética renderizada", [str(output)])
 

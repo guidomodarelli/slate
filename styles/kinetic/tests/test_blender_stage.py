@@ -1,0 +1,233 @@
+"""Exercise actual preflight, frame composition and the per-profile model inventory on an isolated project."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+from PIL import Image
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import kinetic_paths  # noqa: F401
+from blender_library import check_shots
+from blender_stage import BlenderShot, check_blender_plan
+from constants import CANVAS_SIZE, FRAMES_PER_SECOND
+from direction_guard import Direction
+from layout_record import LayoutRecorder
+from render import ReelPlan, _compose, render, render_stills
+from scenes import FrameContext
+
+SHOT = "saludo | B3"
+SECOND_SHOT = "despedida | B3"
+
+
+def _digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _project(root, *, approved=True):
+    destination = root / "3 Edited" / "ejemplo" / "v1"
+    destination.mkdir(parents=True)
+    video = destination / "reel_v1.mp4"
+    (destination / "project.txt").write_text(f"para: guido\nestilo: kinetic\nblender: {SHOT}\n")
+    library = root / "assets" / "guido" / "blender"
+    library.mkdir(parents=True)
+    # File integrity is checked without executing the contents of a project file.
+    model = library / "figura.blend"
+    model.write_bytes(b"modelo de prueba")
+    preview = library / "vista.png"
+    Image.new("RGB", (64, 64), "navy").save(preview)
+    entry = {"model": model.name, "preview": preview.name, "sha256": _digest(model),
+             "preview_sha256": _digest(preview), "category": "Robot",
+             "status": "aprobado" if approved else "propuesta", "approval": "Elijo el modelo B3"}
+    (library / "catalogo.json").write_text(json.dumps({"profile": "guido", "assets": {"B3": entry}}))
+    frames = destination / "escena"
+    frames.mkdir()
+    for index in (1, 2):
+        image = Image.new("RGBA", CANVAS_SIZE)
+        image.paste("red", (180 + index, 500, 620, 900))
+        image.save(frames / f"{index:04}.png")
+    shot = BlenderShot(.04, .12, SHOT, frames, "robotito")
+    plan = ReelPlan("", str(video), [shot], [], None, (0, (540, 840)), defocus_intro=False, silent_text=True)
+    return plan, library
+
+
+def test_approved_model_keeps_the_native_stage_budget_and_traces_only_composited_frames(tmp_path):
+    plan, _ = _project(tmp_path)
+    check_blender_plan(plan)
+    assert Direction.measure(plan).stages == 1
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        for index in (1, 2):
+            recorder.begin_frame(index)
+            context = FrameContext(index / FRAMES_PER_SECOND, Image.new("RGB", CANVAS_SIZE, "navy"), None, (540, 840))
+            frame = _compose(plan, context, recorder)
+            assert tuple(frame[600, 180 + index]) == (255, 0, 0)
+            assert tuple(frame[600, 179 + index]) != (255, 0, 0)
+        record = recorder.as_dict(3)
+    assert record["blender_frames"] == {SHOT: [1, 2]}
+    part, = [element for element in record["elements"] if element["label"] == "robotito"]
+    assert part["scene"] == "saludo"
+
+
+def test_both_render_paths_stop_before_opening_the_take_for_a_proposal(tmp_path):
+    plan, _ = _project(tmp_path, approved=False)
+    with pytest.raises(ValueError, match="B3 no tiene aprobación"):
+        render(plan)
+    with pytest.raises(ValueError, match="B3 no tiene aprobación"):
+        render_stills(plan, [.04], tmp_path / "propuesta")
+    assert not Path(plan.output_path).exists()
+
+
+@pytest.mark.parametrize("file", ["figura.blend", "vista.png"])
+def test_a_changed_model_or_preview_needs_a_new_decision(tmp_path, file):
+    plan, library = _project(tmp_path)
+    (library / file).write_bytes(b"reemplazo")
+    with pytest.raises(ValueError, match="otra aprobación"):
+        check_blender_plan(plan)
+
+
+def test_missing_frames_reused_takes_and_a_renamed_pixel_drawing_are_blocked(tmp_path):
+    from overlays import StopwatchSpin
+    plan, _ = _project(tmp_path)
+    plan.text_blocks.append(StopwatchSpin(.01, .11, center=(800, 600), pixel_size=6))
+    with pytest.raises(ValueError, match="ilustración del plan"):
+        check_blender_plan(plan)
+    plan.text_blocks.clear()
+    first, = plan.scenes
+    plan.scenes.append(BlenderShot(.12, .2, SECOND_SHOT, first.folder, "robotito"))
+    project = Path(plan.output_path).parent / "project.txt"
+    with project.open("a") as stream:
+        stream.write(f"blender: {SECOND_SHOT}\n")
+    with pytest.raises(ValueError, match="misma secuencia"):
+        check_blender_plan(plan)
+    plan.scenes[-1].folder = first.folder.parent / "otra"
+    with pytest.raises(ValueError, match=r"0001.png.*despedida"):
+        check_blender_plan(plan)
+
+
+def test_codes_follow_the_person_not_the_name_of_the_shot(tmp_path):
+    plan, library = _project(tmp_path)
+    fields = [("para", "guido"), ("blender", SHOT)]
+    shots = check_shots(plan.output_path, fields, [SHOT], approval_required=True)
+    assert shots.has_robot(SHOT)
+    for new, requested, reason in ((SHOT, "saludo | B2", "coincidir"), ("saludo", "saludo", "códigos"),
+                                   ("pixel", "pixel", "inválido"), ("saludo | B3,", "saludo | B3,", "inválido")):
+        with pytest.raises(ValueError, match=reason):
+            check_shots(plan.output_path, [fields[0], ("blender", new)], [requested], approval_required=True)
+    with pytest.raises(ValueError, match="repite"):
+        check_shots(plan.output_path, fields, [SHOT, SHOT], approval_required=True)
+    with pytest.raises(ValueError, match="multitas"):
+        check_shots(plan.output_path, [("para", "multitas"), fields[1]], [SHOT], approval_required=False)
+    path = library / "catalogo.json"
+    catalog = json.loads(path.read_text())
+    catalog["profile"] = "multitas"
+    path.write_text(json.dumps(catalog))
+    with pytest.raises(ValueError, match="identidad"):
+        check_blender_plan(plan)
+
+
+def test_on_grid_start_uses_first_numbered_file_even_when_floating_point_rounds_up(tmp_path):
+    plan, _ = _project(tmp_path)
+    shot = BlenderShot(.28, .36, SHOT, plan.scenes[0].folder, "robotito")
+    shot.check_files()
+    assert shot.layout_parts(.28)[0].box == (181, 500, 620, 900)
+    assert shot.layout_parts(.32)[0].box == (182, 500, 620, 900)
+
+
+def test_a_catalog_preview_is_not_a_finished_scene_even_as_a_timed_insert(tmp_path):
+    from auto_inserts import InsertScene
+
+    plan, library = _project(tmp_path, approved=False)
+    insert = {"start": .04, "end": .12, "id": "robotito", "path": library / "vista.png"}
+    plan.scenes = [InsertScene([insert], tmp_path, 0, 1.)]
+    (Path(plan.output_path).parent / "project.txt").write_text("para: guido\nestilo: kinetic\n")
+    with pytest.raises(ValueError, match="ilustración del plan"):
+        check_blender_plan(plan)
+
+
+def test_a_different_category_cannot_authorize_a_brand(tmp_path):
+    plan, _ = _project(tmp_path)
+    plan.scenes[0].label = "Instagram"
+    with pytest.raises(ValueError, match="Instagram"):
+        check_blender_plan(plan)
+
+
+def test_split_preserves_the_cutout_soft_seam_face_and_actual_model_track(tmp_path):
+    from split_stage import GRAPHIC_BOTTOM, SplitStage
+
+    plan, _ = _project(tmp_path)
+    plan.scenes = [SplitStage(plan.scenes[0])]
+    check_blender_plan(plan)
+    assert plan.scenes[0].soft_portrait
+    assert Direction.measure(plan).stages == 1
+    with LayoutRecorder(CANVAS_SIZE, FRAMES_PER_SECOND) as recorder:
+        for index in (1, 2):
+            recorder.begin_frame(index)
+            context = FrameContext(index / FRAMES_PER_SECOND, Image.new("RGB", CANVAS_SIZE, "white"), None, (540, 840))
+            frame = _compose(plan, context, recorder)
+            assert 0 < frame[710, 60, 0] < frame[830, 60, 0] < frame[960, 60, 0] < frame[990, 60, 0]
+            assert frame[600, 450, 0] > frame[600, 450, 2]
+        record = recorder.as_dict(3)
+    assert record["blender_frames"] == {SHOT: [1, 2]}
+    part, = [element for element in record["elements"] if element["label"] == "robotito"]
+    assert part["scene"] == "saludo"
+    assert all(box[-1] <= GRAPHIC_BOTTOM for box in part["boxes"])
+    assert any(element["kind"] == "face" for element in record["elements"])
+
+
+@pytest.mark.parametrize("staged", [False, True])
+def test_automatic_director_replaces_the_concept_in_place_including_staged_attempts(tmp_path, staged):
+    from blender_stage import prepare_automatic_shots
+    from pixel_direction import ConceptStage
+
+    plan, _ = _project(tmp_path)
+    shot, = plan.scenes
+    scene = ConceptStage("ai", .04, 1.64, symbol="robot_chat")
+    plan.scenes = [scene]
+    delivery = Path(plan.output_path)
+    frames = delivery.with_suffix(".work") / "blender" / "1-41"
+    frames.parent.mkdir(parents=True)
+    shot.folder.rename(frames)
+    for index in range(3, 41):
+        (frames / f"{index:04d}.png").write_bytes((frames / "0001.png").read_bytes())
+    if staged:
+        plan.output_path = str(delivery.with_suffix(".work") / "render-test" / "attempt-1" / delivery.name)
+    before = Direction.measure(plan)
+    project = delivery.parent / "project.txt"
+    chosen = project.read_text()
+    project.write_text("para: guido\nestilo: kinetic\n")
+    with pytest.raises(ValueError, match="1-41"):
+        prepare_automatic_shots(plan)
+    assert plan.scenes == [scene]
+    project.write_text(chosen)
+    prepare_automatic_shots(plan)
+    replacement, = plan.scenes
+    assert isinstance(replacement, BlenderShot)
+    assert replacement.blender_shot == SHOT
+    assert replacement.folder == frames
+    assert (replacement.start, replacement.end) == (scene.start, scene.end)
+    assert Direction.measure(plan) == before
+    check_blender_plan(plan)
+
+
+def test_approval_is_independent_of_the_shared_rhythm_and_music():
+    from editorial_lint.direction import reel_preferences, resolve_preferences
+
+    assert reel_preferences([("para", "guido")]).approve_models
+    for profile in ("multitas", "ezequiel", "sin-ficha"):
+        preferences = reel_preferences([("para", profile)])
+        assert preferences.dynamic and preferences.music == "energetic"
+        assert not preferences.approve_models
+    with pytest.raises(ValueError, match="reels.approve_models"):
+        resolve_preferences({}, {"reels": {"approve_models": "sí"}})
+
+
+def test_a_missing_project_record_cannot_enable_flat_art_in_an_edited_version(tmp_path):
+    from overlays import StopwatchSpin
+
+    plan, _ = _project(tmp_path)
+    (Path(plan.output_path).parent / "project.txt").write_text("")
+    plan.scenes.clear()
+    plan.text_blocks.append(StopwatchSpin(.01, .11, center=(800, 600), pixel_size=6))
+    with pytest.raises(ValueError, match="ilustración del plan"):
+        check_blender_plan(plan)

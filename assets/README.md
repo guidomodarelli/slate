@@ -1,12 +1,21 @@
-# Assets de Guido
+# Biblioteca de recursos
 
-Todo lo que se dibujó para los videos de Guido, en PNG con fondo transparente, listo para reusar en otros videos o en
-cualquier editor (CapCut, Premiere, Canva…). Los PNG salen del código del motor (`styles/kinetic`): si
+## Modelos de Blender por perfil
+
+Guardá cada colección editable, con sus dependencias empaquetadas, en `assets/<perfil>/blender/modelos/`. Conservá su imagen de referencia en `vistas/`, las licencias en `licencias/` y el catálogo y muestrario locales en `blender/`. La biblioteca privada queda fuera de Git. Integrá una miniatura y agrupá las colecciones en el catálogo nativo de Blender por categoría y estado. Reabrí los editables desde la carpeta de destino y comprobá cámaras, luz, materiales y dependencias antes de ofrecerlos.
+
+`catalogo.json` identifica a la persona en `profile` y reúne en `assets` una entrada por código. Cada entrada lleva `category` (usá `Robot` para la mascota), `title`, las rutas relativas `model` y `preview`, sus huellas SHA-256 en `sha256` y `preview_sha256`, y `status` con valor `propuesta` al crearla. Para una elección explícita del modelo completo, registrá `aprobado` y en `approval` la fecha y la decisión real. Una preferencia parcial se anota en `design` y mantiene la propuesta pendiente. Si cambia el diseño, conservá el anterior y prepará otra variante. Una casilla del muestrario solo prepara una selección para comunicar.
+
+Con `reels.approve_models` activo, mostrá varias opciones y esperá la elección de cada recurso. Para Guido, primero el robot y después logos, objetos y letras de impacto. Para integrar usá la [secuencia de la escena](../styles/kinetic/STYLE.md#escenas-originales-en-blender). Las vistas son para elegir y comparar. Comprobá que cada aparición cumpla una función distinta.
+
+## Referencias del plan de Kinetic
+
+Las referencias anteriores en PNG transparente ayudan a identificar la idea y el gesto que propone el plan nativo. Los PNG salen del código del motor (`styles/kinetic`): si
 cambia un dibujo, se regeneran todos con
 
     python assets/export_assets.py        (con el Python del kit)
 
-Su estilo es el **pixel art**: la mascota, la manito, los íconos y las cosas de juego van en pixel art. Lo único que
+El catálogo técnico de referencia conserva los dibujos pixel de la mascota, la mano, los íconos y los juegos. Lo único que
 no es pixel art es lo que imita una interfaz real y lo usa el motor (el botón «Seguir» de Instagram, los documentos
 y la flechita del mouse) y la foto de perfil, que es una foto. Lo dibujado que ya no se usaba (el robotito dibujado
 con sus disfraces, las manitos dibujadas y el cronómetro dibujado) se borró el 2026-11-26; sus disfraces de fechas
@@ -17,7 +26,7 @@ Los nombres de archivo van en inglés y en minúsculas. Adentro del motor las po
 `LOOK_FILE_NAMES` de `export_assets.py`.
 
 ## Robotito (la mascota de Guido): `robot/`
-Versión elegida: **pixel art de 16 bits con sombras, de traje con corbata** (2026-11-26).
+Versión de referencia de 2026-11-26. Para un reel nuevo usá el modelo de la biblioteca privada elegido por la persona.
 - `robot/pixel/robot_<vestuario>_<pose>.png`: poses `idle` (parado), `wave` (saluda), `run_1` y `run_2` (los dos
   pasos de la corrida) y `point` (brazo arriba, para el puntero). Cada píxel del dibujo mide 10 píxeles. Vestuarios
   (siempre con el traje, que es su marca):

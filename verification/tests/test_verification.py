@@ -615,7 +615,12 @@ def test_version_review_blocks_upload_until_the_actual_reel_has_timed_evidence()
         criteria = {key: {"at": 0.5, "evidence": f"Se comprobó {key} en la primera palabra.", "deductions": []}
                     for key in observations}
         criteria["sound"]["listened"] = True
-        _write_json(report, {"video_sha256": video_digest(reel), "reviewer": "Editor", "criteria": criteria})
+        from review_fixture import audience_review
+        evidence = audience_review(duration=2)
+        evidence["arc"] = []
+        evidence["first_view"].pop("three")
+        _write_json(report, {**evidence, "video_sha256": video_digest(reel), "reviewer": {"editorial": "Editor", "realization": "Editor"},
+                             "criteria": criteria})
         assert _hook(command, folder)[0] == EXIT_ALLOW
         _synthetic_video(version, "reel_v2b.mp4", GOOD_REEL_SPANS, duration=2.04)
         code, message = _hook(command, folder)
@@ -858,6 +863,11 @@ def test_kinetic_delivery_checks_actual_export_cuts_and_requested_artwork():
         assert errors(None)
         assert errors(replace(layout, transitions=()))
         assert errors(layout, ["robotito que saluda"])
+        for label in ("objeto pixel «auto»", "robotito de la escena pixel", "cronómetro"):
+            animated = replace(layout, elements=(replace(layout.elements[0], label=label),))
+            assert any("Blender" in detail for detail in errors(animated, []))
+            # The rejected extrusion cannot be approved by renaming its track.
+            assert errors(replace(animated, blender={"pixel": [25, 26]}), [])
         _sound_record(folder, [(0.2, "click", "interface", "subtle", -12)])
         assert not errors(layout)  # Speech can carry a cut without a second sound.
         _sound_record(folder, [(0.2, "click", "interface", "subtle", -12), (0.3, "pop", "interface", "subtle", -12)])

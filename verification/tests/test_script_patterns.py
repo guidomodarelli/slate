@@ -29,6 +29,8 @@ class PatternTests(unittest.TestCase):
             **packet["review"]["openings"][1], "trigger": "El auto entró al taller a las nueve",
             "clue": {"at": "G", "quote": "a las nueve"}, "emotion": "duda",
             "promise": "¿La entrada al taller fue anterior a la foto?",
+            "desire": {"at": "G", "quote": "La foto es de antes o de después",
+                       "why": "Quien recibió la multa quiere comprobar si el auto estaba en el taller."},
             "pattern": {"id": 2, "motive": "decision", "fit": "Usa la hora de entrada para contrastarla con la foto."},
         })
         packet["review"]["discardedPatterns"][1]["ids"].remove(2)
@@ -53,7 +55,10 @@ class PatternTests(unittest.TestCase):
         stale = check(packet)
         self.assertIn("[review.stale]", str(stale["errors"]))
         self.assertEqual(stale["warnings"], [])
-        packet["review"]["openings"][-1].update(mode="direct", trigger="Compará la hora")
+        packet["review"]["openings"][-1].update(
+            mode="direct", trigger="Compará la hora",
+            desire={"at": "G", "quote": "Compará la hora de la foto",
+                    "why": "La comparación permite respaldar el horario con el comprobante del taller."})
         packet["review"]["openings"][-1].pop("clue")
         refresh(packet)
         mixed = check(packet)
@@ -143,6 +148,8 @@ class PatternTests(unittest.TestCase):
         second = packet["review"]["openings"][1]
         packet["review"]["openings"].append({
             **second, "mode": "direct", "trigger": "buscá la hora", "promise": "¿Puedo leer la hora?",
+            "desire": {"at": "G", "quote": "buscá la hora",
+                       "why": "Quiere encontrar un dato de la foto que pueda cotejar con su recibo."},
             "pattern": {"id": 4, "motive": "reto", "fit": "Pasa de la foto a su horario."},
         })
         packet["review"]["discardedPatterns"][1]["ids"].remove(4)

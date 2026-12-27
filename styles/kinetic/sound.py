@@ -113,6 +113,7 @@ class SoundEvent:
     time: float
     kind: str
     level: str = None
+    gesture: str | None = field(default=None, kw_only=True)
 
     def __post_init__(self):
         if self.kind not in SOUND_KINDS:
@@ -147,6 +148,7 @@ class MixedEffect:
     family: str
     level: str
     above_voice_db: float
+    gesture: str | None = None
 
 
 @dataclass
@@ -550,7 +552,7 @@ def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects
             effect *= _gain_samples(effect_gain, start, len(effect))
         mixed = mix_effect(mix, effect, start)
         above = (levels_db(mixed).max() if len(mixed) else -np.inf) - reference
-        report.effects.append(MixedEffect(event.time, event.kind, event.family, event.level, round(float(above), 1)))
+        report.effects.append(MixedEffect(event.time, event.kind, event.family, event.level, round(float(above), 1), event.gesture))
     _write_mix(mix, output_wav)
     return report
 

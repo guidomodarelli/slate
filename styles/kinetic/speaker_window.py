@@ -1,7 +1,6 @@
 """Choose one collision-free cutaway corner and crop the moving speaker around their eyes."""
 from functools import lru_cache
 from itertools import chain
-import math
 
 import numpy as np
 from PIL import Image
@@ -9,6 +8,7 @@ from PIL import Image
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
 from face_avoidance import ink_boxes
 from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP
+from scenes import scene_frames
 
 DIAMETER = 310
 FEATHER_PX = 12
@@ -18,8 +18,7 @@ EYE_LINE = .42
 
 
 def _free_corner(scene, blocks, frame_count):
-    frames = range(max(0, math.ceil(scene.start * FRAMES_PER_SECOND)),
-                   min(frame_count, math.ceil(scene.end * FRAMES_PER_SECOND)))
+    frames = scene_frames(scene, frame_count)
     if not frames:
         return None
     corners = [(left, top) for top in (SAFE_TOP + GUTTER, SAFE_BOTTOM - GUTTER - DIAMETER)

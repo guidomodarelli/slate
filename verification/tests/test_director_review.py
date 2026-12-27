@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from director_review import check_director_review  # noqa: E402
 from kinetic_delivery import video_digest  # noqa: E402
 from results import ERROR, OK  # noqa: E402
+from review_fixture import audience_review  # noqa: E402
 
 
 def _report(video):
@@ -24,7 +25,7 @@ def _report(video):
     }
     criteria = {key: {"at": 0, "evidence": evidence, "deductions": []} for key, evidence in observations.items()}
     criteria["sound"]["listened"] = True
-    return {"video_sha256": video_digest(video), "reviewer": "Revisor", "criteria": criteria}
+    return {**audience_review(), "video_sha256": video_digest(video), "reviewer": {"editorial": "Equipo A", "realization": "Equipo B"}, "criteria": criteria}
 
 
 def _finding(at):
@@ -121,3 +122,164 @@ def test_linked_media_keeps_the_review_in_the_version_alongside_the_sheets():
         review.parent.mkdir()
         review.write_text(json.dumps(_report(video)), encoding="utf-8")
         assert check_director_review(video, 8.0)[0].status == OK
+
+
+def test_a_perfect_technical_review_cannot_replace_blind_view_arc_or_learning(tmp_path):
+    video = tmp_path / "3 Edited" / "Demo" / "v1" / "reel_v1.mp4"
+    review = video.parent / "review" / "reel_v1.review.json"
+    review.parent.mkdir(parents=True)
+    video.write_bytes(b"reel")
+    for change in (
+            lambda data: data["reviewer"].pop("realization"),
+            lambda data: data["reviewer"].update(editorial=" "),
+            lambda data: data.pop("first_view"),
+            lambda data: data["first_view"].pop("one"),
+            lambda data: data["first_view"]["exit"].update(at=8),
+            lambda data: data["creative"].pop("surprise"),
+            lambda data: data["creative"].update(claim={"at": .4, "evidence": "Viral"}),
+            lambda data: data["creative"]["recall"].update(at=True),
+            lambda data: data["creative"]["action"].update(score=10),
+            lambda data: data["creative"]["desire"].update(evidence=data["criteria"]["motion"]["evidence"]),
+            lambda data: data["creative"]["originality"].update(evidence="Pendiente"),
+            lambda data: data["arc"].reverse(),
+            lambda data: data["arc"][1].update(energy=3),
+            lambda data: data["arc"][0].pop("sound"),
+            lambda data: data["learning"].pop("reviewer"),
+            lambda data: data["learning"].update(verifier="OK")):
+        report = _report(video)
+        change(report)
+        review.write_text(json.dumps(report), encoding="utf-8")
+        result, = check_director_review(video, 8.)
+        assert result.status == ERROR, report
+
+
+def test_every_blender_shot_requires_its_own_material_and_shadow_evidence(tmp_path):
+    from layout_checks import Layout
+
+    video = tmp_path / "3 Edited" / "Demo" / "v1" / "reel_v1.mp4"
+    review = video.parent / "review" / "reel_v1.review.json"
+    review.parent.mkdir(parents=True)
+    video.write_bytes(b"reel")
+    (video.parent / "project.txt").write_text("blender: llave\nblender: ranura\n")
+    layout = Layout((1080, 1920), 25, 200, (), True,
+                    blender={"llave": list(range(15, 43)), "ranura": list(range(100, 130))})
+    report = _report(video)
+    report["depth"] = [{"shot": "llave", "at": .76, "until": 1.56, "shape": "Se ve el borde interno.",
+                        "reflection": "El brillo cruza el bronce.", "shadow": "La ranura queda oscura."},
+                       {"shot": "ranura", "at": 4.2, "until": 5., "shape": "La hoja se pone de canto.",
+                        "reflection": "La punta refleja el farol.", "shadow": "Proyecta una sombra sobre la mesa."}]
+
+    def check():
+        review.write_text(json.dumps(report), encoding="utf-8")
+        return check_director_review(video, 8., layout=layout)[0]
+
+    assert check().status == OK
+    entry = report["depth"][1]
+    for field, invalid in (("at", .8), ("until", 4.), ("until", 7.9), ("shape", "Listo"),
+                           ("shadow", None), ("reflection", "La ranura queda oscura.")):
+        previous = entry[field]
+        entry[field] = invalid
+        assert check().status == ERROR, entry
+        entry[field] = previous
+    report["depth"].pop()
+    assert check().status == ERROR
+
+
+def test_reviewers_can_share_passes_but_cannot_leave_any_seconds_unchecked(tmp_path):
+    video = tmp_path / "3 Edited" / "Demo" / "v1" / "reel_v1.mp4"
+    review = video.parent / "review" / "reel_v1.review.json"
+    review.parent.mkdir(parents=True)
+    video.write_bytes(b"reel")
+    report = _report(video)
+    intervals = [{"by": "Editorial", "pass": "silent", "at": 4, "until": 8},
+                 {"by": "Realización", "pass": "sound", "at": 0, "until": 8},
+                 {"by": "Editor", "pass": "silent", "at": 0, "until": 4.4}]
+
+    def result(coverage):
+        report["coverage"] = coverage
+        review.write_text(json.dumps(report), encoding="utf-8")
+        return check_director_review(video, 8)[0]
+
+    assert result(intervals).status == OK
+    gap = result([*intervals[:2], dict(intervals[2], until=3.96)])
+    assert gap.status == ERROR and "3.96" in gap.detail and "4.00" in gap.detail
+    assert result(intervals[::2]).status == ERROR
+    for change in ({"at": .04}, {"until": 7.96}, {"pass": "audio"}, {"by": "   "}, {"until": 9},
+                   {"at": False}, {"at": None}, {"until": float("nan")}, {"at": 8}):
+        assert result([intervals[0], {**intervals[1], **change}, intervals[2]]).status == ERROR
+    for invalid in (None, {}, [], ["editorial"]):
+        assert result(invalid).status == ERROR
+
+
+def test_unused_sources_do_not_count_as_shots_and_requested_renders_cannot_disappear(tmp_path):
+    folder = tmp_path / "3 Edited" / "Demo" / "v1"
+    review = folder / "review" / "reel_v1.review.json"
+    review.parent.mkdir(parents=True)
+    work = folder / "reel_v1.work"
+    work.mkdir()
+    (work / "ensayo.blend").touch()
+    video = folder / "reel_v1.mp4"
+    video.write_bytes(b"reel")
+    review.write_text(json.dumps(_report(video)), encoding="utf-8")
+    assert check_director_review(video, 8.)[0].status == OK
+    (folder / "project.txt").write_text("blender: faro\nblender: auto\n", encoding="utf-8")
+    result, = check_director_review(video, 8.)
+    assert result.status == ERROR and "faro" in result.detail and "auto" in result.detail
+
+
+def test_robot_performance_and_brand_coverage_follow_the_chosen_catalog_model(tmp_path):
+    from hashlib import sha256
+    from kinetic_delivery import check_delivery
+    from layout_checks import Element, Layout
+
+    video = tmp_path / "3 Edited" / "Demo" / "v1" / "reel_v1.mp4"
+    review = video.parent / "review" / "reel_v1.review.json"
+    review.parent.mkdir(parents=True)
+    video.write_bytes(b"export")
+    library = tmp_path / "assets" / "guido" / "blender"
+    library.mkdir(parents=True)
+    catalog = {}
+    for code, category in (("B3", "Robot"), ("I2", "Instagram")):
+        model = library / f"{code}.blend"
+        preview = model.with_suffix(".webp")
+        model.write_bytes(code.encode())
+        preview.write_bytes(category.encode())
+        catalog[code] = {"model": model.name, "sha256": sha256(model.read_bytes()).hexdigest(),
+                         "preview": preview.name, "preview_sha256": sha256(preview.read_bytes()).hexdigest(),
+                         "category": category, "status": "aprobado", "approval": f"Elijo {code}"}
+    path = library / "catalogo.json"
+    path.write_text(json.dumps({"profile": "guido", "assets": catalog}))
+    shot = "publicación | B3, I2"
+    (video.parent / "project.txt").write_text(f"para: guido\nestilo: kinetic\nblender: {shot}\n")
+    frames = list(range(15, 43))
+    report = _report(video)
+    report["depth"] = [{"shot": shot, "at": .76, "until": 1.56, "shape": "Se ve el dorso del casco.",
+                        "reflection": "El brillo recorre el visor.", "shadow": "La mano oscurece el botón."}]
+
+    def record(label="Instagram", stop=43):
+        element = Element("modelo", "graphic", label, {index: (200, 500, 600, 900) for index in range(15, stop)},
+                          scene="publicación")
+        return Layout((1080, 1920), 25, 200, (element,), True, video_digest(video), blender={shot: frames})
+
+    def check():
+        review.write_text(json.dumps(report), encoding="utf-8")
+        return check_director_review(video, 8., layout=record())[0]
+
+    def errors(layout):
+        return [item.detail for item in check_delivery(video, layout, None, [], layers_optional=True)
+                if item.status == ERROR]
+
+    assert not errors(record())
+    assert "robot" in check().detail
+    report["robot"] = [{"at": 1., "intent": "Busca la consulta del cliente.",
+                        "gesture": "Los ojos anticipan la mano.", "result": "Sonríe cuando sale el envío."}]
+    assert check().status == OK
+    report["robot"][0]["at"] = 3.
+    assert check().status == ERROR
+    assert any("1.72" in issue for issue in errors(record(stop=44)))
+    assert any("Facebook" in issue for issue in errors(record("Facebook")))
+    frames.pop(3)
+    assert any("Se repite" in issue for issue in errors(record()))
+    catalog["I2"]["status"] = "propuesta"
+    path.write_text(json.dumps({"profile": "guido", "assets": catalog}))
+    assert any("I2" in issue for issue in errors(record()))

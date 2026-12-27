@@ -279,6 +279,7 @@ def test_join_verifies_each_piece_and_rebases_transition_times():
         for name, frames in (("hook", HOOK_FRAMES), ("body", BODY_FRAMES)):
             layout = dict(_layout(paths[name], frames, 1), transition_times=[0.25], hyperframes=True)
             layout["elements"][0]["secondary_face_frames"] = [[0]]
+            layout["blender_frames"] = {name: [0, 1]}
             _write(os.path.splitext(paths[name])[0] + ".layout.json", layout)
         output = os.path.join(folder, "final.mp4")
         pieces = [paths["hook"], paths["body"]]
@@ -286,6 +287,8 @@ def test_join_verifies_each_piece_and_rebases_transition_times():
         assert joined.video_digest == video_digest(output)
         assert joined.transitions == (0.25, HOOK_FRAMES / FPS + 0.25)
         assert joined.hyperframes
+        assert {name: list(frames) for name, frames in joined.blender.items()} == {
+            "hook": [0, 1], "body": [HOOK_FRAMES, HOOK_FRAMES + 1]}
         face = next(element for element in joined.elements if element.kind == "face")
         assert face.secondary_face_frames == {0, HOOK_FRAMES}
         layout["hyperframes"] = False
@@ -294,6 +297,11 @@ def test_join_verifies_each_piece_and_rebases_transition_times():
         assert not load_layout(mixed.layout).hyperframes
         with open(os.path.join(folder, "final.sound.json"), encoding="utf-8") as mix_file:
             assert "light_leaks" not in json.load(mix_file)
+        layout["blender_frames"] = {"hook": [0, 1]}
+        _write(os.path.splitext(paths["body"])[0] + ".layout.json", layout)
+        with unittest.TestCase().assertRaisesRegex(JoinError, "Se repite.*hook"):
+            join_pieces(pieces, os.path.join(folder, "repeated.mp4"))
+        layout["blender_frames"] = {"body": [0, 1]}
         layout["video_sha256"] = video_digest(output)
         _write(os.path.splitext(paths["body"])[0] + ".layout.json", layout)
         try:

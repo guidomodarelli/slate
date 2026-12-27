@@ -1,6 +1,5 @@
 """Check the effective plan at the shared entry to stills and video, before drawing or mixing."""
 from dataclasses import dataclass
-from math import ceil
 from pathlib import Path
 
 import hyperframes
@@ -9,7 +8,7 @@ from editorial_lint.constants import PULSE_SAMPLE_SECONDS, MIN_LINT_SECONDS
 from editorial_lint.context import project_fields
 from editorial_lint.direction import direction_issues, opening_issue, reel_preferences, pulse_issue, zoom_directions
 from reel_contracts import SOUND_LEVEL_SUBTLE
-from scenes import GraphicCutaway, TalkingScene
+from scenes import GraphicCutaway, TalkingScene, scene_frames
 from constants import FRAMES_PER_SECOND, PIXELATE_HALF_SECONDS
 
 
@@ -75,7 +74,8 @@ class Direction:
         return cls(len(audible), sum(isinstance(sound, PixelSound) for sound in audible),
                    sum(sound.level != SOUND_LEVEL_SUBTLE for sound in audible),
                    sum(0 < time < duration for time in transition_times(plan)),
-                   sum(isinstance(getattr(scene, "scene", scene), PixelStageScene) for scene in plan.scenes),
+                   sum(isinstance(shot, PixelStageScene) or hasattr(shot, "blender_shot")
+                       for shot in (getattr(scene, "scene", scene) for scene in plan.scenes)),
                    Path(plan.music_path).resolve() if plan.music_path else None)
 
     def losses(self, current):
@@ -83,7 +83,7 @@ class Direction:
             yield "Conservá la música elegida en la dirección de Kinetic."
         for key, label in (("sounds", "efectos de sonido"), ("pixel_sounds", "sonidos pixel"),
                            ("accents", "acentos sonoros"),
-                           ("angles", "transiciones"), ("stages", "escenas pixel")):
+                           ("angles", "transiciones"), ("stages", "escenas animadas")):
             before, after = getattr(self, key), getattr(current, key)
             if after < before:
                 yield f"Se redujeron los recursos de Kinetic ({label}, de {int(before)} a {int(after)})."
@@ -140,7 +140,7 @@ def check_direction(plan):
     stills = sum(scene.end - scene.start for scene in graphics if isinstance(scene, InsertScene) and scene.still)
     talking = [scene for scene in plan.scenes if isinstance(scene, TalkingScene)]
     widths = [scene.timeline.at(frame / FRAMES_PER_SECOND)[1] for scene in talking
-              for frame in range(ceil(scene.start * FRAMES_PER_SECOND), ceil(scene.end * FRAMES_PER_SECOND))]
+              for frame in scene_frames(scene)]
     issues.extend(direction_issues(duration, stills, sum(scene.end - scene.start for scene in talking),
                                    zoom_directions(widths), transition_times(plan),
                                    [sound.time for sound in plan.sound_events]))

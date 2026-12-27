@@ -2,7 +2,10 @@
 import hashlib
 from pathlib import Path
 
-from reel_contracts import (ACCENT_LABEL, COMMENT_LABEL_PREFIX, KINETIC_SOUND_GAP_SECONDS, KIND_GRAPHIC, SCENE_LINK, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
+from blender_library import UNSUPPORTED_ART, check_shots
+from kinetic_audio import RecordedCue, timing_warnings
+from reel_contracts import (ACCENT_LABEL, COMMENT_LABEL_PREFIX, KIND_GRAPHIC,
+                            SCENE_LINK, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
                             cut_times_in_video, find_project_file)
 from results import CheckResult, ERROR, WARNING
 from sound_checks import load_sound_record
@@ -39,6 +42,46 @@ def _error(detail):
     return CheckResult("Dirección kinética", ERROR, detail)
 
 
+def _artwork_records(video, layout):
+    """Do not accept a flat substitute just because another object was lit in Blender."""
+    from editorial_lint.context import project_fields
+    from editorial_lint.direction import reel_preferences
+    from layout_checks import visibility_runs
+
+    try:
+        fields = project_fields(video)
+        require_approval = reel_preferences(fields).approve_models
+        selected = check_shots(video, fields, layout.blender, approval_required=require_approval)
+    except (OSError, ValueError) as error:
+        yield _error(f"Revisá los planos de Blender. {error}")
+        return
+    rendered = {}
+    for shot, frames in layout.blender.items():
+        name = shot.partition("|")[0].strip()
+        runs = visibility_runs(frames)
+        if len(runs) > 1:
+            yield _error(f"Se repite el plano de Blender «{name}» en {runs[1][0] / layout.fps:.2f} s.")
+        rendered[name] = set(frames)
+    for element in layout.elements:
+        if element.kind != KIND_GRAPHIC or not element.boxes:
+            continue
+        label = element.label.casefold()
+        if label.startswith(UNSUPPORTED_ART) or label == "cronómetro":
+            yield _error(f"Quedó una ilustración del plan «{element.label}» en "
+                         f"{min(element.boxes) / layout.fps:.2f} s. Modelá la escena en Blender.")
+            continue
+        if require_approval:
+            try:
+                selected.check_label(element.scene, element.label)
+            except ValueError as error:
+                yield _error(f"{error} Revisá {min(element.boxes) / layout.fps:.2f} s.")
+                continue
+        if element.scene in rendered:
+            missing = element.boxes.keys() - rendered.get(element.scene, set())
+            if missing:
+                yield _error(f"Falta el plano de Blender de «{element.label}» en {min(missing) / layout.fps:.2f} s.")
+
+
 def check_requested_resources(layout, required):
     """An error for each illustration the project asks for that never shows up in the video."""
     visible = {value.casefold() for element in layout.elements if is_illustration(element)
@@ -58,9 +101,10 @@ def check_delivery(video, layout, manifest, required, layers_optional=False):
         results.append(_error("El .layout.json no identifica este MP4. Integrá los cambios en el render y "
                               "regenerá los informes junto con el video final."))
     results += check_requested_resources(layout, required)
+    results.extend(_artwork_records(video, layout))
     effects = (load_sound_record(video)[0] or {}).get(SOUND_EFFECTS_KEY, [])
     duration = layout.frame_count / layout.fps
-    peaks = [float(effect[SOUND_EFFECT_TIME_KEY]) for effect in effects
+    peaks = [RecordedCue.from_record(effect) for effect in effects
              if 0 <= float(effect[SOUND_EFFECT_TIME_KEY]) < duration]
     cuts = cut_times_in_video(manifest) if manifest else []
     still_on_purpose = layers_optional and not layout.camera_motion
@@ -69,13 +113,5 @@ def check_delivery(video, layout, manifest, required, layers_optional=False):
                               "con zoom o un pixelado donde acompañe el relato."))
     if not peaks and not layers_optional:
         results.append(_error("Falta un efecto audible dentro del reel. Elegí un gesto importante para acompañar."))
-    ordered = sorted(peaks)
-    for index, first in enumerate(ordered):
-        for following in range(index + 1, len(ordered)):
-            second = ordered[following]
-            if round(second - first, 8) >= KINETIC_SOUND_GAP_SECONDS:
-                break
-            results.append(CheckResult("Dirección kinética", WARNING,
-                                       f"Efectos muy juntos en {first:.2f} y {second:.2f} s. "
-                                       "Revisá si alcanza con el acento principal."))
+    results.extend(CheckResult("Dirección kinética", WARNING, detail) for detail in timing_warnings(peaks))
     return results

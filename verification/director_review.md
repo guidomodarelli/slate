@@ -9,7 +9,7 @@ La [plantilla del revisor](../skill-rules/revisor-reels.md) sirve para juzgar el
 
 ## Formato
 
-El objeto raíz tiene `video_sha256`, `reviewer` y `criteria`. En `reviewer` identificá al revisor y a quien haya completado alguna pasada. En `criteria` usá las ocho claves de la tabla. Cada observación contiene el segundo `at` dentro del video, una evidencia concreta y distinta en `evidence` y la lista `deductions`. Para sonido confirmá la escucha completa con `"listened": true`.
+El objeto raíz tiene `video_sha256`, `reviewer`, `criteria` y los [campos de cobertura y revisión creativa](#cobertura-y-revisión-creativa). En `reviewer` identificá a los responsables con `{"editorial": "nombre", "realization": "nombre"}`. Usá el mismo nombre si una sola persona hizo las dos pasadas. Registrá quién completó cada tramo en `coverage`. En `criteria` usá las ocho claves de la tabla. Cada observación contiene el segundo `at` dentro del video, una evidencia concreta y distinta en `evidence` y la lista `deductions`. Para sonido confirmá la escucha completa con `"listened": true`.
 
 | Clave | Qué se comprueba |
 | --- | --- |
@@ -44,3 +44,28 @@ Ejemplo de una sola observación dentro de `criteria` con un descuento de compos
 La nota se calcula a partir de la revisión. Con evidencia y `"deductions": []` corresponde 10. Cada hallazgo descontado necesita su segundo, problema, efecto en quien mira y propuesta. Se descuenta una vez por hallazgo, hasta un piso de 1. Un criterio por debajo de 8 impide la entrega. Conservá cualquier propuesta opcional en las notas de dirección.
 
 Si no pudiste escuchar la mezcla, usá por ejemplo `"sound": {"pending": "Falta escuchar la mezcla completa"}`. Queda sin puntaje y bloquea la entrega hasta completar la pasada. Medir volumen por sí solo no demuestra que la voz resulte natural.
+
+## Cobertura y revisión creativa
+
+Completá estos campos en la raíz del registro de cada versión hablada. Usá segundos del archivo exportado. Compará la duración que indica el verificador con la de la mezcla. El control comprueba la consistencia y cobertura del informe. Ver la pieza y escucharla sigue siendo imprescindible.
+
+| Campo | Contenido |
+| --- | --- |
+| `coverage` | Lista de tramos con `by` (quién), `pass` (`silent` a tamaño celular o `sound` con la mezcla), `at` y `until` (fin exclusivo). Cada pasada debe cubrir de cero al fin del archivo sin huecos. Se admiten solapes y varios revisores. Las hojas de muestra por sí solas no equivalen a una pasada completa. |
+| `first_view` | `frame`, `one`, `three` con lo que se entiende al inicio, al segundo y a los tres segundos que existan. `question` con la incógnita y `exit` con `at` y `evidence` sobre el primer riesgo de abandono. Registrá la lectura previa a las notas y sus límites. |
+| `creative` | Una respuesta con `at` y `evidence` por cada [pregunta editorial](../skill-rules/revisor-reels.md#preguntas-que-sobreviven-a-una-verificación-en-verde). Las claves son `clarity`, `curiosity`, `surprise`, `recall`, `identification`, `desire`, `originality` y `action`. Usá evidencia distinta para cada respuesta, sin puntajes adicionales. |
+| `arc` | Lista ordenada de tres o más momentos con `at`, `energy` (1, 2 o 3, relativa a la pieza), `picture` y `sound`. Empezá en los primeros tres segundos e incluí el último tercio. Mostrá un ascenso y un descenso. Las piezas por debajo del mínimo del linter quedan exceptuadas. |
+| `depth` | Por cada plano en `blender_frames` del layout, anotá `shot` con el identificador exacto y sus códigos cuando corresponda, dos instantes visibles distintos `at` y `until` (ambos dentro del plano, iguales solo si dura un cuadro), `shape`, `reflection` y `shadow`. Contrastá en el video final qué transmite el relieve. |
+| `robot` | Por orden de aparición de cada plano con un modelo de categoría `Robot` en la biblioteca de la persona, registrá `at`, `intent`, `gesture` y `result`. Omití esta lista si no aparece. |
+| `learning` | Explicá en `rule`, `verifier` y `reviewer` qué se corrigió o por qué se conserva cada frente. En `direccion.md` dejá los hallazgos por segundo, responsable, prueba y decisión de montaje o motor. |
+
+Para 8 segundos vistos por completo por una persona alcanza este registro de cobertura. Cuando el trabajo se reparte, usá un tramo por parte revisada.
+
+```json
+{
+  "coverage": [
+    {"by": "Editorial", "pass": "silent", "at": 0, "until": 8},
+    {"by": "Editorial", "pass": "sound", "at": 0, "until": 8}
+  ]
+}
+```
