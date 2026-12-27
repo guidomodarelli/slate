@@ -1,5 +1,6 @@
 """Use camera animation rendered in Blender in place of storyboard drawings, retaining Kinetic timing."""
 from functools import lru_cache
+from hashlib import file_digest
 from pathlib import Path
 
 from PIL import Image
@@ -13,10 +14,11 @@ from layout_record import record_volume
 from pixel_stage import PixelStageScene, defocused_footage
 from reel_contracts import EDITED_FOLDER, SCENE_LINK, WORK_SUFFIX
 from scenes import GraphicCutaway, ScenePart, scene_frames
+from split_stage import SplitStage
 
 
 @lru_cache(maxsize=2)
-def _read_frame(path, modified):
+def _read_frame(path, modified, digest):
     """Share the decoded pixels between composition and layout for the same frame."""
     with Image.open(path) as source:
         if source.size != CANVAS_SIZE or "A" not in source.getbands():
@@ -40,6 +42,7 @@ class BlenderShot(GraphicCutaway):
         self.layout_scene = shot.partition("|")[0].strip()
         self.label = label
         self.folder = Path(folder)
+        self._frame_digests = ()
         if not scene_frames(self):
             raise ValueError(f"Blender, el plano «{shot}» no contiene cuadros.")
 
@@ -47,15 +50,27 @@ class BlenderShot(GraphicCutaway):
         return self.folder / f"{frame - scene_frames(self).start + 1:04d}.png"
 
     def check_files(self):
+        """Include the ordered PNG contents in the serialized segment job before the kit checks its cache."""
+        digests = []
         for frame in scene_frames(self):
             path = self._path(frame)
-            if not path.is_file():
+            try:
+                with path.open("rb") as source:
+                    digests.append(file_digest(source, "sha256").digest())
+            except (FileNotFoundError, IsADirectoryError) as error:
                 raise ValueError(f"Blender, falta {self.folder.name}/{path.name} de «{self.layout_scene}» "
-                                 f"en {frame/FRAMES_PER_SECOND:.2f} s.")
+                                 f"en {frame/FRAMES_PER_SECOND:.2f} s.") from error
+        previous = self._frame_digests
+        self._frame_digests = tuple(digests)
+        return previous != self._frame_digests
 
     def _frame(self, time):
-        path = self._path(round(time * FRAMES_PER_SECOND))
-        return _read_frame(path, path.stat().st_mtime_ns)
+        if not self._frame_digests:  # A split measures its artwork when constructed, before preflight.
+            self.check_files()
+        frame = round(time * FRAMES_PER_SECOND)
+        path = self._path(frame)
+        digest = self._frame_digests[frame - scene_frames(self).start]
+        return _read_frame(path, path.stat().st_mtime_ns, digest)
 
     def split_layer(self, time, *, measure):
         """Give the speaker split the actual foreground, without a second backdrop or unscaled bounds."""
@@ -122,8 +137,8 @@ def prepare_automatic_shots(plan):
 def check_blender_plan(plan):
     """Reject old illustrations, unapproved models and identical takes before decoding the recording."""
     fields = project_fields(plan.output_path)
-    scenes = [getattr(entry, "scene", entry) for entry in plan.scenes]
-    layers = [*scenes, *plan.text_blocks]
+    entries = [*plan.scenes, *plan.text_blocks]
+    layers = [getattr(entry, "scene", entry) for entry in entries]
     shots = [layer.blender_shot for layer in layers if hasattr(layer, "blender_shot")]
     if fields or EDITED_FOLDER in Path(plan.output_path).absolute().parts:
         assets = asset_root(plan.output_path)
@@ -134,7 +149,7 @@ def check_blender_plan(plan):
     require_approval = reel_preferences(fields).approve_models
     selected = check_shots(plan.output_path, fields, shots, approval_required=require_approval)
     sources = set()
-    for layer in layers:
+    for entry, layer in zip(entries, layers):
         if isinstance(layer, BlenderShot):
             if require_approval:
                 selected.check_label(layer.layout_scene, layer.label)
@@ -142,4 +157,5 @@ def check_blender_plan(plan):
             if source in sources:
                 raise ValueError(f"Se repite la misma secuencia de Blender en {layer.start:.2f} s. Cambiá la escena.")
             sources.add(source)
-            layer.check_files()
+            if layer.check_files() and isinstance(entry, SplitStage):
+                entry.fit_graphic()

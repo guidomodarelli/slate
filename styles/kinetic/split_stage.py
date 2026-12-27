@@ -77,6 +77,10 @@ class SplitStage(Scene):
         super().__init__(scene.start, scene.end)
         self.scene = scene
         self.graphic_top = graphic_top
+        self.fit_graphic()
+
+    def fit_graphic(self):
+        """Fit the current silhouettes, including a corrected sequence on an existing plan."""
         boxes = [box for frame in scene_frames(self)
                  for _, _, _, box in self._art(frame / FRAMES_PER_SECOND, measure=True)]
         if not boxes:
@@ -85,9 +89,9 @@ class SplitStage(Scene):
         top = min(box[1] for box in boxes)
         width = max(box[2] for box in boxes) - left
         height = max(box[3] for box in boxes) - top
-        self.scale = min((UPPER_RIGHT - SAFE_LEFT) / width, (GRAPHIC_BOTTOM - graphic_top) / height)
+        self.scale = min((UPPER_RIGHT - SAFE_LEFT) / width, (GRAPHIC_BOTTOM - self.graphic_top) / height)
         self.offset_x = (SAFE_LEFT + UPPER_RIGHT - width*self.scale) / 2 - left*self.scale
-        self.offset_y = (graphic_top + GRAPHIC_BOTTOM - height*self.scale) / 2 - top*self.scale
+        self.offset_y = (self.graphic_top + GRAPHIC_BOTTOM - height*self.scale) / 2 - top*self.scale
 
     def _art(self, time, *, measure=False):
         # Never render the original scene onto a dummy canvas: it would record unscaled boxes.

@@ -1,6 +1,7 @@
 """Exercise actual preflight, frame composition and the per-profile model inventory on an isolated project."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -76,6 +77,46 @@ def test_both_render_paths_stop_before_opening_the_take_for_a_proposal(tmp_path)
     with pytest.raises(ValueError, match="B3 no tiene aprobación"):
         render_stills(plan, [.04], tmp_path / "propuesta")
     assert not Path(plan.output_path).exists()
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_replacing_a_frame_refreshes_both_the_segment_and_its_preview(tmp_path, split):
+    import render_cache
+    import segments
+    from frame_composer import segment_job
+    from split_stage import SplitStage
+
+    plan, _ = _project(tmp_path)
+    shot, = plan.scenes
+    path = shot.folder / "0002.png"
+
+    def replace_frame(color, bounds):
+        image = Image.new("RGBA", CANVAS_SIZE)
+        image.paste(color, bounds)
+        image.save(path, compress_level=0)
+
+    def segment_key():
+        check_blender_plan(plan)
+        job = segment_job(plan, [(540, 840)] * 3, 1, 3)
+        data, files, _ = segments._pack(job)
+        return render_cache.key(data, *files)
+
+    replace_frame("red", (182, 500, 620, 900))
+    original = path.stat()
+    if split:
+        plan.scenes = [SplitStage(shot)]
+    first = segment_key()
+    assert segment_key() == first
+    assert shot.split_layer(.08, measure=False)[2].getpixel((0, 0)) == (255, 0, 0, 255)
+    replace_frame("blue", (30, 200, 950, 1200))
+    os.utime(path, ns=(original.st_atime_ns, original.st_mtime_ns))
+    assert path.stat().st_size == original.st_size
+    assert segment_key() != first
+    _, _, image, box = shot.split_layer(.08, measure=False)
+    assert image.getpixel((0, 0)) == (0, 0, 255, 255)
+    assert box == (30, 200, 950, 1200)
+    if split:
+        assert plan.scenes[0].layout_parts(.08) == SplitStage(shot).layout_parts(.08)
 
 
 @pytest.mark.parametrize("file", ["figura.blend", "vista.png"])
