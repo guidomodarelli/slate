@@ -15,7 +15,7 @@ from blender_stage import BlenderShot, check_blender_plan
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
 from direction_guard import Direction
 from layout_record import LayoutRecorder
-from render import ReelPlan, _compose, render, render_stills
+from render import ReelPlan, _compose, render, render_stills, review_plan
 from scenes import FrameContext
 
 SHOT = "saludo | B3"
@@ -51,6 +51,55 @@ def _project(root, *, approved=True):
     shot = BlenderShot(.04, .12, SHOT, frames, "robotito")
     plan = ReelPlan("", str(video), [shot], [], None, (0, (540, 840)), defocus_intro=False, silent_text=True)
     return plan, library
+
+
+def test_preflight_compares_the_selected_voice_with_the_last_app_frame_before_drawing(tmp_path):
+    from text_layers import WordBlock, WordSpec, build_stack
+
+    approved = tmp_path / "approved.words.json"
+    words = "por WhatsApp. Con tus cuentas conectadas".split()
+    approved.write_text(json.dumps([{"word": word, "start": index * .24, "end": index * .24 + .23}
+                                    for index, word in enumerate(words)]))
+    logo = BlenderShot(0, 1.16, "contacto | W1", tmp_path, "WhatsApp")
+    text = WordBlock(build_stack([[WordSpec("WhatsApp", 0)]], 60), (0, 0), .72, exit_style="cut", lead_seconds=.24)
+    plan = ReelPlan(str(tmp_path / "cut.mp4"), str(tmp_path / "reel.mp4"), [logo], [text], None, None,
+                    transcript_path=str(approved))
+
+    def changes():
+        return [issue for issue in review_plan(plan) if issue["code"] == "story.channel-overlap"]
+
+    issue, = changes()
+    assert issue["time"] == .48 and "1.16" in issue["advice"]
+    logo.end = .48
+    assert not changes()
+    text.lead_seconds = 0
+    assert len(changes()) == 1
+    plan.silent_text = True
+    assert not changes()
+
+
+def test_preflight_respects_the_cut_on_an_exact_frame_and_checks_exit_animation(tmp_path):
+    from text_layers import WordBlock, WordSpec, build_stack
+
+    transcript = tmp_path / "cut.words.json"
+    transcript.write_text(json.dumps([{"word": word, "start": start, "end": start + .1} for word, start in
+                                      zip("vía Telegram. Con cuentas conectadas".split(), (0, .14, .28, .47, .79))]))
+    text = WordBlock(build_stack([[WordSpec("Telegram", 0)]], 60), (0, 0), .28, lead_seconds=0, exit_style="cut")
+    plan = ReelPlan(str(tmp_path / "cut.mp4"), str(tmp_path / "reel.mp4"), [], [text], None, None)
+    assert not review_plan(plan)
+    text.exit_style = "drop"
+    issue, = review_plan(plan)
+    assert issue["code"] == "story.channel-overlap" and issue["time"] == .28
+
+
+def test_preflight_flags_a_rushed_blender_shot_without_needing_its_renders(tmp_path):
+    contact = BlenderShot(33.04, 33.80, "contacto | W1", tmp_path, "WhatsApp")
+    plan = ReelPlan(str(tmp_path / "cut.mp4"), str(tmp_path / "reel.mp4"), [contact], [], None, None)
+    issue, = review_plan(plan)
+    assert issue["code"] == "graphics.short-shot" and issue["time"] == 33.04
+    assert "contacto" in issue["advice"] and "0.76" in issue["advice"]
+    contact.start = 32.80
+    assert not review_plan(plan)
 
 
 def test_a_stretched_exit_is_reported_on_the_plate_before_the_render(tmp_path, capsys):

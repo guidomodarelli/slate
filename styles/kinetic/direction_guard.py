@@ -10,7 +10,8 @@ from editorial_lint.constants import ENUMERATED_CONCEPTS, MIN_LINT_SECONDS, PULS
 from editorial_lint.context import project_fields
 from editorial_lint.direction import direction_issues, opening_issue, reel_preferences, pulse_issue, zoom_directions
 from reel_contracts import SOUND_LEVEL_SUBTLE
-from scenes import GraphicCutaway, TalkingScene, scene_frames
+from scenes import FRAME_TIME_EPSILON, GraphicCutaway, TalkingScene, scene_frames
+from thresholds import MIN_GRAPHIC_SECONDS
 from constants import FRAMES_PER_SECOND, PIXELATE_HALF_SECONDS
 
 
@@ -100,17 +101,47 @@ def apply_backdrop(plan, preferences):
             scene.use_footage = preferences.footage
 
 
-def _list_problems(blocks):
-    """Check the effective plan, including any caption the editor added after planning."""
+def _planned_captions(blocks):
+    """Use video time for both the entrance and exit, including a word block's lead."""
     from text_layers import WordBlock, is_accent
-    captions = []
     for block in blocks:
         if not isinstance(block, WordBlock):
             continue
-        stop = ceil(block.end * FRAMES_PER_SECOND)
+        stop = ceil(block.video_time_of(block.visible_until) * FRAMES_PER_SECOND - FRAME_TIME_EPSILON)
         for word in block.words:
-            start = max(0, ceil(block.video_time_of(word.start) * FRAMES_PER_SECOND))
-            captions.append(Caption(word.text, range(start, stop), is_accent(word.color), word.weight))
+            start = max(0, ceil(block.video_time_of(word.start) * FRAMES_PER_SECOND - FRAME_TIME_EPSILON))
+            yield Caption(word.text, range(start, stop), is_accent(word.color), word.weight)
+
+
+def _planned_graphics(plan):
+    for entry in (*plan.scenes, *plan.text_blocks):
+        scene = getattr(entry, "scene", entry)
+        if hasattr(scene, "blender_shot"):
+            yield scene, scene_frames(scene)
+
+
+def short_shot_issues(plan):
+    """Warn on an impossible reading time even before the first Blender frame exists."""
+    for scene, frames in _planned_graphics(plan):
+        duration = len(frames) / FRAMES_PER_SECOND
+        if duration < MIN_GRAPHIC_SECONDS:
+            yield {"code": "graphics.short-shot", "time": frames.start / FRAMES_PER_SECOND,
+                   "advice": f"El plano «{scene.layout_scene}» dura {duration:.2f} s. "
+                             f"Reservá al menos {MIN_GRAPHIC_SECONDS:g} s para entender el gesto. "
+                             "Si la frase siguiente cambia el sentido, adelantá la entrada."}
+
+
+def planned_labels(plan):
+    """Use named artwork and timed words without reading any image files."""
+    for caption in _planned_captions(plan.text_blocks):
+        yield caption.label, caption.frames
+    for scene, frames in _planned_graphics(plan):
+        yield scene.label, frames
+
+
+def _list_problems(blocks):
+    """Check the effective plan, including any caption the editor added after planning."""
+    captions = _planned_captions(blocks)
     for concept, group in concept_groups(captions, FRAMES_PER_SECOND, ENUMERATED_CONCEPTS):
         problem = emphasis_problem(concept, group, FRAMES_PER_SECOND)
         if problem:

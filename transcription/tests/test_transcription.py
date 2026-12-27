@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
+import unittest
 from dataclasses import replace
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -43,7 +44,7 @@ V2_PROFESION_CUT = 35.49
 _cache = {}
 
 
-class Skipped(Exception):
+class Skipped(unittest.SkipTest):
     """La prueba no se puede correr en esta compu (falta el crudo o el modelo): se informa, no se cuenta como falla."""
 
 

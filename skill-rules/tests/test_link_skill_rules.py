@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
+import unittest
 
 SKILL_RULES_FOLDER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, SKILL_RULES_FOLDER)
@@ -27,7 +28,7 @@ RULE_A = "- 2026-11-25 · **Regla A** de la carpeta."
 RULE_B = "- 2026-11-26 · **Regla B**, larga,\n  que sigue en otra línea."
 
 
-class Skipped(Exception):
+class Skipped(unittest.SkipTest):
     """La prueba no se puede correr en esta compu: se informa, no cuenta como falla."""
 
 

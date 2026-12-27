@@ -30,7 +30,7 @@ from lint_reel import main as lint_main  # noqa: E402
 from editorial_lint.measures import illustrations_of  # noqa: E402
 from reel_contracts import (COMMENT_LABEL_PREFIX, KIND_FACE, KIND_GRAPHIC, KIND_TEXT, SOUND_EFFECT_TIME_KEY,  # noqa: E402
                             LAYOUT_SCHEMA, LAYOUT_SUFFIX, SOUND_EFFECTS_KEY, SOUND_SCHEMA, SOUND_SPEECH_OVERLAPS_KEY,
-                            SOUND_SUFFIX, VIDEO_DIGEST, companion_path, video_digest)
+                            SOUND_SUFFIX, VIDEO_DIGEST, WORDS_SUFFIX, companion_path, video_digest)
 from results import explained  # noqa: E402
 from results import ERROR, INFO, WARNING  # noqa: E402
 from thresholds import FFMPEG  # noqa: E402
@@ -48,7 +48,7 @@ RICH_SECONDS = 41.5
 ALL_RULE_IDS = {"graphics.stretched-edge", "camera.presenter", "graphics.hold", "text.reading", "graphics.repeated-background", "text.kinetic-emphasis", "kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds",
-                "rhythm.no-rest", "text.two-at-once", "sound.too-many", "sound.speech-overlap"}
+                "rhythm.no-rest", "text.two-at-once", "sound.too-many", "sound.speech-overlap", "story.channel-overlap"}
 
 
 def _frames(start, end):
@@ -545,6 +545,71 @@ def _write_reel_files(folder, context, name="reel.mp4"):
     with open(companion_path(reel, SOUND_SUFFIX), "w", encoding="utf-8") as sound_file:
         json.dump({**context.sound, VIDEO_DIGEST: video_digest(reel)}, sound_file)
     return reel
+
+
+def test_contact_must_leave_before_the_voice_moves_to_connected_accounts():
+    with tempfile.TemporaryDirectory() as folder:
+        def review(elements, phrase="por WhatsApp. Con tus cuentas conectadas, el reel sale"):
+            reel = _write_reel_files(folder, rich_context(elements=elements))
+            times = [33.12, 33.35, 33.81, 33.99, 34.17, 34.57, 35.21, 35.36, 35.6, 35.82, 36.0]
+            words = [{"word": token, "start": start, "end": stop - .02}
+                     for token, start, stop in zip(phrase.split(), times, times[1:])]
+            Path(companion_path(reel, WORDS_SUFFIX)).write_text(json.dumps(words), encoding="utf-8")
+            return [item for item in lint_reel(reel, measure_video=False) if item.rule_id == "story.channel-overlap"]
+
+        logo = _illustration("logo", 33.32, 34.32, 160, 180, label="WhatsApp")
+        text = _word(1, 33.04, label="WHATSAPP", seconds=1.28)
+        for elements in [(logo,), (text,), (text, logo)]:
+            finding, = review(elements)
+            assert finding.severity == WARNING and finding.seconds == ((33.81, 34.32),)
+            assert "WhatsApp" in finding.message and "Con tus cuentas" in finding.message
+        # In the second cut both overlays had left before “cuentas” but remained over “Con”.
+        early_exit = _illustration("logo", 33.04, 34.04, 160, 180, label="WhatsApp")
+        early_caption = _word(1, 32.92, label="WhatsApp", seconds=1.12)
+        for elements in [(early_exit,), (early_caption,), (early_exit, early_caption)]:
+            finding, = review(elements)
+            assert finding.seconds == ((33.81, 34.04),)
+        assert not review([_word(1, 32.92, label="WhatsApp", seconds=.88)])
+        assert not review([_illustration("logo", 33.04, 33.8, 160, 180, label="WhatsApp")])
+        assert review([early_exit], "por WhatsApp. Con redes ya vinculadas, podés publicar")
+        assert review([early_exit], "por WhatsApp. Tus cuentas ya vinculadas permiten publicar")
+        assert not review([early_exit], "por WhatsApp con urgencia. Cuentas vinculadas")
+        assert not review([logo], "por WhatsApp. Con tus cuentas conectadas a WhatsApp, podés responder")
+        assert not review([logo], "por WhatsApp. Con tus redes vinculadas con tu WhatsApp")
+        assert not review([logo], "por WhatsApp. Con tus cuentas al día, podés comprar")
+        assert not review([logo], "por Instagram. Con tus redes conectadas, podés publicar")
+        assert not review([replace(logo, label="Instagram y Facebook")])
+        assert not review([replace(logo, boxes={850: logo.boxes[850], 856: logo.boxes[856]})])
+        assert review([replace(logo, label="Consulta por Telegram")],
+                      "por Telegram. Con tus redes sociales vinculadas, podés publicar")
+
+
+def test_short_channel_transition_uses_actual_frame_rate_and_accepts_a_documented_exception():
+    with tempfile.TemporaryDirectory() as folder:
+        label = Element("logo", KIND_GRAPHIC, "Messenger", {frame: (160, 200, 360, 400) for frame in range(32)})
+        reel = _write_reel_files(folder, rich_context(duration=2, elements=(label,), fps=30))
+        words = [{"word": token, "start": index * .25, "end": index * .25 + .2}
+                 for index, token in enumerate("vía Messenger. Con tus redes conectadas".split())]
+        source = Path(companion_path(reel, WORDS_SUFFIX))
+        source.write_text(json.dumps(words), encoding="utf-8")
+
+        def review():
+            return [item for item in lint_reel(reel, measure_video=False) if item.rule_id == "story.channel-overlap"]
+
+        finding, = review()
+        assert finding.seconds == ((.5, 32 / 30),)
+        Path(folder, "project.txt").write_text("excepcion: story.channel-overlap | Se muestra qué cuenta vincular.")
+        assert review()[0].severity == INFO
+
+def test_a_distant_mention_does_not_link_two_independent_phrases():
+    with tempfile.TemporaryDirectory() as folder:
+        logo = _illustration("logo", 33.32, 34.32, 160, 180, label="WhatsApp")
+        reel = _write_reel_files(folder, rich_context(elements=(logo,)))
+        entries = [("por", 30), ("WhatsApp.", 30.3), ("Con", 33.8), ("tus", 34),
+                   ("cuentas", 34.17), ("conectadas", 34.57)]
+        words = [{"word": word, "start": start, "end": start + .15} for word, start in entries]
+        Path(companion_path(reel, WORDS_SUFFIX)).write_text(json.dumps(words), encoding="utf-8")
+        assert not [item for item in lint_reel(reel, measure_video=False) if item.rule_id == "story.channel-overlap"]
 
 
 def test_story_uses_the_actual_viewer_and_word_time_and_respects_exceptions():

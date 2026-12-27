@@ -13,8 +13,9 @@ import numpy as np
 from PIL import Image
 
 TOOLS = Path.home() / "ekia" / "tools"
-sys.path.insert(0, str(TOOLS))
-from motion import project as projects, rendering  # noqa: E402
+# Kinetic has an unrelated motion.py. Qualify the kit package even when that module is already loaded.
+sys.path.extend((str(TOOLS.parent), str(TOOLS)))
+from tools.motion import project as projects, rendering  # noqa: E402
 
 TEMPLATE = Path(__file__).resolve().parents[1] / "template"
 MISSING = rendering.missing_reason()

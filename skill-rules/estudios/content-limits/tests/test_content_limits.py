@@ -1,13 +1,13 @@
 """Tests of the content limits research: python skill-rules/estudios/content-limits/tests/test_content_limits.py"""
 import copy
-import os
-import sys
+import importlib.util
+from pathlib import Path
 import unittest
 
-STUDY_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, STUDY_FOLDER)
-
-import build  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("content_limits", ROOT / "build.py")
+build = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(build)
 
 
 class ContentLimitsTest(unittest.TestCase):

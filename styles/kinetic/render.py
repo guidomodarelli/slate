@@ -19,9 +19,11 @@ import video_encoder
 from constants import (ANALYSIS_SIZE, CANVAS_SIZE, CANVAS_WIDTH, COLOR_GRADE, COLOR_GRADE_FILTER, EYE_SPAN_SOURCE_PX,
                        FRAMES_PER_SECOND, GRAIN_STRENGTH, TRACKING_SIZE, VIDEO_CRF)
 from reel_contracts import SOUND_MUSIC_PULSE, SOUND_OVERLAP_DB_KEY, SOUND_SPEECH_OVERLAPS_KEY
-from direction_guard import Direction, check_direction, idea_transition, project_identity, transition_times
+from direction_guard import (Direction, check_direction, idea_transition, planned_labels, project_identity,
+                             short_shot_issues, transition_times)
 from audio_preflight import warn_before_mix
 from blender_stage import check_blender_plan
+from editorial_lint.rules.channels import channel_overlaps
 from editorial_lint.rules.story import review_words
 from brand import with_plan_fonts
 from fonts import current_brand_fonts, set_brand_fonts
@@ -460,9 +462,20 @@ def _export_video(plan, frame_count, encode):
 
 
 def review_plan(plan):
-    """Check the approved caption file and the actual headline, independently of the source sidecar."""
+    """Check the selected words against the headline and visible channel in this edit."""
     words = selected_transcript(plan.video_path, plan.transcript_path)
-    return review_words(plan.output_path, words, plan.opening_text)
+    issues = review_words(plan.output_path, words, plan.opening_text)
+    issues.extend(short_shot_issues(plan))
+    if not plan.silent_text:
+        for finding in channel_overlaps(words, planned_labels(plan), FRAMES_PER_SECOND):
+            issues.append({"code": finding.rule_id, "time": finding.seconds[0][0] if finding.seconds else 0,
+                           "advice": f"{finding.message} {finding.fix}"})
+    return issues
+
+
+def _announce_review(plan):
+    for issue in review_plan(plan):
+        print(f"  · {issue['code']} en {issue['time']:.2f} s · {issue['advice']}", flush=True)
 
 
 def _mix_sound(plan, audio_path):
@@ -502,8 +515,7 @@ def render(plan):
 def _render(plan, audio_path):
     _use_utf8_output()
     started = clock.time()
-    for issue in review_plan(plan):
-        print(f"  · {issue['code']} en {issue['time']:.2f} s · {issue['advice']}", flush=True)
+    _announce_review(plan)
     video_cut_times = _video_cut_times(plan.video_path)
     if not plan.silent_text:
         warn_before_mix(plan.video_path, video_cut_times, plan.sound_events, transcript_path=plan.transcript_path)
@@ -563,6 +575,7 @@ def render_stills(plan, times, output_folder):
     check_direction(plan)
     check_blender_plan(plan)
     _use_utf8_output()
+    _announce_review(plan)
     os.makedirs(output_folder, exist_ok=True)
     frame_count, eye_track = _prepare(plan)
     _prime_scenes(plan, frame_count, eye_track)
