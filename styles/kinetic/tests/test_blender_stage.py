@@ -53,6 +53,36 @@ def _project(root, *, approved=True):
     return plan, library
 
 
+def test_a_stretched_exit_is_reported_on_the_plate_before_the_render(tmp_path, capsys):
+    import numpy as np
+    plan, _ = _project(tmp_path)
+    folder = plan.scenes[0].folder
+    plan.scenes[0] = BlenderShot(.04, .36, SHOT, folder, "robotito")
+    rows = np.arange(480)
+    for index in range(1, 9):
+        light = 15 + 186 * np.exp(-((rows - (80 + 9 * index)) / 22) ** 2)
+        image = np.full((480, 270), 15, dtype=np.uint8)
+        image[:, -12:] = light[:, None]
+        Image.fromarray(image).convert("RGBA").resize(CANVAS_SIZE).save(folder / f"{index:04}.png")
+    plan.scenes[0].check_files()  # A preview may already have loaded this plate.
+    check_blender_plan(plan)
+    output = capsys.readouterr().out
+    assert "estirado" in output and "0.08" in output and "saludo" in output
+
+
+def test_a_defocused_studio_light_is_not_a_repeated_edge_or_a_cut(tmp_path):
+    import numpy as np
+    plan, _ = _project(tmp_path)
+    folder = plan.scenes[0].folder
+    shot = BlenderShot(.04, .36, SHOT, folder, "robotito")
+    rows, columns = np.indices((480, 270))
+    for index in range(1, 9):
+        image = 15 + (columns * .8) % 48 + 186 * np.exp(-((rows - (80 + 9 * index)) / 22) ** 2)
+        Image.fromarray(image.astype("uint8")).convert("RGBA").resize(CANVAS_SIZE).save(folder / f"{index:04}.png")
+    shot.check_files()
+    assert not shot.inspect_edges()
+
+
 def test_approved_model_keeps_the_native_stage_budget_and_traces_only_composited_frames(tmp_path):
     plan, _ = _project(tmp_path)
     check_blender_plan(plan)
@@ -125,6 +155,69 @@ def test_a_changed_model_or_preview_needs_a_new_decision(tmp_path, file):
     (library / file).write_bytes(b"reemplazo")
     with pytest.raises(ValueError, match="otra aprobación"):
         check_blender_plan(plan)
+
+
+def test_reuse_the_model_after_moving_the_previous_version_out_of_the_workspace(tmp_path):
+    """The approved collection is shared. Each edit renders its own shot, including director attempts."""
+    plan, library = _project(tmp_path)
+    check_blender_plan(plan)
+    first_version = Path(plan.output_path).parent
+    new_version = first_version.parent / "v2"
+    work = new_version / "reel_v2.work"
+    job = work / "render-1" / "attempt-1"
+    job.mkdir(parents=True)
+    plan.output_path = str(job / "reel_v2.mp4")
+    (new_version / "project.txt").write_bytes((first_version / "project.txt").read_bytes())
+
+    with pytest.raises(ValueError, match="esta versión"):
+        check_blender_plan(plan)
+
+    shot, = plan.scenes
+    shot.folder = work / "blender" / "1-3"
+    shot.folder.mkdir(parents=True)
+    for index in (1, 2):
+        image = Image.new("RGBA", CANVAS_SIZE)
+        image.paste("orange", (210 + index, 502, 640, 960))
+        image.save(shot.folder / f"{index:04}.png")
+    first_version.rename(tmp_path / "archivo")
+    check_blender_plan(plan)
+    assert (library / "figura.blend").is_file()
+    assert shot.split_layer(.04, measure=False)[2].getpixel((0, 0)) == (255, 165, 0, 255)
+
+
+def test_an_individual_link_cannot_bind_the_shot_to_another_version(tmp_path):
+    plan, _ = _project(tmp_path)
+    frame = plan.scenes[0].folder / "0002.png"
+    outside = tmp_path / "otra-version" / frame.name
+    outside.parent.mkdir()
+    frame.rename(outside)
+    try:
+        frame.symlink_to(outside)
+    except OSError as error:
+        pytest.skip(f"Esta máquina no permite enlaces simbólicos. {error}")
+    with pytest.raises(ValueError, match="0002.png"):
+        check_blender_plan(plan)
+
+
+def test_copying_an_identical_take_to_another_folder_keeps_it_a_duplicate(tmp_path):
+    from shutil import copytree
+
+    plan, _ = _project(tmp_path)
+    first, = plan.scenes
+    folder = copytree(first.folder, first.folder.parent / "alternate")
+    second = BlenderShot(.12, .2, SECOND_SHOT, folder, "robotito")
+    plan.scenes.append(second)
+    with (Path(plan.output_path).parent / "project.txt").open("a") as project:
+        project.write(f"blender: {SECOND_SHOT}\n")
+    with pytest.raises(ValueError, match="misma secuencia"):
+        check_blender_plan(plan)
+
+    # An actual new gesture may share the initial pose.
+    image = Image.new("RGBA", CANVAS_SIZE)
+    image.paste("red", (306, 494, 754, 930))
+    image.save(folder / "0002.png")
+    check_blender_plan(plan)
+    assert second.layout_parts(.16)[0].box == (306, 494, 754, 930)
 
 
 def test_missing_frames_reused_takes_and_a_renamed_pixel_drawing_are_blocked(tmp_path):

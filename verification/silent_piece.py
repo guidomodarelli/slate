@@ -7,9 +7,8 @@ same reading time that is measured here on the finished video.
 """
 from collections import Counter, defaultdict
 
-from kinetic_delivery import video_digest
 from layout_checks import visibility_runs
-from reel_contracts import COMMENT_LABEL_PREFIX, KIND_TEXT, text_block_of
+from reel_contracts import COMMENT_LABEL_PREFIX, KIND_TEXT, text_block_of, video_digest
 from results import ERROR, INFO, OK, CheckResult, explained
 
 # Conservative reading speed for a phone, with the sound off and the eyes also on the picture: adults read subtitles at

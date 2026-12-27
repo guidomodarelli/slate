@@ -67,6 +67,14 @@ STRONG_SOUND_MIN_REEL_SECONDS = 15.0
 # 0.31-0.49 of the median of the neighboring frames (v8, 7.24 s and 9.40 s). The blurred zoom of a cut gives 0.59-0.65
 # (v6, 13.68 s) and does not count. A pixelate returns to normal after 3 frames.
 PIXELATE_ANALYSIS_SIZE = (270, 480)
+# At the analysis size, a stretched exit changes by 64+ gray levels along the edge,
+# with at most 10 levels of variation across its first six pixels (24 at Full HD).
+EDGE_BAND_WIDTH = 6
+EDGE_MIN_CHANGE = 64
+EDGE_MAX_SPREAD = 10
+EDGE_MAX_MEAN_DEPTH_RANGE = 2  # Repeated pixels stay flat even under codec noise, unlike a defocused light.
+EDGE_MAX_GRADIENT = 12
+EDGE_MIN_SECONDS = .16
 PIXELATE_MAX_RATIO = 0.55
 PIXELATE_RECOVERED_MIN_RATIO = 0.8
 PIXELATE_RECOVERY_FRAMES = 3

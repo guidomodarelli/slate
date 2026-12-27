@@ -4,6 +4,7 @@ import json
 import subprocess
 import threading
 from fractions import Fraction
+from itertools import count
 
 import numpy as np
 
@@ -13,6 +14,7 @@ from .constants import (PIXELATE_ANALYSIS_SIZE, PIXELATE_IGNORED_START_SECONDS, 
                         PIXELATE_NEIGHBOR_FRAMES, PIXELATE_RECOVERED_MIN_RATIO, PIXELATE_RECOVERY_FRAMES,
                         REST_ANALYSIS_FPS, REST_ANALYSIS_SIZE, REST_MAX_MOVING_SHARE, REST_MIN_SECONDS,
                         REST_PIXEL_CHANGE)
+from .edge_motion import EdgeMotion
 
 DECODE_TIMEOUT_SECONDS = 180
 PROBE_TIMEOUT_SECONDS = 30
@@ -72,10 +74,15 @@ def _measure_frames(video_path, size, measure, fps=None, *, color=False):
     return measured or None
 
 
-def edge_energy_per_frame(video_path):
-    """Horizontal edge energy of each frame, or None if the video could not be read."""
-    energies = _measure_frames(video_path, PIXELATE_ANALYSIS_SIZE,
-                                    lambda frame: float(np.abs(np.diff(frame, axis=1)).mean()))
+def edge_energy_per_frame(video_path, *, observe=None):
+    """Share one video decode between transition detection and the optional Blender edge check."""
+    def measure(frame):
+        if observe is not None:
+            observe(next(indices), frame)
+        return float(np.abs(np.diff(frame, axis=1)).mean())
+
+    indices = count()
+    energies = _measure_frames(video_path, PIXELATE_ANALYSIS_SIZE, measure)
     return None if energies is None else np.array(energies)
 
 
@@ -142,10 +149,23 @@ def pixelate_times_from_energy(energy, fps):
     return times
 
 
+def measure_motion(video_path, fps, blender):
+    """Measure actual exits for the same Blender shots logged on the exported timeline."""
+    shots = {index: name for name, frames in blender.items() for index in frames}
+    borders = EdgeMotion()
+
+    def inspect(index, frame):
+        borders.observe(index, frame, shots.get(index))
+
+    energy = edge_energy_per_frame(video_path, observe=inspect if shots else None)
+    if energy is None:
+        return None, None if shots else ()
+    return pixelate_times_from_energy(energy, fps), borders.intervals(fps)
+
+
 def measure_pixelates(video_path, fps):
     """Seconds with a pixelate in the video, or None if it could not be read."""
-    energy = edge_energy_per_frame(video_path)
-    return None if energy is None else pixelate_times_from_energy(energy, fps)
+    return measure_motion(video_path, fps, {})[0]
 
 
 def measure_recurring_background(video_path, elements, fps):

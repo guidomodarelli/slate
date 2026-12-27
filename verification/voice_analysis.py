@@ -13,6 +13,8 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from thresholds import (ANALYSIS_SAMPLE_RATE, BREATH_BAND_HZ, BREATH_MAX_TILT_DB, BREATH_MIN_TIMBRE_SECONDS,
                       BREATH_PAUSE_AFTER_VOICE_SECONDS, BREATH_PAUSE_BEFORE_VOICE_SECONDS, BREATH_SEARCH_SECONDS,
+                      CLOSING_DROP_DB, CLOSING_LEVEL_PERCENTILE, CLOSING_MIN_SPEECH_SECONDS, CLOSING_REFERENCE_SECONDS,
+                      CLOSING_SECONDS,
                       ENERGY_SMOOTHING_WINDOWS, ENERGY_WINDOW_SECONDS, FFMPEG, MIN_SUSTAINED_VOICE_SECONDS,
                       NOISE_FLOOR_PERCENTILE, SIBILANT_BAND_HZ, SIBILANT_EXCESS_DB, SPECTRUM_FRAME_SAMPLES,
                       STRONG_VOICE_PERCENTILE, STRONG_VOICE_RANGE_DB, VOICE_BAND_HZ, VOICE_EXCESS_DB)
@@ -61,6 +63,40 @@ def energy_db(samples):
     power = (samples[:count * window].reshape(count, window) ** 2).mean(axis=1)
     kernel = np.ones(ENERGY_SMOOTHING_WINDOWS, np.float32) / ENERGY_SMOOTHING_WINDOWS
     return _to_db(np.convolve(power, kernel, mode="same"))
+
+
+def closing_level_warning(energy, words):
+    """Compare the level under spoken words, not the music tail or individual consonants.
+
+    Both the dry cut and the mix have a transcript on the same clock. A level change flags
+    a listening check, never a diagnosis about which track or performance caused it.
+    """
+    if not words:
+        return None
+    end = max(word.end for word in words)
+    start = end - CLOSING_SECONDS
+    reference_start = start - CLOSING_REFERENCE_SECONDS
+    if not np.isfinite(end) or reference_start < 0 or end > (len(energy) + 1) * ENERGY_WINDOW_SECONDS:
+        return None
+    # Only the last two phrases need a time grid, even for a long source recording.
+    first = int(reference_start / ENERGY_WINDOW_SECONDS)
+    last = int(end / ENERGY_WINDOW_SECONDS) + 1
+    energy = energy[first:last]
+    times = (np.arange(len(energy)) + first + .5) * ENERGY_WINDOW_SECONDS
+    spoken = np.zeros(len(energy), dtype=bool)
+    for word in words:
+        if word.end > reference_start and word.start < end:
+            left, right = np.searchsorted(times, [word.start, word.end])
+            spoken[left:right] = True
+    before = energy[spoken & (times >= reference_start) & (times < start)]
+    closing = energy[spoken & (times >= start) & (times < end)]
+    if min(len(before), len(closing)) * ENERGY_WINDOW_SECONDS < CLOSING_MIN_SPEECH_SECONDS:
+        return None
+    drop = np.percentile(before, CLOSING_LEVEL_PERCENTILE) - np.percentile(closing, CLOSING_LEVEL_PERCENTILE)
+    if drop >= CLOSING_DROP_DB:
+        return (f"En el cierre ({start:.2f}–{end:.2f} s) el nivel durante las palabras baja {drop:.1f} dB "
+                "respecto del tramo anterior. Compará la voz sola y la mezcla. Si se pierde la frase, ajustá solo la voz.")
+    return None
 
 
 def _band_series(samples, count):

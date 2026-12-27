@@ -4,7 +4,7 @@ La [plantilla del revisor](../skill-rules/revisor-reels.md) sirve para juzgar el
 
 1. Corré `verification/verify_reel.py` sobre el MP4. En la primera pasada genera las hojas de revisión y deja pendiente la entrega hasta que se complete el registro. Una revisión pendiente por sí sola se resuelve revisando el archivo existente, sin volver a renderizar.
 2. El revisor independiente devuelve sus observaciones. El editor las contrasta con el pedido, el crudo y el resultado. Guardá las decisiones y los límites de cada pasada en `review/direccion.md`.
-3. El editor guarda `review/<nombre sin extensión>.review.json` en la carpeta de esa versión. Usá el SHA-256 del **MP4 revisado**, calculado con `kinetic_delivery.video_digest(ruta)` o `sha256sum`. Si cambia el montaje o la mezcla, repetí la revisión sobre el nuevo archivo.
+3. El editor guarda `review/<nombre sin extensión>.review.json` en la carpeta de esa versión. Usá el SHA-256 del **MP4 revisado**, calculado con `reel_contracts.video_digest(ruta)` o `sha256sum`. Si cambia el montaje o la mezcla, repetí la revisión sobre el nuevo archivo.
 4. Volvé a verificar el MP4. La verificación y la subida a Reloop exigen el registro para los reels hablados en carpetas de versión de `3 Edited`, incluidos los de varias aperturas. Las piezas sueltas de `pieces/`, las pruebas del motor y los cortes intermedios quedan fuera. Los clips marcados y verificados como mudos conservan su control propio.
 
 ## Formato

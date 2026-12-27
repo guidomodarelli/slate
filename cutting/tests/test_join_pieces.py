@@ -20,7 +20,7 @@ sys.path.insert(0, CUTTING_FOLDER)
 import cutting_paths  # noqa: E402,F401
 from checks import load_cuts_manifest, probe_video  # noqa: E402
 from cli_common import use_utf8_output  # noqa: E402
-from kinetic_delivery import video_digest  # noqa: E402
+from reel_contracts import video_digest  # noqa: E402
 from layout_checks import load_layout  # noqa: E402
 from piece_join import JoinError, join_pieces, probe_piece, renumber_id  # noqa: E402
 from reel_contracts import (LAYOUT_SCHEMA, MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,  # noqa: E402
@@ -392,7 +392,8 @@ def _sound_record(piece_path, effects, light_leaks=(), music=()):
     """music: (file, start, end, above_voice_db) for each background track of the piece."""
     from reel_contracts import SOUND_SCHEMA, SOUND_SUFFIX, companion_path
     _write(companion_path(piece_path, SOUND_SUFFIX),
-           {"schema": SOUND_SCHEMA, "voice_reference_dbfs": -30.0,
+           {"schema": SOUND_SCHEMA, "video_sha256": video_digest(piece_path), "speech_overlaps": [],
+            "voice_reference_dbfs": -30.0,
             **({"light_leaks": list(light_leaks)} if light_leaks else {}),
             "effects": [{"time": time, "kind": kind, "family": family, "level": level, "above_voice_db": above}
                         for time, kind, family, level, above in effects],
@@ -412,7 +413,9 @@ def test_each_piece_keeps_its_own_tap_group_and_collisions_still_cross_the_cut()
             path = os.path.join(folder, name + ".mp4")
             effects = [{"time": time, "gesture": "lista", "kind": "click", "level": "subtle",
                         "family": "interface", "above_voice_db": -12} for time in (.2, .5, .8)]
-            _write(companion_path(path, SOUND_SUFFIX), {"schema": SOUND_SCHEMA, "effects": effects,
+            open(path, "xb").close()
+            _write(companion_path(path, SOUND_SUFFIX), {"schema": SOUND_SCHEMA, "video_sha256": video_digest(path),
+                                                       "speech_overlaps": [], "effects": effects,
                                                        "voice_reference_dbfs": -30, "music": []})
             pieces.append(PieceVideo(path, 1080, 1920, Fraction(25), 75, True))
 
@@ -428,6 +431,21 @@ def test_each_piece_keeps_its_own_tap_group_and_collisions_still_cross_the_cut()
         close = joined([first, pieces[1]])
         assert list(timing_warnings(close))
         assert list(ungrouped_bursts(close, 1)) == [(.5, 1.2), (.8, 1.5)]
+
+
+def test_local_speech_overlap_follows_each_piece_when_joined():
+    from fractions import Fraction
+    from piece_join import merge_sound_records, PieceVideo
+    from reel_contracts import SOUND_SCHEMA, SOUND_SUFFIX, companion_path
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "body.mp4")
+        peak = {"time": .45, "effects_above_speech_db": -1.5}
+        open(path, "xb").close()
+        _write(companion_path(path, SOUND_SUFFIX), {"schema": SOUND_SCHEMA, "video_sha256": video_digest(path),
+                                                   "speech_overlaps": [peak]})
+        piece = PieceVideo(path, 1080, 1920, Fraction(25), 32, True)
+        assert merge_sound_records([piece, piece])["speech_overlaps"] == [peak, {**peak, "time": 1.73}]
 
 
 def test_joins_the_sound_records_so_the_verifier_sees_the_whole_reel():

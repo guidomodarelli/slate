@@ -124,6 +124,7 @@ def upload_hook(reel):
 def test_the_upload_hook_accepts_the_marked_piece_and_still_blocks_the_rest(muted_piece, tmp_path):
     reel, _ = muted_piece
     assert upload_hook(reel) == (0, "")
+    from reel_contracts import VIDEO_DIGEST  # upload_hook adds the verification path.
 
     def copied(name):
         for source in reel.parent.glob("v1.*"):
@@ -140,6 +141,12 @@ def test_the_upload_hook_accepts_the_marked_piece_and_still_blocks_the_rest(mute
     spoken.with_suffix(".words.json").write_text(json.dumps([{"word": "Hola", "start": 0.1, "end": 0.5}]))
     code, message = upload_hook(spoken)
     assert code == 2 and "Pieza sin voz" in message, diagnosis("se saltearon los controles de la voz", "la marca no es un atajo", "short_text.py")
+
+    stale, _ = copied("stale")
+    sound_path = stale.with_suffix(".sound.json")
+    sound_path.write_text(json.dumps(json.loads(sound_path.read_text()) | {VIDEO_DIGEST: "0" * 64}))
+    code, message = upload_hook(stale)
+    assert code == 2 and "no corresponde al MP4" in message and "No pude verificar" not in message, message
 
     other, _ = copied("other")
     with other.open("ab") as video:

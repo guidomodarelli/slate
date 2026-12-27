@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from creative_review import check_creative_review
-from kinetic_delivery import video_digest
+from reel_contracts import video_digest
 from reel_contracts import EDITED_FOLDER, PIECES_FOLDER, is_version_folder_name
 from results import ERROR, OK, CheckResult, explained
 from review_sheets import review_path

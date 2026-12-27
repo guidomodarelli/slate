@@ -38,7 +38,7 @@ import numpy as np
 
 import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato del layout)
 # Los tipos de elemento se re-exportan: render.py, scenes.py y overlays.py los toman de acá (KIND_FACE no se usa acá)
-from kinetic_delivery import video_digest
+from reel_contracts import video_digest
 from reel_contracts import LAYOUT_BLENDER_KEY, LAYOUT_SECONDARY_FACE, TRANSITIONS, VIDEO_DIGEST
 from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_HYPERFRAMES, LAYOUT_EYES_KEY, LAYOUT_LETTERS_KEY,  # noqa: F401
                             LAYOUT_SCHEMA, LAYOUT_SILENT_KEY, LAYOUT_SUFFIX, companion_path)

@@ -1,23 +1,13 @@
 """Check the final export against the kinetic style requirements."""
-import hashlib
 from pathlib import Path
 
 from blender_library import UNSUPPORTED_ART, check_shots
 from kinetic_audio import RecordedCue, timing_warnings
 from reel_contracts import (ACCENT_LABEL, COMMENT_LABEL_PREFIX, KIND_GRAPHIC,
                             SCENE_LINK, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
-                            cut_times_in_video, find_project_file)
+                            cut_times_in_video, find_project_file, video_digest)
 from results import CheckResult, ERROR, WARNING
 from sound_checks import load_sound_record
-
-
-def video_digest(path):
-    """Identify the exact export even when two versions have the same duration."""
-    digest = hashlib.sha256()
-    with open(path, "rb") as video:
-        for chunk in iter(lambda: video.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def project_requirements(video):
@@ -103,7 +93,11 @@ def check_delivery(video, layout, manifest, required, layers_optional=False):
                               "regenerá los informes junto con el video final."))
     results += check_requested_resources(layout, required)
     results.extend(_artwork_records(video, layout))
-    effects = (load_sound_record(video)[0] or {}).get(SOUND_EFFECTS_KEY, [])
+    try:
+        sound, _ = load_sound_record(video)
+    except (OSError, ValueError) as error:
+        return [*results, _error(str(error))]
+    effects = (sound or {}).get(SOUND_EFFECTS_KEY, [])
     duration = layout.frame_count / layout.fps
     peaks = [RecordedCue.from_record(effect) for effect in effects
              if 0 <= float(effect[SOUND_EFFECT_TIME_KEY]) < duration]

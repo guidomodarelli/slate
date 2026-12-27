@@ -419,6 +419,21 @@ def test_editorial_plan_recognizes_a_customer_question_and_an_actual_queue(tmp_p
     assert _artwork(queue) == ("client", "queue")
 
 
+def test_kinetic_checks_the_customized_list_before_render(tmp_path, monkeypatch):
+    from constants import WHITE
+    from direction_guard import check_direction
+
+    (tmp_path / "project.txt").write_text("para: guido\nestilo: kinetic\n")
+    monkeypatch.setenv("EKIA_HYPERFRAMES", "on")
+    plan, _ = _plan(tmp_path, "Por ejemplo marca modelo y año.", identity=None)
+    group = {word.text: word for block in plan.text_blocks if isinstance(block, WordBlock)
+             for word in block.words}
+    check_direction(plan)
+    group["AÑO"].color = WHITE
+    with pytest.raises(ValueError, match="AÑO"):
+        check_direction(plan)
+
+
 def test_project_review_notes_keep_direction_but_allow_retiming(tmp_path, monkeypatch):
     from dataclasses import replace
     from direction_guard import check_direction

@@ -7,7 +7,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from director_review import check_director_review  # noqa: E402
-from kinetic_delivery import video_digest  # noqa: E402
+from reel_contracts import video_digest  # noqa: E402
 from results import ERROR, OK  # noqa: E402
 from review_fixture import audience_review  # noqa: E402
 

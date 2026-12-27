@@ -15,12 +15,14 @@ Each kinetic export includes a mix record even if its list of effects is empty.
 """
 import json
 import os
+from sys import float_info
 
 from reel_contracts import (SOUND_EFFECT_ABOVE_VOICE_KEY, SOUND_EFFECT_FAMILY_KEY, SOUND_EFFECT_KIND_KEY,
                             SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE,
                             SOUND_LIGHT_LEAKS_KEY, SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
-                            SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY, SOUND_SCHEMA, SOUND_SUFFIX,
-                            companion_path)
+                            SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY, SOUND_OVERLAP_DB_KEY,
+                            SOUND_SCHEMA, SOUND_SPEECH_OVERLAPS_KEY, SOUND_SUFFIX, VIDEO_DIGEST, companion_path,
+                            video_digest)
 from results import ERROR, INFO, OK, CheckResult
 from thresholds import (BOOM_MIN_GAP_SECONDS, EFFECT_MAX_ABOVE_VOICE_DB, INTERFACE_MAX_ABOVE_VOICE_DB,
                         MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB)
@@ -46,6 +48,17 @@ def _described(effects):
                     f"({float(effect[SOUND_EFFECT_ABOVE_VOICE_KEY]):+.1f} dB)" for effect in effects])
 
 
+def _valid_overlap(peak):
+    """A peak is a position and a signed balance against speech, both measured on this piece."""
+    if not isinstance(peak, dict):
+        return False
+    for key in (SOUND_EFFECT_TIME_KEY, SOUND_OVERLAP_DB_KEY):
+        value = peak.get(key)
+        if type(value) not in (int, float) or not -float_info.max <= value <= float_info.max:
+            return False
+    return peak[SOUND_EFFECT_TIME_KEY] >= 0
+
+
 def load_sound_record(reel_path):
     """(registro, ruta) del <reel>.sound.json, o (None, ruta) si no hay. Un registro roto es un error explícito."""
     path = companion_path(reel_path, SOUND_SUFFIX)
@@ -58,6 +71,13 @@ def load_sound_record(reel_path):
         raise ValueError(f"sound_checks.load_sound_record: no pude leer «{path}»: {error}") from error
     if not isinstance(record, dict) or record.get("schema") != SOUND_SCHEMA:
         raise ValueError(f"sound_checks.load_sound_record: «{path}» no es un registro {SOUND_SCHEMA}")
+    if record.get(VIDEO_DIGEST) != video_digest(reel_path):
+        raise ValueError(f"sound_checks.load_sound_record: «{path}» no corresponde al MP4 actual. "
+                         "Exportá el video y su informe de mezcla juntos.")
+    peaks = record.get(SOUND_SPEECH_OVERLAPS_KEY)
+    if not isinstance(peaks, list) or not all(_valid_overlap(peak) for peak in peaks):
+        raise ValueError(f"sound_checks.load_sound_record: «{path}» tiene {SOUND_SPEECH_OVERLAPS_KEY} inválido. "
+                         "Regenerá el informe de mezcla con tiempos no negativos y niveles finitos.")
     return record, path
 
 
@@ -144,7 +164,10 @@ def has_music(reel_path):
 
 def check_sound(reel_path, *, required=False):
     """Check the recorded mix. Only the kinetic engine produces this report."""
-    record, path = load_sound_record(reel_path)
+    try:
+        record, path = load_sound_record(reel_path)
+    except (OSError, ValueError) as error:
+        return [CheckResult(SOUND_CHECK_NAME, ERROR, str(error))]
     if record is None:
         if required:
             return [CheckResult(SOUND_CHECK_NAME, ERROR,

@@ -7,8 +7,8 @@ from reel_contracts import ACCENT_LABEL, KIND_GRAPHIC
 from layout_checks import eye_cover_runs   # the same eye-band measure as the verifier
 
 from ..constants import MIN_ACCENT_WORDS_PER_10_SECONDS, MIN_LINT_SECONDS
-from ..constants import BODY_MARGIN_SECONDS, CAPTION_CONCEPTS, CONCEPT_OVERLAP_SECONDS, EMPHASIS_HEIGHT_RATIO
-from ..constants import CONCEPT_BREAK_SECONDS, ENUMERATED_CONCEPTS, MAX_UNDERLINE_GAP_RATIO
+from ..concepts import emphasis_problem, layout_concepts
+from ..constants import BODY_MARGIN_SECONDS, CONCEPT_OVERLAP_SECONDS, EMPHASIS_HEIGHT_RATIO, MAX_UNDERLINE_GAP_RATIO
 from ..measures import text_height, text_words
 from ..model import ERROR, WARNING, ON_CAMERA, Finding, rule
 
@@ -92,25 +92,18 @@ def check_kinetic_emphasis(context):
                               f"Subrayado sin texto encima a los {(frame - detached + 1) / context.fps:.2f} s.",
                               "Esperá la entrada del renglón o quitá el trazo si ya se destaca por tamaño.")
                 break
-    tokens = [word.label.casefold().strip("¿?¡!.,;:…«»") for word in words]
-    for concept in CAPTION_CONCEPTS:
-        parts = concept.split()
-        for index, word in enumerate(words):
-            if tokens[index:index + len(parts)] != parts:
-                continue
-            group = words[index:index + len(parts)]
-            if any(min(after.boxes) - max(before.boxes) > context.fps * CONCEPT_BREAK_SECONDS
-                   for before, after in zip(group, group[1:])):
-                continue
-            if concept in ENUMERATED_CONCEPTS and any(
-                    not item.accent or not item.label.isupper() or item.weight != "heavy" for item in group if item.label.casefold() != "y"):
-                yield Finding("text.kinetic-emphasis", ERROR, f"Falta destacar un elemento de «{concept}».",
-                              "Dale una entrada propia a cada elemento al nombrarlo y dejalos juntos al final.")
-            shared = set.intersection(*(set(item.boxes) for item in group))
-            if len(shared) < context.fps * CONCEPT_OVERLAP_SECONDS:
-                yield Finding("text.kinetic-emphasis", ERROR,
-                              f"«{concept}» se separa a los {min(word.boxes) / context.fps:.2f} s.",
-                              "Mantené la primera palabra mientras entra la última al ritmo de la voz.")
+    for concept, group in layout_concepts(context.elements, context.fps):
+        start = min(group[0].frames) / context.fps
+        end = (max(max(item.frames) for item in group) + 1) / context.fps
+        problem = emphasis_problem(concept, group, context.fps)
+        if problem:
+            yield Finding("text.kinetic-emphasis", ERROR, problem,
+                          "Dale color, mayúsculas, peso y una entrada propia a cada dato. Dejalos juntos al final.",
+                          ((start, end),))
+        shared = set.intersection(*(set(item.frames) for item in group))
+        if len(shared) < context.fps * CONCEPT_OVERLAP_SECONDS:
+            yield Finding("text.kinetic-emphasis", ERROR, f"«{concept}» se separa a los {start:.2f} s.",
+                          "Mantené la primera palabra mientras entra la última al ritmo de la voz.", ((start, end),))
 
 
 @rule("text.reading", "tiempo de lectura y focos simultáneos", scope=ON_CAMERA, needs_layout=True)

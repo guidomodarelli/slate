@@ -31,8 +31,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 import kinetic_paths  # noqa: F401  (verification/: el contrato del registro de sonido)
-from reel_contracts import (SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE, SOUND_FAMILY_OF_KIND, SOUND_LEVEL_MEDIUM,
-                            SOUND_LEVEL_STRONG, SOUND_LEVEL_SUBTLE)
+from reel_contracts import (SOUND_EFFECT_TIME_KEY, SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE, SOUND_FAMILY_OF_KIND,
+                            SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG, SOUND_LEVEL_SUBTLE, SOUND_LEVEL_WINDOW_SECONDS,
+                            SOUND_OVERLAP_DB_KEY)
 from thresholds import MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB
 from video_io import FFMPEG
 
@@ -62,8 +63,12 @@ ENVELOPE_WINDOW_SECONDS = 0.01
 # El volumen con que se compara un efecto con la voz: el RMS en ventanas de 50 ms (lo que dura un golpe o una sílaba
 # fuerte), cada 10 ms. Las partes fuertes de la voz son el percentil 90 de esas ventanas: en un reel cortado la voz
 # ocupa casi todo el tiempo, así que el 90 cae en lo que se dice fuerte y no en los silencios.
-LEVEL_WINDOW_SECONDS = 0.05
+LEVEL_WINDOW_SECONDS = SOUND_LEVEL_WINDOW_SECONDS
 LEVEL_HOP_SECONDS = 0.01
+# Editorial triage, not a prediction of intelligibility. Ignore quiet tails and a single grazing window.
+SPEECH_HEADROOM_DB = 3.
+AUDIBLE_EFFECT_BELOW_REFERENCE_DB = 20.
+MIN_OVERLAP_WINDOWS = 2
 VOICE_REFERENCE_PERCENTILE = 90
 # Por debajo de esto no hay voz contra la cual medir (un silencio digital da −120)
 MIN_VOICE_REFERENCE_DBFS = -70.0
@@ -183,6 +188,7 @@ class SoundtrackReport:
     voice_reference_dbfs: float
     effects: list = field(default_factory=list)
     music: MixedMusic = None
+    speech_overlaps: list = field(default_factory=list)
 
 
 def levels_db(samples, sample_rate=SAMPLE_RATE):
@@ -522,6 +528,22 @@ def build_silent_soundtrack(take_path, seconds, output_wav, music_path=None, lev
     return SoundtrackReport(None, music=record)
 
 
+def _speech_overlaps(voice, effects, reference):
+    """Locate the worst simultaneous level per run. Never bridge gaps as the music ducking envelope does."""
+    speech_db = levels_db(voice)
+    effects_db = levels_db(effects)
+    balance = effects_db - speech_db
+    candidates = np.flatnonzero((speech_db >= reference - VOICE_ACTIVITY_BELOW_REFERENCE_DB)
+                                & (effects_db >= reference - AUDIBLE_EFFECT_BELOW_REFERENCE_DB)
+                                & (balance >= -SPEECH_HEADROOM_DB))
+    for run in np.split(candidates, np.flatnonzero(np.diff(candidates) > 1) + 1):
+        if len(run) < MIN_OVERLAP_WINDOWS:
+            continue
+        peak = run[np.argmax(balance[run])]
+        yield {SOUND_EFFECT_TIME_KEY: round(float(peak) * LEVEL_HOP_SECONDS + LEVEL_WINDOW_SECONDS / 2, 3),
+               SOUND_OVERLAP_DB_KEY: round(float(balance[peak]), 1)}
+
+
 def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects=False):
     """Tu voz + la música de fondo (music, un BackgroundMusic, opcional) + los efectos, cada uno a su intensidad
     respecto de la voz y sin pasarse de volumen. Escribe un wav y devuelve un SoundtrackReport con lo que midió (el
@@ -543,6 +565,8 @@ def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects
         mix += bed
         report.music = MixedMusic(os.path.basename(music.path), round(len(voice) / SAMPLE_RATE, 3), music.level_db,
                                   above, in_pauses, opening_pulse(track[:len(voice)]))
+    # The sum is what reaches the listener. Keep it separate until after ducking, without music or speech.
+    effects_bus = np.zeros_like(voice) if events else None
     for seed, event in enumerate(events):
         raw = event.synthesize(seed)
         target_dbfs = reference + SOUND_LEVEL_DB[event.family][event.level]
@@ -550,9 +574,12 @@ def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects
         start = effect_start_sample(event, effect)
         if effect_gain is not None:
             effect *= _gain_samples(effect_gain, start, len(effect))
-        mixed = mix_effect(mix, effect, start)
+        mixed = mix_effect(effects_bus, effect, start)
         above = (levels_db(mixed).max() if len(mixed) else -np.inf) - reference
         report.effects.append(MixedEffect(event.time, event.kind, event.family, event.level, round(float(above), 1), event.gesture))
+    if effects_bus is not None:
+        report.speech_overlaps = list(_speech_overlaps(voice, effects_bus, reference))
+        mix += effects_bus
     _write_mix(mix, output_wav)
     return report
 

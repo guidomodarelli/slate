@@ -30,8 +30,8 @@ from thresholds import (CUT_PROBE_SECONDS, CUT_SIBILANT_PROBE_SECONDS, ENDING_PR
                         MIN_LEAD_BEFORE_WORD_SECONDS, MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, SIBILANT_EXCESS_DB,
                         SILENCE_MARGIN_DB, VOICE_EXCESS_DB, WARN_FILE_MEGABYTES, WORD_DECAY_DB,
                         WORD_EDGE_TOLERANCE_SECONDS)
-from voice_analysis import (AFTER_THE_WORD, BEFORE_THE_WORD, analyze, is_breath, is_breath_by_timbre, load_mono,
-                            mean_db, room_margin_db)
+from voice_analysis import (AFTER_THE_WORD, BEFORE_THE_WORD, analyze, closing_level_warning, is_breath, is_breath_by_timbre,
+                            load_mono, mean_db, room_margin_db)
 
 LOUDNESS_PATTERN = re.compile(r"I:\s+(-?\d+(?:\.\d+)?) LUFS")
 BYTES_PER_MEGABYTE = 1024 * 1024
@@ -433,12 +433,16 @@ def find_ending_problems(analysis, duration, words):
 
 def check_ending(reel_path, duration, words_path):
     words = load_words(words_path) if words_path and os.path.exists(words_path) else []
-    problems = find_ending_problems(analyze(load_mono(reel_path)), duration, words)
+    analysis = analyze(load_mono(reel_path))
+    problems = find_ending_problems(analysis, duration, words)
     if problems:
         return CheckResult("Final", ERROR, "\n".join(problems))
     detail = "la última palabra suena completa"
     if not words:
         return CheckResult("Final", WARNING, detail + " (medido solo por volumen: no hay transcripción del reel)")
+    warning = closing_level_warning(analysis.energy, words)
+    if warning:
+        return CheckResult("Final", WARNING, f"{detail}. {warning}")
     return CheckResult("Final", OK, detail)
 
 
@@ -491,7 +495,11 @@ def check_director_sheets(reel_path, info, layout_path, cuts_path, sheet_frames)
 def _check_silent_loudness(reel_path):
     """A mute take without music has no volume to measure. With any sound it goes at the usual one."""
     loudness = measure_loudness(reel_path)
-    if loudness <= MUTE_LOUDNESS_LUFS and not has_music(reel_path):
+    try:
+        music = has_music(reel_path)
+    except (OSError, ValueError) as error:
+        return CheckResult("Volumen", ERROR, str(error))
+    if loudness <= MUTE_LOUDNESS_LUFS and not music:
         return not_applicable("Volumen", "la toma es muda y no lleva música")
     return check_loudness(loudness)
 

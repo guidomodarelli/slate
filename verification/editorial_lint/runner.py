@@ -41,7 +41,7 @@ def lint_reel(reel_path, measure_video=True):
         fields = project_fields(reel_path)
         severity = ERROR if is_kinetic_project(reel_path, fields) else INFO
         return [Finding("lint.cannot-measure", severity, str(error),
-                        "renderizá el reel con el motor kinético y dejá su .layout.json al lado del MP4")]
+                        "exportá el reel con Kinetic y guardá sus informes .layout.json y .sound.json junto al MP4")]
     if context.duration < MIN_LINT_SECONDS:
         from .rules.direction import check_direction
         return [*check_direction(context), Finding("lint.too-short", INFO, f"el reel dura {context.duration:.1f} s: menos de {MIN_LINT_SECONDS:g} s "

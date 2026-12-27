@@ -1,10 +1,12 @@
 """Check the effective plan at the shared entry to stills and video, before drawing or mixing."""
 from dataclasses import dataclass
+from math import ceil
 from pathlib import Path
 
 import hyperframes
 from editorial.plan import render_preferences
-from editorial_lint.constants import PULSE_SAMPLE_SECONDS, MIN_LINT_SECONDS
+from editorial_lint.concepts import Caption, concept_groups, emphasis_problem
+from editorial_lint.constants import ENUMERATED_CONCEPTS, MIN_LINT_SECONDS, PULSE_SAMPLE_SECONDS
 from editorial_lint.context import project_fields
 from editorial_lint.direction import direction_issues, opening_issue, reel_preferences, pulse_issue, zoom_directions
 from reel_contracts import SOUND_LEVEL_SUBTLE
@@ -98,6 +100,23 @@ def apply_backdrop(plan, preferences):
             scene.use_footage = preferences.footage
 
 
+def _list_problems(blocks):
+    """Check the effective plan, including any caption the editor added after planning."""
+    from text_layers import WordBlock, is_accent
+    captions = []
+    for block in blocks:
+        if not isinstance(block, WordBlock):
+            continue
+        stop = ceil(block.end * FRAMES_PER_SECOND)
+        for word in block.words:
+            start = max(0, ceil(block.video_time_of(word.start) * FRAMES_PER_SECOND))
+            captions.append(Caption(word.text, range(start, stop), is_accent(word.color), word.weight))
+    for concept, group in concept_groups(captions, FRAMES_PER_SECOND, ENUMERATED_CONCEPTS):
+        problem = emphasis_problem(concept, group, FRAMES_PER_SECOND)
+        if problem:
+            yield problem + " Dale color, mayúsculas, peso y una entrada propia a cada dato."
+
+
 def check_direction(plan):
     if plan.silent_text:
         return
@@ -125,6 +144,8 @@ def check_direction(plan):
         if issues:
             raise ValueError("Revisá el ritmo de la pieza. " + " ".join(issues))
         return
+    if duration >= MIN_LINT_SECONDS:
+        issues.extend(_list_problems(plan.text_blocks))
     if not hyperframes.available():
         issues.append("HyperFrames está desactivado o falta una dependencia. Revisá EKIA_HYPERFRAMES y el kit local.")
     cutaways = any(isinstance(scene, GraphicCutaway) for scene in plan.scenes)
