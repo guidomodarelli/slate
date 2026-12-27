@@ -1,0 +1,82 @@
+{
+  "pregunta": {
+    "pista": {
+      "archivo": "escenas/pregunta/claqueta.wav",
+      "segundos": 2.88,
+      "sha256": "3032ac178854e87459e6d7551d678b359e8c3aff4f6f156d9e0dfc06c36ce4fd",
+      "pico_s": 1.8
+    },
+    "efectos": [
+      {
+        "archivo": "sonidos/claqueta/claqueta.wav",
+        "segundos": 0.5,
+        "sha256": "3de2df9ab0c5a7aa53137d6fbfa4293255e5b9acd1df1fd54ea48c6789398389",
+        "pico_s": 0.15547917,
+        "pico_en_escena_s": 1.8,
+        "inicio_en_escena_s": 1.64452083
+      }
+    ]
+  },
+  "entrega": {
+    "pista": {
+      "archivo": "escenas/entrega/cierre.wav",
+      "segundos": 3.08,
+      "sha256": "46f0fe3ca42cfa864531729c6b44a353b8a70f5d1c89b1bf9fcabb79d94a2756",
+      "pico_s": 0.64
+    },
+    "efectos": [
+      {
+        "archivo": "sonidos/cierre/cierre.wav",
+        "segundos": 0.58,
+        "sha256": "f55d7d9d31af8831fef6b0ad853d91f33446c8cf77bb664ef02ae3521fbfe178",
+        "pico_s": 0.13239583,
+        "pico_en_escena_s": 0.64,
+        "inicio_en_escena_s": 0.50760417
+      }
+    ]
+  },
+  "publicacion": {
+    "pista": {
+      "archivo": "escenas/publicacion/solapas.wav",
+      "segundos": 3.24,
+      "sha256": "8719bc63be68fc1c4982b4e663b200668465e821cdf9bb4b78ba973f3ccd8d32",
+      "pico_s": 2.724
+    },
+    "efectos": [
+      {
+        "archivo": "sonidos/solapas/solapas.wav",
+        "segundos": 0.93,
+        "sha256": "177bb0ab8281c6b54679fdde1743d650775cb7f728f04baac6702dde3ed013b8",
+        "pico_s": 0.66302083,
+        "pico_en_escena_s": 2.724,
+        "inicio_en_escena_s": 2.06097917
+      }
+    ]
+  },
+  "envio": {
+    "pista": {
+      "archivo": "sonidos/envio/detalle.wav",
+      "segundos": 3.0,
+      "sha256": "979fd7dd45fdfab703e8bbd1577bee0d1c2afaa390c0e94b93e3422c7339ae33",
+      "pico_s": 0.1300625
+    },
+    "efectos": [
+      {
+        "archivo": "sonidos/envio/sello.wav",
+        "segundos": 0.22,
+        "sha256": "106fc32816efffb3014f5eed63c649e3fc95a1c8ddf96c90ffb9771a1e83c220",
+        "pico_s": 0.1300625,
+        "pico_en_escena_s": 0.1300625,
+        "inicio_en_escena_s": 0.0
+      },
+      {
+        "archivo": "sonidos/envio/vuelo.wav",
+        "segundos": 0.66,
+        "sha256": "7544c7adae0fc88c69f1389305df1bae08d539915476a24b479d1e0ab7144c5a",
+        "pico_s": 0.24845833,
+        "pico_en_escena_s": 2.58845833,
+        "inicio_en_escena_s": 2.34
+      }
+    ]
+  }
+}

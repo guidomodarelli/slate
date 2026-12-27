@@ -1,1 +1,17 @@
 githooks/pre-commit text eol=lf
+assets/*/recursos/** text=auto eol=lf
+assets/*/recursos/**/*.blend binary
+assets/*/recursos/**/*.dat binary
+assets/*/recursos/**/*.npy binary
+assets/*/recursos/**/*.wav binary
+assets/*/recursos/**/*.mp4 binary
+assets/*/recursos/**/*.ttf binary
+assets/*/recursos/**/*.png binary
+assets/*/recursos/**/*.webp binary
+assets/*/recursos/**/*.jpg binary
+# Conservar los avisos de las fuentes tal como los distribuyó cada autor.
+assets/*/recursos/licencias/*.OFL.txt -text -whitespace
+assets/*/recursos/muestrario.html -diff
+assets/*/fondos/** text=auto eol=lf
+assets/*/fondos/**/*.blend binary
+assets/*/fondos/**/*.png binary

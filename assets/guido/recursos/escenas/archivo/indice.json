@@ -1,0 +1,95 @@
+[
+  {
+    "archivo": "street.blend",
+    "cuadros": 79,
+    "texturas": [
+      "../../../fondos/archivo/street.png"
+    ],
+    "sha256": "9122f5e3fe70e1ec75818aba07e5de42ccb234cd47c0f5b06b1b11b9ac928147"
+  },
+  {
+    "archivo": "arc.blend",
+    "cuadros": 79,
+    "texturas": [
+      "../../../fondos/archivo/street.png"
+    ],
+    "sha256": "1f28fb51a4e5160ba6381079c8c1288b72fe7487b0bcee9429f3ce7e2facf3a2"
+  },
+  {
+    "archivo": "reverse.blend",
+    "cuadros": 79,
+    "texturas": [
+      "../../../fondos/archivo/street.png"
+    ],
+    "sha256": "bd21905bf4ecfa465281d26e55b331e270e820bcbf8fac67de10ffb5112201d8"
+  },
+  {
+    "archivo": "viewer.blend",
+    "cuadros": 58,
+    "texturas": [
+      "../../../fondos/archivo/viewer.png",
+      "texturas/street.mp4"
+    ],
+    "sha256": "32abdec1df29db7d52a20faaa40e26405ee034c4ea7f1e6ba1fdb9f28c5de489"
+  },
+  {
+    "archivo": "watch.blend",
+    "cuadros": 58,
+    "texturas": [
+      "../../../fondos/archivo/viewer.png",
+      "texturas/street.mp4"
+    ],
+    "sha256": "68664c0aa5911aa9c134f587c7dc6acde5a0f688c24747186b53c00a89c9bc84"
+  },
+  {
+    "archivo": "cinema.blend",
+    "cuadros": 58,
+    "texturas": [
+      "../../../fondos/archivo/viewer.png",
+      "texturas/arc.mp4"
+    ],
+    "sha256": "256f2258e08aa3eb674386498adb418d3c572e08495a9ab6fd90ea07cffb543a"
+  },
+  {
+    "archivo": "key.blend",
+    "cuadros": 32,
+    "texturas": [],
+    "sha256": "17bf5017ced0d75003e0ae51a164029141cb9720e8cf2402a44b2bc6e14ba375"
+  },
+  {
+    "archivo": "film.blend",
+    "cuadros": 50,
+    "texturas": [],
+    "sha256": "cfe23c69d2fc67649dcc46de53aab4c39d8f616fa0bf9d6f2f8404934fbbb1ea"
+  },
+  {
+    "archivo": "send.blend",
+    "cuadros": 35,
+    "texturas": [],
+    "sha256": "cb346c16f9cd347c75bb6d4f19cc58e201dd6b9dccd4b76108d4a75c01b6e88a"
+  },
+  {
+    "archivo": "viernes-sombra.blend",
+    "cuadros": 47,
+    "texturas": [],
+    "sha256": "e27aa61c549bff92746ab66cd380427f71ace7714cc2dd098e25e94b7b6c5956"
+  },
+  {
+    "archivo": "plegado-inicial.blend",
+    "cuadros": 75,
+    "texturas": [],
+    "sha256": "c4850222171cab7b1af2b88cf9fc14dd3ce6c08e511fea05bbb72de30a83387e"
+  },
+  {
+    "archivo": "pliegue-abierto.blend",
+    "cuadros": 75,
+    "texturas": [],
+    "sha256": "0817540a80a55627d33556b2dd1e9867a45289cc3fcb30b7ba0a40fac887d26a"
+  },
+  {
+    "archivo": "plegado-continuo.blend",
+    "cuadros": 75,
+    "texturas": [],
+    "sha256": "61667a82a757f96e8c5e78fe804856519c04f37617d221640d4ac8237c8c4359"
+  }
+]

@@ -1,0 +1,98 @@
+[
+  {
+    "gesto": "Lacre",
+    "segundo": 0.126,
+    "volumen": 0.55,
+    "velocidad": 1.02
+  },
+  {
+    "gesto": "Apoyo del sello",
+    "segundo": 0.128,
+    "volumen": 0.18,
+    "velocidad": 1.52
+  },
+  {
+    "gesto": "Clic",
+    "segundo": 0.137,
+    "volumen": 0.09,
+    "velocidad": 0.77
+  },
+  {
+    "gesto": "Apertura",
+    "segundo": 0.317,
+    "volumen": 0.34,
+    "velocidad": 1.1
+  },
+  {
+    "gesto": "Roce de la hoja",
+    "segundo": 0.474,
+    "volumen": 0.192,
+    "velocidad": 1.36
+  },
+  {
+    "gesto": "Esquina derecha",
+    "segundo": 0.668,
+    "volumen": 0.207,
+    "velocidad": 1.04
+  },
+  {
+    "gesto": "Esquina izquierda",
+    "segundo": 0.811,
+    "volumen": 0.25,
+    "velocidad": 0.91
+  },
+  {
+    "gesto": "Arista",
+    "segundo": 1.018,
+    "volumen": 0.073,
+    "velocidad": 1.17
+  },
+  {
+    "gesto": "Doblez de la punta",
+    "segundo": 1.199,
+    "volumen": 0.41,
+    "velocidad": 1.38
+  },
+  {
+    "gesto": "Giro",
+    "segundo": 1.536,
+    "volumen": 0.071,
+    "velocidad": 1.08
+  },
+  {
+    "gesto": "Apertura de alas",
+    "segundo": 1.604,
+    "volumen": 0.245,
+    "velocidad": 0.92
+  },
+  {
+    "gesto": "Segundo pliegue de alas",
+    "segundo": 1.742,
+    "volumen": 0.31,
+    "velocidad": 0.87
+  },
+  {
+    "gesto": "Planeo",
+    "segundo": 2.004,
+    "volumen": 0.045,
+    "velocidad": 0.82
+  },
+  {
+    "gesto": "Vuelo",
+    "segundo": 2.592,
+    "volumen": 0.41,
+    "velocidad": 0.985
+  },
+  {
+    "gesto": "Paso de cámara",
+    "segundo": 2.622,
+    "volumen": 0.173,
+    "velocidad": 0.858
+  },
+  {
+    "gesto": "Aire grave",
+    "segundo": 2.576,
+    "volumen": 0.12,
+    "velocidad": 0.975
+  }
+]

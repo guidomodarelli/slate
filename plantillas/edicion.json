@@ -1,0 +1,37 @@
+{
+  "perfil": {
+    "fondos": "fondos",
+    "recursos": "recursos",
+    "modelos": "recursos/modelos",
+    "escenas": "recursos/escenas",
+    "fuentes": "recursos/fuentes",
+    "musica": "recursos/musica",
+    "sonidos": "recursos/sonidos",
+    "licencias": "recursos/licencias",
+    "vistas": "recursos/vistas",
+    "generadores": "recursos/estudio"
+  },
+  "proyecto": {
+    "cortes": "cuts",
+    "piezas": "pieces",
+    "planes": "planes",
+    "guiones": "guiones"
+  },
+  "trabajo": {
+    "planes": "planes",
+    "fondos": "fondos",
+    "recursos": "recursos",
+    "escenas": "escenas",
+    "audio": "audio",
+    "video": "video",
+    "controles": "controles",
+    "registros": "registros"
+  },
+  "revision": {
+    "fondos": "fondos",
+    "recursos": "recursos",
+    "cuadros": "cuadros",
+    "avances": "avances",
+    "informes": "informes"
+  }
+}

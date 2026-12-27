@@ -1,0 +1,284 @@
+{
+  "profile": "guido",
+  "assets": {
+    "B3": {
+      "category": "Robot",
+      "title": "Medianoche",
+      "model": "modelos/robot-B3.blend",
+      "preview": "vistas/robot-B3.webp",
+      "sha256": "f7ea08f7e0ea7f7d93bd5b49c1af78f1e9ba1789e5a47d6893b67cf7c7e40a68",
+      "preview_sha256": "8a6c3e72a262913aad93985136320543bf83481060372e4ea4c44342184da4c6",
+      "status": "aprobado",
+      "design": "Cara y cuerpo elegidos por separado. La actuación se dirige para cada toma.",
+      "approval": "27/12/2026 · Guido eligió este cuerpo para B3 con traje azul, corbata y botas rojas, tras ver el giro y las tres vistas."
+    },
+    "W1": {
+      "category": "WhatsApp",
+      "title": "Esmalte verde",
+      "model": "modelos/whatsapp1.blend",
+      "preview": "vistas/whatsapp1.webp",
+      "sha256": "243515d2adbac0676a395d91552d245318196a412fc11567ecd546875085af29",
+      "preview_sha256": "f5d13660f46e240d88db4d09c0f2b7d003b5d23812b9a9265321674f6e0bf5f7",
+      "status": "aprobado",
+      "approval": "27/12/2026 · Guido eligió whatsapp1.png en la comparación de WhatsApp."
+    },
+    "W2": {
+      "category": "WhatsApp",
+      "title": "Ónix y oro",
+      "model": "modelos/whatsapp2.blend",
+      "preview": "vistas/whatsapp2.webp",
+      "sha256": "84571d0b8053c1800ea38ce065ea51241b852d2a36c7e41caae532005a6c33c4",
+      "preview_sha256": "12896c404c66e5d5193f1a886d8096a381640681b90e499043ab0ca878e7b056",
+      "status": "propuesta"
+    },
+    "W3": {
+      "category": "WhatsApp",
+      "title": "Auricular suelto",
+      "model": "modelos/whatsapp3.blend",
+      "preview": "vistas/whatsapp3.webp",
+      "sha256": "e7a76f2b1a41ddc6450357dbb13af67c275a62f2e5ac37d0ae1e6fba87ecdf1e",
+      "preview_sha256": "5c13745f1c1ba6ea32b71650cdfac9f5b87caa5bb158034ca8d7639d4bed0cc4",
+      "status": "propuesta"
+    },
+    "I1": {
+      "category": "Instagram",
+      "title": "Degradado",
+      "model": "modelos/instagram1.blend",
+      "preview": "vistas/instagram1.webp",
+      "sha256": "55edd534d3673777ab1f0be2785e57d11125aab36f0066bb59b70dc8456c34b3",
+      "preview_sha256": "117e0f803b70091cf99d5f42619cfb9d82241fa3e9a184e3dbf8b7215b48e6d9",
+      "status": "aprobado",
+      "approval": "27/12/2026 · Guido eligió instagram1.png en la comparación de Instagram."
+    },
+    "I2": {
+      "category": "Instagram",
+      "title": "Ónix y color",
+      "model": "modelos/instagram2.blend",
+      "preview": "vistas/instagram2.webp",
+      "sha256": "3b6afa4e2490b164506cff484807007a3d0a9641cffee4b2f0cf847f69562fd1",
+      "preview_sha256": "3d8d52e79f4634e9944061c8a4f7a3bc1ce0c5613bfecb425287dc4b6b470da3",
+      "status": "propuesta"
+    },
+    "I3": {
+      "category": "Instagram",
+      "title": "Cámara con lente",
+      "model": "modelos/instagram3.blend",
+      "preview": "vistas/instagram3.webp",
+      "sha256": "df99d76b9624a7d6d2489cf83ec48ab9be96ece3b076bc46e8f087466b7282a4",
+      "preview_sha256": "3da2256872393ed86e83e0fbb26a2e2e3cb8fecd524befd1e6ff5407063de3c6",
+      "status": "propuesta"
+    },
+    "F1": {
+      "category": "Facebook",
+      "title": "Círculo azul",
+      "model": "modelos/facebook1.blend",
+      "preview": "vistas/facebook1.webp",
+      "sha256": "c7b60a73729a431919183330130dbf1e3936078d1c3c2b7b75dd22ce8562a5b0",
+      "preview_sha256": "4e37ad75d4e864c82164b175d94acd07a7baf778f7800396a6c8ddc913272bee",
+      "status": "aprobado",
+      "approval": "27/12/2026 · Guido eligió facebook1.png en la comparación de Facebook."
+    },
+    "F2": {
+      "category": "Facebook",
+      "title": "Ónix y oro",
+      "model": "modelos/facebook2.blend",
+      "preview": "vistas/facebook2.webp",
+      "sha256": "6d7c4da74bcf7201265b7ec34317073db6373b00823c80cec7785e44ca28f09f",
+      "preview_sha256": "60dc3dab4ddca74902b878b76a532acc8589efab721f45ab463813670d8a6cb2",
+      "status": "propuesta"
+    },
+    "F3": {
+      "category": "Facebook",
+      "title": "Inicial suelta",
+      "model": "modelos/facebook3.blend",
+      "preview": "vistas/facebook3.webp",
+      "sha256": "99bdb797523655e684ad7164475510000202981b3b7dc26b7d90898f08a70e4a",
+      "preview_sha256": "55eefea4384751d1114970ea0280c2b509fda4ddd05093440c4f9b4649533b3e",
+      "status": "propuesta"
+    },
+    "T1": {
+      "category": "Tipografía",
+      "title": "Anton",
+      "model": "modelos/T1.blend",
+      "preview": "vistas/T1.webp",
+      "sha256": "616276dc8a95f8520f0da2ff3db54cdd47830916bec65d463f99acc914fab0ed",
+      "preview_sha256": "9e353901b1c01e9119227bbbcd9957467add827159c94cf1063004c403ebdb3c",
+      "status": "aprobado",
+      "design": "Usar Anton para énfasis.",
+      "approval": "27/12/2026 · Guido eligió T1 para énfasis."
+    },
+    "T2": {
+      "category": "Tipografía",
+      "title": "Archivo Black Italic",
+      "model": "modelos/T2.blend",
+      "preview": "vistas/T2.webp",
+      "sha256": "c0825c3a9fc2266eba829d795c59c702a78bc526bfe1050e967c3e75b829571d",
+      "preview_sha256": "4c254432e0f1792619e5e9487a17bd165f825933535f29d87a395c6fa790a375",
+      "status": "propuesta"
+    },
+    "T3": {
+      "category": "Tipografía",
+      "title": "Bricolage Grotesque",
+      "model": "modelos/T3.blend",
+      "preview": "vistas/T3.webp",
+      "sha256": "f81fcc05658765f4f53f74c2bdd3974f523bcb19cceeec52fd8609a70c488a4b",
+      "preview_sha256": "eb741847a836907bce7b0b0718382178e4ea44365fdb167589102a6612f5ad0c",
+      "status": "aprobado",
+      "design": "Usar Bricolage Grotesque para preguntas.",
+      "approval": "27/12/2026 · Guido eligió T3 para preguntas."
+    },
+    "T4": {
+      "category": "Tipografía",
+      "title": "Fraunces Italic",
+      "model": "modelos/T4.blend",
+      "preview": "vistas/T4.webp",
+      "sha256": "1873f4b7909e59cec9826ac18419eaadddb38de20f40070ab87f4ee84288316e",
+      "preview_sha256": "b02ea9bea6fbd5eb2a48e4356aae8a34766c286173b69695b0e5b7d3b1d53873",
+      "status": "propuesta"
+    },
+    "Q1": {
+      "category": "Pregunta",
+      "title": "Signo con punto rojo",
+      "model": "modelos/Q1.blend",
+      "preview": "vistas/Q1.webp",
+      "sha256": "f2f95d3a4846d5859507949a70efe9458d3795cc7114bbcf19ef3737e2fd5c76",
+      "preview_sha256": "f22ecbd7b34446341f84a380258a9bafb95a6a6d0e4c9a3930e637b9c31c71db",
+      "status": "aprobado",
+      "approval": "27/12/2026 · Guido eligió Q1, el signo con punto rojo."
+    },
+    "Q2": {
+      "category": "Pregunta",
+      "title": "Globo de diálogo",
+      "model": "modelos/Q2.blend",
+      "preview": "vistas/Q2.webp",
+      "sha256": "3bffe14724f8a88b5504532beca516a4c9d0ac91659dd79eaf6d806afe4d4249",
+      "preview_sha256": "81647398ffbb5294368bba62b3144fddd0ba769a7664b87fe3ea087c35f246bb",
+      "status": "propuesta"
+    },
+    "R1": {
+      "category": "Reel",
+      "title": "Bobina de bronce",
+      "model": "modelos/R1.blend",
+      "preview": "vistas/R1.webp",
+      "sha256": "528380014b850b23ff1540075c7d3f04fff7bd07f5f4acc622e21ebacb6b343d",
+      "preview_sha256": "872a17bb5028c2f7a1afb73a5df88fe1ebce660d8782e70b48815e5b8514e188",
+      "status": "propuesta"
+    },
+    "R2": {
+      "category": "Reel",
+      "title": "Claqueta",
+      "model": "modelos/R2.blend",
+      "preview": "vistas/R2.webp",
+      "sha256": "f21e6da80fffa81619efa01bfba71ca50418bc0d1089625a0add209a5b418206",
+      "preview_sha256": "6440c427221b650425d6dde100a0ee806c792da10f3f2a1dd19cf7ab5a4f4c92",
+      "status": "aprobado",
+      "approval": "27/12/2026 · Guido eligió R2, la claqueta."
+    },
+    "L1": {
+      "category": "Llave",
+      "title": "Llave mecánica",
+      "model": "modelos/L1.blend",
+      "preview": "vistas/L1.webp",
+      "sha256": "ba4869a2c0040686b0927c10a7a263ca90168039f880669b5e2d86459b1c4b5b",
+      "preview_sha256": "6e1da60df566f8db467ad509515f7efbd54f6d213dfc2acfd124819dee0f327a",
+      "status": "propuesta"
+    },
+    "L2": {
+      "category": "Llave",
+      "title": "Control remoto",
+      "model": "modelos/L2.blend",
+      "preview": "vistas/L2.webp",
+      "sha256": "3227cc0c37f4df571dadb60dfdeec25da70019e8ad9cfb9ac72adca551a3a491",
+      "preview_sha256": "2b459b2c6cfb0197797130ef89c2742418996228a0bf71de9994a7c74d2dc37e",
+      "status": "aprobado",
+      "approval": "27/12/2026 · Guido eligió L2, el control remoto."
+    },
+    "A1": {
+      "category": "Auto",
+      "title": "Compacto ámbar",
+      "model": "modelos/A1.blend",
+      "preview": "vistas/A1.webp",
+      "sha256": "432c085f66628aeee97b5efa7fbb0239d59bcb18b879b5fc5b4e9ddcb952d2b7",
+      "preview_sha256": "3fc4f9aca7e0bbd4d4b2fdad04a7a502fe4eee716af29cf0925d1b4c8729342b",
+      "status": "propuesta"
+    },
+    "A2": {
+      "category": "Auto",
+      "title": "Coupé granate",
+      "model": "modelos/A2.blend",
+      "preview": "vistas/A2.webp",
+      "sha256": "8979c9a0f8d8da69869f08b0c9671c93494963f57f360a214d8a0172ac92984c",
+      "preview_sha256": "1466677b9f3a7079da025ba445d444fc686ada6a6a34c58ddfa97c58a1411a3c",
+      "status": "aprobado",
+      "approval": "27/12/2026 · Guido eligió A2, la cupé roja."
+    },
+    "H1": {
+      "category": "Hora",
+      "title": "Reloj de agujas",
+      "model": "modelos/H1.blend",
+      "preview": "vistas/H1.webp",
+      "sha256": "136bcb84fee4267a0376861859c82bd9bd08c68932427e06a2c8982de8b78f49",
+      "preview_sha256": "24864e8589dbbc6c1c4ad0fe4e1a0a02d4f9cd52a658954bd62c2c0305d41620",
+      "status": "propuesta"
+    },
+    "H2": {
+      "category": "Hora",
+      "title": "Reloj de solapas",
+      "model": "modelos/H2.blend",
+      "preview": "vistas/H2.webp",
+      "sha256": "212fc74e6a7d326fd5eb81134a72f92c77210b2979bee98ddd8bf39689332f97",
+      "preview_sha256": "20f4240ad2ab4b4a20e8eddf2866e7e0a14e613f9f5ee29f24d07a5ccde4377d",
+      "status": "aprobado",
+      "approval": "27/12/2026 · Guido eligió H2, el reloj de solapas."
+    },
+    "P1": {
+      "category": "Reproducción",
+      "title": "Celular",
+      "model": "modelos/P1.blend",
+      "preview": "vistas/P1.webp",
+      "sha256": "9ec19f6efceea4c3d5a85675254064afc5e45ca53f17a890c4647eead780b1dd",
+      "preview_sha256": "faded5bb311c3cf4e29bdef0700208acdb03a5849b2f6bed4f52b589f8978e58",
+      "status": "aprobado",
+      "approval": "27/12/2026 · Guido eligió P1, el celular para mostrar el reel."
+    },
+    "P2": {
+      "category": "Reproducción",
+      "title": "Proyector",
+      "model": "modelos/P2.blend",
+      "preview": "vistas/P2.webp",
+      "sha256": "f8b4c2e0e9415e0054b5c6add4b39aba6eea0a2d1868790d11c6b5ec594d714a",
+      "preview_sha256": "3f9cefff87d6de5b8cf8b8d2954ac2d10cc8f355f01a6c57354ba747c7c5a74c",
+      "status": "propuesta"
+    },
+    "E1": {
+      "category": "Envío",
+      "title": "Avión de papel",
+      "model": "modelos/E1.blend",
+      "preview": "vistas/E1.webp",
+      "sha256": "471ebb61da12b5e99ca3ac973ef3da4e07a0105d69ab0e3d32d722d3194c041c",
+      "preview_sha256": "54ad814765770a256ded9091b9d8a4b1401fd90c72e6ca4524b013fab6ac746b",
+      "status": "propuesta"
+    },
+    "E2": {
+      "category": "Envío",
+      "title": "Sobre con sello",
+      "model": "modelos/E2.blend",
+      "preview": "vistas/E2.webp",
+      "sha256": "ae9658a0fcb079e4c83719c2bb505c26cf108f48f89f7aa926c326f33f738114",
+      "preview_sha256": "80a687ce471e7c53f312617da82e9f7a28107c61ea0a92f19b419b9300c6af84",
+      "status": "aprobado",
+      "approval": "27/12/2026 · Guido eligió E2, el sobre con sello."
+    },
+    "B3-cara": {
+      "category": "Robot",
+      "title": "Medianoche · solo cabeza",
+      "model": "modelos/robot-B3-cara.blend",
+      "preview": "vistas/robot-B3-cara.webp",
+      "preview_sha256": "69d32233e8b25b943aed992f729c9f96308f46cad68382bffc17f494a8a0a84a",
+      "status": "aprobado",
+      "approval": "27/12/2026 · Guido eligió «me gusta B3» en la comparación de visores. Solo cabeza.",
+      "design": "La elección del visor es independiente del cuerpo, la actuación y la escena del reel.",
+      "sha256": "6793301d1fdbd8d56300b0041d63ca065ee9acc1e2708341efc1a334e22edb87"
+    }
+  }
+}

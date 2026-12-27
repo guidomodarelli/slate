@@ -1,4 +1,4 @@
-# Videos y audio: pesan mucho y se guardan aparte (nunca en git)
+# Grabaciones y entregas. Las excepciones de la biblioteca están al final.
 *.mp4
 *.MP4
 *.mov
@@ -15,8 +15,25 @@
 1 References/
 3 Edited/
 
-# Biblioteca personal de Blender. Los editables y aprobaciones quedan en la máquina del cliente.
-assets/*/blender/
+# Cada cliente autoriza su propia biblioteca.
+assets/*/recursos/
+assets/*/fondos/
+!assets/guido/fondos/
+!assets/guido/recursos/
+!assets/guido/recursos/vistas/*.mp4
+!assets/guido/recursos/escenas/*/*.mp4
+!assets/guido/recursos/escenas/*/*.wav
+!assets/guido/recursos/musica/*.wav
+!assets/guido/recursos/sonidos/**/*.wav
+!assets/guido/recursos/escenas/archivo/texturas/*.mp4
+assets/*/fondos/**/*.blend[0-9]*
+assets/*/fondos/**/pruebas/
+assets/*/fondos/**/cuadros/
+assets/*/recursos/**/pruebas/
+assets/*/recursos/**/cuadros/
+assets/*/recursos/**/*.blend[0-9]*
+assets/*/recursos/estudio/informe-modelos.json
+assets/*/recursos/*.zip
 
 # Se regeneran solos: hojas de cuadros y cuadros de prueba (review/ y frames_vN/; revision/ y cuadros_vN/ son los
 # nombres de antes, que siguen en los proyectos anteriores)
@@ -35,6 +52,7 @@ Abrir Reloop en *
 EMPEZ*.txt
 QU* SE INSTALA.txt
 LEEME.txt
+!assets/guido/recursos/LEEME.txt
 
 # Python y ajustes personales de Claude Code
 __pycache__/

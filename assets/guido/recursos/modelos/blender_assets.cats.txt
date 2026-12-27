@@ -1,0 +1,25 @@
+VERSION 1
+
+cddde85a-278f-5477-bd33-ee856afd1177:Elegidos/Auto:Elegidos - Auto
+7cf7c809-e036-53dd-ac1e-e74fdda0eaca:Elegidos/Envío:Elegidos - Envío
+1541bb60-583b-588a-b571-2e104720ebd4:Elegidos/Facebook:Elegidos - Facebook
+3a956726-255a-53bc-91c8-1b9f40e8faf0:Elegidos/Hora:Elegidos - Hora
+935b9059-3446-5e94-9dcf-7aa5c62745f7:Elegidos/Instagram:Elegidos - Instagram
+b0de19d8-20b4-5c54-b098-cf3eeca564b0:Elegidos/Llave:Elegidos - Llave
+ca488f35-5a2e-5be4-ada0-f48154587d29:Elegidos/Pregunta:Elegidos - Pregunta
+1b07640e-cda8-5877-a21a-2d5e8d0b7422:Elegidos/Reel:Elegidos - Reel
+dcfb1d36-d5e0-512f-9fe0-76b7d99512fa:Elegidos/Reproducción:Elegidos - Reproducción
+f3b235db-2fec-5fdc-9dd9-a036b787fd42:Elegidos/Robot:Elegidos - Robot
+b139b95b-81db-5f0d-a3f5-03a80978efbe:Elegidos/Tipografía:Elegidos - Tipografía
+d3ce06d2-7754-534f-acad-6b2fa364cd6d:Elegidos/WhatsApp:Elegidos - WhatsApp
+0862dff3-d15c-5597-8017-537efc5ae0f9:Propuestas/Auto:Propuestas - Auto
+b572b4db-63e4-51f6-985f-d5179794e80b:Propuestas/Envío:Propuestas - Envío
+5dae7e1b-4517-54ea-b8c9-54fedd58a406:Propuestas/Facebook:Propuestas - Facebook
+cdd3451d-840a-512b-b485-acb2a4c998cd:Propuestas/Hora:Propuestas - Hora
+572d3a99-18ff-55fb-b5a5-933abb4588b1:Propuestas/Instagram:Propuestas - Instagram
+37965043-d0c1-58e1-9a2c-f806596f7ada:Propuestas/Llave:Propuestas - Llave
+76b17270-28b3-59f0-afb9-4a72964fa7ae:Propuestas/Pregunta:Propuestas - Pregunta
+a152bd8b-922a-53d7-a0b5-636a56961b76:Propuestas/Reel:Propuestas - Reel
+b1a2ebdc-199d-5cd0-bb80-1a83d7254615:Propuestas/Reproducción:Propuestas - Reproducción
+5a34827c-36ac-5536-80eb-0ac59b073c23:Propuestas/Tipografía:Propuestas - Tipografía
+6176671d-f33b-5d3a-85e8-4d8bdfb68357:Propuestas/WhatsApp:Propuestas - WhatsApp

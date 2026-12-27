@@ -1,0 +1,726 @@
+[
+  {
+    "id": "envio",
+    "title": "Del sobre al avión",
+    "description": "El sello se abre, la hoja se pliega y despega. Con la voz del reel se oyen solo el sello y el vuelo.",
+    "assets": [
+      "E2"
+    ],
+    "frames": 75,
+    "fps": 25,
+    "audio": true,
+    "model": "escenas/envio/envio.blend",
+    "sha256": "0dbcb6b1c250fd767d22302a63f2a49c7da3ffcfdccacba83c80114e903eb36c",
+    "preview": "escenas/envio/envio-con-sonido.mp4",
+    "poster": "escenas/envio/portada.webp"
+  },
+  {
+    "id": "gancho",
+    "title": "De Instagram a WhatsApp",
+    "description": "La consulta llega por Instagram y cambia de canal. La capa tiene fondo transparente.",
+    "assets": [
+      "I1",
+      "W1"
+    ],
+    "frames": 43,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/gancho/gancho.blend",
+    "sha256": "5db403123c803e6132ebaf7eb99fd0e06c88faf329a187c07525a72bf61951c3",
+    "preview": "escenas/gancho/movimiento.mp4",
+    "poster": "escenas/gancho/portada.webp"
+  },
+  {
+    "id": "pregunta",
+    "title": "De la duda al reel",
+    "description": "El punto rojo de la pregunta baja hasta la claqueta. El golpe cierra el plano.",
+    "assets": [
+      "Q1",
+      "R2"
+    ],
+    "frames": 72,
+    "fps": 25,
+    "audio": true,
+    "model": "escenas/pregunta/pregunta.blend",
+    "sha256": "4039ba881968165c6b798b8bc06c04371dfd217ef2b6bbdee32d6a40379753d7",
+    "preview": "escenas/pregunta/movimiento.mp4",
+    "poster": "escenas/pregunta/portada.webp"
+  },
+  {
+    "id": "relevo",
+    "title": "B3 recibe el encargo",
+    "description": "B3 sigue la claqueta con la mirada, la recibe y responde con un gesto.",
+    "assets": [
+      "B3",
+      "R2"
+    ],
+    "frames": 48,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/relevo/relevo.blend",
+    "sha256": "9f6d51a6f68f43c7b430cddf30642eb170a0127340bc76b7344258b7f609dbd3",
+    "preview": "escenas/relevo/movimiento.mp4",
+    "poster": "escenas/relevo/portada.webp"
+  },
+  {
+    "id": "canales",
+    "title": "Dos redes en abanico",
+    "description": "Instagram y Facebook se separan. La capa se puede superponer a una toma a cámara.",
+    "assets": [
+      "I1",
+      "F1"
+    ],
+    "frames": 39,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/canales/canales.blend",
+    "sha256": "9c14eed22b3c20df0436a83052341282a5634a45459fd9f253d4f5bc3547f535",
+    "preview": "escenas/canales/movimiento.mp4",
+    "poster": "escenas/canales/portada.webp"
+  },
+  {
+    "id": "entrega",
+    "title": "La llave y la cupé",
+    "description": "Se oye el cierre, se encienden los faros y la cupé roja cruza el plano.",
+    "assets": [
+      "L2",
+      "A2"
+    ],
+    "frames": 77,
+    "fps": 25,
+    "audio": true,
+    "model": "escenas/entrega/entrega.blend",
+    "sha256": "3f9563dbf10e764fa6c43c62db0cc18213820fffd4ca600b7c1f2be9e820acef",
+    "preview": "escenas/entrega/movimiento.mp4",
+    "poster": "escenas/entrega/portada.webp"
+  },
+  {
+    "id": "datos",
+    "title": "Marca, modelo y año",
+    "description": "Tres palabras en relieve entran de a una y quedan juntas para leerlas.",
+    "assets": [
+      "T1"
+    ],
+    "frames": 52,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/datos/datos.blend",
+    "sha256": "bcef47dc666b24a8096465df7e4807e95b5530bd552fa04379f475fa9e6d6b95",
+    "preview": "escenas/datos/movimiento.mp4",
+    "poster": "escenas/datos/portada.webp"
+  },
+  {
+    "id": "produccion",
+    "title": "El auto sale del celular",
+    "description": "B3 activa la reproducción. La cupé sale de la pantalla y vuelve al reel.",
+    "assets": [
+      "B3",
+      "P1",
+      "A2"
+    ],
+    "frames": 95,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/produccion/produccion.blend",
+    "sha256": "51de712aed74bd5573515cc60a306eb5afffabb4abd173f8c7bbcfe8c6f3b88d",
+    "preview": "escenas/produccion/movimiento.mp4",
+    "poster": "escenas/produccion/portada.webp"
+  },
+  {
+    "id": "viernes",
+    "title": "La pregunta del viernes",
+    "description": "El texto se despliega en tres líneas sobre papel. La pregunta queda a la vista.",
+    "assets": [
+      "T3"
+    ],
+    "frames": 47,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/viernes/viernes.blend",
+    "sha256": "e7ef2289d2e47c8600774db82de1f73ff4420a0f6389711a2bed0327142ed4ec",
+    "preview": "escenas/viernes/movimiento.mp4",
+    "poster": "escenas/viernes/portada.webp"
+  },
+  {
+    "id": "contacto",
+    "title": "WhatsApp en primer plano",
+    "description": "El símbolo entra de canto y gira para mostrar el relieve. El fondo es transparente.",
+    "assets": [
+      "W1"
+    ],
+    "frames": 28,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/contacto/contacto.blend",
+    "sha256": "cf039c69d2930d6832576c3ea1e49bd356e1f469b15e241d06c31e20c829bc3c",
+    "preview": "escenas/contacto/movimiento.mp4",
+    "poster": "escenas/contacto/portada.webp"
+  },
+  {
+    "id": "publicacion",
+    "title": "Las dos a las diez",
+    "description": "El reloj cambia de hora y las dos redes se alinean con el sonido de las solapas.",
+    "assets": [
+      "H2",
+      "I1",
+      "F1"
+    ],
+    "frames": 81,
+    "fps": 25,
+    "audio": true,
+    "model": "escenas/publicacion/publicacion.blend",
+    "sha256": "f875c3e1089307dcf17bd7da7f2ee1b2c35f4dd69fa985f6c27075c4dc893ad7",
+    "preview": "escenas/publicacion/movimiento.mp4",
+    "poster": "escenas/publicacion/portada.webp"
+  },
+  {
+    "id": "consulta",
+    "title": "Del reel a una consulta",
+    "description": "Al reproducirse el reel aparece WhatsApp al lado del celular. Una capa con fondo transparente.",
+    "assets": [
+      "P1",
+      "W1"
+    ],
+    "frames": 45,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/consulta/consulta.blend",
+    "sha256": "dd4120b12540f0c45dafd3308a9154ccfeeea6954c760e984eae57c3b14b1a7d",
+    "preview": "escenas/consulta/movimiento.mp4",
+    "poster": "escenas/consulta/portada.webp"
+  },
+  {
+    "id": "boca",
+    "title": "Una pregunta sobre el auto",
+    "description": "El signo sitúa el problema y la cámara acompaña el lateral del auto.",
+    "assets": [
+      "A2",
+      "Q1"
+    ],
+    "frames": 40,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/boca/boca.blend",
+    "sha256": "4b0d60d0cdb27bf4a1896b3d910831a163d605f27fe39ec04475888daf111629",
+    "preview": "escenas/boca/muestra.mp4",
+    "poster": "escenas/boca/muestra.webp",
+    "background": "salon"
+  },
+  {
+    "id": "consulta-inicial",
+    "title": "El primer contacto",
+    "description": "Instagram entrega la consulta a WhatsApp y se completa el acercamiento al mensaje.",
+    "assets": [
+      "I1",
+      "W1"
+    ],
+    "frames": 43,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/consulta-inicial/accion.blend",
+    "sha256": "4a8f8e536d3ad43dd79389a62458061413199c5070d51741c914d3d912815aa7",
+    "preview": "escenas/consulta-inicial/muestra.mp4",
+    "poster": "escenas/consulta-inicial/muestra.webp",
+    "background": "oficina",
+    "variant_source": "escenas/consulta-inicial/lectura.blend",
+    "variant_sha256": "92064054ad66d8230dd0f2d8e0825e5fa459107fc7acc10e41e37e44575d3688",
+    "original": "escenas/consulta-inicial/consulta-inicial.blend",
+    "original_sha256": "0692d9a5c52dffdce5b10b2234ebc57030d3fe362ae3aa160eb4432f848f9ddf"
+  },
+  {
+    "id": "inteligencia",
+    "title": "B3 descubre una idea",
+    "description": "El giro conduce la mirada a la expresión. Se lee el concepto completo.",
+    "assets": [
+      "B3-cara"
+    ],
+    "frames": 36,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/inteligencia/inteligencia.blend",
+    "sha256": "cd9df9690c48c166fe4f430c4481785989c2ec62eaed4bc04d7442f261cf5804",
+    "preview": "escenas/inteligencia/muestra.mp4",
+    "poster": "escenas/inteligencia/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "canales-accion",
+    "title": "Dos destinos",
+    "description": "La segunda cuenta aparece junto a la primera y ambas se identifican.",
+    "assets": [
+      "I1",
+      "F1"
+    ],
+    "frames": 49,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/canales/accion.blend",
+    "sha256": "7745d628a4f95e980fc9a94b860c49320954dfbc4ab5b3e69bd60b1fcb478e01",
+    "preview": "escenas/canales/muestra.mp4",
+    "poster": "escenas/canales/muestra.webp",
+    "background": "edicion",
+    "variant_source": "escenas/canales/lectura.blend",
+    "variant_sha256": "659f9226f7c0122fec473e832137adb7506c21daad3b0af5fd7419e3fbc18cac",
+    "original": "escenas/canales/canales.blend",
+    "original_sha256": "9c14eed22b3c20df0436a83052341282a5634a45459fd9f253d4f5bc3547f535"
+  },
+  {
+    "id": "presencial",
+    "title": "De la pregunta a la llave",
+    "description": "La pregunta introduce el control que representa el caso concreto.",
+    "assets": [
+      "Q1",
+      "L2"
+    ],
+    "frames": 65,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/presencial/presencial.blend",
+    "sha256": "9c56310ff4fe754f6411c9415b98964ccf8ad54210cfefbadfd622aee9cfb072",
+    "preview": "escenas/presencial/muestra.mp4",
+    "poster": "escenas/presencial/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "despiece",
+    "title": "Identificar el vehículo",
+    "description": "La cámara se abre y recorre el perfil del vehículo antes de revelar los datos.",
+    "assets": [
+      "A2"
+    ],
+    "frames": 61,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/despiece/accion.blend",
+    "sha256": "e5ca36679689544e411d86bb2c92972020025978e9f53709fbdabf2d69c82653",
+    "preview": "escenas/despiece/muestra.mp4",
+    "poster": "escenas/despiece/muestra.webp",
+    "background": "salon",
+    "variant_source": "escenas/despiece/lectura.blend",
+    "variant_sha256": "4bdbb75efa1de706c5975d531e52523a148c2619498237060628b4fe10f7b72d",
+    "original": "escenas/despiece/despiece.blend",
+    "original_sha256": "05c4253a23c016ed242610f9bb8587b1f6f64a4596437592890b67405031c2a0"
+  },
+  {
+    "id": "datos-accion",
+    "title": "Tres datos para leer",
+    "description": "Cada dato entra con el acento de la voz. Los tres quedan disponibles para leer.",
+    "assets": [
+      "T1"
+    ],
+    "frames": 52,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/datos/accion.blend",
+    "sha256": "d48b1231e652a56c8f67468a8d8c554b1b5abfb2769b5cb15d761f814d90fe20",
+    "preview": "escenas/datos/muestra.mp4",
+    "poster": "escenas/datos/muestra.webp",
+    "background": "salon",
+    "variant_source": "escenas/datos/lectura.blend",
+    "variant_sha256": "6b3f1cf590ae02f7b14a20bd322a0425ab35a56ed7e8b21cae96273739201a3a",
+    "original": "escenas/datos/datos.blend",
+    "original_sha256": "bcef47dc666b24a8096465df7e4807e95b5530bd552fa04379f475fa9e6d6b95"
+  },
+  {
+    "id": "guion",
+    "title": "Del encargo al guion",
+    "description": "El pliego se convierte en una claqueta que cierra.",
+    "assets": [
+      "E2",
+      "R2"
+    ],
+    "frames": 38,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/guion/guion.blend",
+    "sha256": "ea1bf73ec6ba62e2ec6f5dd4328152bc71606b2d80213de869d8212460e1f14f",
+    "preview": "escenas/guion/muestra.mp4",
+    "poster": "escenas/guion/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "produccion-accion",
+    "title": "El contenido en primer plano",
+    "description": "B3 muestra en el teléfono el guion, el auto y el texto que sale junto al video.",
+    "assets": [
+      "B3",
+      "P1",
+      "A2"
+    ],
+    "frames": 95,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/produccion/lectura.blend",
+    "sha256": "c61bd9cc46c594bf47f4b4114506fed877e10259f0cb945b2c199dd07bcf00aa",
+    "preview": "escenas/produccion/muestra.mp4",
+    "poster": "escenas/produccion/muestra.webp",
+    "background": "edicion",
+    "original": "escenas/produccion/produccion.blend",
+    "original_sha256": "51de712aed74bd5573515cc60a306eb5afffabb4abd173f8c7bbcfe8c6f3b88d"
+  },
+  {
+    "id": "proyeccion",
+    "title": "Reproducir el reel",
+    "description": "El botón indica que empieza el ejemplo.",
+    "assets": [
+      "R2"
+    ],
+    "frames": 39,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/proyeccion/proyeccion.blend",
+    "sha256": "41609c4e5e7a55b6626595ebd959773dec8ce49a702853f8857c5e021435b863",
+    "preview": "escenas/proyeccion/muestra.mp4",
+    "poster": "escenas/proyeccion/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "viernes-accion",
+    "title": "Tiempo para una pregunta",
+    "description": "La cámara rodea las letras de la pregunta y se acerca a la fecha mientras se lee.",
+    "assets": [
+      "T3"
+    ],
+    "frames": 47,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/viernes/accion.blend",
+    "sha256": "6015300eb100779ce77a9c2881435b4ef7ee57c3d33e8b5792f05eca11e072fd",
+    "preview": "escenas/viernes/muestra.mp4",
+    "poster": "escenas/viernes/muestra.webp",
+    "background": "oficina",
+    "variant_source": "escenas/viernes/lectura.blend",
+    "variant_sha256": "ae58a66ea79fe1c0ab120f6c03fcc5cca9ef9aba13c05b7da5a96cef12e267f8",
+    "original": "escenas/viernes/viernes.blend",
+    "original_sha256": "e7ef2289d2e47c8600774db82de1f73ff4420a0f6389711a2bed0327142ed4ec"
+  },
+  {
+    "id": "envio-accion",
+    "title": "Del pliegue al despegue",
+    "description": "El pliegue y el vuelo conducen al canal de envío.",
+    "assets": [
+      "E2"
+    ],
+    "frames": 58,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/envio/lectura.blend",
+    "sha256": "8bc2b3ee2e1fdc7c3b49711aaa2eb98e303ae11b3af355b9a0d2599770bce02c",
+    "preview": "escenas/envio/muestra.mp4",
+    "poster": "escenas/envio/muestra.webp",
+    "background": "oficina",
+    "source_frames": 75,
+    "original": "escenas/envio/envio.blend",
+    "original_sha256": "0dbcb6b1c250fd767d22302a63f2a49c7da3ffcfdccacba83c80114e903eb36c"
+  },
+  {
+    "id": "mensaje",
+    "title": "Llegó un mensaje",
+    "description": "Se entiende el destino. La marca se retira al cambiar la frase.",
+    "assets": [
+      "W1"
+    ],
+    "frames": 25,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/mensaje/accion.blend",
+    "sha256": "8c49c2a8f3b39de7a9ed84d6b146729c040ae72fdede08e3a40f9f9083f4b2b7",
+    "preview": "escenas/mensaje/muestra.mp4",
+    "poster": "escenas/mensaje/muestra.webp",
+    "background": "oficina",
+    "variant_source": "escenas/mensaje/lectura.blend",
+    "variant_sha256": "9f1d07418158d42dc985dcce06ff4ee21b2c7456efbe8d56a6c5db4f6435c958",
+    "original": "escenas/mensaje/mensaje.blend",
+    "original_sha256": "6ff4a30caf59f71d1ac135a8b6f15bc07045c3ef940b0f3f5094ed0943d77a7a"
+  },
+  {
+    "id": "conexion",
+    "title": "Conectar las cuentas",
+    "description": "La unión crece desde Instagram y los logos terminan de orientarse al conectar las cuentas.",
+    "assets": [
+      "I1",
+      "F1"
+    ],
+    "frames": 35,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/conexion/accion.blend",
+    "sha256": "55464f1aa5b990cd02bf89693c3426e5c8158d15d5d6267eb418ab19da4ff08a",
+    "preview": "escenas/conexion/muestra.mp4",
+    "poster": "escenas/conexion/muestra.webp",
+    "background": "edicion",
+    "variant_source": "escenas/conexion/lectura.blend",
+    "variant_sha256": "b06e5c73ec0707c9b1d6359da96682e548a4f114d124335e955d378f1536f258",
+    "original": "escenas/conexion/conexion.blend",
+    "original_sha256": "ef1c3684d92ad1b2290b8a4ede167d9a92e52827381735eb2f8755b70a30167d"
+  },
+  {
+    "id": "publicacion-accion",
+    "title": "La hora exacta",
+    "description": "Las marcas se despliegan en dos tiempos y se orientan al frente antes del cambio de hora.",
+    "assets": [
+      "H2",
+      "I1",
+      "F1"
+    ],
+    "frames": 81,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/publicacion/accion.blend",
+    "sha256": "131132a3823fc9fa017a935e5324c9a948282dcbac8c65983daa74425c861702",
+    "preview": "escenas/publicacion/muestra.mp4",
+    "poster": "escenas/publicacion/muestra.webp",
+    "background": "edicion",
+    "variant_source": "escenas/publicacion/lectura.blend",
+    "variant_sha256": "30db9fee70edadbebdf86d263c6ae7d718f5b7f64ec768fc8fba02ab4153a11b",
+    "original": "escenas/publicacion/publicacion.blend",
+    "original_sha256": "f875c3e1089307dcf17bd7da7f2ee1b2c35f4dd69fa985f6c27075c4dc893ad7"
+  },
+  {
+    "id": "automatico",
+    "title": "B3 comprueba la hora",
+    "description": "La cámara pasa del reloj a B3 mientras comprueba el horario y asiente.",
+    "assets": [
+      "B3",
+      "H2"
+    ],
+    "frames": 58,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/automatico/accion.blend",
+    "sha256": "5d875cd88d2883c41a702873de091f2f9a33ba5d81be71547eed5589d4c95d9d",
+    "preview": "escenas/automatico/muestra.mp4",
+    "poster": "escenas/automatico/muestra.webp",
+    "background": "oficina",
+    "variant_source": "escenas/automatico/lectura.blend",
+    "variant_sha256": "01ba07e19949944e2e1c449429116c69b9d6c2a7565ff12ea60ffb0a96de3124",
+    "original": "escenas/automatico/automatico.blend",
+    "original_sha256": "2a5a645b53b39d80e6f747b00eb37098bdf07ef1318ab7a545067288b316756c"
+  },
+  {
+    "id": "consulta-accion",
+    "title": "Del teléfono al mensaje",
+    "description": "La consulta de WhatsApp sale del celular y se puede leer.",
+    "assets": [
+      "P1",
+      "W1"
+    ],
+    "frames": 45,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/consulta/accion.blend",
+    "sha256": "5278869a5df9d1709add8f18909cf2fa2649c5a3026d80ad08077854d0ebf171",
+    "preview": "escenas/consulta/muestra.mp4",
+    "poster": "escenas/consulta/muestra.webp",
+    "background": "oficina",
+    "variant_source": "escenas/consulta/lectura.blend",
+    "variant_sha256": "21af13bb13a9d9c22f90339aedeba93bb6ce7d5993f2d8e79db2288b576b7936",
+    "original": "escenas/consulta/consulta.blend",
+    "original_sha256": "dd4120b12540f0c45dafd3308a9154ccfeeea6954c760e984eae57c3b14b1a7d"
+  },
+  {
+    "id": "asesoria",
+    "title": "Entrega de la llave",
+    "description": "El mando se orienta hacia quien mira y la cámara descubre el vehículo que se cotiza.",
+    "assets": [
+      "A2",
+      "L2"
+    ],
+    "frames": 47,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/asesoria/accion.blend",
+    "sha256": "15c839b5068f7582387072566f7ab7210a2a224d267aa74c04392a6cf1f1aa6b",
+    "preview": "escenas/asesoria/muestra.mp4",
+    "poster": "escenas/asesoria/muestra.webp",
+    "background": "salon",
+    "variant_source": "escenas/asesoria/lectura.blend",
+    "variant_sha256": "2c308632d3121abc764f721d451b3fcae9137610a0d512359418087396469b4c",
+    "original": "escenas/asesoria/asesoria.blend",
+    "original_sha256": "bc206e0e31c4db77bafc79298e8518b3cc1ca690940ad6abbd50fd68dfa45e52"
+  },
+  {
+    "id": "clientes",
+    "title": "La duda sale del teléfono",
+    "description": "La pregunta emerge de la pantalla, queda la invitación.",
+    "assets": [
+      "Q1",
+      "P1"
+    ],
+    "frames": 59,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/clientes/clientes.blend",
+    "sha256": "a695814917b1327fc6f457504e96da42054c9584d6c44c0b521b17c6bb2927f1",
+    "preview": "escenas/clientes/muestra.mp4",
+    "poster": "escenas/clientes/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "demo",
+    "title": "B3 recibe tu pedido",
+    "description": "B3 recibe el pedido mientras se lee la acción final.",
+    "assets": [
+      "B3",
+      "E2"
+    ],
+    "frames": 44,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/demo/demo.blend",
+    "sha256": "250f65da3746af2e5db71da9401f2db33d3e9144a3f650a39200e6ca7434fa38",
+    "preview": "escenas/demo/muestra.mp4",
+    "poster": "escenas/demo/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "mirada-cinta",
+    "title": "Una idea para dos redes",
+    "description": "B3 sigue con la mirada el reel antes de dirigirlo a las dos redes",
+    "assets": [
+      "B3-cara",
+      "I1",
+      "F1",
+      "A2"
+    ],
+    "frames": 85,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/mirada-cinta/mirada-cinta.blend",
+    "sha256": "4c009f963be0d0bde48d4e9dcd5f1c2daf6ad038d7d2cd65c8568e0ae405a30f",
+    "preview": "escenas/mirada-cinta/muestra.mp4",
+    "poster": "escenas/mirada-cinta/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "apertura-control",
+    "title": "El control abre la cupé",
+    "description": "El control desbloquea la cupé y activa sus luces",
+    "assets": [
+      "A2",
+      "L2",
+      "T3"
+    ],
+    "frames": 142,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/apertura-control/apertura-control.blend",
+    "sha256": "62715c4dd153867b66fe19ef0ef0829008c42539bfaac47b539aea007a559a85",
+    "preview": "escenas/apertura-control/muestra.mp4",
+    "poster": "escenas/apertura-control/muestra.webp",
+    "background": "salon"
+  },
+  {
+    "id": "datos-marcados",
+    "title": "Tres datos para cotizar",
+    "description": "El lápiz marca los tres datos elegidos en la hoja",
+    "assets": [
+      "E2",
+      "T1"
+    ],
+    "frames": 113,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/datos-marcados/datos-marcados.blend",
+    "sha256": "5c2257de1e912a6aa2966fba3172e311f9ffad5f86af74aed3b94c38e05d6e87",
+    "preview": "escenas/datos-marcados/muestra.mp4",
+    "poster": "escenas/datos-marcados/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "corte-directo",
+    "title": "B3 monta la película",
+    "description": "B3 recorta y une las dos tomas de la cupé",
+    "assets": [
+      "B3",
+      "A2",
+      "T3"
+    ],
+    "frames": 95,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/corte-directo/corte-directo.blend",
+    "sha256": "bffff6ffc25373613fe3262a662a0fa5c85df0d9da9f4db486f8ffddcd9aa6ad",
+    "preview": "escenas/corte-directo/muestra.mp4",
+    "poster": "escenas/corte-directo/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "cinta-ruta",
+    "title": "De la película a la ruta",
+    "description": "La película se vuelve ruta y la cupé sale del celular",
+    "assets": [
+      "P1",
+      "A2",
+      "T3"
+    ],
+    "frames": 86,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/cinta-ruta/cinta-ruta.blend",
+    "sha256": "5db91457e31f63b7f0fde2acc9960a9c41bc208a02d9b815d828c3983fb8e86e",
+    "preview": "escenas/cinta-ruta/muestra.mp4",
+    "poster": "escenas/cinta-ruta/muestra.webp",
+    "background": "salon"
+  },
+  {
+    "id": "dos-salidas",
+    "title": "Dos redes a la misma hora",
+    "description": "El reloj da las diez y la misma pieza se publica en las dos redes",
+    "assets": [
+      "H2",
+      "I1",
+      "F1",
+      "A2"
+    ],
+    "frames": 81,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/dos-salidas/dos-salidas.blend",
+    "sha256": "01829a4ccd7eb56a9a1274b51988ce470b7777c873c2f6e7d2ad279ae68773ae",
+    "preview": "escenas/dos-salidas/muestra.mp4",
+    "poster": "escenas/dos-salidas/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "pedido-precio",
+    "title": "El avión trae una consulta",
+    "description": "El avión entrega la pregunta por el precio en WhatsApp",
+    "assets": [
+      "P1",
+      "W1",
+      "E2",
+      "A2",
+      "T3",
+      "T1"
+    ],
+    "frames": 45,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/pedido-precio/pedido-precio.blend",
+    "sha256": "ef5d74e00bc28f256b913f16a69d22c21c19ee5bc6ec93c36ec8f92c2e264f92",
+    "preview": "escenas/pedido-precio/muestra.mp4",
+    "poster": "escenas/pedido-precio/muestra.webp",
+    "background": "oficina",
+    "source_takes": [
+      "envio"
+    ]
+  },
+  {
+    "id": "presupuesto",
+    "title": "Una cotización para el cliente",
+    "description": "El productor prepara el presupuesto del auto por el que le consultaron",
+    "assets": [
+      "A2",
+      "T1"
+    ],
+    "frames": 47,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/presupuesto/presupuesto.blend",
+    "sha256": "b877c595ea40f3585e3dccc2fba1745011b31cb1ecc3b27b9943f81eff097fd9",
+    "preview": "escenas/presupuesto/muestra.mp4",
+    "poster": "escenas/presupuesto/muestra.webp",
+    "background": "oficina"
+  }
+]
