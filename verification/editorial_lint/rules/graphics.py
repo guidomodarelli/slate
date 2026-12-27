@@ -1,8 +1,11 @@
 """Graphics: they must read on a phone and at least one must be a big scene. Whether illustrations exist at all is
 checked by "Capas" (editorial_checks.check_kinetic_layers), with the same definition of illustration."""
-from ..constants import (BIG_SCENE_ERROR_MIN_SECONDS, BIG_SCENE_MIN_AREA_SHARE, BIG_SCENE_WARN_MIN_SECONDS,
+from layout_checks import visibility_runs
+
+from ..constants import (DRIFT_ENTRY_SECONDS, DRIFT_EXIT_SECONDS, DRIFT_MIN_TRAVEL_SHARE, DRIFT_MIN_REVERSALS,
+                         BIG_SCENE_ERROR_MIN_SECONDS, BIG_SCENE_MIN_AREA_SHARE, BIG_SCENE_WARN_MIN_SECONDS,
                          MIN_ILLUSTRATION_SIDE_PX, SMALL_ILLUSTRATION_ERROR_SHARE)
-from ..measures import illustrations_of
+from ..measures import illustrations_of, is_illustration
 from ..model import GRAPHICS_LAYER, ERROR, WARNING, Finding, rule, span_text
 
 
@@ -65,13 +68,73 @@ def check_stretched_edge(context):
                       spans)
 
 
+def _cycles(placements, axis, threshold):
+    """Count distinct reversals with hysteresis. Ignore tiny changes and one-way travel."""
+    initial = placements[0]
+    extreme, direction, reversals = initial[axis], 0, 0
+    previous = initial[axis]
+    for placement in placements[1:]:
+        value = placement[axis]
+        delta = value - extreme
+        if delta * direction > 0:
+            extreme = value
+        elif abs(delta) >= threshold:
+            if direction:
+                reversals += 1
+            direction = 1 if delta > 0 else -1
+            extreme = value
+        # A folding object can move back and forth on one axis without returning to its original pose.
+        crossed = (previous - initial[axis]) * (value - initial[axis]) < 0
+        if reversals >= DRIFT_MIN_REVERSALS and all(
+                abs(current - origin) <= threshold or (index == axis and crossed)
+                for index, (current, origin) in enumerate(zip(placement, initial))):
+            return True
+        previous = value
+    return False
+
+
+def _placement(box):
+    left, top, right, bottom = box
+    return ((left + right) / 2, (top + bottom) / 2, right - left, bottom - top)
+
+
+@rule("graphics.drift", "oscilación repetida de un gráfico", needs_layout=True)
+def check_graphic_drift(context):
+    """A repeating movement can be meaningful, so let the reviewer decide from the exported shot."""
+    threshold = context.size[0] * DRIFT_MIN_TRAVEL_SHARE
+    for graphic in context.elements:
+        if not is_illustration(graphic):
+            continue
+        for first, last in visibility_runs(graphic.boxes):
+            start = first + round(context.fps * DRIFT_ENTRY_SECONDS)
+            stop = last + 1 - round(context.fps * DRIFT_EXIT_SECONDS)
+            if stop - start < DRIFT_MIN_REVERSALS + 2:
+                continue
+            placements = [_placement(graphic.boxes[frame]) for frame in range(start, stop)]
+            if any(_cycles(placements, axis, threshold) for axis in range(len(placements[0]))):
+                span = start / context.fps, stop / context.fps
+                yield Finding("graphics.drift", WARNING,
+                              f"«{graphic.label}» oscila de {span[0]:.2f} a {span[1]:.2f} s.",
+                              "Revisá si cada vuelta demuestra algo. Si sobra, frená el objeto tras el gesto.",
+                              (span,))
+
+
 @rule("graphics.hold", "continuidad de la acción gráfica", needs_layout=True)
 def check_graphic_holds(context):
     """Compare against the last meaningful change, ignoring small oscillations and captions."""
-    from ..constants import MAX_GRAPHIC_HOLD_SECONDS, MIN_GRAPHIC_CHANGE_SHARE
-    from ..measures import is_illustration
+    from ..constants import GRAPHIC_HOLD_ERROR_SECONDS, MAX_GRAPHIC_HOLD_SECONDS, MIN_GRAPHIC_CHANGE_SHARE
     if not context.reel_preferences or not context.reel_preferences.dynamic:
         return
+    if context.graphic_holds is not None:
+        for start, stop in context.graphic_holds:
+            length = round((stop - start) * context.fps)
+            severity = ERROR if length >= GRAPHIC_HOLD_ERROR_SECONDS * context.fps else WARNING
+            yield Finding("graphics.hold", severity,
+                          f"Recurso sin cambio visible de {start:.2f} a {stop:.2f} s.",
+                          "Continuá el gesto, cambiá el foco o adelantá el siguiente paso sin acortar la lectura.",
+                          ((start, stop),))
+        return
+    # Without video, positions can suggest a hold but cannot prove a freeze.
     frames = {}
     for element in context.elements:
         if is_illustration(element):

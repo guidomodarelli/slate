@@ -55,7 +55,7 @@ Completá estos campos en la raíz del registro de cada versión hablada. Usá s
 | `first_view` | `frame`, `one`, `three` con lo que se entiende al inicio, al segundo y a los tres segundos que existan. `question` con la incógnita y `exit` con `at` y `evidence` sobre el primer riesgo de abandono. Registrá la lectura previa a las notas y sus límites. |
 | `creative` | Una respuesta con `at` y `evidence` por cada [pregunta editorial](../skill-rules/revisor-reels.md#preguntas-que-sobreviven-a-una-verificación-en-verde). Las claves son `clarity`, `curiosity`, `surprise`, `recall`, `identification`, `desire`, `originality` y `action`. Usá evidencia distinta para cada respuesta, sin puntajes adicionales. |
 | `arc` | Lista ordenada de tres o más momentos con `at`, `energy` (1, 2 o 3, relativa a la pieza), `picture` y `sound`. Empezá en los primeros tres segundos e incluí el último tercio. Mostrá un ascenso y un descenso. Las piezas por debajo del mínimo del linter quedan exceptuadas. |
-| `depth` | Por cada plano en `blender_frames` del layout, anotá `shot` con el identificador exacto y sus códigos cuando corresponda, dos instantes visibles distintos `at` y `until` (ambos dentro del plano, iguales solo si dura un cuadro), `shape`, `reflection` y `shadow`. Contrastá en el video final qué transmite el relieve. |
+| `depth` | Por cada plano en `blender_frames` del layout, anotá `shot` con el identificador exacto y sus códigos cuando corresponda, dos instantes visibles distintos `at` y `until` (ambos dentro del plano, iguales solo si dura un cuadro), `shape`, `material` y `shadow`. Contrastá espesor, respuesta del material a la luz y sombra, incluso en mate. Explicá en `movement` qué cambia después de la entrada hasta el corte y en `pause` dónde baja la intensidad, qué se puede leer y cómo continúa la acción. Contrastá todo intervalo marcado por `graphics.hold` con la imagen real. Incluí objetos secundarios y cámara. |
 | `robot` | Por orden de aparición de cada plano con un modelo de categoría `Robot` en la biblioteca de la persona, registrá `at`, `intent`, `gesture` y `result`. Omití esta lista si no aparece. |
 | `learning` | Explicá en `rule`, `verifier` y `reviewer` qué se corrigió o por qué se conserva cada frente. En `direccion.md` dejá los hallazgos por segundo, responsable, prueba y decisión de montaje o motor. |
 
@@ -69,3 +69,42 @@ Para 8 segundos vistos por completo por una persona alcanza este registro de cob
   ]
 }
 ```
+
+### Relato visual
+
+La pasada en silencio descubre qué puede contar mejor la imagen. Comparala con el montaje hablado antes de decidir. Una palabra visible forma parte de la puesta. Una voz en off puede ser necesaria en una frase o conducir toda la obra. No se exige comprender todo sin audio, ni se calculan porcentajes o descuentos por elegir ese recurso.
+
+Cuando todos los cuadros son de Blender y no hay presentador registrado, el control pregunta por el hilo que une la apertura y el desenlace. Con presentador y gráficos pregunta por la interacción breve y el relevo de foco. Para otros montajes, elegí la lectura con el guion y los planos reales. La presencia de una pista o el desplazamiento de un objeto no prueban que el relato se entienda.
+
+En **cada reel hablado** guardá un `challenge` en la raíz. Los revisores prueban otra puesta en el tiempo disponible. El editor conserva en el registro la comparación que más importa, incluso si el video pasa todos los controles. Si la actual gana, usá `at`, `alternative` y `keep`. Si se pierde una acción importante, usá `at` y `criterion` y registrá problema, efecto y alternativa en un descuento de ese criterio en el mismo segundo. Una sola causa se descuenta una vez. Una propuesta de gusto puede quedar en `direccion.md`. Mientras una observación en `opportunities` siga sin decisión, el control devuelve el problema y la propuesta sin asignar notas.
+
+**Contrastá cada idea con la imagen**, incluso si el plan omitió la acción. Kinetic avisa antes de renderizar con `story.exchange`. El verificador de entrega vuelve a buscar intercambios en las palabras usadas en esa exportación. Reconoce algunos giros en español como «te preguntan», «me piden» o «le entregás». Solo encuentra indicios. La [pasada crítica](../skill-rules/revisor-reels.md#buscar-la-acción-que-falta) incluye las relaciones implícitas y los otros idiomas.
+
+Por cada aviso, guardá una sola decisión en `visual_story.exchanges` con el segundo del verbo en `at` a dos decimales. Puede abarcar varios planos. Las tres opciones son las siguientes.
+
+- `shown` describe quién inicia en `initiative`, qué hace la otra parte en `response`, cuándo en `responds_at` y cómo se distingue ese intercambio de otra acción posible en `distinction`. Si la acción empieza antes o después de la palabra, indicá su tiempo real en `initiates_at`. La reacción puede anticiparse a la locución.
+- `narrated` describe en `evidence` lo que ocupa el plano, ensaya otra puesta en `alternative` y explica en `keep` por qué gana la voz o una decisión de texto. Sirve también cuando el detector confundió una frase. No quita puntos.
+- `gap` vincula mediante `criterion` el hallazgo al único descuento correspondiente, con el mismo `at`. La revisión señala la corrección pendiente. Si el problema es también el más importante de la pieza, se puede referenciar en `challenge` sin duplicar el descuento.
+
+Si falta una decisión, la revisión queda sin puntuar y se bloquea la entrega. Una carencia documentada con `gap` conserva el puntaje con descuento y produce un aviso de dirección aunque los ocho criterios lleguen al mínimo. Mantené el dictamen «corregir» hasta resolverla y comprobar la versión corregida. El permiso para revisar un borrador sigue teniendo el alcance acordado con la persona.
+
+Así quedaría una decisión de cada tipo en un ejemplo hipotético. El hallazgo de composición a 5,4 s debe existir también en `criteria.composition.deductions`.
+
+```json
+{
+  "challenge": {"at": 5.4, "criterion": "composition"},
+  "visual_story": {
+    "exchanges": [
+      {"at": 1.2, "mode": "shown", "initiative": "Ella señala una pieza astillada.", "responds_at": 1.8, "response": "El técnico se inclina y marca la fisura.", "distinction": "Ambas manos coinciden sobre la misma mesa."},
+      {"at": 3.6, "mode": "narrated", "evidence": "Vemos la reacción de la dueña al precio.", "alternative": "Mostrar al técnico recitando el presupuesto.", "keep": "La voz ya da la cifra y la mirada anticipa la decisión."},
+      {"at": 5.4, "mode": "gap", "criterion": "composition"}
+    ],
+    "moments": [
+      {"shot": "taller", "at": 2.2, "action": "El técnico separa la bisagra.", "result": "Se descubre la fisura."},
+      {"at": 4.2, "support": "La fecha escrita aclara cuándo vuelve la dueña."}
+    ]
+  }
+}
+```
+
+Si el plan declara `demostracion: taller | El técnico desmonta la bisagra` para `blender: taller`, ubicá la acción observada y su resultado en `moments`, en un segundo visible de cada aparición y con el mismo nombre en `shot` sin códigos de modelos. Si la demostración falló, describí qué ocurrió realmente y registrá el problema. Un movimiento de otro plano o una nota de voz suelta dejan la revisión pendiente. Para los demás planos `moments` es opcional. El control verifica la cobertura y las referencias. El juicio sobre lo que cuenta la acción corresponde al revisor.

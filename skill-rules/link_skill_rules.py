@@ -1,16 +1,11 @@
-"""Mantiene las reglas propias de las skills del kit dentro del repo.
+"""Check project-local Codex and Claude skill entries against their shared rules.
 
-Las skills del kit (editar-reels, feedback-reloop…) viven en ~/.claude/skills y el instalador del kit las reemplaza
-en cada actualización, conservando solo la sección «## Mis reglas». Esas reglas son de esta carpeta, así que su
-fuente única es el repo: skill-rules/<skill>.md. En la skill instalada, «Mis reglas» queda con una sola línea que
-apunta al archivo del repo (y esa línea sobrevive a las actualizaciones del kit).
-
-Sin opciones: en cada skill del kit, pasa al repo las reglas que hayan quedado sueltas en «Mis reglas» (sin
-duplicarlas) y deja el puntero. Con --check no cambia nada: sale con 1 si hay reglas sueltas o falta un puntero. En
-una compu sin las skills del kit no hay nada que revisar (lo corre el hook de pre-commit, githooks/pre-commit).
+Only an explicit --skills directory can supply external rules for import.
+Pass --check to inspect that installation without modifying it.
 """
 import os
 import re
+from pathlib import Path
 import sys
 
 SKILL_RULES_FOLDER = os.path.dirname(os.path.abspath(__file__))
@@ -22,8 +17,10 @@ from cli_common import SpanishParser, UsageError, add_standard_options, use_utf8
 use_utf8_output()
 
 PROGRAM = "link_skill_rules.py"
+PROGRAM_DESCRIPTION = "Comprueba las entradas de Codex y Claude del proyecto y sus reglas compartidas."
 TOOL_VERSION = "1.0.0"
-DEFAULT_SKILLS_FOLDER = os.path.join(os.path.expanduser("~"), ".claude", "skills")
+PROJECT_SKILLS = ("editar-reels", "feedback-reloop")
+AGENT_FOLDERS = (".agents", ".claude")
 SKILL_FILENAME = "SKILL.md"
 KIT_RULES_HEADER = "## Mis reglas"      # la marca que conserva el instalador del kit (instalar.py, «MARCA»)
 KIT_INTRO_PREFIX = "(Acá se suman"      # la línea del kit que explica la sección; el instalador la vuelve a poner
@@ -35,18 +32,12 @@ REPO_RULES_HEADER = "## Reglas"
 RULES_SUFFIX = ".md"
 BULLET = "- "
 EXIT_OK, EXIT_PROBLEMS, EXIT_USAGE = 0, 1, 2
-POINTER_TEMPLATE = ("- **Las reglas propias de esta skill están en el repo de la carpeta de trabajo: "
-                    "`skill-rules/{skill}.md`.** Leelas antes de usar la skill (si chocan con lo de arriba, ganan ellas). "
-                    "Las nuevas se suman ahí, no acá.")
-REPO_FILE_TEMPLATE = """# Reglas propias de la skill «{skill}»
+POINTER_TEMPLATE = ("- Antes de usar esta skill, leé y aplicá `skill-rules/{skill}.md` desde la raíz del proyecto. "
+                    "Esa guía tiene prioridad. Guardá ahí las nuevas reglas compartidas.")
+REPO_FILE_TEMPLATE = """# Reglas de {skill}
 
-Lo que se aprendió con los videos de esta carpeta y vale para cualquier video hecho con la skill `{skill}` del kit.
-La skill vive en `~/.claude/skills/{skill}` y el kit la reemplaza en cada actualización; estas reglas son de la
-carpeta y su fuente única es este archivo. Si alguna choca con lo que dice la skill, gana la de acá. Lo que es de un
-estilo va a su ficha (`styles/<estilo>/STYLE.md`) y lo que es de una persona, a la suya (`profiles/<nombre>.md`).
-
-En «Mis reglas» de la skill instalada queda solo una línea que apunta acá. Si aparecen reglas sueltas ahí,
-`python skill-rules/link_skill_rules.py` las pasa a este archivo.
+Esta guía es la fuente de las reglas compartidas por el proyecto. Los criterios personales
+van al perfil y los de cada estilo a su ficha.
 
 {header}
 """
@@ -168,13 +159,42 @@ def sync(skills_folder, rules_folder, check_only):
     return done, problems
 
 
+def project_problems(rules_folder):
+    """Check both tracked entries even if there are no personal installations."""
+    guides = Path(rules_folder).absolute()
+    root = guides.parent.resolve()
+    problems = []
+    for name in PROJECT_SKILLS:
+        guide = root / guides.name / f"{name}.md"
+        if guide.resolve() != guide or not guide.is_file() or not guide.read_text(encoding="utf-8").strip():
+            problems.append(f"{name} necesita la guía local {guide.relative_to(root)}.")
+        copies = []
+        for agent in AGENT_FOLDERS:
+            entry = root / agent / "skills" / name / SKILL_FILENAME
+            if entry.resolve() != entry or not entry.is_file():
+                problems.append(f"Falta {entry.relative_to(root)}. Restaurá la entrada de {name} en este proyecto.")
+                continue
+            content = entry.read_text(encoding="utf-8")
+            copies.append(content)
+            header, separator, instructions = content.removeprefix("---\n").partition("\n---\n")
+            if (not content.startswith("---\n") or not separator or f"name: {name}" not in header.splitlines()
+                    or not re.search(r"^description: [^\s].*", header, re.MULTILINE)):
+                problems.append(f"Revisá el nombre y la descripción de {entry.relative_to(root)}.")
+            before, section, target = instructions.partition(KIT_RULES_HEADER)
+            if not before.strip() or not section or target.strip() != pointer_for(name):
+                problems.append(f"En {entry.relative_to(root)} dejá solo el puntero a skill-rules/{name}.md en «Mis reglas».")
+        if len(set(copies)) > 1:
+            problems.append(f"{name} tiene instrucciones diferentes para Codex y Claude. Sincronizá las dos entradas.")
+    return problems
+
+
 def build_parser():
-    parser = SpanishParser(prog=PROGRAM, description=(__doc__ or "").split("\n", 1)[0],
+    parser = SpanishParser(prog=PROGRAM, description=PROGRAM_DESCRIPTION,
                            epilog="códigos de salida:\n  0  todo en su lugar\n  1  con --check: hay reglas sueltas o falta "
                                   "un puntero\n  2  uso incorrecto")
     parser.add_argument("--check", action="store_true", help="no cambia nada: sale con 1 si hay algo para pasar al repo")
-    parser.add_argument("--skills", default=DEFAULT_SKILLS_FOLDER, metavar="CARPETA",
-                        help="las skills instaladas (por defecto ~/.claude/skills)")
+    parser.add_argument("--skills", metavar="CARPETA",
+                        help="elegí una instalación para revisar o importar reglas en lugar de comprobar el proyecto")
     parser.add_argument("--reglas", default=SKILL_RULES_FOLDER, metavar="CARPETA",
                         help="las reglas del repo (por defecto skill-rules/)")
     add_standard_options(parser, PROGRAM, TOOL_VERSION)
@@ -189,6 +209,14 @@ def main(arguments=None):
     except UsageError as error:
         sys.stderr.write(f"✘ {error}. Corré {PROGRAM} --help\n")
         return EXIT_USAGE
+    if options.skills is None:
+        problems = project_problems(options.reglas)
+        if problems:
+            for problem in problems:
+                print(f"✘ {problem}")
+            return EXIT_PROBLEMS
+        print(f"✔ Codex y Claude usan las reglas del proyecto para {', '.join(PROJECT_SKILLS)}")
+        return EXIT_OK
     if not kit_skills(options.skills):
         print(f"· No hay skills del kit instaladas en {options.skills}: nada que revisar en esta compu")
         return EXIT_OK

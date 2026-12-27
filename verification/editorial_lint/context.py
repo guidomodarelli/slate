@@ -156,15 +156,16 @@ def load_context(reel_path, measure_video=True):
         protected = bool(preferences and preferences.identity)
     except (ValueError, OSError) as error:
         raise LintInputError(f"No pude validar el perfil de Kinetic. {error}") from error
-    pixelates, stretched = (measure_motion(reel_path, fps, layout.blender)
-                            if measure_video and layout is not None else (None, ()))
+    dynamic = bool(preferences and preferences.dynamic)
+    pixelates, stretched, holds = (measure_motion(reel_path, fps, layout.blender, elements if dynamic else (), size)
+                                   if measure_video and layout is not None else (None, (), None))
     return LintContext(duration, fps, size, elements, sound, pixelates,
                        parse_exceptions(fields), measure_kept_breaths(reel_path) if measure_video else None,
                        measure_continuity(reel_path, duration, fps) if measure_video else None,
                        review_reel(reel_path, duration), motion_graphics, layout is not None,
-                       measure_rests(reel_path) if measure_video and motion_graphics else None,
+                       measure_rests(reel_path, dynamic=dynamic) if measure_video and motion_graphics else None,
                        layout is None or layout.camera_motion, protected, bool(layout and layout.hyperframes),
                        layout.transitions if layout else (), preferences,
                        measure_recurring_background(reel_path, elements, fps) if measure_video and protected else (),
-                       stretched_edges=stretched,
+                       stretched_edges=stretched, graphic_holds=holds,
                        transcript_path=selected_transcript(reel_path) if layout and not layout.silent_text else None)

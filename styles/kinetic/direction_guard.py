@@ -55,6 +55,12 @@ def transition_times(plan):
         times.append(glitch)
     times.extend(moment for scene in plan.scenes if isinstance(scene, TalkingScene)
                  for moment in scene.timeline.cut_times() if scene.start <= moment < scene.end)
+    # Two adjacent Blender takes already form a cut. Do not require an artificial
+    # flash, zoom or pixelation to count a real change of shot.
+    times.extend(current.start for previous, current in zip(plan.scenes, plan.scenes[1:])
+                 if hasattr(previous, "blender_shot") and hasattr(current, "blender_shot")
+                 and previous.blender_shot != current.blender_shot
+                 and abs(previous.end - current.start) < FRAME_TIME_EPSILON)
     return sorted(set(times))
 
 

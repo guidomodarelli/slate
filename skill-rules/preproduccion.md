@@ -9,6 +9,8 @@ En «Mis reglas» de la skill instalada queda solo una línea que apunta acá. S
 
 ### Cómo escribir y revisar un guion
 
+**Pensá la puesta junto con el guion.** En animación completa trazá una historia hasta el desenlace. Con presentador elegí dónde una interacción breve vuelve visible la idea. Probá cuánto comunica la imagen y qué conviene contar con palabras, datos o voz. Conservá la narración que aporte intención o información, incluso cuando conduzca toda la pieza. En un intercambio, trazá quién inicia, quién lo percibe, cómo reacciona y qué cambia después. Si ese vínculo queda en la voz, decidí qué aporta la imagen durante la frase. Separá las indicaciones del texto para grabar. Aplicá [acción y lectura](editar-reels.md#acción-y-lectura-en-todo-el-reel).
+
 Estas pautas valen para ideas, guiones, reescrituras y ganchos sueltos. Mandan el encargo, el ritmo y las condiciones de la marca. Dejá que la idea defina el largo de cada tramo, sin cupos de palabras, frases o segundos.
 
 **Un reel, una persona con una necesidad concreta.** Si le hablás a cualquiera, el mensaje se diluye. Antes de ofrecer opciones, incluso en el chat, leé la ficha, el estudio y las referencias de la marca. Si la misma cara aparece en dos cuentas o productos, usá la marca de esta pieza. Sin ficha, partí del encargo y seguí [cómo armar el perfil](estudios/audience.md#perfil-de-cada-marca) sin entrevistar a la persona.

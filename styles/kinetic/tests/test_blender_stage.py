@@ -31,7 +31,7 @@ def _project(root, *, approved=True):
     destination.mkdir(parents=True)
     video = destination / "reel_v1.mp4"
     (destination / "project.txt").write_text(f"para: guido\nestilo: kinetic\nblender: {SHOT}\n")
-    library = root / "assets" / "guido" / "blender"
+    library = root / "assets" / "guido" / "recursos"
     library.mkdir(parents=True)
     # File integrity is checked without executing the contents of a project file.
     model = library / "figura.blend"
@@ -51,6 +51,23 @@ def _project(root, *, approved=True):
     shot = BlenderShot(.04, .12, SHOT, frames, "robotito")
     plan = ReelPlan("", str(video), [shot], [], None, (0, (540, 840)), defocus_intro=False, silent_text=True)
     return plan, library
+
+
+def test_declared_demonstration_needs_a_named_active_shot_before_composition(tmp_path):
+    plan, _ = _project(tmp_path)
+    project = Path(plan.output_path).parent / "project.txt"
+    original = project.read_text()
+    for entry in ("ausente | El personaje corta dos tomas", "saludo | OK", "saludo",
+                  "saludo | Une las tomas\ndemostracion: saludo | Borra un error"):
+        project.write_text(original + f"demostracion: {entry}\n")
+        with pytest.raises(ValueError, match="demostración"):
+            check_blender_plan(plan)
+    project.write_text(original + "demostracion: saludo | La mano suelta el sobre\n")
+    check_blender_plan(plan)
+    folder = plan.scenes[0].folder
+    (folder / "0002.png").write_bytes((folder / "0001.png").read_bytes())
+    with pytest.raises(ValueError, match="demostración.*saludo.*inmóvil"):
+        check_blender_plan(plan)
 
 
 def test_preflight_compares_the_selected_voice_with_the_last_app_frame_before_drawing(tmp_path):
@@ -90,6 +107,51 @@ def test_preflight_respects_the_cut_on_an_exact_frame_and_checks_exit_animation(
     text.exit_style = "drop"
     issue, = review_plan(plan)
     assert issue["code"] == "story.channel-overlap" and issue["time"] == .28
+
+
+def test_preflight_questions_the_spoken_action_independently_of_the_storyboard(tmp_path):
+    approved = tmp_path / "voice.words.json"
+    plan = ReelPlan(str(tmp_path / "cut.mp4"), str(tmp_path / "reel.mp4"), [], [], None, None,
+                    transcript_path=str(approved))
+
+    def actions(phrase):
+        approved.write_text(json.dumps([{"word": word, "start": index * .25, "end": index * .25 + .23}
+                                        for index, word in enumerate(phrase.split())]))
+        return [issue for issue in review_plan(plan) if issue["code"] == "story.exchange"]
+
+    issue, = actions("Por ejemplo, alguien te pregunta en persona.")
+    assert issue["time"] == 1. and "en persona" in issue["advice"]
+    assert len(actions("Me piden un presupuesto y les entrego el cálculo.")) == 2
+    assert len(actions("Pueden mandarte los datos por mensaje.")) == 1
+    assert len(actions("Vos lo asesorás.")) == 1
+    assert not actions("Una pregunta en pantalla. Preguntate si te sirve.")
+    assert not actions("Ella me mira. Preguntan en la sala.")
+    assert not actions("Esto te permite guardar una copia en persona.")
+    assert not actions("Te. Piden un turno.")
+    assert not actions("Me pregunto si te preguntás lo mismo.")
+    assert len(actions("Me hacen una pregunta en el taller.")) == 1
+    plan.silent_text = True
+    assert not actions("¿Te preguntan por precios?")
+
+
+def test_exchange_keeps_the_recipient_when_the_object_or_the_channel_changes(tmp_path):
+    transcript = tmp_path / "consulta.words.json"
+    plan = ReelPlan(str(tmp_path / "corte.mp4"), str(tmp_path / "reel.mp4"), [], [], None, None,
+                    transcript_path=str(transcript))
+
+    def cues(text):
+        transcript.write_text(json.dumps([{"word": word, "start": index * .3, "end": index * .3 + .25}
+                                          for index, word in enumerate(text.split())]))
+        return [item for item in review_plan(plan) if item["code"] == "story.exchange"]
+
+    for phrase in ("Me lo piden en el local.", "Te la hacen llegar. Te lo preguntan en persona.",
+                   "Les hacés una consulta por teléfono.", "Ella pregunta en persona."):
+        cue, = cues(phrase)
+        assert phrase.split()[round(cue["time"] / .3)] in {"piden", "preguntan", "hacés", "pregunta"}
+    for phrase in ("Me lo pregunto al despertar.", "Te lo preguntás cada viernes.",
+                   "Una pregunta en persona.", "La consulta en persona.", "Les hacés una copia.",
+                   "Me lo. Piden turno.", "Pregunta en otra oficina.", "La pregunta. En persona es distinto."):
+        assert not cues(phrase)
 
 
 def test_preflight_flags_a_rushed_blender_shot_without_needing_its_renders(tmp_path):
@@ -222,7 +284,7 @@ def test_reuse_the_model_after_moving_the_previous_version_out_of_the_workspace(
         check_blender_plan(plan)
 
     shot, = plan.scenes
-    shot.folder = work / "blender" / "1-3"
+    shot.folder = work / "escenas" / "1-3"
     shot.folder.mkdir(parents=True)
     for index in (1, 2):
         image = Image.new("RGBA", CANVAS_SIZE)
@@ -368,7 +430,7 @@ def test_automatic_director_replaces_the_concept_in_place_including_staged_attem
     scene = ConceptStage("ai", .04, 1.64, symbol="robot_chat")
     plan.scenes = [scene]
     delivery = Path(plan.output_path)
-    frames = delivery.with_suffix(".work") / "blender" / "1-41"
+    frames = delivery.with_suffix(".work") / "escenas" / "1-41"
     frames.parent.mkdir(parents=True)
     shot.folder.rename(frames)
     for index in range(3, 41):
@@ -414,3 +476,134 @@ def test_a_missing_project_record_cannot_enable_flat_art_in_an_edited_version(tm
     plan.text_blocks.append(StopwatchSpin(.01, .11, center=(800, 600), pixel_size=6))
     with pytest.raises(ValueError, match="ilustración del plan"):
         check_blender_plan(plan)
+
+
+def test_consecutive_animated_shots_count_as_cuts_without_a_decorative_transition(tmp_path):
+    from direction_guard import transition_times
+    plan, _ = _project(tmp_path)
+    first, = plan.scenes
+    second = BlenderShot(first.end, .52, SECOND_SHOT, first.folder.parent / "other", "robotito")
+    plan.scenes.append(second)
+    plan.idea_glitch = False
+    assert transition_times(plan) == [first.end]
+    second.start = .2
+    assert transition_times(plan) == []
+
+
+def test_full_animation_retains_speech_without_tracking_a_nonexistent_presenter(tmp_path):
+    from render import _eye_track
+    plan, _ = _project(tmp_path)
+    plan.silent_text = False
+    plan.scenes[0].speaker_cutaway = False
+    plan.scenes[0].use_footage = False
+    plan.eye_tracking_start = None
+    centers = _eye_track(plan, 3)
+    assert centers.shape == (3, 2)
+    assert not centers.any()
+    assert not plan.silent_text
+
+
+def test_layout_identifies_a_missing_frame_instead_of_reading_outside_the_last_shot(tmp_path):
+    from frame_composer import scene_at
+    from safe_layout import scene_parts_layout
+
+    plan, _ = _project(tmp_path)
+    last = plan.scenes[0]  # Images 0001 and 0002 at 0.04 and 0.08 s.
+    first = BlenderShot(0, .04, SECOND_SHOT, last.folder, "salida")
+    layout = scene_parts_layout([first, last], 3, scene_at)
+    assert {frame for item in layout.elements for frame in item.boxes} == {0, 1, 2}
+    for shots, frames, at in (([last], 3, "0.00"), ([first, last], 4, "0.12")):
+        with pytest.raises(ValueError, match=rf"Falta un plano en {at} s"):
+            scene_parts_layout(shots, frames, scene_at)
+    last.start, last.end = .08, .16
+    with pytest.raises(ValueError, match=r"Falta un plano en 0\.04 s"):
+        scene_parts_layout([first, last], 4, scene_at)
+
+
+def test_reopening_a_shot_reuses_verified_frame_analysis_and_rechecks_same_size_changes(tmp_path, monkeypatch):
+    import numpy as np
+
+    cache = tmp_path / "analysis"
+    monkeypatch.setenv("KINETIC_CACHE_DIR", str(cache))
+    plan, _ = _project(tmp_path)
+    folder = plan.scenes[0].folder
+    rows = np.arange(480)
+    for index in range(1, 9):
+        pixels = np.full((480, 270), 45, dtype=np.uint8)
+        pixels[:, -12:] = (15 + 186 * np.exp(-((rows - (80 + 9 * index)) / 22) ** 2))[:, None]
+        frame = Image.fromarray(pixels).convert("RGBA").resize(CANVAS_SIZE)
+        frame.save(folder / f"{index:04}.png", compress_level=0)
+
+    def inspect():
+        shot = BlenderShot(.04, .36, SHOT, folder, "robotito")
+        shot.check_files()
+        return shot.inspect_edges()
+
+    observed = inspect()
+    assert observed and inspect() == observed
+    snapshots = list(cache.glob("*.npy"))
+    assert snapshots
+    for snapshot in snapshots:
+        snapshot.write_bytes(b"incompleto")
+    assert inspect() == observed
+    still = (folder / "0001.png").read_bytes()
+    for file in folder.glob("*.png"):
+        original = file.stat()
+        assert len(still) == original.st_size
+        file.write_bytes(still)
+        os.utime(file, ns=(original.st_atime_ns, original.st_mtime_ns))
+    assert not inspect()
+
+
+def test_an_empty_alpha_is_rejected_even_after_an_earlier_cached_success(tmp_path, monkeypatch):
+    monkeypatch.setenv("KINETIC_CACHE_DIR", str(tmp_path / "analysis"))
+    plan, _ = _project(tmp_path)
+    folder = plan.scenes[0].folder
+    for index in range(1, 9):
+        Image.new("RGBA", CANVAS_SIZE, (10, 80, 10, 100)).save(folder / f"{index:04}.png", compress_level=0)
+    shot = BlenderShot(.04, .36, SHOT, folder, "robotito")
+    shot.check_files()
+    assert not shot.inspect_edges()
+    Image.new("RGBA", CANVAS_SIZE).save(folder / "0007.png", compress_level=0)
+    shot.check_files()
+    with pytest.raises(ValueError, match="0007.png"):
+        shot.inspect_edges()
+
+
+def test_small_silhouette_returning_after_a_complete_exit_is_flagged_even_without_a_named_box(tmp_path, capsys):
+    plan, _ = _project(tmp_path)
+    folder = plan.scenes[0].folder
+    plan.scenes = [BlenderShot(.04, .68, SHOT, folder, "personaje")]
+    for index in range(1, 17):
+        frame = Image.new("RGBA", CANVAS_SIZE)
+        frame.paste("white", (250, 470, 670, 1250))
+        if index <= 3:
+            frame.paste("blue", (710, 800, 1080, 1080))
+        if index >= 10:
+            frame.paste("blue", (1020, 760, 1080, 890))
+        frame.save(folder / f"{index:04d}.png", compress_level=0)
+    check_blender_plan(plan)
+    output = capsys.readouterr().out
+    assert "reaparece" in output and "derecho" in output and "0.40" in output
+    for index in range(10, 17):
+        Image.new("RGBA", CANVAS_SIZE, (30, 90, 100, 255)).save(folder / f"{index:04d}.png", compress_level=0)
+    check_blender_plan(plan)
+    assert "reaparece" not in capsys.readouterr().out
+
+
+def test_preflight_flags_held_plates_before_export_even_with_distinct_file_names(tmp_path, capsys):
+    plan, _ = _project(tmp_path)
+    scene = plan.scenes[0]
+    for index in range(3, 18):
+        (scene.folder / f"{index:04}.png").hardlink_to(scene.folder / "0002.png")
+    scene.end = .68
+    check_blender_plan(plan)
+    assert "graphics.hold" not in capsys.readouterr().out
+    scene.end = .72
+    check_blender_plan(plan)
+    message = capsys.readouterr().out
+    assert "graphics.hold" in message and "0.08" in message and "0.72" in message
+    with Path(plan.output_path).with_name("project.txt").open("a") as project:
+        project.write("ritmo: calm\n")
+    check_blender_plan(plan)
+    assert "graphics.hold" not in capsys.readouterr().out

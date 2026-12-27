@@ -3909,6 +3909,135 @@
         "cutting/tests/test_join_pieces.py",
         "transcription/tests/test_transcription.py"
       ]
+    },
+    {
+      "id": "M102",
+      "title": "Restaurar la edición y el feedback como skills de Slate",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "Las dos entradas dependían de archivos instalados fuera del proyecto. Guido pidió que las instrucciones viajen con el flujo que las usa.",
+      "date": "2026-12-27",
+      "commit": "83aedd4037bd",
+      "evidence": "Codex y Claude leen sus entradas locales y remiten a las mismas guías. El control del índice comprueba las cuatro entradas. El cambio complementario de EKIA en el PR 131 dirige el feedback a la guía de la carpeta de trabajo.",
+      "verified_by": "Las cuatro entradas pasaron la validación de formato. El inventario nativo de Codex mostró ambas como activas en el proyecto. Reloop ubicó la guía del reel al consultar el feedback sin escribir en el kit.",
+      "files": [
+        ".agents/skills/editar-reels/SKILL.md",
+        ".agents/skills/feedback-reloop/SKILL.md",
+        ".claude/skills/editar-reels/SKILL.md",
+        ".claude/skills/feedback-reloop/SKILL.md",
+        "skill-rules/link_skill_rules.py",
+        "skill-rules/feedback-reloop.md",
+        "skill-rules/tests/test_link_skill_rules.py"
+      ]
+    },
+    {
+      "id": "M103",
+      "title": "Guardar por función los recursos editables y las vistas reutilizables",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió una ubicación estable para los fondos, modelos, letras y sonidos que pudiera recuperar y modificar en otra máquina.",
+      "date": "2026-12-27",
+      "commit": "3b65a88d2850",
+      "evidence": "La plantilla separa la biblioteca de cada persona del trabajo de cada versión. La colección de Guido conserva modelos y escenas nativos, texturas, sonidos por capas, curvas de volumen, letras y sus originales, generadores, licencias y muestras. Solo se incluyen los recursos autorizados.",
+      "verified_by": "El paquete y el índice de Git coincidieron en 392 archivos. En una extracción de Git se abrieron los 109 archivos de Blender sin dependencias faltantes, se reconstruyeron 13 WAV y 8 tipografías idénticos y se recompiló el muestrario. La prueba del muestrario recorrió 40 escenas con seis combinaciones de tamaño y tema.",
+      "files": [
+        "plantillas/edicion.json",
+        "plantillas/README.md",
+        "verification/folder_layout.py",
+        "verification/tests/test_folder_layout.py",
+        "assets/README.md",
+        "assets/guido/recursos/estudio/empaquetar.py",
+        "assets/guido/recursos/estudio/reabrir.py",
+        "assets/guido/recursos/estudio/validar-escenas.py",
+        "assets/tests/test_blender_assets.py",
+        "assets/tests/test_contactos.py"
+      ]
+    },
+    {
+      "id": "M104",
+      "title": "Volver a comprobar los cuadros de Blender sin repetir toda la decodificación",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió acelerar las correcciones manteniendo el nivel de detalle y las mismas verificaciones.",
+      "date": "2026-12-27",
+      "commit": "8958f288aa3a",
+      "evidence": "Kinetic lee archivos en paralelo con un límite de memoria, identifica su contenido y comprueba la integridad del análisis que vuelve a usar. Recalcula los intervalos en cada montaje. Solo omite el seguimiento del rostro cuando la imagen es íntegramente animada y no hay texto detrás de una persona.",
+      "verified_by": "En el mismo plan de v20 la prueba de preparación y controles pasó de 30,34 s a 18,43 s la primera vez y 5,36 s al repetir. Son tiempos del control local. Se probaron una imagen distinta de igual tamaño, una copia dañada y transparencias vacías.",
+      "files": [
+        "styles/kinetic/plate_inspection.py",
+        "styles/kinetic/blender_stage.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/tests/test_blender_stage.py"
+      ]
+    },
+    {
+      "id": "M105",
+      "title": "Detectar pausas largas, salidas incompletas y cuadros sin toma",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "El movimiento puede detenerse al terminar una entrada o repetirse sin intención. Un cambio de subtítulo puede esconder la pausa del gráfico.",
+      "date": "2026-12-27",
+      "commit": "8958f288aa3a",
+      "evidence": "El análisis mide cambios dentro del recurso, descuenta los subtítulos, avisa sobre oscilaciones y distingue una espera de lectura de una escena congelada. Antes de componer se controlan secuencias inmóviles, fragmentos de borde y empalmes que intentarían leer un cuadro fuera del plano.",
+      "verified_by": "Se probaron un elemento quieto con fondo móvil, una acción dentro de límites fijos, el retorno de un fragmento y huecos al principio, en el medio y al final. El montaje de v21 cubrió los 1214 cuadros con 19 tomas, sin huecos ni superposiciones.",
+      "files": [
+        "verification/editorial_lint/graphic_motion.py",
+        "verification/editorial_lint/rules/graphics.py",
+        "verification/editorial_lint/video_measure.py",
+        "verification/editorial_lint/README.md",
+        "verification/tests/test_editorial_lint.py",
+        "styles/kinetic/frame_composer.py",
+        "styles/kinetic/tests/test_blender_stage.py"
+      ]
+    },
+    {
+      "id": "M106",
+      "title": "Revisar el relato visual según haya animación completa o presentador",
+      "area": "styles",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido quiere una historia continua en animación e interacciones breves cuando se habla a cámara. La voz y el texto pueden ser parte esencial de la idea.",
+      "date": "2026-12-27",
+      "commit": "8958f288aa3a",
+      "evidence": "La primera mirada en silencio identifica el aporte de la imagen. El revisor contrasta luego la voz con la acción, el efecto y el enlace entre planos. El control enlaza cada demostración declarada con el nombre y el tiempo del plano visible.",
+      "verified_by": "Una acción de otro plano o un comentario genérico dejan pendiente la demostración. Los casos con apoyo verbal o texto conservan la nota cuando resuelven la puesta. Se probaron preguntas diferentes para una animación y una intervención junto al hablante.",
+      "files": [
+        "AGENTS.md",
+        "skill-rules/editar-reels.md",
+        "skill-rules/preproduccion.md",
+        "styles/kinetic/STYLE.md",
+        "verification/blender_library.py",
+        "verification/creative_review.py",
+        "verification/tests/test_director_review.py"
+      ]
+    },
+    {
+      "id": "M107",
+      "title": "Detectar la interacción que falta incluso en una toma bien animada",
+      "area": "visual_review",
+      "impact": "high",
+      "status": "done",
+      "source": "La primera revisión de v21 dio ocho dieces aunque los faros y la llave ocupaban el lugar de la consulta presencial. Guido señaló la falta de fluidez e interacción.",
+      "date": "2026-12-27",
+      "commit": "8958f288aa3a",
+      "evidence": "Ambos roles intentan refutar la puesta antes de puntuar. El plan pregunta por posibles intercambios de la transcripción. El informe justifica la acción, defiende la narración o vincula la ausencia a un descuento. Se exige comparar una alternativa incluso sin palabras disparadoras.",
+      "verified_by": "Sin indicarles el ejemplo, los dos revisores identificaron la conversación ausente en el mismo MP4. El control señaló cuatro intercambios y rechazó la revisión inicial. La nueva pasada dejó cinco hallazgos con tiempos. Se verificaron también casos sin conversación, con una anticipación visual, con otra transcripción y con una narración justificada.",
+      "files": [
+        "skill-rules/revisor-reels.md",
+        ".codex/agents/revisor_reels.toml",
+        ".codex/agents/revisor_realizacion.toml",
+        ".claude/agents/revisor-reels.md",
+        ".claude/agents/revisor-realizacion.md",
+        "verification/spoken_exchanges.py",
+        "verification/director_review.py",
+        "verification/director_review.md",
+        "verification/tests/test_director_review.py",
+        "verification/tests/test_verification.py"
+      ]
     }
   ],
   "renamed_paths": [

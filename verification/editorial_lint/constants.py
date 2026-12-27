@@ -124,6 +124,7 @@ REST_ANALYSIS_FPS = 10
 REST_PIXEL_CHANGE = 14
 REST_MAX_MOVING_SHARE = 0.01
 REST_MIN_SECONDS = 1.0
+DYNAMIC_REST_MIN_SECONDS = .40
 # One rest per key idea. Our own criterion, no study sets it: a 45 s piece holds about three ideas.
 MAX_SECONDS_WITHOUT_REST = 15.0
 # Two different texts on screen together for this long compete to be read
@@ -165,6 +166,15 @@ BACKGROUND_SIZE_TOLERANCE = .1
 # Advisory thresholds for the phone pass. A still reading beat can be intentional.
 MAX_PRESENTER_GAP_SECONDS = 7.0
 MIN_GRAPHIC_CHANGE_SHARE = .12
-MAX_GRAPHIC_HOLD_SECONDS = 1.6
+MAX_GRAPHIC_HOLD_SECONDS = .64
+GRAPHIC_HOLD_ERROR_SECONDS = 1.0
+GRAPHIC_PIXEL_CHANGE = 14
+GRAPHIC_MOTION_MIN_SHARE = .025
+GRAPHIC_MOTION_MIN_PIXELS = 8
+# The middle of a shot may contain real actions. Report repeated direction changes for review only.
+DRIFT_ENTRY_SECONDS = .30
+DRIFT_EXIT_SECONDS = .16
+DRIFT_MIN_TRAVEL_SHARE = .025
+DRIFT_MIN_REVERSALS = 3
 MIN_WORD_HOLD_SECONDS = .44
 READING_CHARACTERS_PER_SECOND = 18

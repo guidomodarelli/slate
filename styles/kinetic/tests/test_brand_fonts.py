@@ -100,3 +100,21 @@ def test_replacing_font_under_same_filename_updates_pillow_and_svg(tmp_path):
     with fonts.use_brand_fonts(fonts.load_brand_fonts(tmp_path)):
         after = _sample()
     assert all(left != right for left, right in zip(before, after))
+
+
+def test_the_same_project_reads_the_selected_clients_portable_typefaces(tmp_path):
+    from brand import project_fonts
+    regular, serif = _registered_fonts()
+    library = tmp_path / "assets" / "demo" / "recursos"
+    library.mkdir(parents=True)
+    shutil.copyfile(regular, library / "Display.ttf")
+    shutil.copyfile(serif, library / "Text.ttf")
+    expected = _manifest(library, {"heavy": "Display.ttf", "grotesk": "Text.ttf"})
+    base = tmp_path / "3 Edited" / "proyecto"
+    base.mkdir(parents=True)
+    project = base / "project.txt"
+    project.write_text("para: demo\n", encoding="utf8")
+    output, source = base / "v1/reel_v1.mp4", base / "cuts/take_cut.mp4"
+    assert project_fonts(output, source) == expected
+    project.write_text("para: distinto\n", encoding="utf8")
+    assert project_fonts(output, source) == {}

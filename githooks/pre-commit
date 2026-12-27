@@ -47,7 +47,7 @@ fi
 
 if [ "$failed" -ne 0 ]; then
   echo "✘ pre-commit: no se commiteó nada. python audit/improvements.py regenera el Markdown y" >&2
-  echo "  python skill-rules/link_skill_rules.py pasa las reglas al repo; después agregalos con git add y" >&2
+  echo "  python skill-rules/link_skill_rules.py --check indica qué entradas o guías corregir. Agregá los archivos y" >&2
   echo "  volvé a commitear (se revisa lo que está en el index, no lo que hay en el disco)" >&2
   exit 1
 fi

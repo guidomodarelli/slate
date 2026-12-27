@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from director_review import check_director_review  # noqa: E402
 from reel_contracts import video_digest  # noqa: E402
-from results import ERROR, OK  # noqa: E402
+from results import ERROR, OK, WARNING  # noqa: E402
 from review_fixture import audience_review  # noqa: E402
 
 
@@ -165,24 +165,181 @@ def test_every_blender_shot_requires_its_own_material_and_shadow_evidence(tmp_pa
                     blender={"llave": list(range(15, 43)), "ranura": list(range(100, 130))})
     report = _report(video)
     report["depth"] = [{"shot": "llave", "at": .76, "until": 1.56, "shape": "Se ve el borde interno.",
-                        "reflection": "El brillo cruza el bronce.", "shadow": "La ranura queda oscura."},
+                        "material": "El brillo cruza el bronce.",
+                        "movement": "El giro revela la muesca de la llave.",
+                        "pause": "El cuerpo se frena al encajar.", "shadow": "La ranura queda oscura."},
                        {"shot": "ranura", "at": 4.2, "until": 5., "shape": "La hoja se pone de canto.",
-                        "reflection": "La punta refleja el farol.", "shadow": "Proyecta una sombra sobre la mesa."}]
+                        "material": "El metal mate se distingue del cuero.",
+                        "movement": "La punta entra en la ranura.",
+                        "pause": "La cerradura sigue fija durante el giro.", "shadow": "Proyecta una sombra sobre la mesa."}]
 
     def check():
         review.write_text(json.dumps(report), encoding="utf-8")
         return check_director_review(video, 8., layout=layout)[0]
 
     assert check().status == OK
+    (video.parent / "project.txt").write_text(
+        "blender: llave\nblender: ranura\ndemostracion: ranura | El comprador abre el auto con la llave\n")
+    # The shot and the time must both match. An unrelated action cannot cover this promise.
+    assert check().status == ERROR
+    action = {"at": 4.4, "action": "El comprador hace girar la llave.", "result": "Se abre la puerta trasera."}
+    report["visual_story"] = {"moments": [action]}
+    assert check().status == ERROR
+    action["shot"] = "llave"
+    assert check().status == ERROR
+    action["shot"] = "ranura"
+    assert check().status == OK
+    action["at"] = 5.2  # first frame after the shot
+    result = check()
+    assert result.status == ERROR and "ranura" in result.detail and "4.00" in result.detail
+    action["at"] = 4.4
+    report["visual_story"]["moments"] = [{"at": 4.5, "support": "La palabra viernes aclara la fecha."}]
+    assert check().status == ERROR
+    report["visual_story"]["moments"] = [action]
+    assert check().status == OK
     entry = report["depth"][1]
     for field, invalid in (("at", .8), ("until", 4.), ("until", 7.9), ("shape", "Listo"),
-                           ("shadow", None), ("reflection", "La ranura queda oscura.")):
+                           ("shadow", None), ("material", "La ranura queda oscura."),
+                           ("movement", None), ("pause", "La punta entra en la ranura.")):
         previous = entry[field]
         entry[field] = invalid
         assert check().status == ERROR, entry
         entry[field] = previous
     report["depth"].pop()
     assert check().status == ERROR
+
+
+def test_visual_story_allows_narration_and_onscreen_words_without_a_penalty(tmp_path):
+    video = tmp_path / "3 Edited" / "Demo" / "v1" / "reel_v1.mp4"
+    review = video.parent / "review" / "reel_v1.review.json"
+    review.parent.mkdir(parents=True)
+    video.write_bytes(b"reel")
+    report = _report(video)
+
+    def evaluate():
+        review.write_text(json.dumps(report), encoding="utf-8")
+        return check_director_review(video, 8.)[0]
+
+    baseline = evaluate()
+    assert baseline.status == OK
+    report["visual_story"] = {"moments": [
+        {"at": .1, "support": "El narrador lleva el relato de principio a fin."},
+        {"at": 1.2, "support": "El viernes queda escrito porque la fecha importa."}]}
+    supported = evaluate()
+    assert supported.status == OK and supported.detail.count("10/10") == 8
+    report["visual_story"]["opportunities"] = [
+        {"at": 4.5, "problem": "El teclado ocupa todo el plano.", "fix": "Mostrar la mano uniendo las tomas."}]
+    opportunity = evaluate()
+    assert opportunity.status == ERROR and "4.5" in opportunity.detail and "mano" in opportunity.detail
+    assert "/10" not in opportunity.detail
+    for invalid in (None, True, {}, [], {"moments": "sí"}, {"moments": [None]},
+                    {"moments": [{"at": False, "support": "Guía la voz."}]},
+                    {"moments": [{"at": 8., "action": "Tira del hilo.", "result": "Sale la carta."}]},
+                    {"moments": [{"at": 4., "action": "El personaje actúa."}]},
+                    {"moments": [{"at": 4., "support": "OK"}]},
+                    {"opportunities": [{}]}):
+        report["visual_story"] = invalid
+        assert evaluate().status == ERROR, invalid
+
+
+def test_missing_action_cannot_hide_behind_motion_and_narration(tmp_path):
+    video = tmp_path / "3 Edited" / "Demo" / "v1" / "reel_v1.mp4"
+    review = video.parent / "review" / "reel_v1.review.json"
+    review.parent.mkdir(parents=True)
+    video.write_bytes(b"reel")
+    transcript = "Alguien te pregunta en persona. Después te pide el precio por WhatsApp."
+    video.with_suffix(".words.json").write_text(json.dumps([
+        {"word": word, "start": index / 2, "end": index / 2 + .4}
+        for index, word in enumerate(transcript.split())]))
+    report = _report(video)
+    story = report["visual_story"] = {"moments": [
+        {"at": 1.2, "action": "Se pulsa un botón.", "result": "Se encienden los faros.",
+         "support": "La voz explica que la pregunta es en persona."}]}
+
+    def evaluate():
+        review.write_text(json.dumps(report), encoding="utf-8")
+        return check_director_review(video, 8.)[0]
+
+    missing = evaluate()
+    assert missing.status == ERROR and "/10" not in missing.detail
+    assert "1.00" in missing.detail and "en persona" in missing.detail and "3.50" in missing.detail
+    shown = {"at": 1., "mode": "shown", "initiative": "La clienta le señala la pieza a la vendedora.",
+             "responds_at": 2.8, "response": "La vendedora se inclina para verla y toma nota.",
+             "distinction": "Ambas manos coinciden sobre el mismo mostrador."}
+    story["exchanges"] = [shown]
+    assert evaluate().status == ERROR
+    narrated = {"at": 3.5, "mode": "narrated", "evidence": "La cámara espera sobre la cara de la vendedora.",
+                "alternative": "El pedido llega a la pantalla y ella lo abre.",
+                "keep": "La voz identifica el canal mientras el gesto de duda anticipa el desenlace."}
+    story["exchanges"].append(narrated)
+    approved = evaluate()
+    assert approved.status == OK and approved.detail.count("10/10") == 8
+    story["exchanges"][0] = {**shown, "initiates_at": .1, "responds_at": .7}
+    assert evaluate().status == OK  # A deliberate visual lead, before the voice.
+    for invalid in ({"at": False}, {"at": 1.9}, {"responds_at": .8}, {"responds_at": 8.},
+                    {"response": shown["initiative"]}, {"distinction": "OK"}, {"response": None}):
+        story["exchanges"][0] = {**shown, **invalid}
+        assert evaluate().status == ERROR, invalid
+    for invalid in ({"at": 3.5}, {"at": 1., "mode": "gap", "criterion": "motion"},
+                    {**shown, "mode": "narrated"}):
+        story["exchanges"][0] = invalid
+        assert evaluate().status == ERROR, invalid
+    story["exchanges"] = [shown, narrated, narrated]
+    assert evaluate().status == ERROR
+    story["exchanges"] = [shown, {**narrated, "keep": "OK"}]
+    assert evaluate().status == ERROR
+    story["exchanges"] = [{"at": 1., "mode": "gap", "criterion": "fidelity"}, narrated]
+    report["challenge"] = {"at": 1., "criterion": "fidelity"}
+    report["criteria"]["fidelity"]["deductions"] = [
+        {"at": 1., "problem": "Los faros sustituyen la consulta en el mostrador.",
+         "impact": "La llave solo explica cómo se abre el auto.",
+         "fix": "Seguir el dedo de la clienta hasta la vendedora y enlazar la respuesta con la lista."}]
+    resolved = evaluate()
+    assert resolved.status == WARNING and "fidelidad 9/10" in resolved.detail
+    assert resolved.detail.count("10/10") == 7
+    report["criteria"]["fidelity"]["deductions"][0]["at"] = 2.
+    assert evaluate().status == ERROR
+
+
+def test_every_review_compares_an_alternative_even_without_exchange_keywords(tmp_path):
+    video = tmp_path / "3 Edited" / "Demo" / "v1" / "reel_v1.mp4"
+    review = video.parent / "review" / "reel_v1.review.json"
+    review.parent.mkdir(parents=True)
+    video.write_bytes(b"reel")
+    report = _report(video)
+    comparison = report.pop("challenge")
+    for invalid in (None, {}, {**comparison, "at": 8.}, {**comparison, "keep": "Todo bien"},
+                    {"at": .5, "criterion": "fidelity"}, {**comparison, "criterion": "hook"}):
+        if invalid is not None:
+            report["challenge"] = invalid
+        review.write_text(json.dumps(report), encoding="utf-8")
+        result, = check_director_review(video, 8.)
+        assert result.status == ERROR and "/10" not in result.detail, invalid
+
+
+def test_animated_story_and_presenter_insert_get_different_editorial_questions(tmp_path):
+    from layout_checks import Element, Layout
+    video = tmp_path / "3 Edited" / "Demo" / "v1" / "reel_v1.mp4"
+    review = video.parent / "review" / "reel_v1.review.json"
+    review.parent.mkdir(parents=True)
+    video.write_bytes(b"reel")
+    (video.parent / "project.txt").write_text("blender: taller\n")
+    report = _report(video)
+    report["depth"] = [{"shot": "taller", "at": 2., "until": 4., "shape": "Canto de la cinta.",
+                        "material": "Se ve el papel poroso.", "movement": "Las hojas se cierran.",
+                        "pause": "La pinza sujeta el papel.", "shadow": "Se oscurece el interior."}]
+    review.write_text(json.dumps(report), encoding="utf-8")
+    face = Element("persona", "face", "locutor", {0: (30, 40, 90, 240)})
+    def evaluate(elements, frames):
+        layout = Layout((1080, 1920), 25, 200, elements, True, blender={"taller": frames})
+        return check_director_review(video, 8., layout=layout)[0]
+    animated = evaluate((), range(200))
+    assert animated.status == OK and "desenlace" in animated.detail
+    for frames in (range(200), range(50, 105)):
+        mixed = evaluate((face,), frames)
+        assert mixed.status == OK and "presentador" in mixed.detail and "desenlace" not in mixed.detail
+    partial = evaluate((), range(50, 105))
+    assert partial.status == OK and "desenlace" not in partial.detail and "presentador" not in partial.detail
 
 
 def test_reviewers_can_share_passes_but_cannot_leave_any_seconds_unchecked(tmp_path):
@@ -236,7 +393,7 @@ def test_robot_performance_and_brand_coverage_follow_the_chosen_catalog_model(tm
     review = video.parent / "review" / "reel_v1.review.json"
     review.parent.mkdir(parents=True)
     video.write_bytes(b"export")
-    library = tmp_path / "assets" / "guido" / "blender"
+    library = tmp_path / "assets" / "guido" / "recursos"
     library.mkdir(parents=True)
     catalog = {}
     for code, category in (("B3", "Robot"), ("I2", "Instagram"), ("H1", "Hora")):
@@ -254,7 +411,9 @@ def test_robot_performance_and_brand_coverage_follow_the_chosen_catalog_model(tm
     frames = list(range(15, 43))
     report = _report(video)
     report["depth"] = [{"shot": shot, "at": .76, "until": 1.56, "shape": "Se ve el dorso del casco.",
-                        "reflection": "El brillo recorre el visor.", "shadow": "La mano oscurece el botón."}]
+                        "material": "El brillo recorre el visor.",
+                        "movement": "La mano pulsa el botón de inicio.",
+                        "pause": "El brazo queda apoyado al terminar.", "shadow": "La mano oscurece el botón."}]
 
     def record(label="Instagram", stop=43):
         element = Element("modelo", "graphic", label, {index: (200, 500, 600, 900) for index in range(15, stop)},

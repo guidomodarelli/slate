@@ -622,6 +622,13 @@ def test_version_review_blocks_upload_until_the_actual_reel_has_timed_evidence()
         _write_json(report, {**evidence, "video_sha256": video_digest(reel), "reviewer": {"editorial": "Editor", "realization": "Editor"},
                              "criteria": criteria})
         assert _hook(command, folder)[0] == EXIT_ALLOW
+        alternate = os.path.join(version, "consulta.words.json")
+        _write_json(alternate, [{"word": "Te", "start": .2, "end": .8},
+                                {"word": "preguntan", "start": 1., "end": 1.4}])
+        results, _ = verify_reel(reel, transcription_path=alternate, director_sheets=False)
+        assert any(item.status == ERROR and "preguntan" in item.detail for item in results)
+        code, message = _hook(f'{command} --transcript "{alternate}"', folder)
+        assert code == EXIT_BLOCK and "preguntan" in message, message
         _synthetic_video(version, "reel_v2b.mp4", GOOD_REEL_SPANS, duration=2.04)
         code, message = _hook(command, folder)
         assert code == EXIT_BLOCK and "MP4" in message and "reel_v2b.review.json" in message, message

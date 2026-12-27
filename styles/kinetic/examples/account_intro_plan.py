@@ -2,7 +2,7 @@
 
 Es el plan real de ese reel escrito en el formato nuevo: las palabras se eligen por texto (no por número) y los cortes
 salen de la lista de cortes. Sirve de molde para el plan de un reel nuevo:
-  1. Copialo a la carpeta del proyecto («3 Edited/<proyecto>/reel_plan.py»).
+  1. Copialo a la carpeta del proyecto («3 Edited/<proyecto>/planes/reel_plan.py»).
   2. En «Archivos del reel» apuntá a tu video cortado, su transcripción y la ficha de Instagram de la persona.
   3. Escribí las frases tal como se dicen en tu video (SCRIPT.phrase) y elegí las palabras dentro de cada frase.
 Si una frase no aparece, aparece dos veces o una palabra no está en su frase, el plan falla enseguida y dice qué hay.
@@ -27,8 +27,7 @@ ENGINE_FROM_ROOT = os.path.join("styles", "kinetic")
 
 
 def find_repo_root(start):
-    """La carpeta del repo (la que tiene styles/kinetic), buscando hacia arriba desde start: anda igual con el plan en
-    styles/kinetic/examples/ que copiado a «3 Edited/<proyecto>/reel_plan.py»."""
+    """Find the nearest styles/kinetic root both from the examples and from a project's planes directory."""
     folder = start
     while not os.path.isdir(os.path.join(folder, ENGINE_FROM_ROOT)):
         parent = os.path.dirname(folder)
@@ -46,6 +45,8 @@ sys.path.insert(0, ENGINE)
 
 from constants import INK, RED, WHITE, YELLOW  # noqa: E402
 from effects import Pixelate  # noqa: E402
+from folder_layout import folder_for  # noqa: E402
+from thresholds import REVIEW_FOLDER  # noqa: E402
 from framing import FramingTimeline, face_framing  # noqa: E402
 from overlays import FollowTap, LevelUpBurst, RobotRun, RobotTeach, RobotWave, StopwatchSpin  # noqa: E402
 from render import ReelPlan, render, render_stills  # noqa: E402
@@ -63,14 +64,16 @@ from typography import GROTESK_ON_LIGHT, SERIF  # noqa: E402
 from ui_elements import ProfileFlowScreen, ProfileFlowTimes, load_instagram_profile  # noqa: E402
 
 # ---------------------------------------------------------------- archivos del reel
-PROJECT = os.path.join(ROOT, EDITED_FOLDER, "EXEN6302") if HERE == EXAMPLES else HERE
+PROJECT = os.path.join(ROOT, EDITED_FOLDER, "EXEN6302") if HERE == EXAMPLES else os.path.dirname(HERE)
 VIDEO_PATH = os.environ.get("KINETIC_EXAMPLE_VIDEO", os.path.join(PROJECT, CUTS_FOLDER, f"EXEN6302{CUT_SUFFIX}.mp4"))
 WORDS_PATH = os.path.join(EXAMPLES, "account_intro.words.json")        # en un proyecto: <crudo>_cut.words.json
 CUTS = CutList.load(os.path.join(EXAMPLES, "account_intro.cuts.json"))  # en un proyecto: CutList.load_for(VIDEO_PATH)
 PROFILE_PATH = os.path.join(ROOT, "assets", "guido", "instagram", "profile.json")
 VERSION = next_version_number(PROJECT)
 OUTPUT_PATH = os.environ.get("KINETIC_EXAMPLE_OUTPUT", os.path.join(PROJECT, f"v{VERSION}", f"reel_v{VERSION}.mp4"))
-STILLS_FOLDER = os.environ.get("CUADROS_DIR", os.path.join(PROJECT, f"frames_v{VERSION}"))
+# Previewing a plan does not reserve a delivery version.
+PREVIEW = folder_for(PROJECT, "proyecto", "planes") / REVIEW_FOLDER
+STILLS_FOLDER = os.environ.get("CUADROS_DIR", str(folder_for(PREVIEW, "revision", "cuadros") / f"v{VERSION}"))
 PROPER_NAMES = {"guido": "Guido"}
 
 # Centro de los ojos en el crudo a los 6,6 s (para arrancar el seguimiento).

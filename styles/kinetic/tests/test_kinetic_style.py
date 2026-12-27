@@ -1512,11 +1512,14 @@ def test_previewing_a_copied_plan_twice_leaves_the_next_output_version_free():
     from reel_contracts import next_version_number
     from unittest.mock import patch
     with tempfile.TemporaryDirectory(dir=ENGINE_FOLDER) as project, _cache_in(project), patch.dict(os.environ):
-        for key in ("CUADROS_DIR", "KINETIC_EXAMPLE_OUTPUT"):
+        for key in ("CUADROS_DIR", "KINETIC_EXAMPLE_OUTPUT", "KINETIC_EXAMPLE_VIDEO"):
             os.environ.pop(key, None)
-        plan_path = shutil.copy(EXAMPLE_PLAN, os.path.join(project, "reel_plan.py"))
+        plans = os.path.join(project, "planes")
+        os.makedirs(plans)
+        plan_path = shutil.copy(EXAMPLE_PLAN, os.path.join(plans, "reel_plan.py"))
         plan = runpy.run_path(plan_path)
-        assert os.path.commonpath([project, plan["STILLS_FOLDER"]]) == project
+        assert plan["STILLS_FOLDER"] == os.path.join(plans, "review", "cuadros", "v1")
+        assert plan["VIDEO_PATH"] == os.path.join(project, "cuts", "EXEN6302_cut.mp4")
         assert plan["OUTPUT_PATH"] == os.path.join(project, "v1", "reel_v1.mp4")
         for _ in range(2):
             os.makedirs(plan["STILLS_FOLDER"], exist_ok=True)
@@ -2352,19 +2355,19 @@ print(len(module["PLAN"].text_blocks))
 
 
 def test_the_example_plan_still_works_when_copied_into_a_project_folder():
-    """Sus instrucciones dicen copiarlo a «3 Edited/<proyecto>/reel_plan.py»: desde ahí tiene que encontrar el motor
-    de esa misma carpeta de trabajo (antes buscaba styles/kinetic dos carpetas arriba y fallaba al importar)."""
+    """A plan in the project's plans directory must find the engine and template of that workspace."""
     repo = os.path.abspath(os.path.join(ENGINE_FOLDER, "..", ".."))
     with tempfile.TemporaryDirectory() as folder:
         work = os.path.join(folder, "Editar con IA")
         shutil.copytree(ENGINE_FOLDER, os.path.join(work, "styles", "kinetic"), ignore=shutil.ignore_patterns("__pycache__"))
-        for needed in ("assets", "verification"):
+        for needed in ("assets", "verification", "plantillas"):
             if os.path.isdir(os.path.join(repo, needed)):
                 shutil.copytree(os.path.join(repo, needed), os.path.join(work, needed),
-                                ignore=shutil.ignore_patterns("__pycache__", "tests"))
+                                ignore=shutil.ignore_patterns("__pycache__", "tests", "pruebas", "cuadros"))
         project = os.path.join(work, "3 Edited", "PROYECTO")
         os.makedirs(os.path.join(project, "v3"))
-        copied = os.path.join(project, "reel_plan.py")
+        os.makedirs(os.path.join(project, "planes"))
+        copied = os.path.join(project, "planes", "reel_plan.py")
         shutil.copy(EXAMPLE_PLAN, copied)
         environment = {**os.environ, "PYTHONIOENCODING": "utf-8", "KINETIC_CACHE_DIR": os.path.join(folder, "cache")}
         environment.pop("KINETIC_EXAMPLE_VIDEO", None)

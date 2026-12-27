@@ -10,11 +10,12 @@ import numpy as np
 
 from thresholds import FFMPEG, FFPROBE
 
-from .constants import (PIXELATE_ANALYSIS_SIZE, PIXELATE_IGNORED_START_SECONDS, PIXELATE_MAX_RATIO,
+from .constants import (DYNAMIC_REST_MIN_SECONDS, PIXELATE_ANALYSIS_SIZE, PIXELATE_IGNORED_START_SECONDS, PIXELATE_MAX_RATIO,
                         PIXELATE_NEIGHBOR_FRAMES, PIXELATE_RECOVERED_MIN_RATIO, PIXELATE_RECOVERY_FRAMES,
                         REST_ANALYSIS_FPS, REST_ANALYSIS_SIZE, REST_MAX_MOVING_SHARE, REST_MIN_SECONDS,
                         REST_PIXEL_CHANGE)
 from .edge_motion import EdgeMotion
+from .graphic_motion import GraphicMotion
 
 DECODE_TIMEOUT_SECONDS = 180
 PROBE_TIMEOUT_SECONDS = 30
@@ -86,7 +87,7 @@ def edge_energy_per_frame(video_path, *, observe=None):
     return None if energies is None else np.array(energies)
 
 
-def rests_from_moving_shares(shares, fps):
+def rests_from_moving_shares(shares, fps, *, dynamic=False):
     """The (from, to) stretches of at least REST_MIN_SECONDS where the image is still. shares[i] is how much of the frame
     changes between samples i and i + 1."""
     rests, start = [], None
@@ -95,13 +96,13 @@ def rests_from_moving_shares(shares, fps):
         if still and start is None:
             start = index
         elif not still and start is not None:
-            if (index - start) / fps >= REST_MIN_SECONDS:
+            if (index - start) / fps >= (DYNAMIC_REST_MIN_SECONDS if dynamic else REST_MIN_SECONDS):
                 rests.append((start / fps, index / fps))
             start = None
     return rests
 
 
-def measure_rests(video_path):
+def measure_rests(video_path, *, dynamic=False):
     """The rests of the video, or None if it could not be read."""
     previous = []
 
@@ -111,7 +112,7 @@ def measure_rests(video_path):
         return share
 
     shares = _measure_frames(video_path, REST_ANALYSIS_SIZE, moving_share, REST_ANALYSIS_FPS)
-    return None if shares is None else rests_from_moving_shares(shares[1:], REST_ANALYSIS_FPS)
+    return None if shares is None else rests_from_moving_shares(shares[1:], REST_ANALYSIS_FPS, dynamic=dynamic)
 
 
 def video_timing(video_path):
@@ -149,23 +150,25 @@ def pixelate_times_from_energy(energy, fps):
     return times
 
 
-def measure_motion(video_path, fps, blender):
+def measure_motion(video_path, fps, blender, elements, size):
     """Measure actual exits for the same Blender shots logged on the exported timeline."""
     shots = {index: name for name, frames in blender.items() for index in frames}
     borders = EdgeMotion()
+    movement = GraphicMotion(elements, size, shots, fps)
 
     def inspect(index, frame):
         borders.observe(index, frame, shots.get(index))
+        movement.observe(index, frame, shots.get(index))
 
-    energy = edge_energy_per_frame(video_path, observe=inspect if shots else None)
+    energy = edge_energy_per_frame(video_path, observe=inspect if shots or movement.subjects else None)
     if energy is None:
-        return None, None if shots else ()
-    return pixelate_times_from_energy(energy, fps), borders.intervals(fps)
+        return None, None if shots else (), None
+    return pixelate_times_from_energy(energy, fps), borders.intervals(fps), movement.intervals()
 
 
 def measure_pixelates(video_path, fps):
     """Seconds with a pixelate in the video, or None if it could not be read."""
-    return measure_motion(video_path, fps, {})[0]
+    return measure_motion(video_path, fps, {}, (), PIXELATE_ANALYSIS_SIZE)[0]
 
 
 def measure_recurring_background(video_path, elements, fps):

@@ -1,0 +1,18 @@
+MEDIANOCHE
+Biblioteca 3D de Guido · Blender 4.5 LTS
+
+Abrí muestrario.html para ver los diseños y las animaciones disponibles. Funciona sin internet. Si recibiste el ZIP, extraelo entero para que los enlaces a los archivos de Blender conserven su destino.
+
+Para usar un objeto
+Abrí el .blend de modelos o agregá la carpeta modelos como biblioteca en Blender. En el explorador de recursos aparecen Elegidos y Propuestas. Solo los elegidos se usan por defecto en los reels de Guido. B3 tiene una colección con cuerpo completo y otra de la cabeza.
+
+Para usar una escena
+En el muestrario, elegí «Ver las animaciones» y usá «Blender» para descargar la escena editable. «Video MP4» guarda la muestra. También podés abrirla desde escenas. Cada .blend conserva sus modelos, luces, materiales, cámara y animación. Reproducilo a 25 cuadros por segundo. Guardá una copia para cambiar el encuadre, la acción y las luces de cada reel. La carpeta cuadros de esa copia es el destino del render.
+
+Para usar el sonido
+Los .blend se entregan sin mezcla. Los MP4 de la claqueta, el cierre, el reloj y el envío permiten escuchar el gesto. «Audio WAV» guarda los efectos con el mismo inicio que el plano, sin música ni voces. En sonidos están los cinco efectos cortos para moverlos por separado. El índice sonidos/gestos.json indica el instante del acento en cada archivo y en la escena. En el envío, sonidos/envio/detalle.wav lleva todos los pliegues. sello.wav y vuelo.wav son dos efectos separados para elegir según la voz. Escuchá cada acento con el diálogo antes de conservarlo.
+
+Para cambiar los títulos
+Anton es la letra de énfasis y Bricolage Grotesque la de las preguntas. Los .blend tienen la fuente empaquetada. En fuentes están los archivos para otros usos y en licencias los avisos correspondientes.
+
+La selección está en catalogo.json. El índice de escenas está en escenas/tomas.json. La carpeta estudio contiene las herramientas de autoría. No hacen falta para abrir los archivos. Las propuestas se conservan para comparar. El material de cámara y la locución de Guido quedan fuera de esta biblioteca.

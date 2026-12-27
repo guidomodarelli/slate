@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Medianoche · Biblioteca 3D de Guido</title>
+<style>
+@font-face{font-family:Estudio;font-weight:800;src:url('@@FUENTE@@') format('truetype');font-display:swap}
+:root{color-scheme:light dark;--surface:#f7f5f0;--ink:#10121c;--extra:#4a4a53;--accent:#883407;--active:#ffc66f;--stage:#0f0d11;--label:#fff8ed;--bar:rgba(247,245,240,.96);--title:Estudio,system-ui,sans-serif;--body:system-ui,sans-serif;--space:clamp(1.1rem,4vw,4rem);--speed:170ms;scroll-padding-block:1rem 8rem}
+@media(prefers-color-scheme:dark){:root{--surface:#0e1015;--ink:#fbf7f1;--extra:#bbc0ce;--accent:#ffc66f;--bar:rgba(14,16,21,.96)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--ink);font:1rem/1.5 var(--body);padding-bottom:7rem}
+h1,legend,button,b{font:800 1rem/1.02 var(--title)}
+h1,fieldset,legend,p{padding:0;margin:0;border:0}
+header{background:var(--stage);color:var(--label);overflow:hidden}
+a{color:inherit;text-underline-offset:.29em}
+main,nav,.intro,.summary{width:min(100% - var(--space) * 2,66rem);margin-inline:auto}
+.intro{display:grid;align-items:center;position:relative;padding-top:1.6rem;gap:1rem}
+h1{font-size:clamp(2.4rem,8.25vw,6.12rem);letter-spacing:-.048em;margin:.6rem 0 1.05rem}
+.eyebrow{font-weight:750;font-size:.76rem;letter-spacing:.137em;text-transform:uppercase;color:var(--active)}
+.intro p:not(.eyebrow){max-width:40ch;color:#e4deda;font-size:clamp(.975rem,1.4vw,1.14rem)}
+.stage{display:flex;align-items:center;justify-content:center}
+video{display:block;max-width:100%;max-height:clamp(19rem,50vh,30rem);height:auto;aspect-ratio:414/506;object-fit:cover}
+.intro label{margin-top:1rem;font-weight:650;display:flex;align-items:center;gap:.62rem;min-height:2.75rem;width:fit-content;cursor:pointer}
+input{height:1.24rem;width:1.24rem;flex:none;margin:0;accent-color:var(--accent);cursor:pointer}
+.intro input{color-scheme:dark;accent-color:var(--active)}
+nav{display:flex;gap:0 clamp(1rem,3vw,2.4rem);flex-wrap:wrap;padding-top:1.125rem;color:var(--extra);font-weight:620}
+nav a{display:inline-flex;align-items:center;min-height:2.75rem}
+fieldset{min-inline-size:0;margin-top:clamp(2.45rem,5vw,4.1rem)}
+legend{font-size:clamp(1.8rem,3.9vw,3rem);letter-spacing:-.033em;margin-bottom:.8rem}
+small{display:inline-block;font:600 .79rem var(--body);color:var(--accent);letter-spacing:.04em;vertical-align:.54em;margin-right:.75rem;font-variant-numeric:tabular-nums}
+.lineup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem clamp(.5rem,1.45vw,.91rem)}
+.items-3 .lineup{grid-template-columns:repeat(3,minmax(0,1fr))}
+.items-4 .lineup,#auto .lineup{grid-template-columns:minmax(0,1fr)}
+.lineup label{position:relative;cursor:pointer;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:baseline;gap:.5rem;min-height:2.75rem}
+.lineup label input{order:2;align-self:flex-start;margin-top:.18rem}
+.lineup label img{order:1;display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+.items-4 img{aspect-ratio:1100/472!important}
+#auto img{aspect-ratio:978/648!important}
+.lineup span{order:3;flex:1;font-size:clamp(.84rem,1.3vw,1.015rem);overflow-wrap:anywhere}
+b{display:block;color:var(--extra);margin-right:.5rem;letter-spacing:.012em}
+.lineup input:checked~span,.lineup input:checked~span b{color:var(--accent)}
+.lineup input:checked~span{font-weight:700}
+.lineup input:checked~img{box-shadow:0 .2rem 0 var(--accent)}
+.lineup input:focus-visible~img,button:focus-visible,a:focus-visible,select:focus-visible,video:focus-visible{outline:.19rem solid var(--accent);outline-offset:.18rem}
+header :focus-visible{outline:.19rem solid var(--active);outline-offset:.2rem}
+footer{position:fixed;inset:auto 0 0 0;z-index:3;background:var(--bar);backdrop-filter:blur(1rem);padding:.75rem 0 max(env(safe-area-inset-bottom),.75rem)}
+.summary{display:flex;gap:.5rem 1rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+button{padding:.65rem .95rem;border:none;border-radius:.32rem;cursor:pointer;min-height:2.8rem;background:var(--active);color:var(--stage)}
+button:disabled{cursor:default;background:var(--ink);color:var(--surface)}
+output{font-size:.92rem;font-variant-numeric:tabular-nums}
+#notice:not(:empty){width:100%;font-size:.88rem}
+textarea{width:100%;background:var(--surface);color:var(--ink);padding:.6rem;resize:vertical;font:inherit}
+#escenas{margin-block:2rem;gap:1.5rem;width:100%;grid-template-columns:minmax(0,1fr)}
+#escenas>div{min-width:0}
+#escenas label{margin:0 0 .35rem;min-height:0;cursor:default}
+#escenas select{font:inherit;font-weight:630;width:min(100%,24rem);height:3rem;background:var(--surface);color:var(--ink);border:0;border-bottom:.105rem solid var(--extra);border-radius:0;padding:.32rem 0;margin-bottom:.65rem;cursor:pointer}
+#escenas a,header .model{display:inline-flex;align-items:center;min-height:2.75rem;color:var(--accent);font-weight:630}
+header .model{color:var(--active)}
+#escenas .timing{font-size:.92rem;font-variant-numeric:tabular-nums;margin-top:.65rem}
+#escenas .controls{display:flex;align-items:center;gap:0 clamp(.9rem,3.8vw,1.45rem);flex-wrap:wrap;margin-top:.5rem}
+#escenas a[hidden]{display:none}
+@media (min-width:42rem){#escenas{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);align-items:center}}
+#escenas h2{font:800 clamp(2rem,4vw,3rem)/1 var(--title);margin-block:0 1rem}
+#escenas p{color:var(--extra)}
+#escenas video{aspect-ratio:9/16;max-height:none;max-width:min(16.875rem,36svh);width:100%;justify-self:center;object-fit:contain;mask-image:none;background:#101117}
+@media (max-width:41.99rem){#escenas{padding-top:0;gap:.65rem}#escenas h2{margin-bottom:.6rem}#escenas video{max-width:clamp(12rem,26svh,16rem)}#escenas .timing,#escenas .controls{margin-top:.25rem}}
+@media (max-height:36rem){#escenas video{max-width:12rem}}
+.instruction{color:var(--extra);margin:2rem 0 1rem;max-width:60ch}
+@media (min-width:34rem){.items-4 .lineup,#auto .lineup{grid-template-columns:repeat(2,minmax(0,1fr))} b{display:inline}}
+@media (min-width:48rem){.intro{grid-template-columns:1.28fr 1fr;gap:.3rem;padding:0}.stage{background:var(--stage)}video{width:100%;max-height:none;max-width:26.6rem;mask-image:linear-gradient(90deg,transparent 0,#000 8%,#000 92%,transparent 100%)}.intro>div:first-child{padding-block:3rem}h1{font-size:clamp(3rem,7.7vw,5.65rem)}.items-2:not(#auto) .lineup{max-width:51rem}.items-2:not(#auto){max-width:51rem;margin-inline:auto}}
+@media (max-width:26rem){.items-3 .lineup span{flex-basis:100%;line-height:1.24}.items-3 .lineup input{position:absolute;top:.26rem;left:.32rem;color-scheme:light;accent-color:#8d3100}.items-3 b{margin-bottom:.3rem}button{font-size:.94rem;padding:.6rem}.summary{gap:.25rem}.lineup label{gap:.35rem}output{font-size:.78rem}}
+@media (prefers-reduced-motion:no-preference){.lineup img,button{transition:transform var(--speed) ease-out}.lineup label:hover img{transform:translateY(-.16rem)}button:enabled:active{transform:scale(.98)}}
+@media print{nav,footer{display:none}fieldset{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+<div class="intro">
+<div>
+<p class="eyebrow">Guido · Biblioteca de Blender</p>
+<h1>Medianoche</h1>
+<p>Tu selección está marcada. Elegiste a B3 con traje azul, corbata y botas rojas. Para los títulos, Anton en los énfasis y Bricolage Grotesque en las preguntas.</p>
+<label><input type=checkbox name="opcion" value="B3" checked data-name="B3 con este traje y cuerpo"> B3 · Cara y cuerpo</label>
+<a class="model" href="@@B3@@" download>Descargar B3 en Blender</a>
+</div>
+<div class="stage"><video controls muted playsinline preload="none" poster="@@PORTADA@@" aria-label="Robot B3 con traje azul y auriculares rojos. Giro completo de cuatro segundos sin sonido." src="@@DEMO@@"></video></div>
+</div>
+</header>
+<nav aria-label="Ir a una sección"><a href="#redes">Redes</a><a href="#letras">Tipografías</a><a href="#piezas">Objetos</a><a href="#auto">Autos</a><a href="#cierre">Cierre</a><a href="#escenas">Ver las @@TOTAL@@ animaciones</a></nav>
+<main>
+@@FAMILIAS@@
+<section class="intro" id="escenas" aria-labelledby="escenas-titulo">
+<div><h2 id="escenas-titulo">En movimiento</h2>
+<label for="scene">Elegí una animación</label>
+<select id="scene" aria-controls="demo description timing scene-downloads">@@LISTA@@</select>
+<div aria-live="polite" aria-atomic="true">
+<p id="description"></p>
+<p class="timing" id="timing"></p>
+</div>
+<div class="controls" id="scene-downloads" role="group" aria-label="Descargas">
+<a id="scene-source" download>Blender</a>
+<a id="scene-movie" download>Video MP4</a>
+<a id="scene-sound" hidden>Audio WAV</a>
+</div>
+</div>
+<video id="demo" controls playsinline preload="none" aria-describedby="description timing"></video>
+</section>
+<p class="instruction">Tocá una imagen para marcarla o desmarcarla. Podés copiar la selección al chat. La biblioteca conserva tus elecciones hasta que confirmes un cambio.</p>
+</main>
+<footer><div class="summary">
+<output id="count" aria-live="polite">0 elegidos</output>
+<button type="button" id="copy" disabled>Copiar selección</button>
+<p id="notice" role="status"></p>
+<textarea readonly hidden id="choice" rows="3" aria-label="Texto para copiar en el chat"></textarea>
+</div></footer>
+<script>
+/** @file Prepares a local message from an explicit selection. No data leaves this document. */
+const scenes = document.getElementById('scene');
+const player = document.getElementById('demo');
+const sourceLink = document.getElementById('scene-source');
+const movieLink = document.getElementById('scene-movie');
+const soundLink = document.getElementById('scene-sound');
+/** Updates the preview and source together. Changing the selection never starts sound. */
+function showScene() {
+  const selectedScene = scenes.selectedOptions[0];
+  const data = selectedScene.dataset;
+  player.pause();
+  player.poster = data.poster;
+  player.src = data.movie;
+  player.setAttribute('aria-label', selectedScene.text);
+  player.load();
+  document.getElementById('description').textContent = data.description;
+  document.getElementById('timing').textContent = data.timing;
+  sourceLink.href = data.model;
+  sourceLink.setAttribute('aria-label', 'Blender · Descargar escena de ' + selectedScene.text);
+  // Local media URLs can open a new viewer instead of saving. Use the same bytes as the player.
+  movieLink.href = data.movie;
+  movieLink.download = selectedScene.value + '.mp4';
+  movieLink.setAttribute('aria-label', 'Video MP4 · Descargar ' + selectedScene.text);
+  soundLink.hidden = !data.wav;
+  if (data.wav) {
+    soundLink.href = data.wav;
+    soundLink.download = selectedScene.value + '.wav';
+    soundLink.setAttribute('aria-label', 'Audio WAV · Descargar efectos de ' + selectedScene.text);
+  } else {
+    soundLink.removeAttribute('href');
+    soundLink.removeAttribute('download');
+    soundLink.removeAttribute('aria-label');
+  }
+}
+scenes.addEventListener('change', showScene);
+showScene();
+
+const boxes = [...document.querySelectorAll('input[name="opcion"]')];
+const count = document.getElementById('count');
+const copy = document.getElementById('copy');
+const notice = document.getElementById('notice');
+const choice = document.getElementById('choice');
+let revision = 0;
+let pending = false;
+function selected() { return boxes.filter(box => box.checked); }
+function refresh() {
+  revision += 1;
+  const total = selected().length;
+  count.textContent = total + (total === 1 ? ' elegido' : ' elegidos');
+  choice.hidden = true;
+  notice.textContent = '';
+  copy.disabled = pending || total === 0;
+}
+boxes.forEach(box => box.addEventListener('change', refresh));
+window.addEventListener('pageshow', refresh);
+/**
+ * Copies a snapshot only on request. A later selection invalidates any late success.
+ * @returns {Promise<void>} Resolves once copying finishes or the manual fallback is visible.
+ */
+async function copySelection() {
+  const selection = selected();
+  if (pending || !selection.length) return;
+  const current = revision;
+  const summary = 'De la biblioteca 3D de Guido elijo ' + selection.map(box => box.dataset.name).join(', ') + '.';
+  pending = true;
+  copy.disabled = true;
+  notice.textContent = 'Copiando…';
+  choice.hidden = true;
+  try {
+    await navigator.clipboard.writeText(summary);
+    if (current === revision) notice.textContent = 'Listo. Pegá la selección en el chat.';
+  } catch (error) {
+    if (current === revision) {
+      notice.textContent = 'El navegador bloqueó la copia. Copiá este texto y pegalo en el chat.';
+      choice.value = summary;
+      choice.hidden = false;
+      choice.focus();
+      choice.select();
+    }
+  } finally {
+    pending = false;
+    copy.disabled = selected().length === 0;
+  }
+}
+copy.addEventListener('click', copySelection);
+refresh();
+</script>
+</body>
+</html>

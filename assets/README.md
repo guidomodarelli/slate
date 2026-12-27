@@ -2,7 +2,7 @@
 
 ## Modelos de Blender por perfil
 
-Guardá cada colección editable, con sus dependencias empaquetadas, en `assets/<perfil>/blender/modelos/`. Conservá su imagen de referencia en `vistas/`, las licencias en `licencias/` y el catálogo y muestrario locales en `blender/`. La biblioteca privada queda fuera de Git. Integrá una miniatura y agrupá las colecciones en el catálogo nativo de Blender por categoría y estado. Reabrí los editables desde la carpeta de destino y comprobá cámaras, luz, materiales y dependencias antes de ofrecerlos.
+La [plantilla por función](../plantillas/README.md) fija la ubicación de los archivos. Guardá las colecciones editables con sus dependencias en `assets/<perfil>/recursos/modelos/`. En `recursos/` quedan catálogo, muestrario, `vistas/`, `licencias/` y los generadores de `estudio/`. Los ambientes van en `assets/<perfil>/fondos/`, cualquiera sea el soporte. En Slate se versiona la biblioteca autorizada de Guido. Para sumar otra colección comprobá que el cliente haya autorizado ese destino y que figure en el índice de Git. Integrá una miniatura y agrupá las colecciones en el catálogo nativo de Blender por categoría y estado. Reabrí los editables desde la carpeta de destino y comprobá cámaras, luz, materiales y dependencias antes de ofrecerlos.
 
 En la misma biblioteca guardá las **escenas reutilizables** en `escenas/<acción>/` con el `.blend`, una muestra breve y las claves o el generador que la hacen editable. En `sonidos/<acción>/` dejá cada efecto aislado, su punto de ataque y la información de uso que corresponda. Separá las variantes con y sin narración. Una escena puede servir de punto de partida para otra puesta.
 
@@ -11,6 +11,25 @@ Los tiempos del guion, la voz, las máscaras de la persona, la mezcla, los cuadr
 `catalogo.json` identifica a la persona en `profile` y reúne en `assets` una entrada por código. Cada entrada lleva `category` (usá `Robot` para la mascota), `title`, las rutas relativas `model` y `preview`, sus huellas SHA-256 en `sha256` y `preview_sha256`, y `status` con valor `propuesta` al crearla. Para una elección explícita del modelo completo, registrá `aprobado` y en `approval` la fecha y la decisión real. Una preferencia parcial se anota en `design` y mantiene la propuesta pendiente. Si cambia el diseño, conservá el anterior y prepará otra variante. Una casilla del muestrario solo prepara una selección para comunicar.
 
 Con `reels.approve_models` activo, mostrá varias opciones y esperá la elección de cada recurso. Para Guido, primero el robot y después logos, objetos y letras de impacto. Para integrar usá la [secuencia de la escena](../styles/kinetic/STYLE.md#escenas-originales-en-blender). Las vistas son para elegir y comparar. Comprobá que cada aparición cumpla una función distinta.
+
+### Biblioteca de Guido
+
+Abrí el [muestrario](guido/recursos/muestrario.html) desde una copia local. El [índice](guido/recursos/catalogo.json) distingue las elecciones de las propuestas. En Blender 4.5 LTS abrí una copia del modelo o de la escena para modificarla. Conservá juntos `fondos/` y `recursos/`, incluidas las texturas.
+
+Desde `assets/guido/recursos/` podés crear un paquete nuevo para otra máquina y comprobar los modelos y las acciones sin renderizar. En los comandos de Blender usá el ejecutable local.
+
+```bash
+~/ekia/python/bin/python -c "from estudio.empaquetar import pack; pack('medianoche.zip')"
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P estudio/reabrir.py -- modelos
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P estudio/validar-escenas.py
+```
+
+Los sonidos y las letras ya vienen listos. Para probar otros acentos o pesos tipográficos, modificá una copia de las fuentes de autoría en `estudio/`. Estos comandos reconstruyen el audio a partir de las pistas y curvas guardadas, y las letras a partir de sus originales. Usá una carpeta de salida nueva en cada prueba.
+
+```bash
+~/ekia/python/bin/python -c "from estudio.audio_sources import rebuild; rebuild('pruebas/audio')"
+uv run --no-project --python 3.11 --with fonttools==4.60.1 --with skia-pathops==0.9.2 --with uharfbuzz==0.53.2 python -c "from estudio.typefaces import rebuild; rebuild('pruebas/tipos')"
+```
 
 ## Referencias del plan de Kinetic
 

@@ -45,7 +45,7 @@ FPS = 25
 FRAME_SIZE = (1080, 1920)
 POOR_SECONDS = 22.8
 RICH_SECONDS = 41.5
-ALL_RULE_IDS = {"graphics.stretched-edge", "camera.presenter", "graphics.hold", "text.reading", "graphics.repeated-background", "text.kinetic-emphasis", "kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
+ALL_RULE_IDS = {"graphics.drift", "graphics.stretched-edge", "camera.presenter", "graphics.hold", "text.reading", "graphics.repeated-background", "text.kinetic-emphasis", "kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds",
                 "rhythm.no-rest", "text.two-at-once", "sound.too-many", "sound.speech-overlap", "story.channel-overlap"}
@@ -1011,13 +1011,106 @@ def test_each_occurrence_needs_distinct_entries_even_if_the_first_is_blender_typ
     assert "text.kinetic-emphasis" not in _found(replace(sample, elements=decorative + corrected))
 
 
+def test_graphic_freezes_measure_actual_motion_inside_fixed_bounds_not_the_caption_or_background(tmp_path):
+    from editorial_lint.context import load_context
+    from reel_contracts import LAYOUT_BLENDER_KEY
+
+    def inspect(count, *, animate=False, cut=False):
+        reel = tmp_path / "reel.mp4"
+        frames = np.full((count, 480, 270), 30, dtype=np.uint8)
+        for index, frame in enumerate(frames):
+            frame[180:300, 65:205] = 125
+            frame[105:145] = 80 + index % 2 * 100
+            frame[190:208, 80:190] = 40 + index % 2 * 170
+            offset = 3 * index if animate else 0
+            frame[224:259, 72 + offset:92 + offset] = 240
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "270x480",
+                        "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "12", str(reel)],
+                       input=frames.tobytes(), check=True)
+        subject = Element("caja", KIND_GRAPHIC, "Reloj", {index: (260, 720, 820, 1200) for index in range(count)})
+        caption = Element("texto", KIND_TEXT, "Hora", {index: (300, 740, 780, 840) for index in range(count)})
+        _write_reel_files(tmp_path, rich_context(duration=count / FPS, elements=(subject, caption)))
+        layout_path = Path(companion_path(reel, LAYOUT_SUFFIX))
+        layout = json.loads(layout_path.read_text(encoding="utf8"))
+        if cut:
+            layout[LAYOUT_BLENDER_KEY] = {"antes": list(range(13)), "después": list(range(13, count))}
+        else:
+            layout[LAYOUT_BLENDER_KEY] = {"reloj": list(range(count))}
+        layout_path.write_text(json.dumps(layout), encoding="utf8")
+        return [(item.severity, item.seconds) for item in lint_context(load_context(str(reel)))
+                if item.rule_id == "graphics.hold"]
+
+    assert inspect(25) == [(ERROR, ((0, 1.0),))]
+    assert inspect(16) == [(WARNING, ((0, .64),))]
+    assert inspect(15) == []
+    assert inspect(25, animate=True) == []
+    assert inspect(25, cut=True) == []
+
+
+def test_a_connector_between_two_stationary_logos_is_part_of_the_action():
+    from editorial_lint.graphic_motion import GraphicMotion
+
+    first = Element("one", KIND_GRAPHIC, "A", {index: (50, 150, 90, 192) for index in range(25)})
+    second = Element("two", KIND_GRAPHIC, "B", {index: (182, 150, 222, 192) for index in range(25)})
+    motion = GraphicMotion((first, second), (270, 480), {index: "link" for index in range(25)}, FPS)
+    for index in range(25):
+        image = np.zeros((480, 270), dtype=np.float32)
+        image[150:192, 50:90] = image[150:192, 182:222] = 160
+        image[170:176, 90:90 + 4 * index] = 240
+        motion.observe(index, image, "link")
+    assert motion.intervals() == ()
+
+
+def test_a_quiet_reading_beat_need_not_freeze_the_image_for_a_full_second():
+    from editorial_lint.video_measure import rests_from_moving_shares
+    shares = [1.] * 10 + [0.] * 4 + [1.] * 10
+    assert rests_from_moving_shares(shares, 10, dynamic=True) == [(1., 1.4)]
+    assert rests_from_moving_shares(shares, 10, dynamic=False) == []
+
+
+def test_repeated_movement_is_reviewed_after_entrance_for_each_continuous_appearance():
+    from math import sin, tau
+    for motion, expected in (
+        (lambda frame: 0, False),
+        (lambda frame: 2 * sin(frame), False),
+        (lambda frame: min(frame * 10, 150), False),
+        (lambda frame: max(0, 150 - abs(frame - 40) * 8), False),
+        (lambda frame: 60 * sin(frame * tau / 4) if frame < 7 else 0, False),
+        (lambda frame: 40 * sin(frame * tau / 16), True),
+    ):
+        for resize in (False, True):
+            graphic = _illustration("reloj", 0, 3, 380, 340)
+            for frame in graphic.boxes:
+                offset = round(motion(frame))
+                left = 350 - offset if resize else 350 + offset
+                graphic.boxes[frame] = (left, 530, 730 + offset, 870)
+            context = rich_context(elements=(graphic,))
+            findings = [item for item in lint_context(context) if item.rule_id == "graphics.drift"]
+            assert bool(findings) == expected
+            if expected:
+                assert findings[0].severity == WARNING and len(findings) == 1
+                assert 0 < findings[0].seconds[0][0] < findings[0].seconds[0][1] < 3
+                for frame in range(0, 3 * FPS, 16):
+                    graphic.boxes.pop(frame, None)
+                assert "graphics.drift" not in _found(context)
+
+
+def test_paper_folding_into_a_plane_does_not_repeat_the_same_pose():
+    from math import sin, tau
+    paper = _illustration("papel", 0, 2, 380, 600)
+    for frame in paper.boxes:
+        left = 300 + round(40 * sin(frame * tau / 16))
+        paper.boxes[frame] = (left, 550, left + 380, 1150 - 8 * frame)
+    assert "graphics.drift" not in _found(rich_context(elements=(paper,)))
+
+
 def test_graphic_hold_ignores_small_wobble_and_resets_on_action():
     from editorial_lint.direction import resolve_preferences
     graphic = _illustration("logo", 0, 3, 380, 340)
     preferences = resolve_preferences({}, {})
-    for distance, expected in [(15, True), (210, False)]:
+    for distance, period, expected in [(15, 12, True), (210, 12, False), (210, FPS, True)]:
         for frame in graphic.boxes:
-            left = 150 + distance * (frame // FPS % 2)
+            left = 150 + distance * (frame // period % 2)
             graphic.boxes[frame] = (left, 530, left + 380, 870)
         context = rich_context(elements=(graphic,), reel_preferences=preferences)
         assert ("graphics.hold" in _found(context)) == expected

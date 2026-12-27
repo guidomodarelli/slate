@@ -22,9 +22,10 @@ from reel_contracts import SOUND_MUSIC_PULSE, SOUND_OVERLAP_DB_KEY, SOUND_SPEECH
 from direction_guard import (Direction, check_direction, idea_transition, planned_labels, project_identity,
                              short_shot_issues, transition_times)
 from audio_preflight import warn_before_mix
-from blender_stage import check_blender_plan
+from blender_stage import BlenderShot, check_blender_plan
 from editorial_lint.rules.channels import channel_overlaps
 from editorial_lint.rules.story import review_words
+from spoken_exchanges import review_exchanges
 from brand import with_plan_fonts
 from fonts import current_brand_fonts, set_brand_fonts
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
@@ -176,12 +177,23 @@ def _report_eye_band(track):
               flush=True)
 
 
+def _fully_animated(plan):
+    """An audio-only carrier must never acquire a presenter window or a face measurement."""
+    return bool(plan.scenes) and all(
+        isinstance(scene, BlenderShot) and not scene.use_footage and not scene.speaker_cutaway
+        for scene in plan.scenes
+    ) and not any(block.has_words_behind() for block in plan.text_blocks)
+
+
 def _eye_track(plan, frame_count):
     """El seguimiento de ojos de todo el video, en píxeles del crudo (un centro por cuadro).
 
     Con plan.eye_track_path se usan esos ojos medidos. Si no, se siguen desde plan.eye_tracking_start (tracking.py) y
     se avisa si hay tramos dudosos. El seguimiento se guarda en la caché en disco: la segunda corrida con el mismo
     video, el mismo punto de arranque y los mismos cortes lo lee en milisegundos (idéntico) en vez de recalcularlo."""
+    if _fully_animated(plan):
+        # The compositor always takes a coordinate pair. A cutaway never exposes it as eye data.
+        return np.zeros((frame_count, 2), dtype=np.float32)
     if plan.eye_track_path:
         print(f"  · ojos: uso los medidos en «{os.path.basename(plan.eye_track_path)}»", flush=True)
         return load_eye_track(plan.eye_track_path, FRAMES_PER_SECOND, frame_count)
@@ -265,9 +277,11 @@ def _prepare(plan, *, video_cut_times=None):
         raise ValueError("HyperFrames no generó entradas animadas. Revisá los textos antes de exportar.")
     warn_about_scenes(plan.scenes, frame_count, scene_at)
     _warn_if_the_wall_breaks_the_mask(plan, frame_count)
-    print("[1/3] Siguiendo tus ojos cuadro a cuadro…", flush=True)
+    animated = _fully_animated(plan)
+    print("[1/3] Revisando las escenas animadas…" if animated else "[1/3] Siguiendo tus ojos cuadro a cuadro…",
+          flush=True)
     eye_track = _eye_track(plan, frame_count)
-    plan.eye_span_in_use = _measure_eye_span(plan, frame_count, eye_track).in_use
+    plan.eye_span_in_use = EYE_SPAN_SOURCE_PX if animated else _measure_eye_span(plan, frame_count, eye_track).in_use
     keep_readable(plan, frame_count, eye_track,
                   lambda frame_index: _read_still(plan.video_path, frame_index, ANALYSIS_SIZE), scene_at)
     keep_off_face(plan, frame_count, eye_track, plan.eye_span_in_use, scene_at,
@@ -467,6 +481,7 @@ def review_plan(plan):
     issues = review_words(plan.output_path, words, plan.opening_text)
     issues.extend(short_shot_issues(plan))
     if not plan.silent_text:
+        issues.extend(review_exchanges(words))
         for finding in channel_overlaps(words, planned_labels(plan), FRAMES_PER_SECOND):
             issues.append({"code": finding.rule_id, "time": finding.seconds[0][0] if finding.seconds else 0,
                            "advice": f"{finding.message} {finding.fix}"})

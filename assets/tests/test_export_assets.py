@@ -21,9 +21,8 @@ from typography import load_font  # noqa: E402
 from ui_elements import make_follow_button  # noqa: E402
 import pixel_robot  # noqa: E402  (export_assets ya dejó importable styles/kinetic)
 
-# Lo que no sale del exportador: los datos reales de Instagram de Guido
-# Brand logos are built by their own script (assets/multitas/build_logos.py), not by the engine exporter.
-NOT_EXPORTED_FOLDERS = (os.path.join("guido", "instagram"), "multitas")
+# The Blender library has its own packaging and integrity tests. The engine only owns its generated PNGs.
+NOT_EXPORTED_FOLDERS = (os.path.join("guido", "instagram"), os.path.join("guido", "fondos"), os.path.join("guido", "recursos"), "multitas")
 DATE_OUTFITS = ("navidad", "san_valentin", "pascuas")
 
 # Sin esto, con la salida por un pipe (cp1252 en Windows, como la lee Claude) el ✔ rompe la suite aunque las
@@ -161,7 +160,8 @@ def _versioned_pngs():
     found = set()
     for folder, _, files in os.walk(ASSETS_FOLDER):
         relative_folder = os.path.relpath(folder, ASSETS_FOLDER)
-        if any(relative_folder.startswith(excluded) for excluded in NOT_EXPORTED_FOLDERS):
+        if any(relative_folder == excluded or relative_folder.startswith(excluded + os.sep)
+               for excluded in NOT_EXPORTED_FOLDERS):
             continue
         found |= {os.path.normpath(os.path.join(relative_folder, name)) for name in files if name.endswith(".png")}
     return found
