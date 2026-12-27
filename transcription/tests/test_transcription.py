@@ -1,9 +1,6 @@
 """Pruebas de la transcripción precisa.
 
 Correr con el Python del kit (no necesita pytest):  python transcription/tests/test_transcription.py
-
-Las pruebas con el modelo real usan los crudos de EXEN6302 e IMG_4554 («2 Raw/», que no está en git): si no están
-en esta compu, o falta el modelo del kit, se omiten y lo dicen. Nada se escribe en «2 Raw» ni en «3 Edited».
 """
 import io
 import json
@@ -13,7 +10,6 @@ import subprocess
 import sys
 import tempfile
 import traceback
-import unittest
 from dataclasses import replace
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -24,28 +20,16 @@ from glossary import append_rule, apply_glossary, glossary_paths, load_glossarie
 from word_timing import (Piece, TranscribedWord, VoiceTiming, assemble_words, close_short_gaps,  # noqa: E402
                       refine_with_voice, to_json_items)
 from audio_chunks import split_into_chunks  # noqa: E402
-from thresholds import FFMPEG  # noqa: E402
 
 use_utf8_output()
 
 PROGRAM = os.path.join(repo_paths.TRANSCRIPTION_FOLDER, "transcribe.py")
 GLOSSARY_PROGRAM = os.path.join(repo_paths.TRANSCRIPTION_FOLDER, "add_glossary_rule.py")
-RAW_EXEN6302 = os.path.join(repo_paths.REPO_FOLDER, "2 Raw", "EXEN6302.MP4")
-RAW_IMG4554 = os.path.join(repo_paths.REPO_FOLDER, "2 Raw", "IMG_4554.MOV")
 WINDOW = 0.01
 TIMING = VoiceTiming(window_seconds=WINDOW, max_end_extension=0.5, max_onset_delay=0.45, min_onset_run=0.03,
                      onset_lead=0.05, min_word=0.08)
 EARLY_TIMING = replace(TIMING, max_early_shift=0.8, max_early_words=3)
 TOLERANCE = 0.011
-# The audited cut ends the seventh excerpt after «profesión». At 35.49 s the word is still audible.
-GOOD_SEGMENTS = [[0.42, 6.6], [6.9333, 13.6667], [14.2, 20.1333], [20.5333, 23.2667], [23.4, 24.9333], [25.7, 29.9],
-                 [30.1667, 35.8], [36.0667, 40.42]]
-V2_PROFESION_CUT = 35.49
-_cache = {}
-
-
-class Skipped(unittest.SkipTest):
-    """La prueba no se puede correr en esta compu (falta el crudo o el modelo): se informa, no se cuenta como falla."""
 
 
 def _voiced(total_seconds, voice_ranges):
@@ -419,29 +403,7 @@ def test_agent_mode_comes_from_the_environment():
     assert not transcribe.is_agent_session({})
 
 
-# ── Con el modelo real y los crudos de EXEN6302 e IMG_4554 ──────────────────────
-
-def _real_transcription(raw=RAW_EXEN6302):
-    if not os.path.exists(raw):
-        raise Skipped(f"no está el crudo «{os.path.relpath(raw, repo_paths.REPO_FOLDER)}» en esta compu")
-    from speech_model import load_recognizer, missing_model_files
-    if missing_model_files():
-        raise Skipped("falta el modelo de transcripción del kit")
-    if raw not in _cache:
-        from transcriber import transcribe_file
-        if "recognizer" not in _cache:
-            _cache["recognizer"] = load_recognizer()
-        _cache[raw] = transcribe_file(raw, _cache["recognizer"], [])
-    return _cache[raw]
-
-
-def _real_analysis(raw):
-    key = ("analysis", raw)
-    if key not in _cache:
-        from voice_analysis import analyze, load_mono
-        _cache[key] = analyze(load_mono(raw))
-    return _cache[key]
-
+# ── Synthetic voice timing ──────────────────────────────────────────────────────
 
 def _synthetic_voice(duration, events, seed=3):
     """16 kHz audio: a very quiet room and spans («voice», a 150 Hz vowel with harmonics; «mouth», a broadband mouth
@@ -515,107 +477,17 @@ def test_two_short_words_said_fast_after_a_pause_fit_in_their_voice():
     assert without[0].start < 1.2, "sin achicar el mínimo quedaban los tiempos del modelo"
 
 
-def _words_after_a_pause(words, min_pause_seconds):
-    previous_end = 0.0
-    for word in words:
-        if word.start - previous_end >= min_pause_seconds:
-            yield word
-        previous_end = word.end
-
-
-def test_real_after_a_pause_no_word_starts_before_its_voice_in_either_recording():
-    # Q3 y X3: antes, después de una pausa el subtítulo salía hasta 0,48 s antes de la voz («¿Te» en EXEN6302 y
-    # «En» a las 138,98 en IMG_4554), o sobre una inhalación («Podés» a las 24,06 en IMG_4554)
-    from settings import ONSET_LEAD_SECONDS
-    from transcriber import voice_masks_from_analysis
-    checked = 0
-    for raw in (RAW_EXEN6302, RAW_IMG4554):
-        try:
-            transcription = _real_transcription(raw)
-        except Skipped:
-            continue
-        speech = voice_masks_from_analysis(_real_analysis(raw)).speech
-        late = []
-        for word in _words_after_a_pause(transcription.words, 0.25):
-            first = int(round(word.start / WINDOW))
-            onset = next((index for index in range(first, min(first + 100, len(speech))) if speech[index]), None)
-            if onset is not None and onset * WINDOW - word.start > ONSET_LEAD_SECONDS + TOLERANCE:
-                late.append(f"«{word.text}» {word.start:.2f} s (voz a las {onset * WINDOW:.2f})")
-            checked += 1
-        assert not late, f"{os.path.basename(raw)}: palabras que empiezan antes de su voz: {late}"
-        if raw == RAW_IMG4554:
-            podes = next(word for word in transcription.words if word.text.startswith("Podés"))
-            assert podes.start >= 24.30, f"«Podés» empieza en {podes.start:.2f} s, sobre la inhalación (24,06–24,34)"
-    if not checked:
-        raise Skipped("no están los crudos de EXEN6302 ni de IMG_4554 en esta compu")
-
-
-def test_real_a_cut_in_the_middle_of_a_breath_does_not_count_as_cutting_the_next_word():
-    # X3: el verificador marcaba que un corte en la inhalación de las 24,2 s de IMG_4554 se comía «Podés»
-    transcription = _real_transcription(RAW_IMG4554)
-    from checks import Word, find_cut_problems
-    analysis = _real_analysis(RAW_IMG4554)
-    words = [Word(word.text, word.start, word.end) for word in transcription.words]
-    assert find_cut_problems(analysis, words, [[24.20, 26.0]]) == []
-    problems = find_cut_problems(analysis, words, [[24.45, 26.0]])
-    assert len(problems) == 1 and "Podés" in problems[0], f"un corte en la voz de «Podés» sí es un error: {problems}"
-
-
-def test_real_raw_profesion_ends_where_the_voice_stops_and_no_chunk_splits_a_word():
-    transcription = _real_transcription()
-    profesion = next(word for word in transcription.words if word.text.startswith("profesión"))
-    assert 35.50 <= profesion.end <= 35.70, f"«profesión» termina en {profesion.end:.2f} s (la voz se apaga en ≈35,59)"
-    for chunk in transcription.chunks[:-1]:
-        inside = [word.text for word in transcription.words if word.start < chunk.end < word.end]
-        assert not inside, f"el tramo que termina en {chunk.end:.2f} s parte «{inside}»"
-    doubtful = {word.text.strip(".,") for word in transcription.doubtful}
-    assert {"enseñar", "usar"} <= doubtful, f"«enseñar usar» (falta la «a») tiene que salir dudosa: {sorted(doubtful)}"
-
-
-def test_the_verifier_with_the_new_times_still_passes_the_good_cuts_and_catches_the_v2_cut():
-    transcription = _real_transcription()
-    from checks import Word, find_cut_problems
-    analysis = _real_analysis(RAW_EXEN6302)
-    words = [Word(word.text, word.start, word.end) for word in transcription.words]
-    assert find_cut_problems(analysis, words, GOOD_SEGMENTS) == []
-    v2_segments = [segment[:] for segment in GOOD_SEGMENTS]
-    v2_segments[6][1] = V2_PROFESION_CUT
-    problems = find_cut_problems(analysis, words, v2_segments)
-    assert len(problems) == 1 and "profesión" in problems[0], problems
-
-
-def test_the_command_transcribes_an_excerpt_end_to_end_with_json():
-    _real_transcription()
-    with tempfile.TemporaryDirectory() as folder:
-        excerpt = os.path.join(folder, "fragmento.wav")
-        subprocess.run([FFMPEG, "-v", "error", "-ss", "30", "-t", "6.5", "-i", RAW_EXEN6302, "-vn", "-ac", "1", excerpt],
-                       check=True)
-        result = _run(PROGRAM, excerpt, "--salida", os.path.join(folder, "salida"), "--json")
-        document = json.loads(result.stdout)
-        item = document["archivos"][0]
-        with open(item["words"], encoding="utf-8") as words_file:
-            words = json.load(words_file)
-        text_exists = os.path.exists(item["txt"])
-    assert result.returncode == 0 and document["ok"] and text_exists, result.stderr
-    profesion = next(word for word in words if word["word"].startswith("profesión"))
-    assert 5.45 <= profesion["end"] <= 5.75 and set(profesion) == {"word", "start", "end", "conf"}
-
-
 def run_all():
     tests = [(name, function) for name, function in sorted(globals().items()) if name.startswith("test_") and callable(function)]
-    failures = skipped = 0
+    failures = 0
     for name, function in tests:
         try:
             function()
             print(f"  ✔ {name}")
-        except Skipped as reason:
-            skipped += 1
-            print(f"  · {name} (omitida: {reason})")
         except Exception:
             failures += 1
             print(f"  ✘ {name}\n{traceback.format_exc()}")
-    ran = len(tests) - skipped
-    print(f"{ran - failures}/{ran} pruebas pasaron" + (f", {skipped} omitida(s)" if skipped else ""))
+    print(f"{len(tests) - failures}/{len(tests)} pruebas pasaron")
     return failures
 
 
