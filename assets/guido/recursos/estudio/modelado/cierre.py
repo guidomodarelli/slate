@@ -1,4 +1,4 @@
-"""Piezas para la programación, la pantalla y la respuesta personal."""
+"""Build props for scheduling, playback and a personal response."""
 
 from pathlib import Path
 import sys
@@ -113,7 +113,7 @@ def clock(root, option):
 
 def airplane(parent, mat, under):
     wing = pivot("Pliegues", parent=parent)
-    # Un doblez longitudinal y dos alas por separado para animar el despliegue.
+    # One longitudinal crease and two separate wings allow the plane to unfold.
     tip = (1.471, -0.145, 0.832)
     vertices = [
         tip,
@@ -147,7 +147,7 @@ def message(root, option):
         plane.location = (0.106, 0, -0.062)
         return 6.683, 0.222, 1.718
     container = pivot("Mensaje", (0, 0, 0), root, (-0.072, -0.084, 0.012))
-    # Cada paño del sobre es una pieza con su propia bisagra.
+    # Each envelope panel hinges independently.
     box("Sobre", (0, 0.124, -0.336), (2.84, 0.37, 1.778), ocean, container, 0.146)
     ribbon(
         "Tapa",
@@ -214,7 +214,7 @@ def cell(root, option):
             ("Cristal", -0.089, (1.558, 0.192, 3.152), midnight),
         ]:
             roundform(name, (0, lev, 0), dimensions, mat, phone, (0.273, 0.719), segments=108)
-        # Módulo de cámara física dentro del vidrio.
+        # Fit the physical camera module inside the glass.
         roundform("Sensores", (0, -0.188, 1.386), (0.447, 0.036, 0.117), onyx, phone, 0.672)
         front_disc("Lente", (0.151, -0.212, 1.387), 0.035, 0.012, sapphire, phone)
         for level in (0.611, 0.252):

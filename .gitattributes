@@ -9,7 +9,7 @@ assets/*/recursos/**/*.ttf binary
 assets/*/recursos/**/*.png binary
 assets/*/recursos/**/*.webp binary
 assets/*/recursos/**/*.jpg binary
-# Conservar los avisos de las fuentes tal como los distribuyó cada autor.
+# Keep the original font license notices byte for byte.
 assets/*/recursos/licencias/*.OFL.txt -text -whitespace
 assets/*/recursos/muestrario.html -diff
 assets/*/fondos/** text=auto eol=lf

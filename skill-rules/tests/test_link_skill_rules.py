@@ -1,7 +1,6 @@
-"""Pruebas de skill-rules/link_skill_rules.py: las reglas propias de las skills del kit viven en el repo.
+"""Verify skill rules in temporary workspaces and the actual project, independently of the home directory.
 
-Correr con el Python del kit:  python skill-rules/tests/test_link_skill_rules.py
-Prueba con carpetas temporales y con las entradas reales de cada proyecto, sin depender del home.
+Run with the kit interpreter using python skill-rules/tests/test_link_skill_rules.py.
 """
 import os
 import subprocess

@@ -1,4 +1,4 @@
-"""Una publicación tiene dos destinos. La consulta vuelve al teléfono del productor."""
+"""A post reaches both accounts. The inquiry returns to the insurance agent's phone."""
 
 from pathlib import Path
 import sys

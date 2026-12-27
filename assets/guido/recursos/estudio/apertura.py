@@ -1,4 +1,4 @@
-"""El punto del signo se desprende, rebota en la claqueta y enciende la reproducción."""
+"""The dot bounces off the clapperboard and starts playback."""
 
 from pathlib import Path
 import sys
@@ -41,7 +41,7 @@ stage(
         (45, (-1, 1, 8), (0, 42, -114), 0.0001),
     ],
 )
-# En los primeros cuadros las dos piezas de la pregunta mantienen la articulación del signo.
+# Hold both parts together so the question mark reads clearly in the opening frames.
 for frame in range(1, 26):
     scene.frame_set(frame)
     parent = next(part for part in question.children_recursive if part.name == "Pregunta")

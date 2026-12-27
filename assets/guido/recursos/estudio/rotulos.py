@@ -1,4 +1,4 @@
-"""Títulos de la maqueta. Las letras del perfil están empacadas en las curvas de Blender."""
+"""Set the miniature titles with the profile fonts packed into the Blender curves."""
 
 from pathlib import Path
 import sys
@@ -8,7 +8,7 @@ from escena import bpy, camera_at, key, pi, prepare, save, stage
 
 
 def line(root, label, width, center, color, frame, offset, rotation, end, lean=3):
-    """Construye el frente y canto del texto con el diseño tipográfico de la biblioteca."""
+    """Build the front and sides of the lettering from the library typeface."""
     face = next(item for item in root.children_recursive if item.name == "Titular")
     edge = next(item for item in root.children_recursive if item.name == "Canto del titular")
     warm = next(item for item in root.children_recursive if item.name == "Énfasis")
@@ -135,7 +135,7 @@ def friday():
         lamp = bpy.data.objects[name].data
         lamp.color = rgb
         lamp.energy = energy
-    # El ejemplo se lee en relieve sobre el mismo papel claro que se va a doblar en la escena siguiente.
+    # Emboss the example on the same light sheet that folds in the next scene.
     bpy.ops.mesh.primitive_plane_add(size=38, location=(0, 0.519, 2.0), rotation=(pi / 2, 0, 0))
     paper = bpy.context.object
     paper.name = "Papel de la pregunta"
@@ -176,7 +176,7 @@ def friday():
     bpy.data.objects["Caja de luz · principal"].data.energy = 986
     bpy.data.objects["Franja vertical · reflejo"].data.energy = 172
     bpy.data.objects["Luz de lectura"].data.energy = 128
-    # Evitar también la sombra del suelo sobre el papel fuera del encuadre.
+    # Keep the ground shadow off the sheet beyond the frame too.
     bpy.data.objects["Ciclorama continuo"].hide_render = True
     save(scene, "viernes")
 

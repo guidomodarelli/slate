@@ -1,4 +1,4 @@
-"""Cuatro opciones de Grafito, en estudio. La cámara, las luces y los modelos se pueden editar."""
+"""Create four Grafito variants with editable cameras, lights and models."""
 
 import sys
 from pathlib import Path

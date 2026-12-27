@@ -1,4 +1,4 @@
-"""Tres personajes de estudio. Cada pieza tiene volumen, pivote y material propios."""
+"""Build three studio characters. Each part has its own volume, pivot and material."""
 
 from taller import box, cos, disk, link, material, pi, pivot, power, radians, ring, roundform, sin, tube
 from acabados import (

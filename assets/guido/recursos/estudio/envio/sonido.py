@@ -1,4 +1,4 @@
-"""Sincroniza el sonido de estudio y los acentos originales de Kinetic con el avance elegido."""
+"""Synchronize studio sound and original Kinetic accents with the selected preview."""
 
 from pathlib import Path
 import json
@@ -10,7 +10,7 @@ SAMPLE_RATE = 48000
 
 
 def native(name):
-    """Las capas de síntesis se conservan en PCM flotante sin normalizar."""
+    """Retain the synthesized layers as unnormalized floating-point PCM."""
     return np.load(sources / (name + ".npy"), allow_pickle=False)
 
 
@@ -74,7 +74,7 @@ def design_envelope():
     place("Vuelo", section(flight, 0.071, 1.091), 2.592, 0.41, pan=(-0.30, 0.66), speed=0.985)
     place("Paso de cámara", native("aire"), 2.622, 0.173, pan=(-0.12, 0.16), speed=0.858)
     place("Aire grave", native("grave"), 2.576, 0.12, speed=0.975, anchor=0.017)
-    # Reflexiones cortas y discretas para unir los materiales en el mismo espacio.
+    # Subtle early reflections place all materials in the same space.
     dry = mix.copy()
     for delay, gain in ((0.013, 0.09), (0.024, 0.071), (0.044, 0.048), (0.071, 0.032), (0.103, 0.025)):
         offset = round(delay * SAMPLE_RATE)

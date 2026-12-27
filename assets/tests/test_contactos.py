@@ -1,4 +1,4 @@
-"""Una trayectoria se comprueba en el espacio de Blender antes de proyectarla."""
+"""Check trajectories in Blender world space before projecting them onto the image."""
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 import unittest

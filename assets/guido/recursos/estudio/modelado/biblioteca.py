@@ -1,4 +1,4 @@
-"""Estudio y catálogo de modelos para futuras ediciones."""
+"""Build the studio setup and model catalog for future edits."""
 
 from taller import ROOT, bpy, pivot as pivot, scene, studio
 from personaje import face as face

@@ -1,4 +1,4 @@
-"""Abre cada biblioteca desligada del generador y comprueba recursos y superficies."""
+"""Open each library independently of its generator and check its assets and surfaces."""
 
 import sys
 from runpy import run_path
@@ -105,7 +105,7 @@ for file in sorted(library.rglob("*.blend")):
         file,
         bpy.utils.blend_paths(absolute=True, packed=False),
     )
-    # Los .blend no requieren recursos externos para recrear la muestra.
+    # Each model file can reproduce its preview without external assets.
     for item in visible:
         assert item.data.materials, (file, item.name)
         if item.type == "FONT":

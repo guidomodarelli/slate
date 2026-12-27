@@ -1,4 +1,4 @@
-"""Empaquetar la biblioteca de modelos comprobada. Los informes privados y las pruebas quedan afuera."""
+"""Package the verified models, excluding private reports and temporary files."""
 
 from hashlib import sha256
 from pathlib import Path
@@ -20,7 +20,7 @@ IGNORED = {"pruebas", "cuadros", "__pycache__", "informe-modelos.json"}
 
 
 def files_for_archive(root):
-    """Fallar si aparece una dependencia sin inventariar o un enlace externo."""
+    """Reject unrecognized dependencies and external links."""
     for file in sorted(root.rglob("*")):
         relative = file.relative_to(root)
         if IGNORED.intersection(relative.parts) or any(part.startswith(".") for part in relative.parts):
@@ -41,7 +41,7 @@ def files_for_archive(root):
 
 
 def pack(destination):
-    """Crear un ZIP nuevo y contrastar cada archivo con su fuente antes de usarlo."""
+    """Create a new archive and verify each entry against its source."""
     root = Path(__file__).resolve().parents[1]
     contents = list(files_for_archive(root))
     if not ROOT_FILES.issubset(relative.as_posix() for relative in contents):

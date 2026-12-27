@@ -1,4 +1,4 @@
-"""Pruebas tipográficas editables. La fuente queda empaquetada dentro del .blend."""
+"""Create editable type samples with the font packed into the Blender file."""
 
 import sys
 from pathlib import Path

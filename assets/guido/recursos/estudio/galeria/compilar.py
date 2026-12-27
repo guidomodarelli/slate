@@ -1,4 +1,4 @@
-"""Muestrario autónomo. Su única fuente de aprobaciones es el catálogo del perfil."""
+"""Build the offline gallery using the profile catalog as the sole record of approvals."""
 
 import base64
 import hashlib

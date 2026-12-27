@@ -1,4 +1,4 @@
-"""Reconstruir el ritmo del avance elegido y darle interpolación 3D a sus controles nativos."""
+"""Reconstruct the selected preview timing by interpolating the native 3D transforms."""
 
 from pathlib import Path
 import bpy
@@ -19,7 +19,7 @@ assert marks == [2, 7, 12, 16, 21, 24, 27, 30, 33, 37, 41, 44, 47, 50, 53, 57, 6
 
 
 def sample(frame):
-    """Conservar el pase a 8 imágenes/s con aceleración continua entre posiciones."""
+    """Match the eight-frame-per-second preview with smooth acceleration between poses."""
     position = max(0.0, (frame - 1) * 8 / 25)
     index = int(position)
     if index >= len(marks) - 1:
@@ -42,7 +42,7 @@ errors = []
 for action in bpy.data.actions:
     for curve in action.fcurves:
         values = [(frame, curve.evaluate(sample(frame))) for frame in times]
-        # En los intermedios del primer gesto la hoja acompaña la inclinación del bolsillo.
+        # Between the first poses, the sheet follows the tilt of the envelope pocket.
         if (
             action.name == "Trayectoria de la cartaAction"
             and curve.data_path == "rotation_euler"

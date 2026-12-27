@@ -1,4 +1,4 @@
-"""Utilidades de las escenas del perfil. Solo se cargan las colecciones elegidas."""
+"""Load only the selected collections when building scenes for this profile."""
 
 from pathlib import Path
 from hashlib import sha256

@@ -1,4 +1,4 @@
-"""Acabado mate de estudio para copias en memoria de escenas de Medianoche."""
+"""Apply a matte studio finish to in-memory copies of Medianoche scenes."""
 
 from mathutils import Vector
 import bpy
@@ -18,7 +18,7 @@ def _softbox(scene, name, position, target, radius, watts, tint):
 
 
 def apply_matte(scene):
-    """Eliminar reflejos del set sin borrar degradados, sombras ni los ojos del personaje."""
+    """Remove set reflections while preserving gradients, shadows and the character's eyes."""
     for obj in list(scene.objects):
         if obj.type == "LIGHT" or obj.name == "Ciclorama continuo":
             obj.hide_render = True

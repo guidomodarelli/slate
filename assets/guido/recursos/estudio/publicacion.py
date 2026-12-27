@@ -1,4 +1,4 @@
-"""El mensaje entra junto al hombro. Un reloj acciona las dos salidas a la vez."""
+"""Bring the message in beside the shoulder. The clock triggers both deliveries at once."""
 
 from pathlib import Path
 import sys
@@ -40,7 +40,7 @@ def cuentas():
             (81, (0, 0, 2.24), 6.06, 9, 0.54),
         ],
     )
-    # El primer plano empieza en el instante de publicación y el retroceso descubre los canales.
+    # Start close at publication time, then pull back to reveal both channels.
     stage(
         clock,
         [

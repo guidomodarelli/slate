@@ -1,4 +1,4 @@
-# Grabaciones y entregas. Las excepciones de la biblioteca están al final.
+# Private recordings and exports. Only approved library files are tracked below.
 *.mp4
 *.MP4
 *.mov
@@ -15,7 +15,7 @@
 1 References/
 3 Edited/
 
-# Cada cliente autoriza su propia biblioteca.
+# Each client approves their own library.
 assets/*/recursos/
 assets/*/fondos/
 !assets/guido/fondos/

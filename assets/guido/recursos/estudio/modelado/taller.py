@@ -1,4 +1,4 @@
-"""Modelado de figuras por componente, con materiales de estudio y jerarquía editable."""
+"""Model individual parts with studio materials and an editable hierarchy."""
 
 import bpy
 import bmesh

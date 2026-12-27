@@ -1,4 +1,4 @@
-"""Emblemas volumétricos de los canales, basados en los contornos de Font Awesome Brands."""
+"""Build solid channel emblems from the Font Awesome Brands outlines."""
 
 from pathlib import Path
 import json
@@ -68,7 +68,7 @@ def split_paths(name):
 
 
 def symbol(root, title, brand, indices, width, y, depth, edge, mat, z=0):
-    # Curvas editables con controles Bézier originales. La escala es común a todos los contornos.
+    # Use a common scale for all editable contours and retain the original Bézier handles.
     paths = split_paths(brand)
     values = [point[0] for path in paths for point in path]
     min_x, max_x = min(point[0] for point in values), max(point[0] for point in values)
@@ -105,7 +105,7 @@ def symbol(root, title, brand, indices, width, y, depth, edge, mat, z=0):
 def instagram(root, option):
     enamel = spectrum(0.265, 0.215, 0.136, option == 2)
     if option == 3:
-        # Un aro de objetivo con óptica interior, sin placa de fondo.
+        # Build the lens ring and internal optics without a backing plate.
         case = spectrum(0.479, 0.235, 0.19, True)
         symbol(root, "Cámara · aro exterior", "instagram", [3, 4], 2.736, 0, 0.308, 0.057, case)
         symbol(root, "Cámara · engaste", "instagram", [3, 4], 2.736, 0.127, 0.138, 0.063, gilt)

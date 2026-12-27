@@ -1,7 +1,7 @@
-"""Comprueba las entradas de Codex y Claude del proyecto y sus reglas compartidas.
+"""Check project-local Codex and Claude skill entries against their shared rules.
 
-Con --skills CARPETA se revisa una instalación elegida explícitamente. Sin --check, solo en
-ese modo, se pueden incorporar al proyecto reglas que hayan quedado en dicha instalación.
+Only an explicit --skills directory can supply external rules for import.
+Pass --check to inspect that installation without modifying it.
 """
 import os
 import re
@@ -17,6 +17,7 @@ from cli_common import SpanishParser, UsageError, add_standard_options, use_utf8
 use_utf8_output()
 
 PROGRAM = "link_skill_rules.py"
+PROGRAM_DESCRIPTION = "Comprueba las entradas de Codex y Claude del proyecto y sus reglas compartidas."
 TOOL_VERSION = "1.0.0"
 PROJECT_SKILLS = ("editar-reels", "feedback-reloop")
 AGENT_FOLDERS = (".agents", ".claude")
@@ -159,7 +160,7 @@ def sync(skills_folder, rules_folder, check_only):
 
 
 def project_problems(rules_folder):
-    """Verificar las dos entradas versionadas aunque no haya instalaciones personales."""
+    """Check both tracked entries even if there are no personal installations."""
     guides = Path(rules_folder).absolute()
     root = guides.parent.resolve()
     problems = []
@@ -188,7 +189,7 @@ def project_problems(rules_folder):
 
 
 def build_parser():
-    parser = SpanishParser(prog=PROGRAM, description=(__doc__ or "").split("\n", 1)[0],
+    parser = SpanishParser(prog=PROGRAM, description=PROGRAM_DESCRIPTION,
                            epilog="códigos de salida:\n  0  todo en su lugar\n  1  con --check: hay reglas sueltas o falta "
                                   "un puntero\n  2  uso incorrecto")
     parser.add_argument("--check", action="store_true", help="no cambia nada: sale con 1 si hay algo para pasar al repo")

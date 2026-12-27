@@ -1,4 +1,4 @@
-"""Plegado radial de una hoja continua con dobleces de ángulo variable, editable sin complementos."""
+"""Fold one continuous sheet around radial creases with adjustable angles and no add-ons."""
 
 from math import atan, cos, pi, radians, sin
 import bpy
@@ -10,7 +10,7 @@ RAYS = (0, KEEL, pi / 8, pi / 4 - KEEL, pi / 4, pi / 4 + KEEL, 3 * pi / 8, pi / 
 
 
 def paint_sheet():
-    """La serigrafía queda fijada a la fibra mediante coordenadas de la hoja extendida."""
+    """Bind the printed design to the fibers in the unfolded sheet's coordinates."""
     sheet = bpy.data.materials["Papel · fibra satinada"].copy()
     sheet.name = "Anverso · tinta de la carta"
     nodes, links = sheet.node_tree.nodes, sheet.node_tree.links
@@ -88,7 +88,7 @@ def paint_sheet():
 
 
 def build_sheet(collection, parent):
-    """Una malla sin cortes. Cada sección gira sobre el pliegue compartido con su vecina."""
+    """Rotate adjacent sections about their shared crease without splitting the mesh."""
     data = bpy.data.armatures.new("Pliegues de la carta")
     rig = bpy.data.objects.new("Bisagras · avión de papel", data)
     collection.objects.link(rig)

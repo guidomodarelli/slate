@@ -1,4 +1,4 @@
-"""Controles rígidos de brazos, manos y botas. El gesto se puede cambiar por articulación."""
+"""Pose the arms, hands and boots independently with rigid joint controls."""
 
 from taller import Vector, disk, link, pi, pivot, roundform
 from acabados import black_gum, bronze, champagne, midnight, onyx, ruby, silk, titanium

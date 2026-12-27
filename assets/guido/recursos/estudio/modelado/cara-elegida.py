@@ -1,4 +1,4 @@
-"""Conservar exactamente la cabeza elegida en la prueba de Grafito. El traje nuevo se decide por separado."""
+"""Preserve the selected Grafito head. The new suit is a separate choice."""
 
 import sys
 from pathlib import Path

@@ -1,4 +1,4 @@
-"""Vestuario y propulsión. Las piezas se mueven con el tórax."""
+"""Attach the outfit and propulsion system to the torso."""
 
 from taller import box, bulb, cos, disk, link, pi, pivot, radians, ribbon, ring, roundform, sin, tube
 from acabados import bronze, champagne, midnight, onyx, silk, titanium
@@ -48,7 +48,7 @@ def jacket(root, kind):
         taper=0.076 if not kind == "C" else -0.07,
         segments=80,
     )
-    # Cierre de servicio y costuras al dorso.
+    # Service hatch and seams on the back.
     roundform("Espalda · junta", (0, 0.568, -0.04), (0.968, 0.13, 0.813), gasket, torso, 0.44)
     roundform("Espalda · tapa", (0, 0.599, -0.04), (0.927, 0.109, 0.758), fabric, torso, 0.44)
     for index in range(3):

@@ -1,4 +1,4 @@
-"""Una toma de tres segundos. Los objetos y la iluminación provienen del E2 elegido por Guido."""
+"""Three-second shot using the objects and lighting from Guido's chosen E2 model."""
 
 from pathlib import Path
 from math import radians, sin, cos
@@ -76,7 +76,7 @@ def move(obj, poses):
     animate(obj, "rotation_euler", [(frame, tuple(map(radians, angles))) for frame, _, angles in poses])
 
 
-# Mantener el archivo original y su sello. La carta rígida se oculta en la copia para tener papel de una sola pieza.
+# Keep the seal and the source intact. Hide the rigid envelope in the copy to fold one continuous sheet.
 old = objects["Mensaje recibido"]
 for part in old.children_recursive:
     part.hide_render = True
@@ -157,7 +157,7 @@ move(
 for frame, size in [(1, 1), (19, 1), (32, 1.035), (42, 1.15), (53, 1.28), (67, 1.306), (75, 1.36)]:
     paper_root.scale = (size,) * 3
     paper_root.keyframe_insert(data_path="scale", frame=frame)
-# Travelling sobre el mismo eje de la hoja. En el lanzamiento la cámara queda atrás.
+# Track along the paper axis and let the plane fly away from the camera at launch.
 camera = scene.camera
 camera.data.sensor_fit = "HORIZONTAL"
 camera.data.lens = 58
@@ -194,7 +194,7 @@ for frame, target, distance, angle, elevation in rails:
     camera.keyframe_insert(data_path="location", frame=frame)
 
 
-# La luz recorre la fibra sin quemar los blancos. La paleta de salida se enfría gradualmente.
+# Sweep light across the fibers without clipping whites. Cool the palette as the plane leaves.
 def light_at(name, position, target, energy, width, height, hex_color):
     data = bpy.data.lights.new(name, "AREA")
     data.energy = energy

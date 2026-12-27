@@ -1,4 +1,4 @@
-"""Desbloqueo, luces y rodaje de la cupé. El avance de las ruedas sale del radio del neumático."""
+"""Unlock the coupe and drive away. The tire radius determines wheel rotation."""
 
 import sys
 from pathlib import Path
@@ -8,7 +8,7 @@ from escena import Vector, bpy, camera_at, cos, key, prepare, radians, save, sel
 
 scene, car = prepare("A2", 77)
 remote = selected("L2")
-# El auto aparece debajo de la mano que bajaría el llavero.
+# The car appears below the hand holding the key fob.
 camera_at(
     scene,
     [
@@ -47,7 +47,7 @@ for item in remote.children_recursive:
         strength = item.active_material.node_tree.nodes.get("Principled BSDF").inputs["Emission Strength"]
         for frame, power in ((1, 0.21), (15, 0.24), (17, 13.0), (23, 3.0)):
             key(strength, "default_value", frame, power)
-# La rueda gira sin deslizar al desplazarse el auto por la pista.
+# Match the distance traveled to the wheel rotation to avoid sliding.
 yaw = radians(-54.0)
 wheels = [part for part in car.children_recursive if part.type == "EMPTY" and part.name.startswith("Rueda")]
 assert len(wheels) == 4
@@ -91,7 +91,7 @@ for name, color, energy in [
     lamp = bpy.data.objects[name].data
     lamp.color = color
     lamp.energy = energy
-# El reflejo de una franja recorre la chapa y llega al lente al salir.
+# A strip of light travels over the body and reaches the lens as the car exits.
 bar = bpy.data.objects["Franja vertical · reflejo"]
 for frame, x, y, power in [
     (1, 4, -3, 452),

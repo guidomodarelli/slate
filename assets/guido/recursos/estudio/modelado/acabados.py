@@ -1,4 +1,4 @@
-"""Variaciones de joyería, óptica y gesto para la serie Grafito."""
+"""Explore trim, optics and facial expressions for the Grafito series."""
 
 from taller import cos, disk, link, material, pi, pivot, radians, ring, roundform, sin, tube
 
@@ -23,7 +23,7 @@ def stroke(name, points, radius, mat, base):
 
 
 def visage(eyes, variant, glass):
-    # Los ojos siguen la superficie convexa del visor y las cejas se pueden animar por separado.
+    # The eyes follow the curved visor. Each eyebrow has its own animation controls.
     for side in (-1, 1):
         x = side * {"B1": 0.489, "B2": 0.55, "B3": 0.484}[variant]
         size = {"B1": (0.236, 0.421), "B2": (0.282, 0.319), "B3": (0.29, 0.41)}[variant]

@@ -1,4 +1,4 @@
-"""Del reel a una consulta posible. Cambio de cara en el espacio que deja la mirada."""
+"""Turn a reel into a possible inquiry. Place the next face in the previous subject's lead room."""
 
 from pathlib import Path
 import sys

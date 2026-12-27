@@ -1,4 +1,4 @@
-"""Dos actuaciones de Medianoche. El relevo de la claqueta y la presentación del video."""
+"""Two performances by Medianoche. B3 takes the clapperboard and presents the video."""
 
 import sys
 from pathlib import Path
@@ -17,7 +17,7 @@ def pose(target, angles):
 
 
 def performance(actor, gazes, blinks, lifts):
-    """Los ojos se adelantan a la cabeza y una ceja se levanta al descubrir el resultado."""
+    """The eyes lead the head and one eyebrow rises as B3 sees the result."""
     for side in ("derecho", "izquierdo"):
         eye = child(actor, "Ojo " + side)
         original = eye.location.copy()
@@ -127,7 +127,7 @@ def handoff():
     for frame, watts in [(1, 375), (17, 395), (30, 990), (37, 643), (48, 640)]:
         key(bpy.data.objects["Luz de fondo"].data, "energy", frame, watts)
     bpy.data.objects["Luz de recorte"].data.color = (0.117, 0.339, 1.0)
-    # Mantener el canto junto a las yemas durante la recepción y hasta que lo suelta.
+    # Keep the edge against the fingertips from the handoff until release.
     tip = child(actor, "Yema.001")
     for frame in range(11, 22):
         scene.frame_set(frame)
@@ -149,7 +149,7 @@ if __name__ == "__main__" and sys.argv[-1] != "produccion":
 
 
 def production():
-    """B3 toca la reproducción. El contenido atraviesa el vidrio como maqueta tridimensional."""
+    """B3 taps play. The content emerges through the glass as a solid miniature."""
     scene, phone = prepare("P1", 95)
     actor = selected("B3")
     car = selected("A2")
@@ -268,7 +268,7 @@ def production():
         lamp.energy = energy
     for frame, energy in [(1, 400), (31, 750), (39, 1760), (63, 869), (75, 362), (95, 718)]:
         key(bpy.data.objects["Luz de fondo"].data, "energy", frame, energy)
-    # La escritura vive en el vidrio del teléfono. Empieza como guion y después se ordena debajo de la maqueta.
+    # The script starts on the phone glass, then moves below the miniature as the post copy.
     phone_body = child(phone, "Teléfono")
     for row, length in enumerate((0.88, 1.04, 0.78, 1.02, 0.558)):
         curve = bpy.data.curves.new("Línea impresa", type="CURVE")
@@ -299,8 +299,8 @@ def production():
         key(layer, "location", 1, (-0.515, -0.237, 0.396 - row * 0.215))
         key(layer, "location", 27, (-0.515, -0.237, 0.396 - row * 0.215))
         key(layer, "location", 59, (-0.515, -0.237, -0.283 - row * 0.172))
-    # Mover la maqueta hacia delante sobre el rayo de la cámara. La silueta conserva su
-    # tamaño proyectado y ninguna rueda o paragolpes atraviesa el plano del vidrio.
+    # Advance the miniature along the camera ray to preserve its projected size
+    # without bringing a wheel or bumper through the glass.
     corrections = []
     for frame in range(33, 96):
         scene.frame_set(frame)
@@ -309,7 +309,7 @@ def production():
         car_point = car.matrix_world.translation.copy()
         car_scale = car.scale.copy()
         if frame < 46:
-            # Entre el botón y el auto no debe quedar un salto de eje.
+            # Keep the button and the car on the same visual axis.
             button = center.matrix_world.translation
             direction = button - camera
             apparent = camera + direction * (car_point - camera).length / direction.length

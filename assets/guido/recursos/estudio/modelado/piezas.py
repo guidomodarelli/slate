@@ -1,4 +1,4 @@
-"""Utilería física con controles propios para el reel de seguros."""
+"""Create independently controlled physical props for the insurance reel."""
 
 import sys
 from pathlib import Path
@@ -137,7 +137,7 @@ def spool(root):
     front_disc("Eje", (0, 0, 0), 0.284, 0.795, tungsten, disc)
     front_disc("Centro", (0, 0, 0), 0.169, 0.817, gilt_material, disc)
     front_disc("Huso", (0, 0, 0), 0.097, 0.826, onyx, disc)
-    # Un extremo de celuloide varía en las tres coordenadas.
+    # The end of the film strip moves along all three axes.
     frames = 36
 
     def point(index):

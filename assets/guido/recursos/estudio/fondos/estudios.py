@@ -1,4 +1,4 @@
-"""Tres sets físicos de estudio. Generar una sola vez por cámara, con espacio para titulares."""
+"""Build three physical sets once per camera, leaving room for headlines."""
 
 import bpy
 from math import radians, sin, cos, pi

@@ -1,15 +1,15 @@
-"""Controles de contacto físico para las tomas editables de la biblioteca de Guido."""
+"""Check physical contact in the editable shots from Guido's library."""
 
 from math import hypot
 
-# Solo se marca el intervalo de avance. Un vehículo que posa, gira en la vitrina
-# o hace una maniobra de marcha atrás necesita otra dirección.
+# Check only forward travel. Posing, turning on a display stand and reversing
+# each require a different direction of motion.
 MIN_ALIGNMENT = 0.5
 MIN_TRAVEL = 0.0001
 
 
 def check_advance(name, frame, previous, position, front):
-    """Medir con el frente local proyectado en coordenadas de escena, sin el paneo de la cámara."""
+    """Project the local forward direction into world space to exclude the camera pan."""
     delta = tuple(end - start for start, end in zip(previous, position, strict=True))
     distance = hypot(*delta)
     if distance < MIN_TRAVEL:
@@ -26,7 +26,7 @@ def check_advance(name, frame, previous, position, front):
 
 
 def check_writing(name, frame, tip, end):
-    """El papel se modela en XZ y su frente apunta hacia el eje Y negativo."""
+    """The sheet lies in the XZ plane with its front facing negative Y."""
     if end[1] >= tip[1]:
         raise ValueError(
             f"{name} · cuadro {frame}. El lápiz apunta hacia el interior de la hoja. Revisá la inclinación alrededor de la punta."
@@ -34,7 +34,7 @@ def check_writing(name, frame, tip, end):
 
 
 def inspect_motion(scene, name):
-    """Recorrer los cuadros de la acción real, incluidos los intermedios entre poses."""
+    """Inspect the whole action, including interpolated frames between key poses."""
     from mathutils import Vector
 
     actors = {}

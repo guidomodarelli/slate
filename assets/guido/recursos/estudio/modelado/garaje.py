@@ -1,4 +1,4 @@
-"""Dos autos de estudio originales. Carrocería por secciones y cuatro ruedas articuladas."""
+"""Build two original cars with sectional bodies and four articulated wheels."""
 
 from pathlib import Path
 import sys
@@ -19,7 +19,7 @@ clearcoat = material("Rojo granate tricapa", "b20823", 0.49, 0.188, 0.687)
 
 
 def coach(parent, name, sections, mat, exponent=0.54):
-    # Cada sección define ancho inferior y superior, base y coronamiento.
+    # Each section specifies lower and upper widths, base and crown.
     shape = []
     faces = []
     count = 48
@@ -109,7 +109,7 @@ def wheels(root, side, front, retro, paint):
             (0, 1, 0),
             segments=6,
         )
-    # El paso de rueda deja ver las ruedas al girar la cámara.
+    # Keep the wheels visible through the arches as the camera turns.
     points = [
         (x + (radius + 0.028) * cos(radians(degree)), side * 0.988, z + (radius + 0.022) * sin(radians(degree)))
         for degree in range(-11, 194, 12)

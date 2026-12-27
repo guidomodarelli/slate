@@ -27,8 +27,7 @@ ENGINE_FROM_ROOT = os.path.join("styles", "kinetic")
 
 
 def find_repo_root(start):
-    """La carpeta del repo (la que tiene styles/kinetic), buscando hacia arriba desde start: anda igual con el plan en
-    styles/kinetic/examples/ que copiado a «3 Edited/<proyecto>/planes/reel_plan.py»."""
+    """Find the nearest styles/kinetic root both from the examples and from a project's planes directory."""
     folder = start
     while not os.path.isdir(os.path.join(folder, ENGINE_FROM_ROOT)):
         parent = os.path.dirname(folder)
@@ -72,7 +71,7 @@ CUTS = CutList.load(os.path.join(EXAMPLES, "account_intro.cuts.json"))  # en un 
 PROFILE_PATH = os.path.join(ROOT, "assets", "guido", "instagram", "profile.json")
 VERSION = next_version_number(PROJECT)
 OUTPUT_PATH = os.environ.get("KINETIC_EXAMPLE_OUTPUT", os.path.join(PROJECT, f"v{VERSION}", f"reel_v{VERSION}.mp4"))
-# Las pruebas del plan todavía no reservan una versión de entrega.
+# Previewing a plan does not reserve a delivery version.
 PREVIEW = folder_for(PROJECT, "proyecto", "planes") / REVIEW_FOLDER
 STILLS_FOLDER = os.environ.get("CUADROS_DIR", str(folder_for(PREVIEW, "revision", "cuadros") / f"v{VERSION}"))
 PROPER_NAMES = {"guido": "Guido"}
