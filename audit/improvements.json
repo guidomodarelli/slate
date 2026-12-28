@@ -4326,6 +4326,23 @@
         ".github/quality/reviewer.md",
         ".github/quality/tests/test_review.py"
       ]
+    },
+    {
+      "id": "M122",
+      "title": "Reabrí también los cierres que GitHub registra un segundo después",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "El ensayo real de #133 cerró una tarea sintética sin evidencia y el control se bloqueó en vez de reabrirla.",
+      "date": "2026-12-28",
+      "commit": null,
+      "evidence": "GitHub guardó el cierre y la última actualización a las 23:06:41 y registró el evento a las 23:06:42. El lector lo tomaba como una lectura vieja. Ahora admite hasta cinco segundos de diferencia y bloquea el resto. La misma corrección va en Ekia.",
+      "verified_by": "Dos pruebas nuevas fallaban antes del cambio. Después pasan las suites completas de Slate y Ekia, y el lector corregido reconoce el evento real que se había bloqueado.",
+      "files": [
+        ".github/quality/completion.md",
+        ".github/quality/deliveries.py",
+        ".github/quality/tests/test_closure_identity.py"
+      ]
     }
   ],
   "renamed_paths": [
