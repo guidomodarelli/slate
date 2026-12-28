@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 200 hechas (30 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 202 hechas (30 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (200)
+## Hecho (202)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -210,6 +210,8 @@
 | 2026-12-28 | `42660b6` | M112 | **Preparar y reservar el diálogo por corte, incluida la última sílaba.** La elección vincula cada fuente, segmentos en orden, WAV y palabras. Se conserva la voz generada. En la real se trabaja el estudio y después la cadencia sin cambiar el timbre. Los labios visibles conservan la sincronía. La comprobación posterior usa la mezcla decodificada y una escucha independiente del final. | El control encontró la sustitución del cierre a los 45 s y rechazó un empalme de una décima de segundo antes de guardar la selección. Las v25 y v26 conservaron 369 y 366 ventanas activas contrastadas. El extracto elegido coincidió en las 376.800 muestras finales de la voz aislada. |
 | 2026-12-28 | `1ea3143` | M113 | **Identificar a Multitas como proyecto de Guido en toda la edición.** Identidad guido/multitas compartida por guion, glosario, activos, edición, revisión y aprendizaje. En EKIA, b8dc7a0 resuelve los proyectos y valida propietario y carpeta. | Se verificaron los tres logos, la separación de identidades, el origen de los 27 montajes históricos y 669 rutas. Se preservaron los archivos de medios y los originales. |
 | 2026-12-28 | `7bae1fb` | M114 | **Impedir que el mezclador lea un crudo por omisión.** Kinetic separa el ingreso de medios de la mezcla. Una prueba expresiva pendiente y una ruta se rechazan antes de escribir la salida. El motor de EKIA también exige su etapa de preparación y controla el archivo aislado antes de abrirlo. | Se reprodujo la mezcla directa de la entrada de v26 antes de corregirla. El intento posterior se detuvo sin escribir el WAV. Se probaron la lectura en mono, la voz con música, las mezclas de origen real y generado, el reintento idéntico y el reemplazo de archivos. |
+| 2026-12-28 | `e927336` | M115 | **Compartir el destino de cada prueba entre Slate y el director.** La plantilla del editor define las carpetas de proyectos y avances y los nombres de ambas pruebas. Los identificadores internos son autonomy e independence. El director guarda que todavía falta la revisión antes de entregar el borrador. | Se abrió el informe escrito por el director, se encontró una sola advertencia pendiente y se comprobaron ambas copias sin voz en la ubicación prevista. Se contrastó la ficha de Multitas con la que utiliza el motor y se rechazaron rutas externas, nombres repetidos y enlaces. |
+| 2026-12-28 | `4810648` | M116 | **Conservá la voz de estudio al editar y unir el gancho y el cuerpo.** Cada pieza tiene su propia referencia. Antes de unir se verifica cada parte y se arma la referencia del montaje en su tiempo real. La última comprobación usa el MP4 con sus subtítulos. Las pausas se conservan con tiempos coincidentes y la locución excluye el relleno de decodificación AAC. | Se reprodujeron los cuatro fallos. Pasaron pruebas de piezas con una y dos fuentes, voz real y generada, cambio de máster, entrega interrumpida, palabra inicial incorrecta y subtítulos. Un trabajo automático mantuvo los 514 bytes de su transcripción y en la v26 se cotejaron 366 ventanas del MP4 y las 376.800 muestras del cierre aislado. |
 
 ## En curso (1)
 

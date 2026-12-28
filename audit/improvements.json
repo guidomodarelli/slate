@@ -4173,6 +4173,48 @@
         "styles/kinetic/tests/test_dialogue.py",
         "styles/kinetic/tests/test_kinetic_style.py"
       ]
+    },
+    {
+      "id": "M115",
+      "title": "Compartir el destino de cada prueba entre Slate y el director",
+      "area": "visual_review",
+      "impact": "high",
+      "status": "done",
+      "source": "La prueba de autonomía y el historial de una marca dependían de nombres escritos en dos motores. El aviso de revisión independiente se perdía al cerrar el comando.",
+      "date": "2026-12-28",
+      "commit": "e927336",
+      "evidence": "La plantilla del editor define las carpetas de proyectos y avances y los nombres de ambas pruebas. Los identificadores internos son autonomy e independence. El director guarda que todavía falta la revisión antes de entregar el borrador.",
+      "verified_by": "Se abrió el informe escrito por el director, se encontró una sola advertencia pendiente y se comprobaron ambas copias sin voz en la ubicación prevista. Se contrastó la ficha de Multitas con la que utiliza el motor y se rechazaron rutas externas, nombres repetidos y enlaces.",
+      "files": [
+        "plantillas/edicion.json",
+        "verification/visual_narrative/media.py",
+        "verification/visual_narrative/plan.py",
+        "verification/reel_contracts.py",
+        "verification/tests/test_folder_layout.py"
+      ]
+    },
+    {
+      "id": "M116",
+      "title": "Conservá la voz de estudio al editar y unir el gancho y el cuerpo",
+      "area": "sound",
+      "impact": "high",
+      "status": "done",
+      "source": "Dos piezas podían compartir la misma pista de revisión. La unión omitía la preparación de la voz y algunos recorridos reescribían la transcripción o descartaban pausas intencionales.",
+      "date": "2026-12-28",
+      "commit": "4810648",
+      "evidence": "Cada pieza tiene su propia referencia. Antes de unir se verifica cada parte y se arma la referencia del montaje en su tiempo real. La última comprobación usa el MP4 con sus subtítulos. Las pausas se conservan con tiempos coincidentes y la locución excluye el relleno de decodificación AAC.",
+      "verified_by": "Se reprodujeron los cuatro fallos. Pasaron pruebas de piezas con una y dos fuentes, voz real y generada, cambio de máster, entrega interrumpida, palabra inicial incorrecta y subtítulos. Un trabajo automático mantuvo los 514 bytes de su transcripción y en la v26 se cotejaron 366 ventanas del MP4 y las 376.800 muestras del cierre aislado.",
+      "files": [
+        "cutting/piece_voice.py",
+        "cutting/piece_join.py",
+        "cutting/tests/test_join_pieces.py",
+        "styles/kinetic/automatic.py",
+        "verification/voice_origin.py",
+        "verification/editorial_lint/continuity_measure.py",
+        "verification/tests/test_phrase_continuity.py",
+        "verification/studio.md",
+        "skill-rules/revisor-reels.md"
+      ]
     }
   ],
   "renamed_paths": [
