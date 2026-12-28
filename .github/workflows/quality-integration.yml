@@ -46,7 +46,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: guidomodarelli/ekia
-          ref: 2ed1826068f19996c3023940afc3ac80e84ad021
+          ref: a438469d749b8d7774804bf1c460e44c9b778843
           path: quality-kit
           persist-credentials: false
           sparse-checkout: |

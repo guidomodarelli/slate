@@ -4269,7 +4269,7 @@
       "date": "2026-12-28",
       "commit": "64a3f9d",
       "evidence": "El flujo ensaya la versión entregada en contenedores sin red ni credenciales y otro trabajo firma el informe. El lector exige la firma, los bytes, el comprobante, la política y el intento con sus dos trabajos. La firma identifica al flujo y no acredita independencia administrativa. Una falla de GitHub bloquea el control y se distingue de una firma inválida. signers.json admite el flujo de la versión integrada en #188.",
-      "verified_by": "Siete ensayos reales en Podman con caso válido, adverso, contraste y recuperación. Diecinueve contrastes que retiran una protección cada uno fueron detectados. La suite completa de calidad aprobó. La primera firma real en Actions se ejecuta después de integrar la activación.",
+      "verified_by": "Siete ensayos reales en Podman con caso válido, adverso, contraste y recuperación. Diecinueve contrastes que retiran una protección cada uno fueron detectados. La suite completa de calidad aprobó. En Actions se firmaron cuatro entregas reales y se rechazó un comprobante vencido (ejecución 52383828876). Un cierre sin informe se rechazó por V04 (52384083569) y los cuatro cierres se verificaron al publicarlo.",
       "files": [
         ".github/quality/signatures.py",
         ".github/quality/signer.py",
