@@ -4,6 +4,7 @@ import dataclasses
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -11,7 +12,7 @@ import tempfile
 import unittest
 
 from test_closure import ACCOUNT, CLOSED, Archive
-from test_completion import delivery
+from test_completion import content_delivery, delivery
 from test_evidence import REPOSITORY, REVISION
 from test_templates import ROOT
 
@@ -61,9 +62,11 @@ def simulated(folder, _dependencies, target, data):
 class SignedArchive(Archive):
     """Publish a receipt, run the real signer and copy its comment as the transmitter would."""
 
-    def __init__(self):
+    def __init__(self, document=None, author=ACCOUNT, controls=REVISION):
         super().__init__()
-        self.receipt = self.attest()
+        self.accounts = {ACCOUNT, author}
+        self.controls = controls
+        self.receipt = self.attest(document, author=author)
         self.policy = reviewer()
         self.certificate = {
             'issuer': signatures.ISSUER, 'runnerEnvironment': 'github-hosted', 'buildTrigger': 'workflow_dispatch',
@@ -87,14 +90,15 @@ class SignedArchive(Archive):
 
     def environment(self):
         return {'GITHUB_REPOSITORY': REPOSITORY, 'GITHUB_REPOSITORY_OWNER_ID': str(ACCOUNT),
-                'GITHUB_RUN_ID': '700', 'GITHUB_RUN_ATTEMPT': '2', 'GITHUB_SHA': SOURCE, 'REVIEW_POLICY': POLICY,
+                'QUALITY_ATTESTORS': ', '.join(map(str, self.accounts - {ACCOUNT})), 'GITHUB_RUN_ID': '700', 'GITHUB_RUN_ATTEMPT': '2', 'GITHUB_SHA': SOURCE, 'REVIEW_POLICY': POLICY,
                 'REVIEW_ISSUE': '23', 'REVIEW_RECEIPT': str(self.receipt['id']),
                 'REVIEW_OBSERVATION': json.dumps(self.observation())}
 
     def observation(self):
         selected = signer.select({'GITHUB_REPOSITORY': REPOSITORY, 'GITHUB_REPOSITORY_OWNER_ID': str(ACCOUNT),
+                                  'QUALITY_ATTESTORS': ', '.join(map(str, self.accounts - {ACCOUNT})),
                                   'REVIEW_ISSUE': '23', 'REVIEW_RECEIPT': str(self.receipt['id'])}, self.read)
-        return {**observer.observe(CONTROLS, None, simulated), 'attempt': 2, 'version': REVISION,
+        return {**observer.observe(CONTROLS, None, simulated), 'attempt': 2, 'version': self.controls,
                 'document': signatures.snapshot(selected.data)}
 
     def publish(self, report=None, *, created='2026-01-03T09:55:00Z', author=ACCOUNT):
@@ -104,7 +108,7 @@ class SignedArchive(Archive):
         value.update(created_at=created, updated_at=created)
         return value
 
-    def attested(self, text, policy, report):
+    def attested(self, text, policy, report, read):
         digest = sha256(text.encode()).hexdigest()
         if digest not in self.signed:
             return []
@@ -117,7 +121,7 @@ class SignedArchive(Archive):
         original = signatures.verify.__defaults__
         signatures.verify.__defaults__ = (self.attested,)
         try:
-            return handle_closure(self.event, REPOSITORY, 'main', {ACCOUNT}, read=self.read, signer=self.policy)
+            return handle_closure(self.event, REPOSITORY, 'main', self.accounts, read=self.read, signer=self.policy)
         finally:
             signatures.verify.__defaults__ = original
 
@@ -208,6 +212,31 @@ class SignedReviewTests(unittest.TestCase):
         archive.publish()
         self.assertEqual(archive.review()['outcome'], 'verified', REPAIR)
 
+    def test_an_additional_account_can_register_the_receipt_as_in_the_closure(self):
+        archive = SignedArchive(author=70)
+        archive.publish(author=70)
+        self.assertEqual(archive.review()['outcome'], 'verified', REPAIR)
+        environment = archive.environment() | {'QUALITY_ATTESTORS': ''}
+        self.assertRaises(signer.Rejected, signer.prepare, environment, archive.read)
+
+    def test_a_content_delivery_is_reviewed_with_the_controls_of_the_run(self):
+        def content(controls):
+            archive = SignedArchive(content_delivery(), controls=controls)
+            piece = archive.comment('<!-- quality:content:v3 -->\nConservá las dos marcas de tiempo.', identifier=205)
+            piece.update(created_at='2026-01-01T10:00:00Z', updated_at='2026-01-01T10:00:00Z')
+            return archive
+
+        archive = content(SOURCE)
+        archive.publish()
+        self.assertEqual((archive.report['version'], archive.report['observed']['version']), ('v3', SOURCE), REPAIR)
+        self.assertEqual(archive.review()['outcome'], 'verified', REPAIR)
+        self.assertRaises(signer.Rejected, content(REVISION).publish)
+        report = copy.deepcopy(archive.report)
+        report['observed']['version'] = REVISION
+        archive = content(SOURCE)
+        archive.publish(report)
+        self.assert_missing(archive)
+
     def test_a_late_review_only_supplements_closures_before_the_adoption(self):
         for since, expected in (('2026-01-01T00:00:00Z', 'reported'), ('2026-01-04T00:00:00Z', 'verified')):
             with self.subTest(since=since):
@@ -292,6 +321,65 @@ class SignedReviewTests(unittest.TestCase):
         requirements = signer.prepare(archive.environment(), archive.read)['requirements']
         self.assertEqual(requirements['CA02']['basis'], 'behavior')
         self.assertEqual(requirements['D04'], {'basis': 'inspection', 'runs': ['inspection']})
+
+
+class SignatureClientTests(unittest.TestCase):
+    """Run a stand-in for GitHub CLI. Its exit code is always 1 on failure, like the real one."""
+    PROGRAM = """#!/bin/sh
+printf '%s\\n' "$2" >> "$CALLS"
+[ "$2" = "$BROKEN" ] && exit 1
+case "$2" in
+  trusted-root) printf '{}\\n' ;;
+  download) printf '{}\\n' > "sha256:$(sha256sum "$3" | cut -d' ' -f1).jsonl" ;;
+  verify) [ -s bundle.jsonl ] && [ -s roots.jsonl ] && printf '[{"valid": true}]' ;;
+esac
+"""
+
+    def attest(self, broken='', page=None):
+        def read(path):
+            self.assertRegex(path, rf'^repos/{REPOSITORY}/attestations/sha256:[0-9a-f]{{64}}\?per_page=1$')
+            if isinstance(page, Exception):
+                raise page
+            return {'attestations': [{}]} if page is None else page
+
+        with tempfile.TemporaryDirectory() as folder:
+            program, calls = Path(folder) / 'gh', Path(folder) / 'calls'
+            program.write_text(self.PROGRAM, encoding='utf-8')
+            program.chmod(0o755)
+            calls.touch()
+            settings = {'PATH': folder + os.pathsep + os.environ['PATH'], 'BROKEN': broken, 'CALLS': str(calls)}
+            previous = {key: os.environ.get(key) for key in settings}
+            os.environ.update(settings)
+            try:
+                return signatures.attested('{}', reviewer(), {'policy': POLICY, 'run': RUN}, read)
+            finally:
+                self.calls = calls.read_text(encoding='utf-8').split()
+                for key, value in previous.items():
+                    if value is None:
+                        del os.environ[key]
+                    else:
+                        os.environ[key] = value
+
+    def test_an_outage_is_blocked_and_only_a_checked_signature_is_rejected(self):
+        self.assertEqual(self.attest(), [{'valid': True}], REPAIR)
+        self.assertEqual(self.calls, ['trusted-root', 'download', 'verify'], REPAIR)
+        for command in ('trusted-root', 'download'):
+            with self.subTest(command=command):
+                with self.assertRaises(GitHubError, msg=REPAIR) as failure:
+                    self.attest(broken=command)
+                self.assertEqual(failure.exception.code, 'unavailable')
+                self.assertNotIn('verify', self.calls)
+        self.assertEqual(self.attest(broken='verify'), [], REPAIR)
+
+    def test_only_a_missing_record_proves_that_nobody_signed(self):
+        for page in (GitHubError('access', 404), {'attestations': []}):
+            with self.subTest(page=page):
+                self.assertEqual(self.attest(page=page), [], REPAIR)
+                self.assertEqual(self.calls, [])
+        for page in (GitHubError('access', 401), GitHubError('access', 403), GitHubError('limit', 429),
+                     GitHubError('unavailable'), {}, {'attestations': None}):
+            with self.subTest(page=page):
+                self.assertRaises(GitHubError, self.attest, page=page)
 
 
 class ObserverTests(unittest.TestCase):

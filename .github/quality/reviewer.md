@@ -55,7 +55,7 @@ El [revisor automático](../workflows/independent-review.yml) repite controles c
 
 | Trabajo | Qué hace | Permisos |
 | --- | --- | --- |
-| Ensayar la entrega aislada | Obtiene la versión del comprobante y prueba sus controles en contenedores sin red, credenciales ni escritura. Cada [ensayo](trials.py) parte de una predicción, acepta un caso válido, rechaza el adverso, oculta una sola protección para confirmar que el rechazo dependía de ella y repite el original | `contents: read`, `issues: read` |
+| Ensayar la entrega aislada | Obtiene el commit del comprobante y prueba sus controles en contenedores sin red, credenciales ni escritura. Cada [ensayo](trials.py) parte de una predicción, acepta un caso válido, rechaza el adverso, oculta una sola protección para confirmar que el rechazo dependía de ella y repite el original | `contents: read`, `issues: read` |
 | Firmar el informe comprobado | Vuelve a leer el comprobante desde GitHub, exige todos los ensayos del mismo intento y firma los bytes del informe con la identidad del flujo. No ejecuta la entrega | Agrega `id-token: write` y `attestations: write` |
 
 ### Seguir el recorrido
@@ -65,7 +65,9 @@ El [revisor automático](../workflows/independent-review.yml) repite controles c
 3. Descargá `comment.md` del artefacto y publicalo sin cambios como comentario nuevo de la tarea, desde una cuenta autorizada.
 4. Cerrá la tarea. El [control de cierre](completion.md) exige una única firma válida para esos bytes, la tarea, la versión, el comprobante, la política, el intento y sus dos trabajos.
 
-Si cambia el comprobante, el informe anterior deja de servir. Un servicio de GitHub sin respuesta bloquea el control y no acredita ni reabre.
+Si cambia el comprobante, el informe anterior deja de servir. Un servicio de GitHub sin respuesta bloquea el control y no acredita ni reabre. Las firmas y las claves públicas se descargan antes de validarlas sin red, así una caída nunca se confunde con una firma inválida.
+
+Una pieza de contenido se identifica con su versión, por ejemplo `v3`. En ese caso se ensayan los controles del commit de la rama principal que inició la revisión, y el informe lo registra en `observed.version`. Las cuentas de `QUALITY_ATTESTORS` valen igual para el revisor y para el cierre.
 
 ### Activar un repositorio
 

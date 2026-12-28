@@ -14,7 +14,7 @@ from receipt_files import MAX_COMMENT_CHARACTERS
 from receipts import DELIVERY, comments, record
 from references import REPOSITORY, valid_commit
 from runner import decode_document
-from signatures import SCHEMA, canonical, comment
+from signatures import SCHEMA, canonical, comment, tested_version
 from trials import catalog
 
 NUMBER = re.compile(r'[1-9][0-9]{0,18}')
@@ -37,7 +37,8 @@ def select(environment, read=get):
         raise Rejected('Falta el repositorio de origen.')
     number = positive(environment.get('REVIEW_ISSUE'), 'La tarea')
     identifier = positive(environment.get('REVIEW_RECEIPT'), 'El comprobante')
-    trusted = trusted_accounts(environment.get('GITHUB_REPOSITORY_OWNER_ID', ''), '')
+    trusted = trusted_accounts(environment.get('GITHUB_REPOSITORY_OWNER_ID', ''),
+                               environment.get('QUALITY_ATTESTORS', ''))
     endpoint = f'repos/{repository}/issues/{number}'
     issue = live_issue(read, endpoint, f'{repository}#{number}')
     closure = read_closure(read, endpoint, issue.get('closed_at'))
@@ -47,8 +48,8 @@ def select(environment, read=get):
         raise Rejected('El comentario indicado no es el comprobante vigente de la tarea.')
     current = receipt.data.get('current')
     if (not isinstance(current, dict) or current.get('subject') != f'{repository}#{number}'
-            or not valid_commit(current.get('version'))):
-        raise Rejected('El comprobante no identifica un commit integrado de esta tarea.')
+            or not (current.get('kind') == 'content' or valid_commit(current.get('version')))):
+        raise Rejected('El comprobante no identifica el commit o la pieza de esta tarea.')
     return receipt
 
 
@@ -96,13 +97,14 @@ def prepare(environment, read=get):
         raise Rejected('Falta la versión del origen o de la política.')
     document = snapshot(receipt.data)
     if (observation['version'], observation['document'], observation['attempt']) != (
-            current['version'], document, run['attempt']):
+            tested_version(current, run['source']), document, run['attempt']):
         raise Rejected('Los ensayos pertenecen a otra entrega o a otro intento.')
     report = {
         'schema': SCHEMA, 'subject': current['subject'], 'version': current['version'],
         'receipt': {'id': receipt.identifier, 'date': receipt.date, 'document': document},
         'review': {'by': audit['by'], 'link': audit['link']}, 'policy': policy, 'run': run,
-        'observed': {'files': observation['files'], 'trials': observation['trials']},
+        'observed': {'files': observation['files'], 'trials': observation['trials'],
+                     'version': observation['version']},
         'requirements': requirements(receipt.data),
     }
     if len(comment(report)) > MAX_COMMENT_CHARACTERS:
@@ -115,7 +117,7 @@ def main():
     if command == 'select':
         receipt = select(os.environ)
         with Path(os.environ['GITHUB_OUTPUT']).open('a', encoding='utf-8') as stream:
-            print('version=' + receipt.data['current']['version'].lower(), file=stream)
+            print('version=' + tested_version(receipt.data['current'], os.environ['GITHUB_SHA']), file=stream)
             print('document=' + snapshot(receipt.data), file=stream)
         return
     report = prepare(os.environ)

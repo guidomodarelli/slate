@@ -65,22 +65,56 @@ def configured(repository, branch, path=CONFIGURATION):
                   frozenset(entry['policies']), datetime.fromisoformat(entry['since']), branch)
 
 
-def attested(text, signer, report):
-    """Let GitHub CLI validate the signature. Exit code zero alone never approves an attempt."""
-    with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / 'review.json'
-        path.write_bytes(text.encode('utf-8'))
-        command = ['gh', 'attestation', 'verify', str(path), '--repo', signer.repository,
-                   '--signer-workflow', signer.workflow, '--signer-digest', report['policy'],
-                   '--source-ref', 'refs/heads/' + signer.branch, '--source-digest', report['run']['source'],
-                   '--predicate-type', PROVENANCE, '--deny-self-hosted-runners', '--format', 'json']
-        try:
-            process = subprocess.run(command, capture_output=True, stdin=subprocess.DEVNULL,
-                                     timeout=REQUEST_TIMEOUT * 3)
-        except subprocess.TimeoutExpired as error:
-            raise GitHubError('timeout') from error
-        except OSError as error:
-            raise GitHubError('client') from error
+def cli(folder, *arguments):
+    """Run GitHub CLI in a private folder. Only a missing or stalled program raises here."""
+    try:
+        return subprocess.run(['gh', 'attestation', *arguments], cwd=folder, capture_output=True,
+                              stdin=subprocess.DEVNULL, timeout=REQUEST_TIMEOUT * 3)
+    except subprocess.TimeoutExpired as error:
+        raise GitHubError('timeout') from error
+    except OSError as error:
+        raise GitHubError('client') from error
+
+
+def published(repository, digest, read):
+    """Only a missing record proves that nobody signed. Any other failure is unknown."""
+    try:
+        page = read(f'repos/{repository}/attestations/sha256:{digest}?per_page=1')
+    except GitHubError as error:
+        if error.status == 404:
+            return False
+        raise
+    entries = page.get('attestations') if isinstance(page, dict) else None
+    if not isinstance(entries, list):
+        raise GitHubError('incomplete')
+    return bool(entries)
+
+
+def attested(text, signer, report, read):
+    """Fetch the signatures and the public keys first, then validate them without the network.
+
+    GitHub CLI exits with 1 for both an outage and an invalid signature. After a complete
+    download only the signature itself can make the validation fail.
+    """
+    digest = sha256(text.encode('utf-8')).hexdigest()
+    if not published(signer.repository, digest, read):
+        return []
+    with tempfile.TemporaryDirectory() as temporary:
+        folder = Path(temporary)
+        (folder / 'review.json').write_bytes(text.encode('utf-8'))
+        roots = cli(folder, 'trusted-root')
+        fetched = cli(folder, 'download', 'review.json', '--repo', signer.repository,
+                      '--predicate-type', PROVENANCE, '--limit', '100')
+        bundle = folder / f'sha256:{digest}.jsonl'
+        if roots.returncode or not roots.stdout.strip() or fetched.returncode or not bundle.is_file():
+            raise GitHubError('unavailable')
+        (folder / 'roots.jsonl').write_bytes(roots.stdout)
+        bundle.rename(folder / 'bundle.jsonl')
+        process = cli(folder, 'verify', 'review.json', '--bundle', 'bundle.jsonl',
+                      '--custom-trusted-root', 'roots.jsonl', '--repo', signer.repository,
+                      '--signer-workflow', signer.workflow, '--signer-digest', report['policy'],
+                      '--source-ref', 'refs/heads/' + signer.branch, '--source-digest', report['run']['source'],
+                      '--predicate-type', PROVENANCE, '--deny-self-hosted-runners', '--format', 'json')
     if process.returncode:
         return []
     try:
@@ -90,6 +124,11 @@ def attested(text, signer, report):
     if not isinstance(result, list):
         raise GitHubError('incomplete')
     return result
+
+
+def tested_version(current, source):
+    """A commit supplies its own controls. A piece of content is reviewed with those of the run."""
+    return current['version'].lower() if current['kind'] == 'commit' else source
 
 
 def location(repository, run):
@@ -142,7 +181,8 @@ def well_formed(report):
             and isinstance(run, dict) and run.keys() == {'id', 'attempt', 'source'}
             and all(type(run[key]) is int and run[key] > 0 for key in ('id', 'attempt'))
             and valid_commit(run['source']) and valid_commit(report['policy'])
-            and isinstance(observed, dict) and observed.keys() == {'files', 'trials'}
+            and isinstance(observed, dict) and observed.keys() == {'files', 'trials', 'version'}
+            and valid_commit(observed['version'])
             and isinstance(observed['files'], str) and bool(DIGEST.fullmatch(observed['files']))
             and isinstance(observed['trials'], dict) and bool(observed['trials'])
             and all(isinstance(trial, dict) and trial.get('passed') is True
@@ -209,10 +249,11 @@ def verify(signer, receipt, items, trusted, closed_at, requirements, read, attes
     current = receipt.data['current']
     if (report['subject'] != current['subject'] or report['version'] != current['version']
             or report['receipt'] != {'id': receipt.identifier, 'date': receipt.date, 'document': document}
+            or report['observed']['version'] != tested_version(current, report['run']['source'])
             or report['review'] != {key: receipt.data['audit'][key] for key in ('by', 'link')}
             or report['requirements'].keys() != set(requirements) or report['policy'] not in signer.policies):
         return rejected('Repetí la revisión automática sobre el comprobante y la versión vigentes.')
-    times = signed_at(attest(text, signer, report), sha256(text.encode()).hexdigest(), signer, report)
+    times = signed_at(attest(text, signer, report, read), sha256(text.encode()).hexdigest(), signer, report)
     if times is None:
         return rejected('La firma no corresponde al flujo autorizado. Repetí la revisión automática desde main.')
     dates = completed_run(signer, report, read)

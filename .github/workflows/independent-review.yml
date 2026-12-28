@@ -15,6 +15,7 @@ permissions: {}
 env:
   REVIEW_ISSUE: ${{ inputs.issue }}
   REVIEW_RECEIPT: ${{ inputs.receipt }}
+  QUALITY_ATTESTORS: ${{ vars.QUALITY_ATTESTORS }}
 
 jobs:
   observe:
@@ -46,7 +47,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: PATH="$RUNNER_TEMP/reviewer/bin:$PATH" python3 -I reviewer/.github/quality/run_reviewer.py signer select
-      - name: Obtener la versión entregada sin ejecutarla
+      - name: Obtener los controles por ensayar sin ejecutarlos
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ steps.select.outputs.version }}
