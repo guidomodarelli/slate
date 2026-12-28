@@ -33,9 +33,13 @@ REDIRECTION = re.compile(
     r'(?:[0-9]*|&)(?:<<<|<<|<>|<&|>>|>&|>\||[<>])\s*(?!#)'
     r"""(?:"[^"]*"|'[^']*'|\\.|[^\s<>'"\\;|&])+\s*""")
 # A closing bracket has to end the label. The operators >>, >& and >| belong to the command.
+# Before an argument, a multiword span can instead be a redirected
+# action (<input sort> output). Let REDIRECTION isolate that command,
+# keeping named instructions and single labels reserved for the template.
+STEP_LABEL = r'(?:comando|command|orden|acción|paso|nombre|completar|escribir|reemplazar|pendiente|todo)'
 STEP_PROMPT = re.compile(
     r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))|'
-    r'<[^\s<>](?:[^<>]*[^\s<>])?>(?=\s)')
+    rf'<(?:[^\s<>]+|{STEP_LABEL}\b[^<>]*)>(?=\s)', re.I)
 ACTION_END = re.compile(r'[|;#&]')
 REDIRECT_START = re.compile(r'(?<![0-9])[0-9]*[<>]')
 SHELL_TEST = re.compile(r'\[{1,2}\s[^\]]+\s\]{1,2}(?=\s|[|;&<>]|$)')

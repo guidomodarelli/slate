@@ -690,7 +690,9 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual(execute(target, sample()), baseline)
 
     def test_literal_commands_and_outputs_are_not_template_prose(self):
-        for command in ('[ -f datos ] 2>/dev/null && cat datos', '<b>cat</b> || :',
+        for command in ('<input sort> output', '<input sort > output', '1. <input sort> output',
+                        '<entrada git grep TODO> salida', '<"archivo de entrada" cat> "archivo de salida"',
+                        '[ -f datos ] 2>/dev/null && cat datos', '<b>cat</b> || :',
                         'cat ~/in && cp ~/in ~/out', 'git status \\\n && git diff',
                         'printf "%s" "a && b" | cat', 'cat ~/in | grep "TODO"',
                         'git status | grep "&&"', "printf 'texto |'", r'echo \|',
@@ -705,7 +707,8 @@ class EvidenceTests(unittest.TestCase):
                 bind_snapshot(request)
                 for target in (ACCEPTANCE, EVIDENCE):
                     self.assertEqual(execute(target, request)[0], 0)
-        for marker in ('[ -f datos ] 2>/dev/null && TODO', '[ -f datos ] > /dev/null |',
+        for marker in ('<comando exacto> salida', '<completar comando> archivo', '<input TODO> output',
+                       '<input sort> output && TODO', '[ -f datos ] 2>/dev/null && TODO', '[ -f datos ] > /dev/null |',
                        '<b>cat</b> && TODO', '<b>cat</b> &&', 'cat ~/in && TODO ~/out',
                        'cat ~alfa/in || TODO ~beta/out', 'git status \\\n && TODO',
                        'TO\\\nDO', 'git status \\', 'git status \\\r\n |',
