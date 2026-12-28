@@ -1,4 +1,7 @@
 """Small finished review for the public director and upload checks."""
+import json
+from pathlib import Path
+
 
 
 def audience_review(duration=8):
@@ -30,3 +33,43 @@ def audience_review(duration=8):
                      "verifier": "El control detectó los mensajes superpuestos.",
                      "reviewer": "Se agregó revisar el primer instante de distracción."},
     }
+
+
+TEMPLATE = Path(__file__).resolve().parents[2] / "plantillas/relato.json"
+
+
+def example():
+    return json.loads(TEMPLATE.read_text(encoding="utf-8"))
+
+
+def ratings():
+    data = {"autonomy": "La taza desaparece bajo la pila.",
+            "low_load": "Las dos manos contienen una sola caída.",
+            "hook": "Una pila se desmorona antes del primer segundo.",
+            "story": "La mano se queda sin acceso al café.",
+            "curiosity": "Queda una esquina de la taza asomando.",
+            "transformation": "Desaparece el lugar libre sobre la mesa.",
+            "continuity": "La misma taza se entrevé entre papeles.",
+            "complementarity": "La pregunta hablada nombra el trabajo repetitivo."}
+    return {key: dict(score=9, evidence=evidence, at=.35) for key, evidence in data.items()}
+
+
+def case():
+    plan = example()
+    plan["scenes"] = plan["scenes"][:1]
+    first = dict(reviewer="Revisor sin contexto", context="Solo llegó un corte mudo.",
+                 source_sha256="a" * 64, hook="Papeles caen de arriba.", story="La oficina se llena de papel.",
+                 protagonist="Quien trabaja en la oficina.", problem="Se queda sin espacio.",
+                 action="Ataja otra pila.", result="Se tapa la taza.", benefit="Se ve cuánto desborda la mesa.",
+                 uncertainties=[])
+    note = dict(id="caida", at=.4, observed="Queda apenas un borde de la taza al caer la pila.",
+                utility="Introduce el trabajo.", load="Se sigue un gesto.", continuity="La taza permanece en el plano.",
+                dependency="independiente")
+    review = dict(round=1, prior_knowledge=False, autonomy_sha256=first["source_sha256"], retained=[],
+                  comparison="La pila introduce trabajo pendiente.", casual="Se sigue sin pausar.",
+                  hook="La mesa queda cubierta de un golpe.", reading="La caída aporta el sentido.",
+                  interest="Hay una taza debajo.", layers="La voz agrega el oficio.",
+                  regression="La primera hoja sigue cayendo en el acto inicial.",
+                  scenes=[note], ratings=ratings(), findings=[])
+    report = dict(narrative=review, reviewer=dict(editorial=first["reviewer"], realization="Realización externa"))
+    return plan, first, report

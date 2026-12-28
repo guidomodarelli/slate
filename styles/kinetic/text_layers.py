@@ -7,12 +7,12 @@ from PIL import Image
 from constants import (ACCENT_MIN_SATURATION, BLOCK_EXIT_SECONDS, ENTRANCE_BLUR_PX, ENTRANCE_DISTANCE_PX,
                        EXIT_BLUR_RADIUS_PX, EXIT_DROP_PX, FADE_BLUR_RADIUS_PX, FONT_WEIGHTS, RECEDE_SECONDS,
                        SLAM_BLUR_RADIUS_PX, SLAM_START_SCALE, STACK_LINE_ADVANCE_EM, TEXT_LEAD_SECONDS, TITLE_LINE_GAP_EM,
-                       WHITE, WORD_ENTRANCE_SECONDS, WORD_SPACE_EM)
+                       WHITE, WORD_ENTRANCE_SECONDS, WORD_SPACE_EM, YELLOW)
 from layout_record import word_part
 from motion import (clamp01, directional_blur, ease_in_cubic, ease_in_out_cubic, ease_out_back, ease_out_cubic,
                     gaussian_blur_rgba, lerp, multiply_alpha, paste_rgba)
 from typography import (GROTESK, GROTESK_ON_LIGHT, HEAVY, HEAVY_ON_LIGHT, SERIF, SERIF_ON_LIGHT, fit_size, ink_extent,
-                        is_glowing, render_sprite)
+                        is_glowing, load_font, render_sprite)
 
 # De dónde viene cada palabra al entrar (vector unitario hacia su punto de partida).
 ENTRANCE_DIRECTIONS = {
@@ -359,6 +359,48 @@ def build_title(lines, max_width, heavy_max_size=190, serif_size=74, grotesk_siz
         previous_ink_bottom = box_top + ink_bottom
         previous_size = size
     return placed
+
+
+# Fit mixed case, italics and capitals on a common baseline. The font still belongs to the active brand.
+CAPTION_BASE = replace(SERIF, tracking_em=-0.009)
+CAPTION_ACCENT = replace(HEAVY, tracking_em=-0.006)
+CAPTION_WORD_SPACE = 0.22
+CAPTION_LINE_GAP = 12
+
+
+def build_mixed_title(rows, max_width, *, body_size=87, accent_size=121, max_height=232):
+    """Lay out a spoken phrase. Only its yellow focus uses the display face, including within a line."""
+    if not rows or not all(rows):
+        raise ValueError("Subtítulo mixto. Indicá al menos una palabra en cada línea.")
+    for percent in range(100, 53, -2):
+        placed = []
+        top = 0
+        for row in rows:
+            line = []
+            for word in row:
+                accent = word.color == YELLOW
+                style = CAPTION_ACCENT if accent else CAPTION_BASE
+                size = round((accent_size if accent else body_size) * percent / 100)
+                visible = replace(word, text=word.text.upper() if accent else word.text, scale=1.0)
+                sprite = _sprite(visible, style, size)
+                ascent, descent = load_font(style.font_path, size).getmetrics()
+                upper, lower = ink_extent(visible.text, style, size)
+                line.append((visible, style, sprite, (descent - ascent) / 2, upper - ascent, lower - ascent))
+            sprites = [entry[2] for entry in line]
+            space = round(min(sprite.size for sprite in sprites) * CAPTION_WORD_SPACE)
+            centers = _word_centers_x(sprites, space, "center")
+            baseline = top - min(entry[4] for entry in line)
+            top = baseline + max(entry[5] for entry in line)
+            if centers[-1] * 2 + sprites[-1].width > max_width or top > max_height:
+                break
+            for (word, style, sprite, offset, _, _), center in zip(line, centers, strict=True):
+                entrance = "slam" if style == CAPTION_ACCENT else "fade"
+                placed.append(_place(sprite, center, baseline + offset, word.start, entrance, 0,
+                                     word=word, style=style))
+            top += CAPTION_LINE_GAP
+        else:
+            return placed
+    raise ValueError("Subtítulo mixto. Repartí el concepto entre líneas o acortá el texto para que entre completo.")
 
 
 def build_karaoke(words, anchor, size, end, style=GROTESK, entrance="pop"):

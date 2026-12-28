@@ -4,6 +4,10 @@ El criterio es **para qué sirve y en qué piezas se va a usar**. Un salón, una
 
 La [plantilla de edición](edicion.json) define las carpetas comunes de Slate. [Kinetic](../styles/kinetic/STYLE.md) las consulta con `verification/folder_layout.py`. Para crear una carpeta, usá `folder_for(raiz, ambito, funcion, create=True)`. Si una necesidad nueva cumple una función existente, aprovechá su ruta. Agregá una función solo si cambia el uso y actualizá la plantilla, esta guía y sus pruebas en el mismo cambio.
 
+## Cómo se planifica y revisa una versión
+
+Usá [relato.json](relato.json) como ejemplo completo de una idea, una apertura y ocho tomas. El [contrato del relato](../verification/visual_narrative/README.md) describe el plan de cada versión y la lectura independiente. El plan `reel_vN.story.json` acompaña el video. Las copias para el revisor se guardan en `review/avances/`. La primera mirada, el registro de revisión y la transcripción accesible van en `review/`.
+
 ## Lo que se vuelve a usar
 
 Partí de `assets/<perfil>/`. Conservá la identidad de cada cliente. Los recursos elegidos para una persona quedan en su biblioteca.

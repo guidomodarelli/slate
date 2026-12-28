@@ -3,7 +3,8 @@ import hashlib
 import json
 import math
 
-from closing_question import review_script
+from closing_question import SHORT_TEXT_FORMAT, review_script
+from visual_narrative.plan import check_story
 from .constants import GUIDO_PROFILE, INTRIGUE_MODE
 from .evidence import explained, meaningful, resolve
 from .intrigue import check_curiosity, opening_signals
@@ -140,6 +141,11 @@ def check(packet):
         return report
     if invalid_closing:
         return report
+    try:
+        check_story(review.get("visualStory"), openings=[item["dice"] for item in openings],
+                    silent=script.get("forma") == SHORT_TEXT_FORMAT)
+    except ValueError as error:
+        report["errors"].append(f"[story.visual] Revisá visualStory antes de cerrar la voz. {error}")
     _audience(review, report)
     check_change(review, script, report)
     if "profile" in script and "profile" in review and script["profile"] != review["profile"]:

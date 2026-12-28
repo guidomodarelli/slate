@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from contactos import inspect_motion
+from precision import VARIANTS
 
 root = Path(__file__).resolve().parents[1]
 catalog = json.loads((root / "catalogo.json").read_text())["assets"]
@@ -76,7 +77,8 @@ for take in takes:
     assert hashlib.sha256(file.read_bytes()).hexdigest() == take["sha256"], file
     assert all(catalog[code]["status"] == "aprobado" for code in take["assets"])
     inspect(file, take.get("source_frames", take["frames"]), appended=appended_takes(take))
-    inspect_motion(bpy.context.scene, take["id"])
+    base, _ = VARIANTS.get(take["id"], (take["id"], None))
+    inspect_motion(bpy.context.scene, base)
     for field, digest in [("original", "original_sha256"), ("variant_source", "variant_sha256")]:
         if field in take:
             source = root / take[field]

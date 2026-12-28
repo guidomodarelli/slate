@@ -43,6 +43,7 @@ lo puede cargar cualquiera sin arrastrar el resto del verificador.
 """
 import hashlib
 import os
+from pathlib import Path
 import re
 
 # ── Formato del reel ──
@@ -133,6 +134,35 @@ def is_version_folder_name(name):
     return VERSION_FOLDER_PATTERN.fullmatch(name) is not None
 
 
+def unique_fields(pairs):
+    """Never silently replace a pending observation with another entry for the same criterion."""
+    fields = {}
+    for name, value in pairs:
+        if name in fields:
+            raise ValueError(f"campo duplicado «{name}»")
+        fields[name] = value
+    return fields
+
+
+def version_destination(reel_path):
+    """Resolve a private director attempt to the version that owns its approved resources."""
+    destination = Path(reel_path).absolute()
+    stage = destination.parent
+    work = stage.parent.parent
+    if (stage.name.startswith("attempt-") and stage.parent.name.startswith("render-")
+            and work.name == destination.with_suffix(WORK_SUFFIX).name):
+        return work.parent / destination.name
+    return destination
+
+
+def versioned_reel(video):
+    if not is_version_folder_name(video.parent.name) or EDITED_FOLDER not in video.parts:
+        return False
+    # Only a folder inside a project holds intermediate pieces. Projects can have any source stem.
+    group = video.parent.parent
+    return group.name != PIECES_FOLDER or group.parent.name == EDITED_FOLDER
+
+
 def next_version_number(project_folder):
     """The next free version of a project folder: one more than the highest version folder (v12, v10b). 1 for a folder
     with no versions or that does not exist."""
@@ -169,6 +199,7 @@ def project_files(folder):
 
 
 # ── Transcripción (<video>.words.json) ──
+STORY_SUFFIX = ".story.json"
 WORDS_SUFFIX = ".words.json"
 WORD_TEXT_KEY, WORD_START_KEY, WORD_END_KEY = "word", "start", "end"
 WORD_CONFIDENCE_KEY = "conf"   # solo en la transcripción precisa (transcription/transcribe.py)

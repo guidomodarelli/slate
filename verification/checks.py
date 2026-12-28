@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from contact_sheet import make_contact_sheet
 from director_review import check_director_review
+from visual_narrative.review import check_visual_release
 from editorial_checks import (CHECK_NAME as LAYERS_CHECK_NAME, check_editorial_report, check_joined_editorial,
                               check_kinetic_layers, has_editorial_report, missing_layer_reason)
 from editorial_lint import check_editorial_lint, is_motion_graphics_project, project_fields
@@ -24,7 +25,10 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_PIECE_DURATION_KEY,
 from results import ERROR, INFO, OK, WARNING, CheckResult  # noqa: F401  (los usan el hook y las pruebas)
 from review_sheets import make_review_sheets
 from silent_piece import MUTE_LOUDNESS_LUFS, check_mark, check_piece_duration, check_reading_time, not_applicable
-from sound_checks import check_sound, has_music
+from sound_checks import check_listening, check_sound, has_music
+from studio_lock import has_selection
+from editorial_lint.direction import reel_preferences
+from visual_narrative.plan import story_path
 from thresholds import (CUT_PROBE_SECONDS, CUT_SIBILANT_PROBE_SECONDS, ENDING_PROBE_SECONDS, FFMPEG, FFPROBE,
                         LOUDNESS_TOLERANCE_LU, MAX_FILE_MEGABYTES, MIN_DURATION_SECONDS, MIN_END_TAIL_SECONDS,
                         MIN_LEAD_BEFORE_WORD_SECONDS, MIN_ROOM_MARGIN_DB, MIN_TAIL_AFTER_WORD_SECONDS, SIBILANT_EXCESS_DB,
@@ -536,6 +540,9 @@ def _spoken_reel_results(reel_path, info, transcription_path, cuts_path, notify)
         results += check_editorial_report(reel_path, transcription_path)
     if kinetic or not public_render:
         results += check_sound(reel_path, required=kinetic)
+    if story_path(reel_path).is_file() or has_selection(reel_path):
+        studio = reel_preferences(project_fields(reel_path)).studio_voice
+        results.append(check_listening(reel_path, studio_enabled=studio, editorial=public_render and not kinetic))
     notify("Final del audio")
     results.append(check_ending(reel_path, info["duration"], transcription_path))
     notify("Cortes")
@@ -607,4 +614,6 @@ def verify_reel(reel_path, transcription_path=None, cuts_path=None, on_step=None
         results.append(check_director_sheets(reel_path, info, layout_path, cuts_path, sheet.frames))
     if mark is None or mark.status != OK:
         results.extend(check_director_review(reel_path, info["duration"], layout=layout, words=words or []))
+    results.extend(check_visual_release(reel_path, info["duration"], layout, words or [],
+                                        silent=mark is not None and mark.status == OK))
     return results, sheet.pages[0]

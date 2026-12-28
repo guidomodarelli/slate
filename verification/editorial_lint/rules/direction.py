@@ -1,7 +1,7 @@
 """Recheck the actual export rather than trusting the original job."""
-from reel_contracts import STILL_INSERT_LABEL, SOUND_MUSIC_KEY, SOUND_MUSIC_PULSE
+from reel_contracts import KIND_GRAPHIC, STILL_INSERT_LABEL, SOUND_MUSIC_KEY, SOUND_MUSIC_PULSE
 from ..constants import MIN_LINT_SECONDS
-from ..direction import RULE_ID, direction_issues, finding, opening_issue, pulse_issue, zoom_directions
+from ..direction import RULE_ID, direction_issues, finding, opening_frames, opening_issue, pulse_issue, zoom_directions
 from ..measures import effect_times, face_widths
 from ..model import rule
 
@@ -10,7 +10,10 @@ from ..model import rule
 def check_direction(context):
     preferences = context.reel_preferences
     if preferences and preferences.dynamic:
-        issue = opening_issue(context.duration, context.transitions)
+        frames = opening_frames(context.fps)
+        tracks = ([element.boxes[frame] for frame in frames if frame in element.boxes]
+                  for element in context.elements if element.kind == KIND_GRAPHIC and not element.letters)
+        issue = opening_issue(context.duration, context.transitions, tracks)
         if issue:
             yield finding(issue)
     for track in (context.sound or {}).get(SOUND_MUSIC_KEY) or []:

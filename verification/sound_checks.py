@@ -23,7 +23,13 @@ from reel_contracts import (SOUND_EFFECT_ABOVE_VOICE_KEY, SOUND_EFFECT_FAMILY_KE
                             SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY, SOUND_OVERLAP_DB_KEY,
                             SOUND_SCHEMA, SOUND_SPEECH_OVERLAPS_KEY, SOUND_SUFFIX, VIDEO_DIGEST, companion_path,
                             video_digest)
-from results import ERROR, INFO, OK, CheckResult
+from results import ERROR, INFO, OK, WARNING, CheckResult
+from loudness_normalization import LoudnessError, input_measurer
+from reel_contracts import LOUDNORM_MEASURE_FILTER, LOUDNORM_TRUE_PEAK_DBTP
+from studio_lock import verify_narration
+from studio_match import verify_mix
+from voice_origin import GENERATED, VOICE_RECORD, narration_record, voice_sources
+from reel_contracts import EDITORIAL_SUFFIX, version_destination
 from thresholds import (BOOM_MIN_GAP_SECONDS, EFFECT_MAX_ABOVE_VOICE_DB, INTERFACE_MAX_ABOVE_VOICE_DB,
                         MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB)
 
@@ -35,6 +41,8 @@ MUSIC_CHECK_NAME = "Música"
 MAX_LISTED_PROBLEMS = 5
 PLAN_FIX = "volvé a renderizar en una versión nueva (subí VERSION en el plan) y verificala"
 ENGINE_LEVELS = "styles/kinetic/sound.py, SOUND_LEVEL_DB"
+MAX_MONO_LOSS_LU = 3
+MONO_FILTER = "aformat=channel_layouts=stereo,pan=mono|c0=0.5*c0+0.5*c1," + LOUDNORM_MEASURE_FILTER + ":dual_mono=true"
 
 
 def _listed(items):
@@ -160,6 +168,53 @@ def check_music(record):
 def has_music(reel_path):
     """Whether the engine mixed background music into this reel."""
     return bool((load_sound_record(reel_path)[0] or {}).get(SOUND_MUSIC_KEY))
+
+
+def voice_record(reel_path, *, editorial=False):
+    """Only accept evidence from the engine that exported these exact bytes."""
+    if editorial:
+        path = companion_path(reel_path, EDITORIAL_SUFFIX)
+        with open(path, encoding="utf-8-sig") as report:
+            record = json.load(report).get("audio")
+        if not isinstance(record, dict) or record.get(VIDEO_DIGEST) != video_digest(reel_path):
+            raise ValueError("El informe de voz de EKIA no corresponde al video actual. Revisá la exportación.")
+    else:
+        record, _ = load_sound_record(reel_path)
+    if not record:
+        # An external piece with fully synthetic speech has no studio treatment to verify.
+        sources = voice_sources(reel_path, version_destination(reel_path))
+        if all(source.origin == GENERATED for source in sources):
+            return {VOICE_RECORD: narration_record(sources, False)}
+        raise ValueError("Falta el informe de voz del montaje.")
+    return record
+
+
+def check_listening(reel_path, *, studio_enabled=None, editorial=False):
+    """Compare equal-power playback on stereo speakers and on a single small speaker."""
+    try:
+        windows = 0
+        if studio_enabled is not None:
+            record = voice_record(reel_path, editorial=editorial)
+            reference = verify_narration(reel_path, record, studio_enabled)
+            if reference:
+                windows = verify_mix(reel_path, reference)
+        measure = input_measurer(["-i", str(reel_path)], "el audio de la versión")
+        stereo = measure(LOUDNORM_MEASURE_FILTER)
+        mono = measure(MONO_FILTER)
+        if not stereo.is_finite or not mono.is_finite:
+            raise ValueError("No se distingue la mezcla al sumar los canales. Revisá polaridad y nivel.")
+        loss = stereo.input_i - mono.input_i
+        detail = (f"{stereo.input_i:.2f} LUFS en estéreo · {mono.input_i:.2f} LUFS en mono · "
+                  f"{stereo.input_tp:.2f} dBTP")
+        if windows:
+            detail += f" · {windows} ventanas de voz contrastadas con la voz de estudio"
+        if stereo.input_tp >= 0:
+            raise ValueError(f"{detail}. Reducí los picos de la mezcla antes de codificar.")
+        if loss > MAX_MONO_LOSS_LU or stereo.input_tp > LOUDNORM_TRUE_PEAK_DBTP:
+            return CheckResult("Escucha", WARNING, f"{detail}. Revisá el pico y la inteligibilidad en mono a bajo volumen.")
+        return CheckResult("Escucha", OK, detail)
+    except (AttributeError, KeyError, ValueError, TypeError, OSError, RuntimeError, LoudnessError) as error:
+        return CheckResult("Escucha", ERROR, str(error))
 
 
 def check_sound(reel_path, *, required=False):

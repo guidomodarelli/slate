@@ -101,7 +101,7 @@ def edit(console, arguments):
             write_eye_track(plan.eye_track_path, centers, FRAMES_PER_SECOND, "Punto entre los ojos medido con YuNet.")
         console.status("ok", f"{len(words)} palabras")
         console.step(3, 3, "Render kinético")
-        render(plan)
+        render(plan, proofs=job.get("visual_reviews", ()))
         with output.with_suffix(EYES_SUFFIX).open("xb") as target:
             target.write(eyes.read_bytes())
     output.with_suffix(WORDS_SUFFIX).write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")

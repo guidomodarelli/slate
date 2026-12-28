@@ -7,6 +7,7 @@ import time as clock
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import partial
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
@@ -27,14 +28,24 @@ from editorial_lint.rules.channels import channel_overlaps
 from editorial_lint.rules.story import review_words
 from spoken_exchanges import review_exchanges
 from brand import with_plan_fonts
-from fonts import current_brand_fonts, set_brand_fonts
+from studio_audio import prepare_voice
+from studio_lock import has_selection
+from voice_origin import STUDIO_LIFT_DB
+from visual_narrative.accessibility import include_subtitles
+from visual_narrative.production import before_render
+from visual_narrative.plan import AUTONOMY, DIAGNOSTIC
+from visual_proofs import render_proof, review_layers
+from editorial_lint.context import project_fields
+from reel_contracts import version_destination
+from editorial_lint.direction import reel_preferences
+from fonts import current_brand_fonts
 from disk_cache import cache_key, cached_array, file_identity, source_fingerprint
 from face_avoidance import keep_off_face
 from face_size import EyeSpan, estimate_eye_span, sample_frames
 from frame_composer import compose, job_at, paint, scene_at, segment_job, source_of, source_still
 from layout_record import LayoutRecorder
 from legibility import keep_readable
-from loudness_normalization import normalization_for_input
+from loudness_normalization import normalization_for_input, playback_filter
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, SOUND_EFFECT_FAMILY_KEY,
                             SOUND_EFFECT_GESTURE_KEY, SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY,
                             SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY, WORD_END_KEY,
@@ -43,7 +54,7 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, SOUND_EFFECT_ABOVE_VOICE_KEY, 
 from reel_contracts import (SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_END_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
                             SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY)
 from safe_layout import warn_about_scenes
-from scenes import GraphicCutaway, TalkingScene
+from scenes import GraphicCutaway
 from segmentation import wall_foreground_share
 from sound import MUSIC_DEFAULT_LEVEL_DB, BackgroundMusic, build_silent_soundtrack, build_soundtrack
 from tracking import doubtful_stretches, load_eye_track, track_eye_band_with_similarity
@@ -109,6 +120,7 @@ class ReelPlan:
     transcript_path: str = None
     opening_text: str = ""
     duck_effects: bool = False
+    playback_lift_db: float | None = None
     silent_text: bool = False
     take_sound: str = None
     baseline: Direction = None
@@ -331,7 +343,7 @@ def _copy_transcript(video_path, output_path, *, transcript_path=None):
         return
     words = _read_transcript(source)
     if words is not None and (not os.path.exists(target) or not os.path.samefile(source, target)):
-        _write_reel_companion(target, words, source)
+        _write_reel_companion(target, words, source, verbatim=True)
 
 
 def _read_transcript(path):
@@ -351,12 +363,19 @@ def _read_transcript(path):
     return words
 
 
-def _write_reel_companion(target, data, source):
+def _write_reel_companion(target, data, source, *, verbatim=False):
     """Writes data as JSON next to the reel (target). A different file already there is replaced, because the reel
     was just rendered from this input video and the old file no longer describes it, and the output says so."""
     replaced = _differs_from_file(target, data)
-    with open(target, "w", encoding="utf-8") as companion_file:
-        json.dump(data, companion_file, ensure_ascii=False, indent=1)
+    if verbatim:
+        # Preserve the selected byte representation of the transcript, including JSON formatting.
+        snapshot = Path(source).read_bytes()
+        if json.loads(snapshot) != data:
+            raise ValueError("La transcripción cambió durante la exportación. Revisá la sincronía del montaje.")
+        Path(target).write_bytes(snapshot)
+    else:
+        with open(target, "w", encoding="utf-8") as companion_file:
+            json.dump(data, companion_file, ensure_ascii=False, indent=1)
     if replaced:
         print(f"  · aviso: ya había un «{os.path.basename(target)}» distinto al lado del reel; lo reemplacé por el de "
               f"«{os.path.basename(source)}», que es el de este reel", flush=True)
@@ -404,6 +423,7 @@ def write_sound_record(output_path, soundtrack):
                                   for effect in soundtrack.effects],
               SOUND_SPEECH_OVERLAPS_KEY: soundtrack.speech_overlaps,
               SOUND_MUSIC_KEY: _music_record(soundtrack)}
+    record.update(soundtrack.voice_record)
     path = companion_path(output_path, SOUND_SUFFIX)
     with open(path, "w", encoding="utf-8") as record_file:
         json.dump(record, record_file, ensure_ascii=False, indent=1)
@@ -493,14 +513,15 @@ def _announce_review(plan):
         print(f"  · {issue['code']} en {issue['time']:.2f} s · {issue['advice']}", flush=True)
 
 
-def _mix_sound(plan, audio_path):
+def _mix_sound(plan, audio_path, dialogue):
     """The mix of the reel and its loudness. It only reads the plan, so it runs while the graphics are prepared."""
     if plan.silent_text:
         soundtrack = build_silent_soundtrack(plan.take_sound, _frame_count(plan) / FRAMES_PER_SECOND, audio_path,
                                              plan.music_path, plan.music_level_db)
     else:
         music = BackgroundMusic(plan.music_path, plan.music_level_db) if plan.music_path else None
-        soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path, music, duck_effects=plan.duck_effects)
+        soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path, music,
+                                      duck_effects=plan.duck_effects, dialogue=dialogue)
     return soundtrack, normalization_for_input(["-i", audio_path], f"la mezcla de «{os.path.basename(plan.output_path)}»", FFMPEG)
 
 
@@ -519,33 +540,62 @@ def _report_sound(plan, soundtrack, loudness):
     print(f"  · volumen: {loudness.describe()}", flush=True)
 
 
+def _review_copy(plan, story, mode, variants, frame_count, eye_track, workers):
+    try:
+        filtered = review_layers(plan, story, mode, variants)
+        render_proof(filtered, frame_count, eye_track, workers, mode)
+    except (OSError, ValueError, RuntimeError) as error:
+        if mode != DIAGNOSTIC:
+            raise
+        print(f"  · aviso: diagnóstico sin palabras pendiente. {error}", flush=True)
+
+
 @with_plan_fonts
-def render(plan):
+def render(plan, *, proofs=(), replacements=None):
+    """Include only approved review passes. Unapproved renders never start implicitly."""
+    if not isinstance(proofs, (list, tuple)) or any(mode not in (AUTONOMY, DIAGNOSTIC) for mode in proofs):
+        raise ValueError("Las pruebas admitidas son autonomia e independencia.")
     check_direction(plan)
     check_blender_plan(plan)
     with TemporaryDirectory(prefix="kinetic-") as folder:
-        _render(plan, os.path.join(folder, "mix.wav"))
+        _render(plan, os.path.join(folder, "mix.wav"), proofs, replacements or {})
 
 
-def _render(plan, audio_path):
+def _render(plan, audio_path, proofs, replacements):
     _use_utf8_output()
     started = clock.time()
+    destination = version_destination(plan.output_path)
+    transcript = selected_transcript(plan.video_path, plan.transcript_path)
+    story = before_render(destination, transcript, _frame_count(plan) / FRAMES_PER_SECOND, silent=plan.silent_text)
+    fields = project_fields(plan.output_path)
+    dialogue = None
+    if not plan.silent_text and (story or dict(fields).get("para") or has_selection(destination)):
+        dialogue = prepare_voice(plan.video_path, plan.output_path, transcript, enabled=reel_preferences(fields).studio_voice)
     _announce_review(plan)
     video_cut_times = _video_cut_times(plan.video_path)
     if not plan.silent_text:
         warn_before_mix(plan.video_path, video_cut_times, plan.sound_events, transcript_path=plan.transcript_path)
     wait_for_table = raster.start_color_table(COLOR_GRADE)
     with ThreadPoolExecutor(1) as mixer:
-        sound = mixer.submit(_mix_sound, plan, audio_path)
+        sound = mixer.submit(_mix_sound, plan, audio_path, dialogue)
         frame_count, eye_track = _prepare(plan, video_cut_times=video_cut_times)
         _prime_scenes(plan, frame_count, eye_track)
         _announce_sound(plan)
         soundtrack, loudness = sound.result()
     _report_sound(plan, soundtrack, loudness)
+    lift = plan.playback_lift_db
+    if lift is None:
+        lift = STUDIO_LIFT_DB if dialogue and dialogue.all_human else 0.0
+    audio_filter = playback_filter(loudness, lift)
+    if lift:
+        print(f"  · volumen de escucha: +{lift:g} dB con control de picos", flush=True)
     for peak in soundtrack.speech_overlaps:
         print(f"  · Revisá la voz en {peak[SOUND_EFFECT_TIME_KEY]:.3f} s. Los efectos juntos quedan a "
               f"{peak[SOUND_OVERLAP_DB_KEY]:+.1f} dB de ese tramo. Escuchá la palabra con y sin efectos.", flush=True)
     workers = render_workers(plan)
+    for mode in (AUTONOMY, DIAGNOSTIC):
+        if mode in proofs:
+            _review_copy(plan, story, mode, replacements.get(mode), frame_count, eye_track, workers)
     in_parallel = f" en {workers} procesos" if workers > 1 else ""
     print(f"[3/3] Dibujando {frame_count} cuadros{in_parallel}…", flush=True)
     wait_for_table()
@@ -553,10 +603,12 @@ def _render(plan, audio_path):
 
     def encode(device_args, video_args, destination):
         nonlocal completed
-        completed = _draw_attempt(plan, frame_count, eye_track, audio_path, loudness.audio_filter, workers,
+        completed = _draw_attempt(plan, frame_count, eye_track, audio_path, audio_filter, workers,
                                   device_args, video_args, destination)
 
     codec = _export_video(plan, frame_count, encode)
+    if not plan.silent_text and story:
+        include_subtitles(plan.output_path, transcript, frame_count / FRAMES_PER_SECOND, FFMPEG)
     print(f'  · codificador de video: {codec}', flush=True)
     layout_path = completed.write(plan.output_path, frame_count, transitions=transition_times(plan),
                                   hyperframes=plan.hyperframes_used, silent_text=plan.silent_text)

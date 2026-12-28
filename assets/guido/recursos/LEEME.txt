@@ -13,6 +13,9 @@ Para usar el sonido
 Los .blend se entregan sin mezcla. Los MP4 de la claqueta, el cierre, el reloj y el envío permiten escuchar el gesto. «Audio WAV» guarda los efectos con el mismo inicio que el plano, sin música ni voces. En sonidos están los cinco efectos cortos para moverlos por separado. El índice sonidos/gestos.json indica el instante del acento en cada archivo y en la escena. En el envío, sonidos/envio/detalle.wav lleva todos los pliegues. sello.wav y vuelo.wav son dos efectos separados para elegir según la voz. Escuchá cada acento con el diálogo antes de conservarlo.
 
 Para cambiar los títulos
-Anton es la letra de énfasis y Bricolage Grotesque la de las preguntas. Los .blend tienen la fuente empaquetada. En fuentes están los archivos para otros usos y en licencias los avisos correspondientes.
+Combiná Fraunces Italic blanca y Anton amarilla para el énfasis. Usá Bricolage Grotesque para datos y apoyos. Los .blend tienen la fuente empaquetada. En fuentes están los archivos para otros usos y en licencias los avisos correspondientes.
 
 La selección está en catalogo.json. El índice de escenas está en escenas/tomas.json. La carpeta estudio contiene las herramientas de autoría. No hacen falta para abrir los archivos. Las propuestas se conservan para comparar. El material de cámara y la locución de Guido quedan fuera de esta biblioteca.
+
+Para volver a trabajar una toma
+Conservá recursos y fondos juntos dentro de la biblioteca. Cada entrada de escenas/tomas.json enlaza la muestra y el .blend editable de la acción. Las escenas del comprador y del asesor están en estudio/exchange.py. El paso del teléfono a la claqueta está en estudio/puente.py y las variantes de encuadre y de ritmo están en estudio/precision.py. Usá estudio/cortometraje.py en una copia de la biblioteca para reconstruir una acción por su identificador. El archivo estudio/validar-escenas.py comprueba las dependencias, la cámara, los contactos y las poses sin volver a dibujar la animación.

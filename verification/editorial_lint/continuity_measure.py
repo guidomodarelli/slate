@@ -10,6 +10,10 @@ from reel_contracts import (CUT_SUFFIX, CUTS_FOLDER, CUTS_MANIFEST_SUFFIX, JOINE
                             manifest_pieces, rebase_cuts_manifest)
 from thresholds import ANALYSIS_SAMPLE_RATE
 from voice_analysis import load_mono
+from reel_contracts import EDITORIAL_SUFFIX
+from sound_checks import voice_record
+from studio_lock import has_selection, verify_narration
+from voice_origin import processed_path
 
 
 def _cut_for(reel, manifest):
@@ -109,7 +113,17 @@ def measure_continuity(reel_path, duration, fps):
             return []
         cut = _cut_for(reel, manifest)
         samples = None
-        if cut and cut.is_file():
+        if has_selection(reel) or processed_path(reel).exists():
+            editorial = Path(companion_path(reel, EDITORIAL_SUFFIX)).is_file()
+            record = voice_record(reel, editorial=editorial)
+            reference = verify_narration(reel, record, True)
+            if reference:
+                samples = load_mono(reference)
+                if abs(len(samples) / ANALYSIS_SAMPLE_RATE - duration) > tolerance:
+                    return None
+                # Pauses measured in the original recording no longer describe a retimed voice.
+                cut = None
+        if samples is None and cut and cut.is_file():
             try:
                 samples = load_mono(cut)
             except (OSError, RuntimeError):

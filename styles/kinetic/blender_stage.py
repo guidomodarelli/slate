@@ -10,7 +10,8 @@ from blender_library import SHOT_FIELD, asset_root, check_shots
 from constants import CANVAS_SIZE, FRAMES_PER_SECOND
 from editorial_lint.constants import EDGE_MIN_SECONDS, MAX_GRAPHIC_HOLD_SECONDS
 from folder_layout import folder_for
-from editorial_lint.context import project_fields, version_destination
+from editorial_lint.context import project_fields
+from reel_contracts import version_destination
 from plate_inspection import digest_frame, inspect_plates, ordered_map
 from editorial_lint.direction import reel_preferences
 from layout_record import record_volume

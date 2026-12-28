@@ -163,6 +163,25 @@ def test_small_icons_are_an_error_when_most_are_small_and_a_warning_when_few_are
     assert _found(few)["graphics.too-small"] == WARNING                         # 1 of 14
 
 
+def test_readable_action_next_to_the_speaker_can_replace_a_full_screen_scene():
+    face = _face(POOR_SECONDS, [(0, POOR_SECONDS, 320)])
+    # A hand-off near the left shoulder, with room to interpret it at phone scale.
+    boxes = {frame: (60 + 4 * frame, 970, 310 + 4 * frame, 1250) for frame in _frames(0, 1)}
+    prop = Element("turno", KIND_GRAPHIC, "turno", boxes)
+    rule = "graphics.no-full-screen-scene"
+    assert rule not in _found(poor_context(elements=(face, prop)))
+    assert rule not in _found(poor_context(elements=(face, _illustration("escena", 0, 2, 540, 490))))
+    for wrong in ((prop,), (replace(face, secondary_face_frames=frozenset(boxes)), prop),
+                  (face, replace(prop, boxes={frame: box for frame, box in boxes.items() if frame < 4})),
+                  (face, replace(prop, boxes={frame: boxes[0] for frame in boxes})),
+                  (face, replace(prop, boxes={frame: (400 + 4 * frame, 610, 690 + 4 * frame, 895)
+                                              for frame in boxes})),
+                  (face, replace(prop, letters=True)), (face, replace(prop, kind=KIND_TEXT)),
+                  (face, replace(prop, boxes={frame: (50 + 4 * frame, 920, 105 + 4 * frame, 990)
+                                              for frame in boxes}))):
+        assert _found(poor_context(elements=wrong))[rule] == ERROR
+
+
 def test_the_actors_of_a_pixel_scene_count_as_one_big_illustration():
     context = rich_context()
     scene_only = replace(context, elements=tuple(element for element in context.elements
@@ -193,7 +212,20 @@ def test_a_pixelate_cuts_a_bare_stretch():
     assert "transitions.no-pixelate" not in _found(pixelated)
 
 
-def test_the_opening_needs_a_big_title_and_something_that_moves():
+def test_sound_and_pixelation_cannot_substitute_for_the_visual_hook():
+    context = poor_context()
+    loud = replace(context, pixelate_times=[.58], sound=_sound(["strong", "medium", "strong"]))
+    assert _found(loud)["hook.weak-first-seconds"] == WARNING
+
+
+def test_a_moving_subject_can_introduce_the_story_without_a_title():
+    context = rich_context()
+    action = Element("pixel-prop-0001", KIND_GRAPHIC, "pelota",
+                     {frame: (150, 450 + frame * 8, 500, 800 + frame * 8) for frame in range(35)})
+    assert "hook.weak-first-seconds" not in _found(replace(context, elements=(action,), pixelate_times=[]))
+
+
+def test_the_opening_needs_an_action_even_with_a_title():
     context = rich_context()
     quiet = replace(context, pixelate_times=[7.2], sound=_sound(["subtle"] * 6),
                     elements=tuple(element for element in context.elements if not element.id.startswith("pixel-prop-0000")))

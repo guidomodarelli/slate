@@ -20,6 +20,7 @@ assets/*/recursos/
 assets/*/fondos/
 !assets/guido/fondos/
 !assets/guido/recursos/
+!assets/common/recursos/
 !assets/guido/recursos/vistas/*.mp4
 !assets/guido/recursos/escenas/*/*.mp4
 !assets/guido/recursos/escenas/*/*.wav

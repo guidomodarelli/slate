@@ -7,7 +7,13 @@ En «Mis reglas» de la skill instalada queda solo una línea que apunta acá. S
 
 ## Reglas
 
+### Gancho verbal y visual
+
+Para cada idea y cada apertura de Reel o TikTok, incluida una variante pedida por separado, aplicá [narrativa visual](narrativa-visual.md) antes de redactar. Verificá deseo, primer cuadro, acción en los primeros dos segundos, foco, curiosidad y cumplimiento. Después sumá la frase oral que abre la misma promesa. Con material ya grabado conservá la voz. En una pieza deliberadamente muda justificá el formato sin inventar locución. Prepará la [secuencia y su autocontrol](../verification/visual_narrative/README.md) en la revisión local del guion. Una placa, un golpe musical o una descripción genérica de cámara por sí solos dejan pendiente la acción.
+
 ### Cómo escribir y revisar un guion
+
+**Marcá la intención oral.** Después de probar la acción, leé el guion de corrido. Identificá qué conviene anticipar, acentuar, enlazar o dejar respirar y por qué. Incluí el cierre. Preferí el fraseo natural y planificá el tiempo de la respuesta visual. Llevá las decisiones a la [preparación de voz](../verification/studio.md).
 
 **Pensá la puesta junto con el guion.** En animación completa trazá una historia hasta el desenlace. Con presentador elegí dónde una interacción breve vuelve visible la idea. Probá cuánto comunica la imagen y qué conviene contar con palabras, datos o voz. Conservá la narración que aporte intención o información, incluso cuando conduzca toda la pieza. En un intercambio, trazá quién inicia, quién lo percibe, cómo reacciona y qué cambia después. Si ese vínculo queda en la voz, decidí qué aporta la imagen durante la frase. Separá las indicaciones del texto para grabar. Aplicá [acción y lectura](editar-reels.md#acción-y-lectura-en-todo-el-reel).
 
