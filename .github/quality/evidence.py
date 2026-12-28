@@ -70,9 +70,13 @@ def check_run(run, current):
         return 'Identificá cada entrega utilizada en la prueba. La integración debe incluirlas todas.'
     if not steps(run.get('command')) or not recorded(run.get('date')):
         return 'Registrá el comando o los pasos de la prueba con su fecha UTC.'
-    if (run.get('result') != 'passed' or not literal(run.get('expected'))
-            or run.get('expected') != run.get('observed')):
+    expected, observed = run.get('expected'), run.get('observed')
+    if not literal(expected) or not literal(observed):
+        return 'Registrá ambos resultados con contenido visible y sin marcadores pendientes.'
+    if expected != observed:
         return 'Resolvé la diferencia entre el resultado esperado y el observado y repetí la prueba.'
+    if run.get('result') != 'passed':
+        return 'Revisá el estado de la prueba, corregí la causa del fallo y repetila antes de acreditar el resultado.'
     if run.get('case') not in (*FAMILIES, 'inspection'):
         return 'Identificá el caso positivo, negativo, extremo, de regresión, integración o inspección.'
     if not same_version(current, run.get('version')) or not files_match(run.get('files'), current.get('files')):

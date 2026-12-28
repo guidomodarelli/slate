@@ -92,6 +92,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn(identifier, {row['id'] for row in response['errors']})
         self.assertTrue(all(row['reason'] and row['correction'] for row in response['errors']))
         self.assertNotIn(OTHER, json.dumps(response))
+        return response
 
     def test_block_markers_in_commands_preserve_shell_tests(self):
         repair = ('ERROR: Se confundió una casilla sin acción con una orden. '
@@ -614,6 +615,27 @@ class EvidenceTests(unittest.TestCase):
                                                              separators=(',', ':'))))
         self.assertEqual(execute('issue-snapshot', dict(reversed(list(current.items())))), (code, report))
         self.assert_rejected('{"files":{}, "files":{}}', 'Informe', 'issue-snapshot')
+
+    def test_results_identify_the_required_correction_without_disclosing_values(self):
+        cases = (
+            ('\u2800', '\u2800', 'passed', 'contenido visible'),
+            (OTHER, '<completar>', 'passed', 'contenido visible'),
+            ('0', OTHER, 'passed', 'diferencia entre el resultado esperado y el observado'),
+            (OTHER, OTHER, 'failed', 'estado de la prueba'),
+        )
+        for target in (ACCEPTANCE, EVIDENCE):
+            baseline = execute(target, sample())
+            self.assertEqual(baseline[0], 0)
+            for expected, observed, result, correction in cases:
+                with self.subTest(target=target, correction=correction, result=result):
+                    request = sample()
+                    request['current']['runs']['read'].update(expected=expected, observed=observed, result=result)
+                    report = self.assert_rejected(bind_snapshot(request), 'CA01', target)
+                    self.assertEqual(report['verified'], [])
+                    for identifier in ('CA01', 'V01'):
+                        repairs = [row['correction'] for row in report['errors'] if row['id'] == identifier]
+                        self.assertTrue(any(correction in repair for repair in repairs), repairs)
+                    self.assertEqual(execute(target, sample()), baseline)
 
     def test_literal_commands_and_outputs_are_not_template_prose(self):
         for command, outcome in (('python3 check.py < issue.md > salida.json', '[]'),
