@@ -84,4 +84,4 @@ Para repetir el grupo 2 de 4 usá el índice 1. El primer índice es 0. Para eje
 QUALITY_SHARD_INDEX=1 QUALITY_SHARD_TOTAL=4 python3 .github/quality/parallel_tests.py
 ```
 
-Compará el total anunciado por cada grupo con la suma de las ejecuciones de los cuatro. Un grupo vacío, una omisión, un fallo esperado, una interrupción o un error impiden aprobar el trabajo. Para investigar un fallo en orden, repetí la orden de descubrimiento secuencial indicada arriba.
+Cada prueba debe tener un identificador único en toda la suite. Si aparece repetido, revisá si dos módulos importan la misma clase de pruebas. Cada grupo compara sus identificadores con los que se iniciaron, pasaron y terminaron una sola vez. Un grupo vacío, una omisión, un fallo esperado, una interrupción o un error impiden aprobar el trabajo. Para investigar un fallo en orden, repetí la orden de descubrimiento secuencial indicada arriba.

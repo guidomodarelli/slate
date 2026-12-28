@@ -1,4 +1,5 @@
 """Run unittest discovery groups in parallel without splitting module or class fixtures."""
+from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from io import StringIO
@@ -16,12 +17,51 @@ REPAIR = ('ERROR: Quedaron pruebas pendientes o fallidas. '
           'CÓMO: Revisá el informe y repetí python3 -m unittest discover -s .github/quality/tests -v.')
 
 
+class RecordedResult(unittest.TextTestResult):
+    """Keep the lifecycle of each method separate from unittest's aggregate counters."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.events = defaultdict(list)
+
+    def startTest(self, test):
+        self.events[test.id()].append('start')
+        super().startTest(test)
+
+    def addSuccess(self, test):
+        self.events[test.id()].append('pass')
+        super().addSuccess(test)
+
+    def stopTest(self, test):
+        self.events[test.id()].append('stop')
+        super().stopTest(test)
+
+
+def identifiers(group):
+    """Read the discovery tree before unittest consumes its cases."""
+    for item in group:
+        if isinstance(item, unittest.BaseTestSuite):
+            yield from identifiers(item)
+        else:
+            yield item.id()
+
+
 def run_group(group):
     """Keep each module's diagnostics together, including failures and omitted cases."""
     output = StringIO()
-    result = unittest.TextTestRunner(stream=output, verbosity=2).run(group)
+    result = unittest.TextTestRunner(stream=output, verbosity=2, resultclass=RecordedResult).run(group)
     passed = result.wasSuccessful() and not result.skipped and not result.expectedFailures
-    return result.testsRun, passed, output.getvalue()
+    return result.testsRun, passed, output.getvalue(), dict(result.events)
+
+
+def matches_group(group, events):
+    """Compare worker results with the original group still held by the supervisor."""
+    expected = set(identifiers(group))
+    invalid = expected.symmetric_difference(events)
+    invalid.update(name for name, steps in events.items() if steps != ['start', 'pass', 'stop'])
+    if invalid:
+        print('ERROR: Falta confirmar una única ejecución exitosa de', ', '.join(sorted(invalid)), file=sys.stderr)
+    return not invalid
 
 
 def partition(suite, index, total):
@@ -41,6 +81,14 @@ def main():
     if loader.errors or not suite.countTestCases():
         print(*loader.errors, REPAIR, sep='\n', file=sys.stderr)
         return 1
+    # Importing a TestCase in another test module can duplicate it across shards.
+    counts = Counter(identifiers(suite))
+    for name, repetitions in counts.items():
+        if repetitions > 1:
+            print(f'ERROR: Hay un identificador repetido en la suite, {name}. '
+                  'POR QUÉ: Dos ejecuciones podrían acreditar la misma prueba. '
+                  'CÓMO: Revisá las clases y los imports de los módulos de prueba.', file=sys.stderr)
+            return 1
     try:
         index = int(os.environ['QUALITY_SHARD_INDEX'])
         shards = int(os.environ['QUALITY_SHARD_TOTAL'])
@@ -54,10 +102,10 @@ def main():
     total = 0
     complete = True
     with ProcessPoolExecutor(max_workers=WORKERS, mp_context=PROCESSES) as pool:
-        for group, (count, passed, details) in zip(groups, pool.map(run_group, groups), strict=True):
+        for group, (count, passed, details, events) in zip(groups, pool.map(run_group, groups), strict=True):
             print(details, end='', file=sys.stderr, flush=True)
             total += count
-            if not passed or count != group.countTestCases():
+            if not matches_group(group, events) or not passed or count != group.countTestCases():
                 complete = False
 
     print(f'Pruebas de calidad · {expected} descubiertas, {total} ejecutadas.', file=sys.stderr)

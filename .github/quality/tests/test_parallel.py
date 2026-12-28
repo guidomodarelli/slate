@@ -36,6 +36,11 @@ class ParallelTests(unittest.TestCase):
         names = [f'test_module_{index}' for index in range(9)]
         for module in names:
             (self.tests / f'{module}.py').write_text(PASSING, encoding='utf-8')
+        custom = PASSING + '''
+def load_tests(loader, tests, pattern):
+    return unittest.BaseTestSuite(tests)
+'''
+        (self.tests / f'{names[-1]}.py').write_text(custom, encoding='utf-8')
         reports = []
         for index in range(4):
             result = self.execute(index, 4)
@@ -45,6 +50,52 @@ class ParallelTests(unittest.TestCase):
             reports.append(result.stdout)
         for module in names:
             self.assertEqual(''.join(reports).count(f'{module}.Example.test_complete'), 1, REPAIR)
+
+    def test_repeated_identifiers_block_all_shards_before_execution(self):
+        first = self.tests / 'test_first.py'
+        second = self.tests / 'test_second.py'
+        first.write_text(PASSING, encoding='utf-8')
+        for source in ('from test_first import Example\n', PASSING + '\nAlias = Example\n'):
+            second.write_text(source, encoding='utf-8')
+            for index in range(2):
+                with self.subTest(source=source, index=index):
+                    failed = self.execute(index, 2)
+                    self.assertNotEqual(failed.returncode, 0, REPAIR)
+                    self.assertIn('identificador repetido', failed.stdout, REPAIR)
+                    self.assertNotIn(' ... ok', failed.stdout, REPAIR)
+        second.write_text(PASSING, encoding='utf-8')
+        for index in range(2):
+            recovered = self.execute(index, 2)
+            self.assertEqual(recovered.returncode, 0, recovered.stdout)
+            self.assertIn('1 de 2 pruebas', recovered.stdout, REPAIR)
+
+    def test_another_case_cannot_replace_a_missing_execution_or_result(self):
+        path = self.tests / 'test_pair.py'
+        source = PASSING + '''
+    def test_next(self):
+        self.assertTrue(True)
+'''
+        for action in (
+            'return Example("test_complete").run(result)',
+            'result.startTest(self)\n        result.stopTest(self)',
+            'result.startTest(self)\n        result.addSuccess(self)',
+            'result.startTest(self)\n        result.addSuccess(Example("test_complete"))\n        result.stopTest(self)',
+            'result.startTest(self)\n        result.addSuccess(self)\n        result.stopTest(Example("test_complete"))',
+        ):
+            with self.subTest(action=action):
+                path.write_text(source + f'''
+    def run(self, result):
+        if self._testMethodName == "test_complete":
+            return super().run(result)
+        {action}
+''', encoding='utf-8')
+                failed = self.execute()
+                self.assertNotEqual(failed.returncode, 0, REPAIR)
+                self.assertIn('test_pair.Example.test_next', failed.stdout, REPAIR)
+        path.write_text(source, encoding='utf-8')
+        recovered = self.execute()
+        self.assertEqual(recovered.returncode, 0, recovered.stdout)
+        self.assertIn('2 descubiertas, 2 ejecutadas', recovered.stdout, REPAIR)
 
     def test_invalid_or_empty_partitions_fail_before_running_any_cases(self):
         (self.tests / 'test_first.py').write_text(PASSING, encoding='utf-8')
@@ -88,6 +139,7 @@ def setUpModule():
     def test_empty_broken_or_incomplete_runs_fail(self):
         self.assertNotEqual(self.execute().returncode, 0, REPAIR)
         (self.tests / 'test_first.py').write_text(PASSING, encoding='utf-8')
+
         def override_run(action):
             return PASSING.replace('def test_complete', f'def run(self, result):\n        {action}\n    def test_complete')
 
