@@ -14,7 +14,9 @@ FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'st
 # Extract the action, without interpreting shell code or expanding any arguments.
 REDIRECTION = re.compile(r"""(?:[0-9]*|&)(?:<{1,3}|>>?|<>)\s*(?:"[^"]*"|'[^']*'|(?:\\.|[^\s<>'"\\])+)\s*""")
 # Only the leading action is instructional. The same words may be data later on.
-STEP_PROMPT = re.compile(r'<[^<>]+>|\{\{[^{}]+\}\}')
+# A redirection such as <input cat >output is not an angle-bracket prompt.
+STEP_PROMPT = re.compile(r'(?:<[^<>]+>|\{\{[^{}]+\}\})(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
+LIST_PREFIX = re.compile(r'(?:(?:[-+*]|[0-9]{1,9}[.)])\s+)?(?:\[[ xX]\](?:\s+|$))?')
 ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#]|&&')
 ACTION_MARKER = re.compile(r'(?:TODO|pendiente)(?:\b|_)', re.I)
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
@@ -65,12 +67,12 @@ def steps(value):
         line = normalized_text(line)
         if not line or line.startswith('#'):
             continue
-        position = 0
+        position = LIST_PREFIX.match(line).end()
         while not STEP_PROMPT.match(line, position):
             redirect = REDIRECTION.match(line, position)
             if not redirect:
                 return has_action(line[position:])
-            position = redirect.end()
+            position = LIST_PREFIX.match(line, redirect.end()).end()
         return False
     return False
 

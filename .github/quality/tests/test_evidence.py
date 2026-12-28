@@ -565,7 +565,10 @@ class EvidenceTests(unittest.TestCase):
                        '2>error.txt **TBD** &&', '0<entrada // comentario', '<!-- comprobar -->',
                        'por definir # ejemplo', 'pendiente de decidir', '2>salida || # pendiente',
                        '(TBD)', "'TBD' # completar", '_completar_ # pendiente', '- TODO', '@TODO',
-                       '& # pendiente', '[...] # TODO', '- # pendiente', '__TODO__ # falta', 'completar: # TODO'):
+                       '& # pendiente', '[...] # TODO', '- # pendiente', '__TODO__ # falta', 'completar: # TODO',
+                       '[x] TODO', '[X] pendiente de definir', '1. TODO', '1) TODO', '2>log 3. TODO',
+                       '1. [x] TODO', '- [x] TODO', '2. **TODO** # completar', '1. # TODO',
+                       '1. // TODO', '[x] /* pendiente */', '- [ ] 2>log // TODO'):
             with self.subTest(marker=marker):
                 request = sample()
                 request['current']['runs']['reject']['command'] = marker
@@ -576,6 +579,10 @@ class EvidenceTests(unittest.TestCase):
                        'cat < entrada && git grep FIXME', '0<entrada python3 validar.py',
                        'git grep "pendiente de definir"', 'Completar el formulario y pulsar Guardar',
                        './TODO', 'git grep "ejemplo sin completar"', '[ -e resultado ] && cat resultado',
+                       '<entrada.txt cat >salida.txt', '<entrada.txt >salida.txt cat',
+                       '2>errores.txt <entrada.txt cat >salida.txt', '<entrada.txt cat > salida.txt',
+                       '1. Completar el formulario y pulsar Guardar', '2) git grep TODO',
+                       '1. <entrada.txt cat >salida.txt', '[x] git grep TBD', '1. >out git grep TODO',
                        'Abrir la tarea #23 y comprobar el rechazo.', 'test -n "$valor" && echo "hay valor"'):
             with self.subTest(command=action):
                 request = sample()
