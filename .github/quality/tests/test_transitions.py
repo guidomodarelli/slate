@@ -1,6 +1,7 @@
 """Exercise the public transition checker with the documented project example."""
 import copy
 import json
+import os
 import subprocess
 import unittest
 
@@ -14,9 +15,14 @@ def history():
 def evaluate(events, body=None):
     if body is None:
         body = example().replace('[ ]', '[x]')
-    request = json.dumps({'issue': body, 'events': events})
+    return read_transition(json.dumps({'issue': body, 'events': events}))
+
+
+def read_transition(request, encoding=None):
     command = ['make', '-s', '-C', ROOT, 'verify-issue-transition']
-    result = subprocess.run(command, input=request, text=True, capture_output=True, timeout=10)
+    payload = request.encode() if isinstance(request, str) else request
+    environment = dict(os.environ, PYTHONIOENCODING=encoding) if encoding else None
+    result = subprocess.run(command, input=payload, capture_output=True, timeout=10, env=environment)
     if not result.stdout:
         raise AssertionError('Falta el informe de la transición y su responsable.')
     return result.returncode, json.loads(result.stdout)
@@ -48,6 +54,42 @@ class TransitionTests(unittest.TestCase):
                     self.assertFalse(report['ok'])
                     self.assertEqual(report['errors'][0]['id'], f'T{index+1:02}')
                     self.assertTrue(report['errors'][0]['correction'])
+
+    def test_ambiguous_json_cannot_approve_a_transition(self):
+        request = json.dumps({'issue': example().replace('[ ]', '[x]'), 'events': history()})
+        accepted = read_transition(request)
+        self.assertEqual(accepted[0], 0)
+        self.assertEqual(accepted[1]['state'], 'Done')
+        for encoding in ('utf-8:strict', 'utf-8:replace', 'latin-1', 'ascii'):
+            with self.subTest(encoding=encoding):
+                damaged = b'{"confidencial":"\xff",' + request.encode()[1:]
+                code, report = read_transition(damaged, encoding)
+                self.assertEqual(code, 2)
+                self.assertFalse(report['ok'])
+                self.assertEqual(report['errors'][0]['id'], 'Tarea')
+                self.assertIn('JSON', report['errors'][0]['reason'])
+                self.assertNotIn('confidencial', str(report))
+                self.assertIsNone(report['state'])
+                self.assertEqual(read_transition(request, encoding), accepted)
+        for original, prefix in (
+            ('"actor": "Revisa"', '"actor": "Implementa"'),
+            ('"state": "Done"', '"state": "Blocked"'),
+            ('"events": [', '"events": []'),
+            ('"state": "Done"', '"reason": NaN'),
+            ('"state": "Done"', '"reason": -Infinity'),
+            ('"state": "Done"', r'"reason": "confidencial\ud800"'),
+        ):
+            with self.subTest(prefix=prefix):
+                damaged = request.replace(original, prefix + ', ' + original, 1)
+                code, report = read_transition(damaged)
+                self.assertEqual(code, 2)
+                self.assertFalse(report['ok'])
+                self.assertIsNone(report['state'])
+                self.assertIn('JSON', report['errors'][0]['reason'])
+                self.assertIn('claves únicas', report['errors'][0]['correction'])
+                self.assertNotIn('confidencial', str(report))
+                self.assertEqual(report['errors'][0]['id'], 'Tarea')
+                self.assertEqual(read_transition(request), accepted)
 
     def test_receipts_keep_their_purpose_across_stages(self):
         for index, key, prior, source in (
