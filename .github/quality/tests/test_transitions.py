@@ -65,6 +65,8 @@ class TransitionTests(unittest.TestCase):
                 self.assertEqual(report['errors'][0]['id'], f'T{index+1:02}')
                 self.assertIn(key, report['errors'][0]['correction'])
                 self.assertIn(source, report['errors'][0]['correction'])
+                if key == 'change':
+                    self.assertIn('D04', {error['id'] for error in report['errors']})
 
     def test_invisible_block_reasons_do_not_justify_a_suspension(self):
         for reason in ('&nbsp;', '[](https://example.org)'):

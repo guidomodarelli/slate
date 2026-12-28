@@ -178,5 +178,12 @@ def verify(request):
             if errors:
                 return history, errors
         if correction := history.advance(event, identifier, issue):
-            return history, [finding(identifier, 'Transición pendiente.', correction)]
+            errors = [finding(identifier, 'Transición pendiente.', correction)]
+            # A rejected submission cannot reach the final delivery check.
+            change = event.get('change')
+            if (event.get('state') == REVIEW and isinstance(change, str)
+                    and history.receipts.get(proof_identity(change)) not in (None, 'change')):
+                errors.append(finding('D04', 'El comprobante no identifica una entrega propia.',
+                                      'Vinculá el PR o la pieza de la versión presentada.'))
+            return history, errors
     return history, []
