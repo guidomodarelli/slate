@@ -12,8 +12,9 @@ from references import REPOSITORY, VERSION, canonical_version, resolve, valid_co
 DIGEST = re.compile(r'[a-f0-9]{64}')
 FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'stable', 'trunk', 'next'}
 # Read list markers and redirections as tokens before normalizing Markdown punctuation.
-LIST_ITEM = re.compile(r'(?:[-+]|[0-9]{1,9}[.)]|\[[ xX]\])[*_`~]*(?:\s+|$)')
-FORMATTING = re.compile(r'[*_`~]+\s*')
+STEP_STYLE = r"""[*_`~'"«»“”‘’]"""
+LIST_ITEM = re.compile(r'(?:[-+]|[0-9]{1,9}[.)]|\[[ xX]\])' + STEP_STYLE + r'*(?:\s+|$)')
+FORMATTING = re.compile(STEP_STYLE + r'+\s*')
 CALL_OPERATOR = re.compile(r'(?<!\S)&\s+')
 # A hash starts a comment at a word boundary. Quotes and escapes can be part of a longer path.
 REDIRECTION = re.compile(
@@ -58,7 +59,7 @@ def has_action(action):
         return False
     # Inspect the leading instruction only. Never parse or run shell arguments.
     prefix = ACTION_END.split(action, maxsplit=1)[0]
-    label = normalized_text(prefix.strip(DECORATION + "[]()'@+-:,~"))
+    label = normalized_text(prefix.strip(DECORATION + "[]()'@+-:,~‘’"))
     return (any(character.isalnum() for character in label)
             and label.casefold() not in {'completar', 'reemplazar'}
             and not (ACTION_MARKER.match(label) or PROMPT_START.match(label) or PENDING.match(label)))
