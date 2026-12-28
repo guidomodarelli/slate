@@ -116,5 +116,50 @@ def test_the_same_project_reads_the_selected_clients_portable_typefaces(tmp_path
     project.write_text("para: demo\n", encoding="utf8")
     output, source = base / "v1/reel_v1.mp4", base / "cuts/take_cut.mp4"
     assert project_fonts(output, source) == expected
+    project.write_text("para: demo/taller\n", encoding="utf8")
+    assert project_fonts(output, source) == {}
+    nested = library.parent / "proyectos/taller/recursos"
+    shutil.copytree(library, nested)
+    assert project_fonts(output, source) == fonts.load_brand_fonts(nested)
     project.write_text("para: distinto\n", encoding="utf8")
     assert project_fonts(output, source) == {}
+
+
+def test_shared_captions_emphasize_only_the_selected_concept_and_honor_project_fonts(tmp_path):
+    from brand import project_fonts
+    from auto_plan import _title, _mixed_caption, MAX_STACK_WIDTH
+    from constants import YELLOW, WHITE
+    from safe_layout import block_box, intrusions
+    from text_layers import WordSpec
+    root = Path(__file__).resolve().parents[3]
+    destination = root / "3 Edited" / "sin-perfil" / "v1" / "reel_v1.mp4"
+    shared = project_fonts(destination, destination)
+    assert Path(shared["heavy"]).name == "anton-3d.ttf"
+    assert Path(shared["serif"]).name == "fraunces-3d.ttf"
+    with fonts.use_brand_fonts(shared):
+        title = _title(["¿Qué te piden para *cotizar*?"], 8, mixed=True)
+        assert all(word.color == WHITE and word.weight == "regular" for word in title.words[:-1])
+        focus = title.words[-1]
+        assert (focus.text, focus.weight, focus.color) == ("COTIZAR?", "heavy", YELLOW)
+        assert not intrusions(block_box(title))
+        pair = _mixed_caption([WordSpec("Inteligencia", 1), WordSpec("artificial", 1.31, YELLOW)],
+                              MAX_STACK_WIDTH, "inteligencia artificial")
+        assert [(word.text, word.start, word.color) for word in pair] == [
+            ("INTELIGENCIA", 1, YELLOW), ("ARTIFICIAL", 1.31, YELLOW)]
+    assert fonts.current_brand_fonts() == {}
+
+
+def test_selective_focus_keeps_each_real_room_readable_without_bright_or_sharp_backgrounds():
+    import cv2
+    import depth_of_field as focus
+    plates = Path(__file__).resolve().parents[3] / "assets" / "guido" / "fondos"
+    for name, setting in focus.SETS.items():
+        source = cv2.cvtColor(cv2.imread(str(plates / (name + ".png"))), cv2.COLOR_BGR2RGB)
+        treated = focus.soften(source, setting)
+        stats = focus.check_focus(name, source, treated)
+        assert stats["detail"] < 1 and stats["highlights"] < 1 and stats["contrast"] > 0
+        with pytest.raises(ValueError, match="detalle"):
+            focus.check_focus(name, source, source)
+        with pytest.raises(ValueError, match="escenografía"):
+            focus.check_focus(name, source, treated * 0)
+    assert focus.soften(source).shape == source.shape

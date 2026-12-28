@@ -4,7 +4,6 @@ import copy
 from dataclasses import dataclass
 
 import cv2
-import numpy as np
 from PIL import Image
 
 import kinetic_paths  # noqa: F401  (adds the kit's tools/, where raster.py and segments.py live)
@@ -15,12 +14,12 @@ from constants import (ANALYSIS_SIZE, CANVAS_HEIGHT, CANVAS_SIZE, CANVAS_WIDTH, 
 from effects import defocus, idea_glitch
 from fonts import set_brand_fonts
 from layout_record import KIND_FACE, KIND_GRAPHIC, LayoutRecorder, element_identity
+from reel_contracts import BEHIND_ID_SUFFIX
 from scenes import FrameContext, GraphicCutaway, TalkingScene
 from text_layers import BEHIND_LAYER, FRONT_LAYER, WordBlock
 
 FACE_ELEMENT_ID = "face"
 FACE_LABEL = "cara"
-BEHIND_ID_SUFFIX = "-behind"
 LUMA_BYTES = CANVAS_WIDTH * CANVAS_HEIGHT
 
 

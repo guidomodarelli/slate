@@ -43,7 +43,7 @@ for index, (category, options) in enumerate(categories.items(), 1):
         f'<fieldset id="{section}" class="options items-{len(options)}"><legend><small>{index:02d}</small>{category}</legend><div class="lineup">'
     )
     for code, entry in options:
-        role = {"T1": " · énfasis", "T3": " · preguntas", "E2": " · se convierte en avión"}.get(code, "")
+        role = {"T1": " · énfasis", "T3": " · datos", "T4": " · base", "E2": " · se convierte en avión"}.get(code, "")
         checked = " checked" if entry["status"] == "aprobado" else ""
         name = escape(entry["title"] + role)
         image = embed(library / entry["preview"])

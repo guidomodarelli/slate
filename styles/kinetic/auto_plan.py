@@ -16,7 +16,7 @@ from render import ReelPlan
 from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, UPPER_CENTER_X, UPPER_RIGHT, block_box, pin
 
 from sound import MUSIC_DEFAULT_LEVEL_DB, peak_sound
-from text_layers import TitleLine, WordBlock, WordSpec, build_stack, build_title
+from text_layers import TitleLine, WordBlock, WordSpec, build_mixed_title, build_stack, build_title
 from transcript import COMPARISON_PUNCTUATION, DISPLAY_TRIMMED_PUNCTUATION, Transcript
 from typography import GROTESK, HEAVY, SERIF, fit_size
 
@@ -128,17 +128,28 @@ def _title_lines(lines):
     return lines
 
 
-def _title(lines, duration, start=0):
+def _title(lines, duration, start=0, *, mixed=False):
     """The hook title. It is whole from frame zero, or enters at start when a comment opens the reel."""
+    selected = {part.strip(COMPARISON_PUNCTUATION).casefold() for line in lines
+                for phrase in line.split("*")[1::2] for part in phrase.split()}
     lines = _title_lines(lines)
     specs = []
     entrance = start + TEXT_LEAD_SECONDS if start else 0
     for index, line in enumerate(lines):
         heavy = index == len(lines) - 1
-        words = [WordSpec(text, entrance, YELLOW if heavy else WHITE) for text in line.split()]
+        words = []
+        for position, text in enumerate(line.split()):
+            emphasis = heavy
+            if mixed:
+                emphasized = text.strip(COMPARISON_PUNCTUATION).casefold() in selected
+                emphasis = emphasized if selected else heavy and position == len(line.split()) - 1
+            words.append(WordSpec(text, entrance, YELLOW if emphasis else WHITE))
         specs.append(TitleLine("heavy" if heavy else "serif", words))
     serif = fit_size(lines[:-1], SERIF, TITLE_WIDTH, SERIF_MAX) if len(lines) > 1 else SERIF_MAX
-    placed = build_title(specs, TITLE_WIDTH, heavy_max_size=HEAVY_MAX, serif_size=serif)
+    if mixed:
+        placed = build_mixed_title([line.words for line in specs], TITLE_WIDTH, max_height=300)
+    else:
+        placed = build_title(specs, TITLE_WIDTH, heavy_max_size=HEAVY_MAX, serif_size=serif)
     block = WordBlock(placed, (0, 0), min(duration, start + MAX_TITLE_SECONDS), exit_style="fade")
     return pin(block, top=SAFE_TOP + TITLE_INSET, center_x=UPPER_CENTER_X)
 
@@ -217,7 +228,22 @@ def _phrase_chunks(words, highlights, duration, closing, group):
         start = breaks[start]
 
 
-def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS, colored=()):
+def _mixed_caption(specs, width, phrase):
+    """Keep the phrase on one screen and break longer lines at a natural boundary."""
+    if phrase in CAPTION_CONCEPTS and any(item.color == YELLOW for item in specs):
+        for item in specs:
+            item.color = YELLOW
+    candidates = [index for index in range(1, len(specs))
+                  if specs[index - 1].text.casefold().strip(COMPARISON_PUNCTUATION) not in KEEP_WITH_NEXT]
+    rows = [specs]
+    if candidates and len(phrase) > 13:
+        lengths = [len(item.text) for item in specs]
+        split = min(candidates, key=lambda index: abs(sum(lengths[:index]) - sum(lengths[index:])))
+        rows = [specs[:split], specs[split:]]
+    return build_mixed_title(rows, width)
+
+
+def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS, colored=(), *, mixed=False):
     spoken = Transcript(words).words
     highlights = {event["word_index"]: event for event in events if event["layer"] == "graphic"}
     accents = {event["word_index"] for event in events if event["kind"] == "emphasis"}
@@ -245,7 +271,9 @@ def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS, c
         phrase = " ".join(spec.text.casefold().strip(COMPARISON_PUNCTUATION) for spec in specs)
         focus = next((index for index in group if index in accents and len(spoken[index].key) > 2
                       and spoken[index].key not in BRAND_NAMES), None)
-        if group.start == closing:
+        if mixed and phrase not in ENUMERATED_CONCEPTS:
+            placed = _mixed_caption(specs, TITLE_WIDTH if group.start == closing else MAX_STACK_WIDTH, phrase)
+        elif group.start == closing:
             lines = [TitleLine("serif", specs[:1]), TitleLine("heavy", specs[1:])]
             placed = build_title(lines, TITLE_WIDTH, heavy_max_size=HEAVY_MAX, serif_size=SERIF_MAX)
         elif phrase in ENUMERATED_CONCEPTS:
@@ -455,20 +483,22 @@ def _series_counter(job, scenes, centers, span, duration):
 
 def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
     """Use one set of times for the image, the stack and the mix."""
-    with use_brand_fonts(project_fonts(job["output"], job["input"])):
+    faces = project_fonts(job["output"], job["input"])
+    with use_brand_fonts(faces):
         preferences = project_preferences(job["output"])
         identity = preferences.identity
         if preferences.music == "off":
             job = {**job, "music": None}
         plan = _build(apply_identity(job, identity), words, events, duration, cuts, centers, span, folder,
-                      protected=bool(identity), dynamic=preferences.dynamic)
+                      protected=bool(identity), dynamic=preferences.dynamic,
+                      mixed=preferences.mixed_captions and "serif" in faces)
         apply_backdrop(plan, preferences)
         if identity:
             plan.baseline = Direction.measure(plan)
         return plan
 
 
-def _build(job, words, events, duration, cuts, centers, span, folder, *, protected, dynamic):
+def _build(job, words, events, duration, cuts, centers, span, folder, *, protected, dynamic, mixed):
     zoom = render_preferences(job).get("zoom", 1.0)
     level = job.get("music_level_db", MUSIC_DEFAULT_LEVEL_DB)
     validate_preferences({"music_level_db": level, "zoom": zoom})
@@ -480,7 +510,7 @@ def _build(job, words, events, duration, cuts, centers, span, folder, *, protect
             if isinstance(scene, InsertScene):
                 scene.punch = True
     comment, title_start = _comment(job, words, scenes, centers, span, duration)
-    title = _title(job["hook"], duration, title_start)
+    title = _title(job["hook"], duration, title_start, mixed=mixed)
     title_end = title_start + MAX_TITLE_SECONDS
     compose_explanation(scenes, words, title_end + TEXT_LEAD_SECONDS, job.get("composition", "full"))
     if render_preferences(job).get("identity") == "pixel":
@@ -492,7 +522,7 @@ def _build(job, words, events, duration, cuts, centers, span, folder, *, protect
     accents = {event["word_index"] for event in events if event["kind"] == "emphasis"}
     in_color = sum(word.color != WHITE for word in title.words)
     colored = keywords(words, accents, job["editorial"].get("cues", []), duration, in_color)
-    blocks = [title, *_captions(words, duration, events, scenes, title_end, colored)]
+    blocks = [title, *_captions(words, duration, events, scenes, title_end, colored, mixed=mixed)]
     plan = ReelPlan(
         video_path=job["input"],
         output_path=job["output"],

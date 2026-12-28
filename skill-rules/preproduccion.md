@@ -7,7 +7,13 @@ En «Mis reglas» de la skill instalada queda solo una línea que apunta acá. S
 
 ## Reglas
 
+### Gancho verbal y visual
+
+Para cada idea y cada apertura de Reel o TikTok, incluida una variante pedida por separado, aplicá [narrativa visual](narrativa-visual.md) antes de redactar. Verificá deseo, primer cuadro, acción en los primeros dos segundos, foco, curiosidad y cumplimiento. Después sumá la frase oral que abre la misma promesa. Con material ya grabado conservá la voz. En una pieza deliberadamente muda justificá el formato sin inventar locución. Prepará la [secuencia y su autocontrol](../verification/visual_narrative/README.md) en la revisión local del guion. Una placa, un golpe musical o una descripción genérica de cámara por sí solos dejan pendiente la acción.
+
 ### Cómo escribir y revisar un guion
+
+**Marcá la intención oral.** Después de probar la acción, leé el guion de corrido. Identificá qué conviene anticipar, acentuar, enlazar o dejar respirar y por qué. Incluí el cierre. Preferí el fraseo natural y planificá el tiempo de la respuesta visual. Llevá las decisiones a la [preparación de voz](../verification/studio.md).
 
 **Pensá la puesta junto con el guion.** En animación completa trazá una historia hasta el desenlace. Con presentador elegí dónde una interacción breve vuelve visible la idea. Probá cuánto comunica la imagen y qué conviene contar con palabras, datos o voz. Conservá la narración que aporte intención o información, incluso cuando conduzca toda la pieza. En un intercambio, trazá quién inicia, quién lo percibe, cómo reacciona y qué cambia después. Si ese vínculo queda en la voz, decidí qué aporta la imagen durante la frase. Separá las indicaciones del texto para grabar. Aplicá [acción y lectura](editar-reels.md#acción-y-lectura-en-todo-el-reel).
 
@@ -22,7 +28,7 @@ Estas pautas valen para ideas, guiones, reescrituras y ganchos sueltos. Mandan e
 
 **Al recibir una corrección**, aplicá [Correcciones para próximas piezas](../AGENTS.md#correcciones-para-próximas-piezas) durante la conversación. «Cambiar el nombre de este ejemplo» solo afecta esa pieza. «El público todavía no usa IA» define cómo presentar el punto de partida en los demás guiones de ese perfil.
 
-**Cuando narra Guido**, leé [su rol y voz](../profiles/guido.md#rol-y-voz). Su especialidad es aplicar IA a procesos. Descartá las ideas que enseñan el oficio al profesional. En cada variante revisá la voz en segunda o tercera persona, también en texto en pantalla y descripción. En [Multitas](../profiles/multitas.md), el caso del amigo es una opción para historias concretas. Respetá el perfil propio de los demás clientes.
+**Cuando narra Guido**, leé [su rol y voz](../profiles/guido.md#rol-y-voz). Su especialidad es aplicar IA a procesos. Descartá las ideas que enseñan el oficio al profesional. En cada variante revisá la voz en segunda o tercera persona, también en texto en pantalla y descripción. En [Multitas](../profiles/guido/proyectos/multitas/proyecto.md), el caso del amigo es una opción para historias concretas. Respetá el perfil propio de los demás clientes.
 
 **Probá el realismo de la escena.** ¿Quién hace realmente esa tarea y quién toma la decisión? Distinguí las funciones del profesional, las de terceros y el circuito particular de cada negocio. ¿Le pasaría a un cliente claro y a un profesional ordenado? ¿Qué trabajo queda aunque nadie se equivoque? ¿La escena se sostiene al quitar la coincidencia, el olvido o la torpeza? Para explicar un proceso, preferí material que llega en momentos o formatos diferentes. Si todo se resuelve leyendo el último mensaje, buscá otra tarea. Contrastá los supuestos con el material disponible y separá hechos de ejemplos ficticios. Un incidente documentado puede servir como caso particular, sin presentarlo como habitual.
 

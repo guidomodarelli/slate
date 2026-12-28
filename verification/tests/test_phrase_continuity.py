@@ -14,10 +14,10 @@ from results import INFO, WARNING
 from thresholds import ANALYSIS_SAMPLE_RATE
 
 
-def _tone(path):
+def _tone(path, rest=.05):
     times = np.arange(4 * ANALYSIS_SAMPLE_RATE) / ANALYSIS_SAMPLE_RATE
     samples = np.sin(2 * np.pi * 440 * times) * 12000
-    samples[(times < .4) | (times > 3.6) | (abs(times-1) < .05) | (abs(times-2) < .05)] = 0
+    samples[(times < .4) | (times > 3.6) | (abs(times-1) < rest) | (abs(times-2) < .05)] = 0
     with wave.open(str(path), "wb") as audio:
         audio.setparams((1, 2, ANALYSIS_SAMPLE_RATE, 0, "NONE", ""))
         audio.writeframes(samples.astype("<i2").tobytes())
@@ -105,3 +105,32 @@ def test_joined_pieces_map_internal_marks_but_not_the_seam(tmp_path):
             pauses.write_text(json.dumps({"pauses": [dict(kind="emphasis", start=1.9, end=2.1,
                                                            mark={"decision": decision})]}))
             assert [time for time, _ in measure_continuity(reel, 4, 25)] == expected
+
+
+def test_studio_processing_keeps_intentional_pauses_from_the_matching_cut(tmp_path):
+    from reel_contracts import SOUND_SCHEMA, video_digest
+    from studio_audio import prepare_voice
+
+    cut = tmp_path / "cuts" / "take_cut.mp4"
+    reel = tmp_path / "v1" / "reel_v1.mp4"
+    cut.parent.mkdir()
+    reel.parent.mkdir()
+    _tone(cut, rest=.25)
+    raw = tmp_path / "take.wav"
+    raw.write_bytes(cut.read_bytes())
+    (tmp_path / "project.txt").write_text(f"voz: real | {video_digest(raw)}\n")
+    reel.write_bytes(b"Never measure pauses from the mix")
+    for media in (cut, reel):
+        media.with_suffix(".cuts.json").write_text(json.dumps({
+            "fuente": "../take.wav", "transcripcion_fuente": "../take.words.json",
+            "segmentos": [[0, 1], [2, 5]]}))
+        media.with_suffix(".words.json").write_text(json.dumps([dict(word="otra", start=.6, end=.96)]))
+    prepared = prepare_voice(cut, reel, cut.with_suffix(".words.json"))
+    reel.with_suffix(".sound.json").write_text(json.dumps({
+        "schema": SOUND_SCHEMA, "video_sha256": video_digest(reel),
+        "speech_overlaps": [], **prepared.record()}))
+    pauses = cut.with_suffix(".pauses.json")
+    for choice, expected in (("shorten", [1.]), ("keep", [])):
+        pauses.write_text(json.dumps({"pauses": [dict(kind="emphasis", start=.95, end=2.05,
+                                                      mark={"decision": choice})]}))
+        assert [time for time, _ in measure_continuity(reel, 4, 25)] == expected

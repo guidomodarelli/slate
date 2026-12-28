@@ -26,7 +26,7 @@ En otra cuenta, ordenar comprobantes puede devolver control. Mostrá cómo se en
 
 **Condiciones de uso.** Si una limitación cambia para quién sirve, aclarala desde la apertura. El resto de las condiciones reales puede acompañar la demostración. Evitá presionar o simular que hay pocos lugares.
 
-Podés omitir lo que ya mostró el gancho y las ofertas que no existan. Conservá la razón para elegir, su prueba y el pedido acordado. Ajustá la duración al encargo, la marca y la lectura. La franja de los [anuncios de Multitas](../../profiles/multitas.md) es propia de esa marca. La [investigación de duración](content-limits/index.html) no respalda un tope general para vender.
+Podés omitir lo que ya mostró el gancho y las ofertas que no existan. Conservá la razón para elegir, su prueba y el pedido acordado. Ajustá la duración al encargo, la marca y la lectura. La franja de los [anuncios de Multitas](../../profiles/guido/proyectos/multitas/proyecto.md) es propia de esa marca. La [investigación de duración](content-limits/index.html) no respalda un tope general para vender.
 
 ## Cómo cambia según el formato (`forma`)
 - `comparacion`: dos opciones lado a lado, con el mismo criterio para las dos (precio, tiempo, qué incluye). Orden: gancho con el contraste, criterio, qué opción conviene en cada caso para ese mismo comprador (también la que no vendés, si es honesto). Cada dato de la comparación lleva su fecha (ver abajo). No se denigra a una marca.

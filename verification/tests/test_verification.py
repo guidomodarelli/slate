@@ -596,7 +596,13 @@ def test_lets_through_commands_that_do_not_upload():
 
 
 def test_version_review_blocks_upload_until_the_actual_reel_has_timed_evidence():
+    from pathlib import Path
     from reel_contracts import video_digest
+    from review_fixture import case
+    from visual_narrative.accessibility import captions_path, subtitles
+    from visual_narrative.media import proof_path
+    from visual_narrative.plan import AUTONOMY, story_path
+    from visual_narrative.review import capture_reading
 
     with tempfile.TemporaryDirectory() as folder:
         version = os.path.join(folder, "3 Edited", "Ejemplo", "hook-1", "v2b")
@@ -621,7 +627,28 @@ def test_version_review_blocks_upload_until_the_actual_reel_has_timed_evidence()
         evidence["first_view"].pop("three")
         _write_json(report, {**evidence, "video_sha256": video_digest(reel), "reviewer": {"editorial": "Editor", "realization": "Editor"},
                              "criteria": criteria})
-        assert _hook(command, folder)[0] == EXIT_ALLOW
+        code, message = _hook(command, folder)
+        assert code == EXIT_BLOCK and "story.json" in message, message
+
+        plan, first, reviewed = case()
+        plan["hooks"][0]["spoken"] = "hola"
+        _write_json(story_path(reel), plan)
+        proof = proof_path(reel, AUTONOMY)
+        proof.parent.mkdir(exist_ok=True)
+        subprocess.run([FFMPEG, "-v", "error", "-i", reel, "-c:v", "copy", "-an", str(proof)], check=True)
+        first["source_sha256"] = video_digest(proof)
+        digest = capture_reading(reel, first, 2)
+        captions = json.loads(Path(reel).with_suffix(WORDS_SUFFIX).read_text(encoding="utf-8"))
+        captions_path(reel).write_text(subtitles(captions, 2), encoding="utf-8")
+        # The test tone is entirely synthetic, without a camera or recorded human voice.
+        Path(version, "project.txt").write_text(f"voz: generada | {video_digest(reel)}\n", encoding="utf-8")
+        reviewed["listening"] = {"at": 1.2, "comparison": "El segundo tono conserva la altura del primero.",
+                                 "mono": "Ambos ataques del tono siguen presentes en mono."}
+        reviewed["narrative"].update(reading_sha256=digest, plan_sha256=video_digest(story_path(reel)),
+                                     autonomy_sha256=first["source_sha256"])
+        _write_json(report, {**evidence, **reviewed, "video_sha256": video_digest(reel), "criteria": criteria})
+        code, message = _hook(command, folder)
+        assert code == EXIT_ALLOW, message
         alternate = os.path.join(version, "consulta.words.json")
         _write_json(alternate, [{"word": "Te", "start": .2, "end": .8},
                                 {"word": "preguntan", "start": 1., "end": 1.4}])

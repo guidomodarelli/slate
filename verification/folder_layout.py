@@ -4,6 +4,7 @@ from pathlib import Path
 
 TEMPLATE = Path(__file__).resolve().parents[1] / "plantillas" / "edicion.json"
 FOLDERS = json.loads(TEMPLATE.read_text(encoding="utf-8"))
+REVIEW_FILES = FOLDERS.pop("pruebas")
 
 
 def folder_for(root, scope, role, *, create=False):

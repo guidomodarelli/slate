@@ -108,6 +108,46 @@ def pencil(point, holder):
     return instrument
 
 
+# Three consecutive actions share this paper, from the blank guides to B3's script.
+FIELD_SIZES = {"MARCA": 1.051, "MODELO": 1.256, "AÑO": 0.599}
+TRACE_FRAMES = ((1, 12), (18, 29), (35, 46))
+GUIDE_COLOR = "a5a9aa"
+GUIDE_NAME = "Espacio de respuesta"
+INK_NAME = "Renglón del productor"
+
+
+def field_height(index):
+    return 1.835 - index * 0.566
+
+
+def stroke_path(index, *, reverse=True):
+    """The pencil alternates direction. The script is always read from left to right."""
+    start, end = -0.928, 0.483
+    if reverse and index % 2 == 0:
+        start, end = end, start
+    return start, end, field_height(index) - 0.272
+
+
+def field_stroke(sheet, index, *, guide=False, reverse=True):
+    start, end, height = stroke_path(index, reverse=reverse)
+    depth = -0.143 if guide else -0.144
+    return line(
+        GUIDE_NAME if guide else INK_NAME,
+        [(start, depth, height), (end, depth, height)],
+        0.012 if guide else 0.018,
+        finish(GUIDE_COLOR) if guide else finish("264465", 0.023),
+        sheet,
+        smooth=False,
+    )
+
+
+def hide_separators(scene):
+    """Remove the printed dividers when the actor draws the lines instead."""
+    for item in scene.objects:
+        if item.name.startswith("Pauta de escritura"):
+            item.hide_render = True
+
+
 def details():
     scene, envelope = set_up("E2", "oficina")
     place(envelope, (-0.235, 0, 0.359), (-4, -3, 10), 1.255)
@@ -118,8 +158,8 @@ def details():
     sheet(holder)
     ink = finish("102342")
     mint = finish("008951", 0.02)
-    for index, (word, width) in enumerate([("MARCA", 1.051), ("MODELO", 1.256), ("AÑO", 0.599)]):
-        baseline = 1.835 - index * 0.566
+    for index, (word, width) in enumerate(FIELD_SIZES.items()):
+        baseline = field_height(index)
         type_line(word, (-0.907 + width / 2, -0.151, baseline), width, ink, holder, "anton", 0.01, 0.0015)
         line(
             "Dato elegido",
@@ -134,7 +174,7 @@ def details():
             holder,
             smooth=False,
         )
-        if index < 2:
+        if index < len(FIELD_SIZES) - 1:
             block(
                 "Pauta de escritura",
                 (0, -0.153, baseline - 0.28),

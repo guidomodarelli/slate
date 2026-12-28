@@ -56,7 +56,6 @@ HOOK_TITLE_SECONDS = 1.0
 # ── Opening ──
 # In the first seconds something visible or audible has to happen (an illustration, a pixelate, an angle change or a
 # medium or strong sound). v6: nothing until 2.9 s; v8: the hammer enters at 1.7 s.
-HOOK_SECONDS = 2.0
 # An angle jump in the first 0.3 s is the engine's blurred start, not a shot change
 HOOK_INTRO_IGNORED_SECONDS = 0.3
 
@@ -142,6 +141,10 @@ MISSING_LAYER_RULE = "layers.missing"
 MAX_STILL_SHARE = .5
 DIRECTION_GAP_SECONDS = 15.0
 OPENING_BEAT_SECONDS = 1.0
+# A readable action within a continuous shot can also open the story.
+OPENING_MOTION_SAMPLE_COUNT = 7
+OPENING_MOTION_MIN_POSITIONS = 3
+OPENING_MOTION_MIN_TRAVEL = REEL_WIDTH * .05
 PULSE_SAMPLE_SECONDS = 16
 MIN_ATTACKS_PER_SECOND = 1.5
 

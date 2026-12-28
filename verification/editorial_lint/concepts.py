@@ -3,10 +3,10 @@ from collections import defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
 
+from layout_checks import text_words
 from reel_contracts import KIND_GRAPHIC
 
 from .constants import CAPTION_CONCEPTS, CONCEPT_BREAK_SECONDS, ENUMERATED_CONCEPTS
-from .measures import text_words
 
 WORD_PUNCTUATION = "¿?¡!.,;:…«»"
 

@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from reel_contracts import (LOUDNORM_FILTER, LOUDNORM_JSON_KEYS, LOUDNORM_JSON_MODE_KEY, LOUDNORM_MAX_RANGE_LU,
                             LOUDNORM_MEASURE_FILTER, LOUDNORM_SAMPLE_RATE, LOUDNORM_TRUE_PEAK_DBTP,
                             REEL_AUDIO_SAMPLE_RATE, TARGET_LOUDNESS_LUFS, loudnorm_linear_filter)
-from thresholds import FFMPEG
+from thresholds import FFMPEG, LOUDNESS_TOLERANCE_LU
 
 LIMITER_MARGIN_DB = 1.0        # el limitador deja los picos 1 dB debajo del techo: lo que suben entre muestras
 # La ganancia y el limitador corren a la frecuencia a la que se mide el pico real (LOUDNORM_SAMPLE_RATE, 192 kHz): si
@@ -167,6 +167,15 @@ def limiter_prefix(gain_db, ceiling_db, output_rate=REEL_AUDIO_SAMPLE_RATE):
     return (f"aresample={LOUDNORM_SAMPLE_RATE},volume={gain_db:.2f}dB:precision=float,alimiter=limit={limit:.5f}"
             f":attack={LIMITER_ATTACK_MS:g}"
             f":release={LIMITER_RELEASE_MS:g}:level=false:latency=true,aresample={output_rate}")
+
+
+def playback_filter(normalization, lift_db=0.0):
+    """Apply a requested listening lift after normalization, with headroom for AAC encoding."""
+    if not 0 <= lift_db <= LOUDNESS_TOLERANCE_LU - LIMITER_MARGIN_DB:
+        raise ValueError("Volumen de escucha fuera del margen del verificador. Revisá la ganancia de la mezcla.")
+    if not lift_db:
+        return normalization.audio_filter
+    return f"{normalization.audio_filter},{limiter_prefix(lift_db, LOUDNORM_TRUE_PEAK_DBTP - LIMITER_MARGIN_DB)}"
 
 
 def plan_normalization(measure):

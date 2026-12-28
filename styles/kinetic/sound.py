@@ -24,7 +24,6 @@ voz, calculada antes de mezclar: sin sidechain en tiempo real, así no bombea ni
 """
 import math
 import os
-import subprocess
 import wave
 from dataclasses import dataclass, field
 
@@ -35,15 +34,16 @@ from reel_contracts import (SOUND_EFFECT_TIME_KEY, SOUND_FAMILY_ACCENT, SOUND_FA
                             SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG, SOUND_LEVEL_SUBTLE, SOUND_LEVEL_WINDOW_SECONDS,
                             SOUND_OVERLAP_DB_KEY)
 from thresholds import MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB
-from video_io import FFMPEG
+from reel_contracts import REEL_AUDIO_SAMPLE_RATE
+from studio_audio import Dialogue
+from studio_voice import CHANNELS, decode_audio
 
 from editorial_lint.constants import PULSE_SAMPLE_SECONDS
 
-SAMPLE_RATE = 48000
+SAMPLE_RATE = REEL_AUDIO_SAMPLE_RATE
 PULSE_WINDOW_HZ = 50
 ATTACK_THRESHOLD = .38
 ATTACK_SEPARATION_WINDOWS = 6
-CHANNELS = 2
 PEAK_LIMIT = 0.97
 SOUND_KINDS = ("whoosh", "soft_whoosh", "impact", "click", "chime", "pop", "tick")
 # dB de la ventana de 50 ms más fuerte del efecto respecto de las partes fuertes de la voz, por familia e intensidad.
@@ -189,6 +189,7 @@ class SoundtrackReport:
     effects: list = field(default_factory=list)
     music: MixedMusic = None
     speech_overlaps: list = field(default_factory=list)
+    voice_record: dict = field(default_factory=dict)
 
 
 def levels_db(samples, sample_rate=SAMPLE_RATE):
@@ -367,21 +368,6 @@ def opening_pulse(samples):
     return {"first": attacks[0] / PULSE_WINDOW_HZ if attacks else seconds, "rate": len(attacks) / seconds}
 
 
-def decode_audio(media_path, operation="sound.decode_audio", *, seconds=None):
-    """The audio of a video or audio file as float samples × CHANNELS at SAMPLE_RATE."""
-    limit = [] if seconds is None else ["-t", str(seconds)]
-    result = subprocess.run([FFMPEG, "-v", "error", "-i", media_path, *limit, "-vn", "-ac", str(CHANNELS), "-ar", str(SAMPLE_RATE),
-                             "-f", "s16le", "-"], capture_output=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"{operation}: ffmpeg no pudo leer el audio de «{media_path}»: "
-                           f"{result.stderr.decode(errors='replace').strip()}")
-    return np.frombuffer(result.stdout, np.int16).reshape(-1, CHANNELS).astype(np.float32) / 32768
-
-
-def extract_voice(video_path):
-    return decode_audio(video_path, "sound.extract_voice")
-
-
 def fit_music(music, length):
     """The track cut to length samples or, if it is shorter, repeated with an equal-power crossfade of
     MUSIC_LOOP_CROSSFADE_SECONDS (half the track at most) so the seam is not heard."""
@@ -544,14 +530,15 @@ def _speech_overlaps(voice, effects, reference):
                SOUND_OVERLAP_DB_KEY: round(float(balance[peak]), 1)}
 
 
-def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects=False):
-    """Tu voz + la música de fondo (music, un BackgroundMusic, opcional) + los efectos, cada uno a su intensidad
-    respecto de la voz y sin pasarse de volumen. Escribe un wav y devuelve un SoundtrackReport con lo que midió (el
-    render lo deja al lado del reel, en <reel>.sound.json)."""
-    voice = extract_voice(video_path)
-    reference = voice_reference_dbfs(voice, video_path)
+def build_soundtrack(dialogue: Dialogue, events, output_wav, music=None, *, duck_effects=False):
+    """Mix only the samples that passed preparation. The mixer cannot open a source video for speech."""
+    if not isinstance(dialogue, Dialogue):
+        raise ValueError("Voz · La mezcla requiere la pista preparada. Usá prepare_voice antes de agregar música y efectos.")
+    dialogue.require_ready()
+    voice = dialogue.samples
+    reference = voice_reference_dbfs(voice, dialogue.label)
     mix = voice.copy()
-    report = SoundtrackReport(reference)
+    report = SoundtrackReport(reference, voice_record=dialogue.record())
     effect_gain = None
     # Effects recover up to the planned level between words without changing the voice track.
     if duck_effects and events:
@@ -588,7 +575,7 @@ def _write_mix(mix, output_wav):
     peak = np.abs(mix).max()
     if peak > PEAK_LIMIT:
         mix *= PEAK_LIMIT / peak
-    with wave.open(output_wav, "wb") as wav_file:
+    with wave.open(os.fspath(output_wav), "wb") as wav_file:
         wav_file.setnchannels(CHANNELS)
         wav_file.setsampwidth(2)
         wav_file.setframerate(SAMPLE_RATE)

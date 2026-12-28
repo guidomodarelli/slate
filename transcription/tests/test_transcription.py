@@ -395,6 +395,24 @@ def test_person_comes_only_from_project_txt_or_the_explicit_profile():
     assert explicit == ("juan", "--persona") and nobody == (None, None)
 
 
+def test_an_owned_project_uses_a_separate_glossary_and_keeps_shared_rules():
+    import transcribe
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "project.txt"), "w", encoding="utf-8") as project:
+            project.write("para: guido/multitas\n")
+        profile, _ = transcribe.resolve_person(None, folder)
+        assert profile == "guido/multitas"
+        paths = glossary_paths(profile, folder, "repo", "kit", ".glossary.txt")
+        assert paths == [os.path.join(folder, "guido", "proyectos", "multitas", "glossary.txt"), "repo", "kit"]
+        assert glossary_paths("guido", folder, "repo", "kit", ".glossary.txt")[0] != paths[0]
+        for invalid in ("../fuera", "guido/otra/tercera", "guido/", "guido/.."):
+            try:
+                glossary_paths(invalid, folder, "repo", "kit", ".glossary.txt")
+            except ValueError:
+                continue
+            raise AssertionError(f"Se aceptó una ruta de proyecto inválida {invalid}")
+
+
 def test_agent_mode_comes_from_the_environment():
     import transcribe
     assert transcribe.is_agent_session({"CLAUDECODE": "1"})

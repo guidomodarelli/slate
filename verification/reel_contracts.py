@@ -43,6 +43,7 @@ lo puede cargar cualquiera sin arrastrar el resto del verificador.
 """
 import hashlib
 import os
+from pathlib import Path
 import re
 
 # ── Formato del reel ──
@@ -118,6 +119,34 @@ MANIFEST_LOWER_BREATHS_KEY = "bajar_respiraciones"
 #   pieces/v<N>/                         hook1_v<N>.mp4, body_v<N>.mp4… of version N, with their companions
 # The file keeps the name reel_v<N>.mp4 (it is unique when shared or uploaded). A version folder can also be named
 # v10b (a variant of 10): it counts as number 10.
+PROFILE_TOKEN = r"[a-z0-9][a-z0-9_-]*"
+PROFILE_PATTERN = re.compile(rf"{PROFILE_TOKEN}(?:/{PROFILE_TOKEN})?")
+
+
+def profile_folder(root, profile):
+    """Resolve one owner or owner/project under a fixed root, without following directory links."""
+    if not isinstance(profile, str) or not PROFILE_PATTERN.fullmatch(profile):
+        raise ValueError("Indicá una persona o persona/proyecto con nombres en minúsculas, números, - o _.")
+    owner, _, project = profile.partition("/")
+    base = Path(root)
+    path = base / owner
+    if project:
+        from folder_layout import folder_for
+        path = folder_for(path, "perfil", "proyectos") / project
+    if base.is_symlink() or path.resolve() != base.resolve() / path.relative_to(base):
+        raise ValueError(f"Revisá el enlace del perfil {profile}.")
+    return path
+
+
+def profile_file(root, profile, filename):
+    """Personal settings are sibling files. Project settings stay inside the project folder."""
+    folder = profile_folder(root, profile)
+    path = folder / filename if "/" in profile else folder.with_name(profile + "." + filename)
+    if path.is_symlink():
+        raise ValueError(f"Revisá el enlace a {path.name} en la ficha de {profile}.")
+    return path
+
+
 EDITED_FOLDER = "3 Edited"
 CUTS_FOLDER = "cuts"
 CUT_SUFFIX = "_cut"
@@ -131,6 +160,35 @@ PROJECT_SEARCH_LEVELS = 3       # the version folder and two above it (hook-1/v1
 def is_version_folder_name(name):
     """Whether a folder is named like a version: v12, v3, v10b."""
     return VERSION_FOLDER_PATTERN.fullmatch(name) is not None
+
+
+def unique_fields(pairs):
+    """Never silently replace a pending observation with another entry for the same criterion."""
+    fields = {}
+    for name, value in pairs:
+        if name in fields:
+            raise ValueError(f"campo duplicado «{name}»")
+        fields[name] = value
+    return fields
+
+
+def version_destination(reel_path):
+    """Resolve a private director attempt to the version that owns its approved resources."""
+    destination = Path(reel_path).absolute()
+    stage = destination.parent
+    work = stage.parent.parent
+    if (stage.name.startswith("attempt-") and stage.parent.name.startswith("render-")
+            and work.name == destination.with_suffix(WORK_SUFFIX).name):
+        return work.parent / destination.name
+    return destination
+
+
+def versioned_reel(video):
+    if not is_version_folder_name(video.parent.name) or EDITED_FOLDER not in video.parts:
+        return False
+    # Only a folder inside a project holds intermediate pieces. Projects can have any source stem.
+    group = video.parent.parent
+    return group.name != PIECES_FOLDER or group.parent.name == EDITED_FOLDER
 
 
 def next_version_number(project_folder):
@@ -169,6 +227,7 @@ def project_files(folder):
 
 
 # ── Transcripción (<video>.words.json) ──
+STORY_SUFFIX = ".story.json"
 WORDS_SUFFIX = ".words.json"
 WORD_TEXT_KEY, WORD_START_KEY, WORD_END_KEY = "word", "start", "end"
 WORD_CONFIDENCE_KEY = "conf"   # solo en la transcripción precisa (transcription/transcribe.py)
@@ -387,9 +446,15 @@ SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_START_KEY, SOUND_MUSIC_END_KEY = "file", "star
 SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_ABOVE_VOICE_KEY = "level_db", "above_voice_db"
 SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY = "pause_above_voice_db"
 
-# Cada palabra de un bloque de texto del motor es text-<bloque>-<palabra> (text-0001-03: la tercera del bloque 1),
-# con un sufijo si es la capa de atrás. Ids de otra forma no dicen de qué bloque son.
-TEXT_WORD_ID_PATTERN = re.compile(r"^(text-\d+)-\d+")
+# The back layer changes the drawing id, never the word's place in the caption.
+BEHIND_ID_SUFFIX = "-behind"
+TEXT_WORD_ID_PATTERN = re.compile(rf"^(text-\d+)(?:{BEHIND_ID_SUFFIX})?-(\d+)(?:-|$)")
+
+
+def text_word_id(element_id):
+    """Collapse layer variants, preserving a distinct identity for each word in the sentence."""
+    match = TEXT_WORD_ID_PATTERN.match(element_id)
+    return f"{match[1]}-{match[2]}" if match else element_id
 
 
 def text_block_of(element_id):

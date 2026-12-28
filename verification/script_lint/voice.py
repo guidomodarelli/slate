@@ -1,7 +1,7 @@
 """Flag recognisable changes of speaker and sales coaching before the editorial review."""
 import re
 
-from .constants import GUIDO_PROFILE
+from .constants import GUIDO_PROFILE, MULTITAS_PROJECT
 from .timeline import clean
 
 # High-signal forms only. A suffix rule would mark nouns like «auto» and «modelo».
@@ -42,7 +42,7 @@ def _published_text(script, openings):
 def check_voice(script, openings, review, flag):
     """Limit the speaker's preferences to his profiles. Allow a documented false positive."""
     profile = script.get("profile", review.get("profile"))
-    if profile not in (GUIDO_PROFILE, "multitas"):
+    if profile not in (GUIDO_PROFILE, MULTITAS_PROJECT):
         return
     fields = list(_published_text(script, openings))
     for location, value in fields:

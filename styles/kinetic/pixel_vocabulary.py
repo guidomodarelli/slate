@@ -4,7 +4,8 @@ from pathlib import Path
 import re
 
 import kinetic_paths
-from director.profile_data import identifier, local_path, read_record
+from director.profile_data import local_path, read_record
+from reel_contracts import PROFILE_PATTERN, profile_file
 from editorial_lint.context import project_records
 
 # A choice can change how an idea is drawn but cannot change its meaning.
@@ -23,8 +24,8 @@ def ai_symbol(output):
         if profile:
             break
     settings = {}
-    if profile and re.fullmatch(r"[a-z0-9_-]+", profile):
-        path = local_path(Path(kinetic_paths.REPO_FOLDER).resolve(), "profiles", identifier(profile, "para")+".symbols.json")
+    if profile and PROFILE_PATTERN.fullmatch(profile):
+        path = profile_file(Path(kinetic_paths.REPO_FOLDER).resolve() / "profiles", profile, "symbols.json")
         settings = read_record(path)
     symbol = selected.get("ai", settings.get("ai", DEFAULT_AI))
     if not isinstance(symbol, str) or symbol not in AI_SYMBOLS or (settings.keys() | selected.keys()) - {"ai"}:

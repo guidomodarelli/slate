@@ -44,6 +44,40 @@ def workshop():
     }
 
 
+def workshop_story(packet):
+    """A small, complete editorial plan for tests that vary a script's openings and recording mode."""
+    silent = packet["script"]["forma"] == "texto_corto"
+    hooks = []
+    for opening in packet["openings"]:
+        hook = dict(frame="La foto tapa un recibo del taller.", at=.24,
+                    action="Una mano aparta la foto y aparecen los dos horarios.",
+                    focus="Las horas impresas.", curiosity="¿Coinciden las horas?",
+                    payoff="La mano ubica la foto dentro de la estadía.")
+        if silent:
+            hook["silent_reason"] = "El formato se apoya en el horario impreso."
+        else:
+            hook["spoken"] = opening["dice"]
+        hooks.append(hook)
+    return dict(creator="Taller audiovisual", hooks=hooks,
+                idea=dict(message="Comparar horarios puede aclarar una consulta.",
+                          understanding="Comparar foto y recibo.", emotion="Curiosidad.", memory="Guardar el recibo.",
+                          change="Dos papeles permiten una comparación.", situation="Llega una fotomulta.",
+                          benefit="Se identifica el dato que se debe consultar."),
+                self_check=dict(problem="La foto genera dudas.", connection="El mismo auto figura en ambos documentos.",
+                                transformation="Se acercan dos horarios.", result="La foto cae entre las dos horas.",
+                                interest="¿Encajan los horarios?", blind_spot="No se sabe quién revisa la multa.",
+                                revision="Mostrar el borrador antes de enviarlo."),
+                scenes=[dict(id="cotejo", at=0, until=8, essential=True, goal="Cotejar los dos documentos.",
+                             action="Una mano alinea foto y recibo y marca los horarios.",
+                             focus="El dedo sobre la hora.", understood="La hora de la foto está entre dos marcas.",
+                             emotion="Alivio", curiosity="¿Qué se puede pedir al taller?", framing="Cenital del recibo.",
+                             continuity="El auto vincula la foto con el recibo.", narration="Aclara que es un ejemplo.",
+                             sound="Sonido de papel.", load="Solo se compara la hora.", dependency="baja",
+                             text=[dict(id="hora", value="11 h", source="objeto", role="informativo",
+                                        glance=True, competes=False, substitutes=False, purpose="Ubicar la hora.",
+                                        without="No hay valor para comparar.", simplify="Solo la hora impresa.")])])
+
+
 def reviewed():
     packet = workshop()
     packet["review"] = {
@@ -82,12 +116,15 @@ def reviewed():
         "use": {"at": "B3", "quote": "Compará los horarios"},
         "benefit": {"at": "B3", "quote": "Podés guardar los dos comprobantes"},
     }
+    packet["review"]["visualStory"] = workshop_story(packet)
     return packet
 
 
 def refresh(packet):
     """Simulate a fresh review to isolate content failures from a stale fingerprint."""
     packet["review"]["fingerprint"] = check({**packet, "review": None})["fingerprint"]
+    if packet["review"].get("visualStory", {}).get("creator") == "Taller audiovisual":
+        packet["review"]["visualStory"] = workshop_story(packet)
 
 
 class ScriptTests(unittest.TestCase):
@@ -252,7 +289,7 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(check(packet)["errors"], [])
 
     def test_guidos_voice_is_checked_in_every_published_field_before_the_manual_review(self):
-        for profile in ("guido", "multitas"):
+        for profile in ("guido", "guido/multitas"):
             packet = workshop()
             packet["script"].update(profile=profile, titulo="¿Es el mío?", descripcion="Te muestro la foto.",
                                     cierres_extra=["Tocá el botón y mirá mi ejemplo."])
@@ -687,7 +724,7 @@ class ScriptTests(unittest.TestCase):
 
     def test_durations_are_specific_to_the_ad_and_do_not_apply_to_other_sellers(self):
         packet = reviewed()
-        packet["script"]["profile"] = "multitas"
+        packet["script"]["profile"] = "guido/multitas"
         refresh(packet)
         self.problem(packet, "G1 profile.duration")
         packet["script"]["profile"] = "tienda"

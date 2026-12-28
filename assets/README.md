@@ -24,6 +24,18 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P estudio/
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P estudio/validar-escenas.py
 ```
 
+En la biblioteca de Guido, buscá **La pregunta en persona**, **El asesor elige los datos** y **De la lista al guion** para editar la misma hoja en tres planos. El color de las guías y la posición de los renglones se comparten en `estudio/consulta.py`. La pista de película está en `estudio/film_track.py`. Para reconstruir las tomas que figuran en `ACTIONS` de `estudio/cortometraje.py`, trabajá sobre una copia de la biblioteca. Este comando reemplaza los tres editables de esa copia. Para publicar los reemplazos, regenerá sus muestras y actualizá las huellas de `escenas/tomas.json`.
+
+```bash
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P estudio/cortometraje.py -- consulta-presencial hoja-del-asesor lista-guion
+```
+
+Desde la raíz de Slate, comprobá que el control detecte guías ausentes, un lápiz separado de la tinta y ruedas fuera de la superficie. La prueba altera objetos en memoria y conserva los archivos originales.
+
+```bash
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assets/tests/blender_contacts.py
+```
+
 Los sonidos y las letras ya vienen listos. Para probar otros acentos o pesos tipográficos, modificá una copia de las fuentes de autoría en `estudio/`. Estos comandos reconstruyen el audio a partir de las pistas y curvas guardadas, y las letras a partir de sus originales. Usá una carpeta de salida nueva en cada prueba.
 
 ```bash
@@ -110,6 +122,7 @@ está en `styles/kinetic/pixel_props.py` (`PROPS`, `make_prop`, y `make_gear` pa
   `props/folder_client.png` (la verde, del cliente nuevo).
 - Del mismo reel: `props/agenda.png`, `props/alarm_clock.png` (despertador), `props/phone_unread.png` (celu con mensajes
   sin contestar) y `props/hours_table.png` (la tabla de HORAS).
+- Los [logos y editables de Multitas](guido/proyectos/multitas/recursos/) pertenecen al proyecto de Guido. El catálogo exige `guido/multitas` y deja fuera los recursos personales de Guido.
 - De Multitas (14/12/2026): `props/traffic_ticket.png` (acta de infracción de tránsito), `props/pdf_file.png` y
   `props/pdf_ready.png` (el PDF y el mismo con el sello verde de listo) y `props/arrow_down.png` (flecha amarilla que
   baja hacia el botón del anuncio de Instagram; el botón no se dibuja).

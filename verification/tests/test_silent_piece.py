@@ -58,6 +58,17 @@ def test_a_phrase_needs_its_reading_time_still_and_whole():
         assert result.status == ERROR and text in result.detail and "CÓMO" in result.detail, why(f"{name}: {result}")
 
 
+def test_word_on_both_sides_of_a_mask_is_read_once_across_both_intervals():
+    box = (150, 300, 230, 360)
+    behind = Element("text-0001-behind-01", KIND_TEXT, "Listo", {frame: box for frame in range(13)},
+                     behind_person=True)
+    front = Element("text-0001-01", KIND_TEXT, "Listo", {frame: box for frame in range(13, 26)},
+                    unmasked_of=behind.id)
+    assert check_reading_time(layout(behind)).status == ERROR
+    assert check_reading_time(layout(front)).status == ERROR
+    assert check_reading_time(layout(front, behind)).status == OK
+
+
 def test_every_phrase_and_the_comment_count_on_their_own():
     comment = Element("screen-comment-0003", KIND_GRAPHIC, COMMENT_LABEL_PREFIX + "¿Y cómo cobrás por adelantado?",
                       {frame: (150, 225, 900, 420) for frame in range(0, 30)})

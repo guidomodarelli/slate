@@ -21,6 +21,7 @@ from frame_composer import scene_at
 from render import _compose, _prepare_cutaways
 from safe_layout import SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP
 from scenes import FrameContext
+from studio_audio import prepare_voice
 from sound import SAMPLE_RATE, build_soundtrack, effect_start_sample, envelope_peak_seconds
 from text_layers import WordBlock
 from video_io import FFMPEG
@@ -120,7 +121,7 @@ def test_each_motif_keeps_its_own_peak_and_sits_below_the_voice(tmp_path):
     for event, waveform in zip(events, raw):
         peak = effect_start_sample(event, waveform)/SAMPLE_RATE + envelope_peak_seconds(waveform)
         assert abs(peak-event.time) < 2/SAMPLE_RATE
-    report = build_soundtrack(str(source), events, str(tmp_path/"mix.wav"))
+    report = build_soundtrack(prepare_voice(source, source, None, enabled=False), events, str(tmp_path/"mix.wav"))
     assert all(abs(effect.above_voice_db + 12) < .5 for effect in report.effects)
 
 
@@ -199,7 +200,7 @@ def _artwork(plan):
 @pytest.mark.parametrize("phrase", ["Un ejemplo de IA.", "La inteligencia artificial.", "La I.A. responde."])
 def test_illustrate_ai_as_a_conversation_without_lending_the_mascot(tmp_path, phrase):
     for profile, artwork in [("Guido", ("robot_head", "robot_reply")),
-                             ("multitas", ("dialogue", "dialogue_reply")), ("otra", ("dialogue", "dialogue_reply"))]:
+                             ("guido/multitas", ("dialogue", "dialogue_reply")), ("otra", ("dialogue", "dialogue_reply"))]:
         (tmp_path / "project.txt").write_text(f"para: {profile}\nestilo: kinetic\n")
         plan, _ = _plan(tmp_path, phrase)
         assert _artwork(plan) == artwork

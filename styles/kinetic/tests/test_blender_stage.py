@@ -362,10 +362,10 @@ def test_codes_follow_the_person_not_the_name_of_the_shot(tmp_path):
     with pytest.raises(ValueError, match="repite"):
         check_shots(plan.output_path, fields, [SHOT, SHOT], approval_required=True)
     with pytest.raises(ValueError, match="multitas"):
-        check_shots(plan.output_path, [("para", "multitas"), fields[1]], [SHOT], approval_required=False)
+        check_shots(plan.output_path, [("para", "guido/multitas"), fields[1]], [SHOT], approval_required=False)
     path = library / "catalogo.json"
     catalog = json.loads(path.read_text())
-    catalog["profile"] = "multitas"
+    catalog["profile"] = "guido/multitas"
     path.write_text(json.dumps(catalog))
     with pytest.raises(ValueError, match="identidad"):
         check_blender_plan(plan)
@@ -459,7 +459,7 @@ def test_approval_is_independent_of_the_shared_rhythm_and_music():
     from editorial_lint.direction import reel_preferences, resolve_preferences
 
     assert reel_preferences([("para", "guido")]).approve_models
-    for profile in ("multitas", "ezequiel", "sin-ficha"):
+    for profile in ("guido/multitas", "ezequiel", "sin-ficha"):
         preferences = reel_preferences([("para", profile)])
         assert preferences.dynamic and preferences.music == "energetic"
         assert not preferences.approve_models
@@ -607,3 +607,53 @@ def test_preflight_flags_held_plates_before_export_even_with_distinct_file_names
         project.write("ritmo: calm\n")
     check_blender_plan(plan)
     assert "graphics.hold" not in capsys.readouterr().out
+
+
+def test_a_subject_already_in_motion_can_hook_without_an_extra_cut(tmp_path):
+    from direction_guard import _opening_tracks
+    from editorial_lint.direction import opening_frames, opening_issue, opening_motion
+
+    # Step through the same three actual poses in the preflight and final checks.
+    for index, offset in enumerate((0, 35, 70), 1):
+        image = Image.new("RGBA", CANVAS_SIZE)
+        image.paste("red", (90 + offset, 470, 525 + offset, 970))
+        image.save(tmp_path / f"{index:04}.png")
+    for frame in range(3, FRAMES_PER_SECOND):
+        (tmp_path / f"{frame + 1:04}.png").hardlink_to(tmp_path / f"{frame // 9 + 1:04}.png")
+    shot = BlenderShot(0, 1, SHOT, tmp_path, "figura")
+    tracks = list(_opening_tracks([shot]))
+    assert len(tracks) == 1 and len(tracks[0]) == len(opening_frames(FRAMES_PER_SECOND))
+    assert opening_issue(25, [], tracks) is None
+    assert opening_issue(25, [], [tracks[0][:2]])
+    assert opening_issue(25, [.8], []) is None
+    assert not opening_motion([[(i, 420, 819 + i, 760) for i in range(9)]])
+    assert not opening_motion([[(50, 200, 420, 910)], [(500, 200, 890, 910)]])
+
+
+def test_resume_reuses_only_complete_plates_from_the_selected_shot(tmp_path):
+    from blender_batch import pending_plates, missing_runs, plate_digest
+    model = tmp_path / "scene.blend"
+    model.write_bytes(b"source")
+    record = tmp_path / "plates.json"
+    size = (50, 100)
+    paths = [tmp_path / f"{number:04d}.png" for number in range(1, 7)]
+    for path in paths:
+        Image.new("RGBA", size, "green").save(path)
+    images = {path.name: plate_digest(path, size) for path in paths}
+    record.write_text(json.dumps(dict(source=hashlib.sha256(model.read_bytes()).hexdigest(),
+                                      input="original", images=images)))
+    def required(signature="original"):
+        _, _, pending = pending_plates(tmp_path, record, signature, model, len(paths), size)
+        return list(missing_runs(pending))
+    assert required() == []
+    paths[0].write_bytes(paths[0].read_bytes()[:-3])
+    Image.new("RGBA", size, "yellow").save(paths[1])
+    paths[3].rename(tmp_path / "renamed.png")
+    Image.new("RGB", size).save(paths[5])
+    assert required() == [(1, 2), (4, 4), (6, 6)]
+    assert required("otra cámara") == [(1, 6)]
+    model.write_bytes(b"changed")
+    assert required() == [(1, 6)]
+    paths[3].symlink_to(paths[1])
+    with pytest.raises(ValueError, match="apunta"):
+        required()

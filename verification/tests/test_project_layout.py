@@ -67,17 +67,17 @@ def test_version_folder_names():
 
 def test_the_project_file_is_the_one_of_the_version_folder_or_the_ones_above_it():
     with Folder() as folder:
-        touch(folder.path(EDITED_FOLDER, "multitas", "hook-1", "project.txt"), "estilo: kinetic\n")
-        touch(folder.path(EDITED_FOLDER, "multitas", "hook-1", "v12", "reel_v12.mp4"))
+        touch(folder.path(EDITED_FOLDER, "guido", "proyectos", "multitas", "descargo", "hook-1", "project.txt"), "estilo: kinetic\n")
+        touch(folder.path(EDITED_FOLDER, "guido", "proyectos", "multitas", "descargo", "hook-1", "v12", "reel_v12.mp4"))
         touch(folder.path(EDITED_FOLDER, "otro", "project.txt"), "para: x\n")
         os.makedirs(folder.path(EDITED_FOLDER, "otro", "cuts"))
         os.makedirs(folder.path(EDITED_FOLDER, "otro", "v1"))
-        assert find_project_file(folder.path(EDITED_FOLDER, "multitas", "hook-1", "v12")) == \
-            folder.path(EDITED_FOLDER, "multitas", "hook-1", "project.txt")
+        assert find_project_file(folder.path(EDITED_FOLDER, "guido", "proyectos", "multitas", "descargo", "hook-1", "v12")) == \
+            folder.path(EDITED_FOLDER, "guido", "proyectos", "multitas", "descargo", "hook-1", "project.txt")
         assert find_project_file(folder.path(EDITED_FOLDER, "otro", "v1")) == folder.path(EDITED_FOLDER, "otro", "project.txt")
         assert find_project_file(folder.path(EDITED_FOLDER, "otro", "cuts")) == folder.path(EDITED_FOLDER, "otro", "project.txt")
-        assert find_project_file(folder.path(EDITED_FOLDER, "multitas", "pieces", "v1")) is None, \
-            "pieces/ no tiene project.txt y «multitas» tampoco: no se sube más"
+        assert find_project_file(folder.path(EDITED_FOLDER, "guido", "proyectos", "multitas", "descargo", "pieces", "v1")) is None, \
+            "pieces/ no tiene project.txt y «descargo» tampoco: no se sube más"
 
 
 def test_only_project_txt_can_set_the_style_and_editorial_exceptions():

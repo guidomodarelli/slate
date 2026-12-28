@@ -6,7 +6,7 @@ from pathlib import Path
 
 from layout_checks import layout_path_for, load_layout
 from reel_contracts import (KIND_FACE, WORK_SUFFIX, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, has_kinetic_record,
-                            project_files, selected_transcript)
+                            project_files, selected_transcript, version_destination)
 from sound_checks import load_sound_record
 
 from .constants import (EXCEPTION_KEY, EXCEPTION_SEPARATOR, KINETIC_STYLE, MOTION_GRAPHICS_STYLES,
@@ -30,18 +30,6 @@ def project_records(reel_path):
             fields = [(key.strip().casefold(), value.strip()) for key, _, value in
                       (line.partition(":") for line in project_file) if value.strip()]
         yield path, fields
-
-
-def version_destination(reel_path):
-    """Resolve an isolated director attempt to its owning version before reading private resources."""
-    destination = Path(reel_path).absolute()
-    stage = destination.parent
-    work = stage.parent.parent
-    # The director stages each attempt two levels below <output>.work.
-    if (stage.name.startswith("attempt-") and stage.parent.name.startswith("render-")
-            and work.name == destination.with_suffix(WORK_SUFFIX).name):
-        return work.parent / destination.name
-    return destination
 
 
 def project_fields(reel_path):

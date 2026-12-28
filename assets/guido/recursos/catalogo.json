@@ -124,7 +124,7 @@
       "sha256": "f81fcc05658765f4f53f74c2bdd3974f523bcb19cceeec52fd8609a70c488a4b",
       "preview_sha256": "eb741847a836907bce7b0b0718382178e4ea44365fdb167589102a6612f5ad0c",
       "status": "aprobado",
-      "design": "Usar Bricolage Grotesque para preguntas.",
+      "design": "Usar Bricolage Grotesque para datos y apoyos de lectura.",
       "approval": "27/12/2026 · Guido eligió T3 para preguntas."
     },
     "T4": {
@@ -134,7 +134,9 @@
       "preview": "vistas/T4.webp",
       "sha256": "1873f4b7909e59cec9826ac18419eaadddb38de20f40070ab87f4ee84288316e",
       "preview_sha256": "b02ea9bea6fbd5eb2a48e4356aae8a34766c286173b69695b0e5b7d3b1d53873",
-      "status": "propuesta"
+      "status": "aprobado",
+      "design": "Base blanca en cursiva junto a los énfasis de Anton en amarillo.",
+      "approval": "27/12/2026 · Guido eligió B para los subtítulos con Fraunces Italic y Anton."
     },
     "Q1": {
       "category": "Pregunta",

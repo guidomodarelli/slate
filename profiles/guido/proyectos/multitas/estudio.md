@@ -1,8 +1,8 @@
 # Multitas y sus dos públicos
 
-La [ficha de Multitas](multitas.md) reúne los datos del producto, el único caso contado por Guido y las restricciones de los anuncios. Aunque se publiquen desde la misma cuenta, separá las piezas de Multitas de las del servicio de Guido. Para sus anuncios usá un solo público de subnicho desde el gancho hasta el botón. Compará las respuestas de cada público por separado.
+La [ficha de Multitas](proyecto.md) reúne los datos del producto, el único caso contado por Guido y las restricciones de los anuncios. Aunque se publiquen desde la misma cuenta, separá las piezas de Multitas de las del servicio de Guido. Para sus anuncios usá un solo público de subnicho desde el gancho hasta el botón. Compará las respuestas de cada público por separado.
 
-**Hipótesis para elegir ideas** (25/12/2026). Las filas sugieren reacciones posibles ante situaciones de la ficha. Las preguntas son ejemplos inventados, sin atribuirlas a clientes. Contrastá una por vez con ejemplos autorizados, consultas y [resultados de la marca](../skill-rules/estudios/audience.md#después-de-publicar).
+**Hipótesis para elegir ideas** (25/12/2026). Las filas sugieren reacciones posibles ante situaciones de la ficha. Las preguntas son ejemplos inventados, sin atribuirlas a clientes. Contrastá una por vez con ejemplos autorizados, consultas y [resultados de la marca](../../../../skill-rules/estudios/audience.md#después-de-publicar).
 
 ## Quien recibió una multa de tránsito en la provincia de Buenos Aires
 
@@ -20,7 +20,7 @@ Una comparación alcanza para enseñar qué revisar. Si la patente sigue borrosa
 
 ## Quien prepara descargos de tránsito para clientes
 
-Acá importa cómo pasa del material de cada caso a un escrito que pueda revisar. Usá su lenguaje de trabajo dentro de los límites de la [ficha](multitas.md#reglas-aprendidas).
+Acá importa cómo pasa del material de cada caso a un escrito que pueda revisar. Usá su lenguaje de trabajo dentro de los límites de la [ficha](proyecto.md#reglas-aprendidas).
 
 | Deseo o sueño | Problema | Dolor concreto | Miedo | Objeción |
 | --- | --- | --- | --- | --- |

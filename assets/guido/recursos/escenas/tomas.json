@@ -586,11 +586,13 @@
     "frames": 85,
     "fps": 25,
     "audio": false,
-    "model": "escenas/mirada-cinta/mirada-cinta.blend",
-    "sha256": "4c009f963be0d0bde48d4e9dcd5f1c2daf6ad038d7d2cd65c8568e0ae405a30f",
+    "model": "escenas/mirada-cinta/apoyo.blend",
+    "sha256": "7be5888ca81e171d6a09a286714d01005afe558559c2f221854be3e807bb6117",
     "preview": "escenas/mirada-cinta/muestra.mp4",
     "poster": "escenas/mirada-cinta/muestra.webp",
-    "background": "edicion"
+    "background": "edicion",
+    "original": "escenas/mirada-cinta/mirada-cinta.blend",
+    "original_sha256": "4c009f963be0d0bde48d4e9dcd5f1c2daf6ad038d7d2cd65c8568e0ae405a30f"
   },
   {
     "id": "apertura-control",
@@ -722,5 +724,381 @@
     "preview": "escenas/presupuesto/muestra.mp4",
     "poster": "escenas/presupuesto/muestra.webp",
     "background": "oficina"
+  },
+  {
+    "id": "consulta-presencial",
+    "title": "La pregunta en persona",
+    "description": "El comprador señala la cupé en el aviso, el productor lo mira y acerca la hoja para responder",
+    "assets": [
+      "A2",
+      "T1",
+      "T3"
+    ],
+    "frames": 142,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/consulta-presencial/consulta-presencial.blend",
+    "sha256": "7ae49e9f18954fd035aec03fb51136a977bcf70bffac122c338aa730e93a2568",
+    "preview": "escenas/consulta-presencial/muestra.mp4",
+    "poster": "escenas/consulta-presencial/muestra.webp",
+    "background": "salon"
+  },
+  {
+    "id": "hoja-del-asesor",
+    "title": "El asesor elige los datos",
+    "description": "El mismo lápiz traza tres renglones y marca los datos elegidos en la hoja",
+    "assets": [
+      "E2",
+      "T1"
+    ],
+    "frames": 113,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/hoja-del-asesor/hoja-del-asesor.blend",
+    "sha256": "d244c1f6e8b8f8295ec20f5fd3174dfc26e775798579058e3f3f681cd95a7ba6",
+    "preview": "escenas/hoja-del-asesor/muestra.mp4",
+    "poster": "escenas/hoja-del-asesor/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "lista-guion",
+    "title": "De la lista al guion",
+    "description": "B3 recibe la hoja marcada y convierte sus tres renglones en guion",
+    "assets": [
+      "B3",
+      "E2",
+      "T1"
+    ],
+    "frames": 38,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/lista-guion/lista-guion.blend",
+    "sha256": "d7176fa532742b64f932ea19c87dc6f3ea48f3398796d294cf2977917f72bcae",
+    "preview": "escenas/lista-guion/muestra.mp4",
+    "poster": "escenas/lista-guion/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "pie-publicacion",
+    "title": "El texto debajo del video",
+    "description": "El texto se escribe debajo de la película dentro de la publicación",
+    "assets": [
+      "P1",
+      "A2",
+      "T3"
+    ],
+    "frames": 37,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/pie-publicacion/pie-publicacion.blend",
+    "sha256": "fe8b8778bd82240be891549e40dbafc2c85f2c9768e1dfe7d3f006114f3c92a0",
+    "preview": "escenas/pie-publicacion/muestra.mp4",
+    "poster": "escenas/pie-publicacion/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "proxima-salida",
+    "title": "El próximo reel se publica solo",
+    "description": "El siguiente reel sale automáticamente y llega al celular sin que B3 lo toque",
+    "assets": [
+      "B3",
+      "P1",
+      "A2"
+    ],
+    "frames": 58,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/proxima-salida/proxima-salida.blend",
+    "sha256": "02c9f7dd5769f61eb561c2793e68f0a1e140594f4350df35a947b66e6268ceba",
+    "preview": "escenas/proxima-salida/muestra.mp4",
+    "poster": "escenas/proxima-salida/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "consulta-recibida",
+    "title": "Del video al pedido de precio",
+    "description": "El espectador pulsa en la cupé y el avión entrega su pedido de precio en WhatsApp",
+    "assets": [
+      "P1",
+      "W1",
+      "E2",
+      "A2",
+      "T3",
+      "T1"
+    ],
+    "frames": 45,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/consulta-recibida/consulta-recibida.blend",
+    "sha256": "e4101be8b6f78141f03ac673e9f4055d15ee745922f63d65a9a7eca2da8f3fb0",
+    "preview": "escenas/consulta-recibida/muestra.mp4",
+    "poster": "escenas/consulta-recibida/muestra.webp",
+    "background": "oficina",
+    "source_takes": [
+      "envio"
+    ]
+  },
+  {
+    "id": "firma-del-asesor",
+    "title": "La firma del asesor",
+    "description": "La mano de manga azul señala los datos de la cupé y firma la cotización de ejemplo",
+    "assets": [
+      "A2",
+      "T1"
+    ],
+    "frames": 47,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/firma-del-asesor/firma-del-asesor.blend",
+    "sha256": "7b7ea09283626f474812709663e4f8298067956ee0d1f6ec79d53d1c458dd220",
+    "preview": "escenas/firma-del-asesor/muestra.mp4",
+    "poster": "escenas/firma-del-asesor/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "cliente-auto",
+    "title": "El comprador pregunta por la cupé",
+    "description": "El comprador mira la cupé y toca el teléfono para consultar por su seguro",
+    "assets": [
+      "A2",
+      "P1",
+      "Q1"
+    ],
+    "frames": 40,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/cliente-auto/cliente-auto.blend",
+    "sha256": "86f7dfeb91221c2bf1620c3b5d328e49ed21916a52fafb48dcc2c756458271e3",
+    "preview": "escenas/cliente-auto/muestra.mp4",
+    "poster": "escenas/cliente-auto/muestra.webp",
+    "background": "salon"
+  },
+  {
+    "id": "aviso-asesor",
+    "title": "La consulta llega al asesor",
+    "description": "El teléfono del asesor recibe la pregunta y el asesor levanta la mirada",
+    "assets": [
+      "P1",
+      "W1",
+      "Q1"
+    ],
+    "frames": 43,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/aviso-asesor/aviso-asesor.blend",
+    "sha256": "3e168357892f8a2047a598fceaeb44ddacbf93e43fa2ba5f7fd35a8e3043eddd",
+    "preview": "escenas/aviso-asesor/muestra.mp4",
+    "poster": "escenas/aviso-asesor/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "pregunta-a-reel",
+    "title": "De la pregunta a la claqueta",
+    "description": "La consulta se desprende de la pantalla y su punto pone en marcha el reel",
+    "assets": [
+      "P1",
+      "Q1",
+      "R2"
+    ],
+    "frames": 72,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/pregunta-a-reel/pregunta-a-reel.blend",
+    "sha256": "23eaf422de950293d3fb03c7723b80a29df278abfc18187be54ac2e337bf49f0",
+    "preview": "escenas/pregunta-a-reel/muestra.mp4",
+    "poster": "escenas/pregunta-a-reel/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "envio-cliente",
+    "title": "El comprador envía los datos",
+    "description": "El comprador pulsa enviar y la hoja con los datos se pliega y despega",
+    "assets": [
+      "P1",
+      "E2",
+      "T1"
+    ],
+    "frames": 58,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/envio-cliente/envio-cliente.blend",
+    "sha256": "3fd3b914a304d4a132f215b9c96baa925de22876bb7b812fad606090696914a5",
+    "preview": "escenas/envio-cliente/muestra.mp4",
+    "poster": "escenas/envio-cliente/muestra.webp",
+    "background": "oficina",
+    "source_takes": [
+      "envio"
+    ]
+  },
+  {
+    "id": "llegada-datos",
+    "title": "Los datos llegan por WhatsApp",
+    "description": "El avión alcanza el teléfono del asesor y se confirma la llegada por WhatsApp",
+    "assets": [
+      "P1",
+      "W1",
+      "E2"
+    ],
+    "frames": 25,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/llegada-datos/llegada-datos.blend",
+    "sha256": "05b11aa2b56667d3194bf2d0e12424436c23184c96e26c36d893c29dd94afb2e",
+    "preview": "escenas/llegada-datos/muestra.mp4",
+    "poster": "escenas/llegada-datos/muestra.webp",
+    "background": "oficina",
+    "source_takes": [
+      "envio"
+    ]
+  },
+  {
+    "id": "pregunta-cliente",
+    "title": "La pregunta en manos del asesor",
+    "description": "El comprador señala la cupé y dirige su pregunta al asesor que la guarda en el sobre",
+    "assets": [
+      "A2",
+      "Q1",
+      "E2"
+    ],
+    "frames": 59,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/pregunta-cliente/pregunta-cliente.blend",
+    "sha256": "39255a2be7cecb546ad021ab430e912a827185613608ae27adedfebd56ec4e9e",
+    "preview": "escenas/pregunta-cliente/muestra.mp4",
+    "poster": "escenas/pregunta-cliente/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "recepcion-b3",
+    "title": "B3 abre la consulta",
+    "description": "B3 recibe el mismo sobre y muestra la pregunta para preparar la demo",
+    "assets": [
+      "B3",
+      "E2",
+      "Q1"
+    ],
+    "frames": 44,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/recepcion-b3/recepcion-b3.blend",
+    "sha256": "125d506a14aa3b98788f7fa46cc89728699591b5adc48000096cb4fe16598135",
+    "preview": "escenas/recepcion-b3/muestra.mp4",
+    "poster": "escenas/recepcion-b3/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "consulta-completa",
+    "title": "El pedido con los tres datos",
+    "description": "El espectador pulsa en la cupé y el avión entrega su pedido de precio en WhatsApp",
+    "assets": [
+      "P1",
+      "W1",
+      "E2",
+      "A2",
+      "T3",
+      "T1"
+    ],
+    "frames": 45,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/consulta-completa/consulta-completa.blend",
+    "sha256": "dd5411cba78cbf1245a529a257bda6ad6af07fa3def846159316408b191d726e",
+    "preview": "escenas/consulta-completa/muestra.mp4",
+    "poster": "escenas/consulta-completa/muestra.webp",
+    "background": "oficina",
+    "source_takes": [
+      "envio"
+    ]
+  },
+  {
+    "id": "retiro-viernes",
+    "title": "La fecha de entrega de la cupé",
+    "description": "El comprador señala la cupé en el aviso, el productor lo mira y acerca la hoja para responder",
+    "assets": [
+      "A2",
+      "T1",
+      "T3"
+    ],
+    "frames": 142,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/retiro-viernes/retiro-viernes.blend",
+    "sha256": "e34dbf39ed138814741618c4e4fca55400698a4c16e56d976d7935154cf6f677",
+    "preview": "escenas/retiro-viernes/muestra.mp4",
+    "poster": "escenas/retiro-viernes/muestra.webp",
+    "background": "salon"
+  },
+  {
+    "id": "datos-escritos",
+    "title": "El lápiz revela cada dato",
+    "description": "El mismo lápiz traza tres renglones y marca los datos elegidos en la hoja",
+    "assets": [
+      "E2",
+      "T1"
+    ],
+    "frames": 113,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/datos-escritos/datos-escritos.blend",
+    "sha256": "3dbe42687fa3d8c788624bc6b7e33b459b44c572f4009a94dbdeffeff286460b",
+    "preview": "escenas/datos-escritos/muestra.mp4",
+    "poster": "escenas/datos-escritos/muestra.webp",
+    "background": "oficina"
+  },
+  {
+    "id": "guion-entregado",
+    "title": "De los datos al guion",
+    "description": "B3 recibe la hoja marcada y convierte sus tres renglones en guion",
+    "assets": [
+      "B3",
+      "E2",
+      "T1"
+    ],
+    "frames": 55,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/guion-entregado/guion-entregado.blend",
+    "sha256": "7930fbbf3c259a4a7cf07089b6ffa2ff437909e4da3b741b259249eae87a0fa3",
+    "preview": "escenas/guion-entregado/muestra.mp4",
+    "poster": "escenas/guion-entregado/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "vista-doble",
+    "title": "Las dos redes vistas desde arriba",
+    "description": "El reloj da las diez y la misma pieza se publica en las dos redes",
+    "assets": [
+      "H2",
+      "I1",
+      "F1",
+      "A2"
+    ],
+    "frames": 81,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/vista-doble/vista-doble.blend",
+    "sha256": "6d635ab43e59c63275dfb2f0c7f07ddb09d332faeb28d361e91bda716a0c4f29",
+    "preview": "escenas/vista-doble/muestra.mp4",
+    "poster": "escenas/vista-doble/muestra.webp",
+    "background": "edicion"
+  },
+  {
+    "id": "corte-rapido",
+    "title": "B3 une dos tomas",
+    "description": "B3 recorta y une las dos tomas de la cupé",
+    "assets": [
+      "B3",
+      "A2",
+      "T3"
+    ],
+    "frames": 41,
+    "fps": 25,
+    "audio": false,
+    "model": "escenas/corte-rapido/corte-rapido.blend",
+    "sha256": "90b8fac184ffd78c7cb931c81d853159c22ee128f48155a88c71d0947c234102",
+    "preview": "escenas/corte-rapido/muestra.mp4",
+    "poster": "escenas/corte-rapido/muestra.webp",
+    "background": "edicion"
   }
 ]

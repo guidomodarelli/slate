@@ -8,7 +8,8 @@ from editorial.plan import render_preferences
 from editorial_lint.concepts import Caption, concept_groups, emphasis_problem
 from editorial_lint.constants import ENUMERATED_CONCEPTS, MIN_LINT_SECONDS, PULSE_SAMPLE_SECONDS
 from editorial_lint.context import project_fields
-from editorial_lint.direction import direction_issues, opening_issue, reel_preferences, pulse_issue, zoom_directions
+from editorial_lint.direction import (direction_issues, opening_frames, opening_issue, reel_preferences,
+                                      pulse_issue, zoom_directions)
 from reel_contracts import SOUND_LEVEL_SUBTLE
 from scenes import FRAME_TIME_EPSILON, GraphicCutaway, TalkingScene, scene_frames
 from thresholds import MIN_GRAPHIC_SECONDS
@@ -154,6 +155,22 @@ def _list_problems(blocks):
             yield problem + " Dale color, mayúsculas, peso y una entrada propia a cada dato."
 
 
+def _opening_tracks(scenes):
+    """Check the acting object before requesting a transition that could hide it."""
+    for scene in scenes:
+        if scene.start > 0 or not hasattr(scene, "blender_shot"):
+            continue
+        tracks = {}
+        for frame in opening_frames(FRAMES_PER_SECOND):
+            time = frame / FRAMES_PER_SECOND
+            if time >= scene.end:
+                break
+            for part in scene.layout_parts(time):
+                if part.look is None:
+                    tracks.setdefault(part.id, []).append(tuple(part.box))
+        yield from tracks.values()
+
+
 def check_direction(plan):
     if plan.silent_text:
         return
@@ -166,7 +183,7 @@ def check_direction(plan):
             isinstance(scene, TalkingScene) and scene.start <= 0 < scene.end for scene in plan.scenes):
         issues.append("Abrí con el hablante a cámara. Para voz en off usá presentador: auto en la pieza.")
     if preferences.dynamic:
-        issue = opening_issue(duration, transition_times(plan))
+        issue = opening_issue(duration, transition_times(plan), _opening_tracks(plan.scenes))
         if issue:
             issues.append(issue)
     if plan.music_path and preferences.music == "off":

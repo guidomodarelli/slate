@@ -1,10 +1,11 @@
-"""Graphics: they must read on a phone and at least one must be a big scene. Whether illustrations exist at all is
-checked by "Capas" (editorial_checks.check_kinetic_layers), with the same definition of illustration."""
+"""Check readability and the scale of a visual demonstration, with or without the presenter."""
 from layout_checks import visibility_runs
+from reel_contracts import KIND_FACE
 
 from ..constants import (DRIFT_ENTRY_SECONDS, DRIFT_EXIT_SECONDS, DRIFT_MIN_TRAVEL_SHARE, DRIFT_MIN_REVERSALS,
                          BIG_SCENE_ERROR_MIN_SECONDS, BIG_SCENE_MIN_AREA_SHARE, BIG_SCENE_WARN_MIN_SECONDS,
-                         MIN_ILLUSTRATION_SIDE_PX, SMALL_ILLUSTRATION_ERROR_SHARE)
+                         MIN_ILLUSTRATION_SIDE_PX, MIN_WORD_HOLD_SECONDS, SMALL_ILLUSTRATION_ERROR_SHARE)
+from ..direction import opening_motion
 from ..measures import illustrations_of, is_illustration
 from ..model import GRAPHICS_LAYER, ERROR, WARNING, Finding, rule, span_text
 
@@ -26,20 +27,45 @@ def check_small_illustrations(context):
                     "usá un plano propio de Blender o una demostración a pantalla completa.", tuple(spans))]
 
 
-@rule("graphics.no-full-screen-scene", "ninguna escena grande a pantalla completa", needs_layout=True, layer=GRAPHICS_LAYER)
+def _action_with_presenter(context):
+    """A readable intervention beside the main speaker can carry the explanation in the same shot."""
+    primary = {frame: box for face in context.of_kind(KIND_FACE) for frame, box in face.boxes.items()
+               if frame not in face.secondary_face_frames}
+    if not primary:
+        return False
+    width, height = context.size
+    for item in context.elements:
+        if not is_illustration(item):
+            continue
+        visible = {}
+        for frame in primary.keys() & item.boxes.keys():
+            left, top, right, bottom = item.boxes[frame]
+            if (not 0 <= left < right <= width or not 0 <= top < bottom <= height
+                    or max(right - left, bottom - top) < MIN_ILLUSTRATION_SIDE_PX):
+                continue
+            face_left, face_top, face_right, face_bottom = primary[frame]
+            if right <= face_left or bottom <= face_top or left >= face_right or top >= face_bottom:
+                visible[frame] = item.boxes[frame]
+        for start, end in visibility_runs(visible):
+            if end + 1 - start >= context.fps * MIN_WORD_HOLD_SECONDS:
+                if opening_motion([[visible[frame] for frame in range(start, end + 1)]]):
+                    return True
+    return False
+
+
+@rule("graphics.no-full-screen-scene", "escala de la demostración visual", needs_layout=True, layer=GRAPHICS_LAYER)
 def check_big_scene(context):
     if context.duration < BIG_SCENE_WARN_MIN_SECONDS:
         return []
     illustrations = illustrations_of(context.elements)
-    if any(item.peak_area_share >= BIG_SCENE_MIN_AREA_SHARE for item in illustrations):
+    if any(item.peak_area_share >= BIG_SCENE_MIN_AREA_SHARE for item in illustrations) or _action_with_presenter(context):
         return []
     biggest = max((item.peak_area_share for item in illustrations), default=0.0)
     severity = ERROR if context.duration >= BIG_SCENE_ERROR_MIN_SECONDS else WARNING
     return [Finding("graphics.no-full-screen-scene", severity,
-                    f"ningún gráfico ocupa al menos el {BIG_SCENE_MIN_AREA_SHARE:.0%} del cuadro (el mayor ocupa el "
-                    f"{biggest:.1%}): el reel de {context.duration:.0f} s no tiene una escena que rompa con la cara",
-                    "mostrá la transformación en un plano de BlenderShot o una demostración autorizada "
-                    "con InsertScene a pantalla completa en la frase clave.")]
+                    f"El mayor gráfico ocupa el {biggest:.1%} del cuadro. Falta una acción legible junto a quien habla "
+                    f"o una demostración de al menos el {BIG_SCENE_MIN_AREA_SHARE:.0%}.",
+                    "Mostrá el cambio junto al gesto sin tapar la cara, en plano dividido o en un plano propio.")]
 
 
 @rule("graphics.repeated-background", "variedad de escenas gráficas", needs_layout=True)

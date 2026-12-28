@@ -3,10 +3,11 @@ from dataclasses import dataclass
 from pathlib import Path
 import json
 import math
-import re
+from reel_contracts import PROFILE_PATTERN, profile_file
 
 from .constants import ANGLE_CUT_MIN_CHANGE, MIN_LINT_SECONDS, DIRECTION_GAP_SECONDS, MAX_STILL_SHARE
-from .constants import MIN_ATTACKS_PER_SECOND, OPENING_BEAT_SECONDS
+from .constants import (MIN_ATTACKS_PER_SECOND, OPENING_BEAT_SECONDS, OPENING_MOTION_MIN_POSITIONS,
+                        OPENING_MOTION_MIN_TRAVEL, OPENING_MOTION_SAMPLE_COUNT)
 from .model import ERROR, Finding
 
 WORKSPACE = Path(__file__).resolve().parents[2]
@@ -16,11 +17,9 @@ RULE_ID = "kinetic.direction"
 def _profile(fields):
     """Only an explicit profile can require its own style. A missing private profile grants no identity."""
     name = dict(fields).get("para", "").casefold()
-    if not name or not re.fullmatch(r"[\w-]+", name):
+    if not name or not PROFILE_PATTERN.fullmatch(name):
         return {}
-    path = WORKSPACE / "profiles" / f"{name}.director.json"
-    if path.resolve() != path:
-        raise ValueError(f"Revisá el enlace del perfil {name}.")
+    path = profile_file(WORKSPACE / "profiles", name, "director.json")
     if not path.exists():
         return {}
     profile = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -37,6 +36,8 @@ class ReelPreferences:
     footage: bool = False
     recurring_presenter: bool = False
     approve_models: bool = False
+    mixed_captions: bool = True
+    studio_voice: bool = True
 
 
 def reel_preferences(fields):
@@ -48,7 +49,7 @@ def reel_preferences(fields):
 def resolve_preferences(project, profile):
     personal = profile.get("reels", {})
     preferences = profile.get("preferences", {})
-    allowed = {"rhythm", "music", "backdrop", "presenter", "approve_models"}
+    allowed = {"rhythm", "music", "backdrop", "presenter", "approve_models", "mixed_captions", "studio_voice"}
     if not isinstance(personal, dict) or set(personal) - allowed or not isinstance(preferences, dict):
         raise ValueError("Revisá reels.rhythm y reels.music en el perfil de edición.")
     rhythm = project.get("ritmo", personal.get("rhythm", "dynamic"))
@@ -64,11 +65,14 @@ def resolve_preferences(project, profile):
     presenter = project.get("presentador", personal.get("presenter", "auto"))
     if presenter not in ("recurring", "auto"):
         raise ValueError("Usá recurring o auto para el presentador.")
-    approve_models = personal.get("approve_models", False)
-    if type(approve_models) is not bool:
-        raise ValueError("Usá true o false para reels.approve_models en la ficha del cliente.")
+    flags = {"approve_models": personal.get("approve_models", False),
+             "mixed_captions": personal.get("mixed_captions", True),
+             "studio_voice": personal.get("studio_voice", True)}
+    for key, value in flags.items():
+        if type(value) is not bool:
+            raise ValueError(f"Usá true o false para reels.{key} en la ficha del cliente.")
     return ReelPreferences(rhythm == "dynamic", music, _identity(profile), backdrop == "footage",
-                           presenter == "recurring", approve_models)
+                           presenter == "recurring", **flags)
 
 
 def _identity(profile):
@@ -95,9 +99,28 @@ def zoom_directions(widths):
     return directions
 
 
-def opening_issue(duration, transitions):
-    if duration >= MIN_LINT_SECONDS and not any(0 < moment <= OPENING_BEAT_SECONDS for moment in transitions):
-        return "Apertura quieta. Marcá la primera frase con un cambio de plano o una transición en el primer segundo."
+def opening_frames(fps):
+    """Sample the same opening beat in the plan and in the export."""
+    last = max(0, math.ceil(OPENING_BEAT_SECONDS * fps) - 1)
+    return sorted({round(index * last / (OPENING_MOTION_SAMPLE_COUNT - 1))
+                   for index in range(OPENING_MOTION_SAMPLE_COUNT)})
+
+
+def opening_motion(tracks):
+    """Check displacement or scale per subject, excluding titles and incidental jitter."""
+    for boxes in tracks:
+        positions = {tuple(box) for box in boxes}
+        if len(positions) < OPENING_MOTION_MIN_POSITIONS:
+            continue
+        if any(max(axis) - min(axis) >= OPENING_MOTION_MIN_TRAVEL for axis in zip(*positions)):
+            return True
+    return False
+
+
+def opening_issue(duration, transitions, tracks=()):
+    if (duration >= MIN_LINT_SECONDS and not any(0 < moment <= OPENING_BEAT_SECONDS for moment in transitions)
+            and not opening_motion(tracks)):
+        return "Apertura quieta. Mostrá una acción reconocible o un cambio de plano en el primer segundo."
 
 
 def direction_issues(duration, still_seconds, face_seconds, directions, transitions, sounds):

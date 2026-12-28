@@ -1,0 +1,26 @@
+{
+  "owner": "guido/multitas",
+  "catalog": [
+    {
+      "id": "logo-horizontal",
+      "family": "identidad",
+      "kind": "image",
+      "description": "Logo oficial de Multitas horizontal para una firma. Conservar proporciones y color.",
+      "path": "logo_horizontal.png"
+    },
+    {
+      "id": "logo-icon",
+      "family": "identidad",
+      "kind": "image",
+      "description": "Logo oficial de Multitas cuadrado para identificar el producto. Conservar proporciones y color.",
+      "path": "logo_icon.png"
+    },
+    {
+      "id": "logo-profile",
+      "family": "identidad",
+      "kind": "image",
+      "description": "Logo oficial de Multitas para el avatar de la cuenta. Conservar proporciones y color.",
+      "path": "logo_profile.png"
+    }
+  ]
+}

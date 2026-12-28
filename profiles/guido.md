@@ -1,5 +1,7 @@
 # Guido
 
+**Proyecto de Guido** · [Multitas](guido/proyectos/multitas/proyecto.md) usa su propia [audiencia](guido/proyectos/multitas/estudio.md) y sus recursos dentro de `guido/proyectos/multitas/`. Identificador de edición `guido/multitas`.
+
 ## Rol y voz
 
 **Guido aplica inteligencia artificial a la captación de clientes.** El servicio organiza el recorrido desde una duda concreta del público hasta una consulta que puede atender el profesional. Guido configura y mantiene el proceso. El profesional define las condiciones de su oferta, asesora y decide. Esta distinción rige para todas las ideas, historias, descripciones y aperturas.
@@ -20,11 +22,7 @@
 
 **Propuesta de valor.** Contenido orgánico creado y publicado con IA para que quienes necesitan asegurar su auto puedan pedir una cotización por WhatsApp. El servicio incluye estudiar al cliente del productor, preparar piezas y publicarlas a la vez en Instagram y Facebook, identificar las consultas y derivarlas. Termina ahí. Quedan fuera la gestión de anuncios, la cotización y el cierre de ventas. El ahorro de tiempo es secundario.
 
-**Bio propuesta para la nueva etapa.** Es un borrador. La cuenta pública y los recursos que la reproducen conservan sus datos reales.
-
-> 🚗 ¿Vendés seguros de auto y dependés del boca a boca?
-> 📲 Contenido con IA para recibir consultas por WhatsApp.
-> 💬 Pedí una demo por mensaje.
+**[Bio elegida el 27/12/2026](../assets/guido/instagram/profile.json).** Guido eligió «atraer» para dejar claro que ayuda a conseguir clientes nuevos. Mantuvo la meta de 2027. La invitación pone primero el deseo de recibir más consultas y después la ventaja de delegar la publicación. Mostrá cómo se genera la oportunidad y distinguí la consulta de la venta.
 
 **Pruebas disponibles.** Guido reconoce un cliente real de seguros al 26/12. La ayuda al amigo que estudia abogacía es un antecedente distinto. Evitá sumar clientes, inferir pagos, presentar resultados aún sin medir o exponer datos de terceros. Para mostrar un caso real hacen falta fuente y autorización. Mientras tanto, identificá la simulación en pantalla.
 
@@ -36,7 +34,9 @@ La identidad de Guido combina su voz con [objetos originales en Blender](../skil
 
 ## Lo que le gusta y lo que no
 
-- **26/12/2026 · Voz y variedad.** En mis reels evitá la voz plana y la sucesión de fondos azules con dibujos intercambiables. Para dar intención usá la intensidad sobre sílabas audibles y el silencio, sin modificar digitalmente la altura de la voz. En la prueba con curvas de tono algunas partes sonaron robóticas. Conservá el timbre y las pausas. Compará con la toma original y descartá lo que suene artificial. Una lista puede resolverse con tipografía y sonido. Preferí objetos 3D específicos a emojis. Evitá las tarjetas, los recuadros, los bordes, las franjas decorativas y los fondos inventados. Componé sobre la toma real con desenfoque, halos locales, movimiento y transiciones. Conservá la identidad de cada elemento sin encerrar todo en una placa. No traslades el procesamiento de voz a otros clientes sin indicación.
+Aplicá la [base común de voz de estudio, tipografía B y foco selectivo](../skill-rules/editar-reels.md#base-común-de-voz-y-legibilidad). En sus datos y apoyos conserva Bricolage Grotesque. Los recursos y las decisiones de marca de Guido pertenecen a sus piezas.
+
+- **26/12/2026 · Voz y variedad.** En mis reels evitá la voz plana y la sucesión de fondos azules con dibujos intercambiables. Para dar intención usá la intensidad sobre sílabas audibles y el silencio, sin modificar digitalmente la altura de la voz. En la prueba con curvas de tono algunas partes sonaron robóticas. Conservá el timbre y las pausas. Compará con la toma original y descartá lo que suene artificial. Una lista puede resolverse con tipografía y sonido. Preferí objetos 3D específicos a emojis. Evitá las tarjetas, los recuadros, los bordes, las franjas decorativas y los fondos inventados. Componé sobre la toma real con desenfoque, halos locales, movimiento y transiciones. Conservá la identidad de cada elemento sin encerrar todo en una placa. El tratamiento general de voz se calibra con la grabación de cada persona.
 - **26/12/2026 · Kinetic.** Mejorá el plan existente. Aplicá la [apertura dinámica y música enérgica](../skill-rules/editar-reels.md#ritmo-y-música) comunes. Conservá los sonidos pixel, las transiciones, los acercamientos y los alejamientos. El robot participa en la acción, por ejemplo mira la pregunta y señala lo que preparó. Revisá el [control del estilo](../styles/kinetic/STYLE.md#control-de-entrega) antes del borrador.
 - No le gusta: palabras separadas con huecos grandes (líneas repartidas a lo ancho). Siempre espacio normal entre palabras. Tampoco su cara en elementos gráficos (documentos, papeles).
 - **27/12/2026 · Identidad.** Modelá desde cero en Blender el robot, los objetos, los logos de WhatsApp, Instagram y Facebook y las letras protagonistas. Dales volumen con perspectiva, material y sombras. Preferí un acabado mate y reservá los reflejos para detalles que lo merezcan. Elegí una escenografía moderna, con profundidad y luz ambiental que tenga sentido en la historia. La oficina, el salón y el estudio son ejemplos reutilizables. Podés crear otros fondos, objetos y sonidos. En mis reels el movimiento sigue después de la entrada. Alterná gestos, recorridos de cámara y cambios internos con tiempo para leer. Evitá dejar el plano clavado un segundo o más. Mostrá varias alternativas de cada recurso, incluida la tipografía. Esperá la elección de Guido antes de incorporarlo. Guardá los editables y vistas en [su biblioteca privada](../assets/README.md). El robot tiene una intención concreta. Dejá que mire antes de alcanzar algo y que cambie de expresión al ver la consecuencia. Reservá la mascota para sus videos. Alterná estos recursos con otros lenguajes cuando hagan más clara la acción.
@@ -99,7 +99,7 @@ Al revisar [resultados](../skill-rules/estudios/audience.md#después-de-publicar
 - **Su robotito en Blender.** Guido eligió el 27/12/2026 a «Medianoche» (`B3`), con visor oscuro, ojos y cejas ámbar, auriculares rojos, micrófono, traje azul, corbata y botas rojas. Para usar solo la cabeza eligió `B3-cara`. Reemplaza el diseño pixel de 2026-11-26. El robot actúa de forma distinta en cada aparición. Para explicar, puede señalar al costado. Si cambia la ropa por una fecha especial, mostrá la variante antes de usarla.
 - **Objetos modernos.** Si hay varias formas de representar una idea, elegí la que alguien usaría hoy. Para una llave de auto, el control remoto. Para reproducir un video, el celular. Para el reel, la claqueta. Conservá una excepción que Guido haya elegido, como el reloj de solapas. Preferí que el propio objeto explique el cambio, como la hoja de un sobre que se pliega y sale volando.
 - **Letras y redes en Blender.** Para énfasis usá Anton (`T1`) y para preguntas Bricolage Grotesque (`T3`). Los logos elegidos son WhatsApp de esmalte verde (`W1`), Instagram con degradado (`I1`) y Facebook circular azul (`F1`). Consultá `assets/guido/recursos/catalogo.json` para verificar el modelo elegido de cada recurso. Elegir un modelo permite reutilizarlo en otra escena original de Guido.
-- **Su perfil de Instagram real** (`assets/guido/instagram/profile.json` y `profile_photo.png`): usá la referencia real en modo oscuro. La bio propuesta sigue pendiente de publicación. Antes de usarlo en un video nuevo, actualizá los números (publicaciones, seguidores, seguidos).
+- **Su perfil de Instagram real** (`assets/guido/instagram/profile.json` y `profile_photo.png`): usá la referencia real en modo oscuro. El archivo guarda la bio elegida por Guido. Antes de mostrarla en un video nuevo, verificá la versión publicada y actualizá los números (publicaciones, seguidores, seguidos).
 
 ## Reglas aprendidas
 (Lo que se aprende del feedback de sus videos, con la fecha. Lo que es de un estilo va a la ficha de ese estilo.)

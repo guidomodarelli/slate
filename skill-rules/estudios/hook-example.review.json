@@ -11,11 +11,21 @@
   },
   "discardedPatterns": [
     {
-      "ids": [1, 5, 7, 10],
+      "ids": [
+        1,
+        5,
+        7,
+        10
+      ],
       "reason": "Las fotos no prueban un perjuicio, una historia personal ni una objeción de clientes."
     },
     {
-      "ids": [2, 4, 6, 9],
+      "ids": [
+        2,
+        4,
+        6,
+        9
+      ],
       "reason": "Interesa ubicar el celular. Una lista, un plazo o contar el trabajo de sacar fotos distraería de la sombra."
     }
   ],
@@ -66,7 +76,11 @@
       "mode": "intrigue",
       "trigger": "sombra del asa",
       "emotion": "sorpresa",
-      "recognition": {"at": "G", "field": "card", "quote": "La sombra del asa"},
+      "recognition": {
+        "at": "G",
+        "field": "card",
+        "quote": "La sombra del asa"
+      },
       "pattern": {
         "id": 11,
         "motive": "contraste",
@@ -86,7 +100,10 @@
       "mode": "intrigue",
       "trigger": "Por qué",
       "emotion": "curiosidad",
-      "recognition": {"at": "G", "quote": "No toqué ningún ajuste del celu"},
+      "recognition": {
+        "at": "G",
+        "quote": "No toqué ningún ajuste del celu"
+      },
       "pattern": {
         "id": 3,
         "motive": "misterio",
@@ -120,7 +137,10 @@
       "mode": "direct",
       "trigger": "subirías el brillo",
       "emotion": "alivio",
-      "recognition": {"at": "G", "quote": "Le subirías el brillo a la foto"},
+      "recognition": {
+        "at": "G",
+        "quote": "Le subirías el brillo a la foto"
+      },
       "pattern": {
         "id": 8,
         "motive": "accion",
@@ -131,5 +151,133 @@
       "expects": "method",
       "reason": "Anticipa la maniobra y enseña dónde ubicarse respecto de la ventana."
     }
-  ]
+  ],
+  "visualStory": {
+    "creator": "Equipo de dirección",
+    "idea": {
+      "message": "Cambiar el ángulo del teléfono deja ver mejor la sombra del asa.",
+      "understanding": "Dónde ubicarse para comparar dos tomas.",
+      "emotion": "Curiosidad por una diferencia pequeña pero visible.",
+      "memory": "Moverse antes de tocar los ajustes.",
+      "change": "Dos fotos muestran cuánto cambia la sombra sin mover la taza.",
+      "situation": "Una foto de una taza al lado de una ventana.",
+      "benefit": "Se elige el ángulo mirando el resultado."
+    },
+    "hooks": [
+      {
+        "spoken": "¿En cuál de estas fotos",
+        "frame": "Las dos fotos reales aparecen lado a lado.",
+        "at": 0.16,
+        "action": "Un dedo sigue el borde del asa y señala su sombra.",
+        "focus": "La sombra del asa.",
+        "curiosity": "¿En qué foto se distingue mejor?",
+        "payoff": "Se elige el ángulo en la comparación final."
+      },
+      {
+        "spoken": "La taza está en el mismo lugar",
+        "frame": "Se alternan dos tomas sobre la misma mesa.",
+        "at": 0.28,
+        "action": "El asa sigue en el mismo sitio al cambiar el punto de vista.",
+        "focus": "La base inmóvil.",
+        "curiosity": "¿Qué se movió entonces?",
+        "payoff": "Se ve a la persona moverse hacia el lateral."
+      },
+      {
+        "spoken": "¿Le subirías el brillo",
+        "frame": "Una mano está por tocar el ajuste de brillo.",
+        "at": 0.18,
+        "action": "La mano se retira y el teléfono se mueve al costado.",
+        "focus": "El gesto que abandona el ajuste.",
+        "curiosity": "¿Basta con correrse?",
+        "payoff": "La segunda foto muestra una sombra distinta."
+      }
+    ],
+    "self_check": {
+      "problem": "La sombra apenas se distingue.",
+      "connection": "Se repite la misma vista antes de cambiar de posición.",
+      "transformation": "El teléfono se desplaza y la sombra se reconoce.",
+      "result": "Las dos fotos permiten elegir.",
+      "interest": "Se pregunta qué cambió entre fotos.",
+      "blind_spot": "Solo ver dos fotos no permitiría deducir qué se movió.",
+      "revision": "Incluir la planta de la mesa y el desplazamiento lateral."
+    },
+    "scenes": [
+      {
+        "id": "comparacion",
+        "at": 0,
+        "until": 4,
+        "essential": true,
+        "goal": "Abrir la comparación",
+        "action": "Se destacan dos sombras reales sin retocar las fotos.",
+        "focus": "La curva bajo el asa.",
+        "understood": "La sombra cambia.",
+        "emotion": "Intriga",
+        "curiosity": "¿Qué se movió?",
+        "framing": "Mismo tamaño de taza.",
+        "continuity": "Reaparece la taza frente a la ventana.",
+        "narration": "Ancla la pregunta de cada variante.",
+        "sound": "Acento en la diferencia.",
+        "text": [],
+        "load": "Una comparación y un foco.",
+        "dependency": "baja"
+      },
+      {
+        "id": "ventana",
+        "at": 4,
+        "until": 9,
+        "essential": true,
+        "goal": "Establecer el punto de partida",
+        "action": "Una mano fotografía la taza a contraluz desde la mesa.",
+        "focus": "El teléfono alineado con el asa.",
+        "understood": "Cómo se toma la primera.",
+        "emotion": "Reconocimiento",
+        "curiosity": "¿Qué tapa la sombra?",
+        "framing": "General con ventana visible.",
+        "continuity": "Mismo asa, mismo mantel.",
+        "narration": "Indica la posición de la ventana.",
+        "sound": "Disparo de cámara.",
+        "text": [],
+        "load": "Tres objetos familiares.",
+        "dependency": "independiente"
+      },
+      {
+        "id": "paso",
+        "at": 9,
+        "until": 15,
+        "essential": true,
+        "goal": "Aislar la variable",
+        "action": "La persona se desplaza a la derecha y la taza queda en su sitio.",
+        "focus": "Desplazamiento respecto de la ventana.",
+        "understood": "Cambia el ángulo.",
+        "emotion": "Descubrimiento",
+        "curiosity": "¿Qué pasa con la sombra?",
+        "framing": "Planta de la mesa.",
+        "continuity": "Se mantiene visible la base.",
+        "narration": "Aclara que se mantienen los ajustes.",
+        "sound": "Un paso y segundo obturador.",
+        "text": [],
+        "load": "Una acción lateral.",
+        "dependency": "baja"
+      },
+      {
+        "id": "fotos",
+        "at": 15,
+        "until": 24,
+        "essential": true,
+        "goal": "Devolver la decisión",
+        "action": "Vuelven las dos fotos y el dedo señala dónde se define el borde.",
+        "focus": "Sombra del asa en cada foto.",
+        "understood": "Hay una posición que permite verla mejor.",
+        "emotion": "Satisfacción",
+        "curiosity": "¿Dónde me pararía en casa?",
+        "framing": "Comparación a escala.",
+        "continuity": "Retoma las imágenes iniciales.",
+        "narration": "Invita a probar la posición.",
+        "sound": "Pausa de comparación.",
+        "text": [],
+        "load": "Tiempo para elegir.",
+        "dependency": "independiente"
+      }
+    ]
+  }
 }

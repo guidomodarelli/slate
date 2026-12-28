@@ -2,6 +2,7 @@
 import os
 
 from repo_paths import REPO_FOLDER, TRANSCRIPTION_FOLDER
+from reel_contracts import PROFILE_PATTERN
 
 TOOL_NAME = "Transcripción precisa"
 TOOL_VERSION = "1.0.0"
@@ -60,7 +61,7 @@ KIT_GLOSSARY_FILENAME = "glossary.txt"   # el nombre lo pone el kit, en ~/ekia/t
 PROFILES_FOLDER = os.path.join(REPO_FOLDER, "profiles")
 PERSON_GLOSSARY_SUFFIX = ".glossary.txt"
 PROJECT_PERSON_KEY = "para"
-PERSON_NAME_PATTERN = r"^[a-z0-9][a-z0-9_-]*$"
+PERSON_NAME_PATTERN = PROFILE_PATTERN
 
 # Progreso en texto plano: una línea cada tanto en los trabajos largos (un podcast)
 HEARTBEAT_SECONDS = 20.0

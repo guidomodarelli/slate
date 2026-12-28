@@ -4,11 +4,13 @@ import os
 from pathlib import Path
 
 from creative_review import check_creative_review
-from reel_contracts import selected_transcript, video_digest
-from reel_contracts import EDITED_FOLDER, PIECES_FOLDER, is_version_folder_name
+from studio_lock import has_selection
+from voice_origin import processed_path
+from visual_narrative.plan import story_path
+from reel_contracts import selected_transcript, unique_fields, versioned_reel, video_digest
 from results import ERROR, OK, WARNING, CheckResult, explained
 from review_sheets import review_path
-from thresholds import (DIRECTOR_HOOK_SECONDS, DIRECTOR_REVIEW_SUFFIX, MAX_DIRECTOR_SCORE,
+from thresholds import (HOOK_SECONDS, DIRECTOR_REVIEW_SUFFIX, MAX_DIRECTOR_SCORE,
                         MIN_DIRECTOR_SCORE)
 
 CHECK_NAME = "Revisión de dirección"
@@ -23,17 +25,7 @@ def _text(value):
 def _valid_time(item, duration, key):
     instant = item.get("at")
     return (type(instant) in (int, float) and 0 <= instant < duration
-            and (key != "hook" or instant <= DIRECTOR_HOOK_SECONDS))
-
-
-def _unique_fields(pairs):
-    """Never silently replace a pending observation with another entry for the same criterion."""
-    fields = {}
-    for name, value in pairs:
-        if name in fields:
-            raise ValueError(f"campo duplicado «{name}»")
-        fields[name] = value
-    return fields
+            and (key != "hook" or instant < HOOK_SECONDS))
 
 
 def _score(key, observation, duration, findings):
@@ -49,7 +41,7 @@ def _score(key, observation, duration, findings):
         fields.add("listened")
     if set(observation) != fields or not _text(observation.get("evidence")):
         raise ValueError("indicá at, evidence y deductions sin asignar una nota manual")
-    time_range = f"en los primeros {DIRECTOR_HOOK_SECONDS} s" if key == "hook" else "dentro del video"
+    time_range = f"en los primeros {HOOK_SECONDS} s" if key == "hook" else "dentro del video"
     if not _valid_time(observation, duration, key):
         raise ValueError(f"ubicá la evidencia {time_range}")
     deductions = observation["deductions"]
@@ -66,9 +58,24 @@ def _score(key, observation, duration, findings):
     return max(1, MAX_DIRECTOR_SCORE - len(deductions))
 
 
+def check_listening_notes(report, duration, words):
+    """A general listening note cannot attest to the transition into the last phrase."""
+    notes = report.get("listening")
+    if not isinstance(notes, dict) or not _valid_time(notes, duration, "sound"):
+        raise ValueError("registrá la escucha del cierre con el segundo revisado en listening.at")
+    if words:
+        last = words[-1]
+        if not last.start - 1 <= notes["at"] <= last.end + .25:
+            raise ValueError("ubicá la escucha de la última frase cerca de la última palabra dicha")
+    if any(not _text(notes.get(key)) for key in ("mono", "comparison")) or notes["mono"].strip() == notes["comparison"].strip():
+        raise ValueError("compará la voz aislada con la mezcla y describí la escucha en mono a bajo volumen")
+
+
 def _evaluate(report, video, duration, layout, words):
     if not isinstance(report, dict) or report.get("video_sha256") != video_digest(video):
         raise ValueError("el registro no identifica este MP4")
+    if has_selection(video) or processed_path(video).exists() or (words and story_path(video).exists()) or "listening" in report:
+        check_listening_notes(report, duration, words)
     reviewers = report.get("reviewer")
     if (not isinstance(reviewers, dict) or set(reviewers) != {"editorial", "realization"}
             or not all(_text(name) for name in reviewers.values())):
@@ -98,23 +105,15 @@ def _evaluate(report, video, duration, layout, words):
     return CheckResult(CHECK_NAME, WARNING if advice else OK, details)
 
 
-def _versioned_reel(video):
-    if not is_version_folder_name(video.parent.name) or EDITED_FOLDER not in video.parts:
-        return False
-    # Only a folder inside a project holds intermediate pieces. Projects can have any source stem.
-    group = video.parent.parent
-    return group.name != PIECES_FOLDER or group.parent.name == EDITED_FOLDER
-
-
 def check_director_review(reel_path, duration, *, layout=None, words=None):
     """Require a review on versioned spoken reels, excluding individual pieces and private render attempts."""
     # Match the sheets' logical path, even when the library or the MP4 lives on another drive.
     video = Path(os.path.abspath(reel_path))
     path = Path(review_path(video, DIRECTOR_REVIEW_SUFFIX, 1))
-    if not path.exists() and not (_versioned_reel(video) or _versioned_reel(video.resolve())):
+    if not path.exists() and not (versioned_reel(video) or versioned_reel(video.resolve())):
         return []
     try:
-        report = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_fields)
+        report = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_fields)
         if words is None:
             from checks import load_words
             transcript = Path(selected_transcript(str(video)))

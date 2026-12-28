@@ -45,6 +45,10 @@ La nota se calcula a partir de la revisión. Con evidencia y `"deductions": []` 
 
 Si no pudiste escuchar la mezcla, usá por ejemplo `"sound": {"pending": "Falta escuchar la mezcla completa"}`. Queda sin puntaje y bloquea la entrega hasta completar la pasada. Medir volumen por sí solo no demuestra que la voz resulte natural.
 
+## Escucha del cierre
+
+En una pieza hablada registrá `listening` con `at` en la última frase, `comparison` con la comparación entre voz aislada, empalme y MP4 a volumen equivalente, y `mono` con la escucha en mono bajo. Ubicá el segundo cerca de la última palabra hablada aunque después haya varios segundos de imagen. Si falta el audio marcá `sound.pending`. La [comprobación del origen](studio.md) y las mediciones complementan la escucha. Una diferencia explicable de intensidad requiere conservar la inteligibilidad y el timbre.
+
 ## Cobertura y revisión creativa
 
 Completá estos campos en la raíz del registro de cada versión hablada. Usá segundos del archivo exportado. Compará la duración que indica el verificador con la de la mezcla. El control comprueba la consistencia y cobertura del informe. Ver la pieza y escucharla sigue siendo imprescindible.
@@ -72,7 +76,7 @@ Para 8 segundos vistos por completo por una persona alcanza este registro de cob
 
 ### Relato visual
 
-La pasada en silencio descubre qué puede contar mejor la imagen. Comparala con el montaje hablado antes de decidir. Una palabra visible forma parte de la puesta. Una voz en off puede ser necesaria en una frase o conducir toda la obra. No se exige comprender todo sin audio, ni se calculan porcentajes o descuentos por elegir ese recurso.
+Completá el [control de narrativa visual y baja carga](visual_narrative/README.md) junto a esta revisión técnica. La aprobación exige evidencia de la copia de autonomía, que conserva los identificadores y estados, y del montaje completo. La prueba sin palabras es diagnóstica. Justificá por escena cuándo el contenido exige voz y evitá penalizar automáticamente el lenguaje útil.
 
 Cuando todos los cuadros son de Blender y no hay presentador registrado, el control pregunta por el hilo que une la apertura y el desenlace. Con presentador y gráficos pregunta por la interacción breve y el relevo de foco. Para otros montajes, elegí la lectura con el guion y los planos reales. La presencia de una pista o el desplazamiento de un objeto no prueban que el relato se entienda.
 

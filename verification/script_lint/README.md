@@ -19,6 +19,10 @@ La sesión que prepara el guion también prepara la revisión. Dejá ambas en `.
 
 El control corre en [los comandos de EKIA](https://github.com/guidomodarelli/ekia/pull/105) cuando la carpeta registrada tiene `verification/lint_script.py`. En Claude Code sigue existiendo el control previo de `script_hook.py` para el cierre. La edición manual en la página, otros clientes de la API y el texto que se escribe directamente en el chat quedan fuera del control técnico. Aplicá la guía igualmente y volvé a comprobar la versión final antes de grabar. Nunca envíes el archivo de revisión a Reloop.
 
+## Antes de cerrar la narración
+
+Completá `visualStory` en la revisión con [el plan por escenas](../../plantillas/relato.json) y un gancho visual por apertura. El [ejemplo de tres aperturas](../../skill-rules/estudios/hook-example.review.json) muestra cómo asociarlos en orden. Verificá primero las acciones y su efecto, después sumá el aporte hablado, el sonido y la función de cada texto. La regla `story.visual` comprueba el plan y el inicio hablado. El control del [montaje terminado](../visual_narrative/README.md) se realiza de forma independiente.
+
 ## Qué anotar
 
 Leé juntos el [guion de las dos fotos](../../skill-rules/estudios/hook-example.json) y [su revisión completa](../../skill-rules/estudios/hook-example.review.json). Su huella corresponde a esa prueba con un ritmo de 2,58 palabras por segundo. No se comparte entre versiones. Cada cita tiene `at` y `quote`. Usá texto literal, sin marcas de énfasis. Conservá tildes, números y negaciones.

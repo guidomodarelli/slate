@@ -91,14 +91,15 @@ def camera_at(scene, poses):
         key(camera, "location", frame, camera_point)
 
 
-def save(scene, name):
+def save(scene, name, *, variant=None):
+    """Keep the original editable take when publishing a new variant of that action."""
     folder = LIBRARY / "escenas" / name
     folder.mkdir(exist_ok=True, parents=True)
     scene.frame_set(1)
     # The animation already owns the materials. Keep Blender's optional "append" references portable too.
     assert "FINISHED" in bpy.ops.file.make_paths_relative()
     assert "FINISHED" in bpy.ops.wm.save_as_mainfile(
-        filepath=str(folder / (name + ".blend")), compress=True, relative_remap=True
+        filepath=str(folder / ((variant or name) + ".blend")), compress=True, relative_remap=True
     )
     assert scene.render.filepath.startswith("//cuadros/"), scene.render.filepath
     assert all(path.startswith("//") for path in bpy.utils.blend_paths(absolute=False, packed=False))

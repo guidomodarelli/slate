@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from folder_layout import folder_for
-from reel_contracts import EDITED_FOLDER
+from reel_contracts import EDITED_FOLDER, profile_folder
 from script_lint.evidence import explained
 
 SHOT_FIELD = "blender"
@@ -64,11 +64,12 @@ def asset_root(video):
 
 
 def _catalog_path(video, profile):
-    if not re.fullmatch(r"[\w-]+", profile):
+    if not profile:
         raise ValueError("Indicá el perfil de destino antes de usar modelos de la biblioteca de Blender.")
     assets = asset_root(video)
-    root = folder_for(assets / profile, "perfil", "recursos")
-    if root.resolve() != assets.parent.resolve() / "assets" / profile / "recursos":
+    owned = profile_folder(assets, profile)
+    root = folder_for(owned, "perfil", "recursos")
+    if root.resolve() != owned.absolute() / "recursos":
         raise ValueError(f"La biblioteca de Blender de {profile} debe estar dentro de la carpeta del perfil.")
     return root / CATALOG_FILE
 
