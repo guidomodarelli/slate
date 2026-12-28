@@ -4258,6 +4258,30 @@
         "verification/tests/test_silent_piece.py",
         "skill-rules/revisor-reels.md"
       ]
+    },
+    {
+      "id": "M119",
+      "title": "Firmá la revisión automática de cada entrega antes de aceptar su cierre",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "El control de cierre comprobaba la coherencia del registro, sin probar qué programa lo había revisado ni si los controles de la entrega detectaban un defecto. Una suite en verde sin efecto observable podía acreditarse por error.",
+      "date": "2026-12-28",
+      "commit": "bf11528",
+      "evidence": "El flujo ensaya la versión entregada en contenedores sin red ni credenciales y otro trabajo firma el informe. El lector exige la firma, los bytes, el comprobante, la política y el intento con sus dos trabajos. La firma identifica al flujo y no acredita independencia administrativa. Queda inactivo hasta registrar el flujo en signers.json.",
+      "verified_by": "Siete ensayos reales en Podman con caso válido, adverso, contraste y recuperación. Trece contrastes que retiran una protección cada uno fueron detectados. La suite completa de calidad aprobó. Falta la primera firma real en Actions, que requiere el flujo integrado.",
+      "files": [
+        ".github/quality/signatures.py",
+        ".github/quality/signer.py",
+        ".github/quality/observer.py",
+        ".github/quality/sandbox.py",
+        ".github/quality/trials.py",
+        ".github/quality/signers.json",
+        ".github/quality/deliveries.py",
+        ".github/quality/reviewer.md",
+        ".github/quality/tests/test_signed_review.py",
+        ".github/workflows/independent-review.yml"
+      ]
     }
   ],
   "renamed_paths": [
