@@ -48,6 +48,37 @@ def trial():
 
 
 class IndependentReviewTests(unittest.TestCase):
+    def test_invisible_fillers_cannot_prove_independence_or_complete_an_observation(self):
+        valid = trial()
+        baseline = execute(REVIEW, valid)
+        self.assertEqual(baseline[0], 0, 'ERROR: falló la muestra válida. POR QUÉ: falta una base de comparación. '
+                         'CÓMO: comprobá la entrega y el dictamen de ejemplo.')
+        for filler in ('\x01', '\u2800'):
+            for point in ('Revisa', 'CA02'):
+                with self.subTest(point=point, filler=repr(filler)):
+                    request = copy.deepcopy(valid)
+                    if point == 'Revisa':
+                        actor = f'Equipo de transcrip{filler}ción'
+                        request['issue'] = request['issue'].replace(request['audit']['by'], actor)
+                        request['audit']['by'] = request['evidence']['review']['by'] = actor
+                        # If preparation accepts the duplicate, avoid rejection for a stale contract.
+                        status, report = execute('issue-contract', request['issue'])
+                        if status == 0:
+                            request['current']['contract'] = request['audit']['contract'] = report['contract']
+                            bind_snapshot(request)
+                            request['audit']['snapshot'] = request['evidence']['snapshot']
+                    else:
+                        request['audit']['decisions'][point]['observation'] = f'TO{filler}DO'
+                    code, report = execute(REVIEW, request)
+                    self.assertEqual((code, report['ok'], report['verified'], {row['id'] for row in report['errors']}),
+                                     (2, False, [], {point}),
+                                     f'ERROR: rechazo incorrecto en {point}. POR QUÉ: un carácter invisible puede '
+                                     'ocultar al mismo responsable o una observación pendiente. '
+                                     'CÓMO: compará los nombres y el texto visibles antes de aprobar.')
+                    self.assertEqual(execute(REVIEW, valid), baseline,
+                                     f'ERROR: cambió la revisión tras {point}. POR QUÉ: el rechazo afectó la entrega '
+                                     'válida. CÓMO: repetí la revisión con los datos originales.')
+
     def assert_rejected(self, request, point):
         code, output = execute(REVIEW, request)
         self.assertEqual(code, 2)

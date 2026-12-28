@@ -1,6 +1,5 @@
 """Evaluate an independent review without executing commands or quoting reviewer input."""
 from datetime import datetime
-from unicodedata import category
 
 from artifacts import artifact, complete, literal, recorded, same_version
 from evidence import check_run, unique_list, verify as verify_evidence
@@ -32,17 +31,6 @@ def repeated_check(replay, original, current, reserved_links):
             and proof_identity(replay['link']) not in reserved_links)
 
 
-# Neither a grapheme joiner, a Hangul filler nor a blank Braille cell proves a change.
-INVISIBLE_FILLERS = frozenset('\u034f\u115f\u1160\u2800\u3164\uffa0')
-
-
-def visible_result(value):
-    """Keep literal whitespace and punctuation, omitting nonprinting control characters."""
-    return visible_literal(''.join(character for character in value
-                                   if character not in INVISIBLE_FILLERS
-                                   and (character in '\t\n\r' or category(character) != 'Cc')))
-
-
 def distinguishes_failure(control, replay, current, used_links):
     """A deliberately changed outcome must make the same assertion fail for the right reason."""
     if not isinstance(control, dict) or 'source' in control or not artifact(control.get('link'), current):
@@ -50,9 +38,9 @@ def distinguishes_failure(control, replay, current, used_links):
     observed = control.get('observed')
     if not isinstance(observed, str) or observed != control.get('expected_failure'):
         return False
-    visible = visible_result(observed)
+    visible = visible_literal(observed)
     return (control.get('result') == 'failed' and complete(control.get('change'))
-            and literal(visible) and visible != visible_result(replay['expected'])
+            and literal(visible) and visible != visible_literal(replay['expected'])
             and same_version(current, control.get('version'))
             and all(control.get(key) == replay[key] for key in ('command', 'expected'))
             and proof_identity(control['link']) not in used_links

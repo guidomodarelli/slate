@@ -70,8 +70,9 @@ def steps(value):
     if not literal(value):
         return False
     # Look at the first action only. A comment can describe the example, but never replace it.
-    for raw in unescape(value).splitlines():
-        line = visible_literal(raw)
+    # Discard control characters before splitlines can treat them as extra actions.
+    for raw in visible_literal(unescape(value)).splitlines():
+        line = raw.strip()
         if not line or line.startswith('#'):
             continue
         position = 0

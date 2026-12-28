@@ -84,6 +84,29 @@ class TransitionTests(unittest.TestCase):
                 self.assertIsNone(report['blocker'])
                 self.assertEqual(evaluate(history()), original)
 
+    def test_invisible_characters_cannot_disguise_a_placeholder_or_a_self_review(self):
+        repair = ('ERROR: El historial aceptó un motivo pendiente o una revisión propia. '
+                  'POR QUÉ: Los caracteres invisibles pueden simular una entrega válida. '
+                  'CÓMO: Revisá .github/quality/prompts.py y repetí '
+                  'make -s -C .github/quality verify-issue-transition con el historial corregido.')
+        valid = evaluate(history())
+        self.assertEqual((valid[0], valid[1]['state']), (0, 'Done'), repair)
+        completed = example().replace('[ ]', '[x]')
+        for filler in ('\u115f', '\u1160', '\u3164', '\uffa0', '\u2800', '\u0001'):
+            with self.subTest(filler=ascii(filler), field='reason'):
+                events = history()
+                events[2]['reason'] = f'TO{filler}DO'
+                code, report = evaluate(events)
+                self.assertEqual((code, report['ok'], report['state']), (2, False, 'Ready'), repair)
+                self.assertEqual([error['id'] for error in report['errors']], ['T03'], repair)
+                self.assertEqual(evaluate(history()), valid, repair)
+            with self.subTest(filler=ascii(filler), field='Revisa'):
+                body = completed.replace('Equipo de control editorial', f'Equipo de trans{filler}cripción')
+                code, report = evaluate(history(), body)
+                self.assertEqual((code, report['ok'], report['state']), (2, False, 'In Verification'), repair)
+                self.assertEqual([error['id'] for error in report['errors']], ['Revisa'], repair)
+                self.assertEqual(evaluate(history(), completed), valid, repair)
+
     def test_blocked_is_not_done_and_resolution_is_required_to_resume(self):
         events = history()
         blocked = events[:3]
