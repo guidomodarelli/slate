@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 205 hechas (30 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 206 hechas (31 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (205)
+## Hecho (206)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -215,6 +215,7 @@
 | 2026-12-28 | `840553a` | M117 | **Conservá la cadencia elegida y el nivel relativo de cada pieza al unir.** Se reconstruye el ensayo desde el máster reservado y se comparan la señal y las palabras reubicadas. La reserva vincula el mapa de tiempo, el corte, el WAV y la transcripción. Al unir, se ajusta solo la referencia con la ganancia relativa medida de cada sección y se vuelve a comprobar la mezcla entera. | Se comprobó una pausa de 100 ms, la compensación de tiempo y una variación de velocidad. Se rechazaron el intercambio de mapa, una frase cruda atenuada y una caída local después de unir dos piezas con 12 dB de diferencia de normalización. En dos aperturas aisladas de un ensayo real se recuperaron las 161 palabras y 2.330.880 muestras por canal. |
 | 2026-12-28 | `840553a` | M118 | **Contá una vez cada palabra enmascarada y respetá los tiempos de la primera mirada.** El inventario y la medición de lectura reúnen los cuadros de cada palabra por bloque y posición, manteniendo por separado las mediciones físicas. La lectura independiente registra la duración comprobada de su copia. Se puede comprobar también con el original archivado bajo su huella. | Se probó un texto repetido delante y detrás del cuerpo, la palabra que cambia de contenido y una lectura continua repartida entre capas. Una observación a los 23 s de una copia de 24 s siguió siendo válida al recortar a 22 s. Una marca fuera de la copia original siguió bloqueada al ampliar el montaje. |
 | 2026-12-28 | `64a3f9d` | M119 | **Firmá la revisión automática de cada entrega antes de aceptar su cierre.** El flujo ensaya la versión entregada en contenedores sin red ni credenciales y otro trabajo firma el informe. El lector exige la firma, los bytes, el comprobante, la política y el intento con sus dos trabajos. La firma identifica al flujo y no acredita independencia administrativa. Una falla de GitHub bloquea el control y se distingue de una firma inválida. signers.json admite el flujo de la versión integrada en #188. | Siete ensayos reales en Podman con caso válido, adverso, contraste y recuperación. Diecinueve contrastes que retiran una protección cada uno fueron detectados. La suite completa de calidad aprobó. En Actions se firmaron cuatro entregas reales y se rechazó un comprobante vencido (ejecución 52383828876). Un cierre sin informe se rechazó por V04 (52384083569) y los cuatro cierres se verificaron al publicarlo. |
+| 2026-12-28 | *sin commit todavía* | M120 | **Exigí que el fallo de un contraste se distinga a simple vista.** visible_literal compara las palabras visibles sin importar el tipo ni la cantidad de espacios. Los comandos conservan sus líneas. La misma corrección está en Ekia. | La prueba nueva fallaba en 28 variantes antes del cambio. Después pasan las suites completas de Slate y Ekia, y los cierres firmados de #128 a #131 siguen verificados. |
 
 ## En curso (1)
 
