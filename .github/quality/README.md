@@ -72,4 +72,16 @@ Repetí el recorrido tras el caso adverso. En una épica comprobá todos los des
 
 ## Regresión automática
 
-Al cambiar las plantillas, las pruebas o el verificador, GitHub Actions ejecuta la misma suite al abrir o actualizar el PR y después de integrar en `main`. El trabajo usa solo lectura de contenido y descarga las carpetas necesarias. Ningún resultado de esta suite marca casillas ni cierra incidencias.
+Al cambiar las plantillas, las pruebas o el verificador, GitHub Actions ejecuta la misma suite al abrir o actualizar el PR y después de integrar en `main`. Los trabajos usan permisos de lectura y descargan las carpetas necesarias. Ningún resultado de esta suite marca casillas ni cierra incidencias.
+
+### Repetir un grupo de pruebas de CI
+
+La matriz de [calidad](../workflows/quality.yml) ejecuta cuatro grupos en paralelo. Cada grupo dispone de cinco minutos y usa dos procesos. Si uno falla, los demás terminan y conservan sus informes. El reparto usa los módulos descubiertos por `unittest`, de mayor a menor cantidad de pruebas. Cada módulo va al grupo con menos pruebas asignadas. Así se incluyen los archivos nuevos y se mantienen juntas las pruebas que comparten preparación.
+
+Para repetir el grupo 2 de 4 usá el índice 1. El primer índice es 0. Para ejecutar todos los módulos en un solo grupo usá índice 0 y total 1.
+
+```sh
+QUALITY_SHARD_INDEX=1 QUALITY_SHARD_TOTAL=4 python3 .github/quality/parallel_tests.py
+```
+
+Compará el total anunciado por cada grupo con la suma de las ejecuciones de los cuatro. Un grupo vacío, una omisión, un fallo esperado, una interrupción o un error impiden aprobar el trabajo. Para investigar un fallo en orden, repetí la orden de descubrimiento secuencial indicada arriba.
