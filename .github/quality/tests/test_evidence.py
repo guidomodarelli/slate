@@ -583,7 +583,7 @@ class EvidenceTests(unittest.TestCase):
 
     def test_an_invisible_separator_cannot_turn_a_list_into_a_command(self):
         for separator in ('\u034f', '&#847;', '\u115f', '\u1160', '\u17b4', '\u17b5', '\u2065',
-                          '\u3164', '\uffa0', '\ufff0', '\U000e0100', '\U000e0fff'):
+                          '\u3164', '\uffa0', '\ufff0', '\u2800', '\x01', '\U000e0100', '\U000e0fff'):
             with self.subTest(separator=repr(separator)):
                 self.assertFalse(steps(f'1.{separator} TODO'))
                 self.assertFalse(steps(f'1. {separator}// TODO'))
@@ -613,6 +613,9 @@ class EvidenceTests(unittest.TestCase):
                        '1.\u034f TODO', '1.&#847; TODO', '1. \u034f// TODO', '1. \u034f[x] TODO',
                        '1.\u200b', '2>error#23.log TODO',
                        '[ ](https://example.org)', '[ enlace ](<nombre>)', '[ ](informe.txt)', '2>log \u200b/* pendiente */',
+                       '1.\u2800 TODO', 'T\u2800ODO', 'TO\x01DO',
+                       'TO\x1cDO', 'TO\x1dDO', 'TO\x1eDO', 'TO\x0bDO', 'TO\x0cDO',
+                       'TO\x00DO', 'TO\x7fDO', 'TO\x85DO', 'TO&#x0c;DO',
                        '1.', '1)', '1.   ', '2) ', '[x] 1. TODO', '- [x] 1. TODO',
                        '1. [ ]', '1. 2) [x] TODO', '2>log 3.', '[x]', '2>log [ ]',
                        '<entrada.txt TODO >>salida.txt', '<entrada.txt TODO 2>&1'):
