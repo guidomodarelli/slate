@@ -162,7 +162,9 @@ class PullChecks(unittest.TestCase):
         for row in ('**Seguimiento de** #0', '**Seguimiento de #24**', 'Seguimiento **de** #24',
                     '[Seguimiento de](./nota) #24', '~~Seguimiento de #24~~', '_Seguimiento_ de #24',
                     'Seguimien<!-- nota -->to de #24', 'Segui\u200bmiento de #24', 'Seguimiento de **#24**',
-                    '<strong>Seguimiento de</strong> #24', '**Seguimiento de #23**'):
+                    '<strong>Seguimiento de</strong> #24', '**Seguimiento de #23**',
+                    'Seguimiento `de` #24', '`Seguimiento` de #24', 'Seguimien`to` de #24',
+                    '`Seguimiento de` #24'):
             with self.subTest(row=row):
                 pull = Pull()
                 pull.pr['body'] = 'Seguimiento de #23\n' + row

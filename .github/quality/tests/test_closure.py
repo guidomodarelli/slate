@@ -388,8 +388,30 @@ class ClosureTests(unittest.TestCase):
                         self.assertEqual(archive.run(apply=True)['outcome'], 'blocked')
                         self.assertFalse(archive.writes)
 
+    def test_both_merge_and_publication_must_precede_the_integration_run(self):
+        for kind in ('commit', 'content'):
+            archive = Archive()
+            if kind == 'commit':
+                archive.attest()
+            else:
+                note = archive.comment('<!-- quality:content:v3 -->\nDuración revisada.', identifier=205)
+                archive.attest(content_delivery())
+            for time in ('10:59:59', '11:00:00', '11:00:00.000', '11:00:01', '10:59:59'):
+                with self.subTest(kind=kind, time=time):
+                    date = f'2026-01-01T{time}Z'
+                    if kind == 'commit':
+                        archive.pull['merged_at'] = date
+                    else:
+                        note.update(created_at=date, updated_at=date)
+                    result = archive.run()
+                    self.assertEqual(result['outcome'], 'verified' if time == '10:59:59' else 'reported')
+                    if time != '10:59:59':
+                        self.assertIn('D04', {item['id'] for item in result['errors']})
+                    self.assertFalse(archive.writes)
+
     def test_a_late_or_undated_merge_cannot_certify_an_earlier_integration_test(self):
-        for timestamp in (None, '2026-01-04T11:00:00Z', '2026-01-01T11:00:01Z', 'yesterday'):
+        for timestamp in (None, '2026-01-04T11:00:00Z', '2026-01-01T11:00:01Z',
+                          '2026-01-01T11:00:00Z', 'yesterday'):
             with self.subTest(timestamp=timestamp):
                 archive = Archive()
                 archive.attest()
@@ -403,7 +425,7 @@ class ClosureTests(unittest.TestCase):
                 else:
                     self.assertEqual(report['outcome'], 'reported')
                     self.assertIn('D04', {error['id'] for error in report['errors']})
-                archive.pull['merged_at'] = '2026-01-01T11:00:00Z'
+                archive.pull['merged_at'] = '2026-01-01T10:59:59Z'
                 self.assertEqual(archive.run()['outcome'], 'verified')
 
     def test_a_content_delivery_requires_the_reviewed_version_and_visible_text(self):
@@ -470,6 +492,9 @@ class ClosureTests(unittest.TestCase):
                            '- ~~Descartado~~', '### Revisión\n\n- TODO', '1. [ ] Revisar la entrega',
                            '[Archivo](Pendiente.)', '[Informe](TODO)', '[Archivo]()', '[Archivo](...)',
                            '[Archivo](completar)', '[Informe][id]\n\n[id]: TODO', '[Archivo](%54ODO)',
+                           '[Informe](<url-del-informe>)', '[Evidencia](<pegar-enlace-aquí>)',
+                           '[Evidencia](T&#8203;ODO)', '[Evidencia](%E2%80%8BTODO)',
+                           '[Informe][r]\n\n[r]: <url-del-informe>', 'Contenido ![Ver](<archivo-pendiente>)',
                            '[TODO](./prueba.json)', 'Ver la [pieza](TODO) adjunta.'):
                 with self.subTest(kind=kind, sample=sample):
                     item['body'] = marker + sample
@@ -478,6 +503,8 @@ class ClosureTests(unittest.TestCase):
                     self.assertIn(point, {error['id'] for error in result['errors']})
             for sample in ('- Conservá los tiempos.\n- Revisá ambas marcas.', '1. Se comprobaron las dos marcas.',
                            '- [x] Se verificó la duración.', '## Versión final\n\nSe recuperaron ambas palabras.',
+                           '[Informe](<./url-del-informe>)', '[Ficha](nombre "[x](<nombre>)")',
+                           '`[x](<nombre>)` y [Ficha](nombre)', '[Informe](<./informe.pdf>)',
                            '[Archivo](./TODO)', '[Informe](https://github.com/example/editor/issues/23)',
                            '[Pieza][destino]\n\n[destino]: ./pieza.json'):
                 with self.subTest(kind=kind, sample=sample):

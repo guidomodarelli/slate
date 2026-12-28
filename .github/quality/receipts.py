@@ -1,7 +1,6 @@
 """Read a maintainer's delivery record as data, with the issue body supplied by GitHub."""
 from dataclasses import dataclass
 from datetime import datetime
-from urllib.parse import unquote
 
 from artifacts import DIGEST, artifact, complete, recorded, same_version, snapshot
 from delivery_history import DeliveryHistory
@@ -9,7 +8,7 @@ from completion import integration_runs, latest, verify
 from github_api import GitHubError, listing
 from issue import finding
 from markdown_rows import MARKDOWN
-from prompts import is_placeholder
+from prompts import template_destination
 from receipt_files import unpack
 from references import resolve, valid_commit
 from runner import decode_document
@@ -98,7 +97,7 @@ def merged_head(current, repository, branch, integration, read):
         return None
     if (not recorded(pull.get('merged_at')) or not valid_commit(pull.get('merge_commit_sha'))):
         raise GitHubError('incomplete')
-    if (str(pull['number']) == number and datetime.fromisoformat(pull['merged_at']) <= integration
+    if (str(pull['number']) == number and datetime.fromisoformat(pull['merged_at']) < integration
             and pull['merge_commit_sha'] == current['version'].lower() and base['ref'] == branch
             and base['repo']['full_name'].lower() == repository):
         return head['sha']
@@ -133,11 +132,13 @@ def marked_text(item, marker):
             if part.type in ('s_open', 's_close'):
                 removed = part.type == 's_open'
             elif not removed and part.type in ('link_open', 'image'):
-                target = part.attrGet('href' if part.type == 'link_open' else 'src')
-                if not target or is_placeholder(unquote(target)):
+                if template_destination(part):
                     return False
-            elif not removed and part.type in ('text', 'code_inline'):
+            elif not removed and part.type == 'text':
                 visible.append(part.content)
+            elif not removed and part.type == 'code_inline':
+                # Preserve quoting so an example link in a code span never becomes a real destination.
+                visible.extend((part.markup, part.content, part.markup))
             elif part.type in ('softbreak', 'hardbreak'):
                 visible.append('\n')
         for line in ''.join(visible).splitlines():
@@ -260,10 +261,11 @@ def verify_single(subject, issue, items, receipt, trusted, reopened, branch, rea
         integrated = head is not None
     else:
         piece = linked_comment(current['delivery'], items, integration)
-        integrated = marked_text(piece, f"<!-- quality:content:{current['version']} -->")
+        integrated = (marked_text(piece, f"<!-- quality:content:{current['version']} -->")
+                      and datetime.fromisoformat(piece['updated_at']) < integration)
     if not integrated:
         return [finding('D04', 'La entrega no coincide con el destino real.',
-                        'Contrastá la versión con el commit integrado o con la pieza publicada.')]
+                        'Comprobá la versión y repetí la prueba después de integrar el commit o publicar la pieza.')]
     if not review_exists(request, items, datetime.fromisoformat(receipt.date), repository, head, trusted, reopened, read):
         return [finding('V04', 'No se encontró el dictamen independiente vigente.',
                         'Verificá la huella del comentario o la aprobación del último cambio antes del cierre.')]

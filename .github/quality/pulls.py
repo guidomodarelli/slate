@@ -100,6 +100,18 @@ def closing_targets(read, query, repository, pull, path):
     return targets
 
 
+def tracking_lines(parts):
+    """Expose a partially formatted reference, but leave whole examples in code alone."""
+    row = []
+    for part in parts:
+        if part.type in ('softbreak', 'hardbreak'):
+            yield row
+            row = []
+        else:
+            row.append(part)
+    yield row
+
+
 def tracking_references(body, repository):
     """Only a complete, visible line of a top-level paragraph can link a task."""
     references = set()
@@ -110,15 +122,15 @@ def tracking_references(body, repository):
             continue
         start, end = token.map
         originals = {line.rstrip() for line in lines[start:end]}
-        # Keep formatting separate. A code sample or comment cannot supply a number or a label.
-        visible = ''.join(part.content if part.type == 'text' else
-                          '\n' if part.type in ('softbreak', 'hardbreak') else '\x00'
-                          for part in token.children or ())
-        for line in visible.split('\n'):
-            # Formatting can split the visible prefix. Validate the original line only after finding it.
-            if not TRACK_LINE.match(normalized_text(line.replace('\x00', ''))):
+        for row in tracking_lines(token.children or ()):
+            if not any(part.type == 'text' and part.content.strip() for part in row):
                 continue
-            if token.level != 1 or tokens[index - 1].type != 'paragraph_open' or line.rstrip() not in originals:
+            # Detect a visible prefix even when punctuation, code or a link splits it into several spans.
+            line = ''.join(part.content for part in row if part.type in ('text', 'code_inline'))
+            if not TRACK_LINE.match(normalized_text(line)):
+                continue
+            if (token.level != 1 or tokens[index - 1].type != 'paragraph_open' or line.rstrip() not in originals
+                    or any(part.type != 'text' for part in row)):
                 return None
             match = TRACK.fullmatch(line)
             value = match[1].strip().removesuffix('.') if match else ''

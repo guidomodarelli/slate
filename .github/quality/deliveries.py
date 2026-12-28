@@ -97,8 +97,8 @@ def check_order(graph, assessment):
             if not assessment.matches(child, inputs[child]):
                 assessment.reject(parent, row(path, 'D02'), 'Cambió la entrega utilizada en la integración.',
                                   'Contrastá el comprobante de la entrega y volvé a probar el conjunto.')
-            if datetime.fromisoformat(graph.documents[child]['closed_at']) > integration:
-                assessment.reject(parent, row(path, 'D01'), 'La entrega se completó después de la integración.',
+            if datetime.fromisoformat(graph.documents[child]['closed_at']) >= integration:
+                assessment.reject(parent, row(path, 'D01'), 'El cierre de la entrega no precede a la prueba de integración.',
                                   'Repetí la prueba integral con todas las entregas ya comprobadas.')
 
 

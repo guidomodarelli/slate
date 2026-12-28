@@ -15,6 +15,43 @@ def evaluate(archive, reference='#100', **settings):
 
 
 class EpicCompletion(unittest.TestCase):
+    def test_an_incomplete_review_link_invalidates_only_the_affected_branches(self):
+        for number, completed in ((EPIC, 3), (LEFT, 2), (SHARED, 0)):
+            archive = Roadmap()
+            note = archive.comments(number)[0]
+            original = note['body']
+            marker = original.splitlines()[0]
+            for target in ('<url-del-informe>', '%E2%80%8BTODO'):
+                with self.subTest(number=number, target=target):
+                    note['body'] = marker + f'\n[Informe]({target})'
+                    report = evaluate(archive)
+                    self.assertEqual(report['progress']['completed'], completed)
+                    self.assertFalse(report['ready'])
+                    self.assertEqual(archive.closure()['outcome'], 'reported')
+                    note['body'] = original
+                    self.assertEqual(evaluate(archive)['progress']['completed'], 4)
+                    self.assertEqual(archive.closure()['outcome'], 'verified')
+
+    def test_simultaneous_closes_or_merge_cannot_prove_integration_order(self):
+        for number, day, partial, point in ((LEFT, 3, 3, 'D01'), (SHARED, 2, 1, 'D01'), (SHARED, 1, 0, 'D04')):
+            archive = Roadmap()
+            for time in ('10:59:59', '11:00:00', '11:00:01', '10:59:59'):
+                with self.subTest(number=number, point=point, time=time):
+                    date = f'2026-01-0{day}T{time}Z'
+                    if point == 'D04':
+                        archive.links[f'repos/{REPOSITORY}/pulls/{number + 400}']['merged_at'] = date
+                    else:
+                        archive.events(number)[-1]['created_at'] = date
+                        archive.items[subject(number)]['closed_at'] = date
+                    report = evaluate(archive)
+                    ready = time == '10:59:59'
+                    self.assertEqual(report['progress']['completed'], 4 if ready else partial)
+                    self.assertEqual(report['ready'], ready)
+                    result = archive.closure()
+                    self.assertEqual(result['outcome'], 'verified' if ready else 'reported')
+                    if not ready:
+                        self.assertIn(point, {entry['id'].rsplit('/', 1)[-1] for entry in result['errors']})
+
     def test_a_checked_parent_still_needs_an_integrated_manifest(self):
         archive = Roadmap()
         self.assertEqual(archive.closure()['outcome'], 'verified')

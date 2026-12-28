@@ -215,7 +215,8 @@ class RevisionClosure(unittest.TestCase):
     def test_a_change_in_the_contract_requires_authorization_before_running_every_test(self):
         from revisions import replacement
         from test_evidence import digest
-        for fault in (None, 'missing', 'edited', 'foreign', 'late', 'tie', 'stale', 'removed', 'just_before'):
+        for fault in (None, 'missing', 'edited', 'foreign', 'late', 'tie', 'stale', 'removed',
+                      'just_before', 'unfinished', 'invisible'):
             with self.subTest(fault=fault):
                 first, latest, _ = versions()
                 replacement(first, latest)
@@ -228,7 +229,9 @@ class RevisionClosure(unittest.TestCase):
                 key = digest(contract) if fault != 'stale' else 'c' * 64
                 marker = f"<!-- quality:preparation:{first['audit']['snapshot']}:{key} -->"
                 if fault != 'missing':
-                    authorization = archive.comment(marker + '\nSe aprobó el cambio de precisión.', identifier=250)
+                    detail = {'unfinished': '[Documento](<url-del-informe>)',
+                              'invisible': '[Documento](T&#8203;ODO)'}.get(fault, 'Se aprobó el cambio de precisión.')
+                    authorization = archive.comment(marker + '\n' + detail, identifier=250)
                     when = {'tie': '2026-01-03T10:00:00Z', 'late': '2026-01-03T11:00:00Z',
                             'just_before': '2026-01-03T09:59:59Z'}.get(fault, '2026-01-02T16:00:00Z')
                     authorization.update(created_at=when, updated_at=when)
