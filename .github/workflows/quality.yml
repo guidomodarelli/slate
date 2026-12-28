@@ -11,6 +11,7 @@ on:
       - '.github/workflows/quality.yml'
       - '.github/workflows/completion.yml'
       - '.github/workflows/pull-review.yml'
+      - '.github/workflows/independent-review.yml'
 
 permissions:
   contents: read

@@ -1,0 +1,104 @@
+name: Revisor automático de entregas
+
+on:
+  workflow_call:
+    inputs:
+      issue:
+        required: true
+        type: string
+      receipt:
+        required: true
+        type: string
+
+permissions: {}
+
+env:
+  REVIEW_ISSUE: ${{ inputs.issue }}
+  REVIEW_RECEIPT: ${{ inputs.receipt }}
+
+jobs:
+  observe:
+    name: Ensayar la entrega aislada
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      observation: ${{ steps.observe.outputs.observation }}
+    steps:
+      - name: Leer la política fijada del revisor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: reviewer
+          persist-credentials: false
+          sparse-checkout: .github/quality
+      - name: Preparar los controles propios
+        run: |
+          python3 -m venv "$RUNNER_TEMP/reviewer"
+          "$RUNNER_TEMP/reviewer/bin/python" -m pip install --require-hashes -r reviewer/.github/quality/requirements.txt
+          python3 -m pip install --require-hashes --target "$RUNNER_TEMP/dependencies" -r reviewer/.github/quality/requirements.txt
+          chmod -R a+rX "$RUNNER_TEMP/dependencies"
+      - name: Identificar el comprobante vigente
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: PATH="$RUNNER_TEMP/reviewer/bin:$PATH" python3 -I reviewer/.github/quality/run_reviewer.py signer select
+      - name: Obtener la versión entregada sin ejecutarla
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.select.outputs.version }}
+          path: delivery
+          persist-credentials: false
+          sparse-checkout: .github/quality
+      - name: Ensayar los controles sin red ni credenciales
+        id: observe
+        env:
+          VERSION: ${{ steps.select.outputs.version }}
+          DOCUMENT: ${{ steps.select.outputs.document }}
+        run: |
+          image="$("$RUNNER_TEMP/reviewer/bin/python" -I reviewer/.github/quality/run_reviewer.py sandbox)"
+          podman pull --quiet "$image"
+          "$RUNNER_TEMP/reviewer/bin/python" -I reviewer/.github/quality/run_reviewer.py observer \
+            delivery/.github/quality "$RUNNER_TEMP/dependencies" > "$RUNNER_TEMP/observation.json"
+          jq -ce --arg version "$VERSION" --arg document "$DOCUMENT" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
+            '. + {version: $version, document: $document, attempt: $attempt}' "$RUNNER_TEMP/observation.json" |
+            sed 's/^/observation=/' >> "$GITHUB_OUTPUT"
+
+  sign:
+    name: Firmar el informe comprobado
+    needs: observe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Leer la política fijada del revisor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: .github/quality
+      - uses: ./.github/quality
+      - name: Reconstruir el informe desde GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_POLICY: ${{ job.workflow_sha }}
+          REVIEW_OBSERVATION: ${{ needs.observe.outputs.observation }}
+        run: python3 -I .github/quality/run_reviewer.py signer prepare "$RUNNER_TEMP/review"
+      - name: Firmar los bytes del informe
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ runner.temp }}/review/review.json
+      - name: Entregar el informe para publicarlo sin cambios
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: signed-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review
+          if-no-files-found: error
