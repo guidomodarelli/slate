@@ -47,7 +47,7 @@ def token_text(tokens):
 def visible_literal(value):
     """Compare visible characters without interpreting Markdown or stripping punctuation."""
     visible = ''.join(char for char in value if unicodedata.category(char) != 'Cf'
-                      and not unicodedata.name(char, '').startswith('VARIATION SELECTOR-'))
+                      and 'VARIATION SELECTOR' not in unicodedata.name(char, ''))
     return unicodedata.normalize('NFC', visible).strip()
 
 

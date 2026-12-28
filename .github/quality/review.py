@@ -32,15 +32,15 @@ def repeated_check(replay, original, current, reserved_links):
             and proof_identity(replay['link']) not in reserved_links)
 
 
-# A combining grapheme joiner or a Hangul filler cannot stand in for test output.
-INVISIBLE_FILLERS = frozenset('\u034f\u115f\u1160\u3164\uffa0')
+# Neither a grapheme joiner, a Hangul filler nor a blank Braille cell proves a change.
+INVISIBLE_FILLERS = frozenset('\u034f\u115f\u1160\u2800\u3164\uffa0')
 
 
 def visible_result(value):
     """Keep literal whitespace and punctuation, omitting nonprinting control characters."""
     return visible_literal(''.join(character for character in value
                                    if character not in INVISIBLE_FILLERS
-                                   and (character.isspace() or category(character) != 'Cc')))
+                                   and (character in '\t\n\r' or category(character) != 'Cc')))
 
 
 def distinguishes_failure(control, replay, current, used_links):

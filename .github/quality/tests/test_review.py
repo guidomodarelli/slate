@@ -251,7 +251,8 @@ class IndependentReviewTests(unittest.TestCase):
         self.assertEqual(original[0], 0)
         expected = request['audit']['controls']['reject']['expected']
         for invisible in ('\ufe0f', '\u200b', '\u2060', '\U000e0100', '\u034f', '\x00', '\x1b', '\x7f',
-                          '\uffa0', '\u3164', '\u115f', '\u1160'):
+                          '\uffa0', '\u3164', '\u115f', '\u1160', '\u2800', '\u180b', '\u180c', '\u180d',
+                          '\u180f', '\x1c', '\x1d', '\x1e', '\x1f'):
             for difference in (invisible, '...' + invisible, expected + invisible,
                                expected[:3] + invisible + expected[3:]):
                 with self.subTest(difference=repr(difference)):
