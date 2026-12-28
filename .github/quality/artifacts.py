@@ -6,15 +6,16 @@ from datetime import datetime, timezone
 from html import unescape
 from urllib.parse import unquote
 
-from prompts import (CHECKBOX, DECORATION, EXAMPLE_START, LIST_SYMBOLS, PENDING, PROMPT_START, incomplete,
-                     inline_tokens, instruction_text, normalized_text, phrases, single_word, visible_literal, visible_text)
+from prompts import (CHECKBOX, DECORATION, EXAMPLE_START, LIST_SYMBOLS, NUMBERED_ITEM, PENDING, PROMPT_START,
+                     incomplete, inline_tokens, instruction_text, normalized_text, phrases, single_word,
+                     visible_literal, visible_text)
 from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
 FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'stable', 'trunk', 'next'}
 # Read list markers and redirections as tokens before normalizing Markdown punctuation.
 STEP_STYLE = r"""[*_`~'"«»“”‘’]"""
-LIST_ITEM = re.compile(rf'(?:[-+*{LIST_SYMBOLS}]|[0-9]{{1,9}}[.)]|{CHECKBOX}){STEP_STYLE}*(?:\s+|(?=<)|$)')
+LIST_ITEM = re.compile(rf'(?:[-+*{LIST_SYMBOLS}]|{NUMBERED_ITEM.pattern}|{CHECKBOX}){STEP_STYLE}*(?:\s+|(?=<)|$)')
 BRACKET_ITEM = re.compile(r'\[[^\]]*\](?:\s+|(?=<)|$)')
 TEST_CHAIN = re.compile(r'\s*(?:&&|\|\|?)\s*')
 NULL_COMMAND = re.compile(r':(?=\s|[;|&<>]|$)')
@@ -59,6 +60,10 @@ def literal(value):
 
 def action_prefix(action):
     """Remove paired markup while keeping an unpaired <input> as two shell redirects."""
+    if '~' in action:
+        # Remove withdrawn operators first. Keep raw HTML tokens until redirects have been identified.
+        action = ''.join(token.content for token in inline_tokens(action, None)
+                         if token.type in ('text', 'code_inline', 'html_inline'))
     if '<!--' in action:
         action = STEP_COMMENT.sub('', action)
     # A closing tag in a comment or a later command cannot pair with an input file.
