@@ -299,6 +299,18 @@ class EvidenceTests(unittest.TestCase):
         with self.subTest(case='unrelated'):
             self.assertEqual(prepare(body + '[extra]: ./otro\n'), prepare(body))
 
+        line = next(row for row in body.splitlines() if row.startswith('- [x] **CA02'))
+        note = 'Conservar los datos de entrada.'
+        continued = body.replace(line, line + '\n\n' + note + '\n')
+        original = prepare(continued)
+        for definition in ('[extra]: ./otro\n', '[extra]: ./otro\n  "Título"\n',
+                           '[extra]: ./otro\n[extra]: ./segundo\n'):
+            with self.subTest(definition=definition):
+                extended = continued.replace(note, definition + note)
+                self.assertEqual(prepare(extended), original)
+                changed = prepare(extended.replace(note, 'Revisar las diferencias.'))
+                self.assertEqual({key for key in changed if changed[key] != original[key]}, {'CA02'})
+
     def test_verified_omission_and_recovery_per_criterion_and_verifier(self):
         valid = sample()
         for target in (ACCEPTANCE, EVIDENCE):
