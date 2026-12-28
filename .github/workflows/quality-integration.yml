@@ -1,0 +1,64 @@
+name: Integración de los controles de entrega
+
+on:
+  pull_request:
+    paths:
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/quality/**'
+      - '.github/workflows/quality-integration.yml'
+      - 'audit/quality/**'
+      - 'plantillas/edicion.json'
+      - 'verification/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/quality/**'
+      - '.github/workflows/quality-integration.yml'
+      - 'audit/quality/**'
+      - 'plantillas/edicion.json'
+      - 'verification/**'
+
+permissions:
+  contents: read
+
+jobs:
+  delivery:
+    name: Comprobar el recorrido con ${{ matrix.surface }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        surface: [slate, ekia]
+    steps:
+      - name: Obtener los controles y el lector de subtítulos
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/ISSUE_TEMPLATE
+            .github/quality
+            audit/quality
+            verification
+            plantillas
+      - name: Obtener el plan de texto y los controles del kit verificado
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: guidomodarelli/ekia
+          ref: 2ed1826068f19996c3023940afc3ac80e84ad021
+          path: quality-kit
+          persist-credentials: false
+          sparse-checkout: |
+            .github/ISSUE_TEMPLATE
+            .github/quality
+            tools/editorial
+      - uses: ./.github/quality
+      - name: Preparar el lector de subtítulos
+        run: |
+          python3 -m pip install --only-binary=:all: --require-hashes -r audit/quality/requirements.txt
+      - name: Probar versiones, permisos, dependencias y cierres
+        env:
+          EKIA_CHECKOUT: ${{ github.workspace }}/quality-kit
+          QUALITY_SURFACE: ${{ matrix.surface }}
+        run: python3 -IB audit/quality/test_delivery_integration.py
