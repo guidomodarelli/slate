@@ -79,6 +79,28 @@ class IndependentReviewTests(unittest.TestCase):
                                      f'ERROR: cambió la revisión tras {point}. POR QUÉ: el rechazo afectó la entrega '
                                      'válida. CÓMO: repetí la revisión con los datos originales.')
 
+    def test_block_markers_do_not_complete_a_review_observation(self):
+        original = trial()
+        repair = ('ERROR: Una observación pendiente recibió aprobación. '
+                  'POR QUÉ: Una cita o lista no acredita la comprobación del criterio. '
+                  'CÓMO: Revisá el texto de CA02 y repetí make -s -C .github/quality verify-independent-review.')
+        baseline = execute(REVIEW, original)
+        self.assertEqual(baseline[0], 0, repair)
+        linked = copy.deepcopy(original)
+        linked['audit']['decisions']['CA02']['observation'] = (
+            '- [Ejemplo de entrada](./data.md)\n- [Ejemplo de control](./check.md)')
+        self.assertEqual(execute(REVIEW, linked), baseline, repair)
+        for value in ('> TODO', '- TO\x01DO', '## Pendiente ##', '> - [x]**TODO**', '1. TODO\n2. Completar',
+                      '1. TODO\n2. Ejemplo de tarea', '- [ ] TODO\n- [ ] Ejemplo de datos',
+                      '- TODO\n- Ejemplo de tarea [Ficha](./datos.md)'):
+            with self.subTest(observation=ascii(value)):
+                request = copy.deepcopy(original)
+                request['audit']['decisions']['CA02']['observation'] = value
+                code, report = execute(REVIEW, request)
+                self.assertEqual((code, report['verified'], [error['id'] for error in report['errors']]),
+                                 (2, [], ['CA02']), repair)
+                self.assertEqual(execute(REVIEW, original), baseline, repair)
+
     def assert_rejected(self, request, point):
         code, output = execute(REVIEW, request)
         self.assertEqual(code, 2)

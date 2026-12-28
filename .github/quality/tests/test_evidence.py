@@ -93,6 +93,24 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(all(row['reason'] and row['correction'] for row in response['errors']))
         self.assertNotIn(OTHER, json.dumps(response))
 
+    def test_block_markers_do_not_describe_an_implementation(self):
+        repair = ('ERROR: La implementación pendiente acreditó un requisito. '
+                  'POR QUÉ: El formato de una lista no identifica el cambio entregado. '
+                  'CÓMO: Revisá CA02 en requirements y repetí make -s -C .github/quality verify-issue-evidence.')
+        for target in (ACCEPTANCE, EVIDENCE):
+            valid = sample()
+            baseline = execute(target, valid)
+            self.assertEqual(baseline[0], 0, repair)
+            for value in ('> TODO', '- [x]<!-- nota -->TODO', '- TODO\n- Pendiente',
+                          '1. TODO\n2. Ejemplo de tarea', '1. Ejemplo de tarea'):
+                with self.subTest(target=target, implementation=value):
+                    request = copy.deepcopy(valid)
+                    request['evidence']['requirements']['CA02']['implementation'] = value
+                    code, report = execute(target, request)
+                    self.assertEqual((code, report['verified'], [error['id'] for error in report['errors']]),
+                                     (2, [], ['CA02']), repair)
+                    self.assertEqual(execute(target, valid), baseline, repair)
+
     def test_contract_detects_a_link_moving_to_another_label(self):
         body = example().replace('**I01** ', '**I01** Ver [entrada] y [salida]. ')
         before = prepare(body + '\n\n[entrada]: ./datos')
