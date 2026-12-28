@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from artifacts import recorded
 from dependencies import GUIDANCE, row
-from github_api import GitHubError, identity, listing, relations
+from github_api import RELATIONS, GitHubError, identity, listing, relation_count, relations
 from issue import finding
 from receipts import DELIVERY, Receipt, comments, integrated_at, record, verify_record
 
@@ -41,8 +41,13 @@ def live_issue(read, endpoint, subject):
     issue = read(endpoint)
     if (identity(issue) != subject or 'pull_request' in issue or 'body' not in issue
             or not isinstance(issue['body'], (str, type(None)))
-            or issue.get('state') not in ('open', 'closed')):
+            or issue.get('state') not in ('open', 'closed')
+            or (issue['state'] == 'open' and issue.get('closed_at') is not None)
+            or ('comments' in issue and (type(issue['comments']) is not int or issue['comments'] < 0))):
         raise GitHubError('incomplete')
+    # Python compares 0 and 1 equal to False and True. Validate the new data before comparing.
+    for _, field_name, count, _ in RELATIONS:
+        relation_count(issue, field_name, count)
     return issue
 
 

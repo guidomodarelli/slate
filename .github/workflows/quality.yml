@@ -2,11 +2,7 @@ name: Pruebas de calidad de tareas
 
 on:
   pull_request:
-    paths:
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/quality/**'
-      - '.github/workflows/quality.yml'
-      - '.github/workflows/completion.yml'
+    types: [opened, edited, reopened, synchronize, ready_for_review]
   push:
     branches: [main]
     paths:
@@ -14,6 +10,7 @@ on:
       - '.github/quality/**'
       - '.github/workflows/quality.yml'
       - '.github/workflows/completion.yml'
+      - '.github/workflows/pull-review.yml'
 
 permissions:
   contents: read

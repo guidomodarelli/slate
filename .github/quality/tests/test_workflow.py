@@ -56,13 +56,19 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(archive.writes)
 
     def test_no_pull_event_can_authorize_a_write(self):
+        for event in ('pull_request', 'pull_request_target'):
+            for mode in ('report', 'enforce', 'reopen'):
+                with self.subTest(event=event, mode=mode):
+                    pull = Pull()
+                    settings = environment() | {'GITHUB_EVENT_NAME': event, 'QUALITY_MODE': mode}
+                    report = dispatch(pull.event, settings, read=pull.read, writer=self.fail)
+                    self.assertEqual(report['outcome'], 'blocked')
+                    self.assertFalse(pull.calls)
+
+    def test_pull_metadata_check_is_read_only_even_with_an_issue_closing_keyword(self):
         pull = Pull()
         pull.pr['body'] = 'Fixes #23'
-        settings = environment() | {'GITHUB_EVENT_NAME': 'pull_request_target'}
-        for mode, outcome in (('report', 'reported'), ('enforce', 'reported'), ('reopen', 'blocked')):
-            settings['QUALITY_MODE'] = mode
-            report = dispatch(pull.event, settings, read=pull.read, query=pull.query, writer=self.fail)
-            self.assertEqual(report['outcome'], outcome)
+        self.assertEqual(pull.run()['outcome'], 'reported')
         self.assertFalse(any('/issues/23' in path for path in pull.calls))
 
     def test_runner_fails_safely_without_printing_untrusted_payloads(self):
@@ -98,9 +104,9 @@ class PolicyTests(unittest.TestCase):
         for mode, expected in (('report', 0), ('enforce', 1)):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as folder:
                 output, summary = Path(folder) / 'outputs', Path(folder) / 'summary'
-                settings = environment() | {'GITHUB_EVENT_NAME': 'pull_request_target', 'QUALITY_MODE': mode,
+                settings = environment() | {'GITHUB_EVENT_NAME': 'pull_request', 'QUALITY_MODE': mode,
                                              'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary)}
-                result = dispatch(pull.event, settings, read=pull.read, query=pull.query, writer=self.fail)
+                result = pull.run()
                 with redirect_stdout(StringIO()) as terminal:
                     self.assertEqual(publish(result, settings), expected)
                 self.assertEqual(json.loads(terminal.getvalue()), result)
@@ -115,8 +121,85 @@ class PolicyTests(unittest.TestCase):
         pull = Pull()
         pull.pr['body'] = None
         for mode, expected in (('report', 0), ('enforce', 1)):
-            settings = environment() | {'GITHUB_EVENT_NAME': 'pull_request_target', 'QUALITY_MODE': mode}
-            result = dispatch(pull.event, settings, read=pull.read, query=pull.query, writer=self.fail)
+            settings = environment() | {'GITHUB_EVENT_NAME': 'pull_request', 'QUALITY_MODE': mode}
+            result = pull.run()
             self.assertEqual(result['outcome'], 'unlinked')
             with redirect_stdout(StringIO()):
                 self.assertEqual(publish(result, settings), expected)
+
+    def test_action_summary_and_safely_reopened_issue_explain_the_failed_control(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from workflow import publish
+        archive = Archive()
+        result = dispatch(archive.event, environment() | {'QUALITY_MODE': 'reopen'},
+                          read=archive.read, writer=archive.write)
+        self.assertEqual(result['outcome'], 'reopened')
+        with tempfile.TemporaryDirectory() as folder:
+            summary = Path(folder) / 'summary'
+            settings = environment() | {'GITHUB_STEP_SUMMARY': str(summary)}
+            with redirect_stdout(StringIO()) as terminal:
+                self.assertEqual(publish(result, settings), 0)
+            report = json.loads(terminal.getvalue())
+            texts = [summary.read_text(), archive.writes[0][2]['body'], report['errors'][0].get('message', '')]
+            for message in texts:
+                self.assertRegex(message, 'ERROR: D02 .+ POR QUÉ: .+ CÓMO: .+')
+                self.assertIn('.github/workflows/completion.yml', message)
+
+    def test_unlinked_or_stale_pull_reports_the_next_action_without_leaking_input(self):
+        for field, outcome in (('body', 'unlinked'), ('state', 'stale')):
+            with self.subTest(field=field):
+                pull = Pull()
+                pull.pr[field] = 'reserva-de-prueba' if field == 'body' else 'closed'
+                report = pull.run()
+                self.assertEqual(report['outcome'], outcome)
+                self.assertTrue(report['errors'])
+                self.assertRegex(report['errors'][0]['message'], r'ERROR: .+ POR QUÉ: .+ CÓMO: .+')
+                self.assertNotIn('reserva-de-prueba', json.dumps(report))
+
+    def test_malformed_references_are_reported_without_approving_or_looking_up_a_partial_list(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from workflow import publish
+        for line in ('Seguimiento de #23 y #99', 'Seguimiento de\u00a0#99', 'Seguimiento de: #99',
+                     ' Seguimiento de #99', '- Seguimiento de #99', '1. Seguimiento de #99',
+                     'Seguimiento de la migración en otra etapa.', 'Seguimiento de#99'):
+            with self.subTest(line=line):
+                pull = Pull()
+                pull.pr['body'] += '\n' + line
+                report = pull.run()
+                self.assertEqual(report['outcome'], 'reported')
+                self.assertEqual(report['errors'][0]['code'], 'reference')
+                self.assertIn('Seguimiento de #23', report['errors'][0]['correction'])
+                self.assertNotIn('99', json.dumps(report))
+                self.assertFalse(any('/issues/' in path for path in pull.calls))
+                with redirect_stdout(StringIO()):
+                    self.assertEqual(publish(report, {'QUALITY_MODE': 'report'}), 0)
+                    self.assertEqual(publish(report, {'QUALITY_MODE': 'enforce'}), 1)
+                pull.pr['body'] = 'Seguimiento de #23'
+                self.assertEqual(pull.run()['outcome'], 'ready')
+
+    def test_a_pull_summary_identifies_the_read_only_workflow_in_every_failure_mode(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from workflow import publish
+        for failure, outcome in (('keyword', 'reported'), ('reference', 'reported'), ('body', 'unlinked'),
+                                 ('head', 'stale'), ('access', 'blocked')):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as folder:
+                pull = Pull()
+                if failure == 'head':
+                    pull.event['pull_request']['head']['sha'] = '6' * 40
+                elif failure == 'access':
+                    pull.graph['errors'] = [{'message': 'dato-reservado'}]
+                else:
+                    pull.pr['body'] = {'keyword': 'Closes #23', 'reference': 'Seguimiento de #0', 'body': None}[failure]
+                report = pull.run()
+                self.assertEqual(report['outcome'], outcome)
+                summary = Path(folder) / 'summary'
+                with redirect_stdout(StringIO()) as output:
+                    status = publish(report, {'GITHUB_STEP_SUMMARY': str(summary), 'QUALITY_MODE': 'report'})
+                self.assertEqual(status, int(failure == 'access'))
+                for text in (summary.read_text(), output.getvalue()):
+                    self.assertIn('.github/workflows/pull-review.yml', text)
+                    self.assertNotIn('completion.yml', text)
+                    self.assertNotIn('dato-reservado', text)

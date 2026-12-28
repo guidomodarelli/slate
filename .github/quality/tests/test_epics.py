@@ -474,3 +474,29 @@ class EpicCompletion(unittest.TestCase):
         self.assertEqual(report['progress']['completed'], 2)
         self.assertEqual(report['progress']['levels'][1]['pending'], ['H01'])
         self.assertEqual(evaluate(archive)['progress']['completed'], 4)
+
+    def test_an_invalid_shared_input_invalidates_all_reissued_parent_receipts(self):
+        archive = Roadmap()
+        original = evaluate(archive)
+        self.assertEqual(original['progress']['completed'], 4)
+        shared = archive.documents[SHARED]['current']['inputs']
+
+        def reissue():
+            archive.sign(SHARED, 1)
+            for parent in (LEFT, RIGHT):
+                archive.documents[parent]['current']['inputs'][subject(SHARED)] = archive.proofs[SHARED].copy()
+                archive.sign(parent, 2)
+                archive.documents[EPIC]['current']['inputs'][subject(parent)] = archive.proofs[parent].copy()
+            archive.sign(EPIC, 3)
+
+        shared[subject(EPIC)] = dict(archive.proofs[EPIC], event=True)
+        reissue()
+        rejected = evaluate(archive)
+        self.assertEqual(rejected['progress']['completed'], 0)
+        self.assertEqual(rejected['progress']['total'], 4)
+        self.assertTrue(any(error['id'].endswith('/D02') for error in rejected['errors']))
+        self.assertEqual(archive.closure()['outcome'], 'reported')
+        shared.clear()
+        reissue()
+        self.assertEqual(evaluate(archive), original)
+        self.assertEqual(archive.closure()['outcome'], 'verified')

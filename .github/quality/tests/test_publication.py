@@ -9,7 +9,7 @@ import unittest
 
 from revisions import ROOT_VARIABLE, published, store, versions
 from test_closure import ATTESTATION, SUBJECT
-from test_completion import attest
+from test_completion import attest, content_delivery, delivery
 from test_templates import ROOT
 
 PUBLISH = 'prepare-delivery-receipt'
@@ -47,6 +47,31 @@ class PrepareReceipt(unittest.TestCase):
         self.assertFalse(report.get('receipt') or report['verified'])
         self.assertNotIn('github.com', json.dumps(report))
         self.assertIn(point, {row['id'] for row in report['errors']})
+
+    def test_the_first_code_and_content_receipts_work_without_a_prior_version(self):
+        from test_closure import Archive
+        for sample in (delivery, content_delivery):
+            with self.subTest(kind=sample.__name__):
+                document = sample()
+                status, response = prepare_receipt(document)
+                self.assertEqual(status, 0, response)
+                text = response['receipt']
+                self.assertEqual(expand(text), document)
+                archive = Archive()
+                if document['current']['kind'] == 'content':
+                    piece = archive.comment('<!-- quality:content:v3 -->\nVerificá ambos tiempos.', identifier=205)
+                    piece.update(created_at='2026-01-01T10:00:00Z', updated_at='2026-01-01T10:00:00Z')
+                entry = archive.attest(document)
+                entry['body'] = text
+                self.assertEqual(archive.run()['outcome'], 'verified')
+                approved = archive.item['body']
+                archive.item['body'] = approved.replace('[x] **D03', '[ ] **D03')
+                result = archive.run()
+                self.assertEqual(result['outcome'], 'reported')
+                self.assertIn('D03', {error['id'] for error in result['errors']})
+                archive.item['body'] = approved
+                self.assertEqual(archive.run()['outcome'], 'verified')
+                self.assertFalse(archive.writes)
 
     def test_only_the_verified_delivery_of_the_selected_task_reaches_the_comment(self):
         for kind in ('content', 'commit'):
