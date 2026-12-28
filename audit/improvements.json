@@ -4038,6 +4038,141 @@
         "verification/tests/test_director_review.py",
         "verification/tests/test_verification.py"
       ]
+    },
+    {
+      "id": "M108",
+      "title": "Mostrar la interacción en persona y el paso de la consulta al guion",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "En la consulta, un efecto en el auto ocupaba el lugar de la conversación.",
+      "date": "2026-12-28",
+      "commit": "7c9641c",
+      "evidence": "El comprador señala, el asesor pregunta, el lápiz anota y la hoja llega a B3. La acción del objeto continúa en el plano siguiente.",
+      "verified_by": "Se comprobó en Blender que la punta alcanza la hoja, las líneas se trazan con la mano y las ruedas mantienen el contacto con la película. Las pruebas negativas levantan el lápiz y desplazan las ruedas.",
+      "files": [
+        "assets/guido/recursos/estudio/contactos.py",
+        "assets/tests/blender_contacts.py"
+      ]
+    },
+    {
+      "id": "M109",
+      "title": "Diseñar la historia visual antes de cerrar la voz y medir la carga por escena",
+      "area": "visual_review",
+      "impact": "high",
+      "status": "done",
+      "source": "Guido pidió que quien mira con atención parcial pueda seguir la acción y conservar las palabras que ayudan.",
+      "date": "2026-12-28",
+      "commit": "42660b6",
+      "evidence": "Guion visual con catorce campos, comprobación del creador, lectura independiente con identificadores y experiencia completa obligatorias. La versión sin palabras aporta diagnóstico. Hay límites por dimensión y tres rondas como máximo.",
+      "verified_by": "Se probaron fallos de continuidad, etiquetas y explicaciones, primer fotograma, independencia, puntuación, archivos cambiados y regresiones. La v26 pasó las dos evaluaciones obligatorias con 9,6 en veinte tomas.",
+      "files": [
+        "skill-rules/narrativa-visual.md",
+        "skill-rules/revisor-reels.md",
+        "plantillas/relato.json",
+        "verification/visual_narrative/plan.py",
+        "verification/visual_narrative/review.py",
+        "verification/visual_narrative/rubric.py",
+        "verification/tests/test_visual_narrative.py",
+        "audit/visual-narrative.md"
+      ]
+    },
+    {
+      "id": "M110",
+      "title": "Compartir foco selectivo y la pareja de fuentes elegida sin compartir marcas",
+      "area": "styles",
+      "impact": "high",
+      "status": "done",
+      "source": "Los fondos competían con la acción y el énfasis debía distinguirse por forma y contraste.",
+      "date": "2026-12-28",
+      "commit": "42660b6",
+      "evidence": "Sección de recursos comunes con originales, licencias y fuentes preparadas. El plano mantiene el foco en la figura con la escena reconocible detrás. Las excepciones se resuelven por propiedad.",
+      "verified_by": "Se probaron el desenfoque, las luces de los tres ambientes, la lectura de los tipos desde otra carpeta, frases mixtas y dos perfiles con fuentes distintas.",
+      "files": [
+        "styles/kinetic/brand.py",
+        "styles/kinetic/depth_of_field.py",
+        "styles/kinetic/tests/test_brand_fonts.py",
+        "assets/common/recursos/fonts.json"
+      ]
+    },
+    {
+      "id": "M111",
+      "title": "Reutilizar placas comprobadas y preservar las nuevas escenas editables",
+      "area": "kinetic_engine",
+      "impact": "high",
+      "status": "done",
+      "source": "El costo de volver a producir tomas frecuentes justificaba conservar resultado y fuente.",
+      "date": "2026-12-28",
+      "commit": "42660b6",
+      "evidence": "Validar el origen y el contenido de cada cuadro permite recuperar una tanda interrumpida. La biblioteca suma trece tomas con acciones del comprador, el asesor y el robot.",
+      "verified_by": "En un lote de 58 cuadros se conservaron 53 y se hicieron solo los cinco faltantes. Se verificaron 60 escenas y 92 fuentes de Blender en una copia aislada. Para cada una de las trece nuevas se contrastaron cinco poses con su cámara.",
+      "files": [
+        "styles/kinetic/blender_batch.py",
+        "styles/kinetic/tests/test_blender_stage.py",
+        "assets/guido/recursos/estudio/validar-escenas.py",
+        "assets/guido/recursos/escenas/tomas.json"
+      ]
+    },
+    {
+      "id": "M112",
+      "title": "Preparar y reservar el diálogo por corte, incluida la última sílaba",
+      "area": "sound",
+      "impact": "high",
+      "status": "done",
+      "source": "La locución humana requería mayor presencia. Una prueba sustituyó el final por la toma original de otra versión al recuperar su caída de volumen.",
+      "date": "2026-12-28",
+      "commit": "42660b6",
+      "evidence": "La elección vincula cada fuente, segmentos en orden, WAV y palabras. Se conserva la voz generada. En la real se trabaja el estudio y después la cadencia sin cambiar el timbre. Los labios visibles conservan la sincronía. La comprobación posterior usa la mezcla decodificada y una escucha independiente del final.",
+      "verified_by": "El control encontró la sustitución del cierre a los 45 s y rechazó un empalme de una décima de segundo antes de guardar la selección. Las v25 y v26 conservaron 369 y 366 ventanas activas contrastadas. El extracto elegido coincidió en las 376.800 muestras finales de la voz aislada.",
+      "files": [
+        "verification/studio.md",
+        "verification/studio_lock.py",
+        "verification/studio_match.py",
+        "verification/voice_origin.py",
+        "cutting/studio_edit.py",
+        "cutting/voice_timing.py",
+        "cutting/tests/test_voice_timing.py",
+        "verification/director_review.py"
+      ]
+    },
+    {
+      "id": "M113",
+      "title": "Identificar a Multitas como proyecto de Guido en toda la edición",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "Las fichas y bibliotecas hermanas hacían que una marca pareciera otra persona.",
+      "date": "2026-12-28",
+      "commit": "1ea3143",
+      "evidence": "Identidad guido/multitas compartida por guion, glosario, activos, edición, revisión y aprendizaje. En EKIA, b8dc7a0 resuelve los proyectos y valida propietario y carpeta.",
+      "verified_by": "Se verificaron los tres logos, la separación de identidades, el origen de los 27 montajes históricos y 669 rutas. Se preservaron los archivos de medios y los originales.",
+      "files": [
+        "profiles/guido/proyectos/multitas/proyecto.md",
+        "profiles/guido/proyectos/multitas/director.json",
+        "assets/guido/proyectos/multitas/recursos/director.json",
+        "verification/reel_contracts.py",
+        "transcription/tests/test_transcription.py",
+        "plantillas/README.md"
+      ]
+    },
+    {
+      "id": "M114",
+      "title": "Impedir que el mezclador lea un crudo por omisión",
+      "area": "sound",
+      "impact": "high",
+      "status": "done",
+      "source": "La mezcla directa aceptaba una ruta de video cuando faltaba la pista preparada.",
+      "date": "2026-12-28",
+      "commit": "7bae1fb",
+      "evidence": "Kinetic separa el ingreso de medios de la mezcla. Una prueba expresiva pendiente y una ruta se rechazan antes de escribir la salida. El motor de EKIA también exige su etapa de preparación y controla el archivo aislado antes de abrirlo.",
+      "verified_by": "Se reprodujo la mezcla directa de la entrada de v26 antes de corregirla. El intento posterior se detuvo sin escribir el WAV. Se probaron la lectura en mono, la voz con música, las mezclas de origen real y generado, el reintento idéntico y el reemplazo de archivos.",
+      "files": [
+        "verification/studio_audio.py",
+        "styles/kinetic/render.py",
+        "styles/kinetic/sound.py",
+        "styles/kinetic/tests/test_dialogue.py",
+        "styles/kinetic/tests/test_kinetic_style.py"
+      ]
     }
   ],
   "renamed_paths": [
