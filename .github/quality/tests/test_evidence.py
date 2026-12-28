@@ -564,6 +564,18 @@ class EvidenceTests(unittest.TestCase):
                         for marker in ('TODO', '1.', '1.\u200b TODO', '[x] 1) TODO', 'completar aquí', '# pendiente'):
                             self.assertFalse(steps(f'{prefix}{marker} {output}'), marker)
 
+    def test_formatting_preserves_list_markers_and_background_operators(self):
+        for marker in ('**1. TODO**', '**[x] TODO**', '_1. TODO_', '~~1. TODO~~', '`1) TODO`',
+                       '**1.** [x] TODO', '* **[x]** TODO', '**1.**', '**// TODO**', '1. _[x]_ TODO',
+                       '<data& TODO', '<data & TODO', '2>log& pendiente', '2>&1 & TODO', '<data& # TODO'):
+            with self.subTest(marker=marker):
+                self.assertFalse(steps(marker))
+        for action in ('**1. Revisar la tarea**', '`[x] cat informe`', '1. **git grep TODO**',
+                       'cat <data&', '2>&1 cat informe', '&>log cat informe', 'cat informe & wait',
+                       '& "$HOME/scripts/verificar.ps1"'):
+            with self.subTest(action=action):
+                self.assertTrue(steps(action))
+
     def test_an_invisible_separator_cannot_turn_a_list_into_a_command(self):
         for separator in ('\u034f', '&#847;', '\u115f', '\u1160', '\u17b4', '\u17b5', '\u2065',
                           '\u3164', '\uffa0', '\ufff0', '\U000e0100', '\U000e0fff'):
@@ -589,6 +601,7 @@ class EvidenceTests(unittest.TestCase):
                        '1. [x] TODO', '- [x] TODO', '2. **TODO** # completar', '1. # TODO',
                        '1. // TODO', '[x] /* pendiente */', '- [ ] 2>log // TODO',
                        '1.\u200b TODO', '1. \u200b// TODO', '[x]\ufe0f 1. TODO', '2> # TODO',
+                       '**1. TODO**', '**[x] TODO**', '<data& TODO',
                        '1.\u034f TODO', '1.&#847; TODO', '1. \u034f// TODO', '1. \u034f[x] TODO',
                        '1.\u200b', '2>error#23.log TODO',
                        '[ ](https://example.org)', '[ enlace ](<nombre>)', '[ ](informe.txt)', '2>log \u200b/* pendiente */',

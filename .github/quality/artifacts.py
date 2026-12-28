@@ -12,14 +12,16 @@ from references import REPOSITORY, VERSION, canonical_version, resolve, valid_co
 DIGEST = re.compile(r'[a-f0-9]{64}')
 FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'stable', 'trunk', 'next'}
 # Read list markers and redirections as tokens before normalizing Markdown punctuation.
-LIST_ITEM = re.compile(r'(?:[-+*]|[0-9]{1,9}[.)]|\[[ xX]\])(?:\s+|$)')
+LIST_ITEM = re.compile(r'(?:[-+]|[0-9]{1,9}[.)]|\[[ xX]\])[*_`~]*(?:\s+|$)')
+FORMATTING = re.compile(r'[*_`~]+\s*')
+CALL_OPERATOR = re.compile(r'''&\s+(?=["'$])''')
 # A hash starts a comment at a word boundary. Quotes and escapes can be part of a longer path.
 REDIRECTION = re.compile(
     r'(?:[0-9]*|&)(?:<<<|<<|<>|<&|>>|>&|>\||[<>])\s*(?!#)'
     r"""(?:"[^"]*"|'[^']*'|\\.|[^\s<>'"\\;|&])+\s*""")
 # A closing bracket has to end the label. The operators >>, >& and >| belong to the command.
 STEP_PROMPT = re.compile(r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
-ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#]|&&')
+ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#&]')
 SHELL_TEST = re.compile(r'\[{1,2}\s.+\s\]{1,2}(?=\s|[|;&<>]|$)')
 ACTION_MARKER = re.compile(r'(?:TODO|pendiente)(?:\b|_)', re.I)
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
@@ -75,7 +77,8 @@ def steps(value):
         while position < len(line):
             if STEP_PROMPT.match(line, position):
                 return False
-            prefix = LIST_ITEM.match(line, position) or REDIRECTION.match(line, position)
+            prefix = (FORMATTING.match(line, position) or LIST_ITEM.match(line, position)
+                      or REDIRECTION.match(line, position) or CALL_OPERATOR.match(line, position))
             if not prefix:
                 return has_action(line[position:])
             position = prefix.end()
