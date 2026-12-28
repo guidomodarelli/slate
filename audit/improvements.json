@@ -4283,6 +4283,31 @@
         ".github/workflows/independent-review.yml",
         ".github/workflows/review-delivery.yml"
       ]
+    },
+    {
+      "id": "M120",
+      "title": "Exigí que el fallo de un contraste se distinga a simple vista",
+      "area": "repo",
+      "impact": "high",
+      "status": "done",
+      "source": "La revisión independiente de #132 encontró que un espacio duro en lugar del común alcanzaba para acreditar un contraste. Al medir la clase completa también pasaban el doble espacio, la tabulación y el salto de línea.",
+      "date": "2026-12-28",
+      "commit": null,
+      "evidence": "visible_literal compara las palabras visibles sin importar el tipo ni la cantidad de espacios. Los comandos conservan sus líneas. La misma corrección está en Ekia.",
+      "verified_by": "La prueba nueva fallaba en 28 variantes antes del cambio. Después pasan las suites completas de Slate y Ekia, y los cierres firmados de #128 a #131 siguen verificados.",
+      "files": [
+        ".github/quality/signatures.py",
+        ".github/quality/signer.py",
+        ".github/quality/observer.py",
+        ".github/quality/sandbox.py",
+        ".github/quality/trials.py",
+        ".github/quality/signers.json",
+        ".github/quality/deliveries.py",
+        ".github/quality/reviewer.md",
+        ".github/quality/tests/test_signed_review.py",
+        ".github/workflows/independent-review.yml",
+        ".github/workflows/review-delivery.yml"
+      ]
     }
   ],
   "renamed_paths": [
