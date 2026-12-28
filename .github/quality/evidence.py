@@ -1,17 +1,28 @@
 """Compare the submitted record with a separate inventory of the actual checks."""
 import hashlib
+import json
 
 from artifacts import artifact, complete, files_match, literal, recorded, same_version, snapshot, steps, valid_delivery
 from checks import identity, readiness
 from issue import finding, parse
+from prompts import inline_tokens
 from references import proof_identity
 
 FAMILIES = {'positive', 'negative', 'edge', 'regression', 'integration'}
 
 
+def contract_value(value, environment):
+    """Bind only referenced destinations and titles, independent of definition line numbers."""
+    if not environment.get('references'):
+        return value
+    links = [(token.meta['label'], token.attrGet('href') or token.attrGet('src'), token.attrGet('title'))
+             for token in inline_tokens(value, environment) if token.meta.get('label')]
+    return value + '\x00' + json.dumps(links) if links else value
+
+
 def contract(issue):
     """Bind the review to the prepared task, independent of check marks and progress notes."""
-    return {key: hashlib.sha256(value.encode()).hexdigest()
+    return {key: hashlib.sha256(contract_value(value, issue.environment).encode()).hexdigest()
             for key, value in (issue.fields | issue.requirements).items()}
 
 
@@ -73,8 +84,8 @@ def check_run(run, current):
 
 def review_matches(review, issue, current):
     actor = review.get('by')
-    return (complete(actor) and identity(actor) == identity(issue.fields.get('Revisa', ''))
-            and identity(actor) != identity(issue.fields.get('Implementa', ''))
+    return (complete(actor) and identity(actor) == identity(issue.fields.get('Revisa', ''), issue.environment)
+            and identity(actor) != identity(issue.fields.get('Implementa', ''), issue.environment)
             and same_version(current, review.get('version'))
             and artifact(review.get('link'), current, review=True))
 
