@@ -20,7 +20,7 @@ def trigger(pull):
     target['base']['repo'] = {'id': 16}
     target['head'].update(repo={'id': 28}, ref=SOURCE)
     return {'action': 'completed', 'workflow_run': {
-        'id': 501, 'event': 'pull_request', 'status': 'completed', 'conclusion': 'success',
+        'id': 501, 'run_attempt': 1, 'event': 'pull_request', 'status': 'completed', 'conclusion': 'success',
         'path': '.github/workflows/quality.yml', 'repository': {'id': 16, 'full_name': REPOSITORY},
         'head_repository': {'id': 28}, 'head_branch': SOURCE, 'head_sha': REVISION, 'pull_requests': [target]}}
 
@@ -33,6 +33,70 @@ def settings():
 class TrustedReview(unittest.TestCase):
     def review(self, pull, event, **changes):
         return dispatch(event, settings() | changes, read=pull.read, query=pull.query, writer=self.fail)
+
+    def test_only_valid_attempts_can_identify_an_upstream_run(self):
+        for attempt in (None, False, True, 0, -1, '1', 1.5, {}):
+            with self.subTest(attempt=attempt):
+                pull = Pull()
+                event = trigger(pull)
+                if attempt is None:
+                    del event['workflow_run']['run_attempt']
+                else:
+                    event['workflow_run']['run_attempt'] = attempt
+                report = self.review(pull, event)
+                self.assertEqual(report['outcome'], 'blocked')
+                self.assertNotIn('upstream', report)
+                self.assertFalse(pull.calls)
+
+    def test_invalid_branch_names_never_identify_a_pull_or_trigger_a_lookup(self):
+        for side in ('head', 'base'):
+            for name in ('   ', '\n', 'main ', 'main\x00', 'dos ramas', 'a..b', 'a/.b', 'a/', 'a.lock'):
+                for conclusion in ('success', 'failure'):
+                    with self.subTest(side=side, name=name, conclusion=conclusion):
+                        pull = Pull()
+                        event = trigger(pull)
+                        run = event['workflow_run']
+                        run['conclusion'] = conclusion
+                        run['pull_requests'][0][side]['ref'] = name
+                        if side == 'head':
+                            run['head_branch'] = name
+                        report = self.review(pull, event)
+                        self.assertEqual(report['outcome'], 'blocked')
+                        self.assertEqual(report['upstream'], {'run': 501, 'attempt': 1})
+                        self.assertFalse(pull.calls)
+
+    def test_each_attempt_traces_only_verified_metadata_even_when_approval_fails(self):
+        pull = Pull()
+        event = trigger(pull)
+        run = event['workflow_run']
+        target = run['pull_requests'].pop()
+        trace = {'run': 501, 'attempt': 1}
+        missing = self.review(pull, event)
+        self.assertEqual(missing['upstream'], trace)
+        self.assertEqual(missing['outcome'], 'blocked')
+        run['pull_requests'] = [target | {'number': 'reservado'}]
+        invalid = self.review(pull, event)
+        self.assertEqual(invalid['upstream'], trace)
+        self.assertNotIn('reservado', json.dumps(invalid))
+        run['pull_requests'] = [target]
+        trace.update(number=41, head=REVISION, base=BASE)
+        run['conclusion'] = 'cancelled'
+        cancelled = self.review(pull, event)
+        self.assertEqual(cancelled['upstream'], trace)
+        self.assertEqual(cancelled['outcome'], 'reported')
+        self.assertFalse(pull.calls)
+        run.update(conclusion='success', run_attempt=2)
+        trace['attempt'] = 2
+        pull.pr['body'] = 'Closes #23'
+        for status, overrides in (('reported', {}), ('stale', {'GITHUB_SHA': '4' * 40})):
+            report = self.review(pull, event, **overrides)
+            self.assertEqual(report['outcome'], status)
+            self.assertEqual(report['upstream'], trace)
+            self.assertNotIn('pull', report)
+        pull.pr['body'] = 'Seguimiento de #23'
+        recovered = self.review(pull, event)
+        self.assertEqual(recovered['outcome'], 'ready')
+        self.assertEqual(recovered['upstream'], trace)
 
     def test_the_run_cannot_supply_an_approval_or_an_issue_writer(self):
         pull = Pull()
@@ -142,7 +206,7 @@ class TrustedReview(unittest.TestCase):
             self.assertEqual(publish(report, settings() | {'GITHUB_STEP_SUMMARY': str(summary)}), 0)
             self.assertEqual(json.loads(output.getvalue())['pull'], report['pull'])
             text = summary.read_text()
-            for value in ('#41', '501', REVISION, BASE):
+            for value in ('#41', '501', 'Intento 1', REVISION, BASE):
                 self.assertIn(value, text)
             self.assertNotIn('otra rama', text)
         pull.pr['body'] = ''

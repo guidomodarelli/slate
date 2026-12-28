@@ -67,10 +67,12 @@ def publish(result, environment):
         with Path(summary).open('a', encoding='utf-8') as stream:
             print('## Comprobación de entrega en GitHub\n', file=stream)
             print(OUTCOMES[outcome] + '\n', file=stream)
-            if 'pull' in result:
-                pull = result['pull']
-                print(f"PR #{pull['number']} · Pruebas {pull['run']} · Entrega `{pull['head']}` · "
-                      f"Base `{pull['base']}`\n", file=stream)
+            if 'upstream' in result:
+                source = result['upstream']
+                print(f"Pruebas {source['run']} · Intento {source['attempt']}\n", file=stream)
+                if 'number' in source:
+                    print(f"PR #{source['number']} · Entrega `{source['head']}` · "
+                          f"Base `{source['base']}`\n", file=stream)
             for error in result['errors'][:30]:
                 print(f"- {error['message']}", file=stream)
             if len(result['errors']) > 30:
