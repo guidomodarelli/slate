@@ -69,6 +69,8 @@ class TransitionTests(unittest.TestCase):
                     self.assertIn('D04', {error['id'] for error in report['errors']})
 
     def test_invisible_block_reasons_do_not_justify_a_suspension(self):
+        original = evaluate(history())
+        self.assertEqual((original[0], original[1]['state']), (0, 'Done'))
         for reason in ('&nbsp;', '[](https://example.org)'):
             with self.subTest(reason=reason):
                 events = history()
@@ -78,6 +80,9 @@ class TransitionTests(unittest.TestCase):
                 self.assertEqual(report['state'], 'Ready')
                 self.assertEqual(report['errors'][0]['id'], 'T03')
                 self.assertIn('motivo', report['errors'][0]['correction'])
+                self.assertFalse(report['ok'])
+                self.assertIsNone(report['blocker'])
+                self.assertEqual(evaluate(history()), original)
 
     def test_blocked_is_not_done_and_resolution_is_required_to_resume(self):
         events = history()
