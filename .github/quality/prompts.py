@@ -28,15 +28,33 @@ REVERSED_SUFFIX = re.compile(rf'(?:{TRAILING_MARK}|[#+]+(?={TRAILING_MARK}|$))+'
 ANGLE_PAIR = re.compile(r'(?<!\w)<(?!https?://|=)([^<>]+)>', re.I)
 OPEN_PROMPT = re.compile(r'(?<!\w)<(?!https?://)[^\W\d_][^<>]*$', re.I)
 EXPRESSION = re.compile(r'\s(?:y|o|and|or)\s|[,;]|[-=]$', re.I)
+
+
+def phrases(*alternatives):
+    """A mark can split a word or separate two words. Match both without joining unrelated words."""
+    fragment = rf'[{LIST_SYMBOLS}]*'
+    boundary = rf'[\s{LIST_SYMBOLS}]+'
+    patterns = []
+    for alternative in alternatives:
+        words = (fragment.join(re.escape(char) for char in word) for word in alternative.split())
+        patterns.append(boundary.join(words))
+    return '(?:' + '|'.join(patterns) + ')'
+
+
+EXAMPLE_OR_PENDING = phrases('ejemplo', 'pendiente')
+REPLACE_HERE = phrases('escribir aquí', 'escribir aqui', 'reemplazar aquí', 'reemplazar aqui', 'nombre del revisor')
 MARKER = re.compile(
-    r'\[\s*(?:ejemplo|pendiente|todo|completar|escribir aqu[ií]|reemplazar aqu[ií]|nombre del revisor)\b|'
-    r'\(\s*(?:ejemplo|todo|pendiente)\s*\)|\(\s*(?:completar\b|todo\s*:|pendiente de definir)|'
-    r'^\(\s*ejemplo\s*:|\{\{[^{}]*\}\}', re.I)
-PENDING = re.compile(r'\b(?:TBD|FIXME|XXX|lorem ipsum|por definir|por confirmar|por decidir)\b', re.I)
-EXAMPLE_START = re.compile(r'^ejemplo\s+de\b', re.I)
+    rf'\[\s*(?:{EXAMPLE_OR_PENDING}|{phrases("todo", "completar")}|{REPLACE_HERE})\b|'
+    rf'\(\s*(?:{EXAMPLE_OR_PENDING}|{phrases("todo")})\s*\)|'
+    rf'\(\s*(?:{phrases("completar")}\b|{phrases("todo")}\s*:|{phrases("pendiente de definir")})|'
+    rf'^\(\s*{phrases("ejemplo")}\s*:|' r'\{\{[^{}]*\}\}', re.I)
+PENDING = re.compile(
+    rf'\b{phrases("TBD", "FIXME", "XXX", "lorem ipsum", "por definir", "por confirmar", "por decidir")}\b', re.I)
+EXAMPLE_START = re.compile('^' + phrases('ejemplo de') + r'\b', re.I)
 PROMPT_START = re.compile(
-    r'^(?:ejemplo(?:\s+sin completar|\s*:|$)|pendiente(?: de (?:definir|confirmar|decidir)\b|\s*:|$)|'
-    r'N/?A\b|TODO:|completar aqu[ií]|(?:escribir|reemplazar) aqu[ií]|nombre del revisor)', re.I)
+    rf'^(?:{EXAMPLE_OR_PENDING}(?:\s*:|$)|{phrases("ejemplo sin completar")}|'
+    rf'{phrases("pendiente de definir", "pendiente de confirmar", "pendiente de decidir")}\b|'
+    rf'{phrases("N/A", "NA")}\b|{phrases("TODO:", "completar aquí", "completar aqui")}|{REPLACE_HERE})', re.I)
 
 
 def active_tokens(tokens):
@@ -110,15 +128,21 @@ def has_instruction(text):
 
 def instruction_text(label):
     """Compare the words of a prompt without changing shell operators or the original contract."""
-    words = label.translate(SKIP_SYMBOLS).split()
-    return ' '.join(word for word in words if word.strip('-+#'))
+    # A separate closing angle can belong to an instruction such as < nombre >.
+    markers = LIST_SYMBOLS + ('-+#*' if '<' in label else '-+#*>')
+    return ' '.join(word for word in label.split() if word.strip(markers))
+
+
+def single_word(text):
+    """Check one-word placeholders even when a display mark separates their letters."""
+    return ''.join(text.translate(SKIP_SYMBOLS).casefold().split())
 
 
 def is_placeholder(text):
     """Use the same empty and instructional values for labels and destinations."""
     text = text.strip(DECORATION)
     return (not any(char.isalnum() for char in text)
-            or text.casefold() in {'todo', 'completar'}
+            or single_word(text) in {'todo', 'completar'}
             or has_instruction(text) or bool(PROMPT_START.search(text)))
 
 

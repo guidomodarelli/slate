@@ -393,7 +393,13 @@ class TemplateTests(unittest.TestCase):
             for phrase in ('Ejemplo {} de tarea', 'Pendiente de {} confirmar', 'Escribir {} aquí'):
                 with self.subTest(phrase=phrase, marker=marker):
                     self.assert_reference(original.replace(objective, phrase.format(marker)), 'Objetivo')
-        for value in ('TO[x]DO', 'Ej[ ]emplo de tarea', 'completar [<!-- nota --> x ] aquí',
+        for value in ('Ejemplo[x]de tarea', 'Ej[ ]emplo[x]de tarea', 'Escribir[x]aquí',
+                      'Ejemplo de[x]tarea', 'E[ ]jemplo[x]de[ ]tarea', 'Ejemplo[x]de tarea [Ficha](./datos.md)',
+                      'TO [x] DO', '[Ejemplo](./datos.md)[x]de tarea', 'Ejemplo[x]de [tarea](./datos.md)',
+                      'Pendiente de[x]confirmar', 'Ejemplo&#x2611;de tarea', 'Ejemplo * de tarea',
+                      'Pendiente de * confirmar', 'Ejemplo [x] > de tarea', 'Ejemplo [x] * de tarea',
+                      'Nom[x]bre[x]del[x]revisor', 'Por[x]decidir', 'Lorem[x]ipsum',
+                      'TO[x]DO', 'Ej[ ]emplo de tarea', 'completar [<!-- nota --> x ] aquí',
                       'Nombre [x] del revisor', 'Ejemplo [x] de tarea [con notas](./datos.md)'):
             with self.subTest(unanswered=value):
                 self.assert_reference(original.replace(objective, value), 'Objetivo')
@@ -414,6 +420,8 @@ class TemplateTests(unittest.TestCase):
                       '> [Ejemplo de datos][ficha]\n\n[ficha]: ./datos.md', 'Versión 1.2.3', '#129',
                       'Mostrar «Pendiente [x] de confirmar» en el visor.', 'Comparar A + B con A - B.',
                       'Revisar la opción [x] en el informe.', '[Ejemplo [x] de datos](./datos.md)',
+                      '[Ej[ ]emplo[x]de datos](./datos.md)', 'Medir 2 > 1 y 1 < 2 en la tabla.',
+                      'Ejemplode es el nombre del recurso.', 'Identificar el archivo loremipsum.txt.',
                       '- [ **x** ] [Ejemplo de datos](./datos.md)',
                       '1. [ ~~previo~~ X ]<!-- nota --> ![Ejemplo de datos](./datos.png)',
                       '- [<!--nota--> x ] [Ejemplo de datos][f]\n\n[f]: ./datos.md'):

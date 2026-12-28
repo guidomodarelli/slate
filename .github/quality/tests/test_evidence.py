@@ -108,6 +108,47 @@ class EvidenceTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(steps(command), repair)
 
+    def test_redirects_cannot_complete_a_marker_or_hide_a_real_command(self):
+        repair = ('ERROR: Se usó una redirección como parte de la acción de CA01. '
+                  'POR QUÉ: El nombre del archivo podría completar una instrucción pendiente. '
+                  'CÓMO: Revisá la acción anterior a la redirección y repetí verify-issue-evidence.')
+        for marker in ('> # nota', '>> # nota', '1. > # nota', '- [x] > # comprobar',
+                       'completar <entrada>salida', 'TODO<input>output', '- [x] completar <entrada >salida',
+                       'reemplazar 0<entrada>salida', '1. **completar**<entrada>salida',
+                       'TO<!-- nota -->DO<entrada>salida', '- [x] TO<em>D</em>O<entrada>salida',
+                       'completar <entrada>salida # </entrada>', 'TODO<input>output && echo "</input>"'):
+            with self.subTest(marker=marker):
+                self.assertFalse(steps(marker), repair)
+                request = sample()
+                request['current']['runs']['read']['command'] = marker
+                self.assert_rejected(bind_snapshot(request), 'CA01')
+        for command in ('cat<entrada>salida', '- [x] cat <entrada>salida', '1. **cat**<entrada>salida'):
+            with self.subTest(command=command):
+                self.assertTrue(steps(command), repair)
+
+    def test_shell_continuations_require_an_action_and_preserve_listed_tests(self):
+        repair = ('ERROR: La continuación de CA01 no se distinguió de una casilla. '
+                  'POR QUÉ: Una prueba de shell puede continuar en otra línea o terminar en el comando nulo. '
+                  'CÓMO: Revisá la prueba y la acción tras el operador y repetí verify-issue-evidence.')
+        pending = ('[ -f datos ] &&', '[ -f datos ] ||\n# nota', '[ -f datos ] && \\\n TODO',
+                   '[ -f datos ] &&\n 2>salida', '[ -f datos ] ||\n [ -s otro ] &&\n TODO',
+                   '1. [ x ] || :', '- [x] [ x ] &&\n :', '- [x] [ x ] 2>&1', 'TODO\ncat datos')
+        valid = ('[ -f datos ] &&\n cat datos', '[ -f datos ] && \\\n cat datos',
+                 '1. [ -f datos ] || :', '- [x] [ -f datos ] || :', '1. [[ x ]] || :',
+                 '- [x] [ -f datos ] && : # revisado', '1. [ -s datos ] || \\\r\n : 2>&1',
+                 '[ -f datos ] && # nota\n cat datos', '[ -f datos ] |\n cat',
+                 '[ -f datos ] ||\n [ -s otro ] &&\n cat otro', '[ x ] &&\n git grep TODO')
+        for expected, commands in ((False, pending), (True, valid)):
+            for command in commands:
+                with self.subTest(command=command):
+                    request = sample()
+                    request['current']['runs']['read']['command'] = command
+                    if expected:
+                        self.assertEqual(execute(EVIDENCE, bind_snapshot(request))[0], 0, repair)
+                    else:
+                        self.assert_rejected(bind_snapshot(request), 'CA01')
+                    self.assertEqual(steps(command), expected, repair)
+
     def test_checkbox_commands_require_an_action_and_preserve_shell_syntax(self):
         repair = ('ERROR: La orden de CA01 no se clasificó por su acción. '
                   'POR QUÉ: Una casilla puede ocultar una instrucción pendiente o parecer una prueba de shell. '
@@ -119,6 +160,8 @@ class EvidenceTests(unittest.TestCase):
                    '- [x] **2>errores TODO**', '- [x] `<entrada TODO >>salida`', '**2>errores TODO**',
                    '`2>errores TODO`', '1. **2>errores *T*ODO**', '~~1. git status~~',
                    '~~1. [x] cat prueba~~', '~~<entrada cat >>salida~~', '- [x] Ejemplo [x] de tarea',
+                   'Ejemplo[x]de tarea', 'Ej[ ]emplo[x]de tarea', 'Escribir[x]aquí', 'Ejemplo * de tarea',
+                   'T[ ]ODO # comentario', 'com[ ]pletar', 'Reempla[x]zar', 'TO[x]DO', 'TO [x] DO',
                    'Escribir [x] aquí', 'completar # nota', 'reemplazar # comentario', 'completar [x] # nota',
                    '- [ x ] # TODO', '- [ x ] <!-- nota -->', '- [ x ]<!-- nota -->TODO',
                    '1. [ x ] <!-- nota --> TODO', '- [ x ] <pendiente>', '- [ x ] &lt;pendiente&gt;',
