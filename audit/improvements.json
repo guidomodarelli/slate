@@ -4215,6 +4215,49 @@
         "verification/studio.md",
         "skill-rules/revisor-reels.md"
       ]
+    },
+    {
+      "id": "M117",
+      "title": "Conservá la cadencia elegida y el nivel relativo de cada pieza al unir",
+      "area": "sound",
+      "impact": "high",
+      "status": "done",
+      "source": "Una pausa válida podía parecer un cambio de locución al compararla contra el tiempo del crudo. Dos tomas niveladas por separado podían parecer un salto de volumen al unirlas.",
+      "date": "2026-12-28",
+      "commit": "840553a",
+      "evidence": "Se reconstruye el ensayo desde el máster reservado y se comparan la señal y las palabras reubicadas. La reserva vincula el mapa de tiempo, el corte, el WAV y la transcripción. Al unir, se ajusta solo la referencia con la ganancia relativa medida de cada sección y se vuelve a comprobar la mezcla entera.",
+      "verified_by": "Se comprobó una pausa de 100 ms, la compensación de tiempo y una variación de velocidad. Se rechazaron el intercambio de mapa, una frase cruda atenuada y una caída local después de unir dos piezas con 12 dB de diferencia de normalización. En dos aperturas aisladas de un ensayo real se recuperaron las 161 palabras y 2.330.880 muestras por canal.",
+      "files": [
+        "cutting/studio_edit.py",
+        "cutting/piece_voice.py",
+        "verification/studio_lock.py",
+        "verification/studio_match.py",
+        "verification/studio.md",
+        "styles/kinetic/tests/test_dialogue.py",
+        "cutting/tests/test_join_pieces.py"
+      ]
+    },
+    {
+      "id": "M118",
+      "title": "Contá una vez cada palabra enmascarada y respetá los tiempos de la primera mirada",
+      "area": "visual_review",
+      "impact": "medium",
+      "status": "done",
+      "source": "Al cambiar la máscara se duplicaba o perdía una palabra del relato. Un recorte posterior podía invalidar el segundo de una duda registrada en la primera prueba.",
+      "date": "2026-12-28",
+      "commit": "840553a",
+      "evidence": "El inventario y la medición de lectura reúnen los cuadros de cada palabra por bloque y posición, manteniendo por separado las mediciones físicas. La lectura independiente registra la duración comprobada de su copia. Se puede comprobar también con el original archivado bajo su huella.",
+      "verified_by": "Se probó un texto repetido delante y detrás del cuerpo, la palabra que cambia de contenido y una lectura continua repartida entre capas. Una observación a los 23 s de una copia de 24 s siguió siendo válida al recortar a 22 s. Una marca fuera de la copia original siguió bloqueada al ampliar el montaje.",
+      "files": [
+        "verification/layout_checks.py",
+        "verification/reel_contracts.py",
+        "verification/visual_narrative/plan.py",
+        "verification/visual_narrative/review.py",
+        "verification/visual_narrative/media.py",
+        "verification/tests/test_visual_narrative.py",
+        "verification/tests/test_silent_piece.py",
+        "skill-rules/revisor-reels.md"
+      ]
     }
   ],
   "renamed_paths": [

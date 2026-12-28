@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 202 hechas (30 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 204 hechas (30 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (202)
+## Hecho (204)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -212,6 +212,8 @@
 | 2026-12-28 | `7bae1fb` | M114 | **Impedir que el mezclador lea un crudo por omisión.** Kinetic separa el ingreso de medios de la mezcla. Una prueba expresiva pendiente y una ruta se rechazan antes de escribir la salida. El motor de EKIA también exige su etapa de preparación y controla el archivo aislado antes de abrirlo. | Se reprodujo la mezcla directa de la entrada de v26 antes de corregirla. El intento posterior se detuvo sin escribir el WAV. Se probaron la lectura en mono, la voz con música, las mezclas de origen real y generado, el reintento idéntico y el reemplazo de archivos. |
 | 2026-12-28 | `e927336` | M115 | **Compartir el destino de cada prueba entre Slate y el director.** La plantilla del editor define las carpetas de proyectos y avances y los nombres de ambas pruebas. Los identificadores internos son autonomy e independence. El director guarda que todavía falta la revisión antes de entregar el borrador. | Se abrió el informe escrito por el director, se encontró una sola advertencia pendiente y se comprobaron ambas copias sin voz en la ubicación prevista. Se contrastó la ficha de Multitas con la que utiliza el motor y se rechazaron rutas externas, nombres repetidos y enlaces. |
 | 2026-12-28 | `4810648` | M116 | **Conservá la voz de estudio al editar y unir el gancho y el cuerpo.** Cada pieza tiene su propia referencia. Antes de unir se verifica cada parte y se arma la referencia del montaje en su tiempo real. La última comprobación usa el MP4 con sus subtítulos. Las pausas se conservan con tiempos coincidentes y la locución excluye el relleno de decodificación AAC. | Se reprodujeron los cuatro fallos. Pasaron pruebas de piezas con una y dos fuentes, voz real y generada, cambio de máster, entrega interrumpida, palabra inicial incorrecta y subtítulos. Un trabajo automático mantuvo los 514 bytes de su transcripción y en la v26 se cotejaron 366 ventanas del MP4 y las 376.800 muestras del cierre aislado. |
+| 2026-12-28 | `840553a` | M117 | **Conservá la cadencia elegida y el nivel relativo de cada pieza al unir.** Se reconstruye el ensayo desde el máster reservado y se comparan la señal y las palabras reubicadas. La reserva vincula el mapa de tiempo, el corte, el WAV y la transcripción. Al unir, se ajusta solo la referencia con la ganancia relativa medida de cada sección y se vuelve a comprobar la mezcla entera. | Se comprobó una pausa de 100 ms, la compensación de tiempo y una variación de velocidad. Se rechazaron el intercambio de mapa, una frase cruda atenuada y una caída local después de unir dos piezas con 12 dB de diferencia de normalización. En dos aperturas aisladas de un ensayo real se recuperaron las 161 palabras y 2.330.880 muestras por canal. |
+| 2026-12-28 | `840553a` | M118 | **Contá una vez cada palabra enmascarada y respetá los tiempos de la primera mirada.** El inventario y la medición de lectura reúnen los cuadros de cada palabra por bloque y posición, manteniendo por separado las mediciones físicas. La lectura independiente registra la duración comprobada de su copia. Se puede comprobar también con el original archivado bajo su huella. | Se probó un texto repetido delante y detrás del cuerpo, la palabra que cambia de contenido y una lectura continua repartida entre capas. Una observación a los 23 s de una copia de 24 s siguió siendo válida al recortar a 22 s. Una marca fuera de la copia original siguió bloqueada al ampliar el montaje. |
 
 ## En curso (1)
 
