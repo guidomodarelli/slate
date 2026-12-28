@@ -29,7 +29,7 @@ En `current.runs` asigná una clave estable a cada ejecución. Para cada una reg
 | Campo | Cómo comprobarlo |
 | --- | --- |
 | `case`, `covers` | Usá `positive`, `negative`, `edge`, `regression` e `integration` sobre los criterios. Una inspección adicional usa `inspection`. Enumerá los ID que ejercita la prueba. El criterio y su verificador comparten la ejecución que prueba el comportamiento |
-| `command`, `date` | Orden exacta, incluidas las redirecciones, o pasos manuales reproducibles y fecha UTC, por ejemplo `2026-01-01T11:00:00Z` |
+| `command`, `date` | Orden exacta con sus redirecciones o pasos manuales reproducibles. El primer paso debe describir la acción. Los comentarios, las casillas vacías y las instrucciones pendientes como `TODO &&` o `completar aquí` carecen de acción. Sí se admite buscar esos textos con `git grep TODO` o indicar un paso manual concreto. Registrá la fecha en UTC, por ejemplo `2026-01-01T11:00:00Z` |
 | `expected`, `observed`, `result` | Escribí el dato esperado antes de probar. Registrá el observado con las mismas unidades y formato. Solo `passed` con igualdad de ambos textos da conformidad. En un caso adverso se espera el rechazo concreto. Conservá el detalle del fallo si no coincide |
 | `version`, `files` | Versión evaluada y mapa de rutas a huellas de las entradas exactas de esa prueba |
 | `link` | Enlace HTTPS a la ejecución de Actions, a un comentario específico de la propia tarea o a un archivo fijado por SHA en GitHub. Para contenido, enlazá la comprobación de esa versión desde la tarea. Sin parámetros de consulta |

@@ -1,8 +1,6 @@
 name: Revisión del cierre de tareas
 
 on:
-  pull_request_target:
-    types: [opened, edited, reopened, synchronize, ready_for_review]
   issues:
     types: [closed]
 
@@ -24,7 +22,6 @@ jobs:
     outputs:
       outcome: ${{ steps.review.outputs.outcome }}
     steps:
-      # Both events use the default branch SHA. Never check out or execute the PR head here.
       - name: Leer los controles de la rama de confianza
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -36,7 +33,7 @@ jobs:
         id: review
         env:
           GH_TOKEN: ${{ github.token }}
-          QUALITY_MODE: ${{ github.event_name == 'pull_request_target' && vars.QUALITY_GATE == 'enforce' && 'enforce' || 'report' }}
+          QUALITY_MODE: report
         run: python3 .github/quality/workflow.py < "$GITHUB_EVENT_PATH"
 
   reopen:

@@ -2,13 +2,11 @@
 import re
 
 from artifacts import DIGEST, FLOATING, artifact, complete, same_version
+from delivery_fields import DELIVERY_FIELDS, allowed_sections
 from issue import finding, parse
 from references import VERSION, proof_identity, resolve
 from review import verify as verify_review
 from transitions import DONE, REVIEW, VERIFY, verify as verify_history
-
-
-DELIVERY_FIELDS = {'issue', 'current', 'audit', 'evidence'}
 
 
 def latest(events, state):
@@ -124,5 +122,8 @@ def verify(request):
     if history.state != DONE:
         return [finding('D01', 'Falta completar el trabajo y su verificación.',
                         'Completá las etapas, resolvé los bloqueos y verificá todas las casillas.')], []
+    if not allowed_sections(request):
+        return [finding('D02', 'Hay datos ajenos al registro de entrega.',
+                        'Separá los datos locales y volvé a comprobar la entrega y el dictamen.')], []
     errors = list(final_checks(request))
     return errors, [] if errors else identifiers

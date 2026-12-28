@@ -5,15 +5,18 @@ from pathlib import Path
 import re
 
 from checks import readiness
-from closure import UNCERTAIN, blocked, result
 from deliveries import confirm_scope
 from dependencies import inspect
 from github_api import GitHubError, get, paged, request
 from issue import finding
-from references import COMMIT, REFERENCE, REPOSITORY, resolve
+from markdown_rows import MARKDOWN
+from prompts import normalized_text
+from references import REFERENCE, REPOSITORY, resolve, valid_commit
+from workflow_results import PULL_REVIEW, UNCERTAIN, blocked, result
 
 CLOSE = re.compile(r'\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?\s+(' + REFERENCE.pattern + r')(?![\w-])', re.I)
-TRACK = re.compile(r'(?im)^Seguimiento de (' + REFERENCE.pattern + r')(?![\w-])')
+TRACK_LINE = re.compile(r'\s*(?:(?:[-+*]|[0-9]{1,9}[.)])\s+)?Seguimiento\s+de\b', re.I)
+TRACK = re.compile(r'Seguimiento de[ \t]+(.+)', re.ASCII | re.I)
 
 
 def closing_links(repository, number):
@@ -47,7 +50,7 @@ def native_targets(data, repository, number, head):
 
 def commit_id(entry):
     value = entry.get('sha') if isinstance(entry, dict) else None
-    if not isinstance(value, str) or not COMMIT.fullmatch(value):
+    if not valid_commit(value):
         raise GitHubError('incomplete')
     return value.lower()
 
@@ -59,7 +62,7 @@ class PullRevision:
     state: str
     head: str
     branch: str
-    base: str | None
+    base: str
     commits: int
     body: str
 
@@ -75,7 +78,7 @@ def revision(pull, repository, number):
             or 'body' not in pull or not isinstance(pull['body'], (str, type(None)))):
         raise GitHubError('incomplete')
     return PullRevision(number, pull['state'], commit_id(pull.get('head')), base['ref'],
-                        commit_id(base) if 'sha' in base else None, pull['commits'], pull['body'] or '')
+                        commit_id(base), pull['commits'], pull['body'] or '')
 
 
 def closing_targets(read, query, repository, pull, path):
@@ -97,27 +100,86 @@ def closing_targets(read, query, repository, pull, path):
     return targets
 
 
+def tracking_lines(parts):
+    """Expose a partially formatted reference, but leave whole examples in code alone."""
+    row = []
+    for part in parts:
+        if part.type in ('softbreak', 'hardbreak'):
+            yield row
+            row = []
+        else:
+            row.append(part)
+    yield row
+
+
+def tracking_references(body, repository):
+    """Only a complete, visible line of a top-level paragraph can link a task."""
+    references = set()
+    lines = body.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    tokens = MARKDOWN.parse(body)
+    for index, token in enumerate(tokens):
+        if token.type != 'inline' or not token.map:
+            continue
+        start, end = token.map
+        originals = {line.rstrip() for line in lines[start:end]}
+        for row in tracking_lines(token.children or ()):
+            if not any(part.type == 'text' and part.content.strip() for part in row):
+                continue
+            # Detect a visible prefix even when punctuation, code or a link splits it into several spans.
+            line = ''.join(part.content for part in row if part.type in ('text', 'code_inline'))
+            if not TRACK_LINE.match(normalized_text(line)):
+                continue
+            if (token.level != 1 or tokens[index - 1].type != 'paragraph_open' or line.rstrip() not in originals
+                    or any(part.type != 'text' for part in row)):
+                return None
+            match = TRACK.fullmatch(line)
+            value = match[1].strip().removesuffix('.') if match else ''
+            subject = resolve(value.lower(), repository) if value.isascii() else None
+            if not subject:
+                return None
+            references.add(subject)
+    return references
+
+
 def check_pull(payload, repository, branch, read, query):
-    number = payload.get('number') if isinstance(payload, dict) else None
+    event = payload.get('pull_request') if isinstance(payload, dict) else None
+    if (not isinstance(event, dict) or type(payload.get('number')) is not int
+            or payload['number'] != event.get('number')
+            or payload.get('action') not in ('opened', 'edited', 'reopened', 'synchronize', 'ready_for_review')):
+        raise GitHubError('incomplete')
+    return check_target(event, repository, branch, read, query)
+
+
+def check_target(event, repository, branch, read, query, *, trusted=None):
+    """Compare the event's immutable association with a fresh view of the pull."""
+    number = event.get('number')
     if type(number) is not int or number < 1 or not REPOSITORY.fullmatch(repository):
         raise GitHubError('incomplete')
     path = f'repos/{repository}/pulls/{number}'
-    event = payload.get('pull_request')
-    if (payload.get('action') not in ('opened', 'edited', 'reopened', 'synchronize', 'ready_for_review')
-            or not isinstance(event, dict) or type(event.get('number')) is not int or event['number'] != number
-            or str(event.get('url')).lower() != 'https://api.github.com/' + path):
+    if str(event.get('url')).lower() != 'https://api.github.com/' + path:
         raise GitHubError('incomplete')
+    base = event.get('base')
+    if not isinstance(base, dict) or not isinstance(base.get('ref'), str) or not base['ref']:
+        raise GitHubError('incomplete')
+    event_base, event_head = commit_id(base), commit_id(event.get('head'))
+    if trusted is not None and base['ref'] == branch and event_base != trusted:
+        return result(PULL_REVIEW, 'stale')
     pull = revision(read(path), repository, number)
-    if pull.state != 'open' or commit_id(event.get('head')) != pull.head:
-        return result('stale')
+    if (pull.state != 'open' or event_head != pull.head
+            or event_base != pull.base or base['ref'] != pull.branch):
+        return result(PULL_REVIEW, 'stale')
     if pull.branch != branch:
-        return result('deferred')
+        return result(PULL_REVIEW, 'deferred')
     if closing_targets(read, query, repository, pull, path):
-        return result('reported', [finding('D04', 'El PR propone cerrar antes de verificar la integración.',
+        return result(PULL_REVIEW, 'reported', [finding('D04', 'El PR propone cerrar antes de verificar la integración.',
                                           'Quitá las referencias de cierre y usá Seguimiento de #23 con el número real.')])
-    references = {resolve(match[1].lower(), repository) for match in TRACK.finditer(pull.body)}
+    references = tracking_references(pull.body, repository)
+    if references is None:
+        error = finding('Tarea', 'La línea de seguimiento está incompleta o tiene un formato inválido.',
+                        'Escribí Seguimiento de #23 en una línea propia por tarea, con su número real.')
+        return result(PULL_REVIEW, 'reported', [dict(error, code='reference')])
     if not references:
-        return result('unlinked')
+        return result(PULL_REVIEW, 'unlinked')
     errors = []
     graphs = []
     initial = cache(read)
@@ -125,7 +187,7 @@ def check_pull(payload, repository, branch, read, query):
         graph = inspect(subject, repository, read=initial)
         graphs.append(graph)
         if any(error['code'] in UNCERTAIN for error in graph.errors):
-            return result('blocked', graph.errors)
+            return result(PULL_REVIEW, 'blocked', graph.errors)
         errors.extend(graph.errors)
         if subject in graph.issues:
             issue = graph.documents[subject]
@@ -134,7 +196,7 @@ def check_pull(payload, repository, branch, read, query):
                                       'Comprobá si corresponde reabrirla o corregí el número de seguimiento.'))
             errors.extend(readiness(graph.issues[subject]))
     if errors:
-        return result('reported', errors)
+        return result(PULL_REVIEW, 'reported', errors)
 
     # Start a fresh pass only after inspecting the last reference. Shared dependencies
     # need one network read per pass. Commit messages remain immutable for the same IDs.
@@ -144,8 +206,8 @@ def check_pull(payload, repository, branch, read, query):
             confirm_scope(graph, subject, final, root_checked_separately=False)
     if (native_targets(query(repository, number), repository, number, pull.head)
             or revision(read(path), repository, number) != pull):
-        return result('stale')
-    return result('ready')
+        return result(PULL_REVIEW, 'stale')
+    return result(PULL_REVIEW, 'ready')
 
 
 def handle_pull(payload, repository, branch, *, read=get, query=closing_links):
@@ -153,4 +215,4 @@ def handle_pull(payload, repository, branch, *, read=get, query=closing_links):
     try:
         return check_pull(payload, repository.lower(), branch, read, query)
     except GitHubError as error:
-        return blocked(error)
+        return blocked(PULL_REVIEW, error)

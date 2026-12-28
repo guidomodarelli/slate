@@ -553,6 +553,43 @@ class EvidenceTests(unittest.TestCase):
                 request['current']['runs']['read'].update(expected=outcome, observed=outcome)
                 self.assertEqual(execute(EVIDENCE, bind_snapshot(request))[0], 0)
 
+    def test_comments_and_control_operators_do_not_supply_an_action(self):
+        for marker in ('# TODO', '  # sin pasos', 'TODO # completar', 'TODO &&', 'TODO && echo',
+                       'TBD&', 'TODO: completar', 'FIXME; echo', 'TODO #', '&nbsp;', '[](<./informe>)',
+                       'T\u200bODO # comentario', '2>salida # TODO', '# datos\n# pendiente',
+                       '<datos.json pendiente && cat', 'TODO\nprobar', 'TODO&nbsp;# pendiente',
+                       'pendiente de definir', 'pendiente de confirmar', 'TODO... completar',
+                       '// TODO', '/* pendiente */', '>>salida && # pendiente', '[ ] # TODO',
+                       '[ ] TODO', '- [ ] TODO', 'completar aquí', 'ejemplo sin completar',
+                       '`TODO` # completar', '**TODO** # completar', '"TODO" # completar',
+                       '2>error.txt **TBD** &&', '0<entrada // comentario', '<!-- comprobar -->',
+                       'por definir # ejemplo', 'pendiente de decidir', '2>salida || # pendiente',
+                       '(TBD)', "'TBD' # completar", '_completar_ # pendiente', '- TODO', '@TODO',
+                       '& # pendiente', '[...] # TODO', '- # pendiente', '__TODO__ # falta', 'completar: # TODO',
+                       '[x] TODO', '[X] pendiente de definir', '1. TODO', '1) TODO', '2>log 3. TODO',
+                       '1. [x] TODO', '- [x] TODO', '2. **TODO** # completar', '1. # TODO',
+                       '1. // TODO', '[x] /* pendiente */', '- [ ] 2>log // TODO'):
+            with self.subTest(marker=marker):
+                request = sample()
+                request['current']['runs']['reject']['command'] = marker
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assert_rejected(bind_snapshot(request), 'CA02', target)
+        for action in ('git grep TODO', 'git grep "# TODO"', 'python3 validar.py # repetir',
+                       '# comprobación\n\npython3 validar.py', 'Buscar la etiqueta TODO y volver a probar',
+                       'cat < entrada && git grep FIXME', '0<entrada python3 validar.py',
+                       'git grep "pendiente de definir"', 'Completar el formulario y pulsar Guardar',
+                       './TODO', 'git grep "ejemplo sin completar"', '[ -e resultado ] && cat resultado',
+                       '<entrada.txt cat >salida.txt', '<entrada.txt >salida.txt cat',
+                       '2>errores.txt <entrada.txt cat >salida.txt', '<entrada.txt cat > salida.txt',
+                       '1. Completar el formulario y pulsar Guardar', '2) git grep TODO',
+                       '1. <entrada.txt cat >salida.txt', '[x] git grep TBD', '1. >out git grep TODO',
+                       'Abrir la tarea #23 y comprobar el rechazo.', 'test -n "$valor" && echo "hay valor"'):
+            with self.subTest(command=action):
+                request = sample()
+                request['current']['runs']['reject']['command'] = action
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assertEqual(execute(target, bind_snapshot(request))[0], 0)
+
     def test_a_marker_as_data_or_an_initial_redirection_do_not_change_the_command(self):
         for action in ('git grep -n FIXME', '<entrada.json python3 -m unittest',
                        'test ! -e out.XXX', 'Buscar por definir en la guía', 'grep -rn TBD src',
