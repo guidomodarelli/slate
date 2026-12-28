@@ -553,6 +553,26 @@ class EvidenceTests(unittest.TestCase):
                 request['current']['runs']['read'].update(expected=outcome, observed=outcome)
                 self.assertEqual(execute(EVIDENCE, bind_snapshot(request))[0], 0)
 
+    def test_comments_and_control_operators_do_not_supply_an_action(self):
+        for marker in ('# TODO', '  # sin pasos', 'TODO # completar', 'TODO &&', 'TODO && echo',
+                       'TBD&', 'TODO: completar', 'FIXME; echo', 'TODO #', '&nbsp;', '[](<./informe>)',
+                       'T\u200bODO # comentario', '2>salida # TODO', '# datos\n# pendiente',
+                       '<datos.json pendiente && cat', 'TODO\nprobar', 'TODO&nbsp;# pendiente'):
+            with self.subTest(marker=marker):
+                request = sample()
+                request['current']['runs']['reject']['command'] = marker
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assert_rejected(bind_snapshot(request), 'CA02', target)
+        for action in ('git grep TODO', 'git grep "# TODO"', 'python3 validar.py # repetir',
+                       '# comprobación\n\npython3 validar.py', 'Buscar la etiqueta TODO y volver a probar',
+                       'cat < entrada && git grep FIXME', '0<entrada python3 validar.py',
+                       'Abrir la tarea #23 y comprobar el rechazo.', 'test -n "$valor" && echo "hay valor"'):
+            with self.subTest(command=action):
+                request = sample()
+                request['current']['runs']['reject']['command'] = action
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assertEqual(execute(target, bind_snapshot(request))[0], 0)
+
     def test_a_marker_as_data_or_an_initial_redirection_do_not_change_the_command(self):
         for action in ('git grep -n FIXME', '<entrada.json python3 -m unittest',
                        'test ! -e out.XXX', 'Buscar por definir en la guía', 'grep -rn TBD src',

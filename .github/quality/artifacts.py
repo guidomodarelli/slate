@@ -3,9 +3,10 @@ import hashlib
 import json
 import re
 from datetime import datetime, timezone
+from html import unescape
 from urllib.parse import unquote
 
-from prompts import incomplete
+from prompts import incomplete, normalized_text
 from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
@@ -15,7 +16,8 @@ REDIRECTION = re.compile(r"""(?:[0-9]*|&)(?:<{1,3}|>>?|<>)\s*(?:"[^"]*"|'[^']*'|
 STEP_PROMPT = re.compile(
     r'(?:<[^<>]+>|\{\{[^{}]+\}\}|[\[(]?\s*(?:TODO|TBD|FIXME|XXX|N/?A|pendiente|completar|'
     r'reemplazar|por definir|por confirmar|por decidir)(?:\s*[\])])?)[.…!?:;,]*'
-    r'(?=\s*(?:(?:[0-9]*|&)[<>]|[|;]|\Z))', re.I)
+    r'(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))', re.I)
+ACTION_MARKER = re.compile(r'(?:TODO|TBD|FIXME|XXX)\b(?=[:\s])', re.I)
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
 URL = re.compile(rf'https://github\.com/({REPOSITORY.pattern})/([^?\s]+)')
 COMMENT = re.compile(r'issues/([1-9][0-9]*)#issuecomment-[1-9][0-9]*')
@@ -45,13 +47,23 @@ def steps(value):
     """Check the action, leaving quoted paths, manual steps and search arguments intact."""
     if not literal(value):
         return False
-    value = value.strip()
-    position = 0
-    while not STEP_PROMPT.match(value, position):
-        redirect = REDIRECTION.match(value, position)
-        if not redirect:
-            return any(character.isalnum() for character in value[position:])
-        position = redirect.end()
+    # Look at the first action only. A comment can describe the example, but never replace it.
+    for line in unescape(value).splitlines():
+        line = normalized_text(line)
+        if not line or line.startswith('#'):
+            continue
+        position = 0
+        while not STEP_PROMPT.match(line, position):
+            redirect = REDIRECTION.match(line, position)
+            if not redirect:
+                action = line[position:]
+                if action.startswith('#') or ACTION_MARKER.match(action):
+                    return False
+                if action.startswith(('[', '![')) and incomplete(action):
+                    return False
+                return any(character.isalnum() for character in action)
+            position = redirect.end()
+        return False
     return False
 
 
