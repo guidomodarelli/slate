@@ -4,6 +4,21 @@
 
 En el resumen de la ejecución y en la salida JSON, cada observación identifica el control, explica el impacto e indica cómo corregirlo. Si se reabre la tarea, el comentario incluye el primer control pendiente. Revisá el resumen para corregir los demás antes de reintentar.
 
+## Volver a comprobar un cierre
+
+Si GitHub registra el evento después de `closed_at`, el límite para entregar pruebas sigue siendo `closed_at`. El lector identifica el último cierre en el historial completo. El historial de transiciones debe empezar con un cierre y alternar cierres y reaperturas en orden cronológico. Cada transición anterior debe ser estrictamente previa al límite. Ante dos transiciones ambiguas, un evento ausente o un actor que no coincide, la verificación se bloquea sin escribir.
+
+Cuando difieren las marcas de tiempo se cotejan el ID del evento y del nodo, la tarea, la acción, el autor del cierre y la referencia al commit con otra lectura del [evento de GitHub](https://docs.github.com/en/rest/issues/events#get-an-issue-event). Una lectura de un evento antiguo puede incluir el estado actual de la tarea. Por eso se exige que el ID siga siendo el del último cierre. El control conserva la distinción entre cierre manual y cierre por referencia.
+
+Si se corrigió el lector, [reintentar la ejecución anterior](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) conserva el SHA anterior. Desde la rama principal, consultá los eventos y ejecutá el control actualizado con el ID del cierre que querés verificar. El ID del evento es distinto del número de la tarea y del ID de la ejecución.
+
+```sh
+gh api --paginate 'repos/{owner}/{repo}/issues/23/events?per_page=100' --jq '.[] | select(.event == "closed" or .event == "reopened") | [.id, .event, .created_at]'
+gh workflow run completion.yml --ref main -f closure_event=123456
+```
+
+Reemplazá los números de ejemplo. Este recorrido tiene permisos de lectura y exige el grafo, el comprobante, las versiones y las revisiones del cierre original. Solo `verified` acredita la entrega. Guardá ambos enlaces de Actions, el ID del evento, el SHA de la entrega y el del lector. La comprobación manual no reabre tareas ni modifica comentarios.
+
 ## Preparar el registro
 
 1. Conservá el [contrato y la ejecución completa](evidence.md). Registrá en `current.events` la secuencia del [flujo por etapas](workflow.md). El primer `scope` es la URL de la tarea. La última presentación, revisión y verificación deben referirse a la misma versión.
