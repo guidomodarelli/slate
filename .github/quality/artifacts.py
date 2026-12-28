@@ -11,12 +11,13 @@ from references import REPOSITORY, VERSION, canonical_version, resolve, valid_co
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
 FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'stable', 'trunk', 'next'}
-# Extract the action, without interpreting shell code or expanding any arguments.
-REDIRECTION = re.compile(r"""(?:[0-9]*|&)(?:<{1,3}|>>?|<>)\s*(?:"[^"]*"|'[^']*'|(?:\\.|[^\s<>'"\\])+)\s*""")
-# Only the leading action is instructional. The same words may be data later on.
-# A redirection such as <input cat >output is not an angle-bracket prompt.
-STEP_PROMPT = re.compile(r'(?:<[^<>]+>|\{\{[^{}]+\}\})(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
-LIST_PREFIX = re.compile(r'(?:(?:[-+*]|[0-9]{1,9}[.)])\s+)?(?:\[[ xX]\](?:\s+|$))?')
+# Read list markers and redirections as tokens before normalizing Markdown punctuation.
+LIST_ITEM = re.compile(r'(?:[-+*]|[0-9]{1,9}[.)]|\[[ xX]\])(?:\s+|$)')
+REDIRECTION = re.compile(
+    r'(?:[0-9]*|&)(?:<<<|<<|<>|<&|>>|>&|>\||[<>])\s*'
+    r"""(?:"[^"]*"|'[^']*'|(?:\\.|[^\s<>'"\\;|&#])+)\s*""")
+# A closing bracket has to end the label. The operators >>, >& and >| belong to the command.
+STEP_PROMPT = re.compile(r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
 ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#]|&&')
 ACTION_MARKER = re.compile(r'(?:TODO|pendiente)(?:\b|_)', re.I)
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
@@ -63,16 +64,18 @@ def steps(value):
     if not literal(value):
         return False
     # Look at the first action only. A comment can describe the example, but never replace it.
-    for line in unescape(value).splitlines():
-        line = normalized_text(line)
+    for raw in unescape(value).splitlines():
+        line = raw.strip()
         if not line or line.startswith('#'):
             continue
-        position = LIST_PREFIX.match(line).end()
-        while not STEP_PROMPT.match(line, position):
-            redirect = REDIRECTION.match(line, position)
-            if not redirect:
+        position = 0
+        while position < len(line):
+            if STEP_PROMPT.match(line, position):
+                return False
+            prefix = LIST_ITEM.match(line, position) or REDIRECTION.match(line, position)
+            if not prefix:
                 return has_action(line[position:])
-            position = LIST_PREFIX.match(line, redirect.end()).end()
+            position = prefix.end()
         return False
     return False
 

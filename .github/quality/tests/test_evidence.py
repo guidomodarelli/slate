@@ -7,6 +7,7 @@ import subprocess
 import unittest
 
 from test_templates import ROOT, example
+from artifacts import steps
 
 ACCEPTANCE = 'verify-acceptance-criteria'
 EVIDENCE = 'verify-issue-evidence'
@@ -553,6 +554,16 @@ class EvidenceTests(unittest.TestCase):
                 request['current']['runs']['read'].update(expected=outcome, observed=outcome)
                 self.assertEqual(execute(EVIDENCE, bind_snapshot(request))[0], 0)
 
+    def test_lists_and_redirections_preserve_the_action_between_them(self):
+        for item in ('', '1. ', '[x] ', '- [ ] ', '1) [x] ', '[x] 1. '):
+            for source in ('<datos', '0<datos', '2>errores <datos', '3<datos 0<&3'):
+                for output in ('>copia', '>>copia', '>|copia', '2>&1', '>&2'):
+                    with self.subTest(item=item, source=source, output=output):
+                        prefix = f'{item}{source} '
+                        self.assertTrue(steps(f'{prefix}cat {output}'))
+                        for marker in ('TODO', '1.', '[x] 1) TODO', 'completar aquí', '# pendiente'):
+                            self.assertFalse(steps(f'{prefix}{marker} {output}'), marker)
+
     def test_comments_and_control_operators_do_not_supply_an_action(self):
         for marker in ('# TODO', '  # sin pasos', 'TODO # completar', 'TODO &&', 'TODO && echo',
                        'TBD&', 'TODO: completar', 'FIXME; echo', 'TODO #', '&nbsp;', '[](<./informe>)',
@@ -568,7 +579,10 @@ class EvidenceTests(unittest.TestCase):
                        '& # pendiente', '[...] # TODO', '- # pendiente', '__TODO__ # falta', 'completar: # TODO',
                        '[x] TODO', '[X] pendiente de definir', '1. TODO', '1) TODO', '2>log 3. TODO',
                        '1. [x] TODO', '- [x] TODO', '2. **TODO** # completar', '1. # TODO',
-                       '1. // TODO', '[x] /* pendiente */', '- [ ] 2>log // TODO'):
+                       '1. // TODO', '[x] /* pendiente */', '- [ ] 2>log // TODO',
+                       '1.', '1)', '1.   ', '2) ', '[x] 1. TODO', '- [x] 1. TODO',
+                       '1. [ ]', '1. 2) [x] TODO', '2>log 3.', '[x]', '2>log [ ]',
+                       '<entrada.txt TODO >>salida.txt', '<entrada.txt TODO 2>&1'):
             with self.subTest(marker=marker):
                 request = sample()
                 request['current']['runs']['reject']['command'] = marker
@@ -583,6 +597,9 @@ class EvidenceTests(unittest.TestCase):
                        '2>errores.txt <entrada.txt cat >salida.txt', '<entrada.txt cat > salida.txt',
                        '1. Completar el formulario y pulsar Guardar', '2) git grep TODO',
                        '1. <entrada.txt cat >salida.txt', '[x] git grep TBD', '1. >out git grep TODO',
+                       '<entrada.txt cat >>salida.txt', '<entrada.txt cat 2>&1',
+                       '1. <entrada.txt cat >>salida.txt', '1. <entrada.txt cat 2>&1',
+                       '2) [x] <entrada.txt cat >|salida.txt', '0<entrada.txt cat 2>&1',
                        'Abrir la tarea #23 y comprobar el rechazo.', 'test -n "$valor" && echo "hay valor"'):
             with self.subTest(command=action):
                 request = sample()
