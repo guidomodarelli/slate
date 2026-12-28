@@ -49,6 +49,9 @@ MARKDOWN.inline.ruler.at('html_inline', positioned_html)
 def rows(body, environment):
     """Only top-level paragraphs, headings and real list items can supply task data."""
     source = body.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    # Code and HTML cannot create a row, but changing an example within a
+    # requirement must invalidate its evidence. Keep that source separately.
+    detail = source.copy()
     kinds = {}
     items = set()
     for token in MARKDOWN.parse(body, environment):
@@ -71,8 +74,16 @@ def rows(body, environment):
         elif token.type == 'inline':
             hide_comments(source, token)
 
+    # Definitions belong to the rows that use them, never to the last row
+    # that happens to precede the definitions in the document.
+    for group in (environment.get('references', {}).values(), environment.get('duplicate_refs', ())):
+        for definition in group:
+            start, end = definition['map']
+            for position in range(start, end):
+                detail[position] = ''
+
     for index, line in enumerate(source):
-        yield index + 1, kinds.get(index), line.rstrip()
+        yield index + 1, kinds.get(index), line.rstrip(), detail[index]
 
 
 def hide_comments(source, block):

@@ -226,6 +226,38 @@ class EvidenceTests(unittest.TestCase):
                                      (2, [], ['CA02']), repair)
                     self.assertEqual(execute(target, valid), baseline, repair)
 
+    def test_continuations_belong_to_their_field_requirement_or_child(self):
+        for key, start, note in (
+                ('Alcance', '**Alcance**', 'Exigir lectura en 1 s.'),
+                ('Alcance', '**Alcance**', '\nOtro párrafo en 1 s.'),
+                ('CA02', '- [ ] **CA02', '  - Rechazar antes de 1 s.'),
+                ('CA02', '- [ ] **CA02', '  <br>Rechazar antes de 1 s.'),
+                ('H01', '- [ ] #101', '\n  - Reabrir en 1 s.')):
+            with self.subTest(point=key, note=note):
+                body = example('epic' if key == 'H01' else 'issue')
+                line = next(row for row in body.splitlines() if row.startswith(start))
+                extended = body.replace(line, line + '\n' + note)
+                original = prepare(extended)
+                changed = prepare(extended.replace('1 s.', '900 s.'))
+                self.assertEqual({name for name in original if original[name] != changed[name]}, {key})
+                self.assertEqual(prepare(extended.replace('[ ]', '[x]') + '\n## Avance\n\nRevisado.'), original)
+
+    def test_changing_a_continuation_or_its_destination_requires_fresh_evidence(self):
+        request = sample()
+        line = next(row for row in request['issue'].splitlines() if row.startswith('- [x] **CA02'))
+        body = request['issue'].replace(line, line + '\n  - Aplicar [límite][tiempo] en 1 s.')
+        body += '\n[tiempo]: ./un-segundo\n'
+        request['issue'] = body
+        request['current']['contract'] = prepare(body).copy()
+        bind_snapshot(request)
+        for target in (ACCEPTANCE, EVIDENCE):
+            baseline = execute(target, request)
+            self.assertEqual(baseline[0], 0)
+            for damaged in (body.replace('1 s.', '900 s.'), body.replace('./un-segundo', './otro')):
+                with self.subTest(target=target, changed=damaged != body, link='./otro' in damaged):
+                    self.assert_rejected(dict(request, issue=damaged), 'CA02', target)
+                    self.assertEqual(execute(target, request), baseline)
+
     def test_contract_detects_a_link_moving_to_another_label(self):
         body = example().replace('**I01** ', '**I01** Ver [entrada] y [salida]. ')
         before = prepare(body + '\n\n[entrada]: ./datos')
@@ -638,6 +670,23 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual(execute(target, sample()), baseline)
 
     def test_literal_commands_and_outputs_are_not_template_prose(self):
+        for command in ('todo.sh list', 'todo-cli add x', 'pendiente.sh', '1. Ejecutar el recorrido',
+                        'Todo el recorrido: abrir y guardar', '1. Todo el proceso: revisar los cambios',
+                        '- [x] todo.sh list', 'na -x'):
+            with self.subTest(action=command):
+                request = sample()
+                request['current']['runs']['read']['command'] = command
+                bind_snapshot(request)
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assertEqual(execute(target, request)[0], 0)
+        for marker in ('TODO - completar', 'todo... revisar', 'todo. salida', 'pendiente-',
+                       'pendiente de confirmar', 'TODO: guardar', 'todo # abrir', 'NA', 'N/A -x',
+                       'Todo el recorrido: pendiente', 'Todo el recorrido: TODO', 'Todo el caso: # abrir'):
+            with self.subTest(prompt=marker):
+                request = sample()
+                request['current']['runs']['read']['command'] = marker
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assert_rejected(bind_snapshot(request), 'CA01', target)
         for command, outcome in (('python3 check.py < issue.md > salida.json', '[]'),
                                   ('python3 check.py <issue.md', '<b>Hola</b>'),
                                   ('cat <<EOF | python3 check.py\nDatos\nEOF', '{}'),

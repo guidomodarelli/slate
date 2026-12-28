@@ -32,7 +32,10 @@ STEP_PROMPT = re.compile(r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)
 ACTION_END = re.compile(r'[|;#&]')
 REDIRECT_START = re.compile(r'(?<![0-9])[0-9]*[<>]')
 SHELL_TEST = re.compile(r'\[{1,2}\s[^\]]+\s\]{1,2}(?=\s|[|;&<>]|$)')
-ACTION_MARKER = re.compile(phrases('TODO', 'pendiente') + r'(?:\b|_)', re.I)
+# A marker ends at punctuation, except within an executable name such as todo.sh or todo-cli.
+ACTION_MARKER = re.compile(phrases('TODO', 'pendiente') + r'(?![.-][^\W_])(?:\b|_)', re.I)
+MANUAL_SCOPE = re.compile(r'^todo el [\w ]+:\s*', re.I)
+NA_COMMAND = re.compile(r'na\s+--?[a-zA-Z0-9]')
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
 URL = re.compile(rf'https://github\.com/({REPOSITORY.pattern})/([^?\s]+)')
 COMMENT = re.compile(r'issues/([1-9][0-9]*)#issuecomment-[1-9][0-9]*')
@@ -88,6 +91,10 @@ def has_action(action):
     if not SHELL_TEST.match(action):
         prefix = visible_text(prefix)
     label = normalized_text(instruction_text(prefix).strip(DECORATION + "[]()'@+-:,~‘’"))
+    # In a manual step such as “Todo el recorrido: abrir y guardar”, check the action itself.
+    label = MANUAL_SCOPE.sub('', label)
+    if NA_COMMAND.match(label):
+        return True
     return (any(character.isalnum() for character in label)
             and not EXAMPLE_START.match(label)
             and single_word(label) not in {'todo', 'completar', 'reemplazar'}

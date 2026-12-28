@@ -22,8 +22,11 @@ def contract_value(value, environment):
 
 def contract(issue):
     """Bind the review to the prepared task, independent of check marks and progress notes."""
-    return {key: hashlib.sha256(contract_value(value, issue.environment).encode()).hexdigest()
-            for key, value in (issue.fields | issue.requirements).items()}
+    result = {}
+    for key, value in (issue.fields | issue.requirements).items():
+        block = '\n'.join([value, *issue.continuations.get(key, ())]).rstrip()
+        result[key] = hashlib.sha256(contract_value(block, issue.environment).encode()).hexdigest()
+    return result
 
 
 def changed_requirements(issue, prepared):
