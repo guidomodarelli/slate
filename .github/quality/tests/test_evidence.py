@@ -690,7 +690,9 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual(execute(target, sample()), baseline)
 
     def test_literal_commands_and_outputs_are_not_template_prose(self):
-        for command in ('<input sort> output', '<input sort > output', '1. <input sort> output',
+        for command in ('CI=true python3 -m unittest', 'NAME="a b" LC_ALL=C git status',
+                        'EXAMPLE=TODO git grep TODO', 'MODE= cat datos', 'echo CI=true',
+                        '<input sort> output', '<input sort > output', '1. <input sort> output',
                         '<entrada git grep TODO> salida', '<"archivo de entrada" cat> "archivo de salida"',
                         '[ -f datos ] 2>/dev/null && cat datos', '<b>cat</b> || :',
                         'cat ~/in && cp ~/in ~/out', 'git status \\\n && git diff',
@@ -707,7 +709,9 @@ class EvidenceTests(unittest.TestCase):
                 bind_snapshot(request)
                 for target in (ACCEPTANCE, EVIDENCE):
                     self.assertEqual(execute(target, request)[0], 0)
-        for marker in ('<comando exacto> salida', '<completar comando> archivo', '<input TODO> output',
+        for marker in ('CI=true TODO', 'CI=true # TODO', 'CI=true', 'A= B="a b" pendiente',
+                       'git status && CI=true TODO', '2>salida MSG="A && B" # falta acción',
+                       '<comando exacto> salida', '<completar comando> archivo', '<input TODO> output',
                        '<input sort> output && TODO', '[ -f datos ] 2>/dev/null && TODO', '[ -f datos ] > /dev/null |',
                        '<b>cat</b> && TODO', '<b>cat</b> &&', 'cat ~/in && TODO ~/out',
                        'cat ~alfa/in || TODO ~beta/out', 'git status \\\n && TODO',
@@ -726,7 +730,16 @@ class EvidenceTests(unittest.TestCase):
                 request['current']['runs']['read']['command'] = marker
                 for target in (ACCEPTANCE, EVIDENCE):
                     self.assert_rejected(bind_snapshot(request), 'CA01', target)
-        for command, outcome in (('python3 check.py < issue.md > salida.json', '[]'),
+        for output in ('< completar >', '<completar: dato>', '<completar aquí>', '< REEMPLAZAR >',
+                       '< pendiente de confirmar >', '<TO\u2800DO>'):
+            with self.subTest(result=output):
+                request = sample()
+                request['current']['runs']['read'].update(expected=output, observed=output)
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assert_rejected(bind_snapshot(request), 'CA01', target)
+        for command, outcome in (('cat ejemplo.json', '{"estado":"<completar>"}'),
+                                  ('cat parcial.html', '<br>'),
+                                  ('python3 check.py < issue.md > salida.json', '[]'),
                                   ('python3 check.py <issue.md', '<b>Hola</b>'),
                                   ('cat <<EOF | python3 check.py\nDatos\nEOF', '{}'),
                                   ("gh api x --template '{{.body}}'", '0')):

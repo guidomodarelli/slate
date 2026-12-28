@@ -29,14 +29,19 @@ INLINE_TAG = re.compile(r'</?([a-zA-Z][\w-]*)(?:\s[^<>]*)?>')
 FORMATTING = re.compile(STEP_STYLE + r'+\s*')
 CALL_OPERATOR = re.compile(r'(?<!\S)&\s+')
 # A hash starts a comment at a word boundary. Quotes and escapes can be part of a longer path.
+WORD_PART = r"""(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s<>'"\\;|&])"""
 REDIRECTION = re.compile(
-    r'(?:[0-9]*|&)(?:<<<|<<|<>|<&|>>|>&|>\||[<>])\s*(?!#)'
-    r"""(?:"[^"]*"|'[^']*'|\\.|[^\s<>'"\\;|&])+\s*""")
+    rf'(?:[0-9]*|&)(?:<<<|<<|<>|<&|>>|>&|>\||[<>])\s*(?!#){WORD_PART}+\s*')
+# An assignment can contain quoted spaces and operators or an empty value.
+# Only the command following these prefixes can establish the action.
+ASSIGNMENT = re.compile(rf'[A-Za-z_][A-Za-z_0-9]*\+?={WORD_PART}*(?=\s|[<>&;|]|$)\s*')
 # A closing bracket has to end the label. The operators >>, >& and >| belong to the command.
 # Before an argument, a multiword span can instead be a redirected
 # action (<input sort> output). Let REDIRECTION isolate that command,
 # keeping named instructions and single labels reserved for the template.
-STEP_LABEL = r'(?:comando|command|orden|acción|paso|nombre|completar|escribir|reemplazar|pendiente|todo)'
+INSTRUCTION = r'(?:completar|escribir|reemplazar|pendiente|todo)'
+OUTPUT_PROMPT = re.compile(rf'<\s*{INSTRUCTION}(?:[\s:][^<>]*)?>', re.I)
+STEP_LABEL = rf'(?:comando|command|orden|acción|paso|nombre|{INSTRUCTION})'
 STEP_PROMPT = re.compile(
     r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))|'
     rf'<(?:[^\s<>]+|{STEP_LABEL}\b[^<>]*)>(?=\s)', re.I)
@@ -71,7 +76,7 @@ def literal(value):
         return False
     visible = visible_literal(value)
     return (any(character.isprintable() for character in visible)
-            and visible.casefold() not in {'...', '…', '<completar>', '<pendiente>', '<reemplazar>'})
+            and visible not in {'...', '…'} and not OUTPUT_PROMPT.fullmatch(visible))
 
 
 def action_prefix(action):
@@ -236,7 +241,8 @@ def steps(value):
                     style_start = position
                 position = style.end()
                 continue
-            prefix = None if paired_html else REDIRECTION.match(line, position) or CALL_OPERATOR.match(line, position)
+            prefix = (ASSIGNMENT.match(line, position) or CALL_OPERATOR.match(line, position)
+                      or (not paired_html and REDIRECTION.match(line, position)))
             if prefix:
                 position = prefix.end()
                 style_start = None
