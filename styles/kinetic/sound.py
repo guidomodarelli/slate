@@ -35,6 +35,7 @@ from reel_contracts import (SOUND_EFFECT_TIME_KEY, SOUND_FAMILY_ACCENT, SOUND_FA
                             SOUND_OVERLAP_DB_KEY)
 from thresholds import MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB
 from reel_contracts import REEL_AUDIO_SAMPLE_RATE
+from studio_audio import Dialogue
 from studio_voice import CHANNELS, decode_audio
 
 from editorial_lint.constants import PULSE_SAMPLE_SECONDS
@@ -367,10 +368,6 @@ def opening_pulse(samples):
     return {"first": attacks[0] / PULSE_WINDOW_HZ if attacks else seconds, "rate": len(attacks) / seconds}
 
 
-def extract_voice(video_path):
-    return decode_audio(video_path, "sound.extract_voice")
-
-
 def fit_music(music, length):
     """The track cut to length samples or, if it is shorter, repeated with an equal-power crossfade of
     MUSIC_LOOP_CROSSFADE_SECONDS (half the track at most) so the seam is not heard."""
@@ -533,14 +530,15 @@ def _speech_overlaps(voice, effects, reference):
                SOUND_OVERLAP_DB_KEY: round(float(balance[peak]), 1)}
 
 
-def build_soundtrack(video_path, events, output_wav, music=None, *, duck_effects=False, dialogue=None):
-    """Tu voz + la música de fondo (music, un BackgroundMusic, opcional) + los efectos, cada uno a su intensidad
-    respecto de la voz y sin pasarse de volumen. Escribe un wav y devuelve un SoundtrackReport con lo que midió (el
-    render lo deja al lado del reel, en <reel>.sound.json)."""
-    voice = dialogue.samples if dialogue is not None else extract_voice(video_path)
-    reference = voice_reference_dbfs(voice, video_path)
+def build_soundtrack(dialogue: Dialogue, events, output_wav, music=None, *, duck_effects=False):
+    """Mix only the samples that passed preparation. The mixer cannot open a source video for speech."""
+    if not isinstance(dialogue, Dialogue):
+        raise ValueError("Voz · La mezcla requiere la pista preparada. Usá prepare_voice antes de agregar música y efectos.")
+    dialogue.require_ready()
+    voice = dialogue.samples
+    reference = voice_reference_dbfs(voice, dialogue.label)
     mix = voice.copy()
-    report = SoundtrackReport(reference, voice_record=dialogue.record() if dialogue else {})
+    report = SoundtrackReport(reference, voice_record=dialogue.record())
     effect_gain = None
     # Effects recover up to the planned level between words without changing the voice track.
     if duck_effects and events:

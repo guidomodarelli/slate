@@ -156,7 +156,10 @@ def test_only_an_independently_selected_track_can_enter_the_mix(tmp_path):
     # A file change after preparation must not alter the samples received by the mixer.
     master.write_bytes(human.read_bytes())
     mix = tmp_path / "mezcla.wav"
-    report = build_soundtrack(human, [], mix, dialogue=dialogue)
+    with pytest.raises(ValueError, match="pista preparada"):
+        build_soundtrack(human, [], mix)
+    assert not mix.exists()
+    report = build_soundtrack(dialogue, [], mix)
     assert report.voice_record[MASTER_DIGEST] == video_digest(chosen)
     assert verify_mix(mix, chosen) > 0
     with pytest.raises(ValueError, match="máster"):
@@ -272,6 +275,9 @@ def test_performance_rehearsal_uses_only_the_approved_track_and_never_replaces_i
     trial, words, source = rehearse(human, on_camera=True, gain_db=[(0, 0), (2, 0), (2.25, -5.5)])
     assert source == dialogue.master_digest == video_digest(studio_path(human))
     assert trial.master_digest is None
+    with pytest.raises(ValueError, match="confirmada"):
+        build_soundtrack(trial, [], tmp_path / "ensayo.wav")
+    assert not (tmp_path / "ensayo.wav").exists()
     np.testing.assert_array_equal(trial.samples[:RATE * 2], dialogue.samples[:RATE * 2])
     np.testing.assert_allclose(trial.samples[-RATE // 2:], dialogue.samples[-RATE // 2:] * 10**(-5.5 / 20), atol=1e-7)
     assert words[-1]["word"] == "privado"

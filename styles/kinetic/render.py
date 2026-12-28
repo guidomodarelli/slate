@@ -520,8 +520,8 @@ def _mix_sound(plan, audio_path, dialogue):
                                              plan.music_path, plan.music_level_db)
     else:
         music = BackgroundMusic(plan.music_path, plan.music_level_db) if plan.music_path else None
-        soundtrack = build_soundtrack(plan.video_path, plan.sound_events, audio_path, music,
-                                      duck_effects=plan.duck_effects, dialogue=dialogue)
+        soundtrack = build_soundtrack(dialogue, plan.sound_events, audio_path, music,
+                                      duck_effects=plan.duck_effects)
     return soundtrack, normalization_for_input(["-i", audio_path], f"la mezcla de «{os.path.basename(plan.output_path)}»", FFMPEG)
 
 
@@ -569,8 +569,10 @@ def _render(plan, audio_path, proofs, replacements):
     story = before_render(destination, transcript, _frame_count(plan) / FRAMES_PER_SECOND, silent=plan.silent_text)
     fields = project_fields(plan.output_path)
     dialogue = None
-    if not plan.silent_text and (story or dict(fields).get("para") or has_selection(destination)):
-        dialogue = prepare_voice(plan.video_path, plan.output_path, transcript, enabled=reel_preferences(fields).studio_voice)
+    if not plan.silent_text:
+        scoped = bool(story or dict(fields).get("para") or has_selection(destination))
+        dialogue = prepare_voice(plan.video_path, plan.output_path, transcript,
+                                 enabled=scoped and reel_preferences(fields).studio_voice)
     _announce_review(plan)
     video_cut_times = _video_cut_times(plan.video_path)
     if not plan.silent_text:

@@ -400,6 +400,12 @@ def _voice_file(folder, voice_dbfs, seconds=4.0, voiced_from=3.0):
     return path
 
 
+def _synthetic_track(path):
+    """Keep the measured level of the synthetic test signal."""
+    from studio_audio import prepare_voice
+    return prepare_voice(path, path, None, enabled=False)
+
+
 def test_effects_sit_where_their_level_says_relative_to_the_voice_not_to_full_scale():
     """La v2 de «La cocina» (30/11/2026): los golpes y los pop sonaban 9 dB por encima de la voz, porque su volumen era
     fijo respecto del máximo del archivo y esa voz es baja (−39 dBFS en sus partes fuertes); al llevar el reel a −14
@@ -411,7 +417,7 @@ def test_effects_sit_where_their_level_says_relative_to_the_voice_not_to_full_sc
             voice = _voice_file(folder, voice_dbfs)
             mix = os.path.join(folder, "mezcla.wav")
             events = [peak_sound(0.5, "pop"), peak_sound(1.5, "impact", SOUND_LEVEL_STRONG)]
-            report = build_soundtrack(voice, events, mix)
+            report = build_soundtrack(_synthetic_track(voice), events, mix)
             assert abs(report.voice_reference_dbfs - voice_dbfs) < 1.0, report.voice_reference_dbfs
             samples = _read_stereo_wav(mix)
             pop_level = levels_db(samples[:int(1.0 * SAMPLE_RATE)]).max() - report.voice_reference_dbfs
@@ -431,7 +437,7 @@ def test_a_soundtrack_without_voice_fails_explicitly():
         subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"anullsrc=r={SAMPLE_RATE}:cl=stereo",
                         "-t", "2", voice], check=True)
         try:
-            build_soundtrack(voice, [peak_sound(0.5, "pop")], os.path.join(folder, "mezcla.wav"))
+            build_soundtrack(_synthetic_track(voice), [peak_sound(0.5, "pop")], os.path.join(folder, "mezcla.wav"))
         except ValueError as error:
             assert "voz" in str(error) and "silencio.wav" in str(error), error
         else:
@@ -447,7 +453,7 @@ def test_the_render_leaves_the_sound_record_next_to_the_reel():
     with tempfile.TemporaryDirectory() as folder:
         voice = _voice_file(folder, -30.0)
         reel = os.path.join(folder, "mezcla.wav")
-        report = build_soundtrack(voice, [peak_sound(0.5, "click")], reel)
+        report = build_soundtrack(_synthetic_track(voice), [peak_sound(0.5, "click")], reel)
         path = write_sound_record(reel, report)
         assert path == companion_path(reel, SOUND_SUFFIX)
         with open(path, encoding="utf-8") as record_file:
@@ -494,8 +500,8 @@ def test_effects_follow_the_voice_without_moving_their_peak_or_raising_the_pause
         peaks = (0.0, 1.5, 2.7, 3.59, 4.6, 5.5, 9.99)
         events = [peak_sound(time, "pop") for time in peaks]
         manual, automatic = [os.path.join(folder, name) for name in ("manual.wav", "auto.wav")]
-        base = build_soundtrack(source, events, manual)
-        mixed = build_soundtrack(source, events, automatic, duck_effects=True)
+        base = build_soundtrack(_synthetic_track(source), events, manual)
+        mixed = build_soundtrack(_synthetic_track(source), events, automatic, duck_effects=True)
         gain = [after.above_voice_db - before.above_voice_db
                 for after, before in zip(mixed.effects, base.effects, strict=True)]
         assert all(abs(gain[index]) < .2 for index in (0, 4, 6))
@@ -526,7 +532,7 @@ def test_local_effect_balance_hears_the_sum_but_spares_silence_and_ducked_words(
         def mix(times, duck=False):
             events = [peak_sound(moment, "pop", "subtle") for moment in times]
             reel = os.path.join(folder, "mix.wav")
-            measured = build_soundtrack(source, events, reel, duck_effects=duck)
+            measured = build_soundtrack(_synthetic_track(source), events, reel, duck_effects=duck)
             write_sound_record(reel, measured)
             return load_sound_record(reel)[0]
 
@@ -585,7 +591,7 @@ def test_background_music_sits_at_its_level_under_the_voice_and_ducks_while_the_
     with tempfile.TemporaryDirectory() as folder:
         voice_path = _voice_with_pause(folder)
         mix_path = os.path.join(folder, "mezcla.wav")
-        report = build_soundtrack(voice_path, [], mix_path, BackgroundMusic(_music_track(folder)))
+        report = build_soundtrack(_synthetic_track(voice_path), [], mix_path, BackgroundMusic(_music_track(folder)))
         music = _read_stereo_wav(mix_path) - _read_stereo_wav(voice_path)
     assert report.music.file == "tema.wav" and report.music.level_db == MUSIC_DEFAULT_LEVEL_DB
     assert abs(report.music.above_voice_db - MUSIC_DEFAULT_LEVEL_DB) < 0.5, report.music
@@ -618,7 +624,7 @@ def test_background_music_can_not_be_asked_louder_than_the_verifier_allows_and_s
         subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "2",
                         silent], check=True)
         try:
-            build_soundtrack(_voice_with_pause(folder), [], os.path.join(folder, "mezcla.wav"), BackgroundMusic(silent))
+            build_soundtrack(_synthetic_track(_voice_with_pause(folder)), [], os.path.join(folder, "mezcla.wav"), BackgroundMusic(silent))
         except ValueError as error:
             assert "mudo.wav" in str(error) and "música" in str(error), error
         else:
@@ -651,7 +657,7 @@ def test_music_silent_while_the_voice_sounds_is_not_raised_over_the_voice():
     with tempfile.TemporaryDirectory() as folder:
         voice_path = _voice_with_pause(folder)
         mix_path = os.path.join(folder, "mezcla.wav")
-        report = build_soundtrack(voice_path, [], mix_path, BackgroundMusic(_music_only_in_the_pause(folder)))
+        report = build_soundtrack(_synthetic_track(voice_path), [], mix_path, BackgroundMusic(_music_only_in_the_pause(folder)))
         mix = _read_stereo_wav(mix_path)
         music = mix - _read_stereo_wav(voice_path)
 
@@ -715,7 +721,7 @@ def test_every_effect_lands_its_measured_peak_on_the_requested_time():
     with tempfile.TemporaryDirectory() as folder:
         voice = _voice_file(folder, -20.0)   # la voz arranca a los 3 s: los efectos caen antes, en silencio
         mix = os.path.join(folder, "mezcla.wav")
-        build_soundtrack(voice, [peak_sound(0.1, "whoosh"), peak_sound(1.0, "whoosh"), SoundEvent(2.0, "chime")], mix)
+        build_soundtrack(_synthetic_track(voice), [peak_sound(0.1, "whoosh"), peak_sound(1.0, "whoosh"), SoundEvent(2.0, "chime")], mix)
         samples = _read_stereo_wav(mix)
     def peak_between(start, end):
         return start + envelope_peak_seconds(samples[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)])

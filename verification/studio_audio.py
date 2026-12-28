@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import hashlib
 import io
+from pathlib import Path
 import wave
 
 import numpy as np
@@ -20,12 +21,22 @@ class Dialogue:
     sources: tuple[VoiceSource, ...]
     master_digest: str | None
     processed_digest: str | None = None
+    label: str = "locución de estudio"
 
     @property
     def all_human(self):
         return bool(self.sources) and all(item.origin == HUMAN for item in self.sources)
 
+    def require_ready(self):
+        """Keep rehearsal samples outside the mix until the selection has been recorded."""
+        if self.samples.flags.writeable or (any(source.origin == HUMAN for source in self.sources)
+                and not (self.master_digest or self.processed_digest)):
+            raise ValueError("Voz · Esa prueba todavía no está confirmada. Prepará la pista de estudio antes de mezclar.")
+
     def record(self):
+        self.require_ready()
+        if not self.sources:
+            return {}
         evidence = {VOICE_RECORD: narration_record(self.sources, True)}
         if self.master_digest:
             evidence[MASTER_DIGEST] = self.master_digest
@@ -50,19 +61,21 @@ def prepare_voice(media, output, transcript, *, enabled=True):
     """Process raw audio only at first preparation. Never substitute or process a selection twice."""
     witness = processed_path(output)
     output = version_destination(output)
-    if not enabled and not has_selection(output):
-        return None
-    sources = voice_sources(media, output)
-    lock = check_selection(output, media, sources, transcript, None, restore=enabled)
     if not enabled:
-        return None
+        if has_selection(output):
+            check_selection(output, media, voice_sources(media, output), transcript, None)
+        original = decode_audio(media, "Conservación de la pista original")
+        original.setflags(write=False)
+        return Dialogue(original, (), None, label=Path(media).name)
+    sources = voice_sources(media, output)
+    lock = check_selection(output, media, sources, transcript, None, restore=True)
     # Use the source for sync validation. Only the resulting dialogue reaches the mixer.
     reference = decode_audio(media, "Preparación de voz")
     master = selected_samples(output, lock) if lock else None
     samples = prepare_dialogue(reference, sources, REEL_AUDIO_SAMPLE_RATE, master)
     samples.setflags(write=False)
     if lock or not any(source.origin == HUMAN for source in sources):
-        return Dialogue(samples, tuple(sources), lock.master if lock else None)
+        return Dialogue(samples, tuple(sources), lock.master if lock else None, label=Path(media).name)
     # Preserve the actual first pass for a separate listening review.
     if witness.is_symlink() or witness.parent.is_symlink() or witness.parent.parent.is_symlink():
         raise ValueError("Voz · La pista de revisión debe quedar dentro de esta versión.")
@@ -77,4 +90,4 @@ def prepare_voice(media, output, transcript, *, enabled=True):
             stream.write(content)
     if not witness.is_file() or witness.is_symlink() or video_digest(witness) != digest:
         raise ValueError("Voz · La pista aislada cambió. Conservá la prueba previa y revisá la preparación de esta versión.")
-    return Dialogue(samples, dialogue.sources, None, digest)
+    return Dialogue(samples, dialogue.sources, None, digest, label=Path(media).name)
