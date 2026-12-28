@@ -1,0 +1,710 @@
+{
+ "audit": {
+  "by": "Equipo de control editorial",
+  "changes": "Se inspeccionó la validación antes de la escritura del archivo.",
+  "contract": {
+   "Alcance": "89839743412b3c1b583335c2ae044164a4758dd764d2bf6d6e6546165378dd17",
+   "CA01": "a695e3fc572cabec992466704770721e775fd6a5bffb33bc45999141c4252dba",
+   "CA02": "16e5d2fb209634456bcde43d66947cff4fc342616c09d8b080f8448b8dfa8d34",
+   "CA03": "76ee482cd313e1a9336f4a36449382046305db0fae73b070a58f26171bbc624b",
+   "D01": "4c00f1ec457c10856b8e6f8691d964f76a112938a4276b0dabc11ea6ef1fcb43",
+   "D02": "f15762bbb2a51f00597ed417679ad0ffb1b3329717a1d3e1058823d6d98821a3",
+   "D03": "cd041e26f726aee05d24501c1f989feda43e27eb15537474ab16fd32ebe3d3d8",
+   "D04": "adbeab2a71c06adf7816900fa42f35db280b076a1d4f766a9c964d2d9e0fa1b0",
+   "D05": "949adeeb86b7942cf5f0999be9a01abf842e430d28029b1cb9f58b848d031724",
+   "Dependencias": "265a0222634a7a2e8a9be6368b8ea68adfe434d3930454d408a07ae693c1c4aa",
+   "Entradas": "f2c62c6c58e2a434b7186cdc863d0b0a32bbae4079a8bcdcf3517ada6bd80047",
+   "Evidencia": "2d5759c985fc83ab40adbba935107dd2cd5a408981bd80c8519065071c32214b",
+   "I01": "059967d353cc5fdd0d7e40ab54c9746d9781fdf74c7ade47ad5f2ee7ae496299",
+   "Implementa": "cf0b8c94f8c7bc43ea6c7973522ff188e4f0d643cbbfcab2b58f2edc045cbd47",
+   "Objetivo": "d92e5664262d0262c8d1f43d0813edb2c312e35ff624ec92cf39fbe6523f4fec",
+   "Prioridad": "2842de9d43a98b535ed75b3176a95e9bb11fd5c7f04979b329a35f578f7e0ba2",
+   "R01": "f618ac91f7ede3cfa5e6c919649998eeb11fc38b15b1c81f18f9691b44789bad",
+   "R02": "7ea3f279e37882d02a7eb5f82a20cb0bbce3884fd75a45110a78dc89865b60cf",
+   "R03": "b916acfb430d7ed3dea84d0b9728fee18dd0bc527ba79fa366259db2bf8ac365",
+   "Revisa": "66f5b2026d74b1272a6b684367f7e082736dcc446d92e3c4449d4ffdac742340",
+   "Superior": "b821c5298503bfcd6b4ba5d142f9ad340ba4d5bc7346229a9b6a16f05551761a",
+   "Tipo": "981fc146f03fe7ac990c6b5cfdf8c0a5d6a0ab859a54c244637d6b47e5a10db7",
+   "V01": "4d62801c92cd0024f198ae5372145539154a2891fb492572e24b3ee82f89b2e1",
+   "V02": "6931b86e29a345430a32f6d82fa807dd34084046c0da6f3af85aa97629903a1c",
+   "V03": "f6280ed1f2363713e02c0d39bb86e643ebf84360b0aab61e3225de1cc1f0995c",
+   "V04": "b510a04f41c865d7e31247a7f0437756a1d5bb77633850c184fa0f97dfc67a3f"
+  },
+  "controls": {
+   "preserve": {
+    "change": "Escribir antes de validar.",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_preserve",
+    "date": "2026-01-02T12:01:00Z",
+    "expected": "El archivo conserva sus bytes",
+    "expected_failure": "Se sobrescribió el archivo previo",
+    "link": "https://github.com/example/editor/actions/runs/83",
+    "observed": "Se sobrescribió el archivo previo",
+    "result": "failed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "read": {
+    "change": "Redondear los dos tiempos.",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_read",
+    "date": "2026-01-02T12:01:00Z",
+    "expected": "0,1 y 0,6 segundos",
+    "expected_failure": "0 y 1 segundos",
+    "link": "https://github.com/example/editor/actions/runs/81",
+    "observed": "0 y 1 segundos",
+    "result": "failed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "reject": {
+    "change": "Aceptar un valor negativo.",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_reject",
+    "date": "2026-01-02T12:01:00Z",
+    "expected": "El dato negativo se rechaza",
+    "expected_failure": "Se guardó el valor negativo",
+    "link": "https://github.com/example/editor/actions/runs/82",
+    "observed": "Se guardó el valor negativo",
+    "result": "failed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "repeat": {
+    "change": "Anexar la misma marca otra vez.",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_repeat",
+    "date": "2026-01-02T12:01:00Z",
+    "expected": "La repetición conserva dos palabras",
+    "expected_failure": "La repetición produjo tres palabras",
+    "link": "https://github.com/example/editor/actions/runs/85",
+    "observed": "La repetición produjo tres palabras",
+    "result": "failed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "retry": {
+    "change": "Omitir la marca final al reabrir.",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_retry",
+    "date": "2026-01-02T12:01:00Z",
+    "expected": "Se recuperan dos palabras",
+    "expected_failure": "Se recuperó una sola palabra",
+    "link": "https://github.com/example/editor/actions/runs/84",
+    "observed": "Se recuperó una sola palabra",
+    "result": "failed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   }
+  },
+  "decisions": {
+   "CA01": {
+    "decision": "approved",
+    "observation": "Comprobación directa de CA01"
+   },
+   "CA02": {
+    "decision": "approved",
+    "observation": "Comprobación directa de CA02"
+   },
+   "CA03": {
+    "decision": "approved",
+    "observation": "Comprobación directa de CA03"
+   },
+   "D01": {
+    "decision": "approved",
+    "observation": "Comprobación directa de D01"
+   },
+   "D02": {
+    "decision": "approved",
+    "observation": "Comprobación directa de D02"
+   },
+   "D03": {
+    "decision": "approved",
+    "observation": "Comprobación directa de D03"
+   },
+   "D04": {
+    "decision": "approved",
+    "observation": "Comprobación directa de D04"
+   },
+   "D05": {
+    "decision": "approved",
+    "observation": "Comprobación directa de D05"
+   },
+   "I01": {
+    "decision": "approved",
+    "observation": "Comprobación directa de I01"
+   },
+   "R01": {
+    "decision": "approved",
+    "observation": "Comprobación directa de R01"
+   },
+   "R02": {
+    "decision": "approved",
+    "observation": "Comprobación directa de R02"
+   },
+   "R03": {
+    "decision": "approved",
+    "observation": "Comprobación directa de R03"
+   },
+   "V01": {
+    "decision": "approved",
+    "observation": "Comprobación directa de V01"
+   },
+   "V02": {
+    "decision": "approved",
+    "observation": "Comprobación directa de V02"
+   },
+   "V03": {
+    "decision": "approved",
+    "observation": "Comprobación directa de V03"
+   },
+   "V04": {
+    "decision": "approved",
+    "observation": "Comprobación directa de V04"
+   }
+  },
+  "files": {
+   "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+   "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+  },
+  "interface": "Se guardó y reabrió el documento por la ruta de uso habitual.",
+  "link": "https://github.com/example/editor/issues/23#issuecomment-99",
+  "replays": {
+   "inspection": {
+    "case": "inspection",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_inspection",
+    "covers": [
+     "R01",
+     "R02",
+     "R03",
+     "I01",
+     "V04",
+     "D01",
+     "D02",
+     "D03",
+     "D04",
+     "D05"
+    ],
+    "date": "2026-01-02T12:00:00Z",
+    "expected": "Archivo, reglas, integración y cobertura comprobados",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/96",
+    "observed": "Archivo, reglas, integración y cobertura comprobados",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "preserve": {
+    "case": "edge",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_preserve",
+    "covers": [
+     "CA02",
+     "V02"
+    ],
+    "date": "2026-01-02T12:00:00Z",
+    "expected": "El archivo conserva sus bytes",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/93",
+    "observed": "El archivo conserva sus bytes",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "read": {
+    "case": "positive",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_read",
+    "covers": [
+     "CA01",
+     "V01"
+    ],
+    "date": "2026-01-02T12:00:00Z",
+    "expected": "0,1 y 0,6 segundos",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/91",
+    "observed": "0,1 y 0,6 segundos",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "reject": {
+    "case": "negative",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_reject",
+    "covers": [
+     "CA02",
+     "V02"
+    ],
+    "date": "2026-01-02T12:00:00Z",
+    "expected": "El dato negativo se rechaza",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/92",
+    "observed": "El dato negativo se rechaza",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "repeat": {
+    "case": "regression",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_repeat",
+    "covers": [
+     "CA03",
+     "V03"
+    ],
+    "date": "2026-01-02T12:00:00Z",
+    "expected": "La repetición conserva dos palabras",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/95",
+    "observed": "La repetición conserva dos palabras",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "retry": {
+    "case": "integration",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_retry",
+    "covers": [
+     "CA03",
+     "V03"
+    ],
+    "date": "2026-01-02T12:00:00Z",
+    "expected": "Se recuperan dos palabras",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/94",
+    "observed": "Se recuperan dos palabras",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   }
+  },
+  "risk": "Se contrastó el resultado contra la pérdida de los decimales.",
+  "snapshot": "b8ee511e45131ce8ab3613836dbea9d9eae1e99cd109d008457ecea6198cfc9f",
+  "subject": "example/editor#23",
+  "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+ },
+ "current": {
+  "contract": {
+   "Alcance": "89839743412b3c1b583335c2ae044164a4758dd764d2bf6d6e6546165378dd17",
+   "CA01": "a695e3fc572cabec992466704770721e775fd6a5bffb33bc45999141c4252dba",
+   "CA02": "16e5d2fb209634456bcde43d66947cff4fc342616c09d8b080f8448b8dfa8d34",
+   "CA03": "76ee482cd313e1a9336f4a36449382046305db0fae73b070a58f26171bbc624b",
+   "D01": "4c00f1ec457c10856b8e6f8691d964f76a112938a4276b0dabc11ea6ef1fcb43",
+   "D02": "f15762bbb2a51f00597ed417679ad0ffb1b3329717a1d3e1058823d6d98821a3",
+   "D03": "cd041e26f726aee05d24501c1f989feda43e27eb15537474ab16fd32ebe3d3d8",
+   "D04": "adbeab2a71c06adf7816900fa42f35db280b076a1d4f766a9c964d2d9e0fa1b0",
+   "D05": "949adeeb86b7942cf5f0999be9a01abf842e430d28029b1cb9f58b848d031724",
+   "Dependencias": "265a0222634a7a2e8a9be6368b8ea68adfe434d3930454d408a07ae693c1c4aa",
+   "Entradas": "f2c62c6c58e2a434b7186cdc863d0b0a32bbae4079a8bcdcf3517ada6bd80047",
+   "Evidencia": "2d5759c985fc83ab40adbba935107dd2cd5a408981bd80c8519065071c32214b",
+   "I01": "059967d353cc5fdd0d7e40ab54c9746d9781fdf74c7ade47ad5f2ee7ae496299",
+   "Implementa": "cf0b8c94f8c7bc43ea6c7973522ff188e4f0d643cbbfcab2b58f2edc045cbd47",
+   "Objetivo": "d92e5664262d0262c8d1f43d0813edb2c312e35ff624ec92cf39fbe6523f4fec",
+   "Prioridad": "2842de9d43a98b535ed75b3176a95e9bb11fd5c7f04979b329a35f578f7e0ba2",
+   "R01": "f618ac91f7ede3cfa5e6c919649998eeb11fc38b15b1c81f18f9691b44789bad",
+   "R02": "7ea3f279e37882d02a7eb5f82a20cb0bbce3884fd75a45110a78dc89865b60cf",
+   "R03": "b916acfb430d7ed3dea84d0b9728fee18dd0bc527ba79fa366259db2bf8ac365",
+   "Revisa": "66f5b2026d74b1272a6b684367f7e082736dcc446d92e3c4449d4ffdac742340",
+   "Superior": "b821c5298503bfcd6b4ba5d142f9ad340ba4d5bc7346229a9b6a16f05551761a",
+   "Tipo": "981fc146f03fe7ac990c6b5cfdf8c0a5d6a0ab859a54c244637d6b47e5a10db7",
+   "V01": "4d62801c92cd0024f198ae5372145539154a2891fb492572e24b3ee82f89b2e1",
+   "V02": "6931b86e29a345430a32f6d82fa807dd34084046c0da6f3af85aa97629903a1c",
+   "V03": "f6280ed1f2363713e02c0d39bb86e643ebf84360b0aab61e3225de1cc1f0995c",
+   "V04": "b510a04f41c865d7e31247a7f0437756a1d5bb77633850c184fa0f97dfc67a3f"
+  },
+  "delivery": "https://github.com/example/editor/commit/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "events": [
+   {
+    "actor": "Implementa",
+    "scope": "https://github.com/example/editor/issues/23",
+    "state": "Backlog"
+   },
+   {
+    "actor": "Implementa",
+    "dependencies": "https://github.com/example/editor/issues/23#issuecomment-2",
+    "readiness": "https://github.com/example/editor/issues/23#issuecomment-1",
+    "state": "Ready"
+   },
+   {
+    "actor": "Implementa",
+    "block": "https://github.com/example/editor/issues/23#issuecomment-3",
+    "cause": "dependency",
+    "reason": "Una dependencia de guardado sigue abierta.",
+    "state": "Blocked"
+   },
+   {
+    "actor": "Implementa",
+    "dependencies": "https://github.com/example/editor/issues/23#issuecomment-6",
+    "readiness": "https://github.com/example/editor/issues/23#issuecomment-5",
+    "resolution": "https://github.com/example/editor/issues/23#issuecomment-4",
+    "state": "Ready"
+   },
+   {
+    "actor": "Implementa",
+    "plan": "https://github.com/example/editor/issues/23#issuecomment-7",
+    "state": "In Progress"
+   },
+   {
+    "actor": "Implementa",
+    "change": "https://github.com/example/editor/pull/41",
+    "state": "In Review",
+    "tests": "https://github.com/example/editor/actions/runs/150",
+    "version": "v1"
+   },
+   {
+    "actor": "Revisa",
+    "criterion": "CA02",
+    "finding": "https://github.com/example/editor/pull/41#discussion_r111",
+    "state": "Changes Requested",
+    "version": "v1"
+   },
+   {
+    "actor": "Implementa",
+    "plan": "https://github.com/example/editor/issues/23#issuecomment-8",
+    "state": "In Progress"
+   },
+   {
+    "actor": "Implementa",
+    "change": "https://github.com/example/editor/pull/41",
+    "state": "In Review",
+    "tests": "https://github.com/example/editor/actions/runs/151",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   {
+    "actor": "Revisa",
+    "review": "https://github.com/example/editor/issues/23#issuecomment-99",
+    "state": "In Verification",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   {
+    "acceptance": "https://github.com/example/editor/issues/23#issuecomment-9",
+    "actor": "Revisa",
+    "done": "https://github.com/example/editor/issues/23#issuecomment-10",
+    "integration": "https://github.com/example/editor/actions/runs/4",
+    "state": "Done",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   }
+  ],
+  "files": {
+   "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+   "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+  },
+  "kind": "commit",
+  "reviewer_id": 281,
+  "runs": {
+   "inspection": {
+    "case": "inspection",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_inspection",
+    "covers": [
+     "R01",
+     "R02",
+     "R03",
+     "I01",
+     "V04",
+     "D01",
+     "D02",
+     "D03",
+     "D04",
+     "D05"
+    ],
+    "date": "2026-01-01T11:00:00Z",
+    "expected": "Archivo, reglas, integración y cobertura comprobados",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/6",
+    "observed": "Archivo, reglas, integración y cobertura comprobados",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "preserve": {
+    "case": "edge",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_preserve",
+    "covers": [
+     "CA02",
+     "V02"
+    ],
+    "date": "2026-01-01T11:00:00Z",
+    "expected": "El archivo conserva sus bytes",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/3",
+    "observed": "El archivo conserva sus bytes",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "read": {
+    "case": "positive",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_read",
+    "covers": [
+     "CA01",
+     "V01"
+    ],
+    "date": "2026-01-01T11:00:00Z",
+    "expected": "0,1 y 0,6 segundos",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/1",
+    "observed": "0,1 y 0,6 segundos",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "reject": {
+    "case": "negative",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_reject",
+    "covers": [
+     "CA02",
+     "V02"
+    ],
+    "date": "2026-01-01T11:00:00Z",
+    "expected": "El dato negativo se rechaza",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/2",
+    "observed": "El dato negativo se rechaza",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "repeat": {
+    "case": "regression",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_repeat",
+    "covers": [
+     "CA03",
+     "V03"
+    ],
+    "date": "2026-01-01T11:00:00Z",
+    "expected": "La repetición conserva dos palabras",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/5",
+    "observed": "La repetición conserva dos palabras",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "retry": {
+    "case": "integration",
+    "command": "python3 -m unittest tests.test_timing.TestSave.test_retry",
+    "covers": [
+     "CA03",
+     "V03"
+    ],
+    "date": "2026-01-01T11:00:00Z",
+    "expected": "Se recuperan dos palabras",
+    "files": {
+     "src/timing.py": "08f8692da879d796d1e1a0bf81a14373e9eac3dda16236a4f1b41366a7dfe4e9",
+     "tests/test_timing.py": "d0ecf8abf2b89769569caec9113fdb703f964b6448d0cd88044d8110edd5a71e"
+    },
+    "link": "https://github.com/example/editor/actions/runs/4",
+    "observed": "Se recuperan dos palabras",
+    "result": "passed",
+    "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   }
+  },
+  "subject": "example/editor#23",
+  "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+ },
+ "evidence": {
+  "requirements": {
+   "CA01": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "read"
+    ]
+   },
+   "CA02": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "reject",
+     "preserve"
+    ]
+   },
+   "CA03": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "retry",
+     "repeat"
+    ]
+   },
+   "D01": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "inspection"
+    ]
+   },
+   "D02": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "inspection"
+    ]
+   },
+   "D03": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "inspection"
+    ]
+   },
+   "D04": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "inspection"
+    ]
+   },
+   "D05": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "inspection"
+    ]
+   },
+   "I01": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "inspection"
+    ]
+   },
+   "R01": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "inspection"
+    ]
+   },
+   "R02": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "inspection"
+    ]
+   },
+   "R03": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "inspection"
+    ]
+   },
+   "V01": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "read"
+    ]
+   },
+   "V02": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "reject",
+     "preserve"
+    ]
+   },
+   "V03": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "retry",
+     "repeat"
+    ]
+   },
+   "V04": {
+    "files": [
+     "src/timing.py",
+     "tests/test_timing.py"
+    ],
+    "implementation": "Guardado con comprobación de tiempos",
+    "runs": [
+     "inspection"
+    ]
+   }
+  },
+  "review": {
+   "by": "Equipo de control editorial",
+   "link": "https://github.com/example/editor/issues/23#issuecomment-99",
+   "snapshot": "b8ee511e45131ce8ab3613836dbea9d9eae1e99cd109d008457ecea6198cfc9f",
+   "verdicts": {
+    "CA01": "approved",
+    "CA02": "approved",
+    "CA03": "approved",
+    "D01": "approved",
+    "D02": "approved",
+    "D03": "approved",
+    "D04": "approved",
+    "D05": "approved",
+    "I01": "approved",
+    "R01": "approved",
+    "R02": "approved",
+    "R03": "approved",
+    "V01": "approved",
+    "V02": "approved",
+    "V03": "approved",
+    "V04": "approved"
+   },
+   "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "snapshot": "b8ee511e45131ce8ab3613836dbea9d9eae1e99cd109d008457ecea6198cfc9f",
+  "subject": "example/editor#23",
+  "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+ },
+ "issue": "**Tipo** · Tarea\n**Superior** · #100\n**Prioridad** · P0\n**Objetivo** · Conservar las marcas de tiempo al guardar una transcripción.\n**Alcance** · Guardado y lectura local de texto. Se excluye el reconocimiento de voz.\n**Entradas** · Dos palabras de prueba a 0,1 y 0,6 segundos y un archivo temporal.\n**Dependencias** · Ninguna\n**Implementa** · Equipo de transcripción\n**Revisa** · Equipo de control editorial\n**Evidencia** · Adjuntar al PR el archivo de prueba y el resultado del test por criterio.\n\n## Preparación · Definition of Ready\n\n- [x] **R01** Confirmamos alcance, entradas, permisos y dependencias sin bloqueos.\n- [x] **R02** Revisamos las reglas y reproducimos la pérdida de precisión al guardar.\n- [x] **R03** Preparamos una muestra ordenada y otra con un tiempo negativo.\n\n## Implementación\n\n- [x] **I01** Validar los tiempos antes de escribir y conservar la precisión original.\n\n## Criterios de aceptación\n\n- [x] **CA01 · Recorrido principal.** La lectura devuelve 0,1 y 0,6 segundos en ese orden.\n- [x] **CA02 · Caso límite.** Un tiempo negativo rechaza el guardado y deja el contenido intacto.\n- [x] **CA03 · Integración.** Al corregir el tiempo y volver a guardar quedan dos palabras sin duplicados.\n\n## Verificadores obligatorios\n\n- [x] **V01 → CA01.** Comparar cada valor antes y después de guardar y repetir con un valor cambiado.\n- [x] **V02 → CA02.** Enviar −1 y comprobar el rechazo y la igualdad de los bytes guardados.\n- [x] **V03 → CA03.** Repetir la operación con 0,1, volver a leer y ejecutar la suite de transcripción.\n- [x] **V04 · Independiente.** Otra persona reproduce las tres pruebas e inspecciona el archivo.\n\n## Cierre · Definition of Done\n\n- [x] **D01** Se aprobaron todas las casillas, criterios, verificadores y dependencias.\n- [x] **D02** Cada requisito enlaza implementación, archivos, versión, fecha, comandos, resultado esperado y observado, prueba y dictamen.\n- [x] **D03** Hay revisión independiente favorable de la versión final y cero bloqueos o regresiones.\n- [x] **D04** Se actualizaron los documentos y se enlazó la entrega integrada con su PR y commit o pieza y versión.\n- [x] **D05** Se actualizaron la tarea superior y las limitaciones y se repitieron los controles afectados por cambios.\n"
+}

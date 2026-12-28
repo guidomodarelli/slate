@@ -7,6 +7,7 @@ from dependencies import GUIDANCE, row
 from github_api import RELATIONS, GitHubError, identity, listing, numeric_id, relation_count, relations
 from issue import finding
 from references import valid_commit
+from signatures import verify as verify_signature
 from receipts import DELIVERY, Receipt, comments, integrated_at, record, verify_record
 
 
@@ -169,7 +170,7 @@ def check_node(graph, result, subject, policy, read, context):
             result.reject(subject, 'Estado', 'La épica no está activa ni completada.',
                           'Verificá el motivo de cierre y recuperá la entrega pendiente.')
         return
-    branch, trusted = policy(repository)
+    branch, trusted, signer = policy(repository)
     if context:
         closure, items = context
     else:
@@ -179,6 +180,9 @@ def check_node(graph, result, subject, policy, read, context):
         items = comments(read, endpoint, issue)
     receipt = record(items, DELIVERY, trusted, cutoff, closure.reopened)
     errors = verify_record(subject, issue, items, receipt, trusted, closure.reopened, branch, read)
+    if not errors:
+        errors = verify_signature(signer, receipt, items, trusted, issue.get('closed_at'),
+                                  receipt.data['audit']['decisions'], read)
     if not errors:
         result.receipts[subject] = receipt
         result.closures[subject] = closure

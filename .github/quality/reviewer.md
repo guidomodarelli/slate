@@ -48,3 +48,42 @@ python3 -m unittest discover -s .github/quality/tests -p test_review.py -v
 (cd .github/quality/tests && python3 -c 'import json, test_review; print(json.dumps(test_review.trial()))') |
   make -s -C .github/quality verify-independent-review
 ```
+
+## Firmar la revisión automática
+
+El [revisor automático](../workflows/independent-review.yml) repite controles críticos sobre el comprobante publicado y firma lo que observó. Reduce el riesgo de cerrar con un registro viejo, incompleto o escrito a mano por error. **Se suma al dictamen por criterio de quien no implementó la entrega. Nunca lo reemplaza.**
+
+| Trabajo | Qué hace | Permisos |
+| --- | --- | --- |
+| Ensayar la entrega aislada | Obtiene el commit del comprobante y prueba sus controles en contenedores sin red, credenciales ni escritura. Cada [ensayo](trials.py) parte de una predicción, acepta un caso válido, rechaza el adverso, oculta una sola protección para confirmar que el rechazo dependía de ella y repite el original | `contents: read`, `issues: read` |
+| Firmar el informe comprobado | Vuelve a leer el comprobante desde GitHub, exige todos los ensayos del mismo intento y firma los bytes del informe con la identidad del flujo. No ejecuta la entrega | Agrega `id-token: write` y `attestations: write` |
+
+### Seguir el recorrido
+
+1. Publicá el [comprobante](completion.md#registrar-el-resultado-en-github) con la tarea abierta.
+2. Ejecutá el flujo desde la rama principal con el número de la tarea y el ID del comentario. Si falla, corregí la causa y ejecutá de nuevo el flujo completo. Reintentar solo un trabajo mezcla intentos y se rechaza.
+3. Descargá `comment.md` del artefacto y publicalo sin cambios como comentario nuevo de la tarea, desde una cuenta autorizada.
+4. Cerrá la tarea. El [control de cierre](completion.md) exige una única firma válida para esos bytes, la tarea, la versión, el comprobante, la política, el intento y sus dos trabajos.
+
+Si cambia el comprobante, el informe anterior deja de servir. Un servicio de GitHub sin respuesta bloquea el control y no acredita ni reabre. Las firmas y las claves públicas se descargan antes de validarlas sin red, así una caída nunca se confunde con una firma inválida.
+
+Una pieza de contenido se identifica con su versión, por ejemplo `v3`. En ese caso se ensayan los controles del commit de la rama principal que inició la revisión, y el informe lo registra en `observed.version`. Las cuentas de `QUALITY_ATTESTORS` valen igual para el revisor y para el cierre.
+
+### Activar un repositorio
+
+[signers.json](signers.json) vive en la rama principal y define quién puede firmar. Un repositorio ausente conserva los controles anteriores. Cada entrada indica `id` numérico del repositorio, `caller` con el flujo que inicia la revisión, `workflow` con el flujo reutilizable, `policies` con los SHA completos admitidos para ese flujo y `since` con la fecha de adopción. Para los cierres anteriores a `since` se admite una revisión firmada posterior, que conserva su fecha real. Desde esa fecha la firma tiene que ser anterior al cierre. Al actualizar el flujo agregá el SHA nuevo y conservá los anteriores mientras haya entregas que dependan de ellos. El control de cierre necesita también `actions: read` y `attestations: read`.
+
+### Qué prueba y qué no
+
+- La firma prueba qué flujo, qué versión y qué intento produjeron el informe, y que nadie cambió sus bytes.
+- El informe distingue los puntos con pruebas de comportamiento (`behavior`) de los que dependen de una inspección (`inspection`). Los ensayos cubren los controles del catálogo. No recorren cada criterio de la tarea.
+- Quien administra el repositorio puede cambiar el flujo, la lista de firmantes o las cuentas autorizadas. Por eso la firma es un registro difícil de falsear por error y **no acredita independencia administrativa**. Revisá en el historial los cambios a esos archivos y confirmá la independencia del dictamen por separado.
+
+### Repetir los ensayos sin firmar
+
+Con las dependencias del [entorno de pruebas](README.md) instaladas en una carpeta aparte y Podman disponible, el observador imprime cada predicción junto a lo observado. Devuelve 0 solo si coinciden todas.
+
+```sh
+python3 -I .github/quality/run_reviewer.py observer .github/quality /ruta/a/dependencias
+python3 -m unittest discover -s .github/quality/tests -p test_signed_review.py -v
+```

@@ -1,10 +1,19 @@
 """Read trusted account IDs from workflow configuration or a live repository response."""
 import re
 from functools import cache
+from typing import NamedTuple
 
 from github_api import GitHubError
+from signatures import Signer, configured
 
 ACCOUNT = re.compile(r'[1-9][0-9]{0,18}')
+
+
+class Policy(NamedTuple):
+    """Who may record a delivery and which workflow must have reviewed it."""
+    branch: str
+    accounts: set[int]
+    signer: Signer | None = None
 
 
 def trusted_accounts(owner, additional):
@@ -26,6 +35,6 @@ def repository_policy(read, primary, additional):
                 or not isinstance(data.get('owner'), dict) or type(data['owner'].get('id')) is not int):
             raise GitHubError('incomplete')
         accounts = trusted_accounts(str(data['owner']['id']), additional if repository == primary else '')
-        return data['default_branch'], accounts
+        return Policy(data['default_branch'], accounts, configured(repository, data['default_branch']))
 
     return lookup
