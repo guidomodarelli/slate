@@ -446,9 +446,15 @@ SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_START_KEY, SOUND_MUSIC_END_KEY = "file", "star
 SOUND_MUSIC_LEVEL_KEY, SOUND_MUSIC_ABOVE_VOICE_KEY = "level_db", "above_voice_db"
 SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY = "pause_above_voice_db"
 
-# Cada palabra de un bloque de texto del motor es text-<bloque>-<palabra> (text-0001-03: la tercera del bloque 1),
-# con un sufijo si es la capa de atrás. Ids de otra forma no dicen de qué bloque son.
-TEXT_WORD_ID_PATTERN = re.compile(r"^(text-\d+)-\d+")
+# The back layer changes the drawing id, never the word's place in the caption.
+BEHIND_ID_SUFFIX = "-behind"
+TEXT_WORD_ID_PATTERN = re.compile(rf"^(text-\d+)(?:{BEHIND_ID_SUFFIX})?-(\d+)(?:-|$)")
+
+
+def text_word_id(element_id):
+    """Collapse layer variants, preserving a distinct identity for each word in the sentence."""
+    match = TEXT_WORD_ID_PATTERN.match(element_id)
+    return f"{match[1]}-{match[2]}" if match else element_id
 
 
 def text_block_of(element_id):

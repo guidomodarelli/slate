@@ -7,8 +7,8 @@ same reading time that is measured here on the finished video.
 """
 from collections import Counter, defaultdict
 
-from layout_checks import visibility_runs
-from reel_contracts import COMMENT_LABEL_PREFIX, KIND_TEXT, text_block_of, video_digest
+from layout_checks import text_words, visibility_runs
+from reel_contracts import COMMENT_LABEL_PREFIX, text_block_of, video_digest
 from results import ERROR, INFO, OK, CheckResult, explained
 
 # Conservative reading speed for a phone, with the sound off and the eyes also on the picture: adults read subtitles at
@@ -68,9 +68,8 @@ def check_piece_duration(seconds):
 def _phrases(layout):
     """[(text, its elements)]: each text block of the layout and the answered comment, in order of appearance."""
     blocks = defaultdict(list)
-    for element in layout.elements:
-        if element.kind == KIND_TEXT:
-            blocks[text_block_of(element.id) or element.id].append(element)
+    for element in text_words(layout.elements):
+        blocks[text_block_of(element.id) or element.id].append(element)
     phrases = [(" ".join(element.label for element in elements), elements)
                for elements in (sorted(block, key=lambda element: element.id) for block in blocks.values())]
     phrases += [(element.label.removeprefix(COMMENT_LABEL_PREFIX), [element]) for element in layout.elements

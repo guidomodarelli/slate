@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from statistics import median
 
 from kinetic_delivery import is_illustration   # what counts as an illustration is defined by the kinetic delivery check
-from reel_contracts import KIND_FACE, KIND_TEXT, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY
+from layout_checks import text_words
+from reel_contracts import KIND_FACE, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, text_block_of
 
 from .constants import ACTOR_SUFFIX_PATTERN, ANGLE_CUT_MIN_CHANGE, FRAME_AREA_PX
 from .model import CAMERA_LAYER, GRAPHICS_LAYER, SOUND_LAYER
@@ -92,25 +93,12 @@ def zoom_levels(elements, fps):
     return levels
 
 
-def text_words(elements):
-    """The layout text words, each one once: an on-top copy drawn in an unmasked scene is dropped only when its
-    behind-the-person version is also in the layout; a word that only exists on top (a title over a pixel stage or an
-    insert) is kept."""
-    present = {element.id for element in elements}
-    return [element for element in elements
-            if element.kind == KIND_TEXT and not (element.unmasked_of and element.unmasked_of in present)]
-
-
 def text_height(element):
     return max(box[3] - box[1] for box in element.boxes.values())
 
 
 def first_time(element, fps):
     return min(element.boxes) / fps
-
-
-# "text-0002-03" and "text-0002-behind-03" are words of block 2. The "-text-01" of a card numbers its blocks, not words.
-TEXT_BLOCK_PATTERN = re.compile(r"^(?P<block>text-\d+)(?:-behind)?-\d+$")
 
 
 def effect_times(sound, duration):
@@ -156,8 +144,7 @@ def competing_texts(elements, fps, minimum_seconds):
     """The (from, to) stretches of at least `minimum_seconds` with two separate texts on screen."""
     frames = {}
     for word in text_words(elements):
-        match = TEXT_BLOCK_PATTERN.match(word.id)
-        block = match.group("block") if match else word.id
+        block = text_block_of(word.id) or word.id
         for frame, box in word.boxes.items():
             frames.setdefault(frame, {}).setdefault(block, []).append(box)
     busy = [frame for frame, blocks in sorted(frames.items())

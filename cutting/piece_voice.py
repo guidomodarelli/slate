@@ -10,10 +10,14 @@ from reel_contracts import (EDITORIAL_SUFFIX, JOINED_PIECES_KEY, REEL_AUDIO_SAMP
 from sound_checks import joined_audio, voice_record
 from studio_audio import pcm_bytes
 from studio_lock import has_selection, verify_narration
-from studio_match import MAX_PADDING_SECONDS, verify_mix
+from studio_match import MAX_PADDING_SECONDS, measure_mix
 from studio_voice import CHANNELS, decode_audio
 from voice_origin import (HUMAN, MASTER_DIGEST, PROCESSED_DIGEST, VOICE_RECORD, manifest_sources,
                           narration_record, processed_path)
+
+
+# Ignore codec-level variation around a shared gain to preserve identical stems.
+GAIN_TOLERANCE_DB = .1
 
 
 def _public_evidence(video):
@@ -31,15 +35,29 @@ def _section(piece, record, length):
     if reference is None:
         # Standalone generated speech has no studio target. Preserve its timeline without
         # counting its words, soundtrack or effects as evidence for human speech.
-        return np.zeros((length, CHANNELS), dtype=np.float32)
-    verify_mix(piece.path, reference)
+        return np.zeros((length, CHANNELS), dtype=np.float32), None
+    _, gain_db = measure_mix(piece.path, reference)
     digest = record.get(MASTER_DIGEST) or record[PROCESSED_DIGEST]
     samples = decode_audio(reference, "Unión de locuciones", expected_digest=digest)
     if abs(len(samples) - length) > REEL_AUDIO_SAMPLE_RATE * MAX_PADDING_SECONDS:
         raise ValueError(f"Revisá la duración de la voz de {Path(piece.path).name} antes de unir.")
     if len(samples) < length:
-        return np.pad(samples, ((0, length - len(samples)), (0, 0)))
-    return samples[:length]
+        samples = np.pad(samples, ((0, length - len(samples)), (0, 0)))
+    return samples[:length], gain_db
+
+
+def _aligned_sections(sections, metadata):
+    """Preserve relative normalization without boosting isolated tracks into clipping."""
+    highest = max(gain for _, gain in sections if gain is not None)
+    for (samples, gain), entry in zip(sections, metadata, strict=True):
+        if gain is not None:
+            relative_db = gain - highest
+            if abs(relative_db) <= GAIN_TOLERANCE_DB:
+                relative_db = 0.0
+            entry["reference_gain_db"] = relative_db
+            if relative_db:
+                samples = samples * (10 ** (relative_db / 20))
+        yield samples
 
 
 def stage_voice(pieces, records, cuts, targets, staged, words_paths):
@@ -72,7 +90,7 @@ def stage_voice(pieces, records, cuts, targets, staged, words_paths):
     staged["voice"] = str(target)
     with wave.open(str(target), "wb") as stream:
         stream.setparams((CHANNELS, 2, REEL_AUDIO_SAMPLE_RATE, 0, "NONE", ""))
-        for samples in sections:
+        for samples in _aligned_sections(sections, cuts[JOINED_PIECES_KEY]):
             stream.writeframesraw(pcm_bytes(samples))
     result[PROCESSED_DIGEST] = video_digest(staged["voice"])
     return result

@@ -16,7 +16,7 @@ El control de guiones se ejecuta al guardar con revisión. En un montaje existen
 
 ## Separar las capas según lo que aportan
 
-Cada entrada de `text` identifica un bloque completo o las letras de un objeto en el layout. En Kinetic usá el identificador del bloque, por ejemplo `text-0001`, o el identificador del objeto con sus letras. En EKIA, el título es `hook`. Usá lista vacía si no hay texto. La transcripción accesible se controla aparte palabra por palabra.
+Una palabra que pasa de detrás del cuerpo a delante conserva su posición y sus cuadros de lectura. Registrala una sola vez. Cada entrada de `text` identifica un bloque completo o las letras de un objeto en el layout. En Kinetic usá el identificador del bloque, por ejemplo `text-0001`, o el identificador del objeto con sus letras. En EKIA, el título es `hook`. Usá lista vacía si no hay texto. La transcripción accesible se controla aparte palabra por palabra.
 
 - Registrá `id`, contenido visible en `value`, procedencia en `source` y función en `role`. Los orígenes son `objeto`, `rotulo`, `mensaje`, `interfaz`, `subtitulo` y `transcripcion`.
 - Guardá el aporte en `purpose`, qué pasaría al quitarlo en `without` y cómo simplificarlo en `simplify`. Los booleanos `glance`, `competes` y `substitutes` indican si se reconoce de un vistazo, si disputa el foco o si reemplaza la acción. Si existe conflicto, explicá la solución en `resolution`.
@@ -27,7 +27,7 @@ En el chat, incluí solo las pruebas autorizadas. En `draft.json` usá `"visual_
 ## Primera mirada y comparación
 
 1. Entregá al revisor editorial solo una copia anónima de `review/avances/autonomia.mp4`. Aislá el primer fotograma y los primeros dos segundos. Después mirá la secuencia. Reservá el guion, el nombre del proyecto, las explicaciones y el audio hasta registrar la lectura. Si el aislamiento fue imposible, dejá constancia.
-2. Usá `capture_reading(video, lectura, duracion)` de [review.py](review.py). Escribe una sola vez `review/primera-mirada.json` con la huella de la copia. El registro incluye `reviewer`, `context`, `hook`, `story`, `protagonist`, `problem`, `action`, `result`, `benefit` y `uncertainties`, una lista de dudas con `at` y `detail`. Conservá esta primera lectura al corregir. Una segunda mirada con contexto no reproduce la sorpresa inicial.
+2. Usá `capture_reading(video, lectura, duracion)` de [review.py](review.py). Escribe una sola vez `review/primera-mirada.json` con la huella de la copia y su duración medida en `source_duration`. Si el revisor entregó el registro sellado por separado, guardá también la copia exacta en la carpeta de controles de esa pasada. Las dudas iniciales conservan el tiempo de la primera copia aunque un recorte posterior elimine esos segundos. El registro incluye `reviewer`, `context`, `hook`, `story`, `protagonist`, `problem`, `action`, `result`, `benefit` y `uncertainties`, una lista de dudas con `at` y `detail`. Conservá esta primera lectura al corregir. Una segunda mirada con contexto no reproduce la sorpresa inicial.
 3. Cuando se pueda, contrastá con `review/avances/visual.mp4`, sin palabras. Registrá qué cuesta más entender y qué etiquetas ayudan. Una prueba ausente o defectuosa genera una observación informativa. Nunca baja la nota.
 4. Compará con la intención. Revisá el MP4 completo con voz, música, efectos y subtítulos. Oí también la mezcla en mono a volumen bajo. Comprobá acciones, utilidad, causalidad, lectura, empalmes, jerarquía y ritmo en cada toma. Anotá los límites de observación, incluidos los dispositivos reales que no pudiste probar.
 

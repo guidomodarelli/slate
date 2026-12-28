@@ -4,12 +4,12 @@ from statistics import median
 
 from reel_contracts import ACCENT_LABEL, KIND_GRAPHIC
 
-from layout_checks import eye_cover_runs   # the same eye-band measure as the verifier
+from layout_checks import eye_cover_runs, text_words   # the same eye-band measure as the verifier
 
 from ..constants import MIN_ACCENT_WORDS_PER_10_SECONDS, MIN_LINT_SECONDS
 from ..concepts import emphasis_problem, layout_concepts
 from ..constants import BODY_MARGIN_SECONDS, CONCEPT_OVERLAP_SECONDS, EMPHASIS_HEIGHT_RATIO, MAX_UNDERLINE_GAP_RATIO
-from ..measures import text_height, text_words
+from ..measures import text_height
 from ..model import ERROR, WARNING, ON_CAMERA, Finding, rule
 
 

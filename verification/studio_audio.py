@@ -9,7 +9,7 @@ import numpy as np
 
 from reel_contracts import REEL_AUDIO_SAMPLE_RATE, version_destination, video_digest
 from studio_lock import check_selection, has_selection
-from studio_voice import CHANNELS, decode_audio, prepare_dialogue
+from studio_voice import CHANNELS, decode_audio, prepare_dialogue, validate_master
 from voice_origin import (HUMAN, MASTER_DIGEST, PROCESSED_DIGEST, VOICE_RECORD, VoiceSource,
                           narration_record, processed_path, studio_path, voice_sources)
 
@@ -77,7 +77,13 @@ def prepare_voice(media, output, transcript, *, enabled=True):
     # Use the source for sync validation. Only the resulting dialogue reaches the mixer.
     reference = decode_audio(media, "Preparación de voz")
     master = selected_samples(output, lock) if lock else None
-    samples = prepare_dialogue(reference, sources, REEL_AUDIO_SAMPLE_RATE, master)
+    if lock and lock.cadence:
+        # This WAV and word clock passed an exact replay at selection. Comparing
+        # them to unshifted raw samples would reject intentional pauses.
+        validate_master(reference, sources, master)
+        samples = master
+    else:
+        samples = prepare_dialogue(reference, sources, REEL_AUDIO_SAMPLE_RATE, master)
     samples.setflags(write=False)
     if lock or not any(source.origin == HUMAN for source in sources):
         return Dialogue(samples, tuple(sources), lock.master if lock else None, label=Path(media).name)

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from folder_layout import REVIEW_FILES, folder_for
-from reel_contracts import text_block_of, video_digest
+from reel_contracts import WORK_SUFFIX, text_block_of, video_digest
 from thresholds import FFMPEG, FFPROBE
 from .accessibility import captions_path, verify_subtitles
 from .plan import AUTONOMY, DIAGNOSTIC, text_inventory, text_visible
@@ -43,6 +43,23 @@ def _probe(path):
     return json.loads(_read([FFPROBE, "-v", "error", "-show_entries",
                              "stream=codec_type,codec_name,nb_frames,width,height,duration,avg_frame_rate:"
                              "stream_disposition=default,forced:format=duration", "-of", "json", str(path)]))
+
+
+def proof_duration(proof):
+    """Measure the timeline of the silent image seen by the first reviewer."""
+    media = _probe(proof)
+    if [stream["codec_type"] for stream in media["streams"]] != ["video"]:
+        raise ValueError("autonomía requiere una pista de imagen sin audio ni subtítulos")
+    return float(media["format"]["duration"])
+
+
+def archived_duration(video, digest):
+    """A separate reviewer's immutable report can also be backed by the exact archived MP4."""
+    controls = folder_for(video.with_suffix(WORK_SUFFIX), "trabajo", "controles")
+    for proof in controls.glob(f"*/review/{proof_path(video, AUTONOMY).parent.name}/{REVIEW_FILES[AUTONOMY]}"):
+        if proof.is_file() and proof.resolve().is_relative_to(controls) and video_digest(proof) == digest:
+            return proof_duration(proof)
+    raise ValueError("Falta la duración de la primera mirada. Conservá en controles la copia que vio el revisor.")
 
 
 def _samples(path, step):

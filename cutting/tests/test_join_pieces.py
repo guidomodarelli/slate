@@ -89,7 +89,7 @@ def _make_project(folder, body_source="raw.mp4", with_layout=True):
     return paths
 
 
-def _spoken_pieces(root, *, separate=False, generated=False, choose_hook=False):
+def _spoken_pieces(root, *, separate=False, generated=False, choose_hook=False, hook_gain=0):
     """Create real isolated tracks and their AAC exports from two different harmonics."""
     from pathlib import Path
     from studio_audio import prepare_voice
@@ -111,6 +111,11 @@ def _spoken_pieces(root, *, separate=False, generated=False, choose_hook=False):
         tone = f"0.11*sin(2*PI*{211 + index * 123}*t)+0.03*sin(2*PI*1881*t)"
         subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", f"aevalsrc={tone}:s=48000:d={frames / FPS}",
                         "-c:a", "pcm_s16le", str(cut)], check=True)
+        if part == "hook" and hook_gain:
+            quiet = video.with_name("quiet.wav")
+            subprocess.run([FFMPEG, "-v", "error", "-i", str(cut), "-af", f"volume=-{hook_gain}dB",
+                            str(quiet)], check=True)
+            quiet.replace(cut)
         if choose_hook and part == "hook":
             isolated = root / "demo.wav"
             brighter = tone.replace("0.03*", "0.04*")
@@ -122,8 +127,9 @@ def _spoken_pieces(root, *, separate=False, generated=False, choose_hook=False):
         dialogue = prepare_voice(cut, video, words)
         prepared = studio_path(video) if dialogue.master_digest else processed_path(video) if dialogue.all_human else cut
         encoded = video.with_name(part + "_mixed.mp4")
+        normalization = ["-af", f"volume={hook_gain}dB"] if part == "hook" and hook_gain else []
         subprocess.run([FFMPEG, "-v", "error", "-i", path, "-i", str(prepared),
-                        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", str(encoded)], check=True)
+                        "-map", "0:v", "-map", "1:a", *normalization, "-c:v", "copy", "-c:a", "aac", str(encoded)], check=True)
         encoded.replace(video)
         _write(video.with_suffix(".layout.json"), _layout(path, frames, index + 1))
         _sound_record(path, [])
@@ -160,6 +166,35 @@ def test_join_keeps_each_studio_reference_and_rechecks_the_encoded_reel():
                 join_pieces(pieces, str(reel), force=True)
             assert reel.read_bytes() == before
             assert video_digest(reference) == record[PROCESSED_DIGEST]
+
+
+def test_join_preserves_separate_normalization_for_quiet_source_even_with_one_recording():
+    from pathlib import Path
+    import numpy as np
+    from sound_checks import voice_record
+    from studio_lock import verify_narration
+    from studio_match import verify_mix
+    from studio_voice import decode_audio
+    from voice_origin import processed_path
+
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        pieces = _spoken_pieces(root, hook_gain=12)
+        for piece in pieces:
+            assert verify_mix(piece, processed_path(piece)) > 0
+        reel = root / "v1" / "reel_v1.mp4"
+        join_pieces(pieces, str(reel))
+        reference = verify_narration(reel, voice_record(reel), True)
+        assert verify_mix(reel, reference) > 0
+        samples = decode_audio(reference)
+        split = round(HOOK_FRAMES / FPS * 48000)
+        assert abs(20 * np.log10(np.std(samples[:split]) / np.std(samples[split:]))) < .3
+        # A new local dropout must still be caught after the normalizations.
+        broken = root / "dropout.wav"
+        subprocess.run([FFMPEG, "-v", "error", "-i", str(reel), "-af",
+                        "volume=enable='between(t,2.0,2.7)':volume=0.22", str(broken)], check=True)
+        with unittest.TestCase().assertRaisesRegex(ValueError, "nivel"):
+            verify_mix(broken, reference)
 
 
 def test_join_does_not_treat_a_generated_body_as_human():

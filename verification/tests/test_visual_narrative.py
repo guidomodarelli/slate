@@ -94,6 +94,35 @@ class StoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "silent_reason"):
             check_story(example(), silent=True)
 
+    def test_word_behind_a_person_keeps_its_position_when_the_mask_changes(self):
+        plan, _, _ = case()
+        scene = plan["scenes"][0]
+        scene["text"] = [dict(id="text-0001", role="informativo", value="Muy muy rápido")]
+        box = (20, 90, 160, 120)
+        behind = Element("text-0001-behind-02", KIND_TEXT, "muy", {0: box}, behind_person=True)
+        front = Element("text-0001-02", KIND_TEXT, "muy", {3: box}, unmasked_of=behind.id)
+        first = Element("text-0001-01", KIND_TEXT, "Muy", {0: box})
+        last = Element("text-0001-03", KIND_TEXT, "rápido", {2: box})
+        for elements in [(last, behind, first), (first, front, last), (behind, first, last, front)]:
+            check_layout_coverage([scene], Layout((180, 320), 25, 50, elements, False))
+        edited = Element(front.id, KIND_TEXT, "poco", {3: box}, unmasked_of=behind.id)
+        with self.assertRaisesRegex(ValueError, "cambió"):
+            check_layout_coverage([scene], Layout((180, 320), 25, 50, (behind, first, edited, last), False))
+
+    def test_shorter_second_cut_keeps_original_observations_on_the_first_clock(self):
+        story, first, report = case()
+        first.update(source_duration=24, uncertainties=[dict(at=23, detail="La llegada del correo es confusa.")])
+        review = report["narrative"]
+        review.update(round=2, autonomy_sha256="b" * 64, recheck="Se revisó la nueva llegada.",
+                      findings=[dict(scene="caida", at=.8, owner="arte", problem="Final confuso",
+                                     impact="Se pierde el gesto", cause="La carta tapaba la mano",
+                                     fix="Cortar antes", severity="correccion", status="corregido",
+                                     result="El gesto se ve", regression="La entrada sigue intacta")])
+        self.assertEqual(assess(report, first, story, story["scenes"], 22), 9)
+        first["uncertainties"][0]["at"] = 24
+        with self.assertRaisesRegex(ValueError, "ambigüedad inicial"):
+            assess(report, first, story, story["scenes"], 26)
+
     def test_text_is_classified_by_function_not_position_or_number_of_words(self):
         story = example()
         entries = text_inventory(check_story(story))
@@ -342,12 +371,29 @@ class ReleaseTests(unittest.TestCase):
             capture_reading(video, dict(self.first, source_sha256="0" * 64), 2)
         reading = self.first.copy()
         reading.pop("source_sha256")
+        reading.pop("source_duration")
+        with self.assertRaisesRegex(ValueError, "duración"):
+            capture_reading(video, reading, 3)
         digest = capture_reading(video, reading, 2)
         with self.assertRaises(FileExistsError):
             capture_reading(video, dict(reading, result="Cambio posterior a conocer el guion"), 2)
         record = video.parent / "review" / "primera-mirada.json"
         self.assertEqual(video_digest(record), digest)
         self.assertEqual(json.loads(record.read_text(encoding="utf-8")), self.first)
+
+    def test_archived_proof_must_match_a_separate_reviewers_original_digest(self):
+        from folder_layout import folder_for
+        from reel_contracts import WORK_SUFFIX
+        controls = folder_for(self.video.with_suffix(WORK_SUFFIX), "trabajo", "controles")
+        original = proof_path(controls / "first" / self.video.name, AUTONOMY)
+        original.parent.mkdir(parents=True)
+        self.first.pop("source_duration")
+        self.seal()
+        self.movie(original, seconds=3)
+        self.assertIn("primera mirada", self.verify()[0].detail)
+        original.write_bytes(self.proof.read_bytes())
+        result = self.verify()[0]
+        self.assertEqual(result.status, OK, result.detail)
 
     def test_a_missing_native_object_label_is_detected_before_grading(self):
         scenes = self.story["scenes"]

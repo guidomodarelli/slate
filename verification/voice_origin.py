@@ -32,6 +32,7 @@ ORIGIN_TAGS = {
 VOICE_RECORD = "narration"
 JOINED_AUDIO = "joined_audio"
 MASTER_DIGEST = "studio_master_sha256"
+CADENCE_SUFFIX = ".cadence.json"
 STUDIO_LIFT_DB = 1.5
 PROCESSED_DIGEST = "processed_voice_sha256"
 STUDIO = "estudio"

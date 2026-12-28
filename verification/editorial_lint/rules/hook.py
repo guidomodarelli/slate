@@ -1,5 +1,6 @@
 """Look for observable action. Punctuation effects and sound alone cannot carry the hook."""
 from kinetic_delivery import is_illustration
+from layout_checks import text_words
 from reel_contracts import COMMENT_LABEL_PREFIX, KIND_FACE
 
 from thresholds import HOOK_SECONDS
@@ -7,7 +8,7 @@ from thresholds import HOOK_SECONDS
 from ..constants import (HOOK_INTRO_IGNORED_SECONDS, HOOK_TITLE_MIN_HEIGHT_PX, HOOK_TITLE_SECONDS,
                          MIN_LINT_SECONDS)
 from ..direction import opening_motion
-from ..measures import angle_cuts, first_time, illustrations_of, text_height, text_words
+from ..measures import angle_cuts, first_time, illustrations_of, text_height
 from ..model import WARNING, Finding, rule
 
 HOOK_FIX = ("Aislá el primer cuadro y los dos segundos siguientes sin audio ni explicaciones. Mostrá una acción, "

@@ -58,7 +58,7 @@ def case():
     plan = example()
     plan["scenes"] = plan["scenes"][:1]
     first = dict(reviewer="Revisor sin contexto", context="Solo llegó un corte mudo.",
-                 source_sha256="a" * 64, hook="Papeles caen de arriba.", story="La oficina se llena de papel.",
+                 source_sha256="a" * 64, source_duration=2, hook="Papeles caen de arriba.", story="La oficina se llena de papel.",
                  protagonist="Quien trabaja en la oficina.", problem="Se queda sin espacio.",
                  action="Ataja otra pila.", result="Se tapa la taza.", benefit="Se ve cuánto desborda la mesa.",
                  uncertainties=[])

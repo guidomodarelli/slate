@@ -1,5 +1,5 @@
 """Bind a listening decision to a cut. Neither the mix nor its report can grant approval."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 from pathlib import Path
@@ -8,9 +8,9 @@ import shutil
 
 from reel_contracts import (CUTS_FOLDER, VERSION_FOLDER_PATTERN, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,
                             find_cuts_manifest, project_files, selected_transcript, version_destination, video_digest)
-from studio_voice import decode_audio, prepare_dialogue
+from studio_voice import decode_audio, prepare_dialogue, validate_master
 from reel_contracts import REEL_AUDIO_SAMPLE_RATE
-from voice_origin import (HUMAN, MASTER_DIGEST, PROCESSED_DIGEST, STUDIO, VOICE_RECORD,
+from voice_origin import (CADENCE_SUFFIX, HUMAN, MASTER_DIGEST, PROCESSED_DIGEST, STUDIO, VOICE_RECORD,
                           narration_record, piece_scope, processed_path, studio_path, voice_sources)
 
 LOCK = "voz-estudio"
@@ -23,6 +23,11 @@ class StudioLock:
     timeline: str
     master: str
     transcript: str
+    cadence: str | None = None
+
+    def identity(self):
+        """Bind the replay receipt to one cut, approved waveform and transcript."""
+        return {"timeline": self.timeline, "master": self.master, "transcript": self.transcript}
 
 
 def cut_key(media, sources):
@@ -60,7 +65,7 @@ def approved_voice(output, media, sources):
                 continue
             fields = [token.strip() for token in value.split("|")]
             tag, _, owner = fields[0].partition("/")
-            if (len(fields) != 4 or not re.fullmatch("v[0-9]+", tag) or ("/" in fields[0] and not owner)
+            if (len(fields) not in (4, 5) or not re.fullmatch("v[0-9]+", tag) or ("/" in fields[0] and not owner)
                     or not all(DIGEST.fullmatch(token) for token in fields[1:])):
                 raise ValueError(f"Voz · Revisá la reserva de estudio en {Path(project).name}.")
             if owner != scope:
@@ -85,6 +90,43 @@ def _archive(output, lock):
     return root / CUTS_FOLDER / f"studio-{lock.master}.wav"
 
 
+def _verify_candidate(output, media, sources, transcript, chosen, candidate):
+    """For an edited performance, demand an exact replay against an earlier independent decision."""
+    reference = decode_audio(media, "Referencia de voz")
+    plan = chosen.with_suffix(CADENCE_SUFFIX)
+    if plan.is_symlink():
+        raise ValueError("Voz · El mapa temporal debe acompañar a la escucha sin enlaces.")
+    if not plan.exists():
+        prepare_dialogue(reference, sources, REEL_AUDIO_SAMPLE_RATE, candidate)
+        return None
+    from cutting.studio_edit import verify_rehearsal
+
+    validate_master(reference, sources, candidate)
+    prior = approved_voice(output, media, sources)
+    if prior is None:
+        raise ValueError("Voz · Falta la elección de estudio que dio origen al ensayo.")
+    payload = plan.read_bytes()
+    verify_rehearsal(payload, prior, _archive(output, prior), transcript, candidate)
+    return payload
+
+
+def _map_path(archive, lock):
+    return archive.with_name(f"studio-{lock.cadence}{CADENCE_SUFFIX}")
+
+
+def _check_map(archive, lock):
+    """The decision seals both the played audio and the edit that moved the words."""
+    if not lock.cadence:
+        return
+    plan = _map_path(archive, lock)
+    content = plan.read_bytes() if plan.is_file() and not plan.is_symlink() else None
+    if not content or hashlib.sha256(content).hexdigest() != lock.cadence:
+        raise ValueError("Voz · Cambió o falta el mapa temporal de la locución elegida. Recuperalo en cuts.")
+    receipt = json.loads(content)
+    if not isinstance(receipt, dict) or receipt.get("selection") != lock.identity():
+        raise ValueError("Voz · El mapa temporal pertenece a otra elección. Revisá la voz y la transcripción.")
+
+
 def remember_selection(output, media, sources, transcript, chosen, expected_digest):
     """Reserve a listening decision. Never call from rendering or verification.
 
@@ -102,8 +144,13 @@ def remember_selection(output, media, sources, transcript, chosen, expected_dige
     if sources != voice_sources(media, output):
         raise ValueError("Voz · Las fuentes ya no coinciden con la prueba de estudio.")
     candidate = decode_audio(chosen, "Elección de estudio", expected_digest=expected_digest)
-    prepare_dialogue(decode_audio(media, "Referencia de voz"), sources, REEL_AUDIO_SAMPLE_RATE, candidate)
-    lock = StudioLock(cut_key(media, sources), expected_digest, video_digest(transcript))
+    words = Path(transcript).read_bytes()
+    recipe = _verify_candidate(output, media, sources, words, chosen, candidate)
+    lock = StudioLock(cut_key(media, sources), expected_digest, hashlib.sha256(words).hexdigest())
+    if recipe is not None:
+        receipt = {"selection": lock.identity(), "adjustments": json.loads(recipe)}
+        payload = json.dumps(receipt, ensure_ascii=False, allow_nan=False).encode()
+        lock = replace(lock, cadence=hashlib.sha256(payload).hexdigest())
     target = _archive(output, lock)
     if target.parent.is_symlink() or target.is_symlink():
         raise ValueError("Voz · La reserva debe estar dentro de cuts, sin enlaces.")
@@ -113,11 +160,18 @@ def remember_selection(output, media, sources, transcript, chosen, expected_dige
             shutil.copyfileobj(source, destination)
     if target.is_symlink() or video_digest(target) != lock.master:
         raise ValueError("Voz · La copia de estudio guardada en cuts no coincide con la escucha aprobada.")
+    if recipe is not None:
+        plan = _map_path(target, lock)
+        if not plan.exists() and not plan.is_symlink():
+            with plan.open("xb") as destination:
+                destination.write(payload)
+        _check_map(target, lock)
     match = VERSION_FOLDER_PATTERN.fullmatch(Path(output).parent.name)
     number = int(match.group(1)) if match else 0
     scope = piece_scope(output)
     owner = f"/{scope}" if scope else ""
-    return f"{LOCK}: v{number}{owner} | {lock.timeline} | {lock.master} | {lock.transcript}"
+    proof = f" | {lock.cadence}" if lock.cadence else ""
+    return f"{LOCK}: v{number}{owner} | {lock.timeline} | {lock.master} | {lock.transcript}{proof}"
 
 
 def check_selection(output, media, sources, transcript, master_digest, *, restore=False):
@@ -136,6 +190,7 @@ def check_selection(output, media, sources, transcript, master_digest, *, restor
         raise ValueError("Voz · Revisá los enlaces de las carpetas de estudio antes de mezclar.")
     if not archive.is_file() or archive.is_symlink() or video_digest(archive) != lock.master:
         raise ValueError("Voz · Falta el original de estudio elegido en cuts o fue sustituido. Recuperalo antes de mezclar.")
+    _check_map(archive, lock)
     words = Path(selected_transcript(str(media), transcript))
     if not words.is_file() or video_digest(words) != lock.transcript:
         raise ValueError("Voz · Cambió la transcripción del corte aprobado. Verificá antes la sincronía de la locución.")

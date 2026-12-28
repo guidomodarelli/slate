@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from layout_checks import graphic_steps, visibility_runs
+from layout_checks import graphic_steps, text_words, visibility_runs
 from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY,
                             MANIFEST_SEGMENTS_KEY, MANIFEST_UNVERIFIABLE_KEY, cut_times_in_video,
                             is_multi_source_manifest, text_block_of)
@@ -379,9 +379,9 @@ def make_motion_strips(reel_path, fps, frame_count, frame_size, layout=None, cut
 def complete_caption_frames(frames, layout):
     """Reserve a phone sample with all the words of each highlighted stack on screen."""
     blocks = {}
-    for word in layout.elements:
+    for word in text_words(layout.elements):
         block = text_block_of(word.id)
-        if block and word.kind == KIND_TEXT and word.boxes:
+        if block and word.boxes:
             blocks.setdefault(block, []).append(word)
     required = set()
     transitions = {round(time * layout.fps) for time in layout.transitions}

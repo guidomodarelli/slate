@@ -8,9 +8,9 @@ from reel_contracts import versioned_reel, video_digest
 from results import CheckResult, ERROR, INFO, OK, explained
 from review_sheets import review_path
 from thresholds import DIRECTOR_REVIEW_SUFFIX
-from .media import check_media, diagnostic_note, proof_path
-from .plan import (AUTONOMY, check_dependency, check_layout_coverage, clean, require, story_path,
-                   text_inventory, text_visible)
+from .media import archived_duration, check_media, diagnostic_note, proof_duration, proof_path
+from .plan import (AUTONOMY, DURATION_TOLERANCE_SECONDS, check_dependency, check_layout_coverage, clean,
+                   number, require, story_path, text_inventory, text_visible)
 from .production import check_recording, read_record
 from .rubric import MAX_ROUNDS, REMEDIES, ScoreDeficit, corrections, grade, timed
 
@@ -39,10 +39,13 @@ def _reviewed_scenes(observations, scenes):
             require(observation, ("support",), slug + " · explicá qué queda a cargo de la voz")
 
 
-def _validate_reading(first, duration):
+def _validate_reading(first):
     require(first, ("reviewer", *EXPECTATIONS, "source_sha256"), "primera mirada")
     if not re.fullmatch(r"[0-9a-f]{64}", first["source_sha256"]):
         raise ValueError("Revisá la huella SHA-256 de la primera prueba.")
+    duration = first.get("source_duration")
+    if not number(duration) or duration <= 0:
+        raise ValueError("Comprobá la duración de la copia de la primera mirada.")
     differences = first.get("uncertainties")
     if not isinstance(differences, list):
         raise ValueError("registrá las ambigüedades de la primera lectura, aunque la lista quede vacía")
@@ -57,8 +60,11 @@ def capture_reading(video, reading, duration):
     digest = video_digest(proof)
     if not isinstance(reading, dict) or reading.get("source_sha256", digest) != digest:
         raise ValueError("La lectura corresponde a otra prueba. Recuperá la versión que vio el revisor.")
-    first = dict(reading, source_sha256=digest)
-    _validate_reading(first, duration)
+    measured = proof_duration(proof)
+    if not number(duration) or duration <= 0 or abs(measured - duration) > DURATION_TOLERANCE_SECONDS:
+        raise ValueError("La duración indicada no corresponde a la copia de la primera mirada.")
+    first = dict(reading, source_sha256=digest, source_duration=measured)
+    _validate_reading(first)
     destination = proof.parent.parent / INITIAL_READING
     payload = json.dumps(first, ensure_ascii=False, indent=2, allow_nan=False)
     with destination.open("x", encoding="utf-8") as record:
@@ -67,7 +73,10 @@ def capture_reading(video, reading, duration):
 
 
 def _first_reading(first, review, creator, reviewers, duration):
-    _validate_reading(first, duration)
+    _validate_reading(first)
+    if (first["source_sha256"] == review["autonomy_sha256"]
+            and abs(first["source_duration"] - duration) > DURATION_TOLERANCE_SECONDS):
+        raise ValueError("La duración de la primera mirada difiere de la misma prueba de autonomía.")
     require(reviewers, ("editorial", "realization"), "responsables")
     if clean(creator) in {clean(name) for name in reviewers.values()} or first["reviewer"] != reviewers["editorial"]:
         raise ValueError("la primera lectura debe pertenecer al revisor editorial independiente del creador")
@@ -127,6 +136,8 @@ def check_visual_release(reel_path, duration, layout, words, silent=False):
         first = read_record(reading)
         if review.get("reading_sha256") != video_digest(reading):
             raise ValueError("fijá la primera mirada antes de comparar con la intención")
+        if "source_duration" not in first:
+            first = dict(first, source_duration=archived_duration(video, first["source_sha256"]))
         score = assess(report, first, story, scenes, duration)
         check_media(video, scenes, layout, duration, words, silent, review)
         note = diagnostic_note(video, review.get("diagnostic"))

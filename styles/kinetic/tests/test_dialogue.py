@@ -288,6 +288,113 @@ def test_performance_rehearsal_uses_only_the_approved_track_and_never_replaces_i
         rehearse(human, on_camera=False)
 
 
+def test_retimed_studio_selection_replays_the_changes_and_keeps_the_original_safe(tmp_path):
+    from cutting.studio_edit import rehearse
+    from cutting.voice_timing import TimingChange
+
+    media, words, project, chosen = recording(tmp_path)
+    # Leave two real gaps. Borrow 100 ms from the second one for a new pause.
+    for path in (media, chosen):
+        audio = decode_audio(path)[:, 0].copy()
+        audio[:round(.2 * RATE)] = 0
+        audio[round(1.6 * RATE):round(1.9 * RATE)] = 0
+        write_voice(path, audio)
+    words.write_text(json.dumps([dict(word="antes", start=.21, end=.64),
+                                 dict(word="demo", start=.67, end=1.59),
+                                 dict(word="privado", start=2, end=2.91)]))
+    project.write_text(f"voz: real | {video_digest(media)}\n")
+    origin = voice_sources(media, media)
+    initial = remember_selection(media, media, origin, words, chosen, video_digest(chosen))
+    project.write_text(project.read_text() + initial + "\n")
+    prepare_voice(media, media, words)
+    adjustments = [TimingChange(.65, .65, .1, "Dar aire antes del énfasis"),
+                   TimingChange(1.7, 1.8, 0, "Recuperar el tiempo al terminar la idea")]
+    trial, mapped, source = rehearse(media, on_camera=False, changes=adjustments, room=(0, .16),
+                                     gain_db=[(0, 0), (2, 0), (2.15, -5.5)])
+    assert source == video_digest(chosen) and mapped[1]["start"] == .77
+    output = tmp_path / "v8" / "reel_v8.mp4"
+    output.parent.mkdir()
+    candidate = output.parent / "cadence.wav"
+    trial.write(candidate)
+    transcript = output.with_suffix(".words.json")
+    transcript.write_text(json.dumps(mapped))
+    digest = video_digest(candidate)
+    # Even a correctly timed transcript cannot authorize the raw ending.
+    plan = candidate.with_suffix(".cadence.json")
+    original_plan = plan.read_bytes()
+    with pytest.raises(ValueError, match="transcripción"):
+        remember_selection(output, media, origin, words, candidate, digest)
+    with pytest.raises(ValueError, match="libre"):
+        trial.write(candidate)
+    original_audio = candidate.read_bytes()
+    substituted = decode_audio(candidate)[:, 0].copy()
+    substituted[-RATE // 2:] = decode_audio(media)[-RATE // 2:, 0] * .5
+    write_voice(candidate, substituted)
+    with pytest.raises(ValueError, match="difiere"):
+        remember_selection(output, media, origin, transcript, candidate, video_digest(candidate))
+    candidate.write_bytes(original_audio)
+    plan.write_text(json.dumps(dict(json.loads(original_plan), source="a" * 64)))
+    with pytest.raises(ValueError, match="mapa"):
+        remember_selection(output, media, origin, transcript, candidate, digest)
+    plan.write_bytes(original_plan)
+    assert len(list((tmp_path / "cuts").iterdir())) == 1
+    selection = remember_selection(output, media, origin, transcript, candidate, digest)
+    project.write_text(project.read_text() + selection + "\n")
+    selected = prepare_voice(media, output, transcript)
+    np.testing.assert_array_equal(selected.samples, decode_audio(candidate))
+    assert selected.master_digest == digest and video_digest(studio_path(media)) == source
+    assert video_digest(studio_path(output)) == digest
+    with pytest.raises(ValueError, match="transcripción"):
+        prepare_voice(media, output, words)
+    archived = next((tmp_path / "cuts").glob("*.cadence.json"))
+    receipt = json.loads(archived.read_bytes())
+    assert receipt["adjustments"] == json.loads(original_plan)
+    assert receipt["selection"]["master"] == digest
+    other = output.parent / "other.words.json"
+    other.write_text(transcript.read_text() + "\n")
+    correct = project.read_text()
+    project.write_text(correct.replace(video_digest(transcript), video_digest(other)))
+    with pytest.raises(ValueError, match="otra elección"):
+        prepare_voice(media, output, other)
+    project.write_text(correct)
+    archived.write_text("{}")
+    with pytest.raises(ValueError, match="mapa temporal"):
+        prepare_voice(media, output, transcript)
+
+
+def test_rehearsed_tempo_is_preserved_when_reopening_an_approved_version(tmp_path):
+    from cutting.studio_edit import rehearse
+    from cutting.voice_timing import TimingChange
+
+    media, words, project, chosen = recording(tmp_path)
+    for path in (media, chosen):
+        audio = decode_audio(path)[:, 0].copy()
+        audio[-round(.04 * RATE):] = 0
+        write_voice(path, audio)
+    project.write_text(f"voz: real | {video_digest(media)}\n")
+    origins = voice_sources(media, media)
+    line = remember_selection(media, media, origins, words, chosen, video_digest(chosen))
+    project.write_text(project.read_text() + line + "\n")
+    prepare_voice(media, media, words)
+    changes = [TimingChange(0, 1.3, 1.38, "Sostener la pregunta"),
+               TimingChange(1.4, 2.95, 1.47, "Recuperar en la respuesta")]
+    trial, mapped, _ = rehearse(media, changes=changes, room=(2.97, 3), on_camera=False)
+    assert mapped[0]["end"] == 1.38 and mapped[-1]["end"] == 2.95
+    output = tmp_path / "v8" / "reel_v8.mp4"
+    output.parent.mkdir()
+    candidate = output.parent / "pacing.wav"
+    trial.write(candidate)
+    transcript = output.with_suffix(".words.json")
+    transcript.write_text(json.dumps(mapped))
+    line = remember_selection(output, media, origins, transcript, candidate, video_digest(candidate))
+    project.write_text(project.read_text() + line + "\n")
+    for version in (8, 9):
+        destination = tmp_path / f"v{version}" / f"reel_v{version}.mp4"
+        voice = prepare_voice(media, destination, transcript)
+        np.testing.assert_array_equal(voice.samples, decode_audio(candidate))
+        assert voice.master_digest == video_digest(candidate)
+
+
 def test_each_piece_keeps_its_own_voice_in_the_same_version(tmp_path):
     from voice_origin import processed_path
 

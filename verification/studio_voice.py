@@ -307,23 +307,23 @@ def studio_voice(mono, rate):
     return (result * gain).astype(np.float32)
 
 
+def validate_master(voice, sources, master):
+    """Both direct and retimed masters must match the cut's shape and preserve headroom."""
+    from voice_origin import HUMAN
+
+    if not sources or any(source.origin != HUMAN for source in sources):
+        raise ValueError("Voz de estudio · Un máster humano requiere todas las fuentes reales confirmadas.")
+    if (master.shape != voice.shape or not master.size or not np.isfinite(master).all()
+            or np.max(np.abs(master)) >= 1):
+        raise ValueError("Voz de estudio · El máster debe conservar la duración y los canales sin saturar.")
+
+
 def prepare_dialogue(voice, sources, rate, master=None):
     """Apply speech processing exactly once, leaving synthetic pieces sample-identical."""
     from voice_origin import HUMAN
 
     if master is not None:
-        if not sources or any(source.origin != HUMAN for source in sources):
-            raise ValueError(
-                "Voz de estudio · Un máster humano requiere todas las fuentes reales confirmadas."
-            )
-        if (
-            master.shape != voice.shape
-            or not np.isfinite(master).all()
-            or np.max(np.abs(master)) >= 1
-        ):
-            raise ValueError(
-                "Voz de estudio · El máster debe conservar la duración y los canales sin saturar."
-            )
+        validate_master(voice, sources, master)
         reject_unprocessed(voice, master, rate)
         # Check each second for the same time-aligned recording, not the speaker's biometric identity.
         for first in range(0, len(voice), rate):

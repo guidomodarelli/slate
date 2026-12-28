@@ -65,7 +65,7 @@ def _compare_samples(reference, heard):
             if prior is not None and prior + step == start:
                 raise _mismatch(prior, "cambia el equilibrio de frecuencias")
             prior = start
-    return len(windows)
+    return len(windows), float(typical)
 
 
 def _mismatch(start, reason):
@@ -73,6 +73,12 @@ def _mismatch(start, reason):
                       "Compará la frase con la voz de estudio y revisá la sincronía, la mezcla y el empalme.")
 
 
+def measure_mix(video, master):
+    """Return active windows and median gain in dB only after the whole piece passes."""
+    return _compare_samples(load_mono(Path(master)), load_mono(Path(video)))
+
+
 def verify_mix(video, master):
     """Measure the delivered file directly. A mix report cannot stand in for this check."""
-    return _compare_samples(load_mono(Path(master)), load_mono(Path(video)))
+    windows, _ = measure_mix(video, master)
+    return windows

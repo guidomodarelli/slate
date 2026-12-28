@@ -3,9 +3,11 @@ import math
 import re
 from pathlib import Path
 
+from layout_checks import text_words
 from reel_contracts import KIND_TEXT, STORY_SUFFIX, text_block_of
 from thresholds import HOOK_SECONDS
 
+DURATION_TOLERANCE_SECONDS = .04
 AUTONOMY = "autonomy"
 DIAGNOSTIC = "independence"
 COMPLETE = "completa"
@@ -146,7 +148,7 @@ def check_story(plan, *, duration=None, openings=None, silent=False, visual_only
             text_ids.add(key)
     if any(not number(hook.get("at")) or not 0 <= hook["at"] < min(HOOK_SECONDS, previous_end) for hook in hooks):
         raise ValueError("el gesto del gancho debe existir en los dos primeros segundos del video")
-    if duration is not None and not math.isclose(duration, previous_end, abs_tol=.04):
+    if duration is not None and not math.isclose(duration, previous_end, abs_tol=DURATION_TOLERANCE_SECONDS):
         raise ValueError(f"el plan cubre {previous_end:g} s y el montaje dura {duration:g} s")
     return scenes
 
@@ -160,8 +162,9 @@ def check_layout_coverage(scenes, layout):
     if layout is None:
         return
     actual = {}
-    for item in layout.elements:
-        if not item.boxes or (item.kind != KIND_TEXT and not item.letters):
+    labels = [item for item in layout.elements if item.kind != KIND_TEXT and item.letters]
+    for item in text_words(layout.elements) + labels:
+        if not item.boxes:
             continue
         key = text_block_of(item.id) or item.id
         actual.setdefault(key, []).append(item)
