@@ -20,6 +20,7 @@ REDIRECTION = re.compile(
 # A closing bracket has to end the label. The operators >>, >& and >| belong to the command.
 STEP_PROMPT = re.compile(r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
 ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#]|&&')
+SHELL_TEST = re.compile(r'\[{1,2}\s.+\s\]{1,2}(?=\s|[|;&<>]|$)')
 ACTION_MARKER = re.compile(r'(?:TODO|pendiente)(?:\b|_)', re.I)
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
 URL = re.compile(rf'https://github\.com/({REPOSITORY.pattern})/([^?\s]+)')
@@ -48,7 +49,8 @@ def literal(value):
 
 def has_action(action):
     """Reject instructions and punctuation before a comment or shell operator."""
-    if action.startswith(('[', '![')) and incomplete(action):
+    # A shell test can precede a search for a marker or a file named after it.
+    if action.startswith(('[', '![')) and not SHELL_TEST.match(action) and incomplete(action):
         return False
     if action.startswith(('//', '/*', '<!--')):
         return False

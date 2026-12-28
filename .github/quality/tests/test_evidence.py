@@ -564,6 +564,14 @@ class EvidenceTests(unittest.TestCase):
                         for marker in ('TODO', '1.', '1.\u200b TODO', '[x] 1) TODO', 'completar aquí', '# pendiente'):
                             self.assertFalse(steps(f'{prefix}{marker} {output}'), marker)
 
+    def test_an_invisible_separator_cannot_turn_a_list_into_a_command(self):
+        for separator in ('\u034f', '&#847;', '\u115f', '\u1160', '\u17b4', '\u17b5', '\u2065',
+                          '\u3164', '\uffa0', '\ufff0', '\U000e0100', '\U000e0fff'):
+            with self.subTest(separator=repr(separator)):
+                self.assertFalse(steps(f'1.{separator} TODO'))
+                self.assertFalse(steps(f'1. {separator}// TODO'))
+                self.assertTrue(steps(f'1.{separator} Comprobar la etiqueta «TODO».'))
+
     def test_comments_and_control_operators_do_not_supply_an_action(self):
         for marker in ('# TODO', '  # sin pasos', 'TODO # completar', 'TODO &&', 'TODO && echo',
                        'TBD&', 'TODO: completar', 'FIXME; echo', 'TODO #', '&nbsp;', '[](<./informe>)',
@@ -581,7 +589,9 @@ class EvidenceTests(unittest.TestCase):
                        '1. [x] TODO', '- [x] TODO', '2. **TODO** # completar', '1. # TODO',
                        '1. // TODO', '[x] /* pendiente */', '- [ ] 2>log // TODO',
                        '1.\u200b TODO', '1. \u200b// TODO', '[x]\ufe0f 1. TODO', '2> # TODO',
-                       '1.\u200b', '2>error#23.log TODO', '2>log \u200b/* pendiente */',
+                       '1.\u034f TODO', '1.&#847; TODO', '1. \u034f// TODO', '1. \u034f[x] TODO',
+                       '1.\u200b', '2>error#23.log TODO',
+                       '[ ](https://example.org)', '[ enlace ](<nombre>)', '[ ](informe.txt)', '2>log \u200b/* pendiente */',
                        '1.', '1)', '1.   ', '2) ', '[x] 1. TODO', '- [x] 1. TODO',
                        '1. [ ]', '1. 2) [x] TODO', '2>log 3.', '[x]', '2>log [ ]',
                        '<entrada.txt TODO >>salida.txt', '<entrada.txt TODO 2>&1'):
@@ -601,6 +611,9 @@ class EvidenceTests(unittest.TestCase):
                        '1. <entrada.txt cat >salida.txt', '[x] git grep TBD', '1. >out git grep TODO',
                        '<entrada#23.txt cat >salida.txt', '2>error#23.log cat entrada.txt',
                        '<"entrada 1"#23.txt cat >salida.txt', '<entrada#23.txt cat >>salida.txt',
+                       '[ -e entrada.txt ] && grep FIXME entrada.txt', '[ -e archivo.XXX ] && cat archivo.XXX',
+                       '<entrada#23.txt [ -e entrada.txt ] && grep FIXME entrada.txt',
+                       '[[ -e entrada.txt ]] && grep TBD entrada.txt',
                        '<entrada.txt cat >>salida.txt', '<entrada.txt cat 2>&1',
                        '1. <entrada.txt cat >>salida.txt', '1. <entrada.txt cat 2>&1',
                        '2) [x] <entrada.txt cat >|salida.txt', '0<entrada.txt cat 2>&1',
