@@ -245,6 +245,32 @@ class IndependentReviewTests(unittest.TestCase):
                 request['audit']['replays']['read']['covers'] = covers
                 self.assert_rejected(request, 'V01')
 
+    def test_a_contrast_needs_a_visible_difference_and_preserves_literal_output(self):
+        request = trial()
+        original = execute(REVIEW, request)
+        self.assertEqual(original[0], 0)
+        expected = request['audit']['controls']['reject']['expected']
+        for invisible in ('\ufe0f', '\u200b', '\u2060', '\U000e0100', '\u034f', '\x00', '\x1b', '\x7f',
+                          '\uffa0', '\u3164', '\u115f', '\u1160'):
+            for difference in (invisible, '...' + invisible, expected + invisible,
+                               expected[:3] + invisible + expected[3:]):
+                with self.subTest(difference=repr(difference)):
+                    invalid = copy.deepcopy(request)
+                    control = invalid['audit']['controls']['reject']
+                    control.update(observed=difference, expected_failure=difference)
+                    code, report = execute(REVIEW, invalid)
+                    self.assertEqual(code, 2)
+                    self.assertFalse(report['ok'])
+                    self.assertEqual(report['verified'], [])
+                    self.assertEqual({error['id'] for error in report['errors']}, {'CA02', 'V02'})
+                    self.assertTrue(all(error['correction'] and error['reason'] for error in report['errors']))
+        for distinction in (expected + '!', expected + '_', expected + ' 0', 'Se guardó el valor negativo'):
+            with self.subTest(distinction=distinction):
+                changed = copy.deepcopy(request)
+                changed['audit']['controls']['reject'].update(observed=distinction, expected_failure=distinction)
+                self.assertEqual(execute(REVIEW, changed), original)
+        self.assertEqual(execute(REVIEW, request), original)
+
     def test_missing_contrast_prediction_is_actionable(self):
         request = trial()
         del request['audit']['controls']['read']['expected_failure']
