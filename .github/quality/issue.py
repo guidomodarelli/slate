@@ -16,7 +16,9 @@ REQUIRED = ('R01', 'R02', 'R03', 'I01', 'CA01', 'CA02', 'CA03',
 CHILDREN = 'Tareas de la épica'
 REFERENCE = re.compile(r'(?:(?:[\w-]+/[\w.-]+)?#|https://github\.com/[\w-]+/[\w.-]+/issues/)[1-9]\d*')
 QUOTED = re.compile(r'«[^»]*»|"[^"]*"|“[^”]*”|`[^`]*`')
-ANGLE_PROMPT = re.compile(r'(?<!\w)<(?!https?://)\s*[^\W\d_]|\{\{[^}]*\}\}')
+INLINE_LINK = re.compile(r'\[[^\[\]]+\]\([^()\s]+\)')
+# An unfinished field may start with '<'. Within a sentence a spaced '<' is a comparison.
+ANGLE_PROMPT = re.compile(r'(?:^<\s*|(?<!\w)<)(?!https?://)[^\W\d_]|\{\{[^}]*\}\}')
 BRACKET_PROMPT = re.compile(
     r'[\[(]\s*(?:ejemplo|pendiente|TODO|completar|TBD|escribir aqu[ií]|reemplazar aqu[ií]|'
     r'nombre del revisor)\b', re.I)
@@ -33,6 +35,7 @@ def incomplete(text):
     """Reject instructional markup even when a field also contains real text."""
     text = text.strip(' \t*_`')
     # Preserve quoted UI copy inside a real sentence, but not a quoted prompt alone.
+    text = INLINE_LINK.sub('link', text)
     outside = QUOTED.sub(' ', text)
     if any(char.isalnum() for char in outside):
         text = outside.strip()

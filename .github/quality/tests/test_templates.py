@@ -195,3 +195,20 @@ class TemplateTests(unittest.TestCase):
                 body = example().replace('## Criterios de aceptación',
                     f'## Criterios de aceptación\n{marker}[ ] **CA04 · Extra.** No se altera el texto.')
                 self.assertIn('CA04', {item['id'] for item in evaluate(body)[1]['errors']})
+
+    def test_markdown_links_are_not_bracketed_prompts(self):
+        for text in ('Consultar [ejemplo de entrada](https://example.com/entrada).',
+                     'Consultar [pendiente](./pagos.md) y comprobar el total.'):
+            with self.subTest(text=text):
+                self.assertTrue(evaluate(example().replace(
+                    'Validar los tiempos antes de escribir y conservar la precisión original.', text))[1]['ok'])
+
+    def test_comparisons_do_not_hide_partial_instructions(self):
+        for text, valid in [('Verificar que inicio < fin.', True),
+                            ('Comprobar inicio < fin y duración > cero.', True),
+                            ('Verificar que inicio < fin. [TODO]', False),
+                            ('Verificar que inicio < fin. <cambio concreto>', False),
+                            ('< responsable independiente >', False)]:
+            with self.subTest(text=text):
+                self.assertEqual(evaluate(example().replace(
+                    'Validar los tiempos antes de escribir y conservar la precisión original.', text))[1]['ok'], valid)
