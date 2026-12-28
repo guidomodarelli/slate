@@ -6,14 +6,14 @@ import numpy as np
 from phrase_continuity import intentional_cuts, join_warnings
 from reel_contracts import (CUT_SUFFIX, CUTS_FOLDER, CUTS_MANIFEST_SUFFIX, JOINED_PATH_KEYS, JOINED_PIECES_KEY,
                             MANIFEST_PIECE_DURATION_KEY, MANIFEST_SEGMENTS_KEY, MANIFEST_SOURCE_KEY, PAUSES_SUFFIX,
-                            PIECES_FOLDER, SOUND_SUFFIX, companion_path, cut_times_in_video, find_cuts_manifest,
+                            PIECES_FOLDER, SOUND_SUFFIX, WORDS_SUFFIX, companion_path, cut_times_in_video, find_cuts_manifest,
                             manifest_pieces, rebase_cuts_manifest)
 from thresholds import ANALYSIS_SAMPLE_RATE
 from voice_analysis import load_mono
 from reel_contracts import EDITORIAL_SUFFIX
 from sound_checks import voice_record
 from studio_lock import has_selection, verify_narration
-from voice_origin import processed_path
+from voice_origin import MASTER_DIGEST, processed_path
 
 
 def _cut_for(reel, manifest):
@@ -37,6 +37,19 @@ def _cut_for(reel, manifest):
             if rebase_cuts_manifest(candidate, str(folder), str(reel.parent)) == manifest:
                 matches.append(cut)
     return matches[0] if len(matches) == 1 else None
+
+
+def _same_timing(cut, video):
+    """A selected studio master can keep the cut's marks only if its words still align."""
+    from checks import load_words
+
+    def times(media):
+        return [(word.start, word.end) for word in load_words(companion_path(media, WORDS_SUFFIX))]
+
+    if cut is None or not Path(companion_path(cut, WORDS_SUFFIX)).is_file():
+        return False
+    original = times(cut)
+    return bool(original) and original == times(video)
 
 
 def _segments(folder, manifest):
@@ -66,6 +79,8 @@ def _protected_indices(path, manifest, active=frozenset()):
         else:
             video = (path.parent / piece[video_key]).resolve()
             source = video if Path(companion_path(video, PAUSES_SUFFIX)).exists() else _cut_for(video, original)
+            if piece.get(MASTER_DIGEST) and source != video and not _same_timing(source, video):
+                source = video
             kept = intentional_cuts(source or video, original)
             indices = [index for index, time in enumerate(cut_times_in_video(original)) if round(time, 6) in kept]
         protected.update(offset + index for index in indices)
@@ -121,8 +136,10 @@ def measure_continuity(reel_path, duration, fps):
                 samples = load_mono(reference)
                 if abs(len(samples) / ANALYSIS_SAMPLE_RATE - duration) > tolerance:
                     return None
-                # Pauses measured in the original recording no longer describe a retimed voice.
-                cut = None
+                # First-pass processing never moves a word. Only a selected performance
+                # may have changed its timing relative to the original cut.
+                if record.get(MASTER_DIGEST) and not _same_timing(cut, reel):
+                    cut = None
         if samples is None and cut and cut.is_file():
             try:
                 samples = load_mono(cut)

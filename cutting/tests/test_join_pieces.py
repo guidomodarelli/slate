@@ -89,6 +89,187 @@ def _make_project(folder, body_source="raw.mp4", with_layout=True):
     return paths
 
 
+def _spoken_pieces(root, *, separate=False, generated=False, choose_hook=False):
+    """Create real isolated tracks and their AAC exports from two different harmonics."""
+    from pathlib import Path
+    from studio_audio import prepare_voice
+    from studio_lock import remember_selection
+    from voice_origin import processed_path, studio_path, voice_sources
+
+    paths = _make_project(root, "other_raw.mp4" if separate else "raw.mp4")
+    _make_video(root / "raw.mp4", FPS * 5, 320)
+    _make_video(root / "other_raw.mp4", FPS * 5, 490)
+    other = "generada" if generated else "real"
+    (root / "project.txt").write_text(f"voz: real | {video_digest(root / 'raw.mp4')}\n"
+                                      f"voz: {other} | {video_digest(root / 'other_raw.mp4')}\n")
+    for index, (part, path) in enumerate(paths.items()):
+        video = Path(path)
+        frames = HOOK_FRAMES if part == "hook" else BODY_FRAMES
+        cut = video.with_suffix(".wav")
+        words = video.with_suffix(".words.json")
+        words.write_bytes((root / f"{part}_cut.words.json").read_bytes())
+        tone = f"0.11*sin(2*PI*{211 + index * 123}*t)+0.03*sin(2*PI*1881*t)"
+        subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", f"aevalsrc={tone}:s=48000:d={frames / FPS}",
+                        "-c:a", "pcm_s16le", str(cut)], check=True)
+        if choose_hook and part == "hook":
+            isolated = root / "demo.wav"
+            brighter = tone.replace("0.03*", "0.04*")
+            subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", f"aevalsrc={brighter}:s=48000:d={frames / FPS}",
+                            "-c:a", "pcm_s16le", str(isolated)], check=True)
+            lock = remember_selection(video, cut, voice_sources(cut, video), words, isolated, video_digest(isolated))
+            with (root / "project.txt").open("a") as metadata:
+                metadata.write(lock + "\n")
+        dialogue = prepare_voice(cut, video, words)
+        prepared = studio_path(video) if dialogue.master_digest else processed_path(video) if dialogue.all_human else cut
+        encoded = video.with_name(part + "_mixed.mp4")
+        subprocess.run([FFMPEG, "-v", "error", "-i", path, "-i", str(prepared),
+                        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", str(encoded)], check=True)
+        encoded.replace(video)
+        _write(video.with_suffix(".layout.json"), _layout(path, frames, index + 1))
+        _sound_record(path, [])
+        report = video.with_suffix(".sound.json")
+        _write(report, {**json.loads(report.read_text()), **dialogue.record()})
+    return list(paths.values())
+
+
+def test_join_keeps_each_studio_reference_and_rechecks_the_encoded_reel():
+    from pathlib import Path
+    from sound_checks import voice_record
+    from studio_lock import verify_narration
+    from studio_match import verify_mix
+    from studio_voice import decode_audio
+    from voice_origin import PROCESSED_DIGEST, VOICE_RECORD, processed_path
+    import numpy as np
+
+    for separate in (False, True):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            pieces = _spoken_pieces(root, separate=separate)
+            reel = root / "h1" / "v1" / "reel_h1_v1.mp4"
+            join_pieces(pieces, str(reel))
+            record = voice_record(reel)
+            reference = verify_narration(reel, record, True)
+            assert record[PROCESSED_DIGEST] == video_digest(reference)
+            assert len(record[VOICE_RECORD]) == (2 if separate else 1)
+            expected = np.concatenate([decode_audio(processed_path(path)) for path in pieces])
+            np.testing.assert_array_equal(decode_audio(reference), expected)
+            assert verify_mix(reel, reference) > 0
+            before = reel.read_bytes()
+            processed_path(pieces[1]).write_bytes(processed_path(pieces[0]).read_bytes())
+            with unittest.TestCase().assertRaisesRegex(JoinError, "pista aislada"):
+                join_pieces(pieces, str(reel), force=True)
+            assert reel.read_bytes() == before
+            assert video_digest(reference) == record[PROCESSED_DIGEST]
+
+
+def test_join_does_not_treat_a_generated_body_as_human():
+    from pathlib import Path
+    from sound_checks import voice_record
+    from studio_lock import verify_narration
+    from studio_match import verify_mix
+    from voice_origin import STUDIO, UNCHANGED, VOICE_RECORD
+
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        pieces = _spoken_pieces(root, separate=True, generated=True)
+        reel = root / "h2" / "v1" / "reel_h2_v1.mp4"
+        join_pieces(pieces, str(reel))
+        record = voice_record(reel)
+        assert [part["treatment"] for part in record[VOICE_RECORD]] == [STUDIO, UNCHANGED]
+        assert verify_mix(reel, verify_narration(reel, record, True)) > 0
+
+
+def test_a_join_validates_the_spoken_hook_and_binds_captions_before_checking_voice():
+    from pathlib import Path
+    from sound_checks import voice_record
+    from studio_lock import verify_narration
+    from studio_match import verify_mix
+    from visual_narrative.accessibility import captions_path, verify_subtitles
+    from visual_narrative.plan import story_path
+    from voice_origin import processed_path
+
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        pieces = _spoken_pieces(root)
+        reel = root / "v1" / "reel_v1.mp4"
+        reel.parent.mkdir()
+        template = Path(CUTTING_FOLDER).parent / "plantillas" / "relato.json"
+        story = json.loads(template.read_text(encoding="utf-8"))
+        story["scenes"] = [dict(story["scenes"][0], until=3)]
+        _write(story_path(reel), story)
+        with unittest.TestCase().assertRaisesRegex(JoinError, "gancho verbal"):
+            join_pieces(pieces, str(reel))
+        assert not reel.exists() and not processed_path(reel).exists() and not captions_path(reel).exists()
+        story["hooks"][0]["spoken"] = "hookuno hookdos"
+        _write(story_path(reel), story)
+        result = join_pieces(pieces, str(reel))
+        transcript = json.loads(Path(result.words).read_text())
+        verify_subtitles(captions_path(reel).read_text(), transcript, result.duration)
+        stream = subprocess.check_output([FFMPEG, "-v", "error", "-i", str(reel), "-map", "0:s:0", "-f", "srt", "-"])
+        verify_subtitles(stream.decode(), transcript, result.duration)
+        assert verify_mix(reel, verify_narration(reel, voice_record(reel), True)) > 0
+
+
+def test_join_keeps_the_selected_hook_and_rejects_a_substituted_master():
+    from pathlib import Path
+    from reel_contracts import JOINED_PIECES_KEY
+    from sound_checks import voice_record
+    from studio_lock import verify_narration
+    from voice_origin import MASTER_DIGEST, PROCESSED_DIGEST, processed_path, studio_path
+
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        pieces = _spoken_pieces(root, choose_hook=True)
+        reel = root / "v1" / "reel_v1.mp4"
+        result = join_pieces(pieces, str(reel))
+        evidence = load_cuts_manifest(result.cuts)[JOINED_PIECES_KEY]
+        master = studio_path(pieces[0])
+        assert evidence[0][MASTER_DIGEST] == video_digest(master)
+        assert evidence[1][PROCESSED_DIGEST] == video_digest(processed_path(pieces[1]))
+        assert verify_narration(reel, voice_record(reel), True) == processed_path(reel)
+        rejected = root / "v2" / "reel_v2.mp4"
+        body_words = str(Path(pieces[1]).with_suffix(".words.json"))
+        with unittest.TestCase().assertRaisesRegex(JoinError, "transcripción"):
+            join_pieces(pieces, str(rejected), words_paths=[body_words, body_words])
+        assert not rejected.exists() and not processed_path(rejected).exists()
+        master.write_bytes(b"Replaced after listening")
+        with unittest.TestCase().assertRaisesRegex(JoinError, "máster"):
+            join_pieces(pieces, str(rejected))
+        assert not rejected.exists() and not processed_path(rejected).exists()
+
+
+def test_public_join_checks_a_real_studio_track_without_kinetic_reports():
+    from pathlib import Path
+    from reel_contracts import has_kinetic_record
+    from sound_checks import voice_record
+    from studio_lock import verify_narration
+    from studio_match import verify_mix
+    from voice_origin import processed_path
+
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        sources = _make_project(root, with_layout=False)
+        raw = root / "raw.mp4"
+        _make_video(raw, FPS * 5, 317)
+        (root / "project.txt").write_text(f"para: prueba\nvoz: real | {video_digest(raw)}\n")
+        videos = []
+        config = root / "config.json"
+        for name, source in sources.items():
+            output = root / "pieces" / "v1" / f"{name}_v1.mp4"
+            _write(config, dict(input=source, output=str(output), format="vertical", words=str(root / f"{name}_cut.words.json")))
+            subprocess.run([sys.executable, os.path.expanduser("~/ekia/tools/reel.py"), str(config)], check=True,
+                           env={**os.environ, "EKIA_SLATE_WORKSPACE": os.path.dirname(CUTTING_FOLDER)})
+            _write(output.with_suffix(".cuts.json"),
+                   {MANIFEST_SOURCE_KEY: "../../raw.mp4", MANIFEST_TRANSCRIPTION_KEY: "../../raw.words.json",
+                    MANIFEST_SEGMENTS_KEY: RAW_SEGMENTS[name]})
+            videos.append(str(output))
+        reel = root / "v1" / "reel_v1.mp4"
+        join_pieces(videos, str(reel))
+        assert not has_kinetic_record(reel)
+        reference = verify_narration(reel, voice_record(reel), True)
+        assert reference == processed_path(reel) and verify_mix(reel, reference) > 0
+
+
 def test_renumber_id_keeps_text_blocks_apart():
     assert renumber_id("text-0003-02", 1) == "text-0003-02"
     assert renumber_id("text-0003-02", 2) == "text-20003-02"

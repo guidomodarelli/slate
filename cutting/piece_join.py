@@ -27,6 +27,8 @@ import json
 import os
 import re
 import subprocess
+import tempfile
+from pathlib import Path
 from dataclasses import dataclass, field
 from fractions import Fraction
 
@@ -37,10 +39,15 @@ from results import ERROR, WARNING  # noqa: E402
 from cut_settings import (AUDIO_BITRATE, AUDIO_CODEC, JOIN_AUDIO_SAMPLE_RATE, JOIN_BACKUP_SUFFIX,  # noqa: E402
                           JOIN_FRAME_TOLERANCE, JOIN_ID_PREFIX, JOIN_TOOL_VERSION, JOIN_VIDEO_CRF, OUTPUT_PIXEL_FORMAT,
                           PIECE_DURATION_DECIMALS,
-                          SEGMENT_DECIMALS, TEMPORARY_SUFFIX, TIME_DECIMALS, VIDEO_CODEC, VIDEO_PRESET)
+                          SEGMENT_DECIMALS, TIME_DECIMALS, VIDEO_CODEC, VIDEO_PRESET)
 from reel_contracts import video_digest
 from layout_checks import read_layout_record
 from sound_checks import load_sound_record
+from piece_voice import stage_voice
+from studio_match import verify_mix
+from voice_origin import JOINED_AUDIO, processed_path
+from visual_narrative.accessibility import captions_path, include_subtitles
+from visual_narrative.production import before_render
 from reel_contracts import LAYOUT_BLENDER_KEY, LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, TRANSITIONS, VIDEO_DIGEST
 from loudness_normalization import MODE_ONE_PASS, LoudnessError, plan_normalization, run_measurement  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_SCHEMA, LAYOUT_SUFFIX,  # noqa: E402
@@ -343,17 +350,25 @@ def merge_layouts(pieces):
 
 
 # ---------------------------------------------------------------- sonido
-def merge_sound_records(pieces):
-    """Shift every kinetic piece's effects and music to its position in the joined reel."""
-    effects, leaks, music, offset = [], [], [], 0.0
-    overlaps = []
-    for index, piece in enumerate(pieces, 1):
+def _sound_records(pieces):
+    records = []
+    for piece in pieces:
         try:
             record, path = load_sound_record(piece.path)
         except ValueError as error:
             raise JoinError(f"no pude unir el sonido de «{os.path.basename(piece.path)}»: {error}") from error
         if record is None:
             raise JoinError(f"Falta «{os.path.basename(path)}». Volvé a exportar la pieza kinética con su mezcla.")
+        records.append(record)
+    return records
+
+
+def merge_sound_records(pieces, records=None):
+    """Shift effects and music using the same authenticated records as the voice assembly."""
+    records = _sound_records(pieces) if records is None else records
+    effects, leaks, music, offset = [], [], [], 0.0
+    overlaps = []
+    for index, (piece, record) in enumerate(zip(pieces, records, strict=True), 1):
         leaks += [round(float(time) + offset, TIME_DECIMALS) for time in record.get(SOUND_LIGHT_LEAKS_KEY, [])]
         for peak in record[SOUND_SPEECH_OVERLAPS_KEY]:
             time = peak[SOUND_EFFECT_TIME_KEY]
@@ -410,19 +425,19 @@ def merge_words(pieces, words_paths):
 
 # ---------------------------------------------------------------- todo junto
 def _write_json(path, data, compact=False):
-    temporary = path + TEMPORARY_SUFFIX
-    with open(temporary, "w", encoding="utf-8") as output_file:
+    with open(path, "x", encoding="utf-8") as output_file:
         if compact:
             json.dump(data, output_file, ensure_ascii=False, separators=(",", ":"))
         else:
             json.dump(data, output_file, ensure_ascii=False, indent=1)
-    return temporary
+    return path
 
 
 def output_paths(reel_path):
     return {"video": reel_path, "cuts": companion_path(reel_path, CUTS_MANIFEST_SUFFIX),
             "layout": companion_path(reel_path, LAYOUT_SUFFIX), "words": companion_path(reel_path, WORDS_SUFFIX),
-            "sound": companion_path(reel_path, SOUND_SUFFIX), "editorial": companion_path(reel_path, EDITORIAL_SUFFIX)}
+            "sound": companion_path(reel_path, SOUND_SUFFIX), "editorial": companion_path(reel_path, EDITORIAL_SUFFIX),
+            "voice": str(processed_path(reel_path)), "captions": str(captions_path(reel_path))}
 
 
 def _restore(published, backups):
@@ -450,9 +465,15 @@ def publish(staged, targets):
     Windows) o algo falla después, también un Ctrl+C, todo vuelve a quedar como estaba, nunca un reel viejo con la
     lista o el layout de otro. Lo nuevo se publica con la lista de cortes última (si está, el reel está entero), y las
     copias se borran recién cuando todo quedó en su lugar."""
+    for key in ("voice", "captions"):
+        path = Path(targets[key])
+        if path.is_symlink() or path.parent.is_symlink() or path.parent.parent.is_symlink():
+            raise JoinError("La voz y los subtítulos necesitan una carpeta de revisión sin enlaces.")
+        if key in staged:
+            path.parent.mkdir(parents=True, exist_ok=True)
     backups, published = {}, []
     try:
-        for key in ("cuts", "layout", "words", "sound", "editorial", "video"):
+        for key in ("cuts", "layout", "words", "sound", "editorial", "voice", "captions", "video"):
             path = targets[key]
             if os.path.exists(path):
                 backup = path + JOIN_BACKUP_SUFFIX
@@ -460,7 +481,7 @@ def publish(staged, targets):
                     os.remove(backup)   # una copia vieja de un intento anterior que ya terminó
                 os.replace(path, backup)
                 backups[path] = backup
-        for key in ("layout", "words", "sound", "video", "cuts"):
+        for key in ("layout", "words", "sound", "voice", "captions", "video", "cuts"):
             if key in staged:
                 os.replace(staged[key], targets[key])
                 published.append(targets[key])
@@ -500,34 +521,46 @@ def join_pieces(piece_paths, reel_path, words_paths=None, force=False, on_step=N
             warnings.append(finding.detail)
     layout, layout_warnings = merge_layouts(pieces)
     words, words_warnings = merge_words(pieces, words_paths or [None] * len(pieces))
-    sound = merge_sound_records(pieces) if layout is not None else None
+    records = _sound_records(pieces) if layout is not None else None
+    sound = merge_sound_records(pieces, records) if records is not None else None
     warnings += layout_warnings + words_warnings
     os.makedirs(os.path.dirname(os.path.abspath(reel_path)), exist_ok=True)
     step("Uniendo el video y el sonido")
-    staged_video = reel_path + TEMPORARY_SUFFIX
-    staged = {}
-    try:
-        loudness = join_media(pieces, staged_video)
+    duration = sum(piece.duration for piece in pieces)
+    with tempfile.TemporaryDirectory(dir=Path(reel_path).parent) as folder:
+        attempt = output_paths(os.path.join(folder, os.path.basename(reel_path)))
+        staged = {"video": attempt["video"]}
+        if words is not None:
+            staged["words"] = _write_json(attempt["words"], words)
+        try:
+            story = (pieces[0].height > pieces[0].width
+                     and before_render(reel_path, attempt["words"], duration))
+            evidence = stage_voice(pieces, records, cuts, targets, staged, words_paths)
+        except (OSError, RuntimeError, ValueError) as error:
+            raise JoinError(f"No pude verificar el relato y la locución de las piezas. {error}") from error
+        loudness = join_media(pieces, staged["video"])
+        try:
+            if story:
+                include_subtitles(staged["video"], staged["words"], duration, FFMPEG)
+                staged["captions"] = attempt["captions"]
+            if "voice" in staged:
+                verify_mix(staged["video"], staged["voice"])
+        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
+            raise JoinError(f"No pude validar los subtítulos y la voz del montaje. {error}") from error
         if loudness.mode == MODE_ONE_PASS:
             warnings.append(f"volumen: {loudness.describe()}")
         step("Guardando la lista de cortes, el layout y la transcripción")
-        staged["cuts"] = _write_json(targets["cuts"], cuts)
         if layout is not None:
-            layout[VIDEO_DIGEST] = video_digest(staged_video)
-            staged["layout"] = _write_json(targets["layout"], layout, compact=True)
-        if words is not None:
-            staged["words"] = _write_json(targets["words"], words)
-        if sound is not None:
+            layout[VIDEO_DIGEST] = video_digest(staged["video"])
+            staged["layout"] = _write_json(attempt["layout"], layout, compact=True)
+            sound.update(evidence)
             sound[VIDEO_DIGEST] = layout[VIDEO_DIGEST]
-            staged["sound"] = _write_json(targets["sound"], sound)
-        staged["video"] = staged_video
+            staged["sound"] = _write_json(attempt["sound"], sound)
+        elif evidence:
+            cuts[JOINED_AUDIO] = {**evidence, VIDEO_DIGEST: video_digest(staged["video"])}
+        staged["cuts"] = _write_json(attempt["cuts"], cuts)
         publish(staged, targets)
-        staged.clear()
-    finally:
-        for leftover in [staged_video, *staged.values()]:
-            if os.path.exists(leftover):
-                os.remove(leftover)
     segments = sum(len(piece[MANIFEST_SEGMENTS_KEY]) for piece in manifest_pieces(cuts))
     return JoinResult(targets["video"], targets["cuts"], targets["layout"] if layout is not None else None,
                       targets["words"] if words is not None else None, targets["sound"] if sound is not None else None,
-                      sum(piece.duration for piece in pieces), segments, warnings, loudness.describe())
+                      duration, segments, warnings, loudness.describe())

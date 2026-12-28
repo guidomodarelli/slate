@@ -28,8 +28,8 @@ from loudness_normalization import LoudnessError, input_measurer
 from reel_contracts import LOUDNORM_MEASURE_FILTER, LOUDNORM_TRUE_PEAK_DBTP
 from studio_lock import verify_narration
 from studio_match import verify_mix
-from voice_origin import GENERATED, VOICE_RECORD, narration_record, voice_sources
-from reel_contracts import EDITORIAL_SUFFIX, version_destination
+from voice_origin import GENERATED, JOINED_AUDIO, VOICE_RECORD, narration_record, voice_sources
+from reel_contracts import EDITORIAL_SUFFIX, JOINED_PIECES_KEY, find_cuts_manifest, version_destination
 from thresholds import (BOOM_MIN_GAP_SECONDS, EFFECT_MAX_ABOVE_VOICE_DB, INTERFACE_MAX_ABOVE_VOICE_DB,
                         MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB)
 
@@ -170,6 +170,21 @@ def has_music(reel_path):
     return bool((load_sound_record(reel_path)[0] or {}).get(SOUND_MUSIC_KEY))
 
 
+def joined_audio(reel_path):
+    """An assembly of public renders has no single kinetic mix or single editorial report."""
+    path = find_cuts_manifest(reel_path)
+    if not path:
+        return None
+    with open(path, encoding="utf-8-sig") as stream:
+        cuts = json.load(stream)
+    if not cuts.get(JOINED_PIECES_KEY) or JOINED_AUDIO not in cuts:
+        return None
+    audio = cuts[JOINED_AUDIO]
+    if not isinstance(audio, dict) or audio.get(VIDEO_DIGEST) != video_digest(reel_path):
+        raise ValueError("El informe de voz de las piezas no corresponde al video unido.")
+    return audio
+
+
 def voice_record(reel_path, *, editorial=False):
     """Only accept evidence from the engine that exported these exact bytes."""
     if editorial:
@@ -180,6 +195,8 @@ def voice_record(reel_path, *, editorial=False):
             raise ValueError("El informe de voz de EKIA no corresponde al video actual. Revisá la exportación.")
     else:
         record, _ = load_sound_record(reel_path)
+        if record is None:
+            record = joined_audio(reel_path)
     if not record:
         # An external piece with fully synthetic speech has no studio treatment to verify.
         sources = voice_sources(reel_path, version_destination(reel_path))

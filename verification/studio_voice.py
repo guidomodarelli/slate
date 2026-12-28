@@ -1,15 +1,17 @@
 """Time-aligned speech processing at the native Kinetic sample rate. No pitch or timing resynthesis."""
 
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 
 import numpy as np
 
 from reel_contracts import REEL_AUDIO_SAMPLE_RATE
-from thresholds import FFMPEG
+from thresholds import FFMPEG, FFPROBE
 
 CHANNELS = 2
+AAC_FRAME_SAMPLES = 1024
 # A final consonant or syllable can be shorter than the mix analysis window.
 UNCHANGED_WINDOW_SECONDS = .08
 UNCHANGED_SIMILARITY = .99995
@@ -62,6 +64,26 @@ SIBILANCE = (
 LOW_MIDS = ((180, 0), (350, 0.69), (500, 1), (660, 0.73), (960, 0))
 
 
+def _without_aac_padding(path, samples):
+    """Discard only decoder fill after the last sample declared in the source stream.
+
+    A decoded AAC packet can extend past the edit. Measuring this extra tail as
+    a word makes a correct cut look like a dropout at its exact last frame.
+    """
+    result = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "a:0", "-show_entries",
+                             "stream=codec_name,duration,sample_rate", "-of", "json", str(path)],
+                            capture_output=True)
+    if result.returncode:
+        raise RuntimeError(f"Voz · No pude consultar la duración de «{path.name}» con ffprobe.")
+    stream, = json.loads(result.stdout)["streams"]
+    if stream.get("codec_name") == "aac" and stream.get("duration"):
+        stop = round(float(stream["duration"]) * REEL_AUDIO_SAMPLE_RATE)
+        maximum = round(AAC_FRAME_SAMPLES * REEL_AUDIO_SAMPLE_RATE / int(stream["sample_rate"]))
+        if stop > 0 and 0 < len(samples) - stop <= maximum:
+            return samples[:stop]
+    return samples
+
+
 def decode_audio(media_path, operation="decode_audio", *, seconds=None, expected_digest=None):
     """Decode at 48 kHz. With a selection, decode exactly the bytes that passed validation."""
     path = Path(media_path)
@@ -77,7 +99,10 @@ def decode_audio(media_path, operation="decode_audio", *, seconds=None, expected
     if result.returncode != 0 or not result.stdout:
         detail = result.stderr.decode(errors="replace").strip()[:200]
         raise RuntimeError(f"{operation} · ffmpeg no pudo leer la pista de «{path.name}». {detail}")
-    return np.frombuffer(result.stdout, "<i2").reshape(-1, CHANNELS).astype(np.float32) / 32768
+    samples = np.frombuffer(result.stdout, "<i2").reshape(-1, CHANNELS).astype(np.float32) / 32768
+    if seconds is None and snapshot is None and path.suffix.casefold() != ".wav":
+        return _without_aac_padding(path, samples)
+    return samples
 
 
 def reject_unprocessed(reference, master, rate):

@@ -48,8 +48,13 @@ class Dialogue:
         """Supply a temporary copy to an engine that requires WAV input."""
         with wave.open(str(path) if hasattr(path, "__fspath__") else path, "wb") as stream:
             stream.setparams((CHANNELS, 2, REEL_AUDIO_SAMPLE_RATE, 0, "NONE", ""))
-            pcm = np.clip(np.rint(self.samples * 32768), -32768, 32767)
-            stream.writeframes(pcm.astype("<i2").tobytes())
+            stream.writeframes(pcm_bytes(self.samples))
+
+
+def pcm_bytes(samples):
+    """Encode the same signed 16-bit samples for isolated, mixed and joined tracks."""
+    pcm = np.clip(np.rint(samples * 32768), -32768, 32767)
+    return pcm.astype("<i2").tobytes()
 
 
 def selected_samples(output, lock):

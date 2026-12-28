@@ -11,7 +11,7 @@ from reel_contracts import (CUTS_FOLDER, VERSION_FOLDER_PATTERN, MANIFEST_PIECES
 from studio_voice import decode_audio, prepare_dialogue
 from reel_contracts import REEL_AUDIO_SAMPLE_RATE
 from voice_origin import (HUMAN, MASTER_DIGEST, PROCESSED_DIGEST, STUDIO, VOICE_RECORD,
-                          narration_record, processed_path, studio_path, voice_sources)
+                          narration_record, piece_scope, processed_path, studio_path, voice_sources)
 
 LOCK = "voz-estudio"
 DIGEST = re.compile("[a-f0-9]{64}")
@@ -51,6 +51,7 @@ def approved_voice(output, media, sources):
     key = cut_key(media, sources)
     match = VERSION_FOLDER_PATTERN.fullmatch(Path(output).parent.name)
     version = int(match.group(1)) if match else 0
+    scope = piece_scope(output)
     for project in project_files(Path(output).parent):
         records = {}
         for line in Path(project).read_text(encoding="utf-8-sig").splitlines():
@@ -58,10 +59,13 @@ def approved_voice(output, media, sources):
             if field.strip().casefold() != LOCK:
                 continue
             fields = [token.strip() for token in value.split("|")]
-            if (len(fields) != 4 or not re.fullmatch("v[0-9]+", fields[0])
+            tag, _, owner = fields[0].partition("/")
+            if (len(fields) != 4 or not re.fullmatch("v[0-9]+", tag) or ("/" in fields[0] and not owner)
                     or not all(DIGEST.fullmatch(token) for token in fields[1:])):
                 raise ValueError(f"Voz · Revisá la reserva de estudio en {Path(project).name}.")
-            number = int(fields[0][1:])
+            if owner != scope:
+                continue
+            number = int(tag[1:])
             if number == version and fields[1] != key:
                 raise ValueError("Voz · Cambió el corte de la versión elegida. Verificá sus fuentes y su orden.")
             if fields[1] == key and number <= version:
@@ -76,6 +80,8 @@ def approved_voice(output, media, sources):
 def _archive(output, lock):
     folder = version_destination(output).parent
     root = folder.parent if VERSION_FOLDER_PATTERN.fullmatch(folder.name) else folder
+    if piece_scope(output):
+        root = root.parent
     return root / CUTS_FOLDER / f"studio-{lock.master}.wav"
 
 
@@ -109,7 +115,9 @@ def remember_selection(output, media, sources, transcript, chosen, expected_dige
         raise ValueError("Voz · La copia de estudio guardada en cuts no coincide con la escucha aprobada.")
     match = VERSION_FOLDER_PATTERN.fullmatch(Path(output).parent.name)
     number = int(match.group(1)) if match else 0
-    return f"{LOCK}: v{number} | {lock.timeline} | {lock.master} | {lock.transcript}"
+    scope = piece_scope(output)
+    owner = f"/{scope}" if scope else ""
+    return f"{LOCK}: v{number}{owner} | {lock.timeline} | {lock.master} | {lock.transcript}"
 
 
 def check_selection(output, media, sources, transcript, master_digest, *, restore=False):

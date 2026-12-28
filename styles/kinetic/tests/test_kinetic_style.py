@@ -2570,6 +2570,8 @@ def test_the_approved_transcript_follows_the_render_even_when_the_source_has_ear
         _synthetic_raw_video(video, SHORT_VIDEO_SECONDS)
         _write_json(companion_path(video, WORDS_SUFFIX), EARLIER_WORDS)
         _write_json(approved, CLOSING_QUESTION_WORDS)
+        with open(approved, "a", encoding="utf-8") as selected:
+            selected.write("\n")
         timeline = FramingTimeline([(0.0, Framing(1.0, *FACE_SOURCE_POINT))])
         plan = render.ReelPlan(video_path=video, output_path=output, transcript_path=approved,
                                scenes=[TalkingScene(0.0, SHORT_VIDEO_SECONDS, timeline)], text_blocks=[],
@@ -2577,6 +2579,8 @@ def test_the_approved_transcript_follows_the_render_even_when_the_source_has_ear
                                defocus_intro=False)
         render.render(plan)
         assert _read_json(companion_path(output, WORDS_SUFFIX)) == CLOSING_QUESTION_WORDS
+        with open(approved, "rb") as selected, open(companion_path(output, WORDS_SUFFIX), "rb") as copied:
+            assert copied.read() == selected.read()
         assert _read_json(companion_path(video, WORDS_SUFFIX)) == EARLIER_WORDS
 
 

@@ -6,10 +6,13 @@ from pathlib import Path
 import re
 import subprocess
 
+from folder_layout import folder_for
 from reel_contracts import (
     MANIFEST_PIECES_KEY,
     MANIFEST_PIECE_DURATION_KEY,
     MANIFEST_SOURCE_KEY,
+    PIECES_FOLDER,
+    version_destination,
     find_cuts_manifest,
     project_files,
     video_digest,
@@ -27,6 +30,7 @@ ORIGIN_TAGS = {
     "encoder",
 }
 VOICE_RECORD = "narration"
+JOINED_AUDIO = "joined_audio"
 MASTER_DIGEST = "studio_master_sha256"
 STUDIO_LIFT_DB = 1.5
 PROCESSED_DIGEST = "processed_voice_sha256"
@@ -107,23 +111,25 @@ def _tagged_origin(path):
 def voice_sources(media, output):
     """Recover the same decision when the original is moved, reused or recut."""
     path = find_cuts_manifest(str(media))
-    entries = [{}]
-    if path:
-        manifest = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-        if not isinstance(manifest, dict):
-            raise ValueError("Voz · Revisá el formato de la lista de cortes.")
-        entries = manifest.get(MANIFEST_PIECES_KEY, [manifest])
+    manifest = json.loads(Path(path).read_text(encoding="utf-8-sig")) if path else {}
+    return manifest_sources(path or media, manifest, output, media)
+
+
+def manifest_sources(path, manifest, output, media=None):
+    """Resolve the final manifest before publication as well as on disk after delivery."""
+    if not isinstance(manifest, dict):
+        raise ValueError("Voz · Revisá el formato de la lista de cortes.")
+    entries = manifest.get(MANIFEST_PIECES_KEY, [manifest])
     if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
         raise ValueError("Voz · Revisá las fuentes de las piezas en la lista de cortes.")
     known = _declarations(output)
     checked = {}
     sources = []
     for entry in entries:
-        file = (
-            Path(path).parent / entry[MANIFEST_SOURCE_KEY]
-            if path and entry.get(MANIFEST_SOURCE_KEY)
-            else Path(media)
-        ).resolve()
+        if not entry.get(MANIFEST_SOURCE_KEY) and media is None:
+            raise ValueError("Voz · Falta la fuente para comprobar el montaje de las piezas.")
+        file = (Path(path).parent / entry[MANIFEST_SOURCE_KEY] if entry.get(MANIFEST_SOURCE_KEY)
+                else Path(media)).resolve()
         if file not in checked:
             digest = video_digest(file)
             origin = known.get(digest) or _tagged_origin(file)
@@ -162,10 +168,21 @@ def narration_record(sources, studio_enabled):
     ]
 
 
+def piece_scope(video):
+    """Distinguish sibling hooks and bodies while inheriting their own choices in later versions."""
+    destination = version_destination(video)
+    if destination.parent.name != PIECES_FOLDER and destination.parent.parent.name != PIECES_FOLDER:
+        return ""
+    return re.sub(r"_v[0-9]+[a-z]*$", "", destination.stem)
+
+
 def processed_path(video):
     """Isolated comparison track for a new mix. Its presence does not indicate approval."""
-    return Path(video).parent / "review" / "avances" / "voice-processed.wav"
+    video = Path(video)
+    return folder_for(video.parent / "review", "revision", "avances") / f"{video.stem}.voice-processed.wav"
 
 
 def studio_path(video):
-    return Path(video).parent / "review" / "avances" / "voice-studio.wav"
+    video = Path(video)
+    name = f"{video.stem}.voice-studio.wav" if piece_scope(video) else "voice-studio.wav"
+    return folder_for(video.parent / "review", "revision", "avances") / name

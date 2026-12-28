@@ -286,3 +286,27 @@ def test_performance_rehearsal_uses_only_the_approved_track_and_never_replaces_i
     studio_path(human).write_bytes(human.read_bytes())
     with pytest.raises(ValueError, match="máster"):
         rehearse(human, on_camera=False)
+
+
+def test_each_piece_keeps_its_own_voice_in_the_same_version(tmp_path):
+    from voice_origin import processed_path
+
+    human, words, project, chosen = recording(tmp_path)
+    body = tmp_path / "body.wav"
+    write_voice(body, decode_audio(human)[:, 0][::-1])
+    project.write_text(project.read_text() + f"voz: real | {video_digest(body)}\n")
+    pieces = tmp_path / "pieces" / "v1"
+    hook_out = pieces / "hook1_v1.mp4"
+    body_out = pieces / "body_v1.mp4"
+    hook_voice = prepare_voice(human, hook_out, words)
+    body_voice = prepare_voice(body, body_out, words)
+    for video, prepared in ((hook_out, hook_voice), (body_out, body_voice)):
+        assert video_digest(processed_path(video)) == prepared.processed_digest
+    assert hook_voice.processed_digest != body_voice.processed_digest
+    assert studio_path(hook_out) != studio_path(body_out)
+    line = remember_selection(hook_out, human, voice_sources(human, hook_out), words, chosen, video_digest(chosen))
+    project.write_text(project.read_text() + line + "\n")
+    assert prepare_voice(human, hook_out, words).master_digest == video_digest(chosen)
+    assert prepare_voice(body, body_out, words).record() == body_voice.record()
+    with pytest.raises(ValueError, match="corte"):
+        prepare_voice(body, hook_out, words)

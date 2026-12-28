@@ -27,6 +27,7 @@ from review_sheets import make_review_sheets
 from silent_piece import MUTE_LOUDNESS_LUFS, check_mark, check_piece_duration, check_reading_time, not_applicable
 from sound_checks import check_listening, check_sound, has_music
 from studio_lock import has_selection
+from voice_origin import processed_path
 from editorial_lint.direction import reel_preferences
 from visual_narrative.plan import story_path
 from thresholds import (CUT_PROBE_SECONDS, CUT_SIBILANT_PROBE_SECONDS, ENDING_PROBE_SECONDS, FFMPEG, FFPROBE,
@@ -540,7 +541,7 @@ def _spoken_reel_results(reel_path, info, transcription_path, cuts_path, notify)
         results += check_editorial_report(reel_path, transcription_path)
     if kinetic or not public_render:
         results += check_sound(reel_path, required=kinetic)
-    if story_path(reel_path).is_file() or has_selection(reel_path):
+    if story_path(reel_path).is_file() or has_selection(reel_path) or processed_path(reel_path).exists():
         studio = reel_preferences(project_fields(reel_path)).studio_voice
         results.append(check_listening(reel_path, studio_enabled=studio, editorial=public_render and not kinetic))
     notify("Final del audio")

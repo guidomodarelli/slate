@@ -8,7 +8,7 @@ Esta guía rige para cada perfil, proyecto, motor y encuadre de Slate. El gancho
 |---|---|
 | Origen | Identificar cada fuente por su contenido y el [criterio de voz](../skill-rules/editar-reels.md#voz-de-estudio). Ante una duda real preguntar una vez por la grabación. Mantener los originales intactos. |
 | Corte | Verificar orden, tiempos y origen de cada segmento. Si cambia un tramo, incluso una despedida breve, rehacer la comprobación con las palabras y el corte actuales. |
-| Preparación | El motor llama a `studio_audio.prepare_voice`. Procesa la voz humana una vez, conserva la generada y separa los tramos en piezas mixtas. Para el primer tratamiento guarda `review/avances/voice-processed.wav` con su huella. Es evidencia de preparación, nunca una elección automática del cliente. |
+| Preparación | El motor llama a `studio_audio.prepare_voice`. Procesa la voz humana una vez, conserva la generada y separa los tramos en piezas mixtas. Para el primer tratamiento guarda `review/avances/<nombre-del-video>.voice-processed.wav` con su huella. Es evidencia de preparación, nunca una elección automática del cliente. |
 | Elección | Si se aprobó una escucha concreta, reservar el WAV completo y su transcripción antes del montaje. Una referencia de otra versión presta intención, ritmo o nivel. Está prohibido pegar audio de su grabación original. |
 | Interpretación | Comprobar en voz aislada comienzo, centro, empalmes y última sílaba. Ajustar solo lo que aporta expresividad. Al mover palabras, sincronizar texto, gestos, cortes y efectos. |
 | Mezcla | Recibir una sola pista de diálogo preparada. En Kinetic `build_soundtrack` acepta únicamente la pista devuelta por `prepare_voice`. Rechaza rutas de archivo y ensayos pendientes. El archivo original se usa únicamente de referencia para la sincronía y para detectar fragmentos sin procesar. Si falta una elección, cambia el corte confirmado o hay dos reservas incompatibles, detenerse y recuperar la fuente. |
@@ -30,6 +30,14 @@ selection = remember_selection(output, media, voice_sources(media, output),
 ```
 
 Registrá la línea devuelta una vez en el `project.txt` del montaje. El formato es `voz-estudio: vN | huella_del_corte | huella_del_WAV | huella_de_las_palabras`. El original de estudio queda en `cuts/studio-<huella>.wav`. La versión correspondiente y las siguientes con ese corte usan la elección más reciente que les corresponde. La copia de trabajo es `review/avances/voice-studio.wav`. Si está ausente se puede reponer de la reserva verificada. Si cambió, primero conservá la prueba distinta en los controles de esa versión y recuperá la elegida. Nunca sobrescribas en silencio una pista diferente ni desactives el tratamiento para esquivar un fallo. Un corte distinto vuelve a preparación. Mantené las pruebas privadas fuera de Git.
+
+En `pieces/vN/` cada gancho y el cuerpo tienen su propia pista procesada y su propia copia `<pieza>.voice-studio.wav`. La elección independiente identifica la pieza con `vN/hook1` o `vN/body` y conserva el original en `cuts/` del proyecto. Una elección del gancho no autoriza la voz del cuerpo. La preparación de estudio mantiene las pausas intencionales del corte mientras conserve sus tiempos.
+
+### Al unir piezas
+
+`cutting/join_pieces.py` comprueba las pistas aisladas y su correspondencia con cada exportación antes de unir. Conserva la procedencia de cada pieza en la lista de cortes. Arma una referencia alineada con los fotogramas del montaje y vuelve a medir el MP4 completo. Los tramos exclusivamente generados conservan su duración y quedan fuera de la comparación con voz humana. En un reel con relato, el gancho se comprueba contra las palabras unidas y los subtítulos opcionales se incorporan antes de calcular la huella final. Si falla un control, se conserva la entrega anterior.
+
+No reformatees el JSON de las palabras ya elegidas. Una modificación de sus bytes requiere comprobar la sincronía. La preparación respeta las pausas intencionales y solo retira el relleno AAC que excede la duración declarada de la fuente. Si cambiaron los tiempos de una interpretación, volvé a revisar las pausas sobre esa interpretación.
 
 ## Cambios de interpretación
 

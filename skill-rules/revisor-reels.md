@@ -22,6 +22,8 @@ El editor reparte las ocho decisiones una sola vez. Conservá las dos especialid
 
 En la pasada completa, seguí [voz de estudio de punta a punta](../verification/studio.md). Comprobá cuál fue la escucha elegida sin deducirlo del nombre del WAV ni de lo que afirma el editor. Compará el arranque, el cuerpo, cada empalme y el cierre completo con la frase anterior a volumen parejo. Repetí en mono bajo. ¿Cambia la intención o también cambian distancia, sala, ruido, presencia o timbre? ¿El silencio, la velocidad y la respiración tienen sentido? ¿Se entiende la última sílaba incluso con los efectos? Verificá sincronía y naturalidad si se ven labios.
 
+Si se unieron piezas, contrastá el informe de cada gancho y del cuerpo con su propia escucha. En el MP4 unido verificá ambos lados de cada empalme, el último pedido y los subtítulos accesibles. Una prueba correcta del cuerpo por separado nunca aprueba el montaje unido.
+
 Si se filtró una toma, falta la referencia o cambió el tratamiento, dejá la entrega pendiente, identificá el primer segundo afectado y devolvé el caso a preparación. Pedí una regresión que detecte la sustitución aunque conserve duración y volumen. Una bajada expresiva clara puede conservarse. Documentá la comparación y el límite de lo que escuchaste en [el informe](../verification/director_review.md#escucha-del-cierre).
 
 ## Siete controles y devolución
