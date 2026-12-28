@@ -1,7 +1,6 @@
 """Read a maintainer's delivery record as data, with the issue body supplied by GitHub."""
 from dataclasses import dataclass
 from datetime import datetime
-from urllib.parse import unquote
 
 from artifacts import DIGEST, artifact, complete, recorded, same_version, snapshot
 from delivery_history import DeliveryHistory
@@ -9,9 +8,9 @@ from completion import integration_runs, latest, verify
 from github_api import GitHubError, listing
 from issue import finding
 from markdown_rows import MARKDOWN
-from prompts import is_placeholder
+from prompts import template_destination
 from receipt_files import unpack
-from references import COMMIT, resolve
+from references import resolve, valid_commit
 from runner import decode_document
 from transitions import REVIEW
 
@@ -32,6 +31,12 @@ def account_known(item):
     return isinstance(user, dict) and type(user.get('id')) is int and user['id'] > 0
 
 
+def dated_comment(item):
+    """GitHub cannot edit a comment before its creation, even if the edit predates the cutoff."""
+    return (recorded(item.get('created_at')) and recorded(item.get('updated_at'))
+            and datetime.fromisoformat(item['created_at']) <= datetime.fromisoformat(item['updated_at']))
+
+
 def comments(read, endpoint, issue):
     """Never attribute a redirected or incomplete conversation to this issue."""
     if type(issue.get('comments')) is not int:
@@ -39,7 +44,7 @@ def comments(read, endpoint, issue):
     items = listing(read, endpoint + '/comments', issue['comments'])
     for item in items:
         if (not isinstance(item.get('body'), str) or not account_known(item)
-                or not recorded(item.get('created_at')) or not recorded(item.get('updated_at'))
+                or not dated_comment(item)
                 or not isinstance(item.get('issue_url'), str)
                 or item['issue_url'].lower() != 'https://api.github.com/' + endpoint):
             raise GitHubError('incomplete')
@@ -86,14 +91,13 @@ def merged_head(current, repository, branch, integration, read):
     if (type(pull.get('number')) is not int or type(pull.get('merged')) is not bool
             or not isinstance(base, dict) or not isinstance(base.get('ref'), str) or not base['ref']
             or not isinstance(base.get('repo'), dict) or not isinstance(base['repo'].get('full_name'), str)
-            or not isinstance(head, dict) or not isinstance(head.get('sha'), str) or not COMMIT.fullmatch(head['sha'])):
+            or not isinstance(head, dict) or not valid_commit(head.get('sha'))):
         raise GitHubError('incomplete')
     if not pull['merged']:
         return None
-    if (not recorded(pull.get('merged_at')) or not isinstance(pull.get('merge_commit_sha'), str)
-            or not COMMIT.fullmatch(pull['merge_commit_sha'])):
+    if (not recorded(pull.get('merged_at')) or not valid_commit(pull.get('merge_commit_sha'))):
         raise GitHubError('incomplete')
-    if (str(pull['number']) == number and datetime.fromisoformat(pull['merged_at']) <= integration
+    if (str(pull['number']) == number and datetime.fromisoformat(pull['merged_at']) < integration
             and pull['merge_commit_sha'] == current['version'].lower() and base['ref'] == branch
             and base['repo']['full_name'].lower() == repository):
         return head['sha']
@@ -128,11 +132,13 @@ def marked_text(item, marker):
             if part.type in ('s_open', 's_close'):
                 removed = part.type == 's_open'
             elif not removed and part.type in ('link_open', 'image'):
-                target = part.attrGet('href' if part.type == 'link_open' else 'src')
-                if not target or is_placeholder(unquote(target)):
+                if template_destination(part):
                     return False
-            elif not removed and part.type in ('text', 'code_inline'):
+            elif not removed and part.type == 'text':
                 visible.append(part.content)
+            elif not removed and part.type == 'code_inline':
+                # Preserve quoting so an example link in a code span never becomes a real destination.
+                visible.extend((part.markup, part.content, part.markup))
             elif part.type in ('softbreak', 'hardbreak'):
                 visible.append('\n')
         for line in ''.join(visible).splitlines():
@@ -181,10 +187,10 @@ def review_exists(request, items, cutoff, repository, head, trusted, reopened, r
     if not recorded(date):
         raise GitHubError('incomplete')
     if review:
-        if (not isinstance(item.get('commit_id'), str) or not COMMIT.fullmatch(item['commit_id'])
+        if (not valid_commit(item.get('commit_id'))
                 or item.get('state') not in ('APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED', 'PENDING')):
             raise GitHubError('incomplete')
-    elif not isinstance(item.get('body'), str):
+    elif not isinstance(item.get('body'), str) or not dated_comment(item):
         raise GitHubError('incomplete')
     if (not assigned(item, current, trusted) or datetime.fromisoformat(date) > cutoff
             or (reopened and datetime.fromisoformat(date) <= reopened)):
@@ -255,10 +261,11 @@ def verify_single(subject, issue, items, receipt, trusted, reopened, branch, rea
         integrated = head is not None
     else:
         piece = linked_comment(current['delivery'], items, integration)
-        integrated = marked_text(piece, f"<!-- quality:content:{current['version']} -->")
+        integrated = (marked_text(piece, f"<!-- quality:content:{current['version']} -->")
+                      and datetime.fromisoformat(piece['updated_at']) < integration)
     if not integrated:
         return [finding('D04', 'La entrega no coincide con el destino real.',
-                        'Contrastá la versión con el commit integrado o con la pieza publicada.')]
+                        'Comprobá la versión y repetí la prueba después de integrar el commit o publicar la pieza.')]
     if not review_exists(request, items, datetime.fromisoformat(receipt.date), repository, head, trusted, reopened, read):
         return [finding('V04', 'No se encontró el dictamen independiente vigente.',
                         'Verificá la huella del comentario o la aprobación del último cambio antes del cierre.')]

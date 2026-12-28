@@ -2,9 +2,13 @@
 import json
 import sys
 
+from diagnostics import diagnostic
+
 
 def report(name, errors, **summary):
     """Return a nonzero exit status on any unfulfilled condition."""
+    command = f'make -s -C .github/quality {name}'
+    errors = [diagnostic(error, command) for error in errors]
     print(json.dumps({'check': name, 'ok': not errors, 'errors': errors, **summary}, ensure_ascii=False))
     raise SystemExit(int(bool(errors)))
 

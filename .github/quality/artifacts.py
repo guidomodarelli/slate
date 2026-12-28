@@ -3,19 +3,22 @@ import hashlib
 import json
 import re
 from datetime import datetime, timezone
+from html import unescape
 from urllib.parse import unquote
 
-from prompts import incomplete
-from references import COMMIT, REPOSITORY, VERSION, canonical_version, resolve
+from prompts import PENDING, PROMPT_START, incomplete, normalized_text
+from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
 FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'stable', 'trunk', 'next'}
 # Extract the action, without interpreting shell code or expanding any arguments.
 REDIRECTION = re.compile(r"""(?:[0-9]*|&)(?:<{1,3}|>>?|<>)\s*(?:"[^"]*"|'[^']*'|(?:\\.|[^\s<>'"\\])+)\s*""")
-STEP_PROMPT = re.compile(
-    r'(?:<[^<>]+>|\{\{[^{}]+\}\}|[\[(]?\s*(?:TODO|TBD|FIXME|XXX|N/?A|pendiente|completar|'
-    r'reemplazar|por definir|por confirmar|por decidir)(?:\s*[\])])?)[.…!?:;,]*'
-    r'(?=\s*(?:(?:[0-9]*|&)[<>]|[|;]|\Z))', re.I)
+# Only the leading action is instructional. The same words may be data later on.
+# A redirection such as <input cat >output is not an angle-bracket prompt.
+STEP_PROMPT = re.compile(r'(?:<[^<>]+>|\{\{[^{}]+\}\})(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
+LIST_PREFIX = re.compile(r'(?:(?:[-+*]|[0-9]{1,9}[.)])\s+)?(?:\[[ xX]\](?:\s+|$))?')
+ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#]|&&')
+ACTION_MARKER = re.compile(r'(?:TODO|pendiente)(?:\b|_)', re.I)
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
 URL = re.compile(rf'https://github\.com/({REPOSITORY.pattern})/([^?\s]+)')
 COMMENT = re.compile(r'issues/([1-9][0-9]*)#issuecomment-[1-9][0-9]*')
@@ -41,17 +44,36 @@ def literal(value):
             and value.strip().casefold() not in {'...', '…', '<completar>', '<pendiente>', '<reemplazar>'})
 
 
+def has_action(action):
+    """Reject instructions and punctuation before a comment or shell operator."""
+    if action.startswith(('[', '![')) and incomplete(action):
+        return False
+    if action.startswith(('//', '/*', '<!--')):
+        return False
+    # Inspect the leading instruction only. Never parse or run shell arguments.
+    prefix = ACTION_END.split(action, maxsplit=1)[0]
+    label = normalized_text(prefix.strip(" \t[]()'@+-_*:,"))
+    return (any(character.isalnum() for character in label)
+            and label.casefold() not in {'completar', 'reemplazar'}
+            and not (ACTION_MARKER.match(label) or PROMPT_START.match(label) or PENDING.match(label)))
+
+
 def steps(value):
     """Check the action, leaving quoted paths, manual steps and search arguments intact."""
     if not literal(value):
         return False
-    value = value.strip()
-    position = 0
-    while not STEP_PROMPT.match(value, position):
-        redirect = REDIRECTION.match(value, position)
-        if not redirect:
-            return any(character.isalnum() for character in value[position:])
-        position = redirect.end()
+    # Look at the first action only. A comment can describe the example, but never replace it.
+    for line in unescape(value).splitlines():
+        line = normalized_text(line)
+        if not line or line.startswith('#'):
+            continue
+        position = LIST_PREFIX.match(line).end()
+        while not STEP_PROMPT.match(line, position):
+            redirect = REDIRECTION.match(line, position)
+            if not redirect:
+                return has_action(line[position:])
+            position = LIST_PREFIX.match(line, redirect.end()).end()
+        return False
     return False
 
 
@@ -93,7 +115,7 @@ def valid_delivery(current, submitted):
             or submitted.get('subject') != subject or not same_version(current, submitted.get('version'))):
         return False
     if current.get('kind') == 'commit':
-        return bool(COMMIT.fullmatch(version)) and version != '0' * 40
+        return valid_commit(version)
     return (current.get('kind') == 'content' and bool(VERSION.fullmatch(version))
             and version.lower() not in FLOATING)
 

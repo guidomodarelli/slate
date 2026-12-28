@@ -7,6 +7,10 @@ from references import resolve
 REQUEST_TIMEOUT = 20
 PAGE_SIZE = 100
 REPOSITORY_URL = 'https://api.github.com/repos/'
+RELATIONS = (
+    ('H', 'sub_issues_summary', 'total', 'sub_issues'),
+    ('B', 'issue_dependencies_summary', 'total_blocked_by', 'dependencies/blocked_by'),
+)
 
 
 class GitHubError(Exception):
@@ -67,28 +71,34 @@ def response_data(output, exit_code, *, expected=200):
 def identity(data):
     """Never credit a redirect or an inaccessible relation to the requested delivery."""
     url = data.get('repository_url') if isinstance(data, dict) else None
-    if not isinstance(url, str) or not url.startswith(REPOSITORY_URL):
+    if (not isinstance(url, str) or not url.startswith(REPOSITORY_URL)
+            or type(data.get('number')) is not int or data['number'] <= 0):
         raise GitHubError('incomplete')
-    target = resolve(f"{url.removeprefix(REPOSITORY_URL)}#{data.get('number')}", '')
+    target = resolve(f"{url.removeprefix(REPOSITORY_URL)}#{data['number']}", '')
     if not target:
         raise GitHubError('incomplete')
     return target
+
+
+def relation_count(data, field, count):
+    """Missing counts require reading all pages. A boolean is never a GitHub count."""
+    summary = data.get(field)
+    if summary is not None and not isinstance(summary, dict):
+        raise GitHubError('incomplete')
+    expected = (summary or {}).get(count)
+    if expected is not None and (type(expected) is not int or expected < 0):
+        raise GitHubError('incomplete')
+    return expected
 
 
 def relations(read, endpoint, data):
     """Keep known edges when one relation is inaccessible. Failures still prevent approval."""
     result = {'H': [], 'B': []}
     failures = {}
-    for key, field, count, route in (
-        ('H', 'sub_issues_summary', 'total', 'sub_issues'),
-        ('B', 'issue_dependencies_summary', 'total_blocked_by', 'dependencies/blocked_by'),
-    ):
+    for key, field, count, route in RELATIONS:
         try:
-            summary = data.get(field)
-            if summary is not None and not isinstance(summary, dict):
-                raise GitHubError('incomplete')
-            expected = (summary or {}).get(count)
-            if type(expected) is int and expected == 0:
+            expected = relation_count(data, field, count)
+            if expected == 0:
                 continue
             entries = page_entries(read, f'{endpoint}/{route}', expected, identity)
             result[key].extend(identifier for identifier, _ in entries)
