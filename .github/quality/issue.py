@@ -36,6 +36,7 @@ class Issue:
     fields: dict[str, str] = field(default_factory=dict)
     requirements: dict[str, str] = field(default_factory=dict)
     continuations: dict[str, list[str]] = field(default_factory=dict)
+    references: dict[str, list[tuple[str, str, str | None]]] = field(default_factory=dict)
     checked: dict[str, bool] = field(default_factory=dict)
     targets: dict[str, str] = field(default_factory=dict)
     children: list[tuple[str, bool]] = field(default_factory=list)
@@ -110,7 +111,7 @@ def parse(body):
     issue = Issue()
     section = ''
     active = None
-    for number, kind, line, detail in rows(body, issue.environment):
+    for number, kind, line, detail, references in rows(body, issue.environment):
         if kind == 'heading':
             active = None
             section = line[3:].strip() if line.startswith('## ') else ''
@@ -136,4 +137,6 @@ def parse(body):
             # missing field, a reviewer identity or an extra checklist entry.
             if active:
                 issue.continuations.setdefault(active, []).append(detail)
+        if active and references:
+            issue.references.setdefault(active, []).extend(references)
     return issue

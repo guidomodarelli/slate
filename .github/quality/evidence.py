@@ -5,19 +5,9 @@ import json
 from artifacts import artifact, complete, files_match, literal, recorded, same_version, snapshot, steps, valid_delivery
 from checks import identity, readiness
 from issue import finding, parse
-from prompts import inline_tokens
 from references import proof_identity
 
 FAMILIES = {'positive', 'negative', 'edge', 'regression', 'integration'}
-
-
-def contract_value(value, environment):
-    """Bind only referenced destinations and titles, independent of definition line numbers."""
-    if not environment.get('references'):
-        return value
-    links = [(token.meta['label'], token.attrGet('href') or token.attrGet('src'), token.attrGet('title'))
-             for token in inline_tokens(value, environment) if token.meta.get('label')]
-    return value + '\x00' + json.dumps(links) if links else value
 
 
 def contract(issue):
@@ -25,7 +15,9 @@ def contract(issue):
     result = {}
     for key, value in (issue.fields | issue.requirements).items():
         block = '\n'.join([value, *issue.continuations.get(key, ())]).rstrip()
-        result[key] = hashlib.sha256(contract_value(block, issue.environment).encode()).hexdigest()
+        if key in issue.references:
+            block += '\x00' + json.dumps(issue.references[key])
+        result[key] = hashlib.sha256(block.encode()).hexdigest()
     return result
 
 

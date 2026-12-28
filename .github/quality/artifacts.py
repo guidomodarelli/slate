@@ -17,7 +17,12 @@ FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'st
 STEP_STYLE = r"""[*_`~'"«»“”‘’]"""
 LIST_ITEM = re.compile(rf'(?:[-+*{LIST_SYMBOLS}]|{NUMBERED_ITEM.pattern}|{CHECKBOX}){STEP_STYLE}*(?:\s+|(?=<)|$)')
 BRACKET_ITEM = re.compile(r'\[[^\]]*\](?:\s+|(?=<)|$)')
-TEST_CHAIN = re.compile(r'\s*(?:&&|\|\|?)\s*')
+# Quoted data, escapes, comments and a forced redirect do not start another command.
+CHAIN_OPERATOR = r'(?:&&|\|[|&]?)\s*'
+TEST_CHAIN = re.compile(r'\s*' + CHAIN_OPERATOR)
+SHELL_PART = re.compile(
+    r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|(?<!\S)#.*|>\||~~.*?~~|~[^~]*~|<!--.*?-->|"""
+    rf'(?P<operator>{CHAIN_OPERATOR})')
 NULL_COMMAND = re.compile(r':(?=\s|[;|&<>]|$)')
 STEP_COMMENT = re.compile(r'<!--.*?-->')
 INLINE_TAG = re.compile(r'</?([a-zA-Z][\w-]*)(?:\s[^<>]*)?>')
@@ -28,13 +33,15 @@ REDIRECTION = re.compile(
     r'(?:[0-9]*|&)(?:<<<|<<|<>|<&|>>|>&|>\||[<>])\s*(?!#)'
     r"""(?:"[^"]*"|'[^']*'|\\.|[^\s<>'"\\;|&])+\s*""")
 # A closing bracket has to end the label. The operators >>, >& and >| belong to the command.
-STEP_PROMPT = re.compile(r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
+STEP_PROMPT = re.compile(
+    r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))|'
+    r'<[^\s<>](?:[^<>]*[^\s<>])?>(?=\s)')
 ACTION_END = re.compile(r'[|;#&]')
 REDIRECT_START = re.compile(r'(?<![0-9])[0-9]*[<>]')
 SHELL_TEST = re.compile(r'\[{1,2}\s[^\]]+\s\]{1,2}(?=\s|[|;&<>]|$)')
 # A marker ends at punctuation, except within an executable name such as todo.sh or todo-cli.
 ACTION_MARKER = re.compile(phrases('TODO', 'pendiente') + r'(?![.-][^\W_])(?:\b|_)', re.I)
-MANUAL_SCOPE = re.compile(r'^todo el [\w ]+:\s*', re.I)
+MANUAL_SCOPE = re.compile(r'todo el [\w ]+:\s*', re.I)
 NA_COMMAND = re.compile(r'na\s+--?[a-zA-Z0-9]')
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
 URL = re.compile(rf'https://github\.com/({REPOSITORY.pattern})/([^?\s]+)')
@@ -91,8 +98,6 @@ def has_action(action):
     if not SHELL_TEST.match(action):
         prefix = visible_text(prefix)
     label = normalized_text(instruction_text(prefix).strip(DECORATION + "[]()'@+-:,~‘’"))
-    # In a manual step such as “Todo el recorrido: abrir y guardar”, check the action itself.
-    label = MANUAL_SCOPE.sub('', label)
     if NA_COMMAND.match(label):
         return True
     return (any(character.isalnum() for character in label)
@@ -129,6 +134,22 @@ def list_item(line, position):
     return None
 
 
+def next_operator(line, position):
+    """Read the next unquoted pipe or condition without evaluating any user input."""
+    return next((token for token in SHELL_PART.finditer(line, position) if token.lastgroup), None)
+
+
+def continuation(line, position, lines):
+    """Only an open operator can continue onto another non-comment line."""
+    while position == len(line) or line.startswith('#', position) or line[position:] == '\\':
+        following = next(lines, None)
+        if following is None:
+            return '', 0
+        line = following.strip()
+        position = 0
+    return line, position
+
+
 def steps(value):
     """Check the action, leaving quoted paths, manual steps and search arguments intact."""
     if not literal(value):
@@ -142,8 +163,15 @@ def steps(value):
             continue
         position = 0
         listed = False
+        allow_null = False
         style_start = None
         while position < len(line):
+            # A manual heading supplies context. Its action still goes through the full parser.
+            scope = MANUAL_SCOPE.match(line, position)
+            if scope:
+                position = scope.end()
+                style_start = None
+                continue
             comment = STEP_COMMENT.match(line, position)
             if comment:
                 position = comment.end()
@@ -166,17 +194,10 @@ def steps(value):
                 shell_test = not listed or bool(visible_text(test[0]))
                 chain = TEST_CHAIN.match(line, test.end())
                 if chain:
-                    position = chain.end()
+                    line, position = continuation(line, chain.end(), lines)
                     style_start = None
-                    # Only an open operator can continue onto another non-comment line.
-                    while position == len(line) or line.startswith('#', position) or line[position:] == '\\':
-                        following = next(lines, None)
-                        if following is None:
-                            return False
-                        line = following.strip()
-                        position = 0
-                    if shell_test and NULL_COMMAND.match(line, position):
-                        return True
+                    allow_null = shell_test
+                    listed = False
                     continue
                 rest = line[test.end():].lstrip()
                 if shell_test and not rest.startswith('<!--') and not STEP_PROMPT.match(rest):
@@ -198,11 +219,24 @@ def steps(value):
                 position = style.end()
                 continue
             prefix = REDIRECTION.match(line, position) or CALL_OPERATOR.match(line, position)
-            if not prefix:
-                # Inspect split words with their opening emphasis, but only after consuming redirects.
-                return has_action(line[position:]) and (style_start is None or has_action(line[style_start:]))
-            position = prefix.end()
+            if prefix:
+                position = prefix.end()
+                style_start = None
+                continue
+            # Inspect split words with their opening emphasis, but only after consuming redirects.
+            chain = next_operator(line, position if style_start is None else style_start)
+            end = chain.start() if chain else len(line)
+            if not (allow_null and NULL_COMMAND.match(line, position)):
+                if not has_action(line[position:end]):
+                    return False
+                if style_start is not None and not has_action(line[style_start:end]):
+                    return False
+            if not chain:
+                return True
+            line, position = continuation(line, chain.end(), lines)
             style_start = None
+            listed = False
+            allow_null = True
         return False
     return False
 

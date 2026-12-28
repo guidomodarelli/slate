@@ -245,8 +245,19 @@ class EvidenceTests(unittest.TestCase):
     def test_changing_a_continuation_or_its_destination_requires_fresh_evidence(self):
         request = sample()
         line = next(row for row in request['issue'].splitlines() if row.startswith('- [x] **CA02'))
-        body = request['issue'].replace(line, line + '\n  - Aplicar [límite][tiempo] en 1 s.')
+        # The two literal backticks occur in distinct list items, so they
+        # cannot turn the reference between them into an inline code span.
+        items = '\n  - `\n  - Aplicar [límite][tiempo] en 1 s.\n  - `'
+        body = request['issue'].replace(line, line + items)
         body += '\n[tiempo]: ./un-segundo\n'
+        quoted = body.replace(items, '\n  - `[límite][tiempo]`')
+        self.assertEqual(prepare(quoted), prepare(quoted.replace('./un-segundo', './otro')))
+        shared = body.replace('**Alcance** · ', '**Alcance** · [Ver][tiempo] ')
+        before, after = prepare(shared), prepare(shared.replace('./un-segundo', './otro'))
+        self.assertEqual({name for name in before if before[name] != after[name]}, {'Alcance', 'CA02'})
+        nested = shared.replace('[Ver][tiempo]', '![Ver [plazo][tiempo]](./tabla)')
+        self.assertNotEqual(prepare(nested)['Alcance'],
+                            prepare(nested.replace('./un-segundo', './otro'))['Alcance'])
         request['issue'] = body
         request['current']['contract'] = prepare(body).copy()
         bind_snapshot(request)
@@ -670,7 +681,10 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual(execute(target, sample()), baseline)
 
     def test_literal_commands_and_outputs_are_not_template_prose(self):
-        for command in ('todo.sh list', 'todo-cli add x', 'pendiente.sh', '1. Ejecutar el recorrido',
+        for command in ('git status | grep "&&"', "printf 'texto |'", r'echo \|',
+                        'npm test &&\n git status', 'git status || :', 'git status # nota &&',
+                        '<entrada.txt cat > salida.txt', 'git diff |& cat', 'git status >|salida',
+                        'todo.sh list', 'todo-cli add x', 'pendiente.sh', '1. Ejecutar el recorrido',
                         'Todo el recorrido: abrir y guardar', '1. Todo el proceso: revisar los cambios',
                         '- [x] todo.sh list', 'na -x'):
             with self.subTest(action=command):
@@ -679,8 +693,14 @@ class EvidenceTests(unittest.TestCase):
                 bind_snapshot(request)
                 for target in (ACCEPTANCE, EVIDENCE):
                     self.assertEqual(execute(target, request)[0], 0)
-        for marker in ('TODO - completar', 'todo... revisar', 'todo. salida', 'pendiente-',
+        for marker in ('<comando exacto> --verbose', '1. <completar aquí> archivo.txt',
+                       'npm test &&', 'git status |', 'git status || # nota', 'git status |&',
+                       'git status && echo hecho ||', 'npm test &&\n TODO', 'git status | 2>log',
+                       'git status || : &&', 'TO<!-- texto && texto -->DO',
+                       'TODO - completar', 'todo... revisar', 'todo. salida', 'pendiente-',
                        'pendiente de confirmar', 'TODO: guardar', 'todo # abrir', 'NA', 'N/A -x',
+                       'Todo el recorrido: {{completar}}', 'Todo el recorrido: // pendiente',
+                       '1. Todo el recorrido: /* pendiente */', 'Todo el caso: - [x] TODO',
                        'Todo el recorrido: pendiente', 'Todo el recorrido: TODO', 'Todo el caso: # abrir'):
             with self.subTest(prompt=marker):
                 request = sample()

@@ -2,7 +2,7 @@
 from bisect import bisect_right
 
 from markdown_it import MarkdownIt, helpers
-from markdown_it.rules_inline import html_inline
+from markdown_it.rules_inline import html_inline, image, link
 
 
 class BracketedDestination(str):
@@ -41,9 +41,58 @@ def positioned_html(state, silent):
     return True
 
 
+def positioned_reference(rule, token_type):
+    """Locate reference uses in a paragraph even when it contains many fields."""
+    def parse(state, silent):
+        offset, first = state.pos, len(state.tokens)
+        if not rule(state, silent):
+            return False
+        if not silent:
+            # A pending text fragment may have been flushed before the opening token.
+            token = next(item for item in state.tokens[first:] if item.type == token_type)
+            token.meta['reference_offset'] = offset
+            # The parser starts the image description after "![", using its
+            # own offsets. Map nested labels back into the parent paragraph.
+            if token.type == 'image':
+                for child in active_tokens(token.children or ()):
+                    if 'reference_offset' in child.meta:
+                        child.meta['reference_offset'] += offset + len('![')
+        return True
+
+    return parse
+
+
+def active_tokens(tokens):
+    """Exclude withdrawn text, also inside nested image descriptions."""
+    removed = 0
+    for token in tokens:
+        if token.type == 's_open':
+            removed += 1
+        elif token.type == 's_close':
+            removed -= 1
+        elif not removed:
+            yield token
+            if token.children:
+                yield from active_tokens(token.children)
+
+
+def collect_references(block, references):
+    """Use real Markdown blocks. Literal backticks in sibling items cannot pair."""
+    offsets = [0]
+    for line in block.content.split('\n'):
+        offsets.append(offsets[-1] + len(line) + 1)
+    for token in active_tokens(block.children or ()):
+        if token.meta.get('label'):
+            row = bisect_right(offsets, token.meta['reference_offset']) - 1
+            references.setdefault(block.map[0] + row, []).append(
+                (token.meta['label'], token.attrGet('href') or token.attrGet('src'), token.attrGet('title')))
+
+
 MARKDOWN = IssueMarkdown('gfm-like', {'linkify': False, 'store_labels': True})
 MARKDOWN.helpers = LinkHelpers()
 MARKDOWN.inline.ruler.at('html_inline', positioned_html)
+MARKDOWN.inline.ruler.at('link', positioned_reference(link, 'link_open'))
+MARKDOWN.inline.ruler.at('image', positioned_reference(image, 'image'))
 
 
 def rows(body, environment):
@@ -53,6 +102,7 @@ def rows(body, environment):
     # requirement must invalidate its evidence. Keep that source separately.
     detail = source.copy()
     kinds = {}
+    references = {}
     items = set()
     for token in MARKDOWN.parse(body, environment):
         if token.map is None:
@@ -73,6 +123,8 @@ def rows(body, environment):
 
         elif token.type == 'inline':
             hide_comments(source, token)
+            if environment.get('references'):
+                collect_references(token, references)
 
     # Definitions belong to the rows that use them, never to the last row
     # that happens to precede the definitions in the document.
@@ -83,7 +135,7 @@ def rows(body, environment):
                 detail[position] = ''
 
     for index, line in enumerate(source):
-        yield index + 1, kinds.get(index), line.rstrip(), detail[index]
+        yield index + 1, kinds.get(index), line.rstrip(), detail[index], references.get(index, ())
 
 
 def hide_comments(source, block):
