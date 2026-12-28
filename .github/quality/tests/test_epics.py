@@ -172,7 +172,7 @@ class EpicCompletion(unittest.TestCase):
     def test_unclosed_root_can_pass_preflight_without_counting_as_a_completed_delivery(self):
         archive = Roadmap()
         archive.items[subject(EPIC)].update(state='open', closed_at=None, state_reason=None)
-        archive.events(EPIC).clear()
+        prior_close = archive.events(EPIC).pop()
         result = evaluate(archive)
         self.assertEqual(result['errors'], [])
         self.assertEqual(result['progress']['completed'], 3)
@@ -180,6 +180,10 @@ class EpicCompletion(unittest.TestCase):
         self.assertTrue(result['ready'])
         archive.events(EPIC).append({'event': 'reopened', 'created_at': moment(4, 15), 'id': 803})
         archive.items[subject(EPIC)]['state_reason'] = 'reopened'
+        partial = evaluate(archive)
+        self.assertFalse(partial['ready'])
+        self.assertEqual([(error['id'], error['code']) for error in partial['errors']], [('Raíz', 'incomplete')])
+        archive.events(EPIC).insert(0, prior_close)
         report = evaluate(archive)
         self.assertFalse(report['ready'])
         self.assertIn('D02', {error['id'] for error in report['errors']})

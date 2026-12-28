@@ -1,9 +1,10 @@
 """Report GitHub checks. Only the dedicated issues workflow can supply a writer."""
 import json
 import os
+import re
 from pathlib import Path
 
-from closure import handle_closure
+from closure import handle_closure, recheck
 from github_api import GitHubError, get, request
 from policy import trusted_accounts
 from pull_runs import review_run
@@ -43,14 +44,23 @@ def dispatch(payload, environment, *, read=get, writer=request, query=closing_li
         if mode == REOPEN:
             return blocked(PULL_REVIEW, GitHubError('configuration'))
         return review_run(payload, environment, read, query)
-    if event != 'issues' or (mode == REOPEN and (environment.get('GITHUB_ACTIONS') != 'true'
-                                                or environment.get('GITHUB_REF') != 'refs/heads/' + branch)):
+    manual = event == 'workflow_dispatch'
+    if event not in ('issues', 'workflow_dispatch') or (manual and mode != REPORT):
+        return blocked(CLOSURE, GitHubError('configuration'))
+    if (manual or mode == REOPEN) and (environment.get('GITHUB_ACTIONS') != 'true'
+                                       or environment.get('GITHUB_REF') != 'refs/heads/' + branch):
         return blocked(CLOSURE, GitHubError('configuration'))
     try:
         accounts = trusted_accounts(environment.get('GITHUB_REPOSITORY_OWNER_ID', ''),
                                     environment.get('QUALITY_ATTESTORS', ''))
     except GitHubError as error:
         return blocked(CLOSURE, error)
+    if manual:
+        inputs = payload.get('inputs') if isinstance(payload, dict) else None
+        identifier = inputs.get('closure_event') if isinstance(inputs, dict) else None
+        if not isinstance(identifier, str) or not re.fullmatch('[1-9][0-9]{0,18}', identifier):
+            return blocked(CLOSURE, GitHubError('configuration'))
+        return recheck(int(identifier), repository, branch, accounts, read)
     return handle_closure(payload, repository, branch, accounts,
                           read=read, write=writer if mode == REOPEN else None)
 
@@ -79,6 +89,7 @@ def publish(result, environment):
                 print('El informe JSON incluye las demás observaciones.', file=stream)
     print(json.dumps(result, ensure_ascii=False))
     return int(outcome == 'blocked' or
+               (environment.get('GITHUB_EVENT_NAME') == 'workflow_dispatch' and outcome != 'verified') or
                (environment.get('QUALITY_MODE') == ENFORCE and outcome in ('reported', 'unexplained', 'unlinked', 'stale')))
 
 
