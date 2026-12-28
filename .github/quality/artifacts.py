@@ -202,9 +202,12 @@ def html_action(text):
             continue
         depth += -1 if token.content.startswith('</') else 1
         if depth == 0:
-            if next(tokens, None) is None and text.endswith(token.content):
-                return text[len(first.content):-len(token.content)].strip()
-            return text
+            # Strip only the paired tags. The remainder may contain other
+            # actions or be part of the same word, including a split prompt.
+            end = token.meta.get('tag_offset')
+            if end is None or end < len(first.content) or not text.startswith(token.content, end):
+                return None
+            return (text[len(first.content):end] + text[end + len(token.content):]).strip()
     return None
 
 
@@ -239,17 +242,14 @@ def steps(value):
             if line.startswith('<!--', position):
                 return False
             # Paired HTML encloses a label. A lone opening angle can redirect input.
-            paired_html = False
             if line[position] == '<':
-                remaining = line[position:]
-                action = html_action(remaining)
-                paired_html = action is not None
-                if paired_html and action != remaining:
+                action = html_action(line[position:])
+                if action is not None:
                     line = action
                     position = 0
                     style_start = None
                     continue
-            if not paired_html and STEP_PROMPT.match(line, position):
+            if STEP_PROMPT.match(line, position):
                 return False
             test = SHELL_TEST.match(line, position)
             standalone_test = False
@@ -285,7 +285,7 @@ def steps(value):
                 position = style.end()
                 continue
             prefix = (ASSIGNMENT.match(line, position) or CALL_OPERATOR.match(line, position)
-                      or (not paired_html and REDIRECTION.match(line, position)))
+                      or REDIRECTION.match(line, position))
             if prefix:
                 position = prefix.end()
                 style_start = None

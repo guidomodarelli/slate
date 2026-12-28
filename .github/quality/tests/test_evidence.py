@@ -702,7 +702,9 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual(execute(target, sample()), baseline)
 
     def test_literal_commands_and_outputs_are_not_template_prose(self):
-        for command in ('<b> git status </b> || <b> cat datos </b>', '<b> git status </b> || <b> : </b>',
+        for command in ('git status || <b>:</b> && cat datos', '<b>git status</b> || <b>:</b> && <b>cat datos</b>',
+                        '<b>printf "a&&b"</b> | cat', '<code>cat datos</code> && <b>git grep TODO</b>',
+                        '<b> git status </b> || <b> cat datos </b>', '<b> git status </b> || <b> : </b>',
                         '<code>git status</code> || <code>:</code>', '<b><b>git status</b> || <b>:</b></b>',
                         '<code> git status || : </code>', 'env CI=true python3 -m unittest',
                         'git grep "texto con espacios"', '<code> git status </code>', '<b> git status </b>', '<b> git status </b> && cat datos',
@@ -727,7 +729,8 @@ class EvidenceTests(unittest.TestCase):
                 bind_snapshot(request)
                 for target in (ACCEPTANCE, EVIDENCE):
                     self.assertEqual(execute(target, request)[0], 0)
-        for marker in ('<b>git status</b> && <b> TODO </b>', '<code>git status</code> || <code>pendiente</code>',
+        for marker in ('<b>{{completar}}</b> || cat datos', 'git status || <b>TODO</b> && cat datos',
+                       '<b>TO</b>DO | cat', '<b>git status</b> && <b> TODO </b>', '<code>git status</code> || <code>pendiente</code>',
                        '<b><b>git status</b> || <b>TODO</b></b>', '<b>git status</b> && <b> </b>',
                        'echo "texto sin terminar', 'env CI=true TODO', '<code> git status && TODO </code>',
                        'printf "línea 1\nlínea 2" && TODO', "printf 'a\nb' | pendiente",
