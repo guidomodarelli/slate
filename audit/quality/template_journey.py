@@ -69,7 +69,8 @@ class TemplateJourney(unittest.TestCase):
         self.assertCountEqual(contract, (*FIELDS, 'R01', 'R02', 'R03', *DELIVERY, *children))
 
         empty = self.check(READINESS, body, 2)
-        self.assertTrue({'Objetivo', 'I01', 'R01', 'R02', 'R03'} <= {error['id'] for error in empty['errors']})
+        required = {'Objetivo', 'I01', 'R01', 'R02', 'R03'}
+        self.assertEqual(required - {error['id'] for error in empty['errors']}, set())
         missing = self.check(READINESS, ready.replace('[x] **R01', '[ ] **R01', 1), 2)
         self.assertEqual([error['id'] for error in missing['errors']], ['R01'])
         self.assertEqual(self.check(READINESS, ready), baseline)
