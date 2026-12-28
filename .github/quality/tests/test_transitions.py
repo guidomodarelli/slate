@@ -68,6 +68,22 @@ class TransitionTests(unittest.TestCase):
                 if key == 'change':
                     self.assertIn('D04', {error['id'] for error in report['errors']})
 
+    def test_block_markers_do_not_explain_a_suspension(self):
+        repair = ('ERROR: Se aceptó un bloqueo sin motivo comprobable. '
+                  'POR QUÉ: Una casilla o cita pendiente no justifica detener la tarea. '
+                  'CÓMO: Revisá reason en T03 y repetí make -s -C .github/quality verify-issue-transition.')
+        baseline = evaluate(history())
+        self.assertEqual((baseline[0], baseline[1]['state']), (0, 'Done'), repair)
+        for reason in ('> Pendiente', '1. TODO', '- [ ]TODO', '> TODO\n> Completar',
+                      '1. TODO\n2. Ejemplo de tarea'):
+            with self.subTest(reason=reason):
+                events = history()
+                events[2]['reason'] = reason
+                code, report = evaluate(events)
+                self.assertEqual((code, report['state'], report['errors'][0]['id'] if report['errors'] else None),
+                                 (2, 'Ready', 'T03'), repair)
+                self.assertEqual(evaluate(history()), baseline, repair)
+
     def test_invisible_block_reasons_do_not_justify_a_suspension(self):
         original = evaluate(history())
         self.assertEqual((original[0], original[1]['state']), (0, 'Done'))
