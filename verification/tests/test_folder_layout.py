@@ -11,6 +11,7 @@ from folder_layout import folder_for  # noqa: E402
 def test_new_project_creates_only_the_purpose_requested(tmp_path):
     root = tmp_path / "assets" / "persona"
     assert folder_for(root, "perfil", "fondos") == root / "fondos"
+    assert folder_for(root, "perfil", "proyectos") == root / "proyectos"
     assert not root.exists()
     scene = folder_for(root, "perfil", "escenas", create=True)
     assert scene == root / "recursos" / "escenas" and scene.is_dir()

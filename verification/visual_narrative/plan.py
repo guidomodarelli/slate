@@ -6,8 +6,8 @@ from pathlib import Path
 from reel_contracts import KIND_TEXT, STORY_SUFFIX, text_block_of
 from thresholds import HOOK_SECONDS
 
-AUTONOMY = "autonomia"
-DIAGNOSTIC = "independencia"
+AUTONOMY = "autonomy"
+DIAGNOSTIC = "independence"
 COMPLETE = "completa"
 ROLES = ("identificativo", "informativo", "explicativo", "redundante")
 SOURCES = ("objeto", "rotulo", "mensaje", "subtitulo", "transcripcion", "interfaz")

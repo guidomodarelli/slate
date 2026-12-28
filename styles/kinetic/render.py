@@ -554,7 +554,7 @@ def _review_copy(plan, story, mode, variants, frame_count, eye_track, workers):
 def render(plan, *, proofs=(), replacements=None):
     """Include only approved review passes. Unapproved renders never start implicitly."""
     if not isinstance(proofs, (list, tuple)) or any(mode not in (AUTONOMY, DIAGNOSTIC) for mode in proofs):
-        raise ValueError("Las pruebas admitidas son autonomia e independencia.")
+        raise ValueError("Las pruebas admitidas son autonomy e independence.")
     check_direction(plan)
     check_blender_plan(plan)
     with TemporaryDirectory(prefix="kinetic-") as folder:

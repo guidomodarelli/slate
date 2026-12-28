@@ -7,12 +7,12 @@ from pathlib import Path
 
 import numpy as np
 
+from folder_layout import REVIEW_FILES, folder_for
 from reel_contracts import text_block_of, video_digest
 from thresholds import FFMPEG, FFPROBE
 from .accessibility import captions_path, verify_subtitles
 from .plan import AUTONOMY, DIAGNOSTIC, text_inventory, text_visible
 
-PREVIEWS = {AUTONOMY: "autonomia.mp4", DIAGNOSTIC: "visual.mp4"}
 SAMPLE_WIDTH = 90
 SAMPLE_HEIGHT = 160
 # Allow for resampling, grain and localized type differences.
@@ -23,7 +23,10 @@ MAX_SAMPLES_PER_SECOND = 5
 
 
 def proof_path(video, mode):
-    return Path(video).parent / "review" / "avances" / PREVIEWS[mode]
+    name = REVIEW_FILES[mode]
+    if not isinstance(name, str) or Path(name).name != name or not name.endswith(".mp4"):
+        raise ValueError(f"Revisá el nombre de la prueba {mode} en plantillas/edicion.json.")
+    return folder_for(Path(video).parent / "review", "revision", "avances") / name
 
 
 def _read(command):

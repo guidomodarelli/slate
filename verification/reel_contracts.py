@@ -121,7 +121,6 @@ MANIFEST_LOWER_BREATHS_KEY = "bajar_respiraciones"
 # v10b (a variant of 10): it counts as number 10.
 PROFILE_TOKEN = r"[a-z0-9][a-z0-9_-]*"
 PROFILE_PATTERN = re.compile(rf"{PROFILE_TOKEN}(?:/{PROFILE_TOKEN})?")
-PROJECTS_FOLDER = "proyectos"
 
 
 def profile_folder(root, profile):
@@ -130,7 +129,10 @@ def profile_folder(root, profile):
         raise ValueError("Indicá una persona o persona/proyecto con nombres en minúsculas, números, - o _.")
     owner, _, project = profile.partition("/")
     base = Path(root)
-    path = base / owner / PROJECTS_FOLDER / project if project else base / owner
+    path = base / owner
+    if project:
+        from folder_layout import folder_for
+        path = folder_for(path, "perfil", "proyectos") / project
     if base.is_symlink() or path.resolve() != base.resolve() / path.relative_to(base):
         raise ValueError(f"Revisá el enlace del perfil {profile}.")
     return path
