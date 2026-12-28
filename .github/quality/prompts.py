@@ -44,11 +44,16 @@ def token_text(tokens):
     return normalized_text(label)
 
 
+def visible_literal(value):
+    """Compare visible characters without interpreting Markdown or stripping punctuation."""
+    visible = ''.join(char for char in value if unicodedata.category(char) != 'Cf'
+                      and 'VARIATION SELECTOR' not in unicodedata.name(char, ''))
+    return unicodedata.normalize('NFC', visible).strip()
+
+
 def normalized_text(value):
     """Ignore invisible formatting in both rendered labels and decoded destinations."""
-    visible = ''.join(char for char in value if unicodedata.category(char) != 'Cf'
-                      and not unicodedata.name(char, '').startswith('VARIATION SELECTOR-'))
-    return unicodedata.normalize('NFC', visible).strip().strip(DECORATION).strip()
+    return visible_literal(value).strip(DECORATION).strip()
 
 
 def has_instruction(text):

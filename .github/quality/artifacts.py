@@ -6,16 +6,17 @@ from datetime import datetime, timezone
 from html import unescape
 from urllib.parse import unquote
 
-from prompts import PENDING, PROMPT_START, incomplete, normalized_text
+from prompts import PENDING, PROMPT_START, incomplete, normalized_text, visible_literal
 from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
 FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'stable', 'trunk', 'next'}
 # Read list markers and redirections as tokens before normalizing Markdown punctuation.
 LIST_ITEM = re.compile(r'(?:[-+*]|[0-9]{1,9}[.)]|\[[ xX]\])(?:\s+|$)')
+# A hash starts a comment at a word boundary. Quotes and escapes can be part of a longer path.
 REDIRECTION = re.compile(
-    r'(?:[0-9]*|&)(?:<<<|<<|<>|<&|>>|>&|>\||[<>])\s*'
-    r"""(?:"[^"]*"|'[^']*'|(?:\\.|[^\s<>'"\\;|&#])+)\s*""")
+    r'(?:[0-9]*|&)(?:<<<|<<|<>|<&|>>|>&|>\||[<>])\s*(?!#)'
+    r"""(?:"[^"]*"|'[^']*'|\\.|[^\s<>'"\\;|&])+\s*""")
 # A closing bracket has to end the label. The operators >>, >& and >| belong to the command.
 STEP_PROMPT = re.compile(r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
 ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#]|&&')
@@ -65,7 +66,7 @@ def steps(value):
         return False
     # Look at the first action only. A comment can describe the example, but never replace it.
     for raw in unescape(value).splitlines():
-        line = raw.strip()
+        line = visible_literal(raw)
         if not line or line.startswith('#'):
             continue
         position = 0
