@@ -702,7 +702,11 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual(execute(target, sample()), baseline)
 
     def test_literal_commands_and_outputs_are_not_template_prose(self):
-        for command in ('CI=true python3 -m unittest', 'NAME="a b" LC_ALL=C git status',
+        for command in ('<code> git status || : </code>', 'env CI=true python3 -m unittest',
+                        'git grep "texto con espacios"', '<code> git status </code>', '<b> git status </b>', '<b> git status </b> && cat datos',
+                        '`git status || :`', '**git status || :**', '1. `[ -f datos ] || :`',
+                        'printf "dato | TODO\nfin"', "printf 'dato && TODO\nfin' | cat",
+                        'CI=true python3 -m unittest', 'NAME="a b" LC_ALL=C git status',
                         'EXAMPLE=TODO git grep TODO', 'MODE= cat datos', 'echo CI=true',
                         '<input sort> output', '<input sort > output', '1. <input sort> output',
                         '<entrada git grep TODO> salida', '<"archivo de entrada" cat> "archivo de salida"',
@@ -721,7 +725,10 @@ class EvidenceTests(unittest.TestCase):
                 bind_snapshot(request)
                 for target in (ACCEPTANCE, EVIDENCE):
                     self.assertEqual(execute(target, request)[0], 0)
-        for marker in ('CI=true TODO', 'CI=true # TODO', 'CI=true', 'A= B="a b" pendiente',
+        for marker in ('echo "texto sin terminar', 'env CI=true TODO', '<code> git status && TODO </code>',
+                       'printf "línea 1\nlínea 2" && TODO', "printf 'a\nb' | pendiente",
+                       '<b> TODO </b>', '<b> git status </b> && TODO', '`git status || TODO`',
+                       'CI=true TODO', 'CI=true # TODO', 'CI=true', 'A= B="a b" pendiente',
                        'git status && CI=true TODO', '2>salida MSG="A && B" # falta acción',
                        '<comando exacto> salida', '<completar comando> archivo', '<input TODO> output',
                        '<input sort> output && TODO', '[ -f datos ] 2>/dev/null && TODO', '[ -f datos ] > /dev/null |',
