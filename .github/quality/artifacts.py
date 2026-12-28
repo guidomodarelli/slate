@@ -21,8 +21,8 @@ BRACKET_ITEM = re.compile(r'\[[^\]]*\](?:\s+|(?=<)|$)')
 CHAIN_OPERATOR = r'(?:&&|\|[|&]?)\s*'
 TEST_CHAIN = re.compile(r'\s*' + CHAIN_OPERATOR)
 SHELL_PART = re.compile(
-    r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|(?<!\S)#.*|>\||~~.*?~~|~[^~]*~|<!--.*?-->|"""
-    rf'(?P<operator>{CHAIN_OPERATOR})')
+    r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|(?<!\S)#.*|>\||~~(?=\S).*?(?<=\S)~~|<!--.*?-->|"""
+    rf'(?P<operator>{CHAIN_OPERATOR})|(?P<join>\\$)')
 NULL_COMMAND = re.compile(r':(?=\s|[;|&<>]|$)')
 STEP_COMMENT = re.compile(r'<!--.*?-->')
 INLINE_TAG = re.compile(r'</?([a-zA-Z][\w-]*)(?:\s[^<>]*)?>')
@@ -134,9 +134,21 @@ def list_item(line, position):
     return None
 
 
+def logical_lines(value):
+    """Join escaped newlines before reading either a marker or an operator."""
+    physical = iter(command_lines(value))
+    for line in physical:
+        while line.endswith('\\') and any(part.lastgroup == 'join' for part in SHELL_PART.finditer(line)):
+            following = next(physical, None)
+            if following is None:
+                return
+            line = line[:-1] + following
+        yield line
+
+
 def next_operator(line, position):
     """Read the next unquoted pipe or condition without evaluating any user input."""
-    return next((token for token in SHELL_PART.finditer(line, position) if token.lastgroup), None)
+    return next((token for token in SHELL_PART.finditer(line, position) if token.lastgroup == 'operator'), None)
 
 
 def continuation(line, position, lines):
@@ -156,7 +168,7 @@ def steps(value):
         return False
     # Look at the first action only. A comment can describe the example, but never replace it.
     # Discard control characters before splitlines can treat them as extra actions.
-    lines = iter(command_lines(value))
+    lines = logical_lines(value)
     for raw in lines:
         line = raw.strip()
         if not line or line.startswith('#'):
@@ -181,13 +193,14 @@ def steps(value):
             if STEP_PROMPT.match(line, position) or line.startswith('<!--', position):
                 return False
             # Paired HTML encloses a label. A lone opening angle can redirect input.
+            paired_html = False
             if line[position] == '<':
                 tokens = inline_tokens(line[position:], None)
                 first = next(tokens, None)
-                if first and first.type == 'html_inline' and any(
-                        token.type == 'html_inline' and token.content.startswith('</') for token in tokens):
-                    return has_action(line[position:])
+                paired_html = first and first.type == 'html_inline' and any(
+                    token.type == 'html_inline' and token.content.startswith('</') for token in tokens)
             test = SHELL_TEST.match(line, position)
+            standalone_test = False
             if test:
                 # A shell operator needs a following action. Do not credit a checkbox alone.
                 # A listed [ x ] is ambiguous. A file test such as [ -f data ] is not.
@@ -201,9 +214,10 @@ def steps(value):
                     continue
                 rest = line[test.end():].lstrip()
                 if shell_test and not rest.startswith('<!--') and not STEP_PROMPT.match(rest):
-                    if not rest or rest.startswith(('#', ';', '&')) or REDIRECTION.match(rest):
-                        return has_action(line[position:])
-            item = list_item(line, position)
+                    standalone_test = not rest or rest.startswith(('#', ';', '&')) or REDIRECTION.match(rest)
+            # An expression may contain redirects or markup before a chain.
+            # Keep its delimiters while checking all the remaining actions.
+            item = None if standalone_test else list_item(line, position)
             if item:
                 listed = True
                 style_start = None
@@ -218,7 +232,7 @@ def steps(value):
                     style_start = position
                 position = style.end()
                 continue
-            prefix = REDIRECTION.match(line, position) or CALL_OPERATOR.match(line, position)
+            prefix = None if paired_html else REDIRECTION.match(line, position) or CALL_OPERATOR.match(line, position)
             if prefix:
                 position = prefix.end()
                 style_start = None
