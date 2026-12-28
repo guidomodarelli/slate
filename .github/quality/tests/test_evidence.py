@@ -92,6 +92,27 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(all(row['reason'] and row['correction'] for row in response['errors']))
         self.assertNotIn(OTHER, json.dumps(response))
 
+    def test_contract_detects_a_link_moving_to_another_label(self):
+        body = example().replace('**I01** ', '**I01** Ver [entrada] y [salida]. ')
+        before = prepare(body + '\n\n[entrada]: ./datos')
+        after = prepare(body + '\n\n[salida]: ./datos')
+        self.assertNotEqual(before['I01'], after['I01'])
+
+    def test_document_references_bind_only_the_affected_rows_and_preserve_reviewer_identity(self):
+        request = sample()
+        body = request['issue'].replace(REVIEWER, f'[{REVIEWER}][equipo]').replace(
+            '**I01** ', '**I01** [Fuente][datos] ') + '\n\n[equipo]: ./roles\n[datos]: ./uno\n'
+        request['issue'] = body
+        request['current']['contract'] = prepare(body).copy()
+        bind_snapshot(request)
+        with self.subTest(case='reviewer'):
+            self.assertEqual(execute(EVIDENCE, request)[0], 0)
+        with self.subTest(case='destination'):
+            request['issue'] = body.replace('./uno', './dos')
+            self.assert_rejected(request, 'I01')
+        with self.subTest(case='unrelated'):
+            self.assertEqual(prepare(body + '[extra]: ./otro\n'), prepare(body))
+
     def test_verified_omission_and_recovery_per_criterion_and_verifier(self):
         valid = sample()
         for target in (ACCEPTANCE, EVIDENCE):
