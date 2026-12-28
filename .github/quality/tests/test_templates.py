@@ -212,3 +212,87 @@ class TemplateTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(evaluate(example().replace(
                     'Validar los tiempos antes de escribir y conservar la precisión original.', text))[1]['ok'], valid)
+
+    def test_contextual_parentheses_and_code_at_either_edge_are_meaningful(self):
+        for text in ('Dos palabras (ejemplo: hola y chau).', 'Filtrar pedidos (pendiente de pago).',
+                     'Cambiar (todo el archivo).', 'Conservar la etiqueta `<title>`',
+                     '`<title>` se conserva al guardar.', 'Mostrar el estado `TBD`',
+                     'Rechazar si 0 < t.', 'Rechazar si t<fin y t>inicio.'):
+            with self.subTest(text=text):
+                self.assertTrue(evaluate(example().replace(
+                    'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['ok'])
+
+    def test_punctuation_and_markup_cannot_complete_an_empty_field(self):
+        for text in ('Pendiente.', 'Ejemplo.', 'Pendiente de definir', '<1 cambio>', '<¿qué cambia?>',
+                     'Registrar <¿cuál?>', '`<cambio>`', '«Pendiente.»', '[TODO].', 'Pendiente…', '...'):
+            with self.subTest(text=text):
+                self.assertIn('Objetivo', {item['id'] for item in evaluate(example().replace(
+                    'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['errors']})
+
+    def test_unassigned_or_repeated_roles_even_with_punctuation(self):
+        for text in ('Ninguno', 'Ninguna.', 'Nadie.', 'Nadie…', 'Equipo de transcripción.', '@'):
+            with self.subTest(text=text):
+                self.assertIn('Revisa', {item['id'] for item in evaluate(example().replace(
+                    'Equipo de control editorial', text))[1]['errors']})
+
+    def test_autolinks_and_spaces_around_instructions(self):
+        for text, valid in (('<https://example.org/prueba>', True),
+                            ('Medir inicio <' + ' ' * 32000 + 'fin.', True),
+                            ('Medir < responsable del cambio > a diario.', False),
+                            ('Medir [ejemplo de entrada] a diario.', False),
+                            ('(ejemplo: cargar la prueba)', False)):
+            with self.subTest(text=text[:50]):
+                self.assertEqual(evaluate(example().replace(
+                    'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['ok'], valid)
+
+    def test_links_never_hide_the_instruction_or_the_actual_role(self):
+        for link in ('[<responsable independiente>](https://example.org/revisiones)',
+                     '[ejemplo de datos](<completar>)', '[responsable](https://example.org/<completar>)',
+                     '[TODO](https://example.org)', '[Pendiente](./destino)', '[completar](./destino)',
+                     '[Equipo de transcripción](./equipo)', '**Nadie**', '**Equipo de transcripción**'):
+            with self.subTest(link=link):
+                self.assertIn('Revisa', {item['id'] for item in evaluate(example().replace(
+                    'Equipo de control editorial', link))[1]['errors']})
+
+    def test_numeric_thresholds_and_arrows_are_not_prompts(self):
+        for text in ('Responder en <200 ms', 'Rechazar si a <5.', 'Aceptar valores <5 y >1.',
+                     'Volver <- inicio', 'Si a < b entonces x => y', 'Medir a < b, c -> d.'):
+            with self.subTest(text=text):
+                self.assertTrue(evaluate(example().replace(
+                    'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['ok'])
+
+    def test_formatted_or_padded_instructions_still_block_readiness(self):
+        for text in ('[pendiente: definir alcance]', '[escribir aquí el objetivo]',
+                     '[nombre del revisor o equipo]', '[reemplazar aquí por el alcance]',
+                     '[pendiente de definir]', '(pendiente de definir)', '(TODO: definir)',
+                     '(completar con datos)', 'Registrar < cambio concreto >',
+                     'Registrar < cambio >', 'Registrar < resultado observable >.',
+                     '**Pendiente**.', '**TODO**.', '*Ejemplo*.'):
+            with self.subTest(text=text):
+                self.assertIn('Objetivo', {item['id'] for item in evaluate(example().replace(
+                    'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['errors']})
+
+    def test_a_named_resource_can_start_a_field_without_masking_prompts(self):
+        original = 'Dos palabras de prueba a 0,1 y 0,6 segundos y un archivo temporal.'
+        for link, valid in (('[Ejemplo de datos](https://example.org/ensayo) para verificar 0,1 y 0,6 s.', True),
+                            ('[Ejemplo de datos](./entrada.md)', True),
+                            ('[Ejemplo de datos](<completar>)', False),
+                            ('[Ejemplo de <recurso>](./entrada.md)', False),
+                            ('[Ejemplo de datos](./entrada.md) y <otra entrada>', False),
+                            ('Ejemplo de datos sin completar', False)):
+            with self.subTest(link=link):
+                result = evaluate(example().replace(original, link))[1]
+                self.assertEqual(valid, result['ok'])
+                if not valid:
+                    self.assertIn('Entradas', {entry['id'] for entry in result['errors']})
+
+    def test_link_destinations_require_data_but_may_name_a_real_file(self):
+        for destination, valid in (('TODO', False), ('completar', False), ('Pendiente.', False),
+                                   ('...', False), ('', False), ('./TODO', True), ('./completar', True)):
+            with self.subTest(destination=destination):
+                body = example().replace('Dos palabras de prueba a 0,1 y 0,6 segundos y un archivo temporal.',
+                                         f'[Ejemplo de datos]({destination})')
+                report = evaluate(body)[1]
+                self.assertEqual(report['ok'], valid)
+                if not valid:
+                    self.assertIn('Entradas', {item['id'] for item in report['errors']})

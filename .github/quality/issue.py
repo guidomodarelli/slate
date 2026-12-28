@@ -2,6 +2,8 @@
 import re
 from dataclasses import dataclass, field
 
+from prompts import incomplete
+
 FIELDS = ('Tipo', 'Superior', 'Prioridad', 'Objetivo', 'Alcance', 'Entradas',
           'Dependencias', 'Implementa', 'Revisa', 'Evidencia')
 SECTIONS = {
@@ -15,36 +17,9 @@ REQUIRED = ('R01', 'R02', 'R03', 'I01', 'CA01', 'CA02', 'CA03',
             'V01', 'V02', 'V03', 'V04', 'D01', 'D02', 'D03', 'D04', 'D05')
 CHILDREN = 'Tareas de la épica'
 REFERENCE = re.compile(r'(?:(?:[\w-]+/[\w.-]+)?#|https://github\.com/[\w-]+/[\w.-]+/issues/)[1-9]\d*')
-QUOTED = re.compile(r'«[^»]*»|"[^"]*"|“[^”]*”|`[^`]*`')
-INLINE_LINK = re.compile(r'\[[^\[\]]+\]\([^()\s]+\)')
-# An unfinished field may start with '<'. Within a sentence a spaced '<' is a comparison.
-ANGLE_PROMPT = re.compile(r'(?:^<\s*|(?<!\w)<)(?!https?://)[^\W\d_]|\{\{[^}]*\}\}')
-BRACKET_PROMPT = re.compile(
-    r'[\[(]\s*(?:ejemplo|pendiente|TODO|completar|TBD|escribir aqu[ií]|reemplazar aqu[ií]|'
-    r'nombre del revisor)\b', re.I)
-PENDING = re.compile(r'\b(?:TBD|FIXME|XXX|lorem ipsum|por definir|por confirmar|por decidir)\b', re.I)
-PROMPT_START = re.compile(
-    r'^(?:ejemplo(?:\s+de\b|\s+sin completar|\s*:|$)|pendiente(?:\s*:|$)|N/?A\b|TODO:|'
-    r'completar aqu[ií]|(?:escribir|reemplazar) aqu[ií]|nombre del revisor)', re.I)
 FIELD = re.compile(r'\*\*([^*]+)\*\* ·[ \t]*(.*)')
 BOX = re.compile(r'\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?')
 LABELED = re.compile(r'\*\*((CA|[RIVD])\d{2,})([^*]*)\*\* *(.*)')
-
-
-def incomplete(text):
-    """Reject instructional markup even when a field also contains real text."""
-    text = text.strip(' \t*_`')
-    # Preserve quoted UI copy inside a real sentence, but not a quoted prompt alone.
-    text = INLINE_LINK.sub('link', text)
-    outside = QUOTED.sub(' ', text)
-    if any(char.isalnum() for char in outside):
-        text = outside.strip()
-    else:
-        text = text.strip('«»"“” ')
-    return (not any(char.isalnum() for char in text)
-            or text.casefold().rstrip('.') in {'todo', 'completar'}
-            or any(pattern.search(text) for pattern in
-                   (ANGLE_PROMPT, BRACKET_PROMPT, PENDING, PROMPT_START)))
 
 
 def finding(identifier, reason, correction):

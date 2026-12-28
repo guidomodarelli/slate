@@ -2,7 +2,8 @@
 import json
 import sys
 
-from issue import FIELDS, REFERENCE, REQUIRED, finding, incomplete, parse
+from issue import FIELDS, REFERENCE, REQUIRED, finding, parse
+from prompts import incomplete, visible_text
 
 
 def report():
@@ -14,7 +15,7 @@ def report():
 
 def identity(name):
     """Treat spacing and the optional GitHub mention prefix consistently."""
-    return ' '.join(name.casefold().lstrip('@').split())
+    return ' '.join(visible_text(name).casefold().lstrip('@').split())
 
 
 def field_errors(issue):
@@ -22,7 +23,7 @@ def field_errors(issue):
     fields = issue.fields
     for name in FIELDS:
         value = fields.get(name, '')
-        if incomplete(value) or (name in ('Implementa', 'Revisa') and identity(value) in ('ninguna', 'nadie')):
+        if incomplete(value) or (name in ('Implementa', 'Revisa') and identity(value) in ('ninguna', 'ninguno', 'nadie')):
             yield finding(name, 'Campo vacío o incompleto.', f'Completá {name} con los datos del caso.')
     kind = fields.get('Tipo')
     if kind not in ('Épica', 'Tarea', 'Subtarea'):
