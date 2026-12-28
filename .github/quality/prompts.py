@@ -13,9 +13,17 @@ IGNORABLE = re.compile(
     r'\ufe00-\ufe0f\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]')
 DECORATION = ' \t*_`«»"“”.…!?'
 # Formatting can surround a list marker or follow it. Keep it out of role comparisons, too.
-PROSE_EDGE = DECORATION + "'‘’~"
+# Display markers never grant credit for a required row. Only issue.py reads actual checkboxes.
+EMPTY_BOX = '☐'
+BOX_SYMBOLS = EMPTY_BOX + '☑☒✅❌✓✔✗✘'
+LIST_SYMBOLS = BOX_SYMBOLS + '•◦→'
+PROSE_EDGE = DECORATION + "'‘’~" + LIST_SYMBOLS
+CHECKBOX = rf'\[\s*(?:[xXｘＸ×{BOX_SYMBOLS}]\s*)?\]'
 BLOCK_PREFIX = re.compile(
-    rf'(?:[\s>@+•{re.escape(PROSE_EDGE)}-]|\[[ xX]\]|(?:[0-9]{{1,9}}[.)]|#{{1,6}})(?=\s|$))+')
+    rf'(?:[\s>@+{re.escape(PROSE_EDGE)}-]|(?:[0-9]{{1,9}}[.)]|#{{1,6}})(?=\s|$))+')
+# Match from the end so a run of decorations is consumed once. Keep suffixes such as C# and C++.
+TRAILING_MARK = rf'[\s{re.escape(PROSE_EDGE)}-]'
+REVERSED_SUFFIX = re.compile(rf'(?:{TRAILING_MARK}|[#+]+(?={TRAILING_MARK}|$))+')
 ANGLE_PAIR = re.compile(r'(?<!\w)<(?!https?://|=)([^<>]+)>', re.I)
 OPEN_PROMPT = re.compile(r'(?<!\w)<(?!https?://)[^\W\d_][^<>]*$', re.I)
 EXPRESSION = re.compile(r'\s(?:y|o|and|or)\s|[,;]|[-=]$', re.I)
@@ -59,20 +67,20 @@ def token_text(tokens):
     """Ignore formatting controls and compare composed and decomposed accents alike."""
     label = ''.join('\n' if token.type in ('softbreak', 'hardbreak') else token.content
                     for token in tokens if token.type in ('text', 'code_inline', 'softbreak', 'hardbreak'))
+    # Reassemble the complete label first. Formatting can split a checkbox into
+    # several tokens and an encoded newline can appear inside the brackets.
+    label = re.sub(CHECKBOX, EMPTY_BOX, visible_literal(label))
     return ' '.join(prose_label(line) for line in label.split('\n')).strip()
 
 
 def prose_label(value):
     """Ignore list, quote and heading markers before checking the actual words."""
-    label = visible_literal(value)
+    label = value.strip()
     prefix = BLOCK_PREFIX.match(label)
-    if not prefix:
-        return label.rstrip(PROSE_EDGE)
-    label = label[prefix.end():].rstrip(PROSE_EDGE)
-    # Only a space-separated closing sequence belongs to an ATX heading. Preserve C#.
-    if '#' in prefix[0] and label.rstrip('#').endswith((' ', '\t')):
-        label = label.rstrip('#').rstrip(PROSE_EDGE)
-    return label
+    if prefix:
+        label = label[prefix.end():]
+    suffix = REVERSED_SUFFIX.match(label[::-1])
+    return label[:-suffix.end()] if suffix else label
 
 
 def visible_literal(value):
@@ -118,13 +126,14 @@ def template_destination(token):
 def starts_with_example_link(tokens):
     """Only a resource whose own label begins with the example can supply that input."""
     for position, token in enumerate(tokens):
+        if token.type not in ('link_open', 'image'):
+            continue
+        if token_text(tokens[:position]):
+            return False
         if token.type == 'link_open':
             end = next(index for index in range(position + 1, len(tokens)) if tokens[index].type == 'link_close')
             return bool(EXAMPLE_START.search(token_text(tokens[position + 1:end])))
-        if token.type == 'image':
-            return bool(EXAMPLE_START.search(token_text(active_tokens(token.children or ()))))
-        if token.type in ('text', 'code_inline') and prose_label(token.content):
-            return False
+        return bool(EXAMPLE_START.search(token_text(active_tokens(token.children or ()))))
     return False
 
 

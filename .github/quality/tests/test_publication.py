@@ -10,6 +10,7 @@ import unittest
 from revisions import ROOT_VARIABLE, published, store, versions
 from test_closure import ATTESTATION, SUBJECT
 from test_completion import attest, content_delivery, delivery
+from test_evidence import digest
 from test_templates import ROOT
 
 PUBLISH = 'prepare-delivery-receipt'
@@ -47,6 +48,32 @@ class PrepareReceipt(unittest.TestCase):
         self.assertFalse(report.get('receipt') or report['verified'])
         self.assertNotIn('github.com', json.dumps(report))
         self.assertIn(point, {row['id'] for row in report['errors']})
+
+    def test_block_markers_cannot_authorize_the_author_to_review_their_own_work(self):
+        repair = ('ERROR: Cambió la decisión de cierre por el formato del nombre. '
+                  'POR QUÉ: Un agente no puede aprobar su propio trabajo. '
+                  'CÓMO: Compará Implementa y Revisa y repetí make -s -C .github/quality prepare-delivery-receipt.')
+        original = delivery()
+        baseline = prepare_receipt(original)
+        self.assertEqual(baseline[0], 0, repair)
+        author = 'Equipo de transcripción'
+        markers = ('  ', '\t', '&nbsp;', ' x ', '\u2800', '&NewLine;', 'x&#10;', '&#x0A;x', ' **X** ')
+        names = [f'- [{marker}] {author}' for marker in markers]
+        names.extend(author.replace(' ', blank) for blank in ('\u2800', '\u3164', '\uffa0'))
+        names.extend(('Equipo [x] de transcripción', 'Equipo de [ ] transcripción',
+                      'Equipo - [x] de transcripción', 'Equipo + [x] de transcripción', 'Equipo [x]# de transcripción'))
+        names.extend(f'{author} {suffix}' for suffix in (
+            '[x]', '-&nbsp;[x]', '-\u2009[x]', '- [x] ##', '&nbsp;##', '[x]&nbsp;☑', '## ##', '[x]#', '✓#',
+            '•', '◦', '→', '+'))
+        for name in names:
+            with self.subTest(name=ascii(name)):
+                request = deepcopy(original)
+                request['issue'] = request['issue'].replace(request['audit']['by'], name)
+                request['audit']['by'] = request['evidence']['review']['by'] = name
+                # Keep the contract and snapshots consistent. An outdated digest would mask a role error.
+                request['audit']['contract']['Revisa'] = request['current']['contract']['Revisa'] = digest(name)
+                self.assert_rejected(attest(request), 'Revisa')
+        self.assertEqual(prepare_receipt(original), baseline, repair)
 
     def test_the_first_code_and_content_receipts_work_without_a_prior_version(self):
         from test_closure import Archive

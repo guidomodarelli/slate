@@ -93,6 +93,71 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(all(row['reason'] and row['correction'] for row in response['errors']))
         self.assertNotIn(OTHER, json.dumps(response))
 
+    def test_block_markers_in_commands_preserve_shell_tests(self):
+        repair = ('ERROR: Se confundió una casilla sin acción con una orden. '
+                  'POR QUÉ: El formato no demuestra la ejecución de una prueba. '
+                  'CÓMO: Revisá steps en .github/quality/artifacts.py y repetí verify-issue-evidence.')
+        for marker in ('  ', '\t', '&nbsp;', '&#9;', ' x ', 'X  ', '\u2009', '\u2800', ''):
+            with self.subTest(marker=ascii(marker)):
+                self.assertFalse(steps(f'- [{marker}] TODO'), repair)
+                self.assertFalse(steps(f'1. [{marker}] # TODO'), repair)
+                self.assertFalse(steps(f'- [{marker}]'), repair)
+                self.assertTrue(steps(f'1. [{marker}] git grep TODO'), repair)
+        for command in ('[ x ]', '[ x ] && git grep TODO', '[ -f datos ] && cat datos',
+                        '[ x ] || printf ok', '1. [  x  ] && git grep TODO', '[[ x ]] && git grep TODO'):
+            with self.subTest(command=command):
+                self.assertTrue(steps(command), repair)
+
+    def test_checkbox_commands_require_an_action_and_preserve_shell_syntax(self):
+        repair = ('ERROR: La orden de CA01 no se clasificó por su acción. '
+                  'POR QUÉ: Una casilla puede ocultar una instrucción pendiente o parecer una prueba de shell. '
+                  'CÓMO: Revisá la orden indicada y repetí verify-issue-evidence.')
+        pending = ('- [x] TO<!-- nota\nde dos líneas -->DO', '- [x] *T*ODO', '- [x] **T**ODO',
+                   '- [ ] **Ej**emplo de tarea', '- [ **x** ] # TODO', '- [ **x** ] TODO',
+                   '- [ ~~antes~~ X ] # TODO', '- [ ~~antes~~ X ] TODO', '- [x] <!-- aviso\npendiente -->',
+                   '- [x] TO<!-- comentario\r\nen dos líneas -->DO', '- [x] **T**ODO # nota',
+                   '- [x] **2>errores TODO**', '- [x] `<entrada TODO >>salida`', '**2>errores TODO**',
+                   '`2>errores TODO`', '1. **2>errores *T*ODO**', '~~1. git status~~',
+                   '~~1. [x] cat prueba~~', '~~<entrada cat >>salida~~',
+                   '- [ x ] # TODO', '- [ x ] <!-- nota -->', '- [ x ]<!-- nota -->TODO',
+                   '1. [ x ] <!-- nota --> TODO', '- [ x ] <pendiente>', '- [ x ] &lt;pendiente&gt;',
+                   '- [x] ~~anterior~~ TODO', '- [x] Ejemplo de tarea', '1. [&#9;X&#9;] **Ejemplo de tarea**',
+                   '- [ x ] &&', '- [ x ] ||', '- [ x ] 2>&1', '- [ x ] > TODO',
+                   '- [ x ]<pendiente>', '- [ x ] && TODO', '- [ x ] || # TODO',
+                   '- [x] TO<!-- nota -->DO', '- [ ] TO**D**O', '1. ✅ Ejemplo de tarea',
+                   '1. [✓] TO~~texto retirado~~DO', '- [x] Ej<!-- nota -->emplo de tarea',
+                   '* [ x ] # TODO', '* [ x ]', '• [ x ] TODO', '◦ [x] Ejemplo de tarea', '→ [ x ] # TODO',
+                   '- [x] TO*D*O', '- [x] <i>Ejemplo de tarea</i>', '- [x] TO<em>D</em>O',
+                   'TO`D`O', '- [x] TO`D`O', '- [ x ] :', '- [ x ] && :', 'TODO:', '[ x ] && TODO:')
+        valid = ('[ x ] # verificar', '[ x ] 2>/dev/null', '[ x ] 2>&1', '<entrada [ x ]',
+                 '>salida [ x ]', '[ x ] 2>errores && printf ok', '[ x ] && git grep TODO',
+                 '- [x] <!-- nota --> git status', '1. [ x ] && git grep TODO',
+                 '- [x] git grep "Ejemplo de tarea"', '- [x] <entrada cat 2>&1',
+                 '[ x ] && <entrada cat 2>&1', '[ x ]&&printf ok', '1. ✅ git grep TODO',
+                 '- [x] git grep "TO<!-- nota -->DO"', 'git grep "~~anterior~~ TODO"',
+                 "awk '$1 < 3 && $2 > 4' datos", "git grep -E '<i>TODO</i>'",
+                 "[ x ] && jq 'select(.cantidad > 5)' datos", '<entrada cat >>salida',
+                 "<entrada git grep '<i>TODO</i>'", '[ x ] && :', '[ x ] || :',
+                 '[ x ] || : # Sin coincidencias', '[ x ] && : >/dev/null', '[ x ] || : 2>&1',
+                 '[ x ] && :;', '[ x ] && : # verificar', '- [ **x** ] git grep TODO',
+                 '- [ ~~antes~~ X ] git grep TODO', '- [<!-- nota --> x ] git grep TODO',
+                 '- [ <i>x</i> ] git grep TODO', '- [**X**] <entrada cat >>salida',
+                 '- [**x**] [ -e datos ] && git grep TODO',
+                 '- [x] **2>errores git status**', '- [x] `2>errores git status`', '**2>errores printf ok**',
+                 '- [x] `<entrada cat >>salida`', '`<entrada cat >>salida`', '- [x] **<entrada cat >>salida**', '- [x] <!-- nota de dos\n líneas --> git grep TODO',
+                 '[ x ] # **TODO**', '[ x ] 2>&1 # **comprobar**')
+        for expected, commands in ((False, pending), (True, valid)):
+            for command in commands:
+                with self.subTest(command=command):
+                    request = sample()
+                    request['current']['runs']['read']['command'] = command
+                    code, report = execute(EVIDENCE, bind_snapshot(request))
+                    self.assertEqual((steps(command), code, report['ok']),
+                                     (expected, 0 if expected else 2, expected), repair)
+                    if not expected:
+                        self.assertIn('CA01', {error['id'] for error in report['errors']}, repair)
+                        self.assertEqual(report['verified'], [], repair)
+
     def test_block_markers_do_not_describe_an_implementation(self):
         repair = ('ERROR: La implementación pendiente acreditó un requisito. '
                   'POR QUÉ: El formato de una lista no identifica el cambio entregado. '

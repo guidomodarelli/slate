@@ -6,14 +6,19 @@ from datetime import datetime, timezone
 from html import unescape
 from urllib.parse import unquote
 
-from prompts import DECORATION, PENDING, PROMPT_START, incomplete, normalized_text, visible_literal
+from prompts import (CHECKBOX, DECORATION, EXAMPLE_START, LIST_SYMBOLS, PENDING, PROMPT_START, incomplete,
+                     inline_tokens, normalized_text, visible_literal, visible_text)
 from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
 FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'stable', 'trunk', 'next'}
 # Read list markers and redirections as tokens before normalizing Markdown punctuation.
 STEP_STYLE = r"""[*_`~'"«»“”‘’]"""
-LIST_ITEM = re.compile(r'(?:[-+]|[0-9]{1,9}[.)]|\[[ xX]\])' + STEP_STYLE + r'*(?:\s+|$)')
+LIST_ITEM = re.compile(rf'(?:[-+*{LIST_SYMBOLS}]|[0-9]{{1,9}}[.)]|{CHECKBOX}){STEP_STYLE}*(?:\s+|(?=<)|$)')
+BRACKET_ITEM = re.compile(r'\[[^\]]*\](?:\s+|(?=<)|$)')
+TEST_CHAIN = re.compile(r'\s*(?:&&|\|\|?)\s*')
+NULL_COMMAND = re.compile(r':(?=\s|[;|&<>]|$)')
+STEP_COMMENT = re.compile(r'<!--.*?-->\s*')
 FORMATTING = re.compile(STEP_STYLE + r'+\s*')
 CALL_OPERATOR = re.compile(r'(?<!\S)&\s+')
 # A hash starts a comment at a word boundary. Quotes and escapes can be part of a longer path.
@@ -55,14 +60,46 @@ def has_action(action):
     # A shell test can precede a search for a marker or a file named after it.
     if action.startswith(('[', '![')) and not SHELL_TEST.match(action) and incomplete(action):
         return False
-    if action.startswith(('//', '/*', '<!--')):
+    if action.startswith(('#', '//', '/*', '<!--')):
         return False
+    # Reassemble words split by inline Markdown without interpreting shell redirects as tags.
+    if not SHELL_TEST.match(action):
+        action = visible_text(action)
     # Inspect the leading instruction only. Never parse or run shell arguments.
     prefix = ACTION_END.split(action, maxsplit=1)[0]
     label = normalized_text(prefix.strip(DECORATION + "[]()'@+-:,~‘’"))
     return (any(character.isalnum() for character in label)
+            and not EXAMPLE_START.match(label)
             and label.casefold() not in {'completar', 'reemplazar'}
             and not (ACTION_MARKER.match(label) or PROMPT_START.match(label) or PENDING.match(label)))
+
+
+def command_lines(value):
+    """Join fragments around multiline comments without consuming quoted copies in code."""
+    text = visible_literal(unescape(value)).replace('\r\n', '\n').replace('\r', '\n')
+    if '<!--' not in text or '\n' not in text:
+        return text.splitlines()
+    parts = []
+    position = 0
+    for token in inline_tokens(text, None):
+        start = token.meta.get('comment_offset')
+        if (start is not None and start >= position and '\n' in token.content
+                and text.startswith(token.content, start)):
+            parts.append(text[position:start])
+            position = start + len(token.content)
+    parts.append(text[position:])
+    return ''.join(parts).splitlines()
+
+
+def list_item(line, position):
+    """Read a literal marker or a checkbox whose contents are split by inline formatting."""
+    marker = LIST_ITEM.match(line, position)
+    if marker:
+        return marker
+    bracket = BRACKET_ITEM.match(line, position)
+    if bracket and not visible_text(bracket[0]):
+        return bracket
+    return None
 
 
 def steps(value):
@@ -71,19 +108,63 @@ def steps(value):
         return False
     # Look at the first action only. A comment can describe the example, but never replace it.
     # Discard control characters before splitlines can treat them as extra actions.
-    for raw in visible_literal(unescape(value)).splitlines():
+    for raw in command_lines(value):
         line = raw.strip()
         if not line or line.startswith('#'):
             continue
         position = 0
+        listed = False
+        style_start = None
         while position < len(line):
-            if STEP_PROMPT.match(line, position):
+            comment = STEP_COMMENT.match(line, position)
+            if comment:
+                position = comment.end()
+                continue
+            if STEP_PROMPT.match(line, position) or line.startswith('<!--', position):
                 return False
-            prefix = (FORMATTING.match(line, position) or LIST_ITEM.match(line, position)
-                      or REDIRECTION.match(line, position) or CALL_OPERATOR.match(line, position))
+            # Paired HTML encloses a label. A lone opening angle can redirect input.
+            if line[position] == '<':
+                tokens = inline_tokens(line[position:], None)
+                first = next(tokens, None)
+                if first and first.type == 'html_inline' and any(
+                        token.type == 'html_inline' and token.content.startswith('</') for token in tokens):
+                    return has_action(line[position:])
+            test = SHELL_TEST.match(line, position)
+            if test:
+                # A shell operator needs a following action. Do not credit a checkbox alone.
+                chain = TEST_CHAIN.match(line, test.end())
+                if chain:
+                    position = chain.end()
+                    style_start = None
+                    # Only an unlisted shell test can chain the null command.
+                    if not listed and NULL_COMMAND.match(line, position):
+                        return True
+                    continue
+                rest = line[test.end():].lstrip()
+                if not listed and not rest.startswith('<!--') and not STEP_PROMPT.match(rest):
+                    if not rest or rest.startswith(('#', ';', '&')) or REDIRECTION.match(rest):
+                        return has_action(line[position:])
+            item = list_item(line, position)
+            if item:
+                listed = True
+                style_start = None
+                position = item.end()
+                continue
+            # A withdrawn list or redirect cannot donate a command after its markers are removed.
+            if line.startswith('~~', position) and incomplete(line[position:]):
+                return False
+            style = FORMATTING.match(line, position)
+            if style:
+                if style_start is None:
+                    style_start = position
+                position = style.end()
+                continue
+            prefix = REDIRECTION.match(line, position) or CALL_OPERATOR.match(line, position)
             if not prefix:
-                return has_action(line[position:])
+                # Inspect split words with their opening emphasis, but only after consuming redirects.
+                return has_action(line[position:]) and (style_start is None or has_action(line[style_start:]))
             position = prefix.end()
+            style_start = None
         return False
     return False
 
