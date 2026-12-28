@@ -6,14 +6,21 @@ from datetime import datetime, timezone
 from html import unescape
 from urllib.parse import unquote
 
-from prompts import DECORATION, PENDING, PROMPT_START, incomplete, normalized_text, visible_literal
+from prompts import (CHECKBOX, DECORATION, EXAMPLE_START, LIST_SYMBOLS, NUMBERED_ITEM, PENDING, PROMPT_START,
+                     incomplete, inline_tokens, instruction_text, normalized_text, phrases, single_word,
+                     visible_literal, visible_text)
 from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
 FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'stable', 'trunk', 'next'}
 # Read list markers and redirections as tokens before normalizing Markdown punctuation.
 STEP_STYLE = r"""[*_`~'"«»“”‘’]"""
-LIST_ITEM = re.compile(r'(?:[-+]|[0-9]{1,9}[.)]|\[[ xX]\])' + STEP_STYLE + r'*(?:\s+|$)')
+LIST_ITEM = re.compile(rf'(?:[-+*{LIST_SYMBOLS}]|{NUMBERED_ITEM.pattern}|{CHECKBOX}){STEP_STYLE}*(?:\s+|(?=<)|$)')
+BRACKET_ITEM = re.compile(r'\[[^\]]*\](?:\s+|(?=<)|$)')
+TEST_CHAIN = re.compile(r'\s*(?:&&|\|\|?)\s*')
+NULL_COMMAND = re.compile(r':(?=\s|[;|&<>]|$)')
+STEP_COMMENT = re.compile(r'<!--.*?-->')
+INLINE_TAG = re.compile(r'</?([a-zA-Z][\w-]*)(?:\s[^<>]*)?>')
 FORMATTING = re.compile(STEP_STYLE + r'+\s*')
 CALL_OPERATOR = re.compile(r'(?<!\S)&\s+')
 # A hash starts a comment at a word boundary. Quotes and escapes can be part of a longer path.
@@ -22,9 +29,10 @@ REDIRECTION = re.compile(
     r"""(?:"[^"]*"|'[^']*'|\\.|[^\s<>'"\\;|&])+\s*""")
 # A closing bracket has to end the label. The operators >>, >& and >| belong to the command.
 STEP_PROMPT = re.compile(r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
-ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#&]')
+ACTION_END = re.compile(r'[|;#&]')
+REDIRECT_START = re.compile(r'(?<![0-9])[0-9]*[<>]')
 SHELL_TEST = re.compile(r'\[{1,2}\s[^\]]+\s\]{1,2}(?=\s|[|;&<>]|$)')
-ACTION_MARKER = re.compile(r'(?:TODO|pendiente)(?:\b|_)', re.I)
+ACTION_MARKER = re.compile(phrases('TODO', 'pendiente') + r'(?:\b|_)', re.I)
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
 URL = re.compile(rf'https://github\.com/({REPOSITORY.pattern})/([^?\s]+)')
 COMMENT = re.compile(r'issues/([1-9][0-9]*)#issuecomment-[1-9][0-9]*')
@@ -50,19 +58,66 @@ def literal(value):
             and value.strip().casefold() not in {'...', '…', '<completar>', '<pendiente>', '<reemplazar>'})
 
 
+def action_prefix(action):
+    """Remove paired markup while keeping an unpaired <input> as two shell redirects."""
+    if '~' in action:
+        # Remove withdrawn operators first. Keep raw HTML tokens until redirects have been identified.
+        action = ''.join(token.content for token in inline_tokens(action, None)
+                         if token.type in ('text', 'code_inline', 'html_inline'))
+    if '<!--' in action:
+        action = STEP_COMMENT.sub('', action)
+    # A closing tag in a comment or a later command cannot pair with an input file.
+    action = ACTION_END.split(action, maxsplit=1)[0]
+    if '</' in action:
+        closing = {tag[1].casefold() for tag in INLINE_TAG.finditer(action) if tag[0].startswith('</')}
+        action = INLINE_TAG.sub(lambda tag: '' if tag[1].casefold() in closing else tag[0], action)
+    return REDIRECT_START.split(action, maxsplit=1)[0]
+
+
 def has_action(action):
     """Reject instructions and punctuation before a comment or shell operator."""
     # A shell test can precede a search for a marker or a file named after it.
     if action.startswith(('[', '![')) and not SHELL_TEST.match(action) and incomplete(action):
         return False
-    if action.startswith(('//', '/*', '<!--')):
+    if action.startswith(('#', '//', '/*', '<!--')):
         return False
-    # Inspect the leading instruction only. Never parse or run shell arguments.
-    prefix = ACTION_END.split(action, maxsplit=1)[0]
-    label = normalized_text(prefix.strip(DECORATION + "[]()'@+-:,~‘’"))
+    # Split off filenames before Markdown can hide a redirect and join it to the action.
+    prefix = action_prefix(action)
+    if not SHELL_TEST.match(action):
+        prefix = visible_text(prefix)
+    label = normalized_text(instruction_text(prefix).strip(DECORATION + "[]()'@+-:,~‘’"))
     return (any(character.isalnum() for character in label)
-            and label.casefold() not in {'completar', 'reemplazar'}
+            and not EXAMPLE_START.match(label)
+            and single_word(label) not in {'todo', 'completar', 'reemplazar'}
             and not (ACTION_MARKER.match(label) or PROMPT_START.match(label) or PENDING.match(label)))
+
+
+def command_lines(value):
+    """Join fragments around multiline comments without consuming quoted copies in code."""
+    text = visible_literal(unescape(value)).replace('\r\n', '\n').replace('\r', '\n')
+    if '<!--' not in text or '\n' not in text:
+        return text.splitlines()
+    parts = []
+    position = 0
+    for token in inline_tokens(text, None):
+        start = token.meta.get('comment_offset')
+        if (start is not None and start >= position and '\n' in token.content
+                and text.startswith(token.content, start)):
+            parts.append(text[position:start])
+            position = start + len(token.content)
+    parts.append(text[position:])
+    return ''.join(parts).splitlines()
+
+
+def list_item(line, position):
+    """Read a literal marker or a checkbox whose contents are split by inline formatting."""
+    marker = LIST_ITEM.match(line, position)
+    if marker:
+        return marker
+    bracket = BRACKET_ITEM.match(line, position)
+    if bracket and not visible_text(bracket[0]):
+        return bracket
+    return None
 
 
 def steps(value):
@@ -71,19 +126,74 @@ def steps(value):
         return False
     # Look at the first action only. A comment can describe the example, but never replace it.
     # Discard control characters before splitlines can treat them as extra actions.
-    for raw in visible_literal(unescape(value)).splitlines():
+    lines = iter(command_lines(value))
+    for raw in lines:
         line = raw.strip()
         if not line or line.startswith('#'):
             continue
         position = 0
+        listed = False
+        style_start = None
         while position < len(line):
-            if STEP_PROMPT.match(line, position):
+            comment = STEP_COMMENT.match(line, position)
+            if comment:
+                position = comment.end()
+                while position < len(line) and line[position].isspace():
+                    position += 1
+                continue
+            if STEP_PROMPT.match(line, position) or line.startswith('<!--', position):
                 return False
-            prefix = (FORMATTING.match(line, position) or LIST_ITEM.match(line, position)
-                      or REDIRECTION.match(line, position) or CALL_OPERATOR.match(line, position))
+            # Paired HTML encloses a label. A lone opening angle can redirect input.
+            if line[position] == '<':
+                tokens = inline_tokens(line[position:], None)
+                first = next(tokens, None)
+                if first and first.type == 'html_inline' and any(
+                        token.type == 'html_inline' and token.content.startswith('</') for token in tokens):
+                    return has_action(line[position:])
+            test = SHELL_TEST.match(line, position)
+            if test:
+                # A shell operator needs a following action. Do not credit a checkbox alone.
+                # A listed [ x ] is ambiguous. A file test such as [ -f data ] is not.
+                shell_test = not listed or bool(visible_text(test[0]))
+                chain = TEST_CHAIN.match(line, test.end())
+                if chain:
+                    position = chain.end()
+                    style_start = None
+                    # Only an open operator can continue onto another non-comment line.
+                    while position == len(line) or line.startswith('#', position) or line[position:] == '\\':
+                        following = next(lines, None)
+                        if following is None:
+                            return False
+                        line = following.strip()
+                        position = 0
+                    if shell_test and NULL_COMMAND.match(line, position):
+                        return True
+                    continue
+                rest = line[test.end():].lstrip()
+                if shell_test and not rest.startswith('<!--') and not STEP_PROMPT.match(rest):
+                    if not rest or rest.startswith(('#', ';', '&')) or REDIRECTION.match(rest):
+                        return has_action(line[position:])
+            item = list_item(line, position)
+            if item:
+                listed = True
+                style_start = None
+                position = item.end()
+                continue
+            # A withdrawn list or redirect cannot donate a command after its markers are removed.
+            if line.startswith('~~', position) and incomplete(line[position:]):
+                return False
+            style = FORMATTING.match(line, position)
+            if style:
+                if style_start is None:
+                    style_start = position
+                position = style.end()
+                continue
+            prefix = REDIRECTION.match(line, position) or CALL_OPERATOR.match(line, position)
             if not prefix:
-                return has_action(line[position:])
+                # Inspect split words with their opening emphasis, but only after consuming redirects.
+                return has_action(line[position:]) and (style_start is None or has_action(line[style_start:]))
             position = prefix.end()
+            style_start = None
         return False
     return False
 
