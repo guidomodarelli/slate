@@ -49,6 +49,34 @@ class TransitionTests(unittest.TestCase):
                     self.assertEqual(report['errors'][0]['id'], f'T{index+1:02}')
                     self.assertTrue(report['errors'][0]['correction'])
 
+    def test_receipts_keep_their_purpose_across_stages(self):
+        for index, key, prior, source in (
+            (2, 'block', 1, 'dependencies'), (6, 'finding', 5, 'tests'),
+            (7, 'plan', 6, 'finding'), (3, 'readiness', 2, 'block'),
+            (1, 'readiness', 0, 'scope'), (5, 'change', 2, 'block'),
+        ):
+            with self.subTest(key=key, source=source):
+                events = history()
+                events[index][key] = events[prior][source].replace('/issues/', '/pull/')
+                code, report = evaluate(events)
+                self.assertEqual(code, 2)
+                self.assertFalse(report['ok'])
+                self.assertEqual(report['state'], events[index - 1]['state'])
+                self.assertEqual(report['errors'][0]['id'], f'T{index+1:02}')
+                self.assertIn(key, report['errors'][0]['correction'])
+                self.assertIn(source, report['errors'][0]['correction'])
+
+    def test_invisible_block_reasons_do_not_justify_a_suspension(self):
+        for reason in ('&nbsp;', '[](https://example.org)'):
+            with self.subTest(reason=reason):
+                events = history()
+                events[2]['reason'] = reason
+                code, report = evaluate(events)
+                self.assertEqual(code, 2)
+                self.assertEqual(report['state'], 'Ready')
+                self.assertEqual(report['errors'][0]['id'], 'T03')
+                self.assertIn('motivo', report['errors'][0]['correction'])
+
     def test_blocked_is_not_done_and_resolution_is_required_to_resume(self):
         events = history()
         blocked = events[:3]
