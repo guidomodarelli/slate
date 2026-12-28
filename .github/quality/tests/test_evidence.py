@@ -92,6 +92,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn(identifier, {row['id'] for row in response['errors']})
         self.assertTrue(all(row['reason'] and row['correction'] for row in response['errors']))
         self.assertNotIn(OTHER, json.dumps(response))
+        return response
 
     def test_block_markers_in_commands_preserve_shell_tests(self):
         repair = ('ERROR: Se confundió una casilla sin acción con una orden. '
@@ -225,7 +226,59 @@ class EvidenceTests(unittest.TestCase):
                                      (2, [], ['CA02']), repair)
                     self.assertEqual(execute(target, valid), baseline, repair)
 
+    def test_continuations_belong_to_their_field_requirement_or_child(self):
+        for key, start, note in (
+                ('Alcance', '**Alcance**', 'Exigir lectura en 1 s.'),
+                ('Alcance', '**Alcance**', '\nOtro párrafo en 1 s.'),
+                ('CA02', '- [ ] **CA02', '  - Rechazar antes de 1 s.'),
+                ('CA02', '- [ ] **CA02', '  <br>Rechazar antes de 1 s.'),
+                ('H01', '- [ ] #101', '\n  - Reabrir en 1 s.')):
+            with self.subTest(point=key, note=note):
+                body = example('epic' if key == 'H01' else 'issue')
+                line = next(row for row in body.splitlines() if row.startswith(start))
+                extended = body.replace(line, line + '\n' + note)
+                original = prepare(extended)
+                changed = prepare(extended.replace('1 s.', '900 s.'))
+                self.assertEqual({name for name in original if original[name] != changed[name]}, {key})
+                self.assertEqual(prepare(extended.replace('[ ]', '[x]') + '\n## Avance\n\nRevisado.'), original)
+
+    def test_changing_a_continuation_or_its_destination_requires_fresh_evidence(self):
+        request = sample()
+        line = next(row for row in request['issue'].splitlines() if row.startswith('- [x] **CA02'))
+        # The two literal backticks occur in distinct list items, so they
+        # cannot turn the reference between them into an inline code span.
+        items = '\n  - `\n  - Aplicar [límite][tiempo] en 1 s.\n  - `'
+        body = request['issue'].replace(line, line + items)
+        body += '\n[tiempo]: ./un-segundo\n'
+        quoted = body.replace(items, '\n  - `[límite][tiempo]`')
+        self.assertEqual(prepare(quoted), prepare(quoted.replace('./un-segundo', './otro')))
+        shared = body.replace('**Alcance** · ', '**Alcance** · [Ver][tiempo] ')
+        before, after = prepare(shared), prepare(shared.replace('./un-segundo', './otro'))
+        self.assertEqual({name for name in before if before[name] != after[name]}, {'Alcance', 'CA02'})
+        nested = shared.replace('[Ver][tiempo]', '![Ver [plazo][tiempo]](./tabla)')
+        self.assertNotEqual(prepare(nested)['Alcance'],
+                            prepare(nested.replace('./un-segundo', './otro'))['Alcance'])
+        request['issue'] = body
+        request['current']['contract'] = prepare(body).copy()
+        bind_snapshot(request)
+        for target in (ACCEPTANCE, EVIDENCE):
+            baseline = execute(target, request)
+            self.assertEqual(baseline[0], 0)
+            for damaged in (body.replace('1 s.', '900 s.'), body.replace('./un-segundo', './otro')):
+                with self.subTest(target=target, changed=damaged != body, link='./otro' in damaged):
+                    self.assert_rejected(dict(request, issue=damaged), 'CA02', target)
+                    self.assertEqual(execute(target, request), baseline)
+
     def test_contract_detects_a_link_moving_to_another_label(self):
+        # A reference named X may be used by the description, never by its check mark.
+        base = example().replace('**I01** ', '**I01** Ver [x]. ') + '\n\n[x]: ./entrada\n'
+        original = prepare(base)
+        for mark in ('[x]', '[X]'):
+            with self.subTest(mark=mark):
+                checked = base.replace('[ ]', mark)
+                self.assertEqual(prepare(checked), original)
+                moved = prepare(checked.replace('./entrada', './otra'))
+                self.assertEqual({key for key in original if original[key] != moved[key]}, {'I01'})
         body = example().replace('**I01** ', '**I01** Ver [entrada] y [salida]. ')
         before = prepare(body + '\n\n[entrada]: ./datos')
         after = prepare(body + '\n\n[salida]: ./datos')
@@ -245,6 +298,18 @@ class EvidenceTests(unittest.TestCase):
             self.assert_rejected(request, 'I01')
         with self.subTest(case='unrelated'):
             self.assertEqual(prepare(body + '[extra]: ./otro\n'), prepare(body))
+
+        line = next(row for row in body.splitlines() if row.startswith('- [x] **CA02'))
+        note = 'Conservar los datos de entrada.'
+        continued = body.replace(line, line + '\n\n' + note + '\n')
+        original = prepare(continued)
+        for definition in ('[extra]: ./otro\n', '[extra]: ./otro\n  "Título"\n',
+                           '[extra]: ./otro\n[extra]: ./segundo\n'):
+            with self.subTest(definition=definition):
+                extended = continued.replace(note, definition + note)
+                self.assertEqual(prepare(extended), original)
+                changed = prepare(extended.replace(note, 'Revisar las diferencias.'))
+                self.assertEqual({key for key in changed if changed[key] != original[key]}, {'CA02'})
 
     def test_verified_omission_and_recovery_per_criterion_and_verifier(self):
         valid = sample()
@@ -615,8 +680,92 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(execute('issue-snapshot', dict(reversed(list(current.items())))), (code, report))
         self.assert_rejected('{"files":{}, "files":{}}', 'Informe', 'issue-snapshot')
 
+    def test_results_identify_the_required_correction_without_disclosing_values(self):
+        cases = (
+            ('\u2800', '\u2800', 'passed', 'contenido visible'),
+            (OTHER, '<completar>', 'passed', 'contenido visible'),
+            ('0', OTHER, 'passed', 'diferencia entre el resultado esperado y el observado'),
+            (OTHER, OTHER, 'failed', 'estado de la prueba'),
+        )
+        for target in (ACCEPTANCE, EVIDENCE):
+            baseline = execute(target, sample())
+            self.assertEqual(baseline[0], 0)
+            for expected, observed, result, correction in cases:
+                with self.subTest(target=target, correction=correction, result=result):
+                    request = sample()
+                    request['current']['runs']['read'].update(expected=expected, observed=observed, result=result)
+                    report = self.assert_rejected(bind_snapshot(request), 'CA01', target)
+                    self.assertEqual(report['verified'], [])
+                    for identifier in ('CA01', 'V01'):
+                        repairs = [row['correction'] for row in report['errors'] if row['id'] == identifier]
+                        self.assertTrue(any(correction in repair for repair in repairs), repairs)
+                    self.assertEqual(execute(target, sample()), baseline)
+
     def test_literal_commands_and_outputs_are_not_template_prose(self):
-        for command, outcome in (('python3 check.py < issue.md > salida.json', '[]'),
+        for command in ('git status || <b>:</b> && cat datos', '<b>git status</b> || <b>:</b> && <b>cat datos</b>',
+                        '<b>printf "a&&b"</b> | cat', '<code>cat datos</code> && <b>git grep TODO</b>',
+                        '<b> git status </b> || <b> cat datos </b>', '<b> git status </b> || <b> : </b>',
+                        '<code>git status</code> || <code>:</code>', '<b><b>git status</b> || <b>:</b></b>',
+                        '<code> git status || : </code>', 'env CI=true python3 -m unittest',
+                        'git grep "texto con espacios"', '<code> git status </code>', '<b> git status </b>', '<b> git status </b> && cat datos',
+                        '`git status || :`', '**git status || :**', '1. `[ -f datos ] || :`',
+                        'printf "dato | TODO\nfin"', "printf 'dato && TODO\nfin' | cat",
+                        'CI=true python3 -m unittest', 'NAME="a b" LC_ALL=C git status',
+                        'EXAMPLE=TODO git grep TODO', 'MODE= cat datos', 'echo CI=true',
+                        '<input sort> output', '<input sort > output', '1. <input sort> output',
+                        '<entrada git grep TODO> salida', '<"archivo de entrada" cat> "archivo de salida"',
+                        '[ -f datos ] 2>/dev/null && cat datos', '<b>cat</b> || :',
+                        'cat ~/in && cp ~/in ~/out', 'git status \\\n && git diff',
+                        'printf "%s" "a && b" | cat', 'cat ~/in | grep "TODO"',
+                        'git status | grep "&&"', "printf 'texto |'", r'echo \|',
+                        'npm test &&\n git status', 'git status || :', 'git status # nota &&',
+                        '<entrada.txt cat > salida.txt', 'git diff |& cat', 'git status >|salida',
+                        'todo.sh list', 'todo-cli add x', 'pendiente.sh', '1. Ejecutar el recorrido',
+                        'Todo el recorrido: abrir y guardar', '1. Todo el proceso: revisar los cambios',
+                        '- [x] todo.sh list', 'na -x'):
+            with self.subTest(action=command):
+                request = sample()
+                request['current']['runs']['read']['command'] = command
+                bind_snapshot(request)
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assertEqual(execute(target, request)[0], 0)
+        for marker in ('<b>{{completar}}</b> || cat datos', 'git status || <b>TODO</b> && cat datos',
+                       '<b>TO</b>DO | cat', '<b>git status</b> && <b> TODO </b>', '<code>git status</code> || <code>pendiente</code>',
+                       '<b><b>git status</b> || <b>TODO</b></b>', '<b>git status</b> && <b> </b>',
+                       'echo "texto sin terminar', 'env CI=true TODO', '<code> git status && TODO </code>',
+                       'printf "línea 1\nlínea 2" && TODO', "printf 'a\nb' | pendiente",
+                       '<b> TODO </b>', '<b> git status </b> && TODO', '`git status || TODO`',
+                       'CI=true TODO', 'CI=true # TODO', 'CI=true', 'A= B="a b" pendiente',
+                       'git status && CI=true TODO', '2>salida MSG="A && B" # falta acción',
+                       '<comando exacto> salida', '<completar comando> archivo', '<input TODO> output',
+                       '<input sort> output && TODO', '[ -f datos ] 2>/dev/null && TODO', '[ -f datos ] > /dev/null |',
+                       '<b>cat</b> && TODO', '<b>cat</b> &&', 'cat ~/in && TODO ~/out',
+                       'cat ~alfa/in || TODO ~beta/out', 'git status \\\n && TODO',
+                       'TO\\\nDO', 'git status \\', 'git status \\\r\n |',
+                       '<comando exacto> --verbose', '1. <completar aquí> archivo.txt',
+                       'npm test &&', 'git status |', 'git status || # nota', 'git status |&',
+                       'git status && echo hecho ||', 'npm test &&\n TODO', 'git status | 2>log',
+                       'git status || : &&', 'TO<!-- texto && texto -->DO',
+                       'TODO - completar', 'todo... revisar', 'todo. salida', 'pendiente-',
+                       'pendiente de confirmar', 'TODO: guardar', 'todo # abrir', 'NA', 'N/A -x',
+                       'Todo el recorrido: {{completar}}', 'Todo el recorrido: // pendiente',
+                       '1. Todo el recorrido: /* pendiente */', 'Todo el caso: - [x] TODO',
+                       'Todo el recorrido: pendiente', 'Todo el recorrido: TODO', 'Todo el caso: # abrir'):
+            with self.subTest(prompt=marker):
+                request = sample()
+                request['current']['runs']['read']['command'] = marker
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assert_rejected(bind_snapshot(request), 'CA01', target)
+        for output in ('< completar >', '<completar: dato>', '<completar aquí>', '< REEMPLAZAR >',
+                       '< pendiente de confirmar >', '<TO\u2800DO>'):
+            with self.subTest(result=output):
+                request = sample()
+                request['current']['runs']['read'].update(expected=output, observed=output)
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assert_rejected(bind_snapshot(request), 'CA01', target)
+        for command, outcome in (('cat ejemplo.json', '{"estado":"<completar>"}'),
+                                  ('cat parcial.html', '<br>'),
+                                  ('python3 check.py < issue.md > salida.json', '[]'),
                                   ('python3 check.py <issue.md', '<b>Hola</b>'),
                                   ('cat <<EOF | python3 check.py\nDatos\nEOF', '{}'),
                                   ("gh api x --template '{{.body}}'", '0')):
@@ -625,7 +774,8 @@ class EvidenceTests(unittest.TestCase):
                 request['current']['runs']['read'].update(command=command, expected=outcome, observed=outcome)
                 bind_snapshot(request)
                 self.assertEqual(execute(EVIDENCE, request)[0], 0)
-        for blank in (' ', '\n', '<completar>', '...', '\u200b'):
+        for blank in (' ', '\n', '<completar>', '...', '\u200b', '\u2800', '\u3164', '\u034f',
+                      ' \u2800\u034f\n', '<com\u2800pletar>', '.\u3164..'):
             for field in ('command', 'expected'):
                 with self.subTest(field=field, value=blank):
                     request = sample()

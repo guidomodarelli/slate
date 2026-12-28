@@ -5,25 +5,20 @@ import json
 from artifacts import artifact, complete, files_match, literal, recorded, same_version, snapshot, steps, valid_delivery
 from checks import identity, readiness
 from issue import finding, parse
-from prompts import inline_tokens
 from references import proof_identity
 
 FAMILIES = {'positive', 'negative', 'edge', 'regression', 'integration'}
 
 
-def contract_value(value, environment):
-    """Bind only referenced destinations and titles, independent of definition line numbers."""
-    if not environment.get('references'):
-        return value
-    links = [(token.meta['label'], token.attrGet('href') or token.attrGet('src'), token.attrGet('title'))
-             for token in inline_tokens(value, environment) if token.meta.get('label')]
-    return value + '\x00' + json.dumps(links) if links else value
-
-
 def contract(issue):
     """Bind the review to the prepared task, independent of check marks and progress notes."""
-    return {key: hashlib.sha256(contract_value(value, issue.environment).encode()).hexdigest()
-            for key, value in (issue.fields | issue.requirements).items()}
+    result = {}
+    for key, value in (issue.fields | issue.requirements).items():
+        block = '\n'.join([value, *issue.continuations.get(key, ())]).rstrip()
+        if key in issue.references:
+            block += '\x00' + json.dumps(issue.references[key])
+        result[key] = hashlib.sha256(block.encode()).hexdigest()
+    return result
 
 
 def changed_requirements(issue, prepared):
@@ -70,9 +65,13 @@ def check_run(run, current):
         return 'Identificá cada entrega utilizada en la prueba. La integración debe incluirlas todas.'
     if not steps(run.get('command')) or not recorded(run.get('date')):
         return 'Registrá el comando o los pasos de la prueba con su fecha UTC.'
-    if (run.get('result') != 'passed' or not literal(run.get('expected'))
-            or run.get('expected') != run.get('observed')):
+    expected, observed = run.get('expected'), run.get('observed')
+    if not literal(expected) or not literal(observed):
+        return 'Registrá ambos resultados con contenido visible y sin marcadores pendientes.'
+    if expected != observed:
         return 'Resolvé la diferencia entre el resultado esperado y el observado y repetí la prueba.'
+    if run.get('result') != 'passed':
+        return 'Revisá el estado de la prueba, corregí la causa del fallo y repetila antes de acreditar el resultado.'
     if run.get('case') not in (*FAMILIES, 'inspection'):
         return 'Identificá el caso positivo, negativo, extremo, de regresión, integración o inspección.'
     if not same_version(current, run.get('version')) or not files_match(run.get('files'), current.get('files')):
