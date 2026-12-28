@@ -6,6 +6,11 @@ from urllib.parse import unquote
 from markdown_rows import MARKDOWN, BracketedDestination
 
 QUOTED = re.compile(r'«[^»]*»|"[^"]*"|“[^”]*”|`[^`]*`')
+# Default_Ignorable_Code_Point outside the format category (Unicode 17, DerivedCoreProperties).
+# Keep ordinary combining accents, punctuation and spaces between words.
+IGNORABLE = re.compile(
+    r'[\u034f\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u2065\u3164'
+    r'\ufe00-\ufe0f\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]')
 DECORATION = ' \t*_`«»"“”.…!?'
 ANGLE_PAIR = re.compile(r'(?<!\w)<(?!https?://|=)([^<>]+)>', re.I)
 OPEN_PROMPT = re.compile(r'(?<!\w)<(?!https?://)[^\W\d_][^<>]*$', re.I)
@@ -44,11 +49,15 @@ def token_text(tokens):
     return normalized_text(label)
 
 
+def visible_literal(value):
+    """Compare visible characters without interpreting Markdown or stripping punctuation."""
+    visible = ''.join(char for char in IGNORABLE.sub('', value) if unicodedata.category(char) != 'Cf')
+    return unicodedata.normalize('NFC', visible).strip()
+
+
 def normalized_text(value):
     """Ignore invisible formatting in both rendered labels and decoded destinations."""
-    visible = ''.join(char for char in value if unicodedata.category(char) != 'Cf'
-                      and not unicodedata.name(char, '').startswith('VARIATION SELECTOR-'))
-    return unicodedata.normalize('NFC', visible).strip().strip(DECORATION).strip()
+    return visible_literal(value).strip(DECORATION).strip()
 
 
 def has_instruction(text):
