@@ -9,7 +9,7 @@ import unittest
 
 DIRECTORY = Path(__file__).resolve().parent
 # A missing test must not turn a required CI check into an empty successful run.
-REQUIRED_CASES = {'__main__': 3, 'cross_project': 2, 'completion_graph': 4}
+REQUIRED_CASES = {'__main__': 4, 'template_journey': 1, 'cross_project': 2, 'completion_graph': 4}
 
 
 def execute(script, module):
@@ -32,6 +32,9 @@ class DeliveryIntegration(unittest.TestCase):
         # An import can terminate the interpreter with code 0 before unittest runs.
         self.assertEqual(result.stdout, f'{module} {REQUIRED_CASES[module]}\n',
                          f'Falta confirmar la ejecución completa de {module}.')
+
+    def test_templates_and_checklist_recovery(self):
+        self.assert_complete(__file__, 'template_journey')
 
     def test_requirements_and_shared_dependencies(self):
         self.assert_complete(__file__, 'completion_graph')
