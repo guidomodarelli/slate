@@ -1,6 +1,6 @@
 """Reconcile a specific close event against GitHub without executing any issue text."""
 from artifacts import recorded
-from deliveries import assess, live_issue, read_closure
+from deliveries import assess, closed_event, live_issue, read_closure
 from dependencies import inspect
 from github_api import GitHubError, get, identity
 from receipts import cancellation, comments
@@ -30,9 +30,8 @@ def correct(read, write, subject, endpoint, issue, items, closure, errors):
     return result(CLOSURE, 'reopened', errors, closure.origin)
 
 
-def reconcile(payload, repository, branch, trusted, read, write):
-    event = payload.get('issue') if isinstance(payload, dict) else None
-    if (not isinstance(event, dict) or payload.get('action') != 'closed' or 'pull_request' in event
+def reconcile(event, repository, branch, trusted, read, write, *, requested=None):
+    if (not isinstance(event, dict) or 'pull_request' in event
             or type(event.get('number')) is not int or not recorded(event.get('closed_at'))
             or event.get('state') != 'closed' or identity(event) != f"{repository}#{event['number']}"):
         raise GitHubError('incomplete')
@@ -44,7 +43,7 @@ def reconcile(payload, repository, branch, trusted, read, write):
     if (issue.get('closed_at') != event['closed_at']
             or issue.get('state_reason') != event.get('state_reason')):
         return result(CLOSURE, 'stale')
-    closure = read_closure(read, endpoint, issue['closed_at'])
+    closure = read_closure(read, endpoint, issue['closed_at'], requested=requested)
     items = comments(read, endpoint, issue)
     if issue.get('state_reason') in ('not_planned', 'duplicate'):
         justified = cancellation(items, trusted, issue['closed_at'], closure.reopened)
@@ -74,6 +73,18 @@ def reconcile(payload, repository, branch, trusted, read, write):
 def handle_closure(payload, repository, branch, trusted, *, read=get, write=None):
     """Informational by default. The caller must explicitly supply an authorized writer."""
     try:
-        return reconcile(payload, repository.lower(), branch, trusted, read, write)
+        if not isinstance(payload, dict) or payload.get('action') != 'closed':
+            raise GitHubError('incomplete')
+        return reconcile(payload.get('issue'), repository.lower(), branch, trusted, read, write)
+    except GitHubError as error:
+        return blocked(CLOSURE, error)
+
+
+def recheck(identifier, repository, branch, trusted, read):
+    """Use the real close event and the full current graph. Never provide a writer."""
+    try:
+        event = closed_event(read, repository.lower(), identifier)
+        outcome = reconcile(event['issue'], repository.lower(), branch, trusted, read, None, requested=event)
+        return dict(outcome, closure_event=identifier, issue=event['issue']['number'])
     except GitHubError as error:
         return blocked(CLOSURE, error)

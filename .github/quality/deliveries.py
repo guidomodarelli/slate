@@ -4,8 +4,9 @@ from datetime import datetime, timezone
 
 from artifacts import recorded
 from dependencies import GUIDANCE, row
-from github_api import RELATIONS, GitHubError, identity, listing, relation_count, relations
+from github_api import RELATIONS, GitHubError, identity, listing, numeric_id, relation_count, relations
 from issue import finding
+from references import valid_commit
 from receipts import DELIVERY, Receipt, comments, integrated_at, record, verify_record
 
 
@@ -16,22 +17,70 @@ class Closure:
     reopened: str | None
 
 
-def read_closure(read, endpoint, timestamp):
+def closed_event(read, repository, identifier):
+    """Resolve one immutable event by ID. Its nested issue is current, not historical."""
+    event = read(f'repos/{repository}/issues/events/{identifier}')
+    if (numeric_id(event) != identifier or event.get('event') != 'closed'
+            or not isinstance(event.get('node_id'), str) or not event['node_id'].strip()
+            or not recorded(event.get('created_at')) or 'commit_id' not in event
+            or (event['commit_id'] is not None and not valid_commit(event['commit_id']))):
+        raise GitHubError('incomplete')
+    subject = identity(event.get('issue'))
+    if subject.split('#')[0] != repository or 'pull_request' in event['issue']:
+        raise GitHubError('incomplete')
+    return event
+
+
+def confirm_event(read, endpoint, timestamp, latest, requested):
+    """Bind an explicitly requested or separately logged event to the last cycle."""
+    repository, number = endpoint.removeprefix('repos/').rsplit('/issues/', 1)
+    subject = f'{repository}#{number}'
+    event = requested if requested is not None else closed_event(read, repository, latest['id'])
+    current = live_issue(read, endpoint, subject)
+    nested = event['issue']
+    actor = numeric_id(event.get('actor'))
+    if (any(key not in latest or latest[key] != event[key] for key in ('id', 'node_id', 'created_at', 'commit_id'))
+            or identity(nested) != subject or not isinstance(current.get('node_id'), str)
+            or not current['node_id'].strip() or current['node_id'] != nested.get('node_id')
+            or numeric_id(nested) != numeric_id(current)
+            or current['state'] != 'closed' or current.get('closed_at') != timestamp
+            or nested.get('closed_at') != timestamp or nested.get('state') != 'closed'
+            or current.get('state_reason') != nested.get('state_reason')
+            or not recorded(current.get('updated_at'))
+            or datetime.fromisoformat(current['updated_at']) < datetime.fromisoformat(latest['created_at'])
+            or numeric_id(latest.get('actor')) != actor or numeric_id(current.get('closed_by')) != actor):
+        raise GitHubError('incomplete')
+
+
+def read_closure(read, endpoint, timestamp, *, requested=None):
     """Reject ambiguous or out-of-order event deliveries before attempting a write."""
     history = listing(read, endpoint + '/events')
     changes = [event for event in history if event.get('event') in ('closed', 'reopened')]
+    if changes and changes[0]['event'] != 'closed':
+        raise GitHubError('incomplete')
+    if not all(recorded(event.get('created_at')) for event in changes):
+        raise GitHubError('incomplete')
+    moments = [datetime.fromisoformat(event['created_at']) for event in changes]
+    for index in range(1, len(changes)):
+        if (changes[index]['event'] == changes[index - 1]['event']
+                or moments[index] < moments[index - 1]):
+            raise GitHubError('incomplete')
     if timestamp is None:
         if not changes:
             return Closure(None, 'open', None)
-        if changes[-1]['event'] != 'reopened' or not recorded(changes[-1].get('created_at')):
+        if changes[-1]['event'] != 'reopened':
             raise GitHubError('incomplete')
         return Closure(None, 'open', changes[-1]['created_at'])
-    if (not changes or changes[-1]['event'] != 'closed' or changes[-1].get('created_at') != timestamp
-            or sum(event.get('created_at') == timestamp for event in changes) != 1):
+    if not changes or changes[-1]['event'] != 'closed' or not recorded(timestamp):
         raise GitHubError('incomplete')
-    previous = next((event for event in reversed(changes) if event['event'] == 'reopened'), None)
-    if previous and not recorded(previous.get('created_at')):
+    # Only the last transition can touch or follow the issue's original cutoff.
+    cutoff = datetime.fromisoformat(timestamp)
+    logged = moments[-1]
+    if logged < cutoff or (len(changes) > 1 and moments[-2] >= cutoff):
         raise GitHubError('incomplete')
+    if requested is not None or logged != cutoff:
+        confirm_event(read, endpoint, timestamp, changes[-1], requested)
+    previous = changes[-2] if len(changes) > 1 else None
     last = changes[-1]
     return Closure(last['id'], 'reference' if last.get('commit_id') else 'manual',
                    previous['created_at'] if previous else None)
