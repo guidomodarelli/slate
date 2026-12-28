@@ -12,6 +12,7 @@ on:
       - '.github/workflows/completion.yml'
       - '.github/workflows/pull-review.yml'
       - '.github/workflows/independent-review.yml'
+      - '.github/workflows/review-delivery.yml'
 
 permissions:
   contents: read

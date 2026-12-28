@@ -1,1 +1,11 @@
-{}
+{
+  "guidomodarelli/slate": {
+    "id": 1472576595,
+    "caller": ".github/workflows/review-delivery.yml",
+    "workflow": "guidomodarelli/slate/.github/workflows/independent-review.yml",
+    "policies": [
+      "64a3f9d894ba622a2567076485ce13f2b64c342c"
+    ],
+    "since": "2026-12-28T20:50:21Z"
+  }
+}
