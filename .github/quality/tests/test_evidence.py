@@ -270,6 +270,15 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual(execute(target, request), baseline)
 
     def test_contract_detects_a_link_moving_to_another_label(self):
+        # A reference named X may be used by the description, never by its check mark.
+        base = example().replace('**I01** ', '**I01** Ver [x]. ') + '\n\n[x]: ./entrada\n'
+        original = prepare(base)
+        for mark in ('[x]', '[X]'):
+            with self.subTest(mark=mark):
+                checked = base.replace('[ ]', mark)
+                self.assertEqual(prepare(checked), original)
+                moved = prepare(checked.replace('./entrada', './otra'))
+                self.assertEqual({key for key in original if original[key] != moved[key]}, {'I01'})
         body = example().replace('**I01** ', '**I01** Ver [entrada] y [salida]. ')
         before = prepare(body + '\n\n[entrada]: ./datos')
         after = prepare(body + '\n\n[salida]: ./datos')

@@ -76,13 +76,18 @@ def active_tokens(tokens):
                 yield from active_tokens(token.children)
 
 
-def collect_references(block, references):
+def collect_references(block, references, *, item):
     """Use real Markdown blocks. Literal backticks in sibling items cannot pair."""
     offsets = [0]
     for line in block.content.split('\n'):
         offsets.append(offsets[-1] + len(line) + 1)
     for token in active_tokens(block.children or ()):
         if token.meta.get('label'):
+            # A definition named X can turn a checked box into a shortcut link.
+            # Only the initial marker is metadata. Keep references in the text.
+            if (item and token.meta['reference_offset'] == 0 and block.content[:3].lower() == '[x]'
+                    and (len(block.content) == 3 or block.content[3].isspace())):
+                continue
             row = bisect_right(offsets, token.meta['reference_offset']) - 1
             references.setdefault(block.map[0] + row, []).append(
                 (token.meta['label'], token.attrGet('href') or token.attrGet('src'), token.attrGet('title')))
@@ -124,7 +129,7 @@ def rows(body, environment):
         elif token.type == 'inline':
             hide_comments(source, token)
             if environment.get('references'):
-                collect_references(token, references)
+                collect_references(token, references, item=kinds.get(start) == 'item')
 
     # Definitions belong to the rows that use them, never to the last row
     # that happens to precede the definitions in the document.
