@@ -301,3 +301,7 @@ Los archivos y carpetas del repo pasaron a inglés y a minúsculas. El informe d
 | `3 Editados/<proyecto>/` | `3 Edited/<proyecto>/` |
 | `3 Edited/<proyecto>/cortes/` | `3 Edited/<proyecto>/cuts/` |
 | `3 Edited/<proyecto>/gancho-<N>/` | `3 Edited/<proyecto>/hook-<N>/` |
+| `profiles/multitas.md` | `profiles/guido/proyectos/multitas/proyecto.md` |
+| `profiles/multitas.study.md` | `profiles/guido/proyectos/multitas/estudio.md` |
+| `profiles/multitas.director.json` | `profiles/guido/proyectos/multitas/director.json` |
+| `assets/multitas/` | `assets/guido/proyectos/multitas/recursos/` |

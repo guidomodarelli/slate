@@ -5,7 +5,7 @@ import math
 
 from closing_question import SHORT_TEXT_FORMAT, review_script
 from visual_narrative.plan import check_story
-from .constants import GUIDO_PROFILE, INTRIGUE_MODE
+from .constants import GUIDO_PROFILE, INTRIGUE_MODE, MULTITAS_PROJECT
 from .evidence import explained, meaningful, resolve
 from .intrigue import check_curiosity, opening_signals
 from .patterns import check_catalog, check_support, selection
@@ -102,7 +102,7 @@ def _variant(timeline, item, proofs, script, label, review, report):
     row = {"label": label, "answerAt": answer.section,
            "answerSeconds": None if timeline.silent else round(answer.start, 2),
            "durationSeconds": None if timeline.silent else round(timeline.duration, 2)}
-    if script.get("profile", review.get("profile")) == "multitas" and script["intencion"] == "vender":
+    if script.get("profile", review.get("profile")) == MULTITAS_PROJECT and script["intencion"] == "vender":
         low, high = MULTITAS_AD_RANGE
         if not timeline.silent and not low <= timeline.duration <= high:
             flag("profile.duration", f"Se estiman {timeline.duration:.1f} s. La ficha del anuncio pide {low} a {high} s.")

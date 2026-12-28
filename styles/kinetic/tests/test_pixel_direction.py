@@ -199,7 +199,7 @@ def _artwork(plan):
 @pytest.mark.parametrize("phrase", ["Un ejemplo de IA.", "La inteligencia artificial.", "La I.A. responde."])
 def test_illustrate_ai_as_a_conversation_without_lending_the_mascot(tmp_path, phrase):
     for profile, artwork in [("Guido", ("robot_head", "robot_reply")),
-                             ("multitas", ("dialogue", "dialogue_reply")), ("otra", ("dialogue", "dialogue_reply"))]:
+                             ("guido/multitas", ("dialogue", "dialogue_reply")), ("otra", ("dialogue", "dialogue_reply"))]:
         (tmp_path / "project.txt").write_text(f"para: {profile}\nestilo: kinetic\n")
         plan, _ = _plan(tmp_path, phrase)
         assert _artwork(plan) == artwork

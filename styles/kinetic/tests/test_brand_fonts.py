@@ -116,6 +116,11 @@ def test_the_same_project_reads_the_selected_clients_portable_typefaces(tmp_path
     project.write_text("para: demo\n", encoding="utf8")
     output, source = base / "v1/reel_v1.mp4", base / "cuts/take_cut.mp4"
     assert project_fonts(output, source) == expected
+    project.write_text("para: demo/taller\n", encoding="utf8")
+    assert project_fonts(output, source) == {}
+    nested = library.parent / "proyectos/taller/recursos"
+    shutil.copytree(library, nested)
+    assert project_fonts(output, source) == fonts.load_brand_fonts(nested)
     project.write_text("para: distinto\n", encoding="utf8")
     assert project_fonts(output, source) == {}
 

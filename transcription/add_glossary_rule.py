@@ -5,10 +5,10 @@ persona (profiles/<persona>.glossary.txt), que es donde van su nombre, su marca 
 Si la regla ya estaba, no la repite.
 """
 import os
-import re
 import sys
 
 import repo_paths  # noqa: F401
+from reel_contracts import profile_file
 from cli_common import SpanishParser, UsageError, add_standard_options, use_utf8_output  # noqa: E402
 from glossary import VARIANT_SEPARATOR, append_rule, normalize, parse_glossary  # noqa: E402
 from settings import (EXIT_FAILED, EXIT_OK, EXIT_USAGE, PROFILES_FOLDER, PERSON_GLOSSARY_SUFFIX,  # noqa: E402
@@ -33,7 +33,7 @@ def build_parser():
     parser = SpanishParser(prog=PROGRAM, description=(__doc__ or "").split("\n", 1)[0], epilog=EPILOG)
     parser.add_argument("mal", help=f"cómo lo escribe mal el transcriptor; varias variantes separadas con «{VARIANT_SEPARATOR}»")
     parser.add_argument("bien", help="cómo tiene que quedar")
-    parser.add_argument("--persona", metavar="NOMBRE", help="el glosario de esa persona (profiles/<NOMBRE>.glossary.txt)")
+    parser.add_argument("--persona", metavar="NOMBRE", help="el glosario propio de la persona o de persona/proyecto")
     add_standard_options(parser, PROGRAM, TOOL_VERSION)
     return parser
 
@@ -42,9 +42,9 @@ def target_glossary(person):
     if not person:
         return REPO_GLOSSARY
     person = person.strip().lower()
-    if not re.match(PERSON_NAME_PATTERN, person):
+    if not PERSON_NAME_PATTERN.fullmatch(person):
         raise UsageError(f"--persona «{person}» no es un nombre de ficha válido (letras minúsculas, números, - o _)")
-    return os.path.join(PROFILES_FOLDER, person + PERSON_GLOSSARY_SUFFIX)
+    return str(profile_file(PROFILES_FOLDER, person, PERSON_GLOSSARY_SUFFIX.removeprefix(".")))
 
 
 def main(arguments=None):

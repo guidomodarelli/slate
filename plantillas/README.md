@@ -4,6 +4,20 @@ El criterio es **para qué sirve y en qué piezas se va a usar**. Un salón, una
 
 La [plantilla de edición](edicion.json) define las carpetas comunes de Slate. [Kinetic](../styles/kinetic/STYLE.md) las consulta con `verification/folder_layout.py`. Para crear una carpeta, usá `folder_for(raiz, ambito, funcion, create=True)`. Si una necesidad nueva cumple una función existente, aprovechá su ruta. Agregá una función solo si cambia el uso y actualizá la plantilla, esta guía y sus pruebas en el mismo cambio.
 
+## Persona y proyecto
+
+Una persona puede tener varios proyectos. Si el video es de su marca personal, usá su ficha. Para una marca propia usá `persona/proyecto` en la edición y en el guion. Los criterios compartidos de Slate se aplican a ambos. Guardá las excepciones junto a la marca que las necesita. Cada pieza lleva `project.txt` con `para: guido/multitas` y su estilo.
+
+| Uso | Marca personal de Guido | Multitas, proyecto de Guido |
+|---|---|---|
+| Ficha y público | `profiles/guido.md` y `profiles/guido.study.md` | [Proyecto](../profiles/guido/proyectos/multitas/proyecto.md) y [estudio](../profiles/guido/proyectos/multitas/estudio.md) |
+| Dirección | `profiles/guido.director.json` | `profiles/guido/proyectos/multitas/director.json` |
+| Recursos reutilizables | `assets/guido/recursos/` | `assets/guido/proyectos/multitas/recursos/` |
+| Escenografía | `assets/guido/fondos/` | `assets/guido/proyectos/multitas/fondos/` |
+| Piezas y versiones | `3 Edited/<pieza>/vN/` | `3 Edited/guido/proyectos/multitas/<pieza>/vN/` |
+
+La mascota, el glosario, el aprendizaje y los recursos propios de una marca quedan en su ámbito. Solo las excepciones expresas pueden cambiar el tratamiento de voz, el foco, el ritmo, la música o la pareja tipográfica comunes. Las grabaciones permanecen en `2 Raw/`.
+
 ## Cómo se planifica y revisa una versión
 
 Usá [relato.json](relato.json) como ejemplo completo de una idea, una apertura y ocho tomas. El [contrato del relato](../verification/visual_narrative/README.md) describe el plan de cada versión y la lectura independiente. El plan `reel_vN.story.json` acompaña el video. Las copias para el revisor se guardan en `review/avances/`. La primera mirada, el registro de revisión y la transcripción accesible van en `review/`.

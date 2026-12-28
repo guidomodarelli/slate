@@ -122,6 +122,7 @@ está en `styles/kinetic/pixel_props.py` (`PROPS`, `make_prop`, y `make_gear` pa
   `props/folder_client.png` (la verde, del cliente nuevo).
 - Del mismo reel: `props/agenda.png`, `props/alarm_clock.png` (despertador), `props/phone_unread.png` (celu con mensajes
   sin contestar) y `props/hours_table.png` (la tabla de HORAS).
+- Los [logos y editables de Multitas](guido/proyectos/multitas/recursos/) pertenecen al proyecto de Guido. El catálogo exige `guido/multitas` y deja fuera los recursos personales de Guido.
 - De Multitas (14/12/2026): `props/traffic_ticket.png` (acta de infracción de tránsito), `props/pdf_file.png` y
   `props/pdf_ready.png` (el PDF y el mismo con el sello verde de listo) y `props/arrow_down.png` (flecha amarilla que
   baja hacia el botón del anuncio de Instagram; el botón no se dibuja).

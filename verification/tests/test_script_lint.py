@@ -289,7 +289,7 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(check(packet)["errors"], [])
 
     def test_guidos_voice_is_checked_in_every_published_field_before_the_manual_review(self):
-        for profile in ("guido", "multitas"):
+        for profile in ("guido", "guido/multitas"):
             packet = workshop()
             packet["script"].update(profile=profile, titulo="¿Es el mío?", descripcion="Te muestro la foto.",
                                     cierres_extra=["Tocá el botón y mirá mi ejemplo."])
@@ -724,7 +724,7 @@ class ScriptTests(unittest.TestCase):
 
     def test_durations_are_specific_to_the_ad_and_do_not_apply_to_other_sellers(self):
         packet = reviewed()
-        packet["script"]["profile"] = "multitas"
+        packet["script"]["profile"] = "guido/multitas"
         refresh(packet)
         self.problem(packet, "G1 profile.duration")
         packet["script"]["profile"] = "tienda"

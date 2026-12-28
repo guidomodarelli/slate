@@ -12,6 +12,7 @@ Se leen tres archivos, y si dos reglas chocan gana la primera:
 import os
 import re
 from dataclasses import dataclass, replace
+from reel_contracts import profile_file
 
 RULE_SEPARATOR = "=>"
 VARIANT_SEPARATOR = "|"
@@ -64,7 +65,7 @@ def glossary_paths(person, people_folder, repo_glossary, kit_glossary, person_su
     """Archivos de glosario en orden de prioridad (la persona primero). Los que no existen se saltean al leer."""
     paths = []
     if person:
-        paths.append(os.path.join(people_folder, person + person_suffix))
+        paths.append(str(profile_file(people_folder, person, person_suffix.removeprefix("."))))
     return paths + [repo_glossary, kit_glossary]
 
 

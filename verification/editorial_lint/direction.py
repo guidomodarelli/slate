@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import json
 import math
-import re
+from reel_contracts import PROFILE_PATTERN, profile_file
 
 from .constants import ANGLE_CUT_MIN_CHANGE, MIN_LINT_SECONDS, DIRECTION_GAP_SECONDS, MAX_STILL_SHARE
 from .constants import (MIN_ATTACKS_PER_SECOND, OPENING_BEAT_SECONDS, OPENING_MOTION_MIN_POSITIONS,
@@ -17,11 +17,9 @@ RULE_ID = "kinetic.direction"
 def _profile(fields):
     """Only an explicit profile can require its own style. A missing private profile grants no identity."""
     name = dict(fields).get("para", "").casefold()
-    if not name or not re.fullmatch(r"[\w-]+", name):
+    if not name or not PROFILE_PATTERN.fullmatch(name):
         return {}
-    path = WORKSPACE / "profiles" / f"{name}.director.json"
-    if path.resolve() != path:
-        raise ValueError(f"Revisá el enlace del perfil {name}.")
+    path = profile_file(WORKSPACE / "profiles", name, "director.json")
     if not path.exists():
         return {}
     profile = json.loads(path.read_text(encoding="utf-8-sig"))

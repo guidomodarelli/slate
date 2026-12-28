@@ -13,7 +13,6 @@ el motor kinético y el verificador.
 import io
 import json
 import os
-import re
 import shlex
 import signal
 import sys
@@ -56,6 +55,7 @@ qué escribe:
   Por defecto al lado de cada archivo; con --salida, en esa carpeta. El archivo original nunca se toca.
 
 glosario (si dos reglas chocan, gana la primera):
+  profiles/<persona>/proyectos/<proyecto>/glossary.txt   para persona/proyecto
   profiles/<persona>.glossary.txt   la persona: --persona, o el «para:» de project.txt en la carpeta de salida
   transcription/glossary.txt        el del repo, para cualquier video
   ~/ekia/tools/glossary.txt   el del kit (se pisa al actualizar el kit)
@@ -153,7 +153,7 @@ def resolve_person(option, folder):
     person, origin = (option.strip().lower(), "--persona") if option else read_project_person(folder)
     if person is None:
         return None, None
-    if not re.match(PERSON_NAME_PATTERN, person):
+    if not PERSON_NAME_PATTERN.fullmatch(person):
         raise UsageError(f"--persona «{person}» no es un nombre de ficha válido (como en profiles/<nombre>.md: "
                          "letras minúsculas, números, - o _)")
     return person, origin

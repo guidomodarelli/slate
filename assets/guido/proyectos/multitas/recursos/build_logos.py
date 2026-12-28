@@ -8,7 +8,7 @@ horizontal version keeps the name straight with speed lines before the car.
 
 Run with the kit's Python (needs Pillow and ``rsvg-convert``)::
 
-    ~/ekia/python/bin/python assets/multitas/build_logos.py
+    ~/ekia/python/bin/python assets/guido/proyectos/multitas/recursos/build_logos.py
 """
 from __future__ import annotations
 

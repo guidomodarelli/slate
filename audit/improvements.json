@@ -2397,7 +2397,7 @@
       "files": [
         "assets/README.md",
         "assets/props/director.json",
-        "profiles/multitas.md",
+        "profiles/guido/proyectos/multitas/proyecto.md",
         "styles/kinetic/pixel_props.py",
         "styles/kinetic/tests/test_kinetic_style.py"
       ]
@@ -2648,7 +2648,7 @@
       "files": [
         "AGENTS.md",
         "profiles/guido.director.json",
-        "profiles/multitas.director.json",
+        "profiles/guido/proyectos/multitas/director.json",
         "skill-rules/estudios/audience.md",
         "skill-rules/preproduccion.md",
         "styles/kinetic/render.py",
@@ -2821,7 +2821,7 @@
         "stories/guide.md",
         "stories/idea_bank.md",
         "profiles/guido.md",
-        "profiles/multitas.md"
+        "profiles/guido/proyectos/multitas/proyecto.md"
       ]
     },
     {
@@ -3214,7 +3214,7 @@
       "files": [
         "AGENTS.md",
         "profiles/guido.md",
-        "profiles/multitas.md",
+        "profiles/guido/proyectos/multitas/proyecto.md",
         "skill-rules/estudios/ganchos-desarrollo-cierre-y-camara.md",
         "skill-rules/estudios/sales-structure.md",
         "skill-rules/preproduccion.md"
@@ -3334,8 +3334,8 @@
         "profiles/guido.md",
         "profiles/guido.references.md",
         "profiles/guido.study.md",
-        "profiles/multitas.md",
-        "profiles/multitas.study.md",
+        "profiles/guido/proyectos/multitas/proyecto.md",
+        "profiles/guido/proyectos/multitas/estudio.md",
         "skill-rules/preproduccion.md",
         "skill-rules/editar-reels.md",
         "skill-rules/estudios/README.md",
@@ -3383,7 +3383,7 @@
         "AGENTS.md",
         "profiles/guido.md",
         "profiles/guido.study.md",
-        "profiles/multitas.md",
+        "profiles/guido/proyectos/multitas/proyecto.md",
         "skill-rules/preproduccion.md",
         "skill-rules/estudios/audience.md",
         "skill-rules/estudios/hook-example.json",
@@ -3492,7 +3492,7 @@
         "profiles/ezequiel.director.json",
         "profiles/ezequiel.md",
         "profiles/guido.md",
-        "profiles/multitas.md",
+        "profiles/guido/proyectos/multitas/proyecto.md",
         "skill-rules/editar-reels.md",
         "styles/kinetic/STYLE.md",
         "styles/kinetic/auto_inserts.py",
@@ -3631,8 +3631,8 @@
         "profiles/guido.director.json",
         "profiles/guido.md",
         "profiles/guido.study.md",
-        "profiles/multitas.director.json",
-        "profiles/multitas.md",
+        "profiles/guido/proyectos/multitas/director.json",
+        "profiles/guido/proyectos/multitas/proyecto.md",
         "styles/kinetic/STYLE.md",
         "styles/kinetic/automatic.py",
         "styles/kinetic/blender_stage.py",
@@ -4288,6 +4288,22 @@
     [
       "3 Edited/<proyecto>/gancho-<N>/",
       "3 Edited/<proyecto>/hook-<N>/"
+    ],
+    [
+      "profiles/multitas.md",
+      "profiles/guido/proyectos/multitas/proyecto.md"
+    ],
+    [
+      "profiles/multitas.study.md",
+      "profiles/guido/proyectos/multitas/estudio.md"
+    ],
+    [
+      "profiles/multitas.director.json",
+      "profiles/guido/proyectos/multitas/director.json"
+    ],
+    [
+      "assets/multitas/",
+      "assets/guido/proyectos/multitas/recursos/"
     ]
   ]
 }

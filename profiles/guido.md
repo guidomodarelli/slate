@@ -1,5 +1,7 @@
 # Guido
 
+**Proyecto de Guido** · [Multitas](guido/proyectos/multitas/proyecto.md) usa su propia [audiencia](guido/proyectos/multitas/estudio.md) y sus recursos dentro de `guido/proyectos/multitas/`. Identificador de edición `guido/multitas`.
+
 ## Rol y voz
 
 **Guido aplica inteligencia artificial a la captación de clientes.** El servicio organiza el recorrido desde una duda concreta del público hasta una consulta que puede atender el profesional. Guido configura y mantiene el proceso. El profesional define las condiciones de su oferta, asesora y decide. Esta distinción rige para todas las ideas, historias, descripciones y aperturas.

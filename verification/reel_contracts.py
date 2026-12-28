@@ -119,6 +119,32 @@ MANIFEST_LOWER_BREATHS_KEY = "bajar_respiraciones"
 #   pieces/v<N>/                         hook1_v<N>.mp4, body_v<N>.mp4… of version N, with their companions
 # The file keeps the name reel_v<N>.mp4 (it is unique when shared or uploaded). A version folder can also be named
 # v10b (a variant of 10): it counts as number 10.
+PROFILE_TOKEN = r"[a-z0-9][a-z0-9_-]*"
+PROFILE_PATTERN = re.compile(rf"{PROFILE_TOKEN}(?:/{PROFILE_TOKEN})?")
+PROJECTS_FOLDER = "proyectos"
+
+
+def profile_folder(root, profile):
+    """Resolve one owner or owner/project under a fixed root, without following directory links."""
+    if not isinstance(profile, str) or not PROFILE_PATTERN.fullmatch(profile):
+        raise ValueError("Indicá una persona o persona/proyecto con nombres en minúsculas, números, - o _.")
+    owner, _, project = profile.partition("/")
+    base = Path(root)
+    path = base / owner / PROJECTS_FOLDER / project if project else base / owner
+    if base.is_symlink() or path.resolve() != base.resolve() / path.relative_to(base):
+        raise ValueError(f"Revisá el enlace del perfil {profile}.")
+    return path
+
+
+def profile_file(root, profile, filename):
+    """Personal settings are sibling files. Project settings stay inside the project folder."""
+    folder = profile_folder(root, profile)
+    path = folder / filename if "/" in profile else folder.with_name(profile + "." + filename)
+    if path.is_symlink():
+        raise ValueError(f"Revisá el enlace a {path.name} en la ficha de {profile}.")
+    return path
+
+
 EDITED_FOLDER = "3 Edited"
 CUTS_FOLDER = "cuts"
 CUT_SUFFIX = "_cut"

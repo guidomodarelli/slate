@@ -885,9 +885,10 @@ def test_protected_direction_rejects_missing_motion_and_clustered_cues():
 
 def test_each_reel_setting_falls_back_independently():
     from editorial_lint.direction import reel_preferences, resolve_preferences
-    for name in ("guido", "multitas", "ezequiel", "sin-ficha"):
+    for name in ("guido", "guido/multitas", "ezequiel", "sin-ficha"):
         settings = reel_preferences([("para", name)])
         assert settings.dynamic and settings.music == "energetic"
+        assert settings.mixed_captions and settings.studio_voice
         assert bool(settings.identity) == (name == "guido")
     assert resolve_preferences({}, {"reels": {"rhythm": "calm"}}).music == "energetic"
     assert resolve_preferences({}, {"reels": {"music": "calm"}}).dynamic
@@ -953,7 +954,7 @@ def test_director_attempt_inherits_the_destination_and_music_choice():
         output.with_suffix(".director.json").write_text(json.dumps(dict(music=dict(path="new.wav"))))
         for video in (stage, output):
             assert resolve_preferences(dict(project_fields(video)), {"preferences": {"music": "off"}}).music == "energetic"
-        (root / "project.txt").write_text("para: multitas\nritmo: calm\n")
+        (root / "project.txt").write_text("para: guido/multitas\nritmo: calm\n")
         assert "ritmo" not in dict(project_fields(stage))
 
 

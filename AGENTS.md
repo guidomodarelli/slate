@@ -149,6 +149,10 @@ El dueño de esta carpeta es Guido, pero los videos pueden ser para cualquier pe
 - **En la ficha va solo lo que sirve para editar:** nada de teléfonos, mails, precios ni datos de contratos (el repo se sube a GitHub).
 - **En Reloop,** las versiones de cada persona que no sea Guido van en una carpeta con su nombre (por ejemplo «Juan · Reels»), así su feedback queda junto.
 
+## Proyectos de una persona
+
+Distinguí quién es responsable de la pieza y para qué marca se edita. Seguí la [organización por persona y proyecto](plantillas/README.md#persona-y-proyecto). [Multitas](profiles/guido/proyectos/multitas/proyecto.md) pertenece a Guido. Para esa marca usá `guido/multitas` en `para`, `profile`, `--profile` y `--persona`. Leé su ficha y su estudio. Conservá los criterios compartidos y aplicá las excepciones del proyecto. Mantené separados público, recursos y preferencias personales. En las elecciones mostrá a Multitas dentro de Guido.
+
 ## Estilos guardados
 Cada estilo es una carpeta en `styles/` con su ficha `STYLE.md`: en una línea, para qué videos es, cómo se ve, cómo se aplica y las reglas que se aprendieron con él. Hoy hay tres: `ekia` (el del kit), `kinetic` (la copia de zache.fs) y `voxel-night` («Vóxel nocturno»: personaje de cubitos en 3D, desde una voz en off). Cualquier persona puede usar cualquier estilo.
 - **Aplicar un estilo:** leé su ficha entera antes de empezar y seguí su «Cómo se aplica». La ficha define la estética de la skill (tipografías, gancho, subtítulos, colores y transiciones). Seguí el recorrido elegido en «Cómo encarar un pedido de edición» y verificá siempre la entrega.
@@ -158,7 +162,7 @@ Cada estilo es una carpeta en `styles/` con su ficha `STYLE.md`: en una línea, 
 
 Antes de guionar, grabar o editar, aplicá [Público, guion y resultados](skill-rules/estudios/audience.md). Elegí entre alcance y subnicho desde el gancho y mantené ese público hasta el cierre. Para cada pieza definí qué cambia para quien mira y en qué escena ocurre. Verificá que se entienda sin el título ni la etiqueta de intención. El filtro ocurre entre videos. Usá el lenguaje de quien mira.
 
-**Cuando habla Guido**, aplicá [su rol y su voz](profiles/guido.md#rol-y-voz) desde la idea. Aplica inteligencia artificial a procesos. El criterio del oficio es de quien mira. Escribí sin primera persona. Para [Multitas](profiles/multitas.md), el caso del amigo es opcional.
+**Cuando habla Guido**, aplicá [su rol y su voz](profiles/guido.md#rol-y-voz) desde la idea. Aplica inteligencia artificial a procesos. El criterio del oficio es de quien mira. Escribí sin primera persona. Para [Multitas](profiles/guido/proyectos/multitas/proyecto.md), el caso del amigo es opcional.
 
 Revisá los avisos del guion, del corte y del render en contexto. En ventas, separá el deseo del cliente del resultado que se puede demostrar. La voz grabada se conserva.
 

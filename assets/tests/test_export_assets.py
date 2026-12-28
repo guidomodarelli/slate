@@ -22,7 +22,8 @@ from ui_elements import make_follow_button  # noqa: E402
 import pixel_robot  # noqa: E402  (export_assets ya dejó importable styles/kinetic)
 
 # The Blender library has its own packaging and integrity tests. The engine only owns its generated PNGs.
-NOT_EXPORTED_FOLDERS = (os.path.join("guido", "instagram"), os.path.join("guido", "fondos"), os.path.join("guido", "recursos"), "multitas")
+NOT_EXPORTED_FOLDERS = (os.path.join("guido", "instagram"), os.path.join("guido", "fondos"), os.path.join("guido", "recursos"),
+                        os.path.join("guido", "proyectos", "multitas"))
 DATE_OUTFITS = ("navidad", "san_valentin", "pascuas")
 
 # Sin esto, con la salida por un pipe (cp1252 en Windows, como la lee Claude) el ✔ rompe la suite aunque las

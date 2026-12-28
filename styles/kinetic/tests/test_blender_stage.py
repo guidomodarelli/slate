@@ -362,10 +362,10 @@ def test_codes_follow_the_person_not_the_name_of_the_shot(tmp_path):
     with pytest.raises(ValueError, match="repite"):
         check_shots(plan.output_path, fields, [SHOT, SHOT], approval_required=True)
     with pytest.raises(ValueError, match="multitas"):
-        check_shots(plan.output_path, [("para", "multitas"), fields[1]], [SHOT], approval_required=False)
+        check_shots(plan.output_path, [("para", "guido/multitas"), fields[1]], [SHOT], approval_required=False)
     path = library / "catalogo.json"
     catalog = json.loads(path.read_text())
-    catalog["profile"] = "multitas"
+    catalog["profile"] = "guido/multitas"
     path.write_text(json.dumps(catalog))
     with pytest.raises(ValueError, match="identidad"):
         check_blender_plan(plan)
@@ -459,7 +459,7 @@ def test_approval_is_independent_of_the_shared_rhythm_and_music():
     from editorial_lint.direction import reel_preferences, resolve_preferences
 
     assert reel_preferences([("para", "guido")]).approve_models
-    for profile in ("multitas", "ezequiel", "sin-ficha"):
+    for profile in ("guido/multitas", "ezequiel", "sin-ficha"):
         preferences = reel_preferences([("para", profile)])
         assert preferences.dynamic and preferences.music == "energetic"
         assert not preferences.approve_models
