@@ -69,7 +69,8 @@ class TemplateJourney(unittest.TestCase):
         self.assertCountEqual(contract, (*FIELDS, 'R01', 'R02', 'R03', *DELIVERY, *children))
 
         empty = self.check(READINESS, body, 2)
-        self.assertTrue({'Objetivo', 'I01', 'R01', 'R02', 'R03'} <= {error['id'] for error in empty['errors']})
+        required = {'Objetivo', 'I01', 'R01', 'R02', 'R03'}
+        self.assertEqual(required - {error['id'] for error in empty['errors']}, set())
         missing = self.check(READINESS, ready.replace('[x] **R01', '[ ] **R01', 1), 2)
         self.assertEqual([error['id'] for error in missing['errors']], ['R01'])
         self.assertEqual(self.check(READINESS, ready), baseline)
@@ -82,16 +83,19 @@ class TemplateJourney(unittest.TestCase):
         return contract
 
     def test_same_submission_preserves_the_contract_across_both_forms(self):
+        sources = (SLATE, EKIA)
+        self.assertEqual(len({source.resolve() for source in sources}), 2)
         for kind in KINDS:
             example = (CHECKOUT / f'.github/quality/examples/{kind}.md').read_text(encoding='utf-8')
             contracts = []
-            for source in (SLATE, EKIA):
+            for source in sources:
                 with self.subTest(kind=kind, source=source.name):
                     template = (source / f'.github/ISSUE_TEMPLATE/{kind}.md').read_text(encoding='utf-8')
                     prefix, header, body = template.split('---\n', 2)
                     self.assertEqual(prefix, '')
                     self.assertTrue(header.strip(), f'Falta la cabecera de {kind}')
                     contracts.append(self.exercise(body, example, kind))
-            with self.subTest(kind=kind):
-                self.assertEqual(len(contracts), 2)
-                self.assert_same_contract(*contracts)
+            # A failed source subtest already reports the missing obligation.
+            if len(contracts) == len(sources):
+                with self.subTest(kind=kind):
+                    self.assert_same_contract(*contracts)
