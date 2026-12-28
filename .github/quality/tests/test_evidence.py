@@ -7,6 +7,7 @@ import subprocess
 import unittest
 
 from test_templates import ROOT, example
+from artifacts import steps
 
 ACCEPTANCE = 'verify-acceptance-criteria'
 EVIDENCE = 'verify-issue-evidence'
@@ -553,6 +554,41 @@ class EvidenceTests(unittest.TestCase):
                 request['current']['runs']['read'].update(expected=outcome, observed=outcome)
                 self.assertEqual(execute(EVIDENCE, bind_snapshot(request))[0], 0)
 
+    def test_lists_and_redirections_preserve_the_action_between_them(self):
+        for item in ('', '1. ', '[x] ', '- [ ] ', '1) [x] ', '[x] 1. '):
+            for source in ('<datos', '0<datos', '2>errores <datos', '3<datos 0<&3', '<entrada#23.txt'):
+                for output in ('>copia', '>>copia', '>|copia', '2>&1', '>&2'):
+                    with self.subTest(item=item, source=source, output=output):
+                        prefix = f'{item}{source} '
+                        self.assertTrue(steps(f'{prefix}cat {output}'))
+                        for marker in ('TODO', '1.', '1.\u200b TODO', '[x] 1) TODO', 'completar aquí', '# pendiente'):
+                            self.assertFalse(steps(f'{prefix}{marker} {output}'), marker)
+
+    def test_formatting_preserves_list_markers_and_background_operators(self):
+        for marker in ('**1. TODO**', '**[x] TODO**', '_1. TODO_', '~~1. TODO~~', '`1) TODO`',
+                       '**1.** [x] TODO', '* **[x]** TODO', '**1.**', '**// TODO**', '1. _[x]_ TODO',
+                       '"1. TODO"', '«1. TODO»', '"[x] TODO"', '«[x] 1. TODO»', '“1. TODO”',
+                       '‘1. TODO’', "'[ ] TODO'", '1. «[x] TODO»', '"1. **TODO**"', '1. ‘completar’',
+                       '“1.” [x] TODO', '«[x]» // TODO', '&quot;1. TODO&quot;',
+                       '<data& TODO', '<data & TODO', '2>log& pendiente', '2>&1 & TODO', '<data& # TODO'):
+            with self.subTest(marker=marker):
+                self.assertFalse(steps(marker))
+        for action in ('**1. Revisar la tarea**', '`[x] cat informe`', '1. **git grep TODO**',
+                       '"1. Revisar la tarea"', '«[x] git grep TODO»', '“1. **git grep TODO**”',
+                       '"./mi programa" --check', '1. <"entrada 1" cat >>"salida 1"',
+                       'cat <data&', '2>&1 cat informe', '&>log cat informe', 'cat informe & wait',
+                       '& "$HOME/scripts/verificar.ps1"'):
+            with self.subTest(action=action):
+                self.assertTrue(steps(action))
+
+    def test_an_invisible_separator_cannot_turn_a_list_into_a_command(self):
+        for separator in ('\u034f', '&#847;', '\u115f', '\u1160', '\u17b4', '\u17b5', '\u2065',
+                          '\u3164', '\uffa0', '\ufff0', '\U000e0100', '\U000e0fff'):
+            with self.subTest(separator=repr(separator)):
+                self.assertFalse(steps(f'1.{separator} TODO'))
+                self.assertFalse(steps(f'1. {separator}// TODO'))
+                self.assertTrue(steps(f'1.{separator} Comprobar la etiqueta «TODO».'))
+
     def test_comments_and_control_operators_do_not_supply_an_action(self):
         for marker in ('# TODO', '  # sin pasos', 'TODO # completar', 'TODO &&', 'TODO && echo',
                        'TBD&', 'TODO: completar', 'FIXME; echo', 'TODO #', '&nbsp;', '[](<./informe>)',
@@ -568,7 +604,18 @@ class EvidenceTests(unittest.TestCase):
                        '& # pendiente', '[...] # TODO', '- # pendiente', '__TODO__ # falta', 'completar: # TODO',
                        '[x] TODO', '[X] pendiente de definir', '1. TODO', '1) TODO', '2>log 3. TODO',
                        '1. [x] TODO', '- [x] TODO', '2. **TODO** # completar', '1. # TODO',
-                       '1. // TODO', '[x] /* pendiente */', '- [ ] 2>log // TODO'):
+                       '1. // TODO', '[x] /* pendiente */', '- [ ] 2>log // TODO',
+                       '1.\u200b TODO', '1. \u200b// TODO', '[x]\ufe0f 1. TODO', '2> # TODO',
+                       '**1. TODO**', '**[x] TODO**', '<data& TODO',
+                       '"1. TODO"', '«1. TODO»', '"[x] TODO"', '“1. [ ] TODO”',
+                       '[ Informe ](TODO) [ ]', '[ Informe ](<nombre>) [ ]', '~~1. completar~~',
+                       '1. ~~completar~~', '~~reemplazar~~', '1. `~~completar~~`', '& TODO',
+                       '1.\u034f TODO', '1.&#847; TODO', '1. \u034f// TODO', '1. \u034f[x] TODO',
+                       '1.\u200b', '2>error#23.log TODO',
+                       '[ ](https://example.org)', '[ enlace ](<nombre>)', '[ ](informe.txt)', '2>log \u200b/* pendiente */',
+                       '1.', '1)', '1.   ', '2) ', '[x] 1. TODO', '- [x] 1. TODO',
+                       '1. [ ]', '1. 2) [x] TODO', '2>log 3.', '[x]', '2>log [ ]',
+                       '<entrada.txt TODO >>salida.txt', '<entrada.txt TODO 2>&1'):
             with self.subTest(marker=marker):
                 request = sample()
                 request['current']['runs']['reject']['command'] = marker
@@ -583,6 +630,17 @@ class EvidenceTests(unittest.TestCase):
                        '2>errores.txt <entrada.txt cat >salida.txt', '<entrada.txt cat > salida.txt',
                        '1. Completar el formulario y pulsar Guardar', '2) git grep TODO',
                        '1. <entrada.txt cat >salida.txt', '[x] git grep TBD', '1. >out git grep TODO',
+                       '«[x] git grep TODO»', '"1. Revisar la tarea"', '“1. **git grep TODO**”',
+                       '& ./verificar.ps1', '& python -m unittest', '1. & ./verificar.ps1',
+                       '[ Informe ](https://example.org) y revisar el contenido',
+                       '<entrada#23.txt cat >salida.txt', '2>error#23.log cat entrada.txt',
+                       '<"entrada 1"#23.txt cat >salida.txt', '<entrada#23.txt cat >>salida.txt',
+                       '[ -e entrada.txt ] && grep FIXME entrada.txt', '[ -e archivo.XXX ] && cat archivo.XXX',
+                       '<entrada#23.txt [ -e entrada.txt ] && grep FIXME entrada.txt',
+                       '[[ -e entrada.txt ]] && grep TBD entrada.txt',
+                       '<entrada.txt cat >>salida.txt', '<entrada.txt cat 2>&1',
+                       '1. <entrada.txt cat >>salida.txt', '1. <entrada.txt cat 2>&1',
+                       '2) [x] <entrada.txt cat >|salida.txt', '0<entrada.txt cat 2>&1',
                        'Abrir la tarea #23 y comprobar el rechazo.', 'test -n "$valor" && echo "hay valor"'):
             with self.subTest(command=action):
                 request = sample()

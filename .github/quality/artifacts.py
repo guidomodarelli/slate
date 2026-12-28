@@ -6,18 +6,24 @@ from datetime import datetime, timezone
 from html import unescape
 from urllib.parse import unquote
 
-from prompts import PENDING, PROMPT_START, incomplete, normalized_text
+from prompts import DECORATION, PENDING, PROMPT_START, incomplete, normalized_text, visible_literal
 from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
 FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'stable', 'trunk', 'next'}
-# Extract the action, without interpreting shell code or expanding any arguments.
-REDIRECTION = re.compile(r"""(?:[0-9]*|&)(?:<{1,3}|>>?|<>)\s*(?:"[^"]*"|'[^']*'|(?:\\.|[^\s<>'"\\])+)\s*""")
-# Only the leading action is instructional. The same words may be data later on.
-# A redirection such as <input cat >output is not an angle-bracket prompt.
-STEP_PROMPT = re.compile(r'(?:<[^<>]+>|\{\{[^{}]+\}\})(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
-LIST_PREFIX = re.compile(r'(?:(?:[-+*]|[0-9]{1,9}[.)])\s+)?(?:\[[ xX]\](?:\s+|$))?')
-ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#]|&&')
+# Read list markers and redirections as tokens before normalizing Markdown punctuation.
+STEP_STYLE = r"""[*_`~'"«»“”‘’]"""
+LIST_ITEM = re.compile(r'(?:[-+]|[0-9]{1,9}[.)]|\[[ xX]\])' + STEP_STYLE + r'*(?:\s+|$)')
+FORMATTING = re.compile(STEP_STYLE + r'+\s*')
+CALL_OPERATOR = re.compile(r'(?<!\S)&\s+')
+# A hash starts a comment at a word boundary. Quotes and escapes can be part of a longer path.
+REDIRECTION = re.compile(
+    r'(?:[0-9]*|&)(?:<<<|<<|<>|<&|>>|>&|>\||[<>])\s*(?!#)'
+    r"""(?:"[^"]*"|'[^']*'|\\.|[^\s<>'"\\;|&])+\s*""")
+# A closing bracket has to end the label. The operators >>, >& and >| belong to the command.
+STEP_PROMPT = re.compile(r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
+ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#&]')
+SHELL_TEST = re.compile(r'\[{1,2}\s[^\]]+\s\]{1,2}(?=\s|[|;&<>]|$)')
 ACTION_MARKER = re.compile(r'(?:TODO|pendiente)(?:\b|_)', re.I)
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
 URL = re.compile(rf'https://github\.com/({REPOSITORY.pattern})/([^?\s]+)')
@@ -46,13 +52,14 @@ def literal(value):
 
 def has_action(action):
     """Reject instructions and punctuation before a comment or shell operator."""
-    if action.startswith(('[', '![')) and incomplete(action):
+    # A shell test can precede a search for a marker or a file named after it.
+    if action.startswith(('[', '![')) and not SHELL_TEST.match(action) and incomplete(action):
         return False
     if action.startswith(('//', '/*', '<!--')):
         return False
     # Inspect the leading instruction only. Never parse or run shell arguments.
     prefix = ACTION_END.split(action, maxsplit=1)[0]
-    label = normalized_text(prefix.strip(" \t[]()'@+-_*:,"))
+    label = normalized_text(prefix.strip(DECORATION + "[]()'@+-:,~‘’"))
     return (any(character.isalnum() for character in label)
             and label.casefold() not in {'completar', 'reemplazar'}
             and not (ACTION_MARKER.match(label) or PROMPT_START.match(label) or PENDING.match(label)))
@@ -63,16 +70,19 @@ def steps(value):
     if not literal(value):
         return False
     # Look at the first action only. A comment can describe the example, but never replace it.
-    for line in unescape(value).splitlines():
-        line = normalized_text(line)
+    for raw in unescape(value).splitlines():
+        line = visible_literal(raw)
         if not line or line.startswith('#'):
             continue
-        position = LIST_PREFIX.match(line).end()
-        while not STEP_PROMPT.match(line, position):
-            redirect = REDIRECTION.match(line, position)
-            if not redirect:
+        position = 0
+        while position < len(line):
+            if STEP_PROMPT.match(line, position):
+                return False
+            prefix = (FORMATTING.match(line, position) or LIST_ITEM.match(line, position)
+                      or REDIRECTION.match(line, position) or CALL_OPERATOR.match(line, position))
+            if not prefix:
                 return has_action(line[position:])
-            position = LIST_PREFIX.match(line, redirect.end()).end()
+            position = prefix.end()
         return False
     return False
 
