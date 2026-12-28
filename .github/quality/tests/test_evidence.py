@@ -557,7 +557,15 @@ class EvidenceTests(unittest.TestCase):
         for marker in ('# TODO', '  # sin pasos', 'TODO # completar', 'TODO &&', 'TODO && echo',
                        'TBD&', 'TODO: completar', 'FIXME; echo', 'TODO #', '&nbsp;', '[](<./informe>)',
                        'T\u200bODO # comentario', '2>salida # TODO', '# datos\n# pendiente',
-                       '<datos.json pendiente && cat', 'TODO\nprobar', 'TODO&nbsp;# pendiente'):
+                       '<datos.json pendiente && cat', 'TODO\nprobar', 'TODO&nbsp;# pendiente',
+                       'pendiente de definir', 'pendiente de confirmar', 'TODO... completar',
+                       '// TODO', '/* pendiente */', '>>salida && # pendiente', '[ ] # TODO',
+                       '[ ] TODO', '- [ ] TODO', 'completar aquí', 'ejemplo sin completar',
+                       '`TODO` # completar', '**TODO** # completar', '"TODO" # completar',
+                       '2>error.txt **TBD** &&', '0<entrada // comentario', '<!-- comprobar -->',
+                       'por definir # ejemplo', 'pendiente de decidir', '2>salida || # pendiente',
+                       '(TBD)', "'TBD' # completar", '_completar_ # pendiente', '- TODO', '@TODO',
+                       '& # pendiente', '[...] # TODO', '- # pendiente', '__TODO__ # falta', 'completar: # TODO'):
             with self.subTest(marker=marker):
                 request = sample()
                 request['current']['runs']['reject']['command'] = marker
@@ -566,6 +574,8 @@ class EvidenceTests(unittest.TestCase):
         for action in ('git grep TODO', 'git grep "# TODO"', 'python3 validar.py # repetir',
                        '# comprobación\n\npython3 validar.py', 'Buscar la etiqueta TODO y volver a probar',
                        'cat < entrada && git grep FIXME', '0<entrada python3 validar.py',
+                       'git grep "pendiente de definir"', 'Completar el formulario y pulsar Guardar',
+                       './TODO', 'git grep "ejemplo sin completar"', '[ -e resultado ] && cat resultado',
                        'Abrir la tarea #23 y comprobar el rechazo.', 'test -n "$valor" && echo "hay valor"'):
             with self.subTest(command=action):
                 request = sample()

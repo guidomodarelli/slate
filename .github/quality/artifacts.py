@@ -6,18 +6,17 @@ from datetime import datetime, timezone
 from html import unescape
 from urllib.parse import unquote
 
-from prompts import incomplete, normalized_text
+from prompts import PENDING, PROMPT_START, incomplete, normalized_text
 from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
 FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'stable', 'trunk', 'next'}
 # Extract the action, without interpreting shell code or expanding any arguments.
 REDIRECTION = re.compile(r"""(?:[0-9]*|&)(?:<{1,3}|>>?|<>)\s*(?:"[^"]*"|'[^']*'|(?:\\.|[^\s<>'"\\])+)\s*""")
-STEP_PROMPT = re.compile(
-    r'(?:<[^<>]+>|\{\{[^{}]+\}\}|[\[(]?\s*(?:TODO|TBD|FIXME|XXX|N/?A|pendiente|completar|'
-    r'reemplazar|por definir|por confirmar|por decidir)(?:\s*[\])])?)[.…!?:;,]*'
-    r'(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))', re.I)
-ACTION_MARKER = re.compile(r'(?:TODO|TBD|FIXME|XXX)\b(?=[:\s])', re.I)
+# Only the leading action is instructional. The same words may be data later on.
+STEP_PROMPT = re.compile(r'<[^<>]+>|\{\{[^{}]+\}\}')
+ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#]|&&')
+ACTION_MARKER = re.compile(r'(?:TODO|pendiente)(?:\b|_)', re.I)
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
 URL = re.compile(rf'https://github\.com/({REPOSITORY.pattern})/([^?\s]+)')
 COMMENT = re.compile(r'issues/([1-9][0-9]*)#issuecomment-[1-9][0-9]*')
@@ -43,6 +42,20 @@ def literal(value):
             and value.strip().casefold() not in {'...', '…', '<completar>', '<pendiente>', '<reemplazar>'})
 
 
+def has_action(action):
+    """Reject instructions and punctuation before a comment or shell operator."""
+    if action.startswith(('[', '![')) and incomplete(action):
+        return False
+    if action.startswith(('//', '/*', '<!--')):
+        return False
+    # Inspect the leading instruction only. Never parse or run shell arguments.
+    prefix = ACTION_END.split(action, maxsplit=1)[0]
+    label = normalized_text(prefix.strip(" \t[]()'@+-_*:,"))
+    return (any(character.isalnum() for character in label)
+            and label.casefold() not in {'completar', 'reemplazar'}
+            and not (ACTION_MARKER.match(label) or PROMPT_START.match(label) or PENDING.match(label)))
+
+
 def steps(value):
     """Check the action, leaving quoted paths, manual steps and search arguments intact."""
     if not literal(value):
@@ -56,12 +69,7 @@ def steps(value):
         while not STEP_PROMPT.match(line, position):
             redirect = REDIRECTION.match(line, position)
             if not redirect:
-                action = line[position:]
-                if action.startswith('#') or ACTION_MARKER.match(action):
-                    return False
-                if action.startswith(('[', '![')) and incomplete(action):
-                    return False
-                return any(character.isalnum() for character in action)
+                return has_action(line[position:])
             position = redirect.end()
         return False
     return False
