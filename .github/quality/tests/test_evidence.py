@@ -625,7 +625,8 @@ class EvidenceTests(unittest.TestCase):
                 request['current']['runs']['read'].update(command=command, expected=outcome, observed=outcome)
                 bind_snapshot(request)
                 self.assertEqual(execute(EVIDENCE, request)[0], 0)
-        for blank in (' ', '\n', '<completar>', '...', '\u200b'):
+        for blank in (' ', '\n', '<completar>', '...', '\u200b', '\u2800', '\u3164', '\u034f',
+                      ' \u2800\u034f\n', '<com\u2800pletar>', '.\u3164..'):
             for field in ('command', 'expected'):
                 with self.subTest(field=field, value=blank):
                     request = sample()

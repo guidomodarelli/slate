@@ -53,9 +53,11 @@ def complete(value):
 
 def literal(value):
     """Keep shell operators and literal output separate from Markdown instructions."""
-    return (isinstance(value, str)
-            and any(character.isprintable() and not character.isspace() for character in value)
-            and value.strip().casefold() not in {'...', '…', '<completar>', '<pendiente>', '<reemplazar>'})
+    if not isinstance(value, str):
+        return False
+    visible = visible_literal(value)
+    return (any(character.isprintable() for character in visible)
+            and visible.casefold() not in {'...', '…', '<completar>', '<pendiente>', '<reemplazar>'})
 
 
 def action_prefix(action):
