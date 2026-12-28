@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from html import unescape
 from urllib.parse import unquote
 
-from prompts import PENDING, PROMPT_START, incomplete, normalized_text, visible_literal
+from prompts import DECORATION, PENDING, PROMPT_START, incomplete, normalized_text, visible_literal
 from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
@@ -14,7 +14,7 @@ FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'st
 # Read list markers and redirections as tokens before normalizing Markdown punctuation.
 LIST_ITEM = re.compile(r'(?:[-+]|[0-9]{1,9}[.)]|\[[ xX]\])[*_`~]*(?:\s+|$)')
 FORMATTING = re.compile(r'[*_`~]+\s*')
-CALL_OPERATOR = re.compile(r'''&\s+(?=["'$])''')
+CALL_OPERATOR = re.compile(r'(?<!\S)&\s+')
 # A hash starts a comment at a word boundary. Quotes and escapes can be part of a longer path.
 REDIRECTION = re.compile(
     r'(?:[0-9]*|&)(?:<<<|<<|<>|<&|>>|>&|>\||[<>])\s*(?!#)'
@@ -22,7 +22,7 @@ REDIRECTION = re.compile(
 # A closing bracket has to end the label. The operators >>, >& and >| belong to the command.
 STEP_PROMPT = re.compile(r'\{\{[^{}]+\}\}|<[^<>]+>(?![>&|])(?=\s*(?:(?:[0-9]*|&)[<>]|[|;&#]|\Z))')
 ACTION_END = re.compile(r'(?<![0-9])[0-9]*[<>]|[|;#&]')
-SHELL_TEST = re.compile(r'\[{1,2}\s.+\s\]{1,2}(?=\s|[|;&<>]|$)')
+SHELL_TEST = re.compile(r'\[{1,2}\s[^\]]+\s\]{1,2}(?=\s|[|;&<>]|$)')
 ACTION_MARKER = re.compile(r'(?:TODO|pendiente)(?:\b|_)', re.I)
 BAD_ESCAPE = re.compile(r'%(?![a-fA-F0-9]{2})')
 URL = re.compile(rf'https://github\.com/({REPOSITORY.pattern})/([^?\s]+)')
@@ -58,7 +58,7 @@ def has_action(action):
         return False
     # Inspect the leading instruction only. Never parse or run shell arguments.
     prefix = ACTION_END.split(action, maxsplit=1)[0]
-    label = normalized_text(prefix.strip(" \t[]()'@+-_*:,"))
+    label = normalized_text(prefix.strip(DECORATION + "[]()'@+-:,~"))
     return (any(character.isalnum() for character in label)
             and label.casefold() not in {'completar', 'reemplazar'}
             and not (ACTION_MARKER.match(label) or PROMPT_START.match(label) or PENDING.match(label)))
