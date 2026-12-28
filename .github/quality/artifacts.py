@@ -7,7 +7,7 @@ from html import unescape
 from urllib.parse import unquote
 
 from prompts import (CHECKBOX, DECORATION, EXAMPLE_START, LIST_SYMBOLS, PENDING, PROMPT_START, incomplete,
-                     inline_tokens, normalized_text, visible_literal, visible_text)
+                     inline_tokens, instruction_text, normalized_text, visible_literal, visible_text)
 from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
@@ -67,7 +67,7 @@ def has_action(action):
         action = visible_text(action)
     # Inspect the leading instruction only. Never parse or run shell arguments.
     prefix = ACTION_END.split(action, maxsplit=1)[0]
-    label = normalized_text(prefix.strip(DECORATION + "[]()'@+-:,~‘’"))
+    label = normalized_text(instruction_text(prefix).strip(DECORATION + "[]()'@+-:,~‘’"))
     return (any(character.isalnum() for character in label)
             and not EXAMPLE_START.match(label)
             and label.casefold() not in {'completar', 'reemplazar'}

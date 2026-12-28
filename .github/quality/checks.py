@@ -1,9 +1,7 @@
 """Check an issue without evaluating untrusted Markdown as code."""
 from issue import FIELDS, REQUIRED, finding
-from prompts import LIST_SYMBOLS, incomplete, visible_text
+from prompts import incomplete, instruction_text, visible_text
 from references import REFERENCE
-
-ROLE_DECORATION = str.maketrans('', '', LIST_SYMBOLS)
 
 
 def identity(name, environment=None):
@@ -13,7 +11,7 @@ def identity(name, environment=None):
 
 def role_key(name, environment):
     """Spacing and stand-alone marks cannot establish a distinct role. Preserve C# and C++."""
-    label = identity(name, environment).translate(ROLE_DECORATION)
+    label = instruction_text(identity(name, environment))
     return ''.join(word for word in label.split() if any(character.isalnum() for character in word))
 
 

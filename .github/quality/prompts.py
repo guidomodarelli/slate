@@ -17,6 +17,7 @@ DECORATION = ' \t*_`«»"“”.…!?'
 EMPTY_BOX = '☐'
 BOX_SYMBOLS = EMPTY_BOX + '☑☒✅❌✓✔✗✘'
 LIST_SYMBOLS = BOX_SYMBOLS + '•◦→'
+SKIP_SYMBOLS = str.maketrans('', '', LIST_SYMBOLS)
 PROSE_EDGE = DECORATION + "'‘’~" + LIST_SYMBOLS
 CHECKBOX = rf'\[\s*(?:[xXｘＸ×{BOX_SYMBOLS}]\s*)?\]'
 BLOCK_PREFIX = re.compile(
@@ -107,6 +108,12 @@ def has_instruction(text):
     return bool(OPEN_PROMPT.search(text) or MARKER.search(text) or PENDING.search(text))
 
 
+def instruction_text(label):
+    """Compare the words of a prompt without changing shell operators or the original contract."""
+    words = label.translate(SKIP_SYMBOLS).split()
+    return ' '.join(word for word in words if word.strip('-+#'))
+
+
 def is_placeholder(text):
     """Use the same empty and instructional values for labels and destinations."""
     text = text.strip(DECORATION)
@@ -132,8 +139,9 @@ def starts_with_example_link(tokens):
             return False
         if token.type == 'link_open':
             end = next(index for index in range(position + 1, len(tokens)) if tokens[index].type == 'link_close')
-            return bool(EXAMPLE_START.search(token_text(tokens[position + 1:end])))
-        return bool(EXAMPLE_START.search(token_text(active_tokens(token.children or ()))))
+            return bool(EXAMPLE_START.search(instruction_text(token_text(tokens[position + 1:end]))))
+        label = token_text(active_tokens(token.children or ()))
+        return bool(EXAMPLE_START.search(instruction_text(label)))
     return False
 
 
@@ -152,7 +160,7 @@ def incomplete(text, environment=None):
     if has_tag and has_instruction(text):
         return True
     # A referenced example is an input. Unlinked instructions still need replacing.
-    rendered = token_text(tokens)
+    rendered = instruction_text(token_text(tokens))
     if EXAMPLE_START.search(rendered) and not starts_with_example_link(tokens):
         return True
     if is_placeholder(rendered):

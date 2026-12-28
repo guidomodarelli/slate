@@ -389,6 +389,14 @@ class TemplateTests(unittest.TestCase):
                      'Equipo - [x] de transcripción', 'Equipo + [x] de transcripción', 'Equipo [x]# de transcripción'):
             with self.subTest(reviewer=name):
                 self.assert_reference(original.replace(reviewer, name), 'Revisa')
+        for marker in ('[x]', '[ ]', '[&NewLine;]', '[ **x** ]', '☑️', '•', '◦', '→', '✓', '- [x]', '[x]#'):
+            for phrase in ('Ejemplo {} de tarea', 'Pendiente de {} confirmar', 'Escribir {} aquí'):
+                with self.subTest(phrase=phrase, marker=marker):
+                    self.assert_reference(original.replace(objective, phrase.format(marker)), 'Objetivo')
+        for value in ('TO[x]DO', 'Ej[ ]emplo de tarea', 'completar [<!-- nota --> x ] aquí',
+                      'Nombre [x] del revisor', 'Ejemplo [x] de tarea [con notas](./datos.md)'):
+            with self.subTest(unanswered=value):
+                self.assert_reference(original.replace(objective, value), 'Objetivo')
         for value in ('Nad[x]ie', 'N a d i e', 'Nin • guna', 'N i n g u n o', 'Nadie [x]'):
             for role, assigned in (('Implementa', 'Equipo de transcripción'), ('Revisa', reviewer)):
                 with self.subTest(role=role, value=value):
@@ -404,6 +412,8 @@ class TemplateTests(unittest.TestCase):
         for value in ('# C#', '## C++ ##', '1. Comprobar el estado', '> 40 segundos', '## Todo el conjunto conserva los tiempos.',
                       '1. Mostrar el texto «TODO» en pantalla.', '- [Ejemplo de datos](./datos.md)',
                       '> [Ejemplo de datos][ficha]\n\n[ficha]: ./datos.md', 'Versión 1.2.3', '#129',
+                      'Mostrar «Pendiente [x] de confirmar» en el visor.', 'Comparar A + B con A - B.',
+                      'Revisar la opción [x] en el informe.', '[Ejemplo [x] de datos](./datos.md)',
                       '- [ **x** ] [Ejemplo de datos](./datos.md)',
                       '1. [ ~~previo~~ X ]<!-- nota --> ![Ejemplo de datos](./datos.png)',
                       '- [<!--nota--> x ] [Ejemplo de datos][f]\n\n[f]: ./datos.md'):

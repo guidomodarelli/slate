@@ -118,7 +118,8 @@ class EvidenceTests(unittest.TestCase):
                    '- [x] TO<!-- comentario\r\nen dos líneas -->DO', '- [x] **T**ODO # nota',
                    '- [x] **2>errores TODO**', '- [x] `<entrada TODO >>salida`', '**2>errores TODO**',
                    '`2>errores TODO`', '1. **2>errores *T*ODO**', '~~1. git status~~',
-                   '~~1. [x] cat prueba~~', '~~<entrada cat >>salida~~',
+                   '~~1. [x] cat prueba~~', '~~<entrada cat >>salida~~', '- [x] Ejemplo [x] de tarea',
+                   'Escribir [x] aquí', 'completar # nota', 'reemplazar # comentario', 'completar [x] # nota',
                    '- [ x ] # TODO', '- [ x ] <!-- nota -->', '- [ x ]<!-- nota -->TODO',
                    '1. [ x ] <!-- nota --> TODO', '- [ x ] <pendiente>', '- [ x ] &lt;pendiente&gt;',
                    '- [x] ~~anterior~~ TODO', '- [x] Ejemplo de tarea', '1. [&#9;X&#9;] **Ejemplo de tarea**',
@@ -143,6 +144,7 @@ class EvidenceTests(unittest.TestCase):
                  '- [ ~~antes~~ X ] git grep TODO', '- [<!-- nota --> x ] git grep TODO',
                  '- [ <i>x</i> ] git grep TODO', '- [**X**] <entrada cat >>salida',
                  '- [**x**] [ -e datos ] && git grep TODO',
+                 'git grep "Ejemplo [x] de tarea"', 'git grep "completar # nota"',
                  '- [x] **2>errores git status**', '- [x] `2>errores git status`', '**2>errores printf ok**',
                  '- [x] `<entrada cat >>salida`', '`<entrada cat >>salida`', '- [x] **<entrada cat >>salida**', '- [x] <!-- nota de dos\n líneas --> git grep TODO',
                  '[ x ] # **TODO**', '[ x ] 2>&1 # **comprobar**')

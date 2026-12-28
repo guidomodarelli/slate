@@ -8,7 +8,7 @@ Consultá el [flujo por etapas](workflow.md) para registrar evidencia, responsab
 
 El control lee el texto visible de los campos y las casillas. Para decidir si falta información o se repite un responsable, ignora texto tachado, comentarios y caracteres de relleno. Un enlace como [Ejemplo de datos](./examples/issue.md) identifica una entrada concreta. Un ejemplo sin reemplazar sigue incompleto aunque agregues un enlace al final. Si usás enlaces o imágenes, completá también el destino, incluso cuando lo definas al pie de la tarea. Por ejemplo, reemplazá `[Informe](<url-del-informe>)` por `[Informe](./informe.md)`. Para archivos sin extensión usá una ruta explícita como `./informe`.
 
-Las marcas de cita, título, lista o casilla no completan una indicación pendiente. Por ejemplo, `> TODO` y `1. Ejemplo de tarea` siguen sin describir el objetivo. Usá una frase concreta como «Conservar los tiempos al guardar».
+Las marcas de cita, título, lista o casilla no completan una indicación pendiente. Por ejemplo, `> TODO`, `1. Ejemplo de tarea` y `Ejemplo [x] de tarea` siguen sin describir el objetivo. Usá una frase concreta como «Conservar los tiempos al guardar».
 
 Asigná la implementación y la revisión a responsables distintos. Agregar espacios, signos sueltos o una casilla como `- [  ]` al nombre mantiene la misma asignación. Los signos unidos al nombre se conservan, como en C# y C++. El lector compara los nombres que figuran en la tarea. Comprobá también quién realizó la revisión y quién publicó el dictamen, especialmente si dos agentes comparten una cuenta.
 
