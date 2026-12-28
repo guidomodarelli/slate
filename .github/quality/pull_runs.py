@@ -1,7 +1,7 @@
 """Bind an upstream run to one pull without reading artifacts or executing its code."""
 from github_api import GitHubError, numeric_id
 from issue import finding
-from pulls import check_target, commit_id
+from pulls import branch_name, check_target, commit_id, target_identity
 from references import valid_commit
 from workflow_results import PULL_REVIEW, blocked, result
 
@@ -14,7 +14,7 @@ def run_target(run):
     source = run.get('head_branch')
     source_id = numeric_id(run.get('head_repository'))
     targets = run.get('pull_requests')
-    if (not valid_commit(revision) or not isinstance(source, str) or not source.strip()
+    if (not valid_commit(revision) or not branch_name(source)
             or not isinstance(targets, list) or len(targets) != 1):
         raise GitHubError('incomplete')
     target = targets[0]
@@ -46,19 +46,30 @@ def review_run(payload, environment, read, query):
                 or str(project.get('full_name')).lower() != repository
                 or not isinstance(run.get('conclusion'), str) or not run['conclusion']):
             raise GitHubError('incomplete')
-        if run['conclusion'] != 'success':
-            error = finding('V03', 'Las pruebas del PR quedaron sin aprobar.',
-                            'Revisá el resultado de calidad de tareas y repetí las pruebas para la versión vigente.')
-            return result(PULL_REVIEW, 'reported', [error])
+        attempt = run.get('run_attempt')
+        if type(attempt) is not int or attempt < 1:
+            raise GitHubError('incomplete')
+    except GitHubError as error:
+        return blocked(PULL_REVIEW, error)
+
+    upstream = {'run': run['id'], 'attempt': attempt}
+    try:
         if run.get('pull_requests') == []:
             error = finding('V03', 'La ejecución no identifica la base original del PR.',
                             'Comprobá el origen y la base del PR y obtené una nueva ejecución que identifique ambos SHA.')
-            return result(PULL_REVIEW, 'blocked', [dict(error, code='incomplete')])
-        target = run_target(run)
-        report = check_target(target, repository, branch, read, query, trusted=trusted.lower())
-        if report['outcome'] == 'ready':
-            report['pull'] = {'number': target['number'], 'run': run['id'],
-                              'head': commit_id(target['head']), 'base': commit_id(target['base'])}
-        return report
+            report = result(PULL_REVIEW, 'blocked', [dict(error, code='incomplete')])
+        else:
+            target = run_target(run)
+            number, _, base, head = target_identity(target, repository)
+            upstream.update(number=number, head=head, base=base)
+            if run['conclusion'] != 'success':
+                error = finding('V03', 'Las pruebas del PR quedaron sin aprobar.',
+                                'Revisá el resultado de calidad de tareas y repetí las pruebas para la versión vigente.')
+                report = result(PULL_REVIEW, 'reported', [error])
+            else:
+                report = check_target(target, repository, branch, read, query, trusted=trusted.lower())
+                if report['outcome'] == 'ready':
+                    report['pull'] = {'number': number, 'run': run['id'], 'head': head, 'base': base}
     except GitHubError as error:
-        return blocked(PULL_REVIEW, error)
+        report = blocked(PULL_REVIEW, error)
+    return report | {'upstream': upstream}

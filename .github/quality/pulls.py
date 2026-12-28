@@ -150,8 +150,16 @@ def check_pull(payload, repository, branch, read, query):
     return check_target(event, repository, branch, read, query)
 
 
-def check_target(event, repository, branch, read, query, *, trusted=None):
-    """Compare the event's immutable association with a fresh view of the pull."""
+def branch_name(value):
+    """Reject empty names, invalid Git ref components and control characters."""
+    return (isinstance(value, str) and bool(value.strip()) and not value.endswith('.')
+            and not re.search(r'[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{', value)
+            and all(part and not part.startswith('.') and not part.endswith('.lock')
+                    for part in value.split('/')))
+
+
+def target_identity(event, repository):
+    """Validate the association before displaying it or reading from GitHub."""
     number = event.get('number')
     if type(number) is not int or number < 1 or not REPOSITORY.fullmatch(repository):
         raise GitHubError('incomplete')
@@ -159,9 +167,15 @@ def check_target(event, repository, branch, read, query, *, trusted=None):
     if str(event.get('url')).lower() != 'https://api.github.com/' + path:
         raise GitHubError('incomplete')
     base = event.get('base')
-    if not isinstance(base, dict) or not isinstance(base.get('ref'), str) or not base['ref']:
+    if not isinstance(base, dict) or not branch_name(base.get('ref')):
         raise GitHubError('incomplete')
-    event_base, event_head = commit_id(base), commit_id(event.get('head'))
+    return number, path, commit_id(base), commit_id(event.get('head'))
+
+
+def check_target(event, repository, branch, read, query, *, trusted=None):
+    """Compare the event's immutable association with a fresh view of the pull."""
+    number, path, event_base, event_head = target_identity(event, repository)
+    base = event['base']
     if trusted is not None and base['ref'] == branch and event_base != trusted:
         return result(PULL_REVIEW, 'stale')
     pull = revision(read(path), repository, number)
