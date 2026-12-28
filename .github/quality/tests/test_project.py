@@ -105,6 +105,37 @@ class ProjectTests(unittest.TestCase):
                     field['options'].remove({'name': option})
                 self.assert_rejected(project, field['name'])
 
+    def test_epic_options_need_distinct_visible_names(self):
+        repair = ('ERROR: Las opciones de Épica no se distinguen por su nombre visible. '
+                  'POR QUÉ: Un relleno puede ocultar una opción vacía o duplicada. '
+                  'CÓMO: Revisá los nombres en Épica y repetí make -s -C .github/quality verify-issue-project.')
+        expected = (0, {'check': 'verify-issue-project', 'ok': True, 'errors': []})
+        for names in (('\u2800',), ('\x01',), ('\u3164',), ('Edición', 'Edici\u2800ón'),
+                      ('Edición', 'Edición\x01'), ('Edición', ' Edicio\u0301n ')):
+            with self.subTest(names=ascii(names)):
+                project = board()
+                field = next(item for item in project['fields']['nodes'] if item['name'] == 'Épica')
+                field['options'] = [{'name': name} for name in names]
+                self.assert_rejected(project, 'Épica')
+                field['options'] = [{'name': 'Edición'}, {'name': 'Edición 2'}, {'name': '한글'}]
+                self.assertEqual(verify(project), expected, repair)
+
+    def test_required_names_are_literal_and_visually_unique(self):
+        for group, name in (('fields', 'Épica'), ('fields', 'Responsable'), ('views', 'Por épica')):
+            for suffix in ('\u2800', '\x01', '\ufe0f', '\u3164', '\u200b'):
+                with self.subTest(group=group, name=name, suffix=ascii(suffix)):
+                    project = board()
+                    rows = project[group]['nodes']
+                    original = next(item for item in rows if item['name'] == name)
+                    rows.append(dict(original, id='confidencial', name=name + suffix))
+                    self.assert_rejected(project, name)
+                    rows.remove(original)
+                    self.assert_rejected(project, name)
+                    rows[-1] = original
+                    self.assertEqual(verify(project), (0, {'check': 'verify-issue-project', 'ok': True, 'errors': []}),
+                                     'ERROR: El nombre restaurado sigue rechazado. POR QUÉ: El tablero debe recuperar '
+                                     'una sola coincidencia. CÓMO: Repetí make -s -C .github/quality verify-issue-project.')
+
     def test_each_view_needs_its_own_group_and_visible_tracking_columns(self):
         for index in range(3):
             for problem in ('missing', 'group', 'hidden', 'partial', 'filter', 'layout', 'duplicate'):
