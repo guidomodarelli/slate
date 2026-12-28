@@ -264,6 +264,10 @@ Pedido de Guido (28/11/2026): que cada video cierre invitando a la comunidad a p
 ## Testimonios de clientes
 - Cuando Guido quiera pedirle un testimonio a un cliente, usá `testimonials/questions.md`: las preguntas, cuáles van por videollamada, WhatsApp o escrito, los mensajes para copiar y el pedido de permiso. Adaptalas al trabajo de esa persona.
 
+## Tareas en GitHub
+
+Seguí el [flujo por etapas](.github/quality/workflow.md) para épicas, tareas y subtareas. Confirmá Ready y dependencias antes de implementar. Registrá por ID la evidencia de la versión, el responsable y la acción siguiente. Además de tu propia revisión, exigí que otra persona o agente inspeccione y repita los controles. Solo pasá a Done y cerrá con todos los requisitos, pruebas, entregas hijas e integración aprobados. Ante un cierre prematuro, reabrí y documentá el motivo. Si cambia la entrega, repetí las verificaciones afectadas. Conservá la información privada en su entorno.
+
 ## Orquestación con subagentes
 
 - El chat principal orquesta: antes de editar o reasignar trabajo, identificá el resultado verificable de cada cambio y llevá en la conversación un mapa cambio → subagente → estado. Al recibir un pedido nuevo o retomar una sesión, consultá primero los agentes activos.
