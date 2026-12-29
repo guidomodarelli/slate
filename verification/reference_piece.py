@@ -14,7 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from read_script import ReadingError, openings_of  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_PIECES_KEY, MANIFEST_SOURCE_KEY, VIDEO_DIGEST,
                             WORDS_SUFFIX, video_digest)  # noqa: E402
-from script_lint.critique import check_first_reading  # noqa: E402
+from script_lint.critique import CLEAN, check_first_reading, valid_exposure  # noqa: E402
+from script_lint.reader_copy import reading_version  # noqa: E402
 from script_lint.timeline import clean  # noqa: E402
 from script_lint.evidence import meaningful  # noqa: E402
 
@@ -94,7 +95,12 @@ def _check_reading(reading, script, author):
         raise ReferenceProblem(f"La primera impresión está incompleta. {message}")
 
     try:
-        check_first_reading(first, openings_of(script), {clean(first["by"])}, reject)
+        openings = openings_of(script)
+        check_first_reading(first, openings, {clean(first["by"])}, reject)
+        if first.get("context") != CLEAN or not valid_exposure(first):
+            raise ReferenceProblem("Encargá una lectura a ciegas a alguien que no conozca el dictamen.")
+        if first.get("medium") != "script" or first.get("version") != reading_version(script, openings):
+            raise ReferenceProblem("Repetí la lectura sobre esta versión completa del guion.")
     except ReadingError as error:
         raise ReferenceProblem(str(error)) from error
 

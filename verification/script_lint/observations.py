@@ -16,6 +16,9 @@ def observations(critique, objection):
     """Each one with its place and what to change. The evidence and the names of the readers stay in the review."""
     found = [_observation(entry, ERROR if "fact" in entry else EDITORIAL, entry["why"], entry["fix"])
              for entry in critique["blockers"]]
+    task = critique["utility"]
+    if task["verdict"] != "useful":
+        found.append(_observation(task, EDITORIAL, task["why"], task["fix"]))
     found += [_observation(entry, EDITORIAL, f"Demuestra que {entry['concludes']}", entry["missing"])
               for entry in critique["contrast"] if entry["verdict"] != SUPPORTS]
     found += [_observation(view, EDITORIAL, view["finding"], view["fix"])

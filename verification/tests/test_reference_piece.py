@@ -42,7 +42,9 @@ class ReferencePieceTests(unittest.TestCase):
         return path
 
     def reading_of(self, script, by="Lectora"):
-        return {"first": {"by": by, "openings": openings_key([script["gancho"]]), "shown": ["G1"], "reactions": {"G1": REACTION}}}
+        return {"first": {"by": by, "context": "clean", "medium": "script",
+                          "version": reference.reading_version(script, reference.openings_of(script)),
+                          "openings": openings_key([script["gancho"]]), "shown": ["G1"], "reactions": {"G1": REACTION}}}
 
     def pin(self, video=None, **given):
         return reference.pin(video or self.video, self.record, author="Autor", said=[SAID], **given)
@@ -99,6 +101,17 @@ class ReferencePieceTests(unittest.TestCase):
                 self.pin(script=self.script, reading=self.save("ajena.json", reading))
         with self.assertRaisesRegex(reference.ReferenceProblem, "--script"):
             self.pin(reading=self.reading)
+
+    def test_only_a_blind_reading_of_the_complete_version_can_be_confirmed(self):
+        changed = self.reading_of({**SCRIPT, "partes": [{"texto": "Otro desarrollo."}]})
+        for fields in ({"version": changed["first"]["version"]}, {"medium": "video"},
+                       {"context": "exposed", "saw": "Ya conocía el dictamen del autor."},
+                       {"saw": "Ya conocía la respuesta."}):
+            note = self.reading_of(SCRIPT)
+            note["first"].update(fields)
+            with self.subTest(fields=fields), self.assertRaises(reference.ReferenceProblem):
+                self.pin(script=self.script, reading=self.save("otra.json", note))
+        self.assertFalse(self.record.exists())
 
     def test_another_author_cannot_certify_the_original_author_as_a_reader(self):
         self.pin(script=self.script)

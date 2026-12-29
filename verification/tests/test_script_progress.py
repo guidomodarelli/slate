@@ -7,7 +7,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from test_script_critique import critiqued
+from test_script_critique import critiqued, freeze
 from test_script_lint import check, refresh, reviewed
 
 import script_report
@@ -28,8 +28,10 @@ def update(packet):
     refresh(packet)
     if "critique" in packet["review"]:
         packet["review"]["critique"]["fingerprint"] = packet["review"]["fingerprint"]
-        packet["review"]["critique"]["first"]["openings"] = critiqued(copy.deepcopy(packet))["review"]["critique"]["first"][
-            "openings"]
+        reviewed = critiqued(copy.deepcopy(packet))["review"]["critique"]["first"]
+        for key in ("openings", "version", "steps"):
+            packet["review"]["critique"]["first"][key] = reviewed[key]
+        freeze(packet["review"]["critique"])
     return packet
 
 
@@ -311,6 +313,7 @@ class ProgressTests(unittest.TestCase):
             entry["score"] = 5
         self.assertEqual(check(packet)["reading"]["decision"], "replan")
         critique["first"]["reactions"]["G1"]["needsImage"] = "Sin ver el recibo no se entiende."
+        freeze(critique)
         report = check(packet)
         self.assertEqual(report["reading"]["decision"], "pending")
         self.assertTrue(any("[critique.storyboard]" in issue for issue in report["warnings"]))
@@ -324,22 +327,26 @@ class ProgressTests(unittest.TestCase):
         critique["storyboard"] = [seen]
         self.assertEqual(check(packet)["reading"]["decision"], "replan")
         critique["first"]["reactions"]["G2"]["needsImage"] = "La pista solo se ve en la foto."
+        freeze(critique)
         self.assertEqual(check(packet)["reading"]["decision"], "pending")
 
     def test_an_opening_left_behind_without_its_image_is_named(self):
         packet = critiqued()
         critique = packet["review"]["critique"]
         critique["first"]["reactions"]["G1"]["needsImage"] = "Sin ver el recibo no se entiende."
+        freeze(critique)
         report = check(packet)
         self.assertTrue(report["reading"]["approved"])
         self.assertTrue(any("[critique.storyboard] G1" in issue for issue in report["warnings"]))
         critique["first"]["reactions"]["G2"]["needsImage"] = critique["first"]["reactions"]["G1"].pop("needsImage")
+        freeze(critique)
         self.assertFalse(any("critique.storyboard" in issue for issue in check(packet)["warnings"]))
 
     def test_a_blocking_problem_prevails_over_a_missing_image(self):
         packet = critiqued()
         critique = packet["review"]["critique"]
         critique["first"]["reactions"]["G1"]["needsImage"] = "Sin ver el recibo no se entiende."
+        freeze(critique)
         critique["blockers"] = [{"at": "B2", "quote": "las once", "why": "Esa hora es inventada.", "fix": "Sacar la hora inventada."}]
         self.assertEqual(check(packet)["reading"]["decision"], "blocked")
 
@@ -438,6 +445,7 @@ class ReportTests(unittest.TestCase):
     def test_an_image_nobody_contrasted_keeps_the_report_pending(self):
         def depends(_, critique):
             critique["first"]["reactions"]["G1"]["needsImage"] = "Sin ver el recibo no se entiende."
+            freeze(critique)
         text = script_report.write(self.rounds(5, change=depends))
         self.assertIn("Falta evidencia", text)
         self.assertNotIn("Volver a la idea", text)
@@ -480,7 +488,10 @@ class ReportTests(unittest.TestCase):
         def blocked(number, critique):
             if number == 2:
                 critique["blockers"] = [{"at": "B2", "quote": "las once", "why": "Esa hora es inventada.", "fix": "Sacar la hora inventada."}]
-        self.assertEqual(script_report.prevailing(self.rounds(8, 9, change=blocked))["name"], "v1")
+        versions = self.rounds(8, 9, change=blocked)
+        self.assertEqual(script_report.prevailing(versions)["name"], "v1")
+        self.assertIn("Versión actual · v2", script_report.write(versions).splitlines()[0])
+        self.assertIn("impide aprobar", script_report.write(versions).splitlines()[0])
 
     def test_three_rounds_without_a_clear_gain_change_the_approach(self):
         for values, expected in (((7, 7.1, 7.2, 7.3), True), ((7, 7.1, 7.2, 7.5), False), ((7, 7.1, 7.2), False),

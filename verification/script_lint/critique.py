@@ -6,8 +6,9 @@ import re
 from .contrast import check_contrast
 from .evidence import explained, meaningful
 from .observations import first_impressions, observations
+from .progress import check_application, check_progress, complete_step
+from .reader_copy import passages, reading_version, response_key
 from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, rubric_id, total
-from .progress import check_progress, check_transfer
 from .timeline import OPENING, clean
 
 PERSPECTIVES = {
@@ -44,7 +45,7 @@ def openings_key(openings):
     return hashlib.sha256(json.dumps(shown, ensure_ascii=False).encode()).hexdigest()
 
 
-def _located(timelines, point):
+def located(timelines, point):
     """Find literal evidence. «G2» names the second opening, the other sections are shared."""
     if not isinstance(point, dict) or not isinstance(point.get("at"), str):
         return None
@@ -57,6 +58,16 @@ def _located(timelines, point):
     else:
         found = None if point["at"] == OPENING else timelines[0].locate(point)
     return found if found and any(character.isalnum() for character in found.quote) else None
+
+
+def same_context(first, reply):
+    """A later disclosure must never disappear when a reading is saved."""
+    return all(key not in reply or (key in first and reply[key] == first[key]) for key in ("context", "saw"))
+
+
+def valid_exposure(reader):
+    return ((reader.get("context") == CLEAN and "saw" not in reader)
+            or (reader.get("context") == EXPOSED and explained(reader.get("saw"))))
 
 
 def _readers(critique, reject):
@@ -75,7 +86,9 @@ def _readers(critique, reject):
             continue
         if reader.get("context") not in (CLEAN, EXPOSED):
             reject("context", "Indicá si la primera lectura fue sin contexto (clean) o si ya conocía algo (exposed).")
-        elif reader["context"] == EXPOSED and not explained(reader.get("saw")):
+        elif reader["context"] == CLEAN and not valid_exposure(reader):
+            reject("context", "Si ya viste una pista, registrá la lectura como exposed y repetila con alguien sin contexto.")
+        elif not valid_exposure(reader):
             reject("context", "Explicá en saw qué conocía antes de leer. Si se puede, repetí con alguien sin contexto.")
         if name in readers:
             reject("readers", f"{reader['by']} figura dos veces. Dejá una sola entrada con lo que ya conocía.")
@@ -103,6 +116,8 @@ def check_first_reading(first, openings, readers, reject):
     reactions = first.get("reactions")
     for number in range(1, len(openings) + 1):
         reaction = reactions.get(f"G{number}") if isinstance(reactions, dict) else None
+        if isinstance(reaction, dict) and not same_context(first, reaction):
+            reject("context", "Cambió el contexto de la reacción. Repetí la lectura con otra persona.")
         if not complete_reaction(reaction):
             reject("first", f"En G{number} falta qué se entendió al segundo, a los tres y a los seis, qué se espera "
                             "descubrir, por qué alguien se iría o si mejora empezando por la segunda frase.")
@@ -128,7 +143,7 @@ def _perspectives(critique, timelines, readers, reject):
             continue
         if clean(view.get("by")) not in readers:
             reject(key, f"La mirada de {name} necesita un responsable que haya leído el guion y no lo haya escrito.")
-        if not _located(timelines, view):
+        if not located(timelines, view):
             reject(key, f"Citá la frase, placa o toma que sostiene la mirada de {name}.")
         if not explained(view.get("finding")):
             reject(key, f"Contá qué se observó en la mirada de {name}.")
@@ -160,7 +175,7 @@ def _disagreements(critique, timelines, readers, reject):
             reject("disagreements", "Por cada desacuerdo indicá el tema y qué sostuvo cada parte. Tienen que ser dos distintas.")
         elif not explained(entry.get("resolution")):
             unresolved = True
-        elif not _located(timelines, entry):
+        elif not located(timelines, entry):
             reject("disagreements", "Citá la frase, placa o toma que resolvió el desacuerdo. Cuántos opinaron lo mismo no alcanza.")
     return unresolved
 
@@ -179,7 +194,7 @@ def _scores(critique, timelines, reject):
                 reject(f"score.{key}", "Si falta evidencia, explicá cuál en pending y no pongas nota.")
         elif grade(entry.get("score")) is None:
             reject(f"score.{key}", "La nota va de 0 a 10.")
-        elif not _located(timelines, entry) or not explained(entry.get("why")):
+        elif not located(timelines, entry) or not explained(entry.get("why")):
             reject(f"score.{key}", "Citá en el guion qué sostiene la nota y explicá por qué.")
         else:
             scores[key] = grade(entry["score"])
@@ -199,7 +214,7 @@ def _unseen(critique, timelines):
     """Openings that depend on a picture nobody contrasted. Their words alone cannot discard them."""
     entries = critique.get("storyboard")
     seen = {entry["at"] for entry in (entries if isinstance(entries, list) else [])
-            if _located(timelines, entry) and entry.get("field") == "shot" and explained(entry.get("finding"))}
+            if located(timelines, entry) and entry.get("field") == "shot" and explained(entry.get("finding"))}
     reactions = critique["first"]["reactions"]
     return [at for at in (f"G{number}" for number in range(1, len(timelines) + 1))
             if NEEDS_IMAGE in reactions[at] and at not in seen]
@@ -216,7 +231,7 @@ def _blockers(critique, timelines, reject):
         reject("blockers", "Listá los problemas que impiden aprobar. Si no hay, dejá la lista vacía.")
         return True
     for entry in entries:
-        if (not _located(timelines, entry) or not explained(entry.get("why")) or not explained(entry.get("fix"))):
+        if (not located(timelines, entry) or not explained(entry.get("why")) or not explained(entry.get("fix"))):
             reject("blockers", "Citá el problema que impide aprobar, por qué importa y qué lo resolvería.")
         elif "fact" in entry and not explained(entry["fact"]):
             reject("blockers", "En fact contá con qué dato o material se comprueba el error. Si es tu opinión, sacalo.")
@@ -249,14 +264,30 @@ def check_critique(script, openings, timelines, review, report):
 
     readers = _readers(critique, reject)
     check_first_reading(critique.get("first"), openings, readers, reject)
+    first = critique.get("first")
+    if isinstance(first, dict) and (first.get("medium") != "script" or first.get("version") != reading_version(script, openings)):
+        reject("first", "La reacción no identifica este guion completo. Repetí la lectura sobre la versión actual.")
+    if isinstance(first, dict):
+        reader = readers.get(clean(first.get("by")), {})
+        if not valid_exposure(first) or (first["context"] == EXPOSED and reader.get("saw") != first["saw"]):
+            reject("context", "Conservá quién leyó y qué conocía al empezar la lectura.")
+        steps = first.get("steps")
+        expected = list(passages(script))
+        if (not isinstance(steps, list) or len(steps) != len(expected)
+                or not all(complete_step(step, at, sample) and same_context(first, step)
+                           for step, (at, sample) in zip(steps, expected))):
+            reject("steps", "Falta una reacción al texto mostrado o no respeta el orden de los tramos.")
+        if first.get("response") != response_key(first, critique.get("transfer"), critique.get("utility")):
+            reject("first", "Copiá first, transfer y utility completos de la misma lectura.")
     _perspectives(critique, timelines, readers, reject)
     unresolved = _disagreements(critique, timelines, readers, reject)
     scores = _scores(critique, timelines, reject)
     blocked = _blockers(critique, timelines, reject)
     insufficient, unclear = check_contrast(critique, review, readers, reject)
     _best(critique, openings, reject)
-    check_progress(critique, timelines, _located, report, reject)
-    stuck = check_transfer(critique.get("transfer"), script["intencion"], timelines, _located, reject)
+    idle = check_progress(critique, timelines, located, report, reject)
+    stuck = check_application({**critique, "summary": first.get("summary") if isinstance(first, dict) else None},
+                              script["intencion"], timelines, located, reject)
     if problems:
         report["errors"].extend(problems)
         return
@@ -265,7 +296,10 @@ def check_critique(script, openings, timelines, review, report):
     for passage in unclear:
         pending("contrast", f"Queda una duda sobre la prueba. {passage}")
     decision = decide(scores, blocked or bool(insufficient))
-    if stuck and decision in APPROVED:
+    utility = critique["utility"]["verdict"]
+    if utility == "replan" and decision in (*APPROVED, REWRITE):
+        decision = REPLAN
+    if (stuck or idle or utility == "remove") and decision in APPROVED:
         decision = REWRITE
     first_reader = readers[clean(critique["first"]["by"])]
     reading["blind"] = first_reader["context"] == CLEAN

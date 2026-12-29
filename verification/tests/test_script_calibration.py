@@ -41,6 +41,17 @@ class CalibrationTests(unittest.TestCase):
             self.assertEqual(script_report.main([str(self.review)]), 0)
         return output.getvalue()
 
+    def test_the_report_requires_the_current_rubric(self):
+        result = json.loads(self.checked.read_text())
+        for rubric in (None, "b" * 16):
+            if rubric is None:
+                del result["reading"]["rubric"]
+            else:
+                result["reading"]["rubric"] = rubric
+            self.save("check", result)
+            with self.subTest(rubric=rubric), self.assertRaisesRegex(script_report.ReportError, "rúbrica"):
+                script_report.load(self.review)
+
     def test_a_matching_digest_does_not_replace_the_transfer_test(self):
         review = json.loads(self.review.read_text(encoding="utf-8"))
         del review["critique"]["transfer"]

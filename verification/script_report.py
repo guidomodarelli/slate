@@ -10,8 +10,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from script_lint.calibration import calibration_lines  # noqa: E402
 from script_lint.contrast import SUPPORTS  # noqa: E402
 from script_lint.critique import EXPOSED, OBJECTION, PERSPECTIVES, critique_key, has_countercheck  # noqa: E402
+from script_lint.reader_copy import response_key  # noqa: E402
 from script_lint.progress import NOTHING, STUCK  # noqa: E402
-from script_lint.rubric import APPROVED, BLOCKED, PENDING, WEIGHTS, grade, total  # noqa: E402
+from script_lint.rubric import APPROVED, BLOCKED, PENDING, WEIGHTS, grade, rubric_id, total  # noqa: E402
 
 DECISIONS = {"priority": "grabarlo primero", "candidate": "listo para grabar", "rewrite": "reescribir el tramo débil",
              "replan": "volver a la idea", "blocked": "hay un problema que impide aprobar",
@@ -54,10 +55,16 @@ def load(path):
     reading = result.get("reading") if isinstance(result, dict) else None
     if not isinstance(critique, dict) or not isinstance(reading, dict) or "critique" not in reading:
         raise ReportError(f"El control no aceptó la lectura de {name}. Corregí lo que lista {checked.name} y repetilo.")
+    if reading.get("rubric") != rubric_id():
+        raise ReportError(f"Repetí el control de {name} con la rúbrica vigente antes de comparar.")
     if reading["critique"] != critique_key(critique):
         raise ReportError(f"{path.name} cambió después del control. Repetí el control antes de armar el informe.")
     if not isinstance(critique.get("transfer"), dict):
         raise ReportError(f"Falta la prueba de transferencia (transfer) en {path.name}. Completá la revisión y repetí el control.")
+    first = critique.get("first")
+    if (not isinstance(first, dict) or not isinstance(first.get("steps"), list)
+            or first.get("response") != response_key(first, critique.get("transfer"), critique.get("utility"))):
+        raise ReportError(f"Falta la lectura progresiva de {name}. Repetí el control con la lectura completa.")
     if reading["decision"] in APPROVED and (reading.get("blind") is not True
                                            or not has_countercheck(critique["perspectives"]["skeptic"])):
         raise ReportError(f"Falta una lectura a ciegas con contraprueba de {name}. Repetí el control antes de aprobar.")
@@ -111,6 +118,15 @@ def write(rounds):
     if kept.get("calibration"):
         lines[0] = (f"**Dictamen editorial para {best['at']} · {DECISIONS[kept['decision']]}.** "
                     f"Promedio {_score(kept['total'])}. La calibración no autoriza la grabación.")
+    if kept is not last:
+        lines[:0] = [f"**Versión actual · {last['name']}.** {DECISIONS[last['decision']].capitalize()}.",
+                     f"**Mejor referencia · {kept['name']}**", ""]
+    task = critique["utility"]
+    lines.extend([f"- Situación · {task['situation']} Sin la herramienta · {task['without']}",
+                  f"- En {task['at']} «{task['quote']}» · {task['why']} {task.get('fix', '')}".strip(),
+                  f"- En sus palabras · {critique['first']['summary']}"])
+    for blocker in critique["blockers"]:
+        lines.append(f"- Corrección obligatoria en {blocker['at']} «{blocker['quote']}» · {blocker['why']} → {blocker['fix']}")
     objections = [(name, critique["perspectives"][key]) for key, name in PERSPECTIVES.items()
                   if critique["perspectives"][key].get("verdict") == OBJECTION]
     lines += [f"- {name.capitalize()}: {view['finding']} → {view['fix']}" for name, view in objections] or [
@@ -118,6 +134,12 @@ def write(rounds):
     skeptic = critique["perspectives"]["skeptic"]
     if "test" in skeptic:
         lines.append(f"- Contraprueba en {skeptic['at']} · {skeptic['test']}")
+    for step in critique["first"]["steps"]:
+        choice = "seguiría" if step["choice"] == "stay" else "me iría"
+        expects = "Nada más." if step["expects"] == NOTHING else step["expects"]
+        question = "Sin otra pregunta." if step["question"] == NOTHING else step["question"]
+        lines.append(f"- {step['at']} «{step['quote']}» · {step['understood']} Anticipo · {expects} "
+                     f"{question} Acá {choice}. {step['why']}")
     transfer = critique["transfer"]
     if "case" in transfer:
         lines.append(f"- Con otro caso · {transfer['case']} → {transfer['answer']}"
