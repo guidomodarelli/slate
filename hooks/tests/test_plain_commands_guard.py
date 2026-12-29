@@ -25,6 +25,10 @@ class PlainCommandsGuard(unittest.TestCase):
             "find . -name '*.tmp' -delete",
             "find . -name x -exec rm {} +",
             "ls | xargs rm",
+            "rm -f \"$(find /tmp/review -name result.txt)\"",
+            "rm `cat lista.txt`",
+            "echo $(rm -f *.log)",
+            "rm -f /tmp/review[1].txt",
         ):
             with self.subTest(command=command):
                 result = answer(command)
@@ -41,6 +45,10 @@ class PlainCommandsGuard(unittest.TestCase):
             "python3 - <<'PY'\nprint('${(f)x}')\nrm = '*'\nPY",
             "find . -name '*.py' | head",
             "npm run format",
+            "rm -f \"/tmp/review[1].txt\"",
+            "rm -f \"/tmp/a*b.txt\" /tmp/review\\[1\\].txt",
+            "rm -f \"/tmp/cinco \\$ de prueba.txt\"",
+            "echo \"$(date) $(git rev-parse HEAD)\"",
         ):
             with self.subTest(command=command):
                 self.assertEqual(answer(command).returncode, 0, command)

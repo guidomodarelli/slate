@@ -18,9 +18,12 @@ EXIT_BLOCK = 2
 HEREDOC = re.compile(r"<<-?\s*(['\"])(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)
 SINGLE_QUOTED = re.compile(r"'[^']*'")
 ZSH_EXPANSION = re.compile(r"\$\{(?:\([^)}\s]+\)|[=~^])")
-SEPARATOR = re.compile(r"[;\n|&]+|\$\(|\bdo\b|\bthen\b")
+SEPARATOR = re.compile(r"[;\n|&]+|\bdo\b|\bthen\b")
+INNER_COMMAND = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
 REMOVAL = re.compile(r"^\s*(?:sudo\s+|command\s+)*(?:rm|rmdir|unlink|shred)\s+(?P<targets>.*)$")
 UNKNOWN_TARGET = re.compile(r"[$*?{`\[]")
+QUOTED_OR_ESCAPED = re.compile(r'\\.|"(?:\\.|[^"\\])*"', re.DOTALL)
+SUBSTITUTION = "\0"  # in a target, stands for what a command would answer
 FIND_REMOVAL = re.compile(r"^\s*find\b.*(?:\s-delete\b|-exec(?:dir)?\s+rm\b)")
 XARGS_REMOVAL = re.compile(r"^\s*xargs\b.*\brm\b")
 
@@ -34,14 +37,35 @@ REMOVAL_ADVICE = (
 )
 
 
+def simple_commands(code):
+    """Each simple command, the ones inside a substitution apart: where they were, only that their answer is unknown."""
+    pending = [code]
+    while pending:
+        text = pending.pop()
+        while found := INNER_COMMAND.search(text):
+            pending.append(found[1] or found[2] or "")
+            text = text[:found.start()] + SUBSTITUTION + text[found.end():]
+        yield from SEPARATOR.split(text)
+
+
+def is_unknown(targets):
+    """Whether the shell decides what these names are. Inside double quotes only a variable or a command does."""
+    if SUBSTITUTION in targets:
+        return True
+    quoted = [part for part in QUOTED_OR_ESCAPED.findall(targets) if part.startswith('"')]
+    if any("$" in re.sub(r"\\.", "", part) for part in quoted):
+        return True
+    return bool(UNKNOWN_TARGET.search(QUOTED_OR_ESCAPED.sub("", targets)))
+
+
 def problem_of(command):
     """What makes ``command`` unreadable, as advice for whoever wrote it, or None."""
     code = SINGLE_QUOTED.sub("''", HEREDOC.sub("", command))
     if ZSH_EXPANSION.search(code):
         return ZSH_ADVICE
-    for part in SEPARATOR.split(code):
+    for part in simple_commands(code):
         removal = REMOVAL.match(part)
-        if removal and UNKNOWN_TARGET.search(removal["targets"]):
+        if removal and is_unknown(removal["targets"]):
             return REMOVAL_ADVICE
         if FIND_REMOVAL.match(part) or XARGS_REMOVAL.match(part):
             return REMOVAL_ADVICE

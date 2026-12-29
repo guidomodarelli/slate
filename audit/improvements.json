@@ -4593,7 +4593,7 @@
       "date": "2026-12-29",
       "commit": null,
       "evidence": "Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado.",
-      "verified_by": "test_plain_commands_guard.py corre el hook con nueve comandos que debe frenar, ocho que debe dejar pasar y un evento ilegible.",
+      "verified_by": "test_plain_commands_guard.py corre el hook con trece comandos que debe frenar, doce que debe dejar pasar y un evento ilegible.",
       "files": [
         "hooks/plain_commands_guard.py",
         ".claude/settings.json",
