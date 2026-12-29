@@ -4343,6 +4343,21 @@
         ".github/quality/deliveries.py",
         ".github/quality/tests/test_closure_identity.py"
       ]
+    },
+    {
+      "id": "M123",
+      "title": "Explicá bien el margen entre un cierre y su registro en GitHub",
+      "area": "repo",
+      "impact": "low",
+      "status": "done",
+      "source": "Al preparar la evidencia de #133 se contrastó la guía con el lector de cierres.",
+      "date": "2026-12-28",
+      "commit": null,
+      "evidence": "La guía decía que los cinco segundos se cuentan desde la última actualización de la tarea. El lector los cuenta entre el cierre y su evento. La misma corrección va en Ekia.",
+      "verified_by": "Se comparó la frase con read_too_early. Pasan las suites completas de calidad de Slate y Ekia.",
+      "files": [
+        ".github/quality/completion.md"
+      ]
     }
   ],
   "renamed_paths": [
