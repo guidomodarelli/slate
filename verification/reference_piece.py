@@ -242,7 +242,9 @@ def main(arguments=None):
         name = "Video" if role == VIDEO else CONTROLS[role][0]
         print(" ".join(filter(None, (marks[state], name, detail and f"· {detail}"))))
     # A piece that was never published has no results. That is stated and does not stop the rewrite.
-    return 0 if all(state == "confirmed" for role, (state, _) in report.items() if role != RESULTS) else 1
+    valid = all(state == "confirmed" or (role == RESULTS and state == "pending")
+                for role, (state, _) in report.items())
+    return 0 if valid else 1
 
 
 if __name__ == "__main__":

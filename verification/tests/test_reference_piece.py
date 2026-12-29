@@ -172,6 +172,20 @@ class ReferencePieceTests(unittest.TestCase):
         self.pin(results=self.save("resultados.json", {"video_sha256": digest, "source": "Panel de ejemplo", "date": "2026-01-01", "views": 0}))
         self.assertEqual("confirmed", self.states()["results"])
 
+    def test_pinned_results_are_required_even_though_unpublished_results_are_optional(self):
+        self.pin_all()
+        self.assertEqual(0, self.command("check", self.record)[0])
+        data = dict(video_sha256=video_digest(self.video), source="Panel de ejemplo", date="2026-01-01", views=3)
+        path = self.save("medicion.json", data)
+        self.pin(results=path)
+        self.assertEqual(0, self.command("check", self.record)[0])
+        self.save(path, dict(data, views=4))
+        self.assertEqual(1, self.command("check", self.record)[0])
+        path.rename(self.root / "otro.json")
+        self.assertEqual(1, self.command("check", self.record)[0])
+        self.save(path, data)
+        self.assertEqual(0, self.command("check", self.record)[0])
+
     def test_recovery_keeps_the_work_and_fills_only_what_was_pending(self):
         self.pin(script=self.script)
         before = json.loads(self.record.read_text(encoding="utf-8"))
