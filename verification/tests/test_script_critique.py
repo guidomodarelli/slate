@@ -429,6 +429,23 @@ class BlindReadingTests(unittest.TestCase):
             self.assertEqual(opened["script"], self.SCRIPT)
             self.assertEqual(sorted(opened["first"]["reactions"]), ["G1", "G2", "G3"])
 
+    def test_a_blind_reading_does_not_receive_results_even_after_the_openings(self):
+        private = "La curva del segundo tres confirma la crítica posterior."
+        script = {**self.SCRIPT, "metrics": {"retention": private}, "verdicts": [private],
+                  "lineas": [{"texto": "La respuesta son las once.", "outcomes": private,
+                              "tomas": [{"accion": "Entra la multa.", "evaluation": private}]}]}
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            messages = [read_script.start(script, folder)]
+            for _ in read_script.openings_of(script):
+                messages.append(read_script.react(script, folder, self.NOTE))
+            before = {path: path.read_bytes() for path in folder.iterdir()}
+            opened = read_script.reveal(script, folder)
+            self.assertNotIn(private, json.dumps([messages, opened], ensure_ascii=False))
+            self.assertEqual(opened["script"]["lineas"], [{"texto": "La respuesta son las once.",
+                                                           "tomas": [{"accion": "Entra la multa."}]}])
+            self.assertEqual(before, {path: path.read_bytes() for path in folder.iterdir()})
+
     def test_the_stored_reading_is_accepted_by_the_review_of_the_same_openings(self):
         packet = critiqued()
         opening, other = packet["openings"]
