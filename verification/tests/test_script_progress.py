@@ -90,6 +90,13 @@ class PromiseTests(unittest.TestCase):
         packet["script"]["partes"][0]["texto"] += " Estas son las tres ideas."
         self.assertRegex(self.codes(packet), r"promise\.(enough|delivers)")
 
+    def test_an_illustrative_message_does_not_make_automation_illustrative(self):
+        for label in ("Comentario de ejemplo", "Consulta ficticia", "Mensaje simulado"):
+            packet = reviewed()
+            packet["openings"][1].update(placa=label, dice="Cada consulta se convierte sola en un reel.")
+            with self.subTest(label=label):
+                self.assertIn("G2 promise.status", self.codes(packet))
+
     def test_the_image_can_say_that_it_is_an_example(self):
         for image, accepted in (({"pantalla": "Ejemplo inventado"}, True),
                                 ({"tomas": [{"accion": "Rotulá la escena como ejemplo inventado."}]}, True),
@@ -136,6 +143,7 @@ class PromiseTests(unittest.TestCase):
 
     def test_an_idea_is_not_told_as_something_that_already_runs_alone(self):
         for claim, expected in (("La app responde sola.", True), ("Todo queda automatizado.", True),
+                                ("Con este comentario de ejemplo la app responde sola.", True),
                                 ("La app no responde sola.", False), ("Imaginá que la app responde sola.", False),
                                 ("Cada consulta se convierte sola en un reel.", True), ("La cuenta publica sola.", True),
                                 ("El agente aprende solo.", True), ("La app se queda sola.", False),

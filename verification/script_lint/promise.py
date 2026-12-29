@@ -34,6 +34,8 @@ DENIED = re.compile(r"\b(?:(?:no|ni|nunca|tampoco)\s+(?:siempre\s+)?(?:(?:lo|la|
 DENIED_LABEL = re.compile(
     r"(?:\bsin\s+(?:(?:tener|usar|nada|un|una|ningún|ninguna)\s+)*|"
     r"(?:\b(?:no|nunca|tampoco|ningún|ninguna)|(?:^|[,;:])\s*nada)\s+(?:(?!(?:y|que|porque|pero|solo)\b)\w+\s+){0,4})$")
+# A label on the input alone says nothing about the process acting on it.
+INPUT_LABEL = re.compile(r"\b(?:comentarios?|consultas?|mensajes?|preguntas?|datos?|textos?)\s+(?:de\s+)?$")
 SENTENCE = re.compile(r"[^.?!]+[.?!]*")
 QUESTION = "?"
 OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?)\b")
@@ -101,10 +103,15 @@ def check_announcement(timeline, item, script, review, reject, flag):
              "«delivers» o ajustá lo que promete la apertura.")
 
 
+def _illustrative(text):
+    """A fictitious input can still be used to claim a real automation."""
+    return any(not INPUT_LABEL.search(text[:label.start()]) for label in EXAMPLE.finditer(text))
+
+
 def _labelled(timeline, section):
     """The image of the same block can say it is an example, so the voice does not have to repeat it."""
     fields = timeline.fields.get(section, {})
-    return any(EXAMPLE.search(value) for field in ("card", "shot") for value in fields.get(field, []))
+    return any(_illustrative(value) for field in ("card", "shot") for value in fields.get(field, []))
 
 
 def check_status(timeline, proof, script, flag):
@@ -114,7 +121,7 @@ def check_status(timeline, proof, script, flag):
     for section, text in _surfaces(script, timeline.opening, timeline):
         if _labelled(timeline, section):
             continue
-        if any(not (DENIED_LABEL if claim["label"] else DENIED).search(sentence[:claim.start()]) and not EXAMPLE.search(sentence)
+        if any(not (DENIED_LABEL if claim["label"] else DENIED).search(sentence[:claim.start()]) and not _illustrative(sentence)
                for sentence in SENTENCE.findall(text) for claim in AUTOMATIC.finditer(sentence)):
             flag("promise.status", f"En {section} se cuenta como algo que ya funciona solo y la prueba no lo muestra. "
                  "Mostralo funcionando, documentalo o decí que es una idea o un ejemplo.")
