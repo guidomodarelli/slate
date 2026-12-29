@@ -4358,6 +4358,25 @@
       "files": [
         ".github/quality/completion.md"
       ]
+    },
+    {
+      "id": "M124",
+      "title": "Lo cerrado no se reabre: los errores del registro van en un comentario",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Guido pidió menos rigidez después de que se reabrieran #132, #133 y #134 por un faltante del registro.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Faltaba un archivo en el inventario de #132 y el código cumplía. Reabrirla arrastró a las dos tareas que dependían de ella.",
+      "verified_by": "Se retiró QUALITY_REOPEN en Slate y Ekia: el control informa y no reabre. Pasan las suites de calidad de los dos repositorios.",
+      "files": [
+        "AGENTS.md",
+        ".github/quality/README.md",
+        ".github/quality/workflow.md",
+        ".github/quality/epics.md",
+        ".github/quality/completion.md"
+      ]
     }
   ],
   "renamed_paths": [

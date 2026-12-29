@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 209 hechas (34 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 210 hechas (35 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (209)
+## Hecho (210)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -219,6 +219,7 @@
 | 2026-12-28 | *sin commit todavía* | M121 | **Exigí que un carácter en blanco no acredite un contraste.** visible_against compara solo los caracteres con tinta cuando hay un relleno invisible, así que tampoco sirve combinar rellenos de distinto ancho. La misma corrección va en Ekia. | La prueba nueva fallaba en 33 variantes antes del cambio. Después pasan las suites completas de Slate y Ekia. Un barrido de los 247 caracteres Unicode de control o espacio no encontró ninguno aceptado. |
 | 2026-12-28 | *sin commit todavía* | M122 | **Reabrí también los cierres que GitHub registra un segundo después.** GitHub guardó el cierre y la última actualización a las 23:06:41 y registró el evento a las 23:06:42. El lector lo tomaba como una lectura vieja. Ahora admite hasta cinco segundos de diferencia y bloquea el resto. La misma corrección va en Ekia. | Dos pruebas nuevas fallaban antes del cambio. Después pasan las suites completas de Slate y Ekia, y el lector corregido reconoce el evento real que se había bloqueado. |
 | 2026-12-28 | *sin commit todavía* | M123 | **Explicá bien el margen entre un cierre y su registro en GitHub.** La guía decía que los cinco segundos se cuentan desde la última actualización de la tarea. El lector los cuenta entre el cierre y su evento. La misma corrección va en Ekia. | Se comparó la frase con read_too_early. Pasan las suites completas de calidad de Slate y Ekia. |
+| 2026-12-29 | *sin commit todavía* | M124 | **Lo cerrado no se reabre: los errores del registro van en un comentario.** Faltaba un archivo en el inventario de #132 y el código cumplía. Reabrirla arrastró a las dos tareas que dependían de ella. | Se retiró QUALITY_REOPEN en Slate y Ekia: el control informa y no reabre. Pasan las suites de calidad de los dos repositorios. |
 
 ## En curso (1)
 
