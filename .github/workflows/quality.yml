@@ -35,6 +35,7 @@ jobs:
           sparse-checkout: |
             .github/ISSUE_TEMPLATE
             .github/quality
+            .github/workflows
       - name: Preparar el lector de Markdown
         uses: ./.github/quality
       - name: Probar preparación, rechazo y recuperación
