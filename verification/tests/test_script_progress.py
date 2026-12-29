@@ -37,6 +37,19 @@ class PromiseTests(unittest.TestCase):
     def codes(self, packet):
         return " ".join(check(update(packet))["errors"])
 
+    def test_a_saved_opening_can_overpromise_on_a_manual_body_without_changing_the_reference(self):
+        original = reviewed()
+        reference = copy.deepcopy(original)
+        combined = copy.deepcopy(original)
+        combined["openings"][1]["dice"] += " La app manda el reclamo automáticamente."
+        self.assertIn("review.stale", " ".join(check(combined)["errors"]))
+        self.assertIn("G2 promise.status", self.codes(combined))
+        self.assertEqual(combined["script"], reference["script"])
+        combined["openings"][1] = copy.deepcopy(reference["openings"][1])
+        self.assertEqual(self.codes(combined), "")
+        self.assertEqual(combined, reference)
+        self.assertEqual(original, reference)
+
     def test_a_week_of_ideas_needs_seven_pieces_or_an_explicit_adjustment(self):
         packet = reviewed()
         packet["openings"][1]["dice"] = "En esta foto hay una pista. ¿La ves? Ideas para toda la semana."

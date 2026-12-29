@@ -28,6 +28,18 @@ Estas pautas valen para ideas, guiones, reescrituras y ganchos sueltos. Mandan e
 
 **Al recibir una corrección**, aplicá [Correcciones para próximas piezas](../AGENTS.md#correcciones-para-próximas-piezas) durante la conversación. «Cambiar el nombre de este ejemplo» solo afecta esa pieza. «El público todavía no usa IA» define cómo presentar el punto de partida en los demás guiones de ese perfil.
 
+**Al volver sobre un texto**, empezá por la recomendación y el motivo. Si pidieron opinión, dejá el borrador intacto. Si marcaron una frase, conservá la versión de origen, el pedido y las restricciones. Leé la frase entre la anterior y la siguiente. «Más natural» permite cambiar el giro oral de lo elegido. No atribuyas una experiencia a quien habla ni metas una pausa entre el verbo y lo que completa la acción. Si la selección está protegida, mantenela y explicá qué impide editarla. Si se movió y hay dos coincidencias, pedí que la vuelvan a marcar.
+
+Por ejemplo, en «Compará ambas ofertas. Procedé a comprobar el porcentaje. Leé también la condición», probá «Fijate en el porcentaje». Si la condición protegida es «Hasta 20% de descuento», conservá «hasta» incluso al acortar. En Ideas, ante «más humano», buscá una situación reconocible. Para despertar interés, adelantá una pista. Para bajar el ritmo, separá dos acciones que compiten. Para acortar, quitá una repetición conservando la prueba.
+
+**Elegí qué comparar.** Guardá la referencia intacta y el origen de cada fragmento. Presentá las opciones a quien revisa sin revelar cuál preferís ni cuál es la original. Probá solo el cambio pedido.
+
+- Para comparar aperturas, fijá título, cuerpo y cierre. Contrastá el primer cuadro y escuchá la transición al cuerpo con la misma voz. Si recuperás una favorita de otra versión, comprobá la combinación completa. «Cada consulta se convierte sola en un reel» promete una automatización. Si el desarrollo exige copiar la consulta, pedir ideas y elegir, corregí a «De una consulta podés sacar una idea para tu próximo reel».
+- Para otro desarrollo, mantené apertura, público, hechos, promesa y cierre. Si hay una duda real, compará dos recorridos cortos. Frente a una consulta, podés ocultar parte del mensaje para anticipar un dato o mostrar la respuesta del chat para decidir qué sirve. Recomendá el segundo si querés enseñar a evaluar el resultado. Ofrecé ambas lecturas completas cuando las pidan.
+- Para comparar interpretación, fijá las palabras y cambiá una pausa o el énfasis. Separá la duración estimada de lo que midas en cada lectura y en la grabación.
+
+Si piden explorar, diferenciá demostración, relato, humor, explicación y oferta. Para cada camino indicá quién lo aprovecharía y qué habría que mostrar. Una oferta cambia el propósito. Comparala aparte. En el recorrido habitual alcanza una propuesta. Reutilizá las pruebas objetivas que sigan vigentes y revisá la relación con el cierre. Antes de guardar, repetí los controles de la versión combinada. Si falla, recuperá la referencia y comprobá que conserva sus palabras y restricciones.
+
 **Cuando narra Guido**, leé [su rol y voz](../profiles/guido.md#rol-y-voz). Su especialidad es aplicar IA a procesos. Descartá las ideas que enseñan el oficio al profesional. En cada variante revisá la voz en segunda o tercera persona, también en texto en pantalla y descripción. En [Multitas](../profiles/guido/proyectos/multitas/proyecto.md), el caso del amigo es una opción para historias concretas. Respetá el perfil propio de los demás clientes.
 
 **Del caso al primer borrador.** Hacelo antes de escribir las aperturas y repetilo sobre el guion entero cada vez que mezcles fragmentos.
