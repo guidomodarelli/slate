@@ -29,6 +29,8 @@ El control de guiones se ejecuta al guardar con revisión. En un montaje existen
 
 Si de la consulta sale otra publicación, la escena que la muestra lleva `publishes` con `publication`, `case` y `title`. Por ejemplo `{"publication": "Reel del primer auto", "case": "Consulta por el Audi", "title": "¿Es tu primer auto?"}`. Se devuelve si el comentario está en la misma publicación que inspiró, si la publicación aparece antes que la consulta o si el título solo repite palabras del mensaje. Un título que repite la idea con otras palabras lo juzga quien revisa.
 
+En `gives` anotá por separado cada dato que se puede pedir en una respuesta. En el ejemplo, además de identificar el auto como «Audi A3», registrá la marca «Audi», el modelo «A3» y el año «2020». Usá los mismos nombres de campo en `asks`. El control compara los campos declarados. Quien revisa comprueba que coincidan con el mensaje visible.
+
 Vuelve a corrección si se salta de canal sin mostrarlo, si se pide un dato que ya está a la vista, si cambia el auto o si la respuesta queda antes que la pregunta. Con voz, un mensaje sin `exchange` también se devuelve, tanto al guardar el guion como antes de renderizar. En una pieza sin voz se controla lo que esté declarado.
 
 Dos o más nombres de campo en los rótulos de una escena, sin un valor, piden un caso concreto. Si se enseñan esos nombres, anotá el motivo en `teaches` y conservá los rótulos en la entrega. Los subtítulos quedan afuera. El control reconoce una lista corta de campos habituales y no sabe si el ejemplo es bueno. Eso lo decide quien revisa.

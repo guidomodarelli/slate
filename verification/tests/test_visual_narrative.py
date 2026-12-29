@@ -269,8 +269,10 @@ class ConcreteExampleTests(unittest.TestCase):
         self.returned("elegí un canal")
 
     def test_asking_for_visible_data_or_swapping_the_car_goes_back(self):
-        self.second["exchange"]["asks"] = ["Año"]
-        self.returned("ya está a la vista")
+        for visible in ("Año", "marca", "modelo", "auto"):
+            with self.subTest(visible=visible):
+                self.second["exchange"]["asks"] = [visible]
+                self.returned("ya está a la vista")
         self.second["exchange"]["asks"] = ["localidad"]
         self.assertEqual(len(self.check()), 3)
         self.second["exchange"]["gives"] = {"auto": "Fiat Cronos"}
