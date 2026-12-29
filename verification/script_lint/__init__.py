@@ -104,7 +104,7 @@ def _variant(timeline, item, proofs, script, label, review, report):
         return
     check_support(timeline, item, choice, proofs[item["answer"]], reject)
     check_announcement(timeline, item, script, review, reject, flag)
-    check_status(timeline, proofs[item["answer"]], script, reject)
+    check_status(timeline, proofs[item["answer"]], script, flag)
     row = {"label": label, "answerAt": answer.section,
            "answerSeconds": None if timeline.silent else round(answer.start, 2),
            "durationSeconds": None if timeline.silent else round(timeline.duration, 2)}

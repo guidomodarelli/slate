@@ -62,7 +62,10 @@ def load(path):
 
 
 def _rank(entry):
-    return entry["decision"] not in (BLOCKED, PENDING, FIX), entry["total"] or 0
+    """A version ready to record goes first and a blocked one goes last, whatever their scores."""
+    decision = entry["decision"]
+    tier = 2 if decision in APPROVED else 0 if decision in (BLOCKED, PENDING) else 1
+    return tier, entry["total"] or 0
 
 
 def prevailing(rounds):
@@ -72,10 +75,10 @@ def prevailing(rounds):
 
 def stalled(rounds):
     """Three rewrites in a row that do not clearly beat the best one that could be used."""
-    if len(rounds) <= ROUNDS_BEFORE_REPLAN or prevailing(rounds)["decision"] in APPROVED:
+    if len(rounds) <= ROUNDS_BEFORE_REPLAN or prevailing(rounds)["decision"] in (*APPROVED, FIX):
         return False
-    usable, before = _rank(prevailing(rounds[:-ROUNDS_BEFORE_REPLAN]))
-    return all(_rank(entry) < (usable, before + SUBSTANTIAL) for entry in rounds[-ROUNDS_BEFORE_REPLAN:])
+    tier, before = _rank(prevailing(rounds[:-ROUNDS_BEFORE_REPLAN]))
+    return all(_rank(entry) < (tier, before + SUBSTANTIAL) for entry in rounds[-ROUNDS_BEFORE_REPLAN:])
 
 
 def _score(value):

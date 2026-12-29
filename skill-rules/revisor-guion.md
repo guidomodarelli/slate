@@ -20,7 +20,7 @@ Esta guía cubre el texto antes de grabar. El video terminado se revisa con [la 
 ```
 
 1. `start` muestra **una** apertura con una letra, elegida al azar, sin notas, ángulo, título ni desarrollo. Leela como alguien que pasa el dedo y no conoce la cuenta.
-2. Leé primero lo que se alcanza a oír al segundo, a los tres y a los seis, con su imagen. En el archivo de la reacción indicá `by`, qué se entiende en cada momento (`seconds`, con `1`, `3` y `6`), qué entendiste al final (`understood`), qué esperás descubrir (`expects`), por qué te irías (`leave`) y si mejora empezando por la segunda frase (`secondLine`). Si sin la imagen no se entiende o se pierde el motivo para seguir, sumá `needsImage` y explicá qué habría que ver. Si la imagen solo ayuda, no hace falta. `react` la guarda una sola vez y muestra la siguiente. Repetilo hasta terminar. Así una apertura no contesta la pregunta de otra antes de tiempo. La primera es la más limpia, y `shown` conserva el orden.
+2. Leé primero lo que se alcanza a oír al segundo, a los tres y a los seis, con su imagen. En el archivo de la reacción indicá `by`, qué se entiende en cada momento (`seconds`, con `1`, `3` y `6`), qué entendiste al final (`understood`), qué esperás descubrir (`expects`), por qué te irías (`leave`) y si mejora empezando por la segunda frase (`secondLine`). Si sin la imagen no se entiende o se pierde el motivo para seguir, sumá `needsImage` y explicá qué habría que ver. Si la imagen solo ayuda, no hace falta. `react` la guarda una sola vez y muestra la siguiente. Repetilo hasta terminar. Así una apertura no contesta la pregunta de otra antes de tiempo. La primera es la más limpia, y `shown` conserva el orden. Que las siguientes ya no sean del todo a ciegas es lo esperado y no cambia `context`. Las letras no dicen qué número tiene cada apertura. `reveal` las ordena como `G1`, `G2` y `G3`. Si una apertura tiene una sola frase, anotalo en `secondLine`.
 3. Con todas guardadas, `reveal` muestra el guion entero y arma `first`. Copialo tal cual. La primera reacción se conserva aunque después cambies de opinión.
 
 Si ya conocías el final, pedí la lectura a otra persona. Si no se puede, declaralo con `context: "exposed"` y contá en `saw` qué habías visto. El aviso queda en el informe. El control evita adelantos por descuido. No impide que alguien abra el archivo por su cuenta.
@@ -89,7 +89,7 @@ En `credibility` juzgá lo que el texto afirma y muestra. Usá `pending`, sin no
 
 ## Dónde se guarda
 
-En `critique`, dentro de la [revisión privada](../verification/script_lint/README.md) del guion. `fingerprint` lleva la huella de la versión leída, la que devuelve `preproduction.py save guion.json --check`. Si no la tenés, pedísela a quien encargó la lectura. `author` nombra a quien escribió, `readers` a quienes leyeron y `first` lo que devolvió `reveal`.
+En `critique`, dentro de la [revisión privada](../verification/script_lint/README.md) del guion. `fingerprint` lleva la huella de la versión leída, la que devuelve `preproduction.py save guion.json --check`. Si no la tenés, dejala vacía y avisá. La completa quien encargó la lectura, siempre que el guion siga igual. También es quien corre el control completo, porque hace falta su revisión de las aperturas. `author` nombra a quien escribió (si no te lo dijeron, poné «Quien encargó la lectura»), `readers` a quienes leyeron y `first` lo que devolvió `reveal`.
 
 ```json
 {

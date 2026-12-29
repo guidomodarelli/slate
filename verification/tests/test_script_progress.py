@@ -71,7 +71,8 @@ class PromiseTests(unittest.TestCase):
         self.assertIn("promise.count", self.codes(packet))
 
     def test_a_month_of_content_and_a_described_amount_are_also_promises(self):
-        for claim, amount in (("Contenido para todo el mes.", 30), ("¿Querés contenido para toda la semana?", 7), ("Siete grandes ideas.", 7)):
+        for claim, amount in (("Contenido para todo el mes.", 30), ("¿Querés contenido para toda la semana?", 7), ("Siete grandes ideas.", 7),
+                              ("Corregilo en dos pasos.", 2)):
             packet = reviewed()
             packet["openings"][1]["dice"] = f"En esta foto hay una pista. ¿La ves? {claim}"
             with self.subTest(claim=claim):
@@ -79,7 +80,7 @@ class PromiseTests(unittest.TestCase):
 
     def test_what_the_viewer_already_lives_through_is_not_an_offer(self):
         for line in ("¿Contestás los mismos mensajes todos los días?", "Un cliente te mandó tres mensajes.",
-                     "¿Subís historias todos los días?"):
+                     "¿Subís historias todos los días?", "Entre una foto y otra solo caminé dos pasos."):
             packet = reviewed()
             packet["openings"][1]["dice"] = f"En esta foto hay una pista. ¿La ves? {line}"
             with self.subTest(line=line):
@@ -116,6 +117,13 @@ class PromiseTests(unittest.TestCase):
                                 ("Los reels salen solos.", True), ("La IA lo hace sola.", True),
                                 ("La IA no lo hace sola.", False), ("No es automático.", False),
                                 ("No usa nada automático.", False), ("Un proceso sin automatizaciones.", False),
+                                ("No es un proceso automático.", False), ("No es del todo automático.", False),
+                                ("No necesitás automatizaciones.", False),
+                                ("Si no tenés nada automatizado, empezá acá.", False),
+                                ("Sin tener nada automatizado.", False), ("Nada de esto es automático.", False),
+                                ("La app no siempre responde sola.", False), ("Ninguna app responde sola.", False),
+                                ("La cuenta no aprende ni publica sola.", False),
+                                ("No hacés nada y todo es automático.", True),
                                 ("La app publica solo los martes.", False), ("Se ve solo la fecha.", False),
                                 ("Se usa solo para fotos.", False), ("El agente aprende solo y publica.", True),
                                 ("La app no responde sola al principio. Al otro día responde sola.", True),
@@ -371,6 +379,14 @@ class ReportTests(unittest.TestCase):
         self.assertIn("promise.status", text)
         self.assertNotIn("Listo para grabar", text)
         self.assertEqual(script_report.prevailing([entry, *self.rounds(8)])["errors"], [])
+
+    def test_a_version_that_only_needs_a_correction_beats_a_weak_one(self):
+        weak, good, ready = self.rounds(5, 9, 8)
+        fix = {**good, "decision": script_report.FIX, "errors": ["[promise.status] Falta mostrarlo."]}
+        self.assertIs(script_report.prevailing([weak, fix]), fix)
+        self.assertIs(script_report.prevailing([fix, ready]), ready)
+        self.assertIs(script_report.prevailing([weak, {**good, "decision": script_report.BLOCKED}]), weak)
+        self.assertFalse(script_report.stalled([dict(fix) for _ in range(4)]))
 
     def test_an_image_nobody_contrasted_keeps_the_report_pending(self):
         def depends(_, critique):

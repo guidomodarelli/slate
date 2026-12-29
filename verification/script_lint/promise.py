@@ -13,6 +13,8 @@ NUMBER = r"\d+|" + "|".join(CARDINALS[2:])
 ANNOUNCED = re.compile(
     rf"(?<![\w.,])(?P<count>{NUMBER})\s+(?:(?:buen[ao]s|nuev[ao]s|grandes|simples|cort[ao]s|distint[ao]s)\s+)?(?P<item>ideas|formas|maneras|pasos|errores|videos|reels|guiones|historias|"
     r"publicaciones|contenidos|piezas|consejos|trucos|ejemplos|razones|motivos|preguntas|plantillas|mensajes(?=\s+(?:para|list[ao]s)))\b")
+# «Caminé dos pasos» is how far someone moved, not a method in two steps.
+WALKED = re.compile(rf"\b(?:camin|avan[zc]|retroced)\w+\s+(?:{NUMBER})\s+pasos\b")
 CONTENT = re.compile(r"\b(?:ideas?|videos?|reels?|guiones|guion|historias?|publicaci(?:ón|ones)|contenidos?|piezas?|"
                      r"consejos?|trucos?)\b")
 EVERY_DAY = re.compile(r"\b(?:todos los días|cada día|por día|a diario|diari(?:as?|os)|para (?:toda )?(?:la|una|tu) semana|"
@@ -27,8 +29,9 @@ AUTOMATIC = re.compile(
     # «Publica solo los martes» means only on Tuesdays. The feminine and the plural never read that way.
     r"(?:solas?|solos|solo(?=\s*(?:[^\w\s]|$|(?:y|e|mientras|desde|todos|todas|cada|toda|todo)\b))))(?!\w)")
 # Only a denial of that same verb counts. «Sin que toques nada la app responde sola» still claims it.
-DENIED = re.compile(r"\b(?:no|nunca|tampoco)\s+(?:(?:lo|la|los|las|le|les|te|me)\s+)?$")
-DENIED_LABEL = re.compile(r"\b(?:no|sin|nunca|tampoco)\s+(?:(?:es|son|está|están|hay|queda|tiene|usa|nada|ningun[ao]?|un|una)\s+)*$")
+DENIED = re.compile(r"\b(?:(?:no|ni|nunca|tampoco)\s+(?:siempre\s+)?(?:(?:lo|la|los|las|le|les|te|me)\s+)?|ningun[ao]?\s+\w+\s+|ningún\s+\w+\s+)$")
+# «No es del todo automático» denies it. In «no hacés nada y es automático» the denial belongs to another verb.
+DENIED_LABEL = re.compile(r"\b(?:no|sin|nunca|nada|tampoco|ningún|ninguna)\s+(?:(?!(?:y|que|porque|pero)\b)\w+\s+){0,4}$")
 SENTENCE = re.compile(r"[^.?!]+[.?!]*")
 QUESTION = "?"
 OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?)\b")
@@ -66,7 +69,7 @@ def check_announcement(timeline, item, script, review, reject, flag):
     """An announced amount or frequency needs that many pieces, or an explicit adjustment."""
     counts, needed = {}, 0
     for section, text in _surfaces(script, timeline.opening, timeline):
-        for match in ANNOUNCED.finditer(text):
+        for match in ANNOUNCED.finditer(WALKED.sub("", text)):
             counts.setdefault(match["item"], {}).setdefault(_amount(match["count"]), section)
         # Most questions describe what the viewer already lives through. «¿Querés…?» offers something.
         offers = [sentence for sentence in SENTENCE.findall(text) if QUESTION not in sentence or OFFER.search(sentence)]
@@ -95,13 +98,13 @@ def check_announcement(timeline, item, script, review, reject, flag):
              "«delivers» o ajustá lo que promete la apertura.")
 
 
-def check_status(timeline, proof, script, reject):
+def check_status(timeline, proof, script, flag):
     """An idea that nobody has seen working can be told as an idea, never as something that already runs."""
     if proof.get("origin") in OPERATIVE:
         return
     for section, text in _surfaces(script, timeline.opening, timeline):
         if any(not (DENIED_LABEL if claim["label"] else DENIED).search(sentence[:claim.start()]) and not EXAMPLE.search(sentence)
                for sentence in SENTENCE.findall(text) for claim in AUTOMATIC.finditer(sentence)):
-            reject("promise.status", f"En {section} se cuenta como algo que ya funciona solo y la prueba no lo muestra. "
-                   "Mostralo funcionando, documentalo o decí que es una idea o un ejemplo.")
+            flag("promise.status", f"En {section} se cuenta como algo que ya funciona solo y la prueba no lo muestra. "
+                 "Mostralo funcionando, documentalo o decí que es una idea o un ejemplo.")
             return
