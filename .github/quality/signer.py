@@ -11,7 +11,7 @@ from deliveries import live_issue, read_closure
 from github_api import GitHubError, get
 from policy import trusted_accounts
 from receipt_files import MAX_COMMENT_CHARACTERS
-from receipts import DELIVERY, comments, record
+from receipts import DELIVERY, comments, reassessment, record
 from references import REPOSITORY, valid_commit
 from runner import decode_document
 from signatures import SCHEMA, canonical, comment, tested_version
@@ -43,7 +43,10 @@ def select(environment, read=get):
     issue = live_issue(read, endpoint, f'{repository}#{number}')
     closure = read_closure(read, endpoint, issue.get('closed_at'))
     cutoff = issue.get('closed_at') or datetime.now(timezone.utc).isoformat()
-    receipt = record(comments(read, endpoint, issue), DELIVERY, trusted, cutoff, closure.reopened)
+    items = comments(read, endpoint, issue)
+    receipt = record(items, DELIVERY, trusted, cutoff, closure.reopened)
+    if not receipt and closure.identifier and issue.get('state_reason') == 'completed':
+        receipt = reassessment(items, trusted, closure.identifier, cutoff, datetime.now(timezone.utc).isoformat())
     if receipt is None or receipt.invalid_files or receipt.identifier != identifier:
         raise Rejected('El comentario indicado no es el comprobante vigente de la tarea.')
     current = receipt.data.get('current')
