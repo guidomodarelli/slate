@@ -372,15 +372,23 @@ def _halfway(tight, pull, zoom):
     return (sqrt(close * wide) - 1) / zoom
 
 
-def _timeline(events, centers, duration, zoom, span, words=(), *, protected=False, dynamic=True, rests=()):
+def _timeline(events, centers, duration, zoom, span, words=(), *, protected=False, dynamic=True, rests=(),
+              manual_words=()):
     # Aim toward a close talking shot. Avoid magnifying a face that already fills the frame.
     push = min(MAX_PUSH, max(ZOOM_PULL, EYE_SPAN_SOURCE_PX / span - 1)) / DEFAULT_STRENGTH
     phrases_with_steps = repeated_phrases(words)
     angles = {0: 0.0}
     minimum_scales = {}
     pushes = 0
+    explicit = set()
     for event in events:
-        if event["layer"] == "camera" and not any(event["word_index"] in phrase for phrase in phrases_with_steps):
+        if event["layer"] != "camera":
+            continue
+        if event["word_index"] in manual_words:
+            explicit.add(event["start"])
+        elif any(rest.covers(event["start"], event["start"]) for rest in rests):
+            continue
+        if not any(event["word_index"] in phrase for phrase in phrases_with_steps):
             scale = push if event["kind"] == "push" else ZOOM_PULL
             angle = event["strength"] * scale
             if event["kind"] == "push":
@@ -414,7 +422,6 @@ def _timeline(events, centers, duration, zoom, span, words=(), *, protected=Fals
         angles = {0: 0., **{time: scale for time, scale in angles.items() if time > OPENING_BEAT_SECONDS}}
         minimum_scales.pop(0, None)
     # Explicit camera cues keep their time. Suppress automatic steps only inside a marked interval.
-    explicit = {event["start"] for event in events if event["layer"] == "camera"}
     angles = {time: angle for time, angle in angles.items()
               if time == 0 or time in explicit or not any(rest.covers(time, time) for rest in rests)}
     keyframes = []
@@ -508,9 +515,10 @@ def _build(job, words, events, duration, cuts, centers, span, folder, *, protect
     zoom = render_preferences(job).get("zoom", 1.0)
     level = job.get("music_level_db", MUSIC_DEFAULT_LEVEL_DB)
     validate_preferences({"music_level_db": level, "zoom": zoom})
+    manual_words = {cue["word_index"] for cue in job["editorial"].get("cues", []) if not cue.get("automatic")}
     opening = dynamic and not any(rest.covers(0, OPENING_BEAT_SECONDS) for rest in rests)
     timeline = _timeline(events, centers, duration, zoom, span, words, protected=protected, dynamic=dynamic,
-                         rests=rests)
+                         rests=rests, manual_words=manual_words)
     scenes, icons = build_scenes(job, timeline, duration, folder, centers)
     if dynamic:
         from auto_inserts import InsertScene
@@ -528,7 +536,6 @@ def _build(job, words, events, duration, cuts, centers, span, folder, *, protect
     else:
         sounds = _sounds(events, cuts, job.get("b_roll", []), duration)
     # Preserve authored audio cues when an editor simplifies the automatic plan.
-    manual_words = {cue["word_index"] for cue in job["editorial"].get("cues", []) if not cue.get("automatic")}
     manual_times = {event["start"] for event in events
                     if event["layer"] == "sfx" and event["word_index"] in manual_words}
     for sound in sounds:

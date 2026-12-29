@@ -110,7 +110,7 @@ def test_explicit_camera_cue_survives_a_quiet_dynamic_opening(tmp_path):
     from auto_plan import build_job_plan
     (tmp_path / "project.txt").write_text("ritmo: dynamic\ndescanso: 0-2 | gesto | Mostrar el resultado\n")
     job = dict(input=str(tmp_path / "input.mp4"), output=str(tmp_path / "output.mp4"),
-               editorial={}, hook=["El resultado"])
+               editorial={"cues": [{"word_index": 1, "intent": "focus"}]}, hook=["El resultado"])
     words = [dict(word=word, start=index * .6, end=index * .6 + .5)
              for index, word in enumerate("El precio cambió".split())]
     events = [dict(start=.6, word_index=1, layer="camera", kind="push", strength=1)]
@@ -120,3 +120,21 @@ def test_explicit_camera_cue_survives_a_quiet_dynamic_opening(tmp_path):
     automatic = build_job_plan(job, words, [], 6, [], track, 130, tmp_path)
     assert automatic.framing_timeline.cut_times() == []
     assert automatic.framing_timeline.at(0)[1] == 1
+
+
+def test_directed_rest_keeps_only_authored_camera_beats(tmp_path):
+    from auto_plan import build_job_plan
+    from editorial.plan import build_plan
+    (tmp_path / "project.txt").write_text("ritmo: dynamic\ndescanso: 0-10 | gesto | Mostrar el precio\n")
+    text = "El precio cambió. La nueva oferta dura tres días. Después el valor aumenta otra vez."
+    words = [dict(word=word, start=index * .6, end=index * .6 + .5)
+             for index, word in enumerate(text.split())]
+    track = np.tile([540., 800.], (250, 1))
+    for cues in ([], [{"word_index": 1, "intent": "focus"}]):
+        job = dict(input=str(tmp_path / "input.mp4"), output=str(tmp_path / "output.mp4"),
+                   editorial={"cues": cues}, hook=["El precio"])
+        events = build_plan(words, 10, job)
+        camera = [event for event in events if event["layer"] == "camera"]
+        assert len(camera) >= 2
+        plan = build_job_plan(job, words, events, 10, [], track, 130, tmp_path)
+        assert plan.framing_timeline.cut_times() == ([.3] if cues else [])

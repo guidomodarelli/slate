@@ -101,3 +101,13 @@ def test_quoted_reveal_uses_the_same_reference_as_the_unquoted_word():
         pause = Pause("sample", 1, 0, ending, "resultado", 1., 1.85)
         classify(pause, prosody, 1., False, False, natural=True)
         assert decide(pause, PauseOptions(natural=True)).target == .475
+
+
+def test_confirming_the_pause_keeps_the_selected_pacing():
+    prosody = Prosody(energy_jump_db=-8., closing_fall_semitones=-2.)
+    for natural, expected in ((True, .475), (False, .3)):
+        for person, agent in ((None, None), ({"decision": "ok"}, None), (None, {"decision": "ok"})):
+            pause = Pause("sample", 1, 0, "esperá…", "resultado", 1., 1.85)
+            classify(pause, prosody, 1., False, False, natural=natural)
+            options = PauseOptions(natural=natural, marks={"sample": (person, agent)})
+            assert decide(pause, options).target == expected

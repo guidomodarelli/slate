@@ -238,6 +238,7 @@ def _natural_target(pause):
 
 def decide(pause, options):
     """Who decides and the resulting length: --keep-pauses > person's mark > Claude's > --keep-pause > kind."""
+    selected_target = _natural_target if options.natural else class_target
     person, claude = options.marks.get(pause.id, (None, None))
     if options.keep_all:
         pause.decided_by, target = PAUSE_DECIDED_BY_KEEP_PAUSES, None
@@ -247,12 +248,12 @@ def decide(pause, options):
         pause.decided_by = PAUSE_DECIDED_BY_PERSON_MARK if person else PAUSE_DECIDED_BY_CLAUDE_MARK
         decision = mark[PAUSE_MARK_DECISION_KEY]
         target = (None if decision == PAUSE_MARK_KEEP else
-                  UNINTENTIONAL_TARGET_SECONDS if decision == PAUSE_MARK_SHORTEN else class_target(pause))
+                  UNINTENTIONAL_TARGET_SECONDS if decision == PAUSE_MARK_SHORTEN else selected_target(pause))
     elif (normalized(pause.before_text), normalized(pause.after_text)) in options.keep_pairs:
         pause.decided_by, target = PAUSE_DECIDED_BY_KEEP_PAUSE, None
     else:
         pause.decided_by = PAUSE_DECIDED_BY_CLASSIFIER
-        target = _natural_target(pause) if options.natural else class_target(pause)
+        target = selected_target(pause)
     if target is not None and pause.duration - target < MIN_SHORTENING_GAIN_SECONDS:
         target = None
     pause.target = target
