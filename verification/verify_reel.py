@@ -3,7 +3,7 @@
 Revisa: formato y peso, volumen, que ningún corte se coma el principio o el final de una palabra (con la lista
 de cortes <reel>.cuts.json) y el ruido de la habitación del crudo, que la
 última palabra suene completa y, si el motor dejó <reel>.layout.json, que ningún texto se salga del cuadro, se encime
-con otro, caiga en una zona de Instagram o tape la cara. Arma una hoja de cuadros en <carpeta del reel>/review/ con un
+con otro, caiga en una zona de Instagram o tape la cara. Compara la franja de lectura y el tiempo útil del grupo. Arma una hoja de cuadros en <carpeta del reel>/review/ con un
 cuadro por cada cambio de texto, las zonas de Instagram en rojo y la de precaución de arriba en amarillo, para revisar
 a ojo los espacios entre palabras; y, para la revisión como director (AGENTS.md), una hoja a tamaño celu
 (<reel>_phone.jpg) y tiras de cuadros seguidos en cada momento de movimiento rápido (<reel>_motion.jpg).

@@ -2,9 +2,10 @@
 from layout_checks import visibility_runs
 from reel_contracts import KIND_FACE
 
+from thresholds import MIN_WORD_HOLD_SECONDS
 from ..constants import (DRIFT_ENTRY_SECONDS, DRIFT_EXIT_SECONDS, DRIFT_MIN_TRAVEL_SHARE, DRIFT_MIN_REVERSALS,
                          BIG_SCENE_ERROR_MIN_SECONDS, BIG_SCENE_MIN_AREA_SHARE, BIG_SCENE_WARN_MIN_SECONDS,
-                         MIN_ILLUSTRATION_SIDE_PX, MIN_WORD_HOLD_SECONDS, SMALL_ILLUSTRATION_ERROR_SHARE)
+                         MIN_ILLUSTRATION_SIDE_PX, SMALL_ILLUSTRATION_ERROR_SHARE)
 from ..direction import opening_motion
 from ..measures import illustrations_of, is_illustration
 from ..model import GRAPHICS_LAYER, ERROR, WARNING, Finding, rule, span_text

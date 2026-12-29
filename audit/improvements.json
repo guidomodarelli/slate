@@ -4451,6 +4451,22 @@
       ]
     },
     {
+      "id": "R192",
+      "title": "Separá la zona segura de la lectura estable del grupo en vertical",
+      "area": "visual_review",
+      "impact": "high",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#192",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "La misma frase en tres alturas pasaba Instagram. Una entrada y salida largas contaban como tiempo de lectura.",
+      "verified_by": "test_reading_band.py compara alturas, máscaras y 1,50 s nominales frente a 0,30 s útiles. Falta revisión independiente en teléfono.",
+      "files": [
+        "styles/kinetic/auto_plan.py",
+        "verification/layout_checks.py"
+      ]
+    },
+    {
       "id": "M128",
       "title": "Comprobá que el guion entregue la cantidad y el estado que anuncia",
       "area": "verification",
