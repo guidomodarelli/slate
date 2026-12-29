@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from test_script_critique import critiqued
+from test_script_critique import critiqued, freeze
 from test_script_lint import check, refresh as _refresh, reviewed
 
 import script_report
@@ -58,6 +58,8 @@ class SpokenTests(unittest.TestCase):
 
     def test_the_viewer_does_not_fabricate_the_material(self):
         for text in ("Inventá cinco mensajes de clientes.", "Simulá una consulta.", "Armá tres chats de prueba.",
+                     "Pegá cinco mensajes inventados.", "Usá una letra por conversación.",
+                     "Imaginá cinco compradores diferentes y redactá qué te preguntarían.",
                      "Escribí cinco mensajes inventados.", "Ponele una letra a cada mensaje.",
                      "Asignales un número a los chats.", "Redactá cinco mensajes ficticios de tus clientes.",
                      "Escribí cinco mensajes, como si te los hubieran mandado cinco personas distintas.",
@@ -66,7 +68,7 @@ class SpokenTests(unittest.TestCase):
                 self.assertTrue(self.flagged("task.busywork", text))
 
     def test_using_messages_that_already_exist_is_fine(self):
-        for text in ("Copiá los mensajes que te llegaron hoy.", "Escribí el mensaje como se lo dirías a un amigo.",
+        for text in ("Pegá los cinco mensajes que te llegaron hoy.", "Copiá los mensajes que te llegaron hoy.", "Escribí el mensaje como se lo dirías a un amigo.",
                      "Ponele una etiqueta a cada chat.", "No inventes un mensaje.", "Prepará los mensajes de la semana.",
                      "Redactá un mensaje para tu cliente.", "Escribí un mensaje como si hablaras con un amigo.",
                      "Armá una conversación por cada cliente que te escribió.",
@@ -114,6 +116,7 @@ class TransferTests(unittest.TestCase):
         transfer.update(verdict="stuck", answer="No sé qué comparar si no hay recibo.")
         self.assertTrue(any("[critique.transfer]" in issue for issue in check(packet)["errors"]))
         transfer["fix"] = "Decir qué otro comprobante sirve."
+        freeze(packet["review"]["critique"])
         reading = check(packet)["reading"]
         self.assertEqual((reading["decision"], reading["approved"]), ("rewrite", False))
         self.assertTrue(any("Decir qué otro comprobante sirve." == note.get("fix") for note in reading["observations"]))
@@ -149,6 +152,7 @@ class ReportTests(unittest.TestCase):
     def test_the_new_case_and_what_was_missing_reach_the_report(self):
         packet = critiqued()
         packet["review"]["critique"]["transfer"].update(verdict="stuck", fix="Decir qué otro comprobante sirve.")
+        freeze(packet["review"]["critique"])
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "v1.review.json").write_text(json.dumps(packet["review"]), encoding="utf-8")
             Path(folder, "v1.check.json").write_text(json.dumps(check(packet)), encoding="utf-8")

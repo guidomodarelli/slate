@@ -129,3 +129,30 @@ def check_progress(critique, timelines, locate, report, reject):
     _action(critique.get("action"), timelines, reject)
     _order(critique.get("order"), reject)
     _waits(marks, timelines, locate, report)
+    return bool(idle)
+
+
+def complete_step(step, at, sample):
+    """A reaction cites the current screen, even for a silent demonstration or an alternate ending."""
+    if not isinstance(step, dict) or step.get("at") != at or step.get("choice") not in ("stay", "leave"):
+        return False
+    field = step.get("field", "text")
+    quote = clean(step.get("quote"))
+    return (isinstance(field, str) and any(c.isalnum() for c in quote)
+            and any(match_quote(clean(text), quote) for text in sample.get(field, []))
+            and all(explained(step.get(key)) for key in ("understood", "why"))
+            and all(step.get(key) == NOTHING or explained(step.get(key)) for key in ("expects", "question")))
+
+
+def check_application(reply, intention, timelines, locate, reject):
+    """Check the unprompted transfer and the value of the task before seeing the author's proof."""
+    if not explained(reply.get("summary")):
+        reject("summary", "Explicá con tus palabras qué entendiste al final en summary.")
+    stuck = check_transfer(reply.get("transfer"), intention, timelines, locate, reject)
+    task = reply.get("utility")
+    if (not locate(timelines, task) or task.get("verdict") not in ("useful", "remove", "replan")
+            or not all(explained(task.get(key)) for key in ("situation", "without", "why"))
+            or (task["verdict"] != "useful" and not explained(task.get("fix")))):
+        reject("utility", "Citá el paso decisivo, la situación real (situation), qué harías sin la herramienta (without) "
+               "y por qué (why). Usá useful, remove o replan en verdict. Para cambiar algo, proponé un fix.")
+    return stuck
