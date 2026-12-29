@@ -363,6 +363,33 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(script_report.main([str(path)]), 1)
         return errors.getvalue()
 
+    def test_an_old_positive_check_needs_a_blind_reader_and_a_countercheck(self):
+        for missing in ("blind", "test"):
+            packet = critiqued()
+            review = packet["review"]
+            report = check(packet)
+            if missing == "blind":
+                report["reading"]["blind"] = False
+            else:
+                del review["critique"]["perspectives"]["skeptic"]["test"]
+                report["reading"]["critique"] = script_report.critique_key(review["critique"])
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as folder:
+                path = self.save(folder, "v1", review, report)
+                self.assertIn("Repetí el control", self.refused(path))
+
+    def test_the_summary_keeps_the_reason_for_disagreement_and_the_spoken_alternative(self):
+        def disputed(_, critique):
+            critique["map"][0]["fix"] = "Me lo dieron en el taller."
+            critique["disagreements"] = [{"about": "Cuándo mostrar la hora",
+                                           "between": [{"by": "Sesión de guion", "position": "En el primer cuadro."},
+                                                       {"by": "Lectura externa", "position": "Al ver la foto."}]}]
+        entries = self.rounds(8, change=disputed)
+        text = script_report.write(entries)
+        for part in ("Cuándo mostrar la hora", "En el primer cuadro.", "Al ver la foto.", "Sin resolver",
+                     "Me lo dieron en el taller.", entries[0]["critique"]["perspectives"]["skeptic"]["test"]):
+            self.assertIn(part, text)
+        self.assertNotIn("Listo para grabar", text)
+
     def test_the_report_never_approves_what_the_check_rejected(self):
         cases = {
             "autor": lambda critique: critique.update(author="Lectura externa"),

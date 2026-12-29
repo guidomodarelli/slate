@@ -78,6 +78,8 @@ def critiqued(packet=None):
         "order": {"alternative": "Empezar por la hora de la foto y después el taller.", "keep": "original",
                   "why": "Sin el taller la hora no llama la atención."},
     }
+    packet["review"]["critique"]["perspectives"]["skeptic"]["test"] = (
+        "Sin la foto todavía hay una hora en el recibo, pero nada permite contrastarla.")
     return packet
 
 
@@ -95,6 +97,29 @@ class CritiqueTests(unittest.TestCase):
         self.assertEqual((reading["decision"], reading["score"], reading["approved"], reading["pendingScores"]),
                          ("candidate", "8", True, []))
         self.assertEqual(reading["critique"], critique_key(critiqued()["review"]["critique"]))
+
+    def test_the_countercheck_is_required_even_when_the_reader_agrees(self):
+        packet = critiqued()
+        skeptic = packet["review"]["critique"]["perspectives"]["skeptic"]
+        del skeptic["test"]
+        self.problem(packet, "skeptic")
+        for value in ("OK", None, skeptic["finding"].upper(), skeptic["finding"].rstrip("."), skeptic["quote"]):
+            with self.subTest(value=value):
+                skeptic["test"] = value
+                self.problem(packet, "skeptic")
+
+    def test_a_prior_verdict_cannot_supply_the_blind_reading_or_erase_a_rejection(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        critique["readers"][0].update(context="exposed", saw="Ya conocía el dictamen del autor.")
+        result = check(packet)
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["reading"]["decision"], "pending")
+        self.assertFalse(result["reading"]["approved"])
+        packet["script"]["estado"] = "por grabar"
+        self.problem(packet, "decision")
+        critique["scores"] = scored(6)
+        self.assertEqual(check(packet)["reading"]["decision"], "replan")
 
     def test_the_author_cannot_approve_alone_even_with_a_different_spelling(self):
         packet = critiqued()

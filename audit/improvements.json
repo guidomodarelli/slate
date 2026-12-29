@@ -4541,6 +4541,28 @@
         "verification/script_report.py",
         "skill-rules/revisor-guion.md"
       ]
+    },
+    {
+      "id": "M134",
+      "title": "Exigir una contraprueba y una primera lectura limpia antes de aprobar un guion",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión independiente, #207.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Una lectura que conocía el cierre podía aprobar. Los revisores detectaban la respuesta ausente y pasaban por alto instrucciones sin propósito y diálogos poco creíbles. Se comprobó con textos de prueba, sin adelantarles las objeciones.",
+      "verified_by": "test_script_critique cubre lecturas expuestas, rechazos, contraprueba ausente o repetida y un caso válido. test_script_independence verifica la regla en los cuatro pares de agentes. En el ensayo editorial se conservó una comparación útil ante críticas sin evidencia y se descartó al desaparecer la diferencia.",
+      "files": [
+        "AGENTS.md",
+        "skill-rules/revisor-guion.md",
+        "skill-rules/revisor-reels.md",
+        "verification/script_lint/critique.py",
+        "verification/tests/test_script_critique.py",
+        "verification/tests/test_script_independence.py",
+        "verification/director_review.md",
+        "verification/studio.md"
+      ]
     }
   ],
   "renamed_paths": [

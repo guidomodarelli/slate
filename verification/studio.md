@@ -2,6 +2,8 @@
 
 Esta guía rige para cada perfil, proyecto, motor y encuadre de Slate. El gancho, las inserciones, las frases recuperadas y la última palabra tienen la misma protección que el cuerpo. Una bajada de intensidad puede ser expresiva. Un cambio accidental de micrófono, sala o tratamiento exige corrección.
 
+Antes de leer la opinión de otra IA, fijá qué palabras oís en el empalme más dudoso y qué pausa necesitás para entender la frase. Contrastá contra la fuente y el MP4 a igual nivel, también con la mezcla en mono bajo. Si la fuente estaba bien y el efecto oculta una consonante, registrá ese instante en la escucha existente aunque el medidor esté en rango. Descartá una alarma falsa solo tras escucharla. Si falta la versión, dejá pendiente ese contraste.
+
 ## De la grabación a la voz elegida
 
 | Momento | Qué debe quedar comprobado antes de avanzar |
