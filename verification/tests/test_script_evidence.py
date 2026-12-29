@@ -47,13 +47,14 @@ class QuantityTests(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(keys(text), [])
         self.assertEqual(keys("Lo hacés en un día."), [("día", 1.0)])
-        for text in ("Recupera una venta por día.", "Recuperás una venta.", "Cae 1 venta por día."):
+        for text in ("Recupera una venta por día.", "Recuperás una venta.", "Perdés una venta.", "Entra una venta por día."):
             self.assertIn(("venta", 1.0), keys(text), text)
+        self.assertEqual(keys("Conseguí un turno en el taller. Sumá un pedido."), [])
 
     def test_a_large_number_without_a_unit_is_a_figure_when_it_measures_something(self):
         for text, value in (("Te ahorra 2 mil por mes.", 2_000), ("Te ahorra dos mil por mes.", 2_000), ("Son 2.000 por mes.", 2_000),
                             ("Entran 30000 por mes.", 30_000), ("Gastás mil por día.", 1_000), ("Son 2 mil millones.", 2_000_000_000),
-                            ("La multa es 30 mil.", 30_000), ("La factura es treinta mil.", 30_000), ("Lo vieron 2.000 personas.", 2_000),
+                            ("La multa es 30 mil.", 30_000), ("La factura es treinta mil.", 30_000), ("El taller factura 30.000 por mes.", 30_000), ("Lo vieron 2.000 personas.", 2_000),
                             ("Lo vieron dos mil personas.", 2_000), ("Cobré 30000.", 30_000), ("Ahorrate 30000.", 30_000)):
             with self.subTest(text):
                 self.assertEqual(keys(text), [("", float(value))])
@@ -83,6 +84,14 @@ class QuantityTests(unittest.TestCase):
             self.assertEqual(hours_outside("La foto es de las 23.", spans), [])
             self.assertEqual(hours_outside("La foto es de las 3 de la madrugada.", spans), [])
             self.assertEqual(hours_outside("La foto es de las 14.", spans), ["14"])
+        self.assertEqual(hours_between("Estuvo de 18 a 8."), [(1080, 1920)])
+        self.assertEqual(hours_between("Estuvo de seis de la tarde a ocho."), [(1080, 1200)])
+
+    def test_twelve_at_night_is_midnight(self):
+        spans = hours_between("Estuvo de las nueve de la noche a las doce de la noche.")
+        self.assertEqual(spans, [(1260, 1440)])
+        self.assertEqual(hours_outside("La foto es de las 10 de la mañana.", spans), ["10 de la mañana"])
+        self.assertEqual(hours_between("Estuvo de las doce de la noche a las seis de la mañana."), [(0, 360)])
 
 
 class SupportTests(unittest.TestCase):
