@@ -84,16 +84,18 @@ def _risk(risk, idle, timelines, locate, reject):
 # Keep full-match narrow: «guardá el comprobante» can be the useful part of a demonstration.
 REQUEST_ONLY = re.compile(
     r"(?:(?:compartí|comparte|compartilo|compártelo|guardá|guarda|guardalo|guárdalo|comentá|comenta|mandá|mandalo)"
-    r"(?: (?:este|el|mi|ese) (?:video|reel|post|mensaje))?|"
-    r"(?:seguime|seguinos|sígueme|suscribite|suscríbete|escribime|consultame|preguntame|dale like|visitá mi perfil)|"
+    r"(?: (?:esto|(?:este|el|mi|ese) (?:video|reel|post|mensaje)))?"
+    r"(?: (?:con|a) (?:tus|los|mis) (?:amigos|contactos|seguidores|compañeros))?|"
+    r"(?:seguime|seguinos|sígueme|suscribite|suscríbete|escribime|consultame|preguntame|dale (?:like|me gusta)|visitá mi perfil)|"
     r"(?:dejá|deja) (?:un|tu) comentario|(?:tocá|apretá) el botón)"
-    r"(?: por favor)?")
+    r"(?: ahora| hoy| ya| por favor)*")
 
 
 def request_only(anchor):
     """A request alone does not establish why someone would act, wherever it appears."""
-    words = " ".join(re.findall(r"\w+", clean(anchor.get("quote"))))
-    return bool(REQUEST_ONLY.fullmatch(words))
+    parts = re.split(r"[,;.!?¡¿]+|\s+(?:y|o)\s+", clean(anchor.get("quote")))
+    requests = [" ".join(re.findall(r"\w+", part)) for part in parts if part.strip()]
+    return bool(requests) and all(REQUEST_ONLY.fullmatch(words) for words in requests)
 
 
 def _action(action, timelines, reject):
