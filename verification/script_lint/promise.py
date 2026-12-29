@@ -37,8 +37,9 @@ DENIED_LABEL = re.compile(
 PROCESS = r"(?:proceso|flujo|automatización|escena|sistema|funcionamiento)"
 ILLUSTRATION = r"(?:ejemplo(?: inventado)?|simulación|simulad[ao]|fictici[oa]|hipotétic[ao])"
 PROCESS_LABEL = re.compile(
-    rf"\b(?:imaginá|supongamos) que\b|\b{PROCESS} (?:como |de )?{ILLUSTRATION}\b|"
-    rf"\b{ILLUSTRATION} (?:del? |de la ){PROCESS}\b|^{ILLUSTRATION}(?:[.:!]|$)")
+    rf"\b{PROCESS} (?:como |de )?{ILLUSTRATION}\b|"
+    rf"\b{ILLUSTRATION} (?:del |de (?:(?:la|un|una) )?){PROCESS}\b|^{ILLUSTRATION}[.!]?$")
+HYPOTHESIS = re.compile(r"\b(?:imaginá|supongamos) que\b")
 SENTENCE = re.compile(r"[^.?!]+[.?!]*")
 QUESTION = "?"
 OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?)\b")
@@ -106,15 +107,15 @@ def check_announcement(timeline, item, script, review, reject, flag):
              "«delivers» o ajustá lo que promete la apertura.")
 
 
-def _illustrative(text):
+def _illustrative(text, claim):
     """A fictitious input can still be used to claim a real automation."""
-    return bool(PROCESS_LABEL.search(text.strip()))
+    return PROCESS_LABEL.search(text.strip()) or HYPOTHESIS.search(text, 0, claim.start())
 
 
 def _labelled(timeline, section):
     """The image of the same block can say it is an example, so the voice does not have to repeat it."""
     fields = timeline.fields.get(section, {})
-    return any(_illustrative(value) for field in ("card", "shot") for value in fields.get(field, []))
+    return any(PROCESS_LABEL.search(value.strip()) for field in ("card", "shot") for value in fields.get(field, []))
 
 
 def check_status(timeline, proof, script, flag):
@@ -124,7 +125,8 @@ def check_status(timeline, proof, script, flag):
     for section, text in _surfaces(script, timeline.opening, timeline):
         if _labelled(timeline, section):
             continue
-        if any(not (DENIED_LABEL if claim["label"] else DENIED).search(sentence[:claim.start()]) and not _illustrative(sentence)
+        if any(not (DENIED_LABEL if claim["label"] else DENIED).search(sentence[:claim.start()])
+               and not _illustrative(sentence, claim)
                for sentence in SENTENCE.findall(text) for claim in AUTOMATIC.finditer(sentence)):
             flag("promise.status", f"En {section} se cuenta como algo que ya funciona solo y la prueba no lo muestra. "
                  "Mostralo funcionando, documentalo o decí que es una idea o un ejemplo.")

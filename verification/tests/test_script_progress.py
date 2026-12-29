@@ -94,6 +94,7 @@ class PromiseTests(unittest.TestCase):
 
     def test_an_illustrative_message_does_not_make_automation_illustrative(self):
         for label in ("Comentario de ejemplo", "Consulta ficticia", "Mensaje simulado",
+                      "Ejemplo: consulta ficticia", "Ejemplo: «¿Cuánto sale?»", "Imaginá que llega esta consulta",
                       "Ejemplo de la consulta", "Mensaje de un cliente (ejemplo)", "Ejemplo de comentario", "Ejemplo de una consulta", "Ejemplo de consulta"):
             packet = reviewed()
             packet["openings"][1].update(placa=label, dice="Cada consulta se convierte sola en un reel.")
@@ -107,6 +108,7 @@ class PromiseTests(unittest.TestCase):
 
     def test_the_image_can_say_that_it_is_an_example(self):
         for image, accepted in (({"pantalla": "Ejemplo inventado"}, True),
+                                ({"pantalla": "Ejemplo de un proceso"}, True),
                                 ({"tomas": [{"accion": "Rotulá la escena como ejemplo inventado."}]}, True),
                                 ({"pantalla": "La app"}, False)):
             packet = reviewed()
