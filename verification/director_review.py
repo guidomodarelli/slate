@@ -82,12 +82,14 @@ def _disagreements(report, duration):
     notes = []
     for entry in entries:
         between = entry.get("between") if isinstance(entry, dict) else None
-        if (not isinstance(between, list) or entry.get("criterion") not in CRITERIA or not _valid_time(entry, duration, None)
+        if (not isinstance(between, list) or not _text(entry.get("criterion"))
+                or entry["criterion"] not in CRITERIA or not _valid_time(entry, duration, None)
                 or not all(isinstance(side, dict) and _text(side.get("by")) and _text(side.get("position")) for side in between)
                 or len({" ".join(side["by"].casefold().split()) for side in between}) < 2):
             raise ValueError("cada desacuerdo necesita criterio, segundo y lo que sostuvo cada parte. Tienen que ser dos distintas")
         where = f"{CRITERIA[entry['criterion']]} a los {entry['at']} s"
-        if entry.get("decision") not in SETTLED or not _text(entry.get("evidence")):
+        if (not _text(entry.get("decision")) or entry["decision"] not in SETTLED
+                or not _text(entry.get("evidence")) or len(entry["evidence"].split()) < 2):
             raise ValueError(f"{where}, falta resolver el desacuerdo. Comprobá ese tramo y anotá evidence y decision (keep o fix)")
         if entry["decision"] == FIX:
             raise ValueError(f"{where}, la objeción se confirmó. {entry['evidence']} Corregilo y revisá el video nuevo")

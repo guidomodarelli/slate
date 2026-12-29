@@ -58,7 +58,7 @@ def test_comparison_keeps_failures_and_does_not_reward_a_missed_word():
     trial = dict(good, expected=["hasta"], detected=["hasta"], quality=True, independent=True, cold=True)
     baseline = [dict(trial, attempts=[*trial["attempts"], attempt("c", "claude", CLAUDE)])]
     assert improves(baseline, [trial]), MESSAGE
-    for change in (dict(detected=[]), dict(quality=False), dict(independent=False), dict(cold=False),
+    for change in (dict(attempts=[dict(good["attempts"][0], version="v2")]), dict(detected=[]), dict(quality=False), dict(independent=False), dict(cold=False),
                    dict(approved=False), dict(piece="otro"), dict(attempts=[attempt("d", "claude", None)])):
         assert not improves(baseline, [dict(trial, **change)]), MESSAGE
     assert not improves([trial], [trial]), MESSAGE

@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 226 hechas (51 sin commit todavía) · 4 en curso · 7 pendientes (alto 3, medio 4, bajo 4).
+**Resumen:** 227 hechas (52 sin commit todavía) · 4 en curso · 7 pendientes (alto 3, medio 4, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (226)
+## Hecho (227)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -236,6 +236,7 @@
 | 2026-12-29 | *sin commit todavía* | M138 | **Fijar la pieza original antes de reescribirla y nombrar lo que falta.** Nada unía el crudo, el corte, la versión, el guion y la primera lectura de una pieza. En el piloto el título del encargo no coincidía con el del archivo, había veintiséis versiones, un guion distinto con un identificador casi igual y se había grabado una apertura que no era la principal. | test_reference_piece fija una cadena sintética, rechaza una copia rearmada, deja pendiente lo que falta, rechaza resultados sin fuente o de otro video y lecturas del autor o de otras aperturas, y conserva el registro al repetirlo. Se usó con la pieza real sin modificarla. |
 | 2026-12-29 | *sin commit todavía* | M139 | **Que ningún comando le abra un aviso de permiso a la persona.** Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado. | test_plain_commands_guard.py corre el hook con los comandos que debe frenar, los parecidos que debe dejar pasar, eventos ilegibles y un texto largo sin cierre. |
 | 2026-12-29 | *sin commit todavía* | M140 | **Distinguir el reel que recibió la consulta del que salió de ella.** El plan visual seguía el canal, la persona y los datos de una consulta, pero aceptaba el comentario debajo del mismo reel que esa consulta había inspirado. Tampoco notaba un título que repite la pregunta. | test_visual_narrative acepta el recorrido completo y rechaza el comentario puesto en la publicación nueva, la publicación anterior a su consulta, el comentario en un reel que todavía no salió y el título que repite el mensaje. Se quitó cada protección en una copia y las pruebas lo detectaron. Un título que repite la idea con otras palabras lo ve quien lee. |
+| 2026-12-29 | *sin commit todavía* | M155 | **Separar la lectura a ciegas de los resultados posteriores.** La entrega del desarrollo incluía el registro de resultados si venía junto al guion. Se reproduce con métricas junto a las líneas y una evaluación dentro de una toma. | La prueba test_a_blind_reading_does_not_receive_results_even_after_the_openings detectó la filtración. Después se preservaron voz, acción y todas las reacciones iniciales sin entregar resultados. |
 
 ## En curso (4)
 

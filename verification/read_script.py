@@ -116,6 +116,24 @@ def react(script, folder, reaction):
     return _show(script, labels, pending[1]) if len(pending) > 1 else {"faltan": [], "sigue": "reveal"}
 
 
+# A script may have been enriched with publication data or later reviews. Only
+# script fields can enter the reader's copy, including inside shots and variants.
+SCRIPT_FIELDS = frozenset({
+    "cierre_tomas", "movimiento", "postura", "gesto", "transicion",
+    "titulo", "descripcion", "gancho", "ganchos_extra", "lineas", "partes", "cierre", "cierres_extra", "cierre_como_decirlo",
+    "dice", "texto", "tomas", "plano", "lugar", "accion", "placa", "pantalla", "como_decirlo", "formato",
+    "nota", "angulo", "intencion", "forma", "pedido", "tipo", "palabra", "que", "segundos", "ritmo",
+})
+
+
+def _script_copy(value):
+    if isinstance(value, dict):
+        return {key: _script_copy(item) for key, item in value.items() if key in SCRIPT_FIELDS}
+    if isinstance(value, list):
+        return [_script_copy(item) for item in value]
+    return value
+
+
 def reveal(script, folder):
     """Open the whole script only when every first reaction is already stored."""
     labels = _order(script, folder)
@@ -128,7 +146,7 @@ def reveal(script, folder):
         raise ReadingError("Las reacciones son de personas distintas. Cada una hace su lectura en otra carpeta.")
     first = {"by": readers.pop(), "openings": openings_key(openings_of(script)), "shown": list(labels.values()),
              "reactions": {labels[label]: {key: note[key] for key in KEPT[1:] if key in note} for label, note in notes.items()}}
-    return {"first": first, "script": script}
+    return {"first": first, "script": _script_copy(script)}
 
 
 def evidence(review):

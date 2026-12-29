@@ -32,6 +32,15 @@ class TrialTests(unittest.TestCase):
         result = bench.score(self.key, responses, self.trials, self.answers)
         return sum(truth.get(kind, 0) for role in result["counts"].values() for truth in role.values())
 
+    def test_pasting_the_entire_piece_does_not_locate_a_defect(self):
+        for trial in self.trials:
+            answer = self.answers[trial["id"]]
+            if answer["truth"] != bench.DEFECT:
+                continue
+            with self.subTest(trial=trial["id"]):
+                response = {"verdict": bench.CHANGE, "where": " ".join(trial["material"] + trial["screen"])}
+                self.assertEqual(bench.outcome(trial, answer, response), "missed")
+
     def test_every_trial_has_an_answer_whose_passage_exists(self):
         self.assertEqual({trial["id"] for trial in self.trials}, set(self.answers))
         self.assertEqual({answer["truth"] for answer in self.answers.values()}, set(bench.RIGHT))

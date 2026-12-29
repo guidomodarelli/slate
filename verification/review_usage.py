@@ -130,7 +130,7 @@ def improves(reference, candidate):
     """Only compare matched trials with independent quality checks and identical models."""
     def signature(record):
         return (record["piece"], record["approved"], record["cold"], tuple(sorted(record["expected"])),
-                frozenset((call["stage"], call["role"], call["provider"], call["model"]) for call in record["attempts"]))
+                frozenset((call["version"], call["stage"], call["role"], call["provider"], call["model"]) for call in record["attempts"]))
 
     for record in [*reference, *candidate]:
         if (record.get("quality") is not True or record.get("independent") is not True
