@@ -70,6 +70,22 @@ class PromiseTests(unittest.TestCase):
         packet["script"]["descripcion"] = "Las 4 ideas del video."
         self.assertIn("promise.count", self.codes(packet))
 
+    def test_repeating_the_amount_in_the_body_does_not_deliver_it(self):
+        packet = reviewed()
+        packet["script"]["titulo"] = "Tres ideas para revisar una multa"
+        self.assertRegex(self.codes(packet), r"promise\.(enough|delivers)")
+        packet["script"]["partes"][0]["texto"] += " Estas son las tres ideas."
+        self.assertRegex(self.codes(packet), r"promise\.(enough|delivers)")
+
+    def test_the_image_can_say_that_it_is_an_example(self):
+        for image, accepted in (({"pantalla": "Ejemplo inventado"}, True),
+                                ({"tomas": [{"accion": "Rotulá la escena como ejemplo inventado."}]}, True),
+                                ({"pantalla": "La app"}, False)):
+            packet = reviewed()
+            packet["script"]["partes"].append({"texto": "La app responde sola.", **image})
+            with self.subTest(image=image):
+                self.assertEqual("promise.status" not in self.codes(packet), accepted)
+
     def test_a_month_of_content_and_a_described_amount_are_also_promises(self):
         for claim, amount in (("Contenido para todo el mes.", 30), ("¿Querés contenido para toda la semana?", 7), ("Siete grandes ideas.", 7),
                               ("Corregilo en dos pasos.", 2)):

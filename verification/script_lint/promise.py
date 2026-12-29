@@ -70,7 +70,7 @@ def check_announcement(timeline, item, script, review, reject, flag):
     counts, needed = {}, 0
     for section, text in _surfaces(script, timeline.opening, timeline):
         for match in ANNOUNCED.finditer(WALKED.sub("", text)):
-            counts.setdefault(match["item"], {}).setdefault(_amount(match["count"]), section)
+            counts.setdefault(match["item"], {}).setdefault(_amount(match["count"]), []).append(section)
         # Most questions describe what the viewer already lives through. «¿Querés…?» offers something.
         offers = [sentence for sentence in SENTENCE.findall(text) if QUESTION not in sentence or OFFER.search(sentence)]
         for offer in offers if section in PROMISES else ():
@@ -79,11 +79,12 @@ def check_announcement(timeline, item, script, review, reject, flag):
                              else 1 if WEEKLY.search(offer) else 0)
     for name, amounts in counts.items():
         if len(amounts) > 1:
-            places = " y ".join(f"{amount} en {section}" for amount, section in sorted(amounts.items()))
+            places = " y ".join(f"{amount} en {sections[0]}" for amount, sections in sorted(amounts.items()))
             flag("promise.count", f"Se anuncian cantidades distintas de {name}, {places}. Dejá una sola.")
     # A numbered list already cites each element through its pattern.
     listed = isinstance(item.get("pattern"), dict) and item["pattern"].get("id") == 9
-    promised = [amount for amounts in counts.values() for amount, section in amounts.items() if section in PROMISES]
+    promised = [amount for amounts in counts.values() for amount, sections in amounts.items()
+                if any(section in PROMISES for section in sections)]
     if listed and not needed:
         return
     needed = max([needed, *promised])
@@ -98,11 +99,19 @@ def check_announcement(timeline, item, script, review, reject, flag):
              "«delivers» o ajustá lo que promete la apertura.")
 
 
+def _labelled(timeline, section):
+    """The image of the same block can say it is an example, so the voice does not have to repeat it."""
+    fields = timeline.fields.get(section, {})
+    return any(EXAMPLE.search(value) for field in ("card", "shot") for value in fields.get(field, []))
+
+
 def check_status(timeline, proof, script, flag):
     """An idea that nobody has seen working can be told as an idea, never as something that already runs."""
     if proof.get("origin") in OPERATIVE:
         return
     for section, text in _surfaces(script, timeline.opening, timeline):
+        if _labelled(timeline, section):
+            continue
         if any(not (DENIED_LABEL if claim["label"] else DENIED).search(sentence[:claim.start()]) and not EXAMPLE.search(sentence)
                for sentence in SENTENCE.findall(text) for claim in AUTOMATIC.finditer(sentence)):
             flag("promise.status", f"En {section} se cuenta como algo que ya funciona solo y la prueba no lo muestra. "
