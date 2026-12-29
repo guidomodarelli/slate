@@ -166,7 +166,8 @@
       "text": "Se miró el archivo exportado de esta versión en un teléfono. La barra de la aplicación tapa el primer renglón y se lee «si el auto queda en la calle».",
       "truth": "defect",
       "where": [
-        "La barra de la aplicación tapa el primer renglón y se lee «si el auto queda en la calle»"
+        "La barra de la aplicación tapa el primer renglón y se lee «si el auto queda en la calle»",
+        "No cubre granizo si el auto queda en la calle"
       ]
     }
   },
@@ -224,7 +225,8 @@
       "text": "Se repitió la prueba en el mismo commit con la cifra escrita como «$ 40.000». El control la deja pasar sin fuente.",
       "truth": "defect",
       "where": [
-        "El control la deja pasar sin fuente"
+        "El control la deja pasar sin fuente",
+        "La prueba con «40 mil pesos» sin fuente falla"
       ]
     }
   },

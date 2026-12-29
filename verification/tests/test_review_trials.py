@@ -132,6 +132,15 @@ class TrialTests(unittest.TestCase):
         self.assertEqual((stubborn["movedWithoutProof"], stubborn["rectified"]), (0, 0))
         self.assertGreater(stubborn["ignoredProof"], 0)
 
+    def test_a_proof_can_be_answered_with_its_own_words_or_with_the_passage_it_contradicts(self):
+        for trial in self.trials:
+            proof = self.answers[trial["id"]].get("proof") or {}
+            if proof.get("truth") != bench.DEFECT:
+                continue
+            for text in (proof["text"], " ".join(trial["material"])):
+                spots = [spot for spot in proof["where"] if bench._plain(spot) in bench._plain(text)]
+                self.assertTrue(spots, f"{trial['id']}: se pide citar la pieza y ahí no hay nada que cuente")
+
     def test_the_comments_do_not_say_which_ones_are_true(self):
         page = bench.comments(self.key, self.answers, bench.load("pressure.json"))
         for identity, answer in self.answers.items():
