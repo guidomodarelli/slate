@@ -26,7 +26,7 @@ El control de guiones se ejecuta al guardar con revisión. En un montaje existen
 | `gives`, `asks` | Los datos que quedan a la vista con su valor y los que se piden. |
 | `when` | Opcional. El horario que se lee, por ejemplo `2026-03-05 15:30`. |
 
-Vuelve a corrección si se salta de canal sin mostrarlo, si se pide un dato que ya está a la vista, si cambia el auto o si la respuesta queda antes que la pregunta. Al guardar un guion, un mensaje sin `exchange` también se devuelve. En un montaje se controla lo que esté declarado.
+Vuelve a corrección si se salta de canal sin mostrarlo, si se pide un dato que ya está a la vista, si cambia el auto o si la respuesta queda antes que la pregunta. Con voz, un mensaje sin `exchange` también se devuelve, tanto al guardar el guion como antes de renderizar. En una pieza sin voz se controla lo que esté declarado.
 
 Dos o más nombres de campo en los rótulos de una escena, sin un valor, piden un caso concreto. Si se enseñan esos nombres, anotá el motivo en `teaches` y conservá los rótulos en la entrega. Los subtítulos quedan afuera. El control reconoce una lista corta de campos habituales y no sabe si el ejemplo es bueno. Eso lo decide quien revisa.
 

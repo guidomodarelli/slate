@@ -297,6 +297,15 @@ class ConcreteExampleTests(unittest.TestCase):
         self.returned("Indicá en exchange")
         self.assertEqual(len(check_story(self.story)), 3)
 
+    def test_a_voiced_recording_also_needs_the_case_of_each_message(self):
+        words = timed_words(self.story["hooks"][0]["spoken"])
+        self.assertEqual(len(check_recording(self.story, words, None, silent=False)), 3)
+        del self.first["exchange"]
+        with self.assertRaisesRegex(ValueError, "Indicá en exchange"):
+            check_recording(self.story, words, None, silent=False)
+        self.story["hooks"][0]["silent_reason"] = "La historia se entiende sin voz."
+        self.assertEqual(len(check_recording(self.story, [], None, silent=True)), 3)
+
 
 class RubricTests(unittest.TestCase):
     def test_uncertain_first_exposure_requires_explicit_disclosure(self):
