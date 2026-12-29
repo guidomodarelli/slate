@@ -60,6 +60,11 @@ def located(timelines, point):
     return found if found and any(character.isalnum() for character in found.quote) else None
 
 
+def same_context(first, reply):
+    """A later disclosure must never disappear when a reading is saved."""
+    return all(key not in reply or (key in first and reply[key] == first[key]) for key in ("context", "saw"))
+
+
 def valid_exposure(reader):
     return ((reader.get("context") == CLEAN and "saw" not in reader)
             or (reader.get("context") == EXPOSED and explained(reader.get("saw"))))
@@ -111,6 +116,8 @@ def check_first_reading(first, openings, readers, reject):
     reactions = first.get("reactions")
     for number in range(1, len(openings) + 1):
         reaction = reactions.get(f"G{number}") if isinstance(reactions, dict) else None
+        if isinstance(reaction, dict) and not same_context(first, reaction):
+            reject("context", "Cambió el contexto de la reacción. Repetí la lectura con otra persona.")
         if not complete_reaction(reaction):
             reject("first", f"En G{number} falta qué se entendió al segundo, a los tres y a los seis, qué se espera "
                             "descubrir, por qué alguien se iría o si mejora empezando por la segunda frase.")
@@ -267,7 +274,8 @@ def check_critique(script, openings, timelines, review, report):
         steps = first.get("steps")
         expected = list(passages(script))
         if (not isinstance(steps, list) or len(steps) != len(expected)
-                or not all(complete_step(step, at, sample) for step, (at, sample) in zip(steps, expected))):
+                or not all(complete_step(step, at, sample) and same_context(first, step)
+                           for step, (at, sample) in zip(steps, expected))):
             reject("steps", "Falta una reacción al texto mostrado o no respeta el orden de los tramos.")
         if first.get("response") != response_key(first, critique.get("transfer"), critique.get("utility")):
             reject("first", "Copiá first, transfer y utility completos de la misma lectura.")

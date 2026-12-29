@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from script_lint.contrast import evidence_points  # noqa: E402
 from script_lint.critique import (IMPRESSIONS, NEEDS_IMAGE, SECONDS, complete_reaction, critique_key,
-                                  located, openings_key, valid_exposure, visible_actions)  # noqa: E402
+                                  located, openings_key, same_context, valid_exposure, visible_actions)  # noqa: E402
 from script_lint.reader_copy import passages, reading_version, response_key, script_copy  # noqa: E402
 from script_lint.evidence import meaningful  # noqa: E402
 from script_lint.progress import check_application, complete_step  # noqa: E402
@@ -149,6 +149,8 @@ def _answer(folder, at, first, incoming, validate):
     reply = _load(path, "Falta la respuesta guardada.") if stored else incoming
     if not isinstance(reply, dict) or reply.get("at") != at or reply.get("by") != first["by"]:
         raise ReadingError(f"Se espera la respuesta de quien empezó la lectura al tramo {at}. Revisá by y at.")
+    if not same_context(first, reply):
+        raise ReadingError("Cambió el contexto. Empezá otra lectura y declaralo en saw. Para aprobar, pedí otra lectura a ciegas.")
     previous = response_key(first, None, None)
     if stored and reply.get("previous") != previous:
         raise ReadingError("El tramo guardado pertenece a otra versión.")

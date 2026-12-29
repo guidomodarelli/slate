@@ -26,7 +26,8 @@ class ExposureTests(unittest.TestCase):
             self.assertNotIn("once", str(first))
             step = dict(by="Lectura externa", at="B1", quote="el taller", understood="El auto estaba en el taller.",
                         expects="Van a comparar dos horarios.", question="¿Qué hora?", choice="stay", why="Necesito la hora.")
-            for invalid in [dict(step, at="B2"), dict(step, by="Otra lectora"), dict(step, quote="las once"), {}]:
+            for invalid in [dict(step, context="exposed", saw="Ya vi la hora del taller."),
+                            dict(step, saw="El archivo decía las once."), dict(step, at="B2"), dict(step, by="Otra lectora"), dict(step, quote="las once"), {}]:
                 with self.assertRaises(read_script.ReadingError):
                     read_script.reveal(script, folder, invalid)
                 self.assertEqual(read_script.reveal(script, folder), first)
@@ -36,6 +37,17 @@ class ExposureTests(unittest.TestCase):
             with self.assertRaises(read_script.ReadingError):
                 read_script.reveal(script, folder, step)
             self.assertEqual(read_script.reveal(script, folder), following)
+
+    def test_a_late_warning_prevents_a_blind_approval(self):
+        for location in ("reaction", "step"):
+            with self.subTest(location=location):
+                packet = critiqued()
+                critique = packet["review"]["critique"]
+                first = critique["first"]
+                reply = first["reactions"]["G1"] if location == "reaction" else first["steps"][0]
+                reply.update(context="exposed", saw="La etiqueta decía las once.")
+                freeze(critique)
+                self.assertEqual(check(packet)["reading"]["decision"], "pending")
 
     def test_a_truncated_record_is_not_a_reading(self):
         packet = critiqued()
@@ -107,6 +119,12 @@ class ExposureTests(unittest.TestCase):
             path = folder / "step-final.json"
             original = path.read_text(encoding="utf-8")
             content = json.loads(original)
+            warning = dict(content, context="exposed", saw="El título adelantó la respuesta.")
+            with self.assertRaises(read_script.ReadingError):
+                read_script.reveal(script, folder, warning)
+            path.write_text(json.dumps(warning), encoding="utf-8")
+            with self.assertRaises(read_script.ReadingError):
+                read_script.reveal(script, folder)
             path.write_text(json.dumps(dict(content, summary="Ya sé cuál era la respuesta.")), encoding="utf-8")
             with self.assertRaises(read_script.ReadingError):
                 read_script.reveal(script, folder)
