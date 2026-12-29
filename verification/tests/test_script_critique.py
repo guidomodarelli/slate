@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from test_script_lint import VERIFICATION, check, refresh, reviewed
 
@@ -12,7 +13,8 @@ import read_script
 from read_script import ReadingError
 from script_lint.contrast import evidence_points
 from script_lint.critique import PERSPECTIVES, critique_key, openings_key
-from script_lint.rubric import WEIGHTS, decide, grade, total
+from script_lint import rubric
+from script_lint.rubric import WEIGHTS, decide, grade, rubric_id, total
 
 READER = VERIFICATION / "read_script.py"
 FINDINGS = {
@@ -95,6 +97,15 @@ class CritiqueTests(unittest.TestCase):
         self.assertEqual((reading["decision"], reading["score"], reading["approved"], reading["pendingScores"]),
                          ("candidate", "8", True, []))
         self.assertEqual(reading["critique"], critique_key(critiqued()["review"]["critique"]))
+        self.assertEqual(reading["rubric"], rubric_id())
+
+    def test_other_weights_or_limits_are_another_rubric(self):
+        known = {rubric_id()}
+        for name, value in (("WEIGHTS", {**WEIGHTS, "hook": 25, "idea": 10}), ("MINIMUMS", {}), ("CANDIDATE_FROM", 9)):
+            with self.subTest(name=name), mock.patch.object(rubric, name, value):
+                self.assertNotIn(rubric_id(), known, "ERROR: dos rúbricas parecen la misma. POR QUÉ: sus notas se compararían. "
+                                                     "CÓMO: revisá rubric_id en script_lint/rubric.py.")
+                known.add(rubric_id())
 
     def test_the_author_cannot_approve_alone_even_with_a_different_spelling(self):
         packet = critiqued()
