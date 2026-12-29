@@ -92,6 +92,10 @@ Usá el Python del kit y `~/ekia/tools/preproduction.py`. El formato de `guion.j
 - **Para guardar**, cuando pase, repetí el comando quitando solo `--check`. Conservá `--review`. El kit vuelve a revisar antes de escribir en Reloop. Mantené las fuentes y las notas privadas en la carpeta local. Si el guion guardado viene sin ficha, recuperá el público y las restricciones del pedido original al revisar el nuevo gancho.
 - Si la persona ya eligió las tres aperturas, mostrá cualquier nueva candidata en el chat y acordá cuál reemplazar. Cuando hay varios cierres, solo el elegido se lee con cada versión. Verificá en el guion guardado el texto y los tiempos de cada alternativa.
 
+### Quién lo aprueba
+
+Quien escribe el guion no puede aprobarlo. Antes de proponerlo como listo para grabar, pedí una [lectura independiente](revisor-guion.md) a otra persona o agente. Fija su primera reacción solo con las aperturas, después hace seis miradas y puntúa. Sin esa lectura guardalo «en revisión» y decí que falta. Si cambia el texto, pedí otra. Los avisos `critique.*` muestran qué falta.
+
 ### Elección y grabación
 
 - **Tres alternativas, una publicación.** G1 va en `gancho` y G2 y G3 en `ganchos_extra`. Recomendá una y conservá las otras. Para grabar y editar, usá la voz, la imagen o placa y la transición de la elegida. Con el sonido apagado, ¿se entiende qué le pasa a esa persona y por qué seguir? Probalo primero con el plan y después en el [video a tamaño celular](editar-reels.md#reglas). La recomendación y el orden no indican qué se publicó. La cuenta decide si usa Trial Reels o encarga más versiones.

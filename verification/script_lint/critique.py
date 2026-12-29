@@ -1,0 +1,218 @@
+"""Check the second reading of a script. It must come from someone other than its author."""
+import hashlib
+import json
+import re
+
+from .evidence import explained, meaningful
+from .rubric import APPROVED, PENDING, WEIGHTS, decide, grade, total
+from .timeline import OPENING, clean
+
+PERSPECTIVES = {
+    "viewer": "espectador indiferente", "hooks": "ganchos", "desire": "promesa y deseo",
+    "retention": "retención", "interaction": "interacción", "skeptic": "crítica escéptica",
+}
+CLEAR, OBJECTION = "clear", "objection"
+CLEAN, EXPOSED = "clean", "exposed"
+IMPRESSIONS = ("understood", "expects", "leave")
+# Reloop turns a new script without a status into «por grabar», so only this one can wait for a reading.
+IN_REVIEW = "en revisión"
+VERSION = re.compile(r"G([1-9]\d*)")
+
+
+def visible_actions(opening):
+    """The pictures the audience would see. Framing and notes are for whoever records."""
+    return [shot["accion"] for shot in opening.get("tomas") or [] if isinstance(shot, dict) and shot.get("accion")]
+
+
+def openings_key(openings):
+    """Identify the words, card and pictures a reader reacted to, regardless of emphasis or spacing."""
+    shown = [[clean(opening.get("dice")), clean(opening.get("placa")), *map(clean, visible_actions(opening))]
+             for opening in openings]
+    return hashlib.sha256(json.dumps(shown, ensure_ascii=False).encode()).hexdigest()
+
+
+def _located(timelines, point):
+    """Find literal evidence. «G2» names the second opening, the other sections are shared."""
+    if not isinstance(point, dict) or not isinstance(point.get("at"), str):
+        return None
+    version = VERSION.fullmatch(point["at"])
+    if version:
+        index = int(version[1]) - 1
+        if index >= len(timelines):
+            return None
+        found = timelines[index].locate({**point, "at": OPENING})
+    else:
+        found = None if point["at"] == OPENING else timelines[0].locate(point)
+    return found if found and any(character.isalnum() for character in found.quote) else None
+
+
+def _readers(critique, reject):
+    """The author's name can never be on the list of readers."""
+    author = clean(critique.get("author"))
+    if not meaningful(critique.get("author")):
+        reject("author", "Indicá quién escribió el guion para comprobar que lo lee otra persona o agente.")
+    readers = {}
+    for reader in critique.get("readers") if isinstance(critique.get("readers"), list) else []:
+        name = clean(reader.get("by")) if isinstance(reader, dict) else ""
+        if not meaningful(name):
+            reject("readers", "Identificá a cada persona o agente que leyó el guion.")
+            continue
+        if name == author:
+            reject("alone", "Quien escribió el guion no puede aprobarlo. Pedí la lectura a otra persona o agente.")
+            continue
+        if reader.get("context") not in (CLEAN, EXPOSED):
+            reject("context", "Indicá si la primera lectura fue sin contexto (clean) o si ya conocía algo (exposed).")
+        elif reader["context"] == EXPOSED and not explained(reader.get("saw")):
+            reject("context", "Explicá en saw qué conocía antes de leer. Si se puede, repetí con alguien sin contexto.")
+        if name in readers:
+            reject("readers", f"{reader['by']} figura dos veces. Dejá una sola entrada con lo que ya conocía.")
+            continue
+        readers[name] = reader
+    if not readers:
+        reject("readers", "Falta una lectura de alguien que no haya escrito el guion.")
+    return readers
+
+
+def _first_reading(first, openings, readers, reject):
+    """The reaction was fixed before the rest of the script and stays available next to the final decision."""
+    if not isinstance(first, dict):
+        reject("first", "Falta la primera reacción. Prepará la lectura con verification/read_script.py.")
+        return
+    if first.get("openings") != openings_key(openings):
+        reject("first", "La primera reacción corresponde a otras aperturas. Repetí la lectura con las actuales.")
+        return
+    if clean(first.get("by")) not in readers:
+        reject("first", "La primera reacción tiene que ser de una de las personas o agentes que leyeron el guion.")
+    reactions = first.get("reactions")
+    for number in range(1, len(openings) + 1):
+        reaction = reactions.get(f"G{number}") if isinstance(reactions, dict) else None
+        if not isinstance(reaction, dict) or not all(explained(reaction.get(key)) for key in IMPRESSIONS):
+            reject("first", f"En G{number} falta qué se entendió, qué se espera descubrir o por qué alguien se iría.")
+
+
+def _perspectives(critique, timelines, readers, reject):
+    """Ask for six readings. «No objection» is a valid result, a made-up one is not."""
+    views = critique.get("perspectives")
+    findings = {}
+    for key, name in PERSPECTIVES.items():
+        view = views.get(key) if isinstance(views, dict) else None
+        if not isinstance(view, dict):
+            reject(key, f"Falta la mirada de {name}.")
+            continue
+        if clean(view.get("by")) not in readers:
+            reject(key, f"La mirada de {name} necesita un responsable que haya leído el guion y no lo haya escrito.")
+        if not _located(timelines, view):
+            reject(key, f"Citá la frase, placa o toma que sostiene la mirada de {name}.")
+        if not explained(view.get("finding")):
+            reject(key, f"Contá qué se observó en la mirada de {name}.")
+        finding = clean(view.get("finding"))
+        if finding and finding in findings:
+            reject(key, f"La mirada de {name} repite la de {findings[finding]}. Observá algo propio o indicá que no hay objeción.")
+        findings.setdefault(finding, name)
+        if view.get("verdict") not in (CLEAR, OBJECTION):
+            reject(key, "Elegí clear si no encontraste un problema u objection si hay algo para corregir.")
+        elif view["verdict"] == OBJECTION and not explained(view.get("fix")):
+            reject(key, "Una objeción necesita en fix un cambio concreto. Si no hay problema, usá clear.")
+
+
+def _disagreements(critique, readers, reject):
+    """Keep both positions and the reason that settled them."""
+    entries = critique.get("disagreements")
+    if not isinstance(entries, list):
+        reject("disagreements", "Registrá los desacuerdos en una lista. Si no hubo, dejala vacía.")
+        return False
+    unresolved = False
+    for entry in entries:
+        between = entry.get("between") if isinstance(entry, dict) else None
+        if (not isinstance(between, list) or len(between) < 2 or not explained(entry.get("about"))
+                or not all(isinstance(side, dict) and clean(side.get("by")) in {*readers, clean(critique.get("author"))}
+                           and explained(side.get("position")) for side in between)
+                or len({clean(side["by"]) for side in between}) < 2):
+            reject("disagreements", "Por cada desacuerdo indicá el tema y qué sostuvo cada parte. Tienen que ser dos distintas.")
+        elif not explained(entry.get("resolution")):
+            unresolved = True
+    return unresolved
+
+
+def _scores(critique, timelines, reject):
+    """A criterion without evidence stays pending. Nobody fills it in with an invented number."""
+    entries = critique.get("scores")
+    scores = {}
+    for key in WEIGHTS:
+        entry = entries.get(key) if isinstance(entries, dict) else None
+        scores[key] = None
+        if not isinstance(entry, dict):
+            reject(f"score.{key}", "Falta la nota o el motivo por el que queda pendiente.")
+        elif "pending" in entry:
+            if "score" in entry or not explained(entry["pending"]):
+                reject(f"score.{key}", "Si falta evidencia, explicá cuál en pending y no pongas nota.")
+        elif grade(entry.get("score")) is None:
+            reject(f"score.{key}", "La nota va de 0 a 10.")
+        elif not _located(timelines, entry) or not explained(entry.get("why")):
+            reject(f"score.{key}", "Citá en el guion qué sostiene la nota y explicá por qué.")
+        else:
+            scores[key] = grade(entry["score"])
+    return scores
+
+
+def _blockers(critique, timelines, reject):
+    entries = critique.get("blockers")
+    if not isinstance(entries, list):
+        reject("blockers", "Listá los problemas que impiden aprobar. Si no hay, dejá la lista vacía.")
+        return True
+    for entry in entries:
+        if (not _located(timelines, entry) or not explained(entry.get("why")) or not explained(entry.get("fix"))):
+            reject("blockers", "Citá el problema que impide aprobar, por qué importa y qué lo resolvería.")
+    return bool(entries)
+
+
+def check_critique(script, openings, timelines, review, report):
+    """Report the decision of the second reading. Without one, a script remains a proposal."""
+    critique = review.get("critique")
+    ready = clean(script.get("estado")) != IN_REVIEW
+    reading = report["reading"] = {"decision": PENDING, "score": None, "approved": False}
+
+    def pending(code, reason):
+        report["errors" if ready else "warnings"].append(f"[critique.{code}] {reason}")
+
+    if critique is None:
+        pending("missing", "Falta la lectura de alguien que no escribió el guion. Guardalo «en revisión» y seguí "
+                           "skill-rules/revisor-guion.md antes de darlo por aprobado.")
+        return
+    if not isinstance(critique, dict):
+        report["errors"].append("[critique.format] La lectura independiente tiene que ser un objeto.")
+        return
+    if critique.get("fingerprint") != report["fingerprint"]:
+        pending("stale", "La lectura independiente es de otra versión y no aprueba esta. Pedí que la revisen de nuevo.")
+        return
+    problems = []
+
+    def reject(code, reason):
+        problems.append(f"[critique.{code}] {reason}")
+
+    readers = _readers(critique, reject)
+    _first_reading(critique.get("first"), openings, readers, reject)
+    _perspectives(critique, timelines, readers, reject)
+    unresolved = _disagreements(critique, readers, reject)
+    scores = _scores(critique, timelines, reject)
+    blocked = _blockers(critique, timelines, reject)
+    if problems:
+        report["errors"].extend(problems)
+        return
+    decision = decide(scores, blocked)
+    if unresolved and decision in APPROVED:
+        decision = PENDING
+    reading["decision"] = decision
+    reading["score"] = None if None in scores.values() else str(total(scores))
+    reading["approved"] = decision in APPROVED
+    for reader in readers.values():
+        if reader["context"] == EXPOSED:
+            report["warnings"].append(f"[critique.context] {reader['by']} ya conocía parte del guion. Su primera "
+                                      f"reacción no fue a ciegas. {reader['saw']}")
+    if not reading["approved"]:
+        pending("decision", {
+            "blocked": "Hay un problema que impide aprobar aunque el promedio sea alto. Corregilo y pedí otra lectura.",
+            "replan": "La idea no alcanza. Volvé a elegir qué le aporta a quien mira antes de reescribir frases.",
+            "rewrite": "La idea sirve y el texto todavía no. Corregí el tramo más débil y pedí otra lectura.",
+            PENDING: "Falta evidencia o resolver un desacuerdo. Completalo antes de decidir.",
+        }[decision])

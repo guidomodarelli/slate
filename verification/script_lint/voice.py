@@ -13,6 +13,16 @@ FIRST_PERSON = re.compile(
     r"ayudo|ayudamos|armo|armamos|enseño|enseñamos|conecto|conectamos|"
     r"probé|probamos|aprendí|aprendimos)\b"
 )
+# Unambiguous forms only. «Mira» or «cuentas» are also valid outside the tú form.
+FOREIGN_DIALECT = re.compile(
+    r"\b(?:tú|ti|contigo|vosotr[oa]s|vuestr[oa]s?|"
+    r"tienes|puedes|quieres|eres|sabes|necesitas|debes|vienes|dices|sientes|piensas|prefieres|pides|"
+    r"sigues|entiendes|encuentras|pierdes|vendes|recibes|respondes|construyes|crees|buscas|"
+    r"escríbe(?:me|le|lo|la)|imagínate|cuéntame|dime|mándame|envíame|sígueme|llámame|déjame|"
+    r"guárdal[oa]|compártel[oa]|pruébal[oa]|descúbrel[oa]|pídel[oa]|hazl[oa]|ponl[oa]|haz|"
+    r"coches?|ordenador(?:es)?|vídeos?|aparcar)\b"
+)
+QUOTED = re.compile(r"«[^«»]*»")
 FLEET = re.compile(
     r"\b(?:(?:una|la|esa|tu|de|esta|cada|su|para|cotizar|asegurar) flota|flotas|"
     r"flota de (?:autos|vehículos|camionetas|utilitarios)|"
@@ -39,6 +49,12 @@ def _published_text(script, openings):
     yield "D", script.get("descripcion")
 
 
+def _narration(text):
+    """Leave out what a character says. A line that is only a quote still belongs to the narrator."""
+    outside = QUOTED.sub(" ", text)
+    return outside if any(character.isalnum() for character in outside) else text
+
+
 def check_voice(script, openings, review, flag):
     """Limit the speaker's preferences to his profiles. Allow a documented false positive."""
     profile = script.get("profile", review.get("profile"))
@@ -47,8 +63,12 @@ def check_voice(script, openings, review, flag):
     fields = list(_published_text(script, openings))
     for location, value in fields:
         text = clean(value)
-        if FIRST_PERSON.search(text):
+        if FIRST_PERSON.search(_narration(text)):
             flag(f"{location} profile.voice", "Posible primera persona. Hablale de vos al público o contá el caso en tercera persona.")
+        foreign = list(dict.fromkeys(FOREIGN_DIALECT.findall(text)))
+        if foreign:
+            words = ", ".join(f"«{word}»" for word in foreign)
+            flag(f"{location} profile.dialect", f"Pasá a español rioplatense {words}. Una cita exacta se conserva y se justifica.")
         if profile == GUIDO_PROFILE and SALES_COACHING.search(text):
             flag(f"{location} profile.role", "Guido aplica IA a procesos. Mostrá qué trabajo resuelve y dejá la conversación comercial al profesional.")
     if profile == GUIDO_PROFILE:

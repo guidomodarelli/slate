@@ -6,6 +6,7 @@ import math
 from closing_question import SHORT_TEXT_FORMAT, review_script
 from visual_narrative.plan import check_story
 from .constants import GUIDO_PROFILE, INTRIGUE_MODE, MULTITAS_PROJECT
+from .critique import check_critique
 from .evidence import explained, meaningful, resolve
 from .intrigue import check_curiosity, opening_signals
 from .patterns import check_catalog, check_support, selection
@@ -25,8 +26,9 @@ VIDEO_CHECKS = (8, 9, 10, 11, 12)
 
 
 def _fingerprint(packet):
-    """Bind the local review to the actual words, directions, cards, audience and pace."""
+    """Bind the local review to the actual words, directions, cards, audience and pace. The status is not content."""
     reviewed = {key: packet[key] for key in ("script", "openings", "pace", "notices")}
+    reviewed["script"] = {key: value for key, value in packet["script"].items() if key != "estado"}
     return hashlib.sha256(json.dumps(reviewed, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
@@ -156,12 +158,13 @@ def check(packet):
     if len(items) > len(openings):
         report["errors"].append("[review.extra] Hay revisiones que no corresponden a este guion.")
     proofs = review.get("proofs")
-    for index, opening in enumerate(openings):
-        timeline = Timeline(script, opening, pace)
+    timelines = [Timeline(script, opening, pace) for opening in openings]
+    for index, timeline in enumerate(timelines):
         _variant(timeline, items[index] if index < len(items) else None,
                  proofs if isinstance(proofs, dict) else {}, script, f"G{index + 1}", review, report)
     check_catalog(review, report)
     compare_openings(openings, items, report, lambda code, detail: _decision(review, report, code, detail))
+    check_critique(script, openings, timelines, review, report)
     # A shared structure is a cue to reconsider, not evidence of identical emotions.
     if (script.get("profile", review.get("profile")) == GUIDO_PROFILE
             and len(items) == len(openings) == FULL_OPENING_COUNT

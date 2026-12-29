@@ -4377,6 +4377,62 @@
         ".github/quality/epics.md",
         ".github/quality/completion.md"
       ]
+    },
+    {
+      "id": "M125",
+      "title": "Avisá sobre tuteo y palabras de España en los guiones de Guido, y dejá hablar al cliente",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Tarea #136. La ficha pedía voseo y ningún control lo comprobaba.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Un guion con «¿Tienes un coche?» pasaba sin aviso. En cambio, la pregunta de un cliente entre comillas, «Cuánto me saldría asegurar un Audi A3 2020?», se tomaba como primera persona de Guido.",
+      "verified_by": "Cinco pruebas nuevas cubren cada campo publicado, la cita exacta, otro perfil y frases rioplatenses que no deben avisar. Los 170 archivos JSON de guiones locales no dan falsos avisos.",
+      "files": [
+        "verification/script_lint/voice.py",
+        "verification/script_lint/README.md",
+        "verification/tests/test_script_lint.py",
+        "profiles/guido.md"
+      ]
+    },
+    {
+      "id": "M126",
+      "title": "Pedí que otra persona o agente lea el guion antes de darlo por listo",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Tareas #148, #149 y #150 de la épica #124.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "La revisión por apertura la completaba la misma sesión que escribía el guion. Nadie dejaba una primera reacción antes de conocer el final y no había una regla para decidir si grabar.",
+      "verified_by": "Las pruebas cubren las seis miradas, autoaprobación, citas inventadas, desacuerdos, cambio de versión, cortes exactos de 7, 8 y 9 y promesa engañosa. Al quitar cada una de las protecciones principales falla su prueba.",
+      "files": [
+        "verification/script_lint/critique.py",
+        "verification/script_lint/rubric.py",
+        "verification/read_script.py",
+        "verification/tests/test_script_critique.py",
+        "skill-rules/revisor-guion.md",
+        ".claude/agents/revisor-guion.md",
+        ".codex/agents/revisor_guion.toml"
+      ]
+    },
+    {
+      "id": "M127",
+      "title": "Devolvé a ideación los beneficios que promete cualquier video",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Tarea #141 de la épica #123.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "«Usar IA para conseguir más clientes» pasaba como propósito porque no repetía la categoría ni el tema.",
+      "verified_by": "El control rechaza cuatro promesas genéricas y acepta la misma meta con una decisión concreta. La guía de Ideas de Ekia usa el mismo criterio.",
+      "files": [
+        "verification/script_lint/purpose.py",
+        "skill-rules/estudios/audience.md",
+        "verification/tests/test_script_critique.py"
+      ]
     }
   ],
   "renamed_paths": [

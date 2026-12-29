@@ -1,6 +1,7 @@
 {
   "titulo": "Cómo mostrar la sombra del asa sin tocar el brillo",
   "idea": "Elegir desde dónde sacar la foto para que se distinga la sombra del asa sin cambiar el brillo del celular.",
+  "estado": "en revisión",
   "segundos": 0,
   "intencion": "educar",
   "forma": "comparacion",
@@ -24,7 +25,7 @@
   },
   "ganchos_extra": [
     {
-      "dice": "La taza está en el mismo lugar en las dos fotos. No toqué ningún ajuste del celu. ¿Por qué se ve tan distinta la sombra del asa?",
+      "dice": "La taza está en el mismo lugar en las dos fotos. No toqué ningún ajuste del celu. ¿Qué cambié para que la sombra del asa se vea tan distinta?",
       "angulo": "Curiosidad",
       "tomas": [
         {

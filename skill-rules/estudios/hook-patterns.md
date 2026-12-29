@@ -23,7 +23,7 @@ Al hacer la [revisión privada](../../verification/script_lint/README.md#cómo-c
 Supongamos que vamos a mostrar dos fotos de una taza junto a la ventana. La taza queda quieta y quien graba cambia de posición. Las dos fotos tienen que estar a la vista si la apertura las menciona. El [guion de ejemplo para Reloop](hook-example.json) muestra cómo guardar las tres aperturas, sus indicaciones de cámara y un cierre a elección con duración libre.
 
 - **G1, detalle visual.** «Fijate en la sombra del asa».
-- **G2, curiosidad.** «La taza está en el mismo lugar en las dos fotos. No toqué ningún ajuste del celu. ¿Por qué se ve tan distinta la sombra del asa?».
+- **G2, curiosidad.** «La taza está en el mismo lugar en las dos fotos. No toqué ningún ajuste del celu. ¿Qué cambié para que la sombra del asa se vea tan distinta?».
 - **G3, alternativa práctica.** «¿Le subirías el brillo a la foto? Probá primero con un paso al costado».
 - **Desarrollo común.** «Poné la taza entre el celu y la ventana y sacá una foto. Dejá la taza quieta y corréte hasta que la ventana te quede a la izquierda. Sacá la segunda foto y compará cómo se ve la sombra del asa».
 - **Cierre si se busca conversación.** «¿Cuál elegirías?».

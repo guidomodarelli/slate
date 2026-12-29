@@ -1,5 +1,5 @@
 {
-  "fingerprint": "674e1347d8cb15098595c2842ab645e3b26728eed8c13a0147426d71a5cce4b3",
+  "fingerprint": "a069d36c3ad8be17300b7ff0b0908db86d6ae709cb2770686830d0ab74c8df72",
   "viewer": "Quien empieza a fotografiar objetos en casa con el celular y luz de ventana.",
   "scope": "reach",
   "need": "Hacer visible la sombra de un objeto manteniendo los ajustes del celular.",
@@ -98,7 +98,7 @@
     },
     {
       "mode": "intrigue",
-      "trigger": "Por qué",
+      "trigger": "Qué cambié",
       "emotion": "curiosidad",
       "recognition": {
         "at": "G",

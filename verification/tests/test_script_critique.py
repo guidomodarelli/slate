@@ -1,0 +1,349 @@
+"""A script needs a second reading that its author cannot write, skip or carry over to another version."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from test_script_lint import VERIFICATION, check, refresh, reviewed
+
+import read_script
+from read_script import ReadingError
+from script_lint.critique import PERSPECTIVES, openings_key
+from script_lint.rubric import WEIGHTS, decide, grade, total
+
+READER = VERIFICATION / "read_script.py"
+FINDINGS = {
+    "viewer": "Se entiende que hay una multa y falta saber qué hora discutir.",
+    "hooks": "La segunda apertura pide mirar la foto antes de explicar el trámite.",
+    "desire": "El comprobante sirve para pedir que revisen la hora.",
+    "retention": "El dato de la hora llega antes de repetir la premisa.",
+    "interaction": "Se la mandaría a quien tiene el auto en el taller.",
+    "skeptic": "Una coincidencia de horarios no demuestra quién manejaba.",
+}
+QUOTES = {
+    "viewer": {"at": "G1", "quote": "Qué horario"}, "hooks": {"at": "G2", "quote": "una pista"},
+    "desire": {"at": "B3", "quote": "guardar los dos comprobantes"}, "retention": {"at": "B2", "quote": "las once"},
+    "interaction": {"at": "B1", "quote": "en el taller"}, "skeptic": {"at": "B2", "quote": "La foto es de las once"},
+}
+
+
+def scored(value=8, **changes):
+    evidence = {"at": "B2", "quote": "las once"}
+    return {key: {**evidence, "score": changes.get(key, value), "why": "La hora se ve en los dos papeles."}
+            for key in WEIGHTS}
+
+
+def critiqued(packet=None):
+    packet = packet or reviewed()
+    refresh(packet)
+    packet["review"]["critique"] = {
+        "fingerprint": packet["review"]["fingerprint"], "author": "Sesión de guion",
+        "readers": [{"by": "Lectura externa", "context": "clean"}],
+        "first": {"by": "Lectura externa", "openings": openings_key(packet["openings"]),
+                  "reactions": {f"G{number}": {"understood": "Hay una multa con un horario raro.",
+                                               "expects": "Saber cuál de las horas no coincide.",
+                                               "leave": "Si tarda en mostrar los dos papeles."}
+                                for number in range(1, len(packet["openings"]) + 1)}},
+        "perspectives": {key: {"by": "Lectura externa", **QUOTES[key], "finding": FINDINGS[key], "verdict": "clear"}
+                         for key in PERSPECTIVES},
+        "disagreements": [], "scores": scored(), "blockers": [],
+    }
+    return packet
+
+
+class CritiqueTests(unittest.TestCase):
+    def problem(self, packet, code):
+        report = check(packet)
+        self.assertTrue(any(f"[critique.{code}]" in issue for issue in report["errors"]), report["errors"])
+        self.assertFalse(report["reading"]["approved"])
+
+    def test_six_perspectives_with_evidence_and_a_responsible_reader_approve_the_script(self):
+        report = check(critiqued())
+        self.assertEqual(report["errors"], [])
+        self.assertEqual(report["warnings"], [])
+        self.assertEqual(report["reading"], {"decision": "candidate", "score": "8", "approved": True})
+
+    def test_the_author_cannot_approve_alone_even_with_a_different_spelling(self):
+        packet = critiqued()
+        for author in ("Lectura externa", "  LECTURA   externa "):
+            packet["review"]["critique"]["author"] = author
+            with self.subTest(author=author):
+                self.problem(packet, "alone")
+        packet = critiqued()
+        packet["review"]["critique"]["perspectives"]["skeptic"]["by"] = "Sesión de guion"
+        self.problem(packet, "skeptic")
+
+    def test_every_perspective_is_required_with_its_own_literal_evidence(self):
+        for key in PERSPECTIVES:
+            packet = critiqued()
+            del packet["review"]["critique"]["perspectives"][key]
+            with self.subTest(missing=key):
+                self.problem(packet, key)
+            packet = critiqued()
+            packet["review"]["critique"]["perspectives"][key]["quote"] = "Una frase que nadie dice"
+            with self.subTest(invented=key):
+                self.problem(packet, key)
+
+    def test_no_objection_is_a_valid_answer_and_padding_is_not(self):
+        packet = critiqued()
+        views = packet["review"]["critique"]["perspectives"]
+        self.assertEqual(check(packet)["errors"], [])
+        views["skeptic"]["verdict"] = "objection"
+        self.problem(packet, "skeptic")
+        views["skeptic"]["fix"] = "Aclarar en B2 que la hora orienta la consulta."
+        self.assertEqual(check(packet)["errors"], [])
+        views["skeptic"]["finding"] = views["viewer"]["finding"]
+        self.problem(packet, "skeptic")
+
+    def test_disagreements_keep_both_positions_and_stay_pending_until_they_are_settled(self):
+        packet = critiqued()
+        entry = {"about": "Cuándo mostrar la hora",
+                 "between": [{"by": "Sesión de guion", "position": "Reservarla hasta B2."},
+                             {"by": "Lectura externa", "position": "Mostrarla en la placa."}]}
+        packet["review"]["critique"]["disagreements"] = [entry]
+        report = check(packet)
+        self.assertEqual((report["errors"], report["reading"]["decision"]), ([], "pending"))
+        entry["resolution"] = "Se reserva porque es la respuesta que promete la apertura."
+        self.assertTrue(check(packet)["reading"]["approved"])
+        for between in (entry["between"][:1], entry["between"][:1] * 2):
+            entry["between"] = between
+            self.problem(packet, "disagreements")
+
+    def test_without_a_second_reading_a_script_is_only_a_proposal(self):
+        packet = reviewed()
+        packet["script"]["estado"] = "en revisión"
+        refresh(packet)
+        report = check(packet)
+        self.assertEqual(report["errors"], [])
+        self.assertTrue(any("[critique.missing]" in issue for issue in report["warnings"]))
+        self.assertEqual(report["reading"]["decision"], "pending")
+        for status in ("por grabar", "grabado", None, ""):
+            packet["script"]["estado"] = status
+            if status is None:
+                packet["script"].pop("estado")
+            refresh(packet)
+            with self.subTest(status=status):
+                self.problem(packet, "missing")
+        self.assertEqual(check(critiqued(packet))["errors"], [])
+
+    def test_approving_a_script_does_not_expire_its_reading(self):
+        packet = critiqued()
+        packet["script"]["estado"] = "por grabar"
+        report = check(packet)
+        self.assertEqual(report["errors"], [])
+        self.assertTrue(report["reading"]["approved"])
+
+    def test_a_known_bias_cannot_be_replaced_by_a_second_entry(self):
+        packet = critiqued()
+        packet["review"]["critique"]["readers"] = [
+            {"by": "Lectura externa", "context": "exposed", "saw": "Conocía el cierre anterior."},
+            {"by": "lectura  externa", "context": "clean"}]
+        self.problem(packet, "readers")
+
+    def test_the_first_reaction_belongs_to_a_reader(self):
+        packet = critiqued()
+        packet["review"]["critique"]["first"]["by"] = "Sesión de guion"
+        self.problem(packet, "first")
+
+    def test_a_reading_never_approves_another_version_and_recovers_with_a_new_one(self):
+        packet = critiqued()
+        packet["script"]["partes"][-1]["texto"] += " Mirá la hora otra vez."
+        refresh(packet)
+        report = check(packet)
+        self.assertTrue(any("[critique.stale]" in issue for issue in report["warnings"]))
+        self.assertFalse(report["reading"]["approved"])
+        self.assertTrue(check(critiqued(packet))["reading"]["approved"])
+
+    def test_the_first_reaction_survives_a_different_final_decision(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        critique["scores"] = scored(6)
+        report = check(packet)
+        self.assertEqual((report["errors"], report["reading"]["decision"]), ([], "replan"))
+        self.assertIn("horario raro", critique["first"]["reactions"]["G1"]["understood"])
+        critique["first"]["openings"] = "otra versión"
+        self.problem(packet, "first")
+
+    def test_a_reader_who_knew_the_ending_declares_it(self):
+        packet = critiqued()
+        reader = packet["review"]["critique"]["readers"][0]
+        reader["context"] = "exposed"
+        self.problem(packet, "context")
+        reader["saw"] = "Leyó el cierre en una versión anterior."
+        report = check(packet)
+        self.assertEqual(report["errors"], [])
+        self.assertTrue(any("[critique.context]" in issue and "versión anterior" in issue for issue in report["warnings"]))
+
+
+class RubricTests(unittest.TestCase):
+    def test_the_weights_add_up_and_the_thresholds_apply_before_rounding(self):
+        self.assertEqual(sum(WEIGHTS.values()), 100)
+        for value, decision in ((6.99, "replan"), (7, "rewrite"), (7.99, "rewrite"), (8, "candidate"),
+                                (8.99, "candidate"), (9, "priority"), (10, "priority")):
+            with self.subTest(value=value):
+                self.assertEqual(decide({key: grade(value) for key in WEIGHTS}), decision)
+        nearly = {key: grade(8) for key in WEIGHTS} | {"interaction": grade(7.9)}
+        self.assertEqual((str(total(nearly)), decide(nearly)), ("7.995", "rewrite"))
+
+    def test_each_weight_changes_the_result_by_its_own_share(self):
+        base = {key: grade(8) for key in WEIGHTS}
+        for key, weight in WEIGHTS.items():
+            with self.subTest(criterion=key):
+                self.assertEqual(total(base | {key: grade(9)}) * 100, 800 + weight)
+
+    def test_a_misleading_promise_or_a_weak_hook_blocks_a_high_average(self):
+        for key in ("hook", "credibility"):
+            packet = critiqued()
+            packet["review"]["critique"]["scores"] = scored(10, **{key: 4.9})
+            with self.subTest(criterion=key):
+                self.assertEqual(check(packet)["reading"]["decision"], "blocked")
+        packet = critiqued()
+        packet["review"]["critique"].update(scores=scored(10), blockers=[
+            {"at": "B3", "quote": "La app arma un borrador", "why": "La demostración nunca muestra ese borrador.",
+             "fix": "Mostrar el borrador o sacar la frase."}])
+        report = check(packet)
+        self.assertEqual((report["errors"], report["reading"]["decision"], report["reading"]["approved"]),
+                         ([], "blocked", False))
+
+    def test_missing_evidence_stays_pending_without_a_made_up_score(self):
+        packet = critiqued()
+        scores = packet["review"]["critique"]["scores"]
+        scores["interaction"] = {"pending": "Falta ver la demostración grabada."}
+        report = check(packet)
+        self.assertEqual((report["errors"], report["reading"]["decision"], report["reading"]["score"]),
+                         ([], "pending", None))
+        scores.update({key: {**scored()["hook"], "score": 5} for key in WEIGHTS if key != "interaction"})
+        self.assertEqual(check(packet)["reading"]["decision"], "replan")
+        for invalid in ({"pending": "Falta ver la demostración.", "score": 9}, {"score": 9}, {**scored()["hook"], "score": True},
+                        {**scored()["hook"], "score": 11}, {**scored()["hook"], "score": float("nan")}, None):
+            scores["interaction"] = invalid
+            with self.subTest(invalid=invalid):
+                self.assertTrue(any("critique.score.interaction" in issue for issue in check(packet)["errors"]))
+
+
+class IdeaTests(unittest.TestCase):
+    def test_a_generic_benefit_goes_back_to_ideation(self):
+        packet = reviewed()
+        for change in ("Usar IA para conseguir más clientes.", "Quien mira puede vender más.",
+                       "Hacer crecer tu negocio con inteligencia artificial.", "Conseguir clientes con IA.",
+                       "Conseguir nuevos clientes usando IA.", "Ahorrar tiempo y ser más productivo."):
+            packet["review"]["purpose"]["change"] = change
+            with self.subTest(change=change):
+                self.assertTrue(any("[idea.generic]" in issue for issue in check(packet)["errors"]))
+
+    def test_the_same_goal_with_a_concrete_decision_can_be_developed(self):
+        packet = reviewed()
+        for change in ("Saber si la consulta vino de un reel antes de repetir el tema para conseguir más clientes.",
+                       "Ahorrar tiempo al copiar los importes de dos pólizas."):
+            packet["review"]["purpose"]["change"] = change
+            with self.subTest(change=change):
+                self.assertEqual(check(packet)["errors"], [])
+
+
+class BlindReadingTests(unittest.TestCase):
+    SCRIPT = {
+        "titulo": "Título interno", "gancho": {"dice": "¿Qué hora no encaja?", "placa": "Una multa", "nota": "favorita",
+                                               "tomas": [{"plano": "medio", "accion": "Mostrá el recibo."}]},
+        "ganchos_extra": [{"dice": "En la foto hay una pista.", "angulo": "Curiosidad"}, "Mirá este recibo."],
+        "lineas": ["La respuesta son las once."], "cierre": "Guardalo.",
+    }
+    NOTE = {"by": "Lectura externa", "understood": "Hay una multa con dos horas.", "expects": "Saber cuál está mal.",
+            "leave": "Si no aparece el papel."}
+
+    def read_all(self, folder):
+        shown = [read_script.start(self.SCRIPT, folder)]
+        while shown[-1].get("sigue") != "reveal":
+            shown.append(read_script.react(self.SCRIPT, folder, self.NOTE))
+        return shown
+
+    def test_each_opening_appears_only_after_reacting_to_the_previous_one(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root, "lectura")
+            texts = [opening["dice"] for opening in read_script.openings_of(self.SCRIPT)]
+            first = json.dumps(read_script.start(self.SCRIPT, folder), ensure_ascii=False)
+            self.assertEqual(sum(text in first for text in texts), 1)
+            for hidden in ("las once", "Guardalo", "favorita", "Curiosidad", "Título interno", "G1", "G2", "G3"):
+                self.assertNotIn(hidden, first)
+            with self.assertRaisesRegex(ReadingError, "Ya existe"):
+                read_script.start(self.SCRIPT, folder)
+            for missing in ("A, B, C", "B, C", "C"):
+                with self.assertRaisesRegex(ReadingError, f"reacción a {missing} con"):
+                    read_script.reveal(self.SCRIPT, folder)
+                following = json.dumps(read_script.react(self.SCRIPT, folder, self.NOTE), ensure_ascii=False)
+                self.assertEqual(sum(text in following for text in texts), 0 if missing == "C" else 1)
+                self.assertNotIn("las once", following)
+            with self.assertRaisesRegex(ReadingError, "no se reemplazan"):
+                read_script.react(self.SCRIPT, folder, self.NOTE)
+            opened = read_script.reveal(self.SCRIPT, folder)
+            self.assertEqual(opened["script"], self.SCRIPT)
+            self.assertEqual(sorted(opened["first"]["reactions"]), ["G1", "G2", "G3"])
+
+    def test_the_stored_reading_is_accepted_by_the_review_of_the_same_openings(self):
+        packet = critiqued()
+        opening, other = packet["openings"]
+        script = {"gancho": opening, "ganchos_extra": [other], "lineas": ["Desarrollo."]}
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root, "lectura")
+            read_script.start(script, folder)
+            for _ in range(2):
+                read_script.react(script, folder, self.NOTE)
+            packet["review"]["critique"]["first"] = read_script.reveal(script, folder)["first"]
+        self.assertEqual(check(packet)["errors"], [])
+        opening["tomas"][0]["accion"] = "Mostrá otra foto."
+        refresh(packet)
+        packet["review"]["critique"]["fingerprint"] = packet["review"]["fingerprint"]
+        self.assertTrue(any("[critique.first]" in issue for issue in check(packet)["errors"]))
+
+    def test_labels_map_back_to_the_right_opening_in_any_order(self):
+        seen = set()
+        openings = read_script.openings_of(self.SCRIPT)
+        for _ in range(40):
+            with tempfile.TemporaryDirectory() as root:
+                folder = Path(root, "lectura")
+                shown = self.read_all(folder)[:-1]
+                order = read_script.reveal(self.SCRIPT, folder)["first"]["shown"]
+                seen.add(tuple(order))
+                self.assertEqual([step["muestra"]["dice"] for step in shown],
+                                 [openings[int(version[1:]) - 1]["dice"] for version in order])
+        self.assertGreater(len(seen), 1)
+
+    def test_an_edited_opening_or_an_incomplete_reaction_stops_the_reading(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root, "lectura")
+            read_script.start(self.SCRIPT, folder)
+            with self.assertRaisesRegex(ReadingError, "En A"):
+                read_script.react(self.SCRIPT, folder, {**self.NOTE, "leave": ""})
+            for changed in ("Otra apertura.", {**self.SCRIPT["gancho"], "tomas": [{"accion": "Otra imagen."}]}):
+                with self.assertRaisesRegex(ReadingError, "cambiaron"):
+                    read_script.react({**self.SCRIPT, "gancho": changed}, folder, self.NOTE)
+            self.assertFalse(Path(folder, "A.json").exists())
+            read_script.react(self.SCRIPT, folder, self.NOTE)
+
+    def test_a_damaged_reading_or_a_mix_of_readers_starts_over(self):
+        for content in ("[]", "{", '{"openings": "x"}'):
+            with tempfile.TemporaryDirectory() as root, self.subTest(content=content):
+                Path(root, "order.json").write_text(content, encoding="utf-8")
+                with self.assertRaises(ReadingError):
+                    read_script.reveal(self.SCRIPT, Path(root))
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root, "lectura")
+            read_script.start(self.SCRIPT, folder)
+            for reader in ("Lectura externa", "Otra lectura", "Lectura externa"):
+                read_script.react(self.SCRIPT, folder, {**self.NOTE, "by": reader})
+            with self.assertRaisesRegex(ReadingError, "personas distintas"):
+                read_script.reveal(self.SCRIPT, folder)
+
+    def test_the_command_line_reports_a_clear_error(self):
+        with tempfile.TemporaryDirectory() as root:
+            script = Path(root, "guion.json")
+            script.write_text(json.dumps(self.SCRIPT), encoding="utf-8")
+            result = subprocess.run([sys.executable, str(READER), "reveal", str(script), "--folder", str(Path(root, "x"))],
+                                    capture_output=True, text=True, encoding="utf-8", timeout=20)
+            self.assertEqual((result.returncode, result.stdout), (1, ""))
+            self.assertIn("Primero mostrá las aperturas", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

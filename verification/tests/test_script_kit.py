@@ -87,6 +87,15 @@ class KitTests(unittest.TestCase):
             self.assertIn("review.stale", stale.stderr)
             self.assertFalse([entry for entry in boundary.requests if entry[0] != "GET"])
 
+            unread = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+            unread.pop("estado")
+            without_status = Path(folder, "without-status.json")
+            without_status.write_text(json.dumps(unread), encoding="utf-8")
+            ready = save(without_status, "--review", str(review))
+            self.assertEqual(ready.returncode, 1)
+            self.assertIn("critique.missing", ready.stderr)
+            self.assertFalse([entry for entry in boundary.requests if entry[0] != "GET"])
+
             saved = save(EXAMPLE, "--review", str(review))
             self.assertEqual(saved.returncode, 0, saved.stderr)
             write, = [entry for entry in boundary.requests if entry[0] != "GET"]

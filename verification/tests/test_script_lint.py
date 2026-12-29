@@ -35,7 +35,7 @@ def workshop():
     return {
         "openings": [{"dice": "¿Qué horario no encaja?", "placa": "Una multa", "tomas": [{"accion": "Mostrá el recibo."}]},
                      {"dice": "En esta foto hay una pista. ¿La ves?", "placa": "La pista"}],
-        "script": {"intencion": "vender", "forma": "demo", "pedido": {"tipo": "enlace"},
+        "script": {"intencion": "vender", "forma": "demo", "pedido": {"tipo": "enlace"}, "estado": "en revisión",
                    "partes": [{"texto": "En este ejemplo el auto estuvo en el taller de nueve a cinco."},
                               {"texto": "La foto es de las once.", "como_decirlo": "Pausa antes de la hora."},
                               {"texto": "Compará los horarios. La app arma un borrador. Podés guardar los dos comprobantes."}],
@@ -301,6 +301,65 @@ class ScriptTests(unittest.TestCase):
                     self.assertTrue(any(f"[{location} profile.voice]" in issue for issue in issues), issues)
                 packet["script"]["profile"] = "otro"
                 self.assertFalse(any("profile.voice" in issue for issue in check(packet)["errors"]))
+
+    def test_guidos_scripts_flag_peninsular_words_and_the_tu_form_in_every_published_field(self):
+        for profile in ("guido", "guido/multitas"):
+            packet = workshop()
+            packet["script"].update(profile=profile, titulo="¿Tienes un coche?", descripcion="Escríbeme por WhatsApp.",
+                                    cierres_extra=["¿Qué quieres saber?"])
+            packet["openings"][1].update(dice="Imagínate esta consulta.", placa="Lo que <em>puedes</em> mostrar")
+            packet["script"]["partes"][0].update(texto="Esto es para ti.", pantalla="Edita el vídeo")
+            with self.subTest(profile=profile):
+                issues = check(packet)["errors"]
+                for location, word in (("titulo", "coche"), ("D", "escríbeme"), ("C2", "quieres"), ("G2", "imagínate"),
+                                       ("G2.placa", "puedes"), ("B1", "ti"), ("B1.pantalla", "vídeo")):
+                    self.assertTrue(any(f"[{location} profile.dialect]" in issue and f"«{word}»" in issue
+                                        for issue in issues), (location, issues))
+
+    def test_the_guide_example_reads_as_guido_and_keeps_the_clients_own_question(self):
+        packet = workshop()
+        packet["script"].update(profile="guido", titulo="Cuando alguien te consulta algo", descripcion="Mirá el ejemplo.")
+        packet["openings"][0].update(dice="Cuando un cliente te pregunta algo, ahí tenés tu próximo reel.",
+                                     placa="Comentario simulado: «Hola! Cuánto me saldría asegurar un Audi A3 2020?»")
+        packet["script"]["partes"][0].update(
+            texto="Alguien escribe «mi auto es un Audi A3 2020». El productor le responde con los datos que ya tiene.")
+        issues = check(packet)["errors"]
+        self.assertFalse([issue for issue in issues if "profile.voice" in issue or "profile.dialect" in issue], issues)
+
+    def test_a_quote_never_hides_the_narrators_own_first_person(self):
+        packet = workshop()
+        packet["script"]["profile"] = "guido"
+        for phrase in ("Te muestro el mensaje: «Hola! Cuánto sale?»", "«Subo mi cédula»", "«Hola, cuánto sale? Te muestro."):
+            with self.subTest(phrase=phrase):
+                packet["script"]["descripcion"] = phrase
+                self.problem(packet, "D profile.voice")
+
+    def test_an_exact_quote_and_another_profile_keep_their_own_dialect(self):
+        packet = reviewed()
+        packet["script"]["profile"] = "guido"
+        packet["script"]["descripcion"] = "El mensaje original dice «¿Tienes seguro para mi coche?»."
+        refresh(packet)
+        self.problem(packet, "D profile.dialect")
+        packet["review"]["decisions"] = {"D profile.dialect": "Es la cita exacta de un mensaje autorizado y conserva su forma."}
+        report = check(packet)
+        self.assertFalse(any("profile.dialect" in issue for issue in report["errors"]))
+        self.assertIn("¿Tienes seguro para mi coche?", packet["script"]["descripcion"])
+        packet["script"]["titulo"] = "¿Quieres verlo?"
+        refresh(packet)
+        self.problem(packet, "titulo profile.dialect")
+        packet["script"]["profile"] = "otra-marca"
+        refresh(packet)
+        self.assertFalse(any("profile.dialect" in issue for issue in check(packet)["errors"]))
+
+    def test_natural_rioplatense_is_not_mistaken_for_the_tu_form(self):
+        packet = workshop()
+        packet["script"]["profile"] = "guido"
+        for phrase in ("Mirá el auto y escribime.", "Quien mira el video entiende qué hacer.", "Las cuentas y las muestras de la semana.",
+                       "Tu próximo reel ya está en tu WhatsApp.", "La IA escribe la respuesta y el productor la revisa.",
+                       "Imaginate que necesitás cotizar.", "El dueño dice que sí y pide el turno."):
+            with self.subTest(phrase=phrase):
+                packet["script"]["descripcion"] = phrase
+                self.assertFalse(any("profile.dialect" in issue for issue in check(packet)["errors"]))
 
     def test_common_implied_first_person_offers_are_reviewed_without_matching_the_recipient(self):
         packet = workshop()

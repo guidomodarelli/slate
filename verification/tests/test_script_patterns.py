@@ -4,6 +4,11 @@ import unittest
 from test_script_lint import check, refresh, reviewed
 
 
+def editorial(report):
+    """Leave aside the notice about the second reading. It has its own tests."""
+    return [issue for issue in report["warnings"] if not issue.startswith("[critique.missing]")]
+
+
 class PatternTests(unittest.TestCase):
     def problem(self, packet, code):
         messages = check(packet)["errors"]
@@ -12,7 +17,7 @@ class PatternTests(unittest.TestCase):
     def test_one_body_and_one_answer_allow_two_genuinely_different_reasons(self):
         result = check(reviewed())
         self.assertEqual(result["errors"], [])
-        self.assertEqual(result["warnings"], [])
+        self.assertEqual(editorial(result), [])
         self.assertEqual(result["patterns"], [
             {"label": "G1", "id": 11, "motive": "contraste"},
             {"label": "G2", "id": "propio", "motive": "reto"},
@@ -23,7 +28,7 @@ class PatternTests(unittest.TestCase):
     def test_only_guidos_full_set_of_intrigue_openings_gets_a_nonblocking_prompt(self):
         packet = reviewed()
         packet["review"]["profile"] = "guido"
-        self.assertEqual(check(packet)["warnings"], [])
+        self.assertEqual(editorial(check(packet)), [])
         packet["openings"].append({"dice": "El auto entró al taller a las nueve. ¿La foto es de antes o de después?"})
         packet["review"]["openings"].append({
             **packet["review"]["openings"][1], "trigger": "El auto entró al taller a las nueve",
@@ -37,24 +42,24 @@ class PatternTests(unittest.TestCase):
         refresh(packet)
         result = check(packet)
         self.assertEqual(result["errors"], [])
-        self.assertEqual(len(result["warnings"]), 1)
-        self.assertIn("[profile.intrigue]", result["warnings"][0])
+        self.assertEqual(len(editorial(result)), 1)
+        self.assertIn("[profile.intrigue]", editorial(result)[0])
 
         packet["review"].pop("profile")
-        self.assertEqual(check(packet)["warnings"], [])
+        self.assertEqual(editorial(check(packet)), [])
         for profile in ("otra", "guido"):
             with self.subTest(profile=profile):
                 packet["script"]["profile"] = profile
                 refresh(packet)
                 report = check(packet)
                 self.assertEqual(report["errors"], [])
-                self.assertEqual(report["warnings"], result["warnings"] if profile == "guido" else [])
+                self.assertEqual(editorial(report), editorial(result) if profile == "guido" else [])
 
         packet["script"]["profile"] = "guido"
         packet["openings"][-1]["dice"] = "Compará la hora de la foto con la entrada al taller."
         stale = check(packet)
         self.assertIn("[review.stale]", str(stale["errors"]))
-        self.assertEqual(stale["warnings"], [])
+        self.assertEqual(editorial(stale), [])
         packet["review"]["openings"][-1].update(
             mode="direct", trigger="Compará la hora",
             desire={"at": "G", "quote": "Compará la hora de la foto",
@@ -63,7 +68,7 @@ class PatternTests(unittest.TestCase):
         refresh(packet)
         mixed = check(packet)
         self.assertEqual(mixed["errors"], [])
-        self.assertEqual(mixed["warnings"], [])
+        self.assertEqual(editorial(mixed), [])
 
     def test_an_old_critique_has_not_examined_the_catalog(self):
         packet = reviewed()
