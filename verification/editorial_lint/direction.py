@@ -29,6 +29,38 @@ def _profile(fields):
 
 
 @dataclass(frozen=True)
+class DirectedRest:
+    """A local listening or viewing decision, in seconds of the final cut."""
+    start: float
+    end: float
+    kind: str
+    reason: str
+    redundant_click: float | None = None
+
+    def covers(self, start, end):
+        return self.start <= start < self.end and end <= self.end
+
+
+def directed_rests(fields):
+    for key, value in fields:
+        if key != "descanso":
+            continue
+        interval, _, description = value.partition("|")
+        kind, _, rest = description.partition("|")
+        reason, requested, cue = rest.partition("|")
+        try:
+            start, end = (float(number) for number in interval.split("-"))
+            click = float(cue) if requested else None
+        except ValueError as error:
+            raise ValueError("En project.txt, usá descanso: inicio-fin | lectura o gesto | motivo.") from error
+        if not (0 <= start < end and math.isfinite(end) and kind.strip() in {"gesto", "lectura"} and reason.strip()):
+            raise ValueError("Revisá el intervalo, la intención y el motivo de descanso en project.txt.")
+        if click is not None and not start <= click < end:
+            raise ValueError("Indicá el segundo exacto del clic redundante dentro del descanso.")
+        yield DirectedRest(start, end, kind.strip(), reason.strip(), click)
+
+
+@dataclass(frozen=True)
 class ReelPreferences:
     dynamic: bool
     music: str
@@ -38,15 +70,16 @@ class ReelPreferences:
     approve_models: bool = False
     mixed_captions: bool = True
     studio_voice: bool = True
+    rests: tuple = ()
 
 
 def reel_preferences(fields):
     """Resolve each setting independently. Never borrow another client's brand."""
     project = dict(fields)
-    return resolve_preferences(project, _profile(fields))
+    return resolve_preferences(project, _profile(fields), tuple(directed_rests(fields)))
 
 
-def resolve_preferences(project, profile):
+def resolve_preferences(project, profile, rests=()):
     personal = profile.get("reels", {})
     preferences = profile.get("preferences", {})
     allowed = {"rhythm", "music", "backdrop", "presenter", "approve_models", "mixed_captions", "studio_voice"}
@@ -72,7 +105,7 @@ def resolve_preferences(project, profile):
         if type(value) is not bool:
             raise ValueError(f"Usá true o false para reels.{key} en la ficha del cliente.")
     return ReelPreferences(rhythm == "dynamic", music, _identity(profile), backdrop == "footage",
-                           presenter == "recurring", **flags)
+                           presenter == "recurring", rests=rests, **flags)
 
 
 def _identity(profile):
@@ -117,13 +150,13 @@ def opening_motion(tracks):
     return False
 
 
-def opening_issue(duration, transitions, tracks=()):
+def opening_issue(duration, transitions, tracks=(), rests=()):
     if (duration >= MIN_LINT_SECONDS and not any(0 < moment <= OPENING_BEAT_SECONDS for moment in transitions)
-            and not opening_motion(tracks)):
+            and not any(rest.covers(0, OPENING_BEAT_SECONDS) for rest in rests) and not opening_motion(tracks)):
         return "Apertura quieta. Mostrá una acción reconocible o un cambio de plano en el primer segundo."
 
 
-def direction_issues(duration, still_seconds, face_seconds, directions, transitions, sounds):
+def direction_issues(duration, still_seconds, face_seconds, directions, transitions, sounds, rests=()):
     """Use elapsed time, including both ends, so clustered cues cannot mask a long gap."""
     if duration < MIN_LINT_SECONDS:
         return
@@ -131,13 +164,14 @@ def direction_issues(duration, still_seconds, face_seconds, directions, transiti
         yield f"Imágenes fijas durante {still_seconds:.1f} de {duration:.1f} s. Animá la acción o recuperá la toma."
     if duration < DIRECTION_GAP_SECONDS:
         return
-    if face_seconds >= MIN_LINT_SECONDS:
+    if face_seconds >= MIN_LINT_SECONDS and not any(rest.covers(0, duration) for rest in rests):
         for missing in sorted({"acercamiento", "alejamiento"} - directions):
             yield f"Falta un {missing} visible. Revisá la cámara en los tramos a cuadro."
     for title, times in (("transición", transitions), ("efecto de sonido", sounds)):
-        points = [0, *sorted(time for time in times if 0 < time < duration), duration]
+        boundaries = [time for rest in rests for time in (rest.start, rest.end)]
+        points = [0, *sorted(time for time in [*times, *boundaries] if 0 < time < duration), duration]
         for start, end in zip(points, points[1:]):
-            if end - start >= DIRECTION_GAP_SECONDS:
+            if end - start >= DIRECTION_GAP_SECONDS and not any(rest.covers(start, end) for rest in rests):
                 yield f"De {start:.2f} a {end:.2f} s sin {title}. Marcá un cambio de idea dentro de ese tramo."
 
 

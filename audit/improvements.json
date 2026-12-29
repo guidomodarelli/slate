@@ -4559,6 +4559,22 @@
       ]
     },
     {
+      "id": "R199",
+      "title": "Probá pausas por intención y descansos de imagen sin perder las marcas",
+      "area": "cutting",
+      "impact": "high",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#199",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Un empalme medido de 150 ms tras punto pasaba el control general y recibía un aviso de continuidad. El acompañamiento subía dentro de una respiración.",
+      "verified_by": "test_natural_pacing.py y test_directed_rest.py comparan cortes y descansos deliberados. Hubo escucha ciega de muestras sintéticas. Falta revisar voz humana y teléfono.",
+      "files": [
+        "cutting/inner_pauses.py",
+        "verification/phrase_continuity.py"
+      ]
+    },
+    {
       "id": "M134",
       "title": "Exigir una contraprueba y una primera lectura limpia antes de aprobar un guion",
       "area": "verification",

@@ -11,16 +11,16 @@ from reel_contracts import (MANIFEST_SEGMENTS_KEY, PAUSE_MARK_SHORTEN, PAUSE_DEC
                             PAUSES_LIST_KEY, PAUSES_SUFFIX, WORDS_SUFFIX, companion_path)
 
 from thresholds import ANALYSIS_SAMPLE_RATE, JOIN_SILENCE_SEARCH_SECONDS
+from voice_pacing import CLOSING_MARKS, natural_pacing, join_advice
 from voice_analysis import analyze, anchored_speech, load_mono, voice_windows
 
 CUT_TOLERANCE_SECONDS = .05
 PHRASE_MS = (20, 40)
 COMMA_MS = (50, 80)
 SENTENCE_MS = (80, 120)
-CLOSING_MARKS = "»”’'\"›)]}"
 
 
-def _target(words, cut):
+def previous_text(words, cut):
     """Allow transcript rounding at a join, but never take the next word starting on the cut."""
     index = bisect_right(words, cut + CUT_TOLERANCE_SECONDS, key=lambda word: word.end) - 1
     while index >= 0 and words[index].start >= cut:
@@ -28,6 +28,13 @@ def _target(words, cut):
     if index < 0 or cut - words[index].end > JOIN_SILENCE_SEARCH_SECONDS:
         return None
     text = words[index].text.strip().rstrip(CLOSING_MARKS).rstrip()
+    if not text:
+        return None
+    return text
+
+
+def _target(words, cut):
+    text = previous_text(words, cut)
     if not text:
         return None
     if text.endswith((".", "!", "?", "…")):
@@ -69,6 +76,7 @@ def join_warnings(path, cuts, *, samples=None, pause_source=None, protected=()):
     if not cuts:
         return
     from checks import load_words
+    natural = natural_pacing(path)
     transcript = Path(companion_path(path, WORDS_SUFFIX))
     try:
         words = load_words(transcript) if transcript.exists() else []
@@ -76,7 +84,8 @@ def join_warnings(path, cuts, *, samples=None, pause_source=None, protected=()):
                 first.end > second.end for first, second in zip(words, words[1:])):
             raise ValueError("Los tiempos de las palabras están desordenados.")
     except (OSError, ValueError, TypeError, KeyError) as error:
-        yield None, f"No pude leer la puntuación. Usaré el límite de {SENTENCE_MS[1]} ms. {error}"
+        guidance = "Revisá el corte con el crudo." if natural else f"Usaré el límite de {SENTENCE_MS[1]} ms."
+        yield None, f"No pude leer la puntuación. {guidance} {error}"
         words = []
     try:
         pause_path = pause_source or path
@@ -101,6 +110,15 @@ def join_warnings(path, cuts, *, samples=None, pause_source=None, protected=()):
         before = silence_after_voice(speech, cut)
         after = silence_before_voice(speech, cut)
         milliseconds = round(1000 * (min(before, cut) + min(after, duration - cut)))
+        if natural:
+            text = previous_text(words, cut)
+            if not text or max(before, after) >= JOIN_SILENCE_SEARCH_SECONDS:
+                yield None, f"Unión en {cut:.3f} s sin dos bordes de voz y puntuación verificables. Escuchá el crudo."
+            else:
+                advice = join_advice(text, cut, before, after)
+                if advice:
+                    yield cut, advice
+            continue
         target = _target(words, cut)
         if milliseconds > (target or SENTENCE_MS)[1]:
             guidance = (f"Objetivo: {target[0]}–{target[1]} ms." if target else
