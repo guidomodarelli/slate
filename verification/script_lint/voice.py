@@ -1,7 +1,8 @@
 """Flag recognisable changes of speaker and sales coaching before the editorial review."""
 import re
 
-from .constants import GUIDO_PROFILE, MULTITAS_PROJECT
+from .constants import GUIDO_PROFILE
+from .experience import check_permissions
 from .timeline import clean
 
 # High-signal forms only. A suffix rule would mark nouns like «auto» and «modelo».
@@ -11,7 +12,7 @@ FIRST_PERSON = re.compile(
     r"cotizo|cotizamos|vendo|vendemos|ofrezco|ofrecemos|reviso|revisamos|"
     r"confirmo|confirmamos|explico|explicamos|hago|hacemos|configuro|configuramos|"
     r"ayudo|ayudamos|armo|armamos|enseño|enseñamos|conecto|conectamos|"
-    r"probé|probamos|aprendí|aprendimos)\b"
+    r"probé|probamos|hice|hicimos|leí|leímos|ensayé|ensayamos|aprendí|aprendimos)\b"
 )
 # Unambiguous forms only. «Mira» or «cuentas» are also valid outside the tú form.
 FOREIGN_DIALECT = re.compile(
@@ -27,6 +28,20 @@ ASKING = r"(?:pregunt\w*|consult\w*|pid[ea]\w*|escrib\w*)"
 # Only the pair limits the advice. «Atendés en persona» alone can be a fact of the business.
 IN_PERSON_QUESTION = re.compile(rf"\b{ASKING}\b[^.?!]*\b{IN_PERSON}\b|\b{IN_PERSON}\b[^.?!]*\b{ASKING}\b")
 QUOTED = re.compile(r"«[^«»]*»")
+SPEAKER = re.compile(
+    r"^(?:comentario|mensaje|consulta) (?:simulad[oa]|fictici[oa]|original|real)\s*:\s*$|"
+    r"(?:^|[.!?…:]\s*)(?:(?:el|la|un|una) )?(?:cliente|comprador(?:a)?|alguien|persona)"
+    r"(?: (?:original|simulad[oa]|fictici[oa]|real))?"
+    r"(?: (?:te |le |nos )?(?:dice|escribe|pregunta|pide|consulta|responde|dijo|escribió|preguntó)"
+    r"(?: a guido)?)?\s*:?\s*$"
+)
+WORK_NOTES = re.compile(
+    r"\b(?:yo )?(?:sacaría|quitaría|cortaría) (?:el principio|el comienzo|la introducción|el gancho)\b|"
+    r"\b(?:asignar|asigná|asignale|asignales|dale|darle|poné|ponele|poneles) (?:una )?(?:letra|número) "
+    r"(?:por|a cada) (?:conversación|chat|mensaje)\b|"
+    r"\bel (?:hola|saludo) (?:queda|sigue|está) (?:pendiente|sin resolver)\b|"
+    r"\b(?:retira|retirar|retirará) (?:un |el )?(?:(?:vehículo|auto) )?usado\b"
+)
 FLEET = re.compile(
     r"\b(?:(?:una|la|esa|tu|de|esta|cada|su|para|cotizar|asegurar) flota|flotas|"
     r"flota de (?:autos|vehículos|camionetas|utilitarios)|"
@@ -51,12 +66,19 @@ def _published_text(script, openings):
     for number, closing in enumerate([script.get("cierre"), *(script.get("cierres_extra") or [])], 1):
         yield f"C{number}", closing
     yield "D", script.get("descripcion")
+    captions = script.get("subtitulos")
+    if isinstance(captions, str):
+        yield "subtitulos", captions
+    elif isinstance(captions, list):
+        for index, item in enumerate(captions, 1):
+            yield f"subtitulos.{index}", item.get("texto") if isinstance(item, dict) else item
 
 
-def _narration(text):
+def _personal(value):
     """Leave out what a character says. A line that is only a quote still belongs to the narrator."""
-    outside = QUOTED.sub(" ", text)
-    return outside if any(character.isalnum() for character in outside) else text
+    text = clean(value)
+    narration = QUOTED.sub(lambda match: " " if SPEAKER.search(text[:match.start()]) else match.group(), text)
+    return FIRST_PERSON.search(narration)
 
 
 def check_channel(script, openings, flag):
@@ -67,16 +89,22 @@ def check_channel(script, openings, flag):
                  "Probá «cuando un cliente te pregunta algo» o explicá por qué el consejo depende de ese canal.")
 
 
-def check_voice(script, openings, review, flag):
-    """Limit the speaker's preferences to his profiles. Allow a documented false positive."""
+def check_voice(packet, review, experiences, report, flag):
+    """Keep scoped permissions separate from ordinary editorial decisions."""
+    script = packet["script"]
     profile = script.get("profile", review.get("profile"))
-    if profile not in (GUIDO_PROFILE, MULTITAS_PROJECT):
+    fields = list(_published_text(script, packet["openings"]))
+    checked = check_permissions(packet, review, dict(fields), experiences, report, _personal)
+    if not isinstance(profile, str) or profile.split("/")[0] != GUIDO_PROFILE:
         return
-    fields = list(_published_text(script, openings))
     for location, value in fields:
         text = clean(value)
-        if FIRST_PERSON.search(_narration(text)):
-            flag(f"{location} profile.voice", "Posible primera persona. Hablale de vos al público o contá el caso en tercera persona.")
+        if location not in checked and _personal(value):
+            report["errors"].append(f"[{location} profile.voice] Hablale de vos al público, identificá al personaje "
+                                    "o comprobá la experiencia y el permiso de esta pieza.")
+        if WORK_NOTES.search(text):
+            flag(f"{location} profile.notes", "Revisá si se filtró una instrucción, hipótesis o frase de dictado. "
+                 "Mostrá el caso con palabras de quien habla. Conservá las citas literales autorizadas.")
         foreign = list(dict.fromkeys(FOREIGN_DIALECT.findall(text)))
         if foreign:
             words = ", ".join(f"«{word}»" for word in foreign)

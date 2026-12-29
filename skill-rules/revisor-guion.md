@@ -52,6 +52,8 @@ En `utility` citá la primera instrucción artificial o el paso que sí aporta. 
 
 Por ejemplo, ante el fragmento reconstruido «pegá cinco mensajes inventados», quien trabaja tendría que inventar el insumo solo para probar la herramienta. Si busca decidir qué video repetir, empezá por los dos que tiene para elegir. Con datos insuficientes, mostrá una comparación ilustrativa o descartá la idea. Una demostración que prepara el equipo para mostrar la diferencia puede servir. No se conoce el guion original completo de esos fragmentos.
 
+En la segunda lectura separá narrador, cliente, hipótesis y dictado. Leé la frase con la anterior y la siguiente, sin notas. Para una [experiencia propia](../verification/script_lint/README.md#experiencias-propias), compará las dos versiones sin conocer la favorita. ¿Queda más claro qué se probó y qué puede hacer quien mira? Marcá si se perdió la demostración. Confirmá por separado procedencia, permiso vigente y pertinencia. Mantené las citas autorizadas tal como se dijeron. Si solo hay texto, registrá la escucha pendiente.
+
 No frenes al encontrar un problema grave. Incluso si ya decidiste descartar, terminá dos recorridos breves sobre el texto completo.
 
 - Seguí cada instrucción hasta el resultado y cada referencia hasta su antecedente. Si falta algo, precisá qué tendría que saber o hacer quien escucha. Para un cierre ambiguo, decí en palabras comunes qué decisión permite tomar.

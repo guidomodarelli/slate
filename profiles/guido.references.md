@@ -2,6 +2,8 @@
 
 Cuentas y videos de los que se puede aprender algo, con su contexto. Un video con 50.000 vistas en una cuenta que suele tener 5.000 dice más que uno con 500.000 en una cuenta que suele tener un millón.
 
+Estudiá el recurso de cada video por separado. Sus palabras pertenecen a quien las dijo. Para escribir como Guido contrastá [cómo habla](guido.study.md#cómo-habla) y [su voz](guido.md#rol-y-voz). Una referencia favorita o con buen rendimiento nunca autoriza un testimonio.
+
 Las referencias las elige Guido. Cuando pase un link o diga que un video le gustó, se suma acá.
 
 ## Cómo se carga
