@@ -18,9 +18,11 @@ CONTENT = re.compile(r"\b(?:ideas?|videos?|reels?|guiones|guion|historias?|publi
                      r"consejos?|trucos?)\b")
 PER_DAY = r"(?:todos los días|cada día|por día|al día|a diario|diari(?:as?|os))"
 DAILY_RATE = re.compile(rf"\s+{PER_DAY}\b")
-EVERY_DAY = re.compile(rf"\b(?:{PER_DAY}|{CONTENT.pattern} diario|para (?:toda )?(?:la|una|tu) semana|toda la semana)\b")
-EVERY_MONTH = re.compile(r"\b(?:(?:para|durante) (?:todo )?(?:el|un|tu) mes|todo el mes)\b")
-PERIOD_TOTAL = re.compile(r"\s+para (?:(?:la|una|tu) semana|(?:el|un|tu) mes)\b")
+WEEK = r"(?:toda )?(?:la|una|tu) semana"
+MONTH = r"(?:todo )?(?:el|un|tu) mes"
+EVERY_DAY = re.compile(rf"\b(?:{PER_DAY}|{CONTENT.pattern} diario|para {WEEK}|toda la semana)\b")
+EVERY_MONTH = re.compile(rf"\b(?:(?:para|durante) {MONTH}|todo el mes)\b")
+PERIOD_TOTAL = re.compile(rf"\s+para (?:{WEEK}|{MONTH})\b")
 WEEKLY = re.compile(r"\b(?:por semana|cada semana|semanal(?:es)?)\b")
 AUTOMATIC = re.compile(
     r"\b(?:(?P<label>automátic[ao]s?|automáticamente|automatizaciones|automatización|automatizad[ao]s?)|"

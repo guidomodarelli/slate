@@ -113,6 +113,15 @@ class PromiseTests(unittest.TestCase):
                 if amount <= 2:
                     self.assertNotIn("promise.enough", self.codes(packet))
 
+    def test_a_total_for_the_whole_period_is_not_a_daily_rate(self):
+        for period in ("toda la semana", "todo el mes"):
+            packet = reviewed()
+            packet["script"]["partes"][1]["texto"] += f" Te doy dos ideas para {period}."
+            with self.subTest(period=period):
+                self.assertIn("pide 2 y el desarrollo entrega 0", self.codes(packet))
+                packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}, {"at": "B1", "quote": "el taller"}]
+                self.assertEqual(self.codes(packet), "")
+
     def test_an_offer_can_start_in_the_body_or_either_ending(self):
         offer = " Te doy dos ideas por día para toda la semana."
         for section in ("B2", "C", "C2"):
