@@ -27,6 +27,22 @@
       "verified_by": "assets/tests/test_export_assets.py 2/2."
     },
     {
+      "id": "R200",
+      "title": "Medí los intentos de revisión sin perder las dos pasadas",
+      "area": "visual_review",
+      "impact": "medium",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#200",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "El informe cubría el MP4 sin distinguir reintentos ni consumo desconocido. Falta comparar trazas reales con calidad independiente.",
+      "verified_by": "Pruebas sintéticas de uso, cobertura y versión.",
+      "files": [
+        "verification/review_usage.py",
+        "verification/director_review.py"
+      ]
+    },
+    {
       "id": "B3",
       "title": "Estilos guardados por carpeta y una ficha por persona",
       "area": "styles",
