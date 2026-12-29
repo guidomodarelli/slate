@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 211 hechas (36 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 213 hechas (38 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (211)
+## Hecho (213)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -221,6 +221,8 @@
 | 2026-12-28 | *sin commit todavía* | M123 | **Explicá bien el margen entre un cierre y su registro en GitHub.** La guía decía que los cinco segundos se cuentan desde la última actualización de la tarea. El lector los cuenta entre el cierre y su evento. La misma corrección va en Ekia. | Se comparó la frase con read_too_early. Pasan las suites completas de calidad de Slate y Ekia. |
 | 2026-12-29 | *sin commit todavía* | M124 | **Lo cerrado no se reabre: los errores del registro van en un comentario.** Faltaba un archivo en el inventario de #132 y el código cumplía. Reabrirla arrastró a las dos tareas que dependían de ella. | Se retiró QUALITY_REOPEN en Slate y Ekia: el control informa y no reabre. Pasan las suites de calidad de los dos repositorios. |
 | 2026-12-29 | *sin commit todavía* | M125 | **Avisá sobre tuteo y palabras de España en los guiones de Guido, y dejá hablar al cliente.** Un guion con «¿Tienes un coche?» pasaba sin aviso. En cambio, la pregunta de un cliente entre comillas, «Cuánto me saldría asegurar un Audi A3 2020?», se tomaba como primera persona de Guido. | Cinco pruebas nuevas cubren cada campo publicado, la cita exacta, otro perfil y frases rioplatenses que no deben avisar. Los 170 archivos JSON de guiones locales no dan falsos avisos. |
+| 2026-12-29 | *sin commit todavía* | M126 | **Pedí que otra persona o agente lea el guion antes de darlo por listo.** La revisión por apertura la completaba la misma sesión que escribía el guion. Nadie dejaba una primera reacción antes de conocer el final y no había una regla para decidir si grabar. | Las pruebas cubren las seis miradas, autoaprobación, citas inventadas, desacuerdos, cambio de versión, cortes exactos de 7, 8 y 9 y promesa engañosa. Al quitar cada una de las protecciones principales falla su prueba. |
+| 2026-12-29 | *sin commit todavía* | M127 | **Devolvé a ideación los beneficios que promete cualquier video.** «Usar IA para conseguir más clientes» pasaba como propósito porque no repetía la categoría ni el tema. | El control rechaza cuatro promesas genéricas y acepta la misma meta con una decisión concreta. La guía de Ideas de Ekia usa el mismo criterio. |
 
 ## En curso (1)
 

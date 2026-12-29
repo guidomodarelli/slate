@@ -1,0 +1,153 @@
+"""Give a reader one opening at a time, and the rest of the script only after recording every reaction."""
+import argparse
+import json
+from pathlib import Path
+import random
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from script_lint.critique import IMPRESSIONS, openings_key, visible_actions  # noqa: E402
+from script_lint.evidence import explained, meaningful  # noqa: E402
+
+ORDER = "order.json"
+LABELS = "ABCDEFGHIJ"
+
+
+class ReadingError(ValueError):
+    """The reading cannot continue without losing or biasing the first reaction."""
+
+
+def _opening(value):
+    return {"dice": value} if isinstance(value, str) else value
+
+
+def openings_of(script):
+    """Return the main opening and its alternatives as the kit's script file stores them."""
+    openings = [_opening(value) for value in [script.get("gancho"), *(script.get("ganchos_extra") or [])]]
+    if not all(isinstance(opening, dict) and isinstance(opening.get("dice"), str) for opening in openings):
+        raise ReadingError("El guion necesita un gancho con texto y alternativas del mismo formato.")
+    if len(openings) > len(LABELS):
+        raise ReadingError(f"Se pueden comparar hasta {len(LABELS)} aperturas por lectura.")
+    return openings
+
+
+def _visible(opening):
+    """Leave out the angle, the notes and anything the audience would not see or hear."""
+    shown = {"dice": opening["dice"]}
+    if opening.get("placa"):
+        shown["placa"] = opening["placa"]
+    actions = visible_actions(opening)
+    return {**shown, "imagen": actions} if actions else shown
+
+
+def _write_once(path, data):
+    try:
+        with path.open("x", encoding="utf-8") as file:
+            json.dump(data, file, ensure_ascii=False, indent=2)
+    except FileExistsError:
+        raise ReadingError(f"Ya existe {path.name}. La primera reacción no se reemplaza. Usá otra carpeta para una "
+                           "lectura nueva.") from None
+
+
+def _load(path, reason):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ReadingError(reason) from None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        raise ReadingError(f"{path.name} está dañado. Empezá otra lectura en una carpeta nueva.")
+    return data
+
+
+def _order(script, folder):
+    """Return which opening each label stands for, only while the openings remain the same."""
+    order = _load(folder / ORDER, "Primero mostrá las aperturas con start.")
+    openings = openings_of(script)
+    if order.get("openings") != openings_key(openings):
+        raise ReadingError("Las aperturas cambiaron desde que empezó esta lectura. Empezá otra en una carpeta nueva.")
+    labels = order.get("labels")
+    versions = {f"G{number}" for number in range(1, len(openings) + 1)}
+    if not isinstance(labels, dict) or set(map(str, labels.values())) != versions or len(labels) != len(versions):
+        raise ReadingError(f"{ORDER} está dañado. Empezá otra lectura en una carpeta nueva.")
+    return labels
+
+
+def _pending(labels, folder):
+    return [label for label in labels if not (folder / f"{label}.json").exists()]
+
+
+def _show(script, labels, label):
+    return {"apertura": label, "faltan": list(labels)[list(labels).index(label) + 1:],
+            "muestra": _visible(openings_of(script)[int(labels[label][1:]) - 1])}
+
+
+def start(script, folder):
+    """Show the first opening. The order is random and the labels say nothing about the author's favorite."""
+    openings = openings_of(script)
+    order = random.sample(range(1, len(openings) + 1), len(openings))
+    folder.mkdir(parents=True, exist_ok=True)
+    labels = {LABELS[place]: f"G{number}" for place, number in enumerate(order)}
+    _write_once(folder / ORDER, {"openings": openings_key(openings), "labels": labels})
+    return _show(script, labels, LABELS[0])
+
+
+def react(script, folder, reaction):
+    """Record the reaction to the current opening and only then show the next one."""
+    labels = _order(script, folder)
+    pending = _pending(labels, folder)
+    if not pending:
+        raise ReadingError("Ya están todas las reacciones y no se reemplazan. Seguí con reveal.")
+    label = pending[0]
+    if (not isinstance(reaction, dict) or not meaningful(reaction.get("by"))
+            or not all(explained(reaction.get(key)) for key in IMPRESSIONS)):
+        raise ReadingError(f"En {label} indicá quién leyó (by), qué entendiste (understood), qué esperás descubrir "
+                           "(expects) y por qué te irías (leave).")
+    _write_once(folder / f"{label}.json", {key: reaction[key] for key in ("by", *IMPRESSIONS)})
+    return _show(script, labels, pending[1]) if len(pending) > 1 else {"faltan": [], "sigue": "reveal"}
+
+
+def reveal(script, folder):
+    """Open the whole script only when every first reaction is already stored."""
+    labels = _order(script, folder)
+    pending = _pending(labels, folder)
+    if pending:
+        raise ReadingError(f"Falta guardar la primera reacción a {', '.join(pending)} con react. El desarrollo sigue oculto.")
+    notes = {label: _load(folder / f"{label}.json", f"Falta la reacción a {label}.") for label in labels}
+    readers = {note.get("by") for note in notes.values()}
+    if len(readers) != 1:
+        raise ReadingError("Las reacciones son de personas distintas. Cada una hace su lectura en otra carpeta.")
+    first = {"by": readers.pop(), "openings": openings_key(openings_of(script)), "shown": list(labels.values()),
+             "reactions": {labels[label]: {key: note.get(key) for key in IMPRESSIONS} for label, note in notes.items()}}
+    return {"first": first, "script": script}
+
+
+def main(arguments=None):
+    parser = argparse.ArgumentParser(description="Lectura de un guion sin adelantar el desarrollo.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name, description in (("start", "muestra la primera apertura, en orden al azar y sin notas"),
+                              ("react", "guarda la reacción a esa apertura y muestra la siguiente"),
+                              ("reveal", "muestra el guion completo después de guardar todas las reacciones")):
+        command = commands.add_parser(name, help=description)
+        command.add_argument("script", type=Path, help="el guion.json")
+        command.add_argument("--folder", type=Path, required=True, help="carpeta privada de esta lectura")
+        if name == "react":
+            command.add_argument("--input", type=Path, required=True, help="la reacción en JSON")
+    options = parser.parse_args(arguments)
+    try:
+        script = json.loads(options.script.read_text(encoding="utf-8"))
+        if options.command == "react":
+            result = react(script, options.folder, json.loads(options.input.read_text(encoding="utf-8")))
+        else:
+            result = (start if options.command == "start" else reveal)(script, options.folder)
+    except (OSError, ValueError) as error:
+        print(f"✗ read_script {options.command}: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -4395,6 +4395,44 @@
         "verification/tests/test_script_lint.py",
         "profiles/guido.md"
       ]
+    },
+    {
+      "id": "M126",
+      "title": "Pedí que otra persona o agente lea el guion antes de darlo por listo",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Tareas #148, #149 y #150 de la épica #124.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "La revisión por apertura la completaba la misma sesión que escribía el guion. Nadie dejaba una primera reacción antes de conocer el final y no había una regla para decidir si grabar.",
+      "verified_by": "Las pruebas cubren las seis miradas, autoaprobación, citas inventadas, desacuerdos, cambio de versión, cortes exactos de 7, 8 y 9 y promesa engañosa. Al quitar cada una de las protecciones principales falla su prueba.",
+      "files": [
+        "verification/script_lint/critique.py",
+        "verification/script_lint/rubric.py",
+        "verification/read_script.py",
+        "verification/tests/test_script_critique.py",
+        "skill-rules/revisor-guion.md",
+        ".claude/agents/revisor-guion.md",
+        ".codex/agents/revisor_guion.toml"
+      ]
+    },
+    {
+      "id": "M127",
+      "title": "Devolvé a ideación los beneficios que promete cualquier video",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Tarea #141 de la épica #123.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "«Usar IA para conseguir más clientes» pasaba como propósito porque no repetía la categoría ni el tema.",
+      "verified_by": "El control rechaza cuatro promesas genéricas y acepta la misma meta con una decisión concreta. La guía de Ideas de Ekia usa el mismo criterio.",
+      "files": [
+        "verification/script_lint/purpose.py",
+        "skill-rules/estudios/audience.md",
+        "verification/tests/test_script_critique.py"
+      ]
     }
   ],
   "renamed_paths": [

@@ -105,6 +105,10 @@ Cuando se ve el resultado y queda por descubrir el método, formulá esa pregunt
 
 Para cada cifra real citá su condición en `condition`, en la misma línea o antes. Para una afirmación adicional, usá `claims` en la raíz si es compartida o en la apertura si es propia. Cada elemento se documenta como una prueba con cita, origen y alcance. El control señala algunas unidades y montos fuera de las pruebas. Revisá también los que no reconozca, los números escritos con palabras, el conteo de una lista, los testimonios, los precios y las promesas.
 
+## Lectura de otra persona o agente
+
+`critique` guarda la [lectura independiente](../../skill-rules/revisor-guion.md) y el informe devuelve en `reading` la decisión, el promedio exacto y si está aprobado. Sin lectura, o con una de otra versión, el guion se puede guardar «en revisión» con un aviso. Con estado «por grabar» es un error. El control exige que nadie se apruebe solo, las seis miradas con una cita literal, los desacuerdos resueltos y las ocho notas justificadas o pendientes. Compara nombres y textos. No acredita quién escribió el archivo ni si la opinión es acertada.
+
 ## Cómo comparar los ganchos
 
 Antes de redactar, recorré el [catálogo de ganchos](../../skill-rules/estudios/hook-patterns.md) con la prueba a la vista. Podés descartar varias estructuras de una vez por el mismo motivo. Prepará solo las alternativas que tienen sentido para la pieza y la cantidad pedida.

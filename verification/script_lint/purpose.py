@@ -8,6 +8,24 @@ from .timeline import OPENING, caption_request, clean, closing_can_show_result
 
 AI_MENTION = re.compile(r"\b(?:ia|inteligencia artificial|chatgpt)\b")
 
+# Benefits anyone could promise. They say nothing about what this piece lets the viewer decide.
+GENERIC_BENEFIT = re.compile(
+    r"\b(?:(?:conseguir|tener|atraer|captar|generar|ganar|lograr|sumar) más (?:clientes|ventas|seguidores|consultas|alcance|dinero|plata)|"
+    r"(?:vender|ganar|crecer|facturar) más|(?:hacer )?crecer (?:tu|su|el|un) (?:negocio|cuenta|marca|emprendimiento)|"
+    r"(?:mejorar|potenciar|optimizar|transformar) (?:tu|su|el|un) (?:negocio|trabajo|productividad|marca|día a día)|"
+    r"ahorrar tiempo|ser más productiv[oa]s?|(?:usar|usá|aprovechar|aplicar) (?:la )?(?:ia|inteligencia artificial))\b"
+)
+CONNECTORS = {"para", "con", "que", "quien", "mira", "puede", "podés", "poder", "sus", "los", "las", "una", "uno", "más",
+              "mejor", "así", "también", "gracias", "aprende", "aprendé", "persona", "alguien", "todo", "todos",
+              "inteligencia", "artificial"}
+
+
+def _generic(change):
+    """A concrete situation next to the benefit makes the idea specific."""
+    text = clean(change)
+    rest = GENERIC_BENEFIT.sub(" ", text)
+    return rest != text and not [word for word in _words(rest) if len(word) > 2 and word not in CONNECTORS]
+
 
 def _words(value):
     return re.findall(r"\w+", clean(value).replace("_", " "))
@@ -31,6 +49,9 @@ def check_change(review, script, report):
             or set(words).issubset(word for category in categories for word in _words(category))):
         report["errors"].append("[purpose.change] Explicá en una frase qué cambia para quien mira y para qué "
                                 "le sirve. La categoría, el tema o el pedido final solos no alcanzan.")
+    elif _generic(change):
+        report["errors"].append("[idea.generic] Cualquier video podría prometer eso. Volvé a la idea y elegí qué puede "
+                                "decidir esta persona al terminar y qué le vas a mostrar para que lo compruebe.")
 
 
 def _visible(timeline, anchor, *, excluding=()):
