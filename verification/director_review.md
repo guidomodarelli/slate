@@ -7,6 +7,10 @@ La [plantilla del revisor](../skill-rules/revisor-reels.md) sirve para juzgar el
 3. El editor guarda `review/<nombre sin extensión>.review.json` en la carpeta de esa versión. Usá el SHA-256 del **MP4 revisado**, calculado con `reel_contracts.video_digest(ruta)` o `sha256sum`. Si cambia el montaje o la mezcla, repetí la revisión sobre el nuevo archivo.
 4. Volvé a verificar el MP4. La verificación y la subida a Reloop exigen el registro para los reels hablados en carpetas de versión de `3 Edited`, incluidos los de varias aperturas. Las piezas sueltas de `pieces/`, las pruebas del motor y los cortes intermedios quedan fuera. Los clips marcados y verificados como mudos conservan su control propio.
 
+## Antes de integrar las notas
+
+Separá los dictámenes hasta haber comprobado por tu cuenta el momento más arriesgado del MP4. Después reproducí el fragmento de cada objeción decisiva y resolvé contra la misma versión. En el registro existente dejá segundo o toma, efecto comprobado y fundamento de conservar, corregir o rectificar. Si falta una palabra que cambia el sentido, frená aunque el resto apruebe. Si se oye intacta, descartá la objeción. Sin acceso al tramo o con conflicto determinante sin resolver, el criterio sigue pendiente. La mayoría y el promedio nunca resuelven ese conflicto.
+
 ## Formato
 
 El objeto raíz tiene `video_sha256`, `reviewer`, `criteria` y los [campos de cobertura y revisión creativa](#cobertura-y-revisión-creativa). En `reviewer` identificá a los responsables con `{"editorial": "nombre", "realization": "nombre"}`. Usá el mismo nombre si una sola persona hizo las dos pasadas. Registrá quién completó cada tramo en `coverage`. En `criteria` usá las ocho claves de la tabla. Cada observación contiene el segundo `at` dentro del video, una evidencia concreta y distinta en `evidence` y la lista `deductions`. Para sonido confirmá la escucha completa con `"listened": true`.
