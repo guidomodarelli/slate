@@ -16,9 +16,10 @@ ANNOUNCED = re.compile(
 WALKED = re.compile(rf"\b(?:camin|avan[zc]|retroced)\w+\s+(?:{NUMBER})\s+pasos\b")
 CONTENT = re.compile(r"\b(?:ideas?|videos?|reels?|guiones|guion|historias?|publicaci(?:ón|ones)|contenidos?|piezas?|"
                      r"consejos?|trucos?)\b")
-EVERY_DAY = re.compile(r"\b(?:todos los días|cada día|por día|a diario|diari(?:as?|os)|para (?:toda )?(?:la|una|tu) semana|"
-                       r"toda la semana)\b")
-EVERY_MONTH = re.compile(r"\bpara (?:todo )?(?:el|un|tu) mes\b")
+PER_DAY = r"(?:todos los días|cada día|por día|al día|a diario|diari(?:as?|os))"
+DAILY_RATE = re.compile(rf"\s+{PER_DAY}\b")
+EVERY_DAY = re.compile(rf"\b(?:{PER_DAY}|para (?:toda )?(?:la|una|tu) semana|toda la semana)\b")
+EVERY_MONTH = re.compile(r"\b(?:(?:para|durante) (?:todo )?(?:el|un|tu) mes|todo el mes)\b")
 WEEKLY = re.compile(r"\b(?:por semana|cada semana|semanal(?:es)?)\b")
 AUTOMATIC = re.compile(
     r"\b(?:(?P<label>automátic[ao]s?|automáticamente|automatizaciones|automatización|automatizad[ao]s?)|"
@@ -40,7 +41,7 @@ PROCESS_LABEL = re.compile(
     rf"\b{PROCESS} (?:como |de )?{ILLUSTRATION}\b|"
     rf"\b{ILLUSTRATION} (?:del |de (?:(?:la|un|una) )?){PROCESS}\b|^{ILLUSTRATION}[.!]?$")
 HYPOTHESIS = re.compile(r"\b(?:imaginá|supongamos) (?:un(?:a)? [\w ]+? )?que\b")
-CLAUSE_BREAK = re.compile(r"[,;:]|\b(?:pero|sin embargo|en realidad|en la realidad)\b")
+CLAUSE_BREAK = re.compile(r"[,;:]|\b(?:pero|sin embargo|en realidad|en la realidad|y hoy|y ahora)\b")
 SENTENCE = re.compile(r"[^.?!]+[.?!]*")
 QUESTION = "?"
 OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?)\b")
@@ -57,6 +58,9 @@ def _surfaces(script, opening, timeline):
         for field in ("text", "card"):
             for value in fields[field]:
                 yield section, value
+    # Alternatives can introduce a claim, but only the selected closing belongs to the timed evidence.
+    for index, closing in enumerate(script.get("cierres_extra") or [], 2):
+        yield f"C{index}", clean(closing)
     yield "titulo", clean(script.get("titulo"))
     if "D" not in timeline.fields:
         yield "D", clean(script.get("descripcion"))
@@ -78,13 +82,22 @@ def check_announcement(timeline, item, script, review, reject, flag):
     """An announced amount or frequency needs that many pieces, or an explicit adjustment."""
     counts, needed = {}, 0
     for section, text in _surfaces(script, timeline.opening, timeline):
-        for match in ANNOUNCED.finditer(WALKED.sub("", text)):
-            counts.setdefault(match["item"], {}).setdefault(_amount(match["count"]), []).append(section)
-        # Most questions describe what the viewer already lives through. «¿Querés…?» offers something.
-        offers = [sentence for sentence in SENTENCE.findall(text) if QUESTION not in sentence or OFFER.search(sentence)]
-        for offer in offers if section in PROMISES else ():
-            if CONTENT.search(offer):
-                needed = max(needed, DAYS_A_MONTH if EVERY_MONTH.search(offer) else DAYS_A_WEEK if EVERY_DAY.search(offer)
+        text = WALKED.sub("", text)
+        for sentence in SENTENCE.finditer(text):
+            offer = sentence.group()
+            # Most questions describe the viewer's routine. «¿Querés…?» offers something.
+            routine = QUESTION in offer and not OFFER.search(offer)
+            month = EVERY_MONTH.search(offer)
+            for match in ANNOUNCED.finditer(text, *sentence.span()):
+                amount = _amount(match["count"])
+                # «Dos ideas por día» is a rate. «Dos ideas para la semana» is already a total.
+                if DAILY_RATE.match(text, match.end(), sentence.end()):
+                    if routine:
+                        continue
+                    amount *= DAYS_A_MONTH if month else DAYS_A_WEEK
+                counts.setdefault(match["item"], {}).setdefault(amount, []).append(section)
+            if section in PROMISES and not routine and CONTENT.search(offer):
+                needed = max(needed, DAYS_A_MONTH if month else DAYS_A_WEEK if EVERY_DAY.search(offer)
                              else 1 if WEEKLY.search(offer) else 0)
     for name, amounts in counts.items():
         if len(amounts) > 1:

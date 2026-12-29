@@ -168,8 +168,11 @@ En `transfer` el control rechaza un caso copiado del guion y baja a `rewrite` un
 ## Cantidades, frecuencia y estado de la idea
 
 - `promise.enough` aparece si el título, la apertura o la descripción anuncian una cantidad de ideas, pasos, videos u otras piezas, o una frecuencia semanal, diaria o mensual, y el desarrollo entrega menos. Una pregunta sobre lo que ya vive quien mira no cuenta como oferta. Citá cada pieza en `delivers` (`[{"at": "B2", "quote": "…"}]`), con dos palabras o más, o explicá el ajuste en `decisions`.
-- `promise.count` avisa si se anuncian dos cantidades distintas de lo mismo.
-- `promise.status` rechaza contar como automático algo cuya prueba es un ejemplo o una opinión. Mostralo funcionando, documentalo o identificalo como idea en la misma frase o en la imagen de ese tramo. Un «imaginá» en otra frase no alcanza. Si la frase no promete eso, explicalo en `decisions`.
+  - Para una frecuencia diaria se cuentan siete días por defecto y treinta si la misma oración ofrece todo el mes. «Dos ideas por día para toda la semana» pide catorce citas. «Dos ideas diarias para todo el mes» pide sesenta. «Dos ideas por semana» pide dos.
+  - La cantidad y la frecuencia tienen que ir juntas. Comprobá a mano otros plazos, las frecuencias repartidas entre frases y si cada cita realmente aporta una pieza distinta.
+- `promise.count` avisa si se anuncian dos cantidades distintas de lo mismo. Compara totales, por eso «catorce ideas» coincide con «dos ideas por día para toda la semana».
+- `promise.status` rechaza contar como automático algo cuya prueba es un ejemplo o una opinión. Mostralo funcionando, documentalo o identificalo como idea en la misma frase o en la imagen de ese tramo. «Imaginá una app que recibe consultas y responde sola» presenta una hipótesis. En «Imaginá que llega una consulta y hoy la app ya responde sola», la afirmación sobre la app necesita su propia prueba. Rotular solo el mensaje como ejemplo tampoco la demuestra. Si la frase no promete eso, explicalo en `decisions`.
+- También se revisan contradicciones y afirmaciones de automatización en los cierres alternativos (`C2`, `C3`…). Solo el cierre elegido suma tiempo. Los alternativos nunca cuentan como evidencia de entrega.
 - `exploration` guarda los motivos que se probaron antes de elegir. Para Guido, con tres aperturas, su ausencia es un aviso. Si está, requiere al menos cinco entradas con `motive`, `says`, `question` y `owes`, sin sinónimos, y `kept` (`"G1"`) o `discarded` con la razón.
 
 ## Cómo comparar los ganchos

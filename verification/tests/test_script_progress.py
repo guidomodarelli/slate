@@ -67,6 +67,48 @@ class PromiseTests(unittest.TestCase):
         packet["review"]["decisions"] = {"G2 promise.enough": "La séptima es descansar y se dice en la descripción."}
         self.assertEqual(self.codes(packet), "")
 
+    def test_a_daily_rate_is_not_the_total_for_the_week(self):
+        packet = reviewed()
+        packet["openings"][1]["dice"] += " Dos ideas por día para toda la semana."
+        packet["script"]["titulo"] = "Catorce ideas para la semana"
+        ideas = ("la patente", "la hora", "la entrada", "la salida", "el nombre", "la firma", "el sello",
+                 "la fecha", "la foto", "el aviso", "el taller", "el recibo", "la localidad", "la calle")
+        for count in (7, 13, 14):
+            packet["script"]["partes"][3:] = [{"texto": ". ".join(ideas[:count])}]
+            packet["review"]["delivers"] = [{"at": "B4", "quote": idea} for idea in ideas[:count]]
+            with self.subTest(count=count):
+                errors = self.codes(packet)
+                self.assertNotIn("promise.count", errors)
+                if count < 14:
+                    self.assertIn(f"pide 14 y el desarrollo entrega {count}", errors)
+                else:
+                    self.assertEqual(errors, "")
+
+    def test_frequency_only_multiplies_a_daily_rate_for_the_announced_period(self):
+        for claim, amount in (("Dos ideas por día para toda la semana.", 14), ("3 ideas diarias.", 21),
+                              ("Dos ideas al día para todo el mes.", 60), ("Dos ideas cada día.", 14),
+                              ("Dos ideas semanales.", 2), ("Dos ideas por semana.", 2),
+                              ("Siete ideas para toda la semana.", 7), ("30 ideas para todo el mes.", 30),
+                              ("Dos pasos para crear contenido a diario.", 7),
+                              ("¿Querés dos reels por día?", 14), ("¿Cuáles son las tres ideas?", 3)):
+            packet = reviewed()
+            packet["openings"][1]["dice"] += f" {claim}"
+            with self.subTest(claim=claim):
+                self.assertIn(f"pide {amount} y el desarrollo entrega 0", self.codes(packet))
+
+    def test_alternative_endings_cannot_change_the_promise_or_supply_its_proof(self):
+        packet = reviewed()
+        packet["script"]["cierres_extra"] = ["Tocá el botón. La app responde sola."]
+        self.assertIn("En C2 se cuenta", self.codes(packet))
+        packet["script"]["titulo"] = "Dos ideas para revisar una multa"
+        packet["script"]["cierres_extra"] = ["Tocá el botón para ver las tres ideas."]
+        self.assertIn("promise.count", self.codes(packet))
+        packet["script"]["cierres_extra"] = ["Imaginá una app que responde sola. Tocá el botón."]
+        packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}, {"at": "C2", "quote": "una app"}]
+        self.assertIn("promise.delivers", self.codes(packet))
+        packet["review"]["delivers"][1] = {"at": "B1", "quote": "el taller"}
+        self.assertEqual(self.codes(packet), "")
+
     def test_the_same_passage_cannot_count_twice_nor_live_in_the_opening(self):
         packet = reviewed()
         packet["openings"][1]["dice"] = "En esta foto hay una pista. ¿La ves? Dos ideas."
@@ -125,7 +167,7 @@ class PromiseTests(unittest.TestCase):
                 self.assertIn(f"pide {amount} y", self.codes(packet))
 
     def test_what_the_viewer_already_lives_through_is_not_an_offer(self):
-        for line in ("¿Contestás los mismos mensajes todos los días?", "Un cliente te mandó tres mensajes.",
+        for line in ("¿Contestás los mismos mensajes todos los días?", "¿Publicás dos reels por día?", "Un cliente te mandó tres mensajes.",
                      "¿Subís historias todos los días?", "Entre una foto y otra solo caminé dos pasos."):
             packet = reviewed()
             packet["openings"][1]["dice"] = f"En esta foto hay una pista. ¿La ves? {line}"
@@ -160,6 +202,9 @@ class PromiseTests(unittest.TestCase):
                                 ("Supongamos una app que responde sola.", False),
                                 ("Imaginá que llega esta consulta, pero en la realidad la app ya manda el reclamo automáticamente.", True),
                                 ("Imaginá que llega esta consulta, la app responde sola.", True),
+                                ("Imaginá que llega esta consulta y hoy la app ya responde sola.", True),
+                                ("Imaginá una app que recibe consultas y responde sola.", False),
+                                ("La app recibe mensajes y hoy no responde sola.", False),
                                 ("La app no responde sola.", False), ("Imaginá que la app responde sola.", False),
                                 ("Cada consulta se convierte sola en un reel.", True), ("La cuenta publica sola.", True),
                                 ("El agente aprende solo.", True), ("La app se queda sola.", False),
