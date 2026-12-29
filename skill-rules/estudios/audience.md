@@ -71,6 +71,8 @@ En Resultados de Reloop usá solo los datos recibidos. Conservá los ceros medid
 - **Según la intención**, para educar mirá guardados y usos que la gente cuente. Para inspirar, respuestas con historias propias. Para entretener, finalización y envíos. Para vender, consultas pertinentes, clientes y costo por cliente. Una polémica puede traer desacuerdos útiles o solo ruido. Leé qué se discutió antes de tomar el número de comentarios como buena señal.
 - Compará piezas con el mismo objetivo, público, canal, campaña, período, moneda y definición de cada métrica. Mirá la retención inicial, la curva y el tiempo medio donde estén disponibles. Localizá la frase y la imagen de una caída. Formulá una hipótesis y probá un cambio por vez. Una muestra chica o una diferencia entre reels no demuestra la causa. No declares un ganador, publiques en redes ni cambies perfiles automáticamente.
 
+Para convertir una observación en la pieza siguiente, mirá [el ejemplo del ciclo](observation-cycle.md).
+
 ## De dónde sale este criterio
 
 El 25/12/2026 se revisó **Agente Viral de AI Mastery**. La guía en PDF, el Markdown para ChatGPT y el paquete para Claude comparten nueve secciones. El último suma errores a evitar. De ahí tomamos la idea de contrastar deseos y obstáculos, estudiar por qué alguien podría compartir una pieza y llevar esa hipótesis a una escena propia. La elección entre hablarle a una especialidad o abrir el alcance sale del pedido de Guido. Las matrices, los ejemplos y la mezcla de publicaciones son propuestas editoriales. Falta medir cómo responde cada cuenta.

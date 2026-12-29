@@ -42,6 +42,7 @@ def critiqued(packet=None):
         "fingerprint": packet["review"]["fingerprint"], "author": "Sesión de guion",
         "readers": [{"by": "Lectura externa", "context": "clean"}],
         "first": {"by": "Lectura externa", "openings": openings_key(packet["openings"]),
+                  "shown": [f"G{number}" for number in range(len(packet["openings"]), 0, -1)],
                   "reactions": {f"G{number}": {"seconds": {"1": "Alguien mira un papel.", "3": "Es una multa.",
                                                            "6": "Hay dos horarios distintos."},
                                                "secondLine": "Pierde el papel, que es lo que ubica.",
@@ -123,8 +124,9 @@ class CritiqueTests(unittest.TestCase):
         self.assertEqual((report["errors"], report["reading"]["decision"]), ([], "pending"))
         entry["resolution"] = "Se reserva porque es la respuesta que promete la apertura."
         self.assertTrue(check(packet)["reading"]["approved"])
-        entry["between"].pop()
-        self.problem(packet, "disagreements")
+        for between in (entry["between"][:1], entry["between"][:1] * 2):
+            entry["between"] = between
+            self.problem(packet, "disagreements")
 
     def test_without_a_second_reading_a_script_is_only_a_proposal(self):
         packet = reviewed()
@@ -134,10 +136,40 @@ class CritiqueTests(unittest.TestCase):
         self.assertEqual(report["errors"], [])
         self.assertTrue(any("[critique.missing]" in issue for issue in report["warnings"]))
         self.assertEqual(report["reading"]["decision"], "pending")
-        packet["script"]["estado"] = "por grabar"
-        refresh(packet)
-        self.problem(packet, "missing")
+        for status in ("por grabar", "grabado", None, ""):
+            packet["script"]["estado"] = status
+            if status is None:
+                packet["script"].pop("estado")
+            refresh(packet)
+            with self.subTest(status=status):
+                self.problem(packet, "missing")
         self.assertEqual(check(critiqued(packet))["errors"], [])
+
+    def test_approving_a_script_does_not_expire_its_reading(self):
+        packet = critiqued()
+        packet["script"]["estado"] = "por grabar"
+        report = check(packet)
+        self.assertEqual(report["errors"], [])
+        self.assertTrue(report["reading"]["approved"])
+
+    def test_a_known_bias_cannot_be_replaced_by_a_second_entry(self):
+        packet = critiqued()
+        packet["review"]["critique"]["readers"] = [
+            {"by": "Lectura externa", "context": "exposed", "saw": "Conocía el cierre anterior."},
+            {"by": "lectura  externa", "context": "clean"}]
+        self.problem(packet, "readers")
+
+    def test_the_reading_order_stays_next_to_the_reaction(self):
+        for shown in (None, [], ["G1"], ["G1", "G1"], "G1G2"):
+            packet = critiqued()
+            packet["review"]["critique"]["first"]["shown"] = shown
+            with self.subTest(shown=shown):
+                self.problem(packet, "first")
+
+    def test_the_first_reaction_belongs_to_a_reader(self):
+        packet = critiqued()
+        packet["review"]["critique"]["first"]["by"] = "Sesión de guion"
+        self.problem(packet, "first")
 
     def test_a_reading_never_approves_another_version_and_recovers_with_a_new_one(self):
         packet = critiqued()
@@ -219,7 +251,8 @@ class IdeaTests(unittest.TestCase):
     def test_a_generic_benefit_goes_back_to_ideation(self):
         packet = reviewed()
         for change in ("Usar IA para conseguir más clientes.", "Quien mira puede vender más.",
-                       "Hacer crecer tu negocio con inteligencia artificial.", "Ahorrar tiempo y ser más productivo."):
+                       "Hacer crecer tu negocio con inteligencia artificial.", "Conseguir clientes con IA.",
+                       "Conseguir nuevos clientes usando IA.", "Ahorrar tiempo y ser más productivo."):
             packet["review"]["purpose"]["change"] = change
             with self.subTest(change=change):
                 self.assertTrue(any("[idea.generic]" in issue for issue in check(packet)["errors"]))
@@ -259,6 +292,8 @@ class BlindReadingTests(unittest.TestCase):
             self.assertEqual(sum(text in first for text in texts), 1)
             for hidden in ("las once", "Guardalo", "favorita", "Curiosidad", "Título interno", "G1", "G2", "G3"):
                 self.assertNotIn(hidden, first)
+            with self.assertRaisesRegex(ReadingError, "Ya existe"):
+                read_script.start(self.SCRIPT, folder)
             for missing in ("A, B, C", "B, C", "C"):
                 with self.assertRaisesRegex(ReadingError, f"reacción a {missing} con"):
                     read_script.reveal(self.SCRIPT, folder)

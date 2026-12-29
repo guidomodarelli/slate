@@ -4433,6 +4433,59 @@
         "skill-rules/estudios/audience.md",
         "verification/tests/test_script_critique.py"
       ]
+    },
+    {
+      "id": "M128",
+      "title": "Comprobá que el guion entregue la cantidad y el estado que anuncia",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Tareas #142 y #143 de la épica #123.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "«Ideas para toda la semana» pasaba con una sola pieza y se podía decir que algo respondía solo con un ejemplo como prueba. Tampoco quedaba registro de los motivos descartados.",
+      "verified_by": "Pruebas con siete, seis y cero piezas, cantidades distintas en título y descripción, una idea rotulada, una demostración y cinco motivos con sinónimos o sin obligación.",
+      "files": [
+        "verification/script_lint/promise.py",
+        "verification/script_lint/exploration.py",
+        "verification/tests/test_script_progress.py"
+      ]
+    },
+    {
+      "id": "M129",
+      "title": "Detectá los tramos vacíos aunque quede una pregunta abierta",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Tareas #144, #145, #151 y #152 de las épicas #123 y #124.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Al sumar relleno antes de la respuesta, el mayor intervalo sin preguntas no cambiaba y no había avisos.",
+      "verified_by": "El mismo caso ahora avisa en las dos aperturas. Con una demostración de duración parecida no avisa. El informe conserva la mejor versión y pide otro enfoque después de tres vueltas sin mejora.",
+      "files": [
+        "verification/script_lint/progress.py",
+        "verification/script_report.py",
+        "verification/read_script.py",
+        "skill-rules/revisor-guion.md",
+        "verification/tests/test_script_progress.py"
+      ]
+    },
+    {
+      "id": "M130",
+      "title": "Corregí las medianas de cortes del estudio de intriga",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Tarea #151 de la épica #124.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "El informe decía 4,2 y 4,8 cortes por minuto porque contaba como cero cuatro videos sin medir. Son 8,8 en 17 videos y 5,45 en 18.",
+      "verified_by": "El generador recalcula el dato desde study.json y falla si el texto no coincide. Una prueba reproduce las cifras viejas al convertir los ausentes en cero.",
+      "files": [
+        "skill-rules/estudios/teaching-with-intrigue/build.py",
+        "skill-rules/estudios/teaching-with-intrigue/report.md",
+        "skill-rules/estudios/teaching-with-intrigue/tests/test_teaching_with_intrigue.py"
+      ]
     }
   ],
   "renamed_paths": [

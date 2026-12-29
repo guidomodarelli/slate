@@ -1,5 +1,5 @@
 {
-  "fingerprint": "a069d36c3ad8be17300b7ff0b0908db86d6ae709cb2770686830d0ab74c8df72",
+  "fingerprint": "317cb4a9b270e7f5e101c7066aa1278038c85bf880fa4ac89ee7de1380170641",
   "viewer": "Quien empieza a fotografiar objetos en casa con el celular y luz de ventana.",
   "scope": "reach",
   "need": "Hacer visible la sombra de un objeto manteniendo los ajustes del celular.",
@@ -31,7 +31,7 @@
   ],
   "use": {
     "at": "B2",
-    "quote": "corréte hasta que la ventana te quede a la izquierda"
+    "quote": "correte hasta que la ventana te quede a la izquierda"
   },
   "proofs": {
     "shadow": {
@@ -49,7 +49,7 @@
     "position": {
       "kind": "cause",
       "at": "B2",
-      "quote": "Dejá la taza quieta y corréte hasta que la ventana te quede a la izquierda",
+      "quote": "Dejá la taza quieta y correte hasta que la ventana te quede a la izquierda",
       "origin": "demo",
       "show": {
         "at": "B2",
@@ -61,7 +61,7 @@
     "step": {
       "kind": "method",
       "at": "B2",
-      "quote": "corréte hasta que la ventana te quede a la izquierda",
+      "quote": "correte hasta que la ventana te quede a la izquierda",
       "origin": "demo",
       "show": {
         "at": "B2",
@@ -121,7 +121,7 @@
         {
           "trigger": {
             "at": "B2",
-            "quote": "corréte"
+            "quote": "correte"
           },
           "promise": "¿Cómo queda la sombra desde ahí?",
           "expects": "comparison",

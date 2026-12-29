@@ -13,7 +13,12 @@ from test_script_lint import check, refresh, reviewed
 import script_report
 
 FILLER = " ".join(["También conviene tener presente que los papeles importan y que cada caso es un mundo aparte."] * 3)
-SHOWN = " ".join(["Acá se ve la entrada, después la salida y al costado la hora impresa de la foto original."] * 3)
+SHOWN = ("Acá se ve la entrada, con el sello del taller y la firma de quien recibió el auto esa mañana. "
+         "Después aparece la salida, con otro sello, otra firma y la hora escrita a mano al costado. "
+         "Ahora apoyá la foto de la multa en el medio y seguí con el dedo la hora impresa arriba.")
+STEPS = ({"at": "B2", "quote": "se ve la entrada", "change": "data", "lost": "No se sabe cuándo entró el auto."},
+         {"at": "B2", "quote": "aparece la salida", "change": "data", "lost": "No se sabe hasta cuándo estuvo."},
+         {"at": "B2", "quote": "seguí con el dedo la hora", "change": "proof", "lost": "No se ven las horas juntas."})
 
 
 def update(packet):
@@ -144,7 +149,7 @@ class ProgressTests(unittest.TestCase):
         errors = check(packet)["errors"]
         self.assertTrue(any(f"[critique.{code}]" in issue for issue in errors), errors)
 
-    def waits(self, text=None, mark=None):
+    def waits(self, text=None, *marks):
         packet = critiqued()
         if text:
             packet["script"]["partes"].insert(1, {"texto": text})
@@ -154,9 +159,9 @@ class ProgressTests(unittest.TestCase):
                           review["deliverable"], review["critique"]["action"]):
                 if value.get("at") in ("B2", "B3"):
                     value["at"] = f"B{int(value['at'][1]) + 1}"
-            review["critique"]["map"].insert(1, mark)
-            if mark["change"] == "none":
-                review["critique"]["risk"].update(at="B2", quote=mark["quote"])
+            review["critique"]["map"][1:1] = marks
+            if marks[0]["change"] == "none":
+                review["critique"]["risk"].update(at="B2", quote=marks[0]["quote"])
         report = check(update(packet))
         self.assertEqual(report["errors"], [])
         return [issue for issue in report["warnings"] if "progress.wait" in issue]
@@ -166,8 +171,8 @@ class ProgressTests(unittest.TestCase):
         filler = {"at": "B2", "quote": "También conviene", "change": "none", "fix": "Sacarlo y mostrar la foto."}
         found = self.waits(FILLER, filler)
         self.assertEqual([issue[:4] for issue in found], ["[G1 ", "[G2 "])
-        shown = {"at": "B2", "quote": "al costado la hora impresa", "change": "proof", "lost": "No se ven las horas juntas."}
-        self.assertEqual(self.waits(SHOWN, shown), [])
+        self.assertAlmostEqual(len(SHOWN.split()), len(FILLER.split()), delta=10)
+        self.assertEqual(self.waits(SHOWN, *STEPS), [])
 
     def test_the_filler_was_invisible_to_the_question_interval(self):
         packet = reviewed()

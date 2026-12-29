@@ -28,8 +28,9 @@ VIDEO_CHECKS = (8, 9, 10, 11, 12)
 
 
 def _fingerprint(packet):
-    """Bind the local review to the actual words, directions, cards, audience and pace."""
+    """Bind the local review to the actual words, directions, cards, audience and pace. The status is not content."""
     reviewed = {key: packet[key] for key in ("script", "openings", "pace", "notices")}
+    reviewed["script"] = {key: value for key, value in packet["script"].items() if key != "estado"}
     return hashlib.sha256(json.dumps(reviewed, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
