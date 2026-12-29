@@ -92,7 +92,7 @@ class PromiseTests(unittest.TestCase):
 
     def test_an_illustrative_message_does_not_make_automation_illustrative(self):
         for label in ("Comentario de ejemplo", "Consulta ficticia", "Mensaje simulado",
-                      "Ejemplo de comentario", "Ejemplo de una consulta", "Ejemplo de consulta"):
+                      "Ejemplo de la consulta", "Mensaje de un cliente (ejemplo)", "Ejemplo de comentario", "Ejemplo de una consulta", "Ejemplo de consulta"):
             packet = reviewed()
             packet["openings"][1].update(placa=label, dice="Cada consulta se convierte sola en un reel.")
             with self.subTest(label=label):
@@ -150,6 +150,8 @@ class PromiseTests(unittest.TestCase):
     def test_an_idea_is_not_told_as_something_that_already_runs_alone(self):
         for claim, expected in (("La app responde sola.", True), ("Todo queda automatizado.", True),
                                 ("Con este comentario de ejemplo la app responde sola.", True),
+                                ("Con este ejemplo de la consulta la app responde sola.", True),
+                                ("En este proceso hipotético la app responde sola.", False),
                                 ("La app no responde sola.", False), ("Imaginá que la app responde sola.", False),
                                 ("Cada consulta se convierte sola en un reel.", True), ("La cuenta publica sola.", True),
                                 ("El agente aprende solo.", True), ("La app se queda sola.", False),

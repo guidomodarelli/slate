@@ -1,7 +1,6 @@
 """Contrast what a piece announces with what it delivers and how far the idea really got."""
 import re
 
-from .evidence import EXAMPLE
 from .patterns import CARDINALS
 from .timeline import OPENING, clean
 
@@ -35,9 +34,11 @@ DENIED_LABEL = re.compile(
     r"(?:\bsin\s+(?:(?:tener|usar|nada|un|una|ningún|ninguna)\s+)*|"
     r"(?:\b(?:no|nunca|tampoco|ningún|ninguna)|(?:^|[,;:])\s*nada)\s+(?:(?!(?:y|que|porque|pero|solo)\b)\w+\s+){0,4})$")
 # A label on the input alone says nothing about the process acting on it.
-INPUT_NOUN = r"(?:comentarios?|consultas?|mensajes?|preguntas?|datos?|textos?)"
-BEFORE_LABEL = re.compile(rf"\b{INPUT_NOUN}\s+(?:de\s+)?$")
-AFTER_LABEL = re.compile(rf"\s+(?:de\s+)?(?:(?:un|una|unos|unas)\s+)?{INPUT_NOUN}\b")
+PROCESS = r"(?:proceso|flujo|automatización|escena|sistema|funcionamiento)"
+ILLUSTRATION = r"(?:ejemplo(?: inventado)?|simulación|simulad[ao]|fictici[oa]|hipotétic[ao])"
+PROCESS_LABEL = re.compile(
+    rf"\b(?:imaginá|supongamos) que\b|\b{PROCESS} (?:como |de )?{ILLUSTRATION}\b|"
+    rf"\b{ILLUSTRATION} (?:del? |de la ){PROCESS}\b|^{ILLUSTRATION}(?:[.:!]|$)")
 SENTENCE = re.compile(r"[^.?!]+[.?!]*")
 QUESTION = "?"
 OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?)\b")
@@ -107,8 +108,7 @@ def check_announcement(timeline, item, script, review, reject, flag):
 
 def _illustrative(text):
     """A fictitious input can still be used to claim a real automation."""
-    return any(not BEFORE_LABEL.search(text[:label.start()]) and not AFTER_LABEL.match(text, label.end())
-               for label in EXAMPLE.finditer(text))
+    return bool(PROCESS_LABEL.search(text.strip()))
 
 
 def _labelled(timeline, section):
