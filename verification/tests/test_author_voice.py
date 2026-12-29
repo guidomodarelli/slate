@@ -62,6 +62,20 @@ class AuthorVoiceTests(unittest.TestCase):
         self.assertEqual(check(packet)["errors"], [])
         self.assertEqual(packet["script"]["descripcion"], literal)
 
+    def test_customer_messages_keep_their_own_voice_only_inside_the_quote(self):
+        packet = reviewed()
+        packet["script"]["profile"] = "guido"
+        for source in ("El mensaje del cliente dice", "La consulta de la clienta", "El comentario original dice"):
+            with self.subTest(source=source):
+                phrase = f"{source}: «¿Cuánto me sale asegurar un Audi A3 2020?»."
+                packet["script"]["descripcion"] = phrase
+                refresh(packet)
+                self.assertEqual(check(packet)["errors"], [])
+                self.assertEqual(packet["script"]["descripcion"], phrase)
+                packet["script"]["descripcion"] += " Yo lo probé."
+                refresh(packet)
+                self.assertTrue(any("D profile.voice" in item for item in check(packet)["errors"]))
+
     def test_the_alternative_must_be_in_the_default_voice(self):
         packet, sources = trial()
         for alternative in ("Hicimos la prueba.", LINE, "pendiente"):
