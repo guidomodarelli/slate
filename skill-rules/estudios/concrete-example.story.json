@@ -64,6 +64,7 @@
       "exchange": {
         "case": "Consulta por el Audi",
         "channel": "comentario",
+        "under": "Reel de un auto usado",
         "origin": "ejemplo",
         "identified": "La voz dice «por ejemplo» y la cuenta que comenta se llama «Cliente de ejemplo».",
         "sender": "Cliente de ejemplo",
@@ -109,6 +110,7 @@
       "exchange": {
         "case": "Consulta por el Audi",
         "channel": "comentario",
+        "under": "Reel de un auto usado",
         "origin": "ejemplo",
         "identified": "La voz dice «por ejemplo» y la cuenta que comenta se llama «Cliente de ejemplo».",
         "sender": "Productor",

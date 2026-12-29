@@ -6,8 +6,8 @@ import re
 from .contrast import check_contrast
 from .evidence import explained, meaningful
 from .observations import first_impressions, observations
+from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, rubric_id, total
 from .progress import check_progress, check_transfer
-from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, total
 from .timeline import OPENING, clean
 
 PERSPECTIVES = {
@@ -86,7 +86,7 @@ def _readers(critique, reject):
     return readers
 
 
-def _first_reading(first, openings, readers, reject):
+def check_first_reading(first, openings, readers, reject):
     """The reaction was fixed before the rest of the script and stays available next to the final decision."""
     if not isinstance(first, dict):
         reject("first", "Falta la primera reacción. Prepará la lectura con verification/read_script.py.")
@@ -248,7 +248,7 @@ def check_critique(script, openings, timelines, review, report):
         problems.append(f"[critique.{code}] {reason}")
 
     readers = _readers(critique, reject)
-    _first_reading(critique.get("first"), openings, readers, reject)
+    check_first_reading(critique.get("first"), openings, readers, reject)
     _perspectives(critique, timelines, readers, reject)
     unresolved = _disagreements(critique, timelines, readers, reject)
     scores = _scores(critique, timelines, reject)
@@ -282,6 +282,7 @@ def check_critique(script, openings, timelines, review, report):
     reading["critique"] = critique_key(critique)
     reading["decision"] = decision
     reading["score"] = None if None in scores.values() else str(total(scores))
+    reading["rubric"] = rubric_id()
     reading["approved"] = decision in APPROVED
     reading["pendingScores"] = [key for key in WEIGHTS if scores[key] is None]
     reading["observations"] = observations(critique, OBJECTION)
