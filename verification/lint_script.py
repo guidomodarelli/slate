@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from script_lint import check  # noqa: E402
+from script_lint import check, check_caption  # noqa: E402
 
 
 def _experiences(packet):
@@ -27,7 +27,11 @@ def main():
     """Use a nonzero process exit only for broken input. Editorial findings stay in the report."""
     try:
         packet = json.load(sys.stdin.buffer)
-        print(json.dumps(check(packet, experiences=_experiences(packet)), allow_nan=False))
+        if isinstance(packet, dict) and set(packet) == {"caption", "profile", "documentId"}:
+            report = check_caption(packet)
+        else:
+            report = check(packet, experiences=_experiences(packet))
+        print(json.dumps(report, allow_nan=False))
     except (TypeError, KeyError, ValueError) as error:
         print(f"No se pudo leer la revisión editorial ({type(error).__name__}). Revisá el formato JSON.", file=sys.stderr)
         return 1

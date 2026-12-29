@@ -188,3 +188,14 @@ def check(packet, *, experiences=None):
             "[profile.intrigue] Las tres aperturas usan intriga. Probá mostrar el beneficio de entrada en una "
             "y compará qué emoción despierta cada versión.")
     return report
+
+
+def check_caption(packet):
+    """Review a standalone recording description. Never infer a personal exception from an earlier version."""
+    if not isinstance(packet["caption"], str) or not isinstance(packet["profile"], (str, type(None))):
+        raise ValueError("Descripción o perfil inválido")
+    candidate = {"script": {"profile": packet["profile"], "descripcion": packet["caption"]},
+                 "openings": [], "pace": None, "notices": []}
+    report = {"fingerprint": _fingerprint(candidate), "errors": [], "warnings": []}
+    check_voice(candidate, {}, None, report, lambda code, message: _decision({}, report, code, message))
+    return report
