@@ -119,6 +119,7 @@ def react(script, folder, reaction):
 # A script may have been enriched with publication data or later reviews. Only
 # script fields can enter the reader's copy, including inside shots and variants.
 SCRIPT_FIELDS = frozenset({
+    "cierre_tomas", "movimiento", "postura", "gesto", "transicion",
     "titulo", "descripcion", "gancho", "ganchos_extra", "lineas", "partes", "cierre", "cierres_extra", "cierre_como_decirlo",
     "dice", "texto", "tomas", "plano", "lugar", "accion", "placa", "pantalla", "como_decirlo", "formato",
     "nota", "angulo", "intencion", "forma", "pedido", "tipo", "palabra", "que", "segundos", "ritmo",
