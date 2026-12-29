@@ -4781,7 +4781,7 @@
       "date": "2026-12-29",
       "commit": null,
       "evidence": "Una justificación genérica habilitaba una vivencia sin fuente. El plural tácito y apuntes de producción llegaban al texto para publicar.",
-      "verified_by": "test_author_voice.py y test_script_kit.py verifican el control de preferencias confirmadas por alcance, la lectura al revocar y el regreso a la voz habitual. Pendientes la escucha y la revisión independiente.",
+      "verified_by": "test_author_voice.py y test_script_kit.py verifican el control de preferencias confirmadas por alcance, la lectura al revocar y el regreso a la voz habitual. Revisión textual independiente favorable. Falta la escucha.",
       "files": [
         "verification/script_lint/experience.py",
         "verification/script_lint/voice.py",
@@ -4789,6 +4789,25 @@
         "verification/tests/test_script_kit.py",
         "profiles/guido.md",
         "skill-rules/preproduccion.md"
+      ]
+    },
+    {
+      "id": "M157",
+      "title": "Conservar las ayudas útiles y los subtítulos en la entrega",
+      "area": "verification",
+      "impact": "high",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#140",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Se aceptaba una toma sin decisión ni ayuda identificada y un archivo de revisión podía ocultar la falta de subtítulos en el MP4.",
+      "verified_by": "VisualReadingTests reproduce los dos formatos, texto ausente o cambiado, falta de layout y SRT suelto. Pendiente de contraste independiente.",
+      "files": [
+        "verification/visual_narrative/review.py",
+        "verification/visual_narrative/plan.py",
+        "verification/visual_narrative/media.py",
+        "verification/tests/test_visual_narrative.py",
+        "skill-rules/revisor-reels.md"
       ]
     }
   ],
