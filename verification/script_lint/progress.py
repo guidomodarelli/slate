@@ -94,7 +94,11 @@ REQUEST_ONLY = re.compile(
 def request_only(anchor):
     """A request alone does not establish why someone would act, wherever it appears."""
     parts = re.split(r"[,;.!?¡¿]+|\s+(?:y|o)\s+", clean(anchor.get("quote")))
-    requests = [" ".join(re.findall(r"\w+", part)) for part in parts if part.strip()]
+    requests = []
+    for part in parts:
+        words = " ".join(re.findall(r"\w+", part))
+        if words and words not in {"por favor", "ahora", "hoy", "ya", "y", "o"}:
+            requests.append(words)
     return bool(requests) and all(REQUEST_ONLY.fullmatch(words) for words in requests)
 
 

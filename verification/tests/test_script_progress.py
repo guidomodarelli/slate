@@ -460,7 +460,9 @@ class ProgressTests(unittest.TestCase):
         for request in ("Compartí este video", "¡Guardá este reel!", "Seguime", "Tocá el botón", "Dejá un comentario",
                         "Visitá mi perfil", "Consultame", "Compártelo", "Compartí esto", "Dale me gusta",
                         "Compartí este video ahora", "Compartí este video con tus amigos",
-                        "Compartí este video y seguime", "Dale like, comentá y compartí"):
+                        "Compartí este video y seguime", "Dale like, comentá y compartí",
+                        "¡Compartí este video, por favor!", "Compartí este video por favor",
+                        "Compartí este video, ahora", "Seguime, y compartí"):
             packet = critiqued()
             packet["script"]["partes"][2]["texto"] += f" {request}."
             critique = packet["review"]["critique"]
