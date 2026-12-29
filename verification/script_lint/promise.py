@@ -20,14 +20,18 @@ EVERY_DAY = re.compile(r"\b(?:todos los días|cada día|por día|a diario|diari(
 EVERY_MONTH = re.compile(r"\bpara (?:todo )?(?:el|un|tu) mes\b")
 WEEKLY = re.compile(r"\b(?:por semana|cada semana|semanal(?:es)?)\b")
 AUTOMATIC = re.compile(
-    r"\b(?:automátic[ao]s?|automáticamente|automatizaciones|automatización|automatizad[ao]s?|"
+    r"\b(?:(?P<label>automátic[ao]s?|automáticamente|automatizaciones|automatización|automatizad[ao]s?)|"
     r"(?:se (?!queda|quedó|siente|sintió)\w+|(?:responde|contesta|trabaja|funciona|publica|aprende|escribe|edita|investiga|"
-    r"manda|envía|carga|completa|corrige|mejora|graba|vende|cotiza|agenda|anda|avisa|mide|ajusta|crea)n?)"
-    r"(?: en un[ao]? \w+)? sol[oa]s?)\b")
-# A denial only reaches its own clause. «No perdés tiempo, la app responde sola» still claims it.
-DENIED = re.compile(r"\b(?:no|sin|nunca)\b[^.?!,;:]*$")
+    r"manda|envía|carga|completa|corrige|mejora|graba|vende|cotiza|agenda|anda|avisa|mide|ajusta|crea|sale|hace|genera|"
+    r"arma|resuelve)n?)(?: en un[ao]? \w+)? "
+    # «Publica solo los martes» means only on Tuesdays. The feminine and the plural never read that way.
+    r"(?:solas?|solos|solo(?=\s*(?:[^\w\s]|$|(?:y|e|mientras|desde|todos|todas|cada|toda|todo)\b))))(?!\w)")
+# Only a denial of that same verb counts. «Sin que toques nada la app responde sola» still claims it.
+DENIED = re.compile(r"\b(?:no|nunca|tampoco)\s+(?:(?:lo|la|los|las|le|les|te|me)\s+)?$")
+DENIED_LABEL = re.compile(r"\b(?:no|sin|nunca|tampoco)\s+(?:(?:es|son|está|están|hay|queda|tiene|usa|nada|ningun[ao]?|un|una)\s+)*$")
 SENTENCE = re.compile(r"[^.?!]+[.?!]*")
 QUESTION = "?"
+OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?)\b")
 MIN_PIECE_WORDS = 2
 
 
@@ -64,8 +68,8 @@ def check_announcement(timeline, item, script, review, reject, flag):
     for section, text in _surfaces(script, timeline.opening, timeline):
         for match in ANNOUNCED.finditer(text):
             counts.setdefault(match["item"], {}).setdefault(_amount(match["count"]), section)
-        # A question describes what the viewer already lives through. Only a statement offers something.
-        offers = [sentence for sentence in SENTENCE.findall(text) if QUESTION not in sentence]
+        # Most questions describe what the viewer already lives through. «¿Querés…?» offers something.
+        offers = [sentence for sentence in SENTENCE.findall(text) if QUESTION not in sentence or OFFER.search(sentence)]
         for offer in offers if section in PROMISES else ():
             if CONTENT.search(offer):
                 needed = max(needed, DAYS_A_MONTH if EVERY_MONTH.search(offer) else DAYS_A_WEEK if EVERY_DAY.search(offer)
@@ -96,7 +100,7 @@ def check_status(timeline, proof, script, reject):
     if proof.get("origin") in OPERATIVE:
         return
     for section, text in _surfaces(script, timeline.opening, timeline):
-        if any(not DENIED.search(sentence[:claim.start()]) and not EXAMPLE.search(sentence)
+        if any(not (DENIED_LABEL if claim["label"] else DENIED).search(sentence[:claim.start()]) and not EXAMPLE.search(sentence)
                for sentence in SENTENCE.findall(text) for claim in AUTOMATIC.finditer(sentence)):
             reject("promise.status", f"En {section} se cuenta como algo que ya funciona solo y la prueba no lo muestra. "
                    "Mostralo funcionando, documentalo o decí que es una idea o un ejemplo.")

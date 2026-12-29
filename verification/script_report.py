@@ -13,12 +13,16 @@ from script_lint.rubric import APPROVED, BLOCKED, PENDING, WEIGHTS, grade, total
 
 DECISIONS = {"priority": "grabarlo primero", "candidate": "listo para grabar", "rewrite": "reescribir el tramo débil",
              "replan": "volver a la idea", "blocked": "hay un problema que impide aprobar",
+             "fix": "corregir lo que marca el control",
              PENDING: "falta evidencia o resolver un desacuerdo"}
 CRITERIA = {"hook": "Gancho", "idea": "Idea", "promise": "Promesa", "curiosity": "Curiosidad",
             "progression": "Avance", "relevance": "Público", "credibility": "Credibilidad", "interaction": "Interacción"}
 CHANGES = {"clue": "una pista", "discard": "un descarte", "recognition": "se reconoce", "data": "un dato",
            "emotion": "una emoción", "decision": "una decisión", "proof": "la prueba", "reading": "tiempo para leer",
            "limit": "un límite", "payoff": "la respuesta", NOTHING: "nada"}
+# The reading approved it and the rest of the check did not.
+FIX = "fix"
+READING_PREFIX = "[critique."
 REVIEW_SUFFIX, CHECK_SUFFIX = ".review.json", ".check.json"
 # Half a point is about one criterion of weight 15 going up three points. Less than that is a polish.
 SUBSTANTIAL = Decimal("0.5")
@@ -51,12 +55,14 @@ def load(path):
     if reading["critique"] != critique_key(critique):
         raise ReportError(f"{path.name} cambió después del control. Repetí el control antes de armar el informe.")
     scores = {key: grade(critique["scores"][key].get("score")) for key in WEIGHTS}
-    return {"name": name, "critique": critique, "scores": scores, "decision": reading["decision"],
+    errors = [error for error in result.get("errors") or [] if not error.startswith(READING_PREFIX)]
+    decision = FIX if errors and reading["decision"] in APPROVED else reading["decision"]
+    return {"name": name, "critique": critique, "scores": scores, "decision": decision, "errors": errors,
             "total": None if None in scores.values() else total(scores)}
 
 
 def _rank(entry):
-    return entry["decision"] not in (BLOCKED, PENDING), entry["total"] or 0
+    return entry["decision"] not in (BLOCKED, PENDING, FIX), entry["total"] or 0
 
 
 def prevailing(rounds):
@@ -88,6 +94,7 @@ def write(rounds):
                   if critique["perspectives"][key].get("verdict") == OBJECTION]
     lines += [f"- {name.capitalize()}: {view['finding']} → {view['fix']}" for name, view in objections] or [
         "- Ninguna de las seis miradas encontró una objeción."]
+    lines += [f"- El control marca: {error}" for error in kept["errors"]]
     lines += [f"- Impide aprobar: {entry['why']} → {entry['fix']}" for entry in critique["blockers"]]
     lines += [f"- {reader['by']} ya conocía parte del guion: {reader['saw']}" for reader in critique["readers"]
               if reader["context"] == EXPOSED]

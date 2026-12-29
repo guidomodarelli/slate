@@ -71,7 +71,7 @@ class PromiseTests(unittest.TestCase):
         self.assertIn("promise.count", self.codes(packet))
 
     def test_a_month_of_content_and_a_described_amount_are_also_promises(self):
-        for claim, amount in (("Contenido para todo el mes.", 30), ("Siete grandes ideas.", 7)):
+        for claim, amount in (("Contenido para todo el mes.", 30), ("¿Querés contenido para toda la semana?", 7), ("Siete grandes ideas.", 7)):
             packet = reviewed()
             packet["openings"][1]["dice"] = f"En esta foto hay una pista. ¿La ves? {claim}"
             with self.subTest(claim=claim):
@@ -110,6 +110,14 @@ class PromiseTests(unittest.TestCase):
                                 ("Cada consulta se convierte sola en un reel.", True), ("La cuenta publica sola.", True),
                                 ("El agente aprende solo.", True), ("La app se queda sola.", False),
                                 ("La app no responde sola, publica sola.", True),
+                                ("Sin que toques nada la app responde sola.", True),
+                                ("Sin esfuerzo la app responde sola.", True),
+                                ("Vos no hacés nada y la app responde sola.", True),
+                                ("Los reels salen solos.", True), ("La IA lo hace sola.", True),
+                                ("La IA no lo hace sola.", False), ("No es automático.", False),
+                                ("No usa nada automático.", False), ("Un proceso sin automatizaciones.", False),
+                                ("La app publica solo los martes.", False), ("Se ve solo la fecha.", False),
+                                ("Se usa solo para fotos.", False), ("El agente aprende solo y publica.", True),
                                 ("La app no responde sola al principio. Al otro día responde sola.", True),
                                 ("Imaginá una mañana tranquila. La app responde sola.", True),
                                 ("No perdés tiempo, la app responde sola.", True)):
@@ -349,6 +357,20 @@ class ReportTests(unittest.TestCase):
             self.assertIn("cambió después del control", self.refused(path))
             Path(folder, "v1.check.json").unlink()
             self.assertIn("v1.check.json", self.refused(path))
+
+    def test_an_approved_reading_does_not_hide_what_the_check_still_marks(self):
+        packet = critiqued()
+        packet["script"]["partes"].append({"texto": "La app responde sola."})
+        packet["review"]["critique"]["map"].append({"at": "B4", "quote": "responde sola", "change": "data", "question": "none",
+                                                    "lost": "No se sabe que contesta."})
+        update(packet)
+        with tempfile.TemporaryDirectory() as folder:
+            entry = script_report.load(self.save(folder, "v1", packet["review"], check(packet)))
+        text = script_report.write([entry])
+        self.assertIn("Corregir lo que marca el control", text)
+        self.assertIn("promise.status", text)
+        self.assertNotIn("Listo para grabar", text)
+        self.assertEqual(script_report.prevailing([entry, *self.rounds(8)])["errors"], [])
 
     def test_an_image_nobody_contrasted_keeps_the_report_pending(self):
         def depends(_, critique):

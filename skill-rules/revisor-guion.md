@@ -20,7 +20,7 @@ Esta guía cubre el texto antes de grabar. El video terminado se revisa con [la 
 ```
 
 1. `start` muestra **una** apertura con una letra, elegida al azar, sin notas, ángulo, título ni desarrollo. Leela como alguien que pasa el dedo y no conoce la cuenta.
-2. Leé primero lo que se alcanza a oír al segundo, a los tres y a los seis, con su imagen. En el archivo de la reacción indicá `by`, qué se entiende en cada momento (`seconds`, con `1`, `3` y `6`), qué entendiste al final (`understood`), qué esperás descubrir (`expects`), por qué te irías (`leave`) y si mejora empezando por la segunda frase (`secondLine`). Si solo con palabras no se puede juzgar, sumá `needsImage` y explicá qué habría que ver. `react` la guarda una sola vez y muestra la siguiente. Repetilo hasta terminar. Así una apertura no contesta la pregunta de otra antes de tiempo. La primera es la más limpia, y `shown` conserva el orden.
+2. Leé primero lo que se alcanza a oír al segundo, a los tres y a los seis, con su imagen. En el archivo de la reacción indicá `by`, qué se entiende en cada momento (`seconds`, con `1`, `3` y `6`), qué entendiste al final (`understood`), qué esperás descubrir (`expects`), por qué te irías (`leave`) y si mejora empezando por la segunda frase (`secondLine`). Si sin la imagen no se entiende o se pierde el motivo para seguir, sumá `needsImage` y explicá qué habría que ver. Si la imagen solo ayuda, no hace falta. `react` la guarda una sola vez y muestra la siguiente. Repetilo hasta terminar. Así una apertura no contesta la pregunta de otra antes de tiempo. La primera es la más limpia, y `shown` conserva el orden.
 3. Con todas guardadas, `reveal` muestra el guion entero y arma `first`. Copialo tal cual. La primera reacción se conserva aunque después cambies de opinión.
 
 Si ya conocías el final, pedí la lectura a otra persona. Si no se puede, declaralo con `context: "exposed"` y contá en `saw` qué habías visto. El aviso queda en el informe. El control evita adelantos por descuido. No impide que alguien abra el archivo por su cuenta.
@@ -53,7 +53,7 @@ Recorré el desarrollo y dejá en `map` una entrada por tramo, con una cita y qu
 | `payoff` | Se cumple lo prometido |
 | `none` | Nada. Proponé en `fix` sacarlo o adelantar la prueba |
 
-En `question` anotá qué se sigue preguntando quien mira al terminar el tramo, o `none` si ya no queda ninguna. En `lost` contá qué se pierde sin ese tramo. Si dos tramos pierden lo mismo, sobra uno. El control avisa cuando pasan más de 10 segundos estimados sin ningún cambio marcado, aunque haya una pregunta abierta. Es una señal para revisar, no un límite.
+En `question` anotá qué se sigue preguntando quien mira al terminar el tramo, o `none` si ya no queda ninguna. En `lost` contá qué se pierde sin ese tramo. Si dos tramos pierden lo mismo, sobra uno. El control avisa cuando pasan más de 10 segundos estimados sin ningún cambio marcado, aunque haya una pregunta abierta. Cuenta también la apertura, así que si es larga sumale una entrada (`G1`, `G2`…). Es una señal para revisar, no un límite.
 
 - **`risk`, el primer lugar donde alguien se iría.** Citá la frase, el motivo (`why`), el cambio (`fix`) y el efecto que esperás (`effect`). Es `basis: "hypothesis"` hasta que alguien lo mire. `"measured"` requiere la fuente en `source`. Lo mismo vale para las emociones, la confianza o las ganas de compartir. Si no hay un riesgo claro, explicalo en `none`.
 - **`action`, lo que le saldría hacer sin que se lo pidan.** Elegí una sola entre `comment`, `save`, `share`, `follow`, `visit` y `ask`, acorde al objetivo, y citá qué parte lo provoca. El pedido final no cuenta. Puede no haber ninguna.
@@ -61,7 +61,7 @@ En `question` anotá qué se sigue preguntando quien mira al terminar el tramo, 
 
 ## El dictamen
 
-Poné de 0 a 10 en cada criterio, con una cita y el motivo. Empezá desde lo que el texto demuestra, sin partir de diez para ir restando.
+Poné de 0 a 10 en cada criterio, con una cita y el motivo. Puntuá el guion con la apertura que elegiste en `best`. Empezá desde lo que el texto demuestra, sin partir de diez para ir restando.
 
 | Clave | Peso | Para una nota alta |
 | --- | ---: | --- |
@@ -123,4 +123,4 @@ Si una reacción trae `needsImage` y la decisión es descartar o reescribir, con
 ~/ekia/python/bin/python verification/script_report.py ".kit/v1.review.json" ".kit/v2.review.json"
 ```
 
-Al lado de cada revisión tiene que estar lo que devolvió el control, con el mismo nombre y `.check.json`. El informe toma de ahí la decisión. Si el control no aceptó la lectura o la revisión cambió después, no arma nada y explica qué falta. Pasá las revisiones de la primera a la última. El informe trae la impresión, la decisión, los motivos, el mapa, las notas, la mejor apertura, la propuesta y la hipótesis de la versión que prevalece. **Queda la mejor, aunque sea más vieja.** Por eso guardá cada revisión con su guion y no pises la anterior. Si tres vueltas seguidas no suman al menos medio punto y ninguna versión está aprobada, el informe pide cambiar el enfoque. Una nota no sube por el trabajo que llevó.
+Al lado de cada revisión tiene que estar lo que devolvió el control, con el mismo nombre y `.check.json`. El informe toma de ahí la decisión. Si la lectura aprueba y el control todavía marca un error, dice que falta corregirlo. Si el control no aceptó la lectura o la revisión cambió después, no arma nada y explica qué falta. Pasá las revisiones de la primera a la última. El informe trae la impresión, la decisión, los motivos, el mapa, las notas, la mejor apertura, la propuesta y la hipótesis de la versión que prevalece. **Queda la mejor, aunque sea más vieja.** Por eso guardá cada revisión con su guion y no pises la anterior. Si tres vueltas seguidas no suman al menos medio punto y ninguna versión está aprobada, el informe pide cambiar el enfoque. Una nota no sube por el trabajo que llevó.
