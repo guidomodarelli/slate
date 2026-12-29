@@ -29,6 +29,10 @@ Al incorporar una indicación, probala mentalmente en una pieza de otra persona.
 
 ### Tipografía y foco selectivo
 
+En vertical, ubicá el centro de la tinta del bloque entero cerca de la mirada. Probá entre el 34 y el 66 % del alto y mantené una posición durante el gesto. Esa franja es una referencia de composición. Instagram, contraste y legibilidad se revisan aparte. Si hay competencia, reencuadrá, cambiá el corte de línea o buscá un lugar vecino. Conservá tamaño, palabras y sincronía. Con Guido disponés de Anton, Bricolage Grotesque y Fraunces.
+
+El subtítulo sigue la voz. El énfasis selecciona una parte. La evidencia muestra lo que hay que comprobar. Dejá juntos negación y verbo, cifra y unidad. Mirá «No pagues / 20 pesos» a tres alturas, con el mismo fondo y duración. A 1080 × 1920, una caja de 180 px que empieza en 860 entra en la franja. En 260 o 1250 puede pasar Instagram y exigir buscarla. Si el botón está en el centro, probá desde 1060 y controlá el recorrido del dedo y del rostro hasta el último cuadro.
+
 - Aplicá la combinación B por defecto. Fraunces Italic blanca lleva la frase. Solo el foco cambia a Anton amarilla en mayúsculas y mayor tamaño dentro de la misma frase. Ejemplo «¿Qué te mando para COTIZAR?». Conservá juntos los conceptos y el contraste en todos los cuadros. Evitá pintar cada palabra o inventar un énfasis para una aclaración. Las fuentes de marca elegidas tienen prioridad, con `reels.mixed_captions: false` si esa marca exige otro tratamiento.
 - Separá el ambiente de la acción. Mantené nítidos los gestos, las caras, las letras y las sombras de contacto. Ajustá contraste, desenfoque y luces de la escenografía según la profundidad. Comprobá el foco a escala de teléfono y en los empalmes. Si el ambiente ya dirige la atención al sujeto, no hace falta sumar desenfoque. Un escenario nuevo puede usar otra luz y otro encuadre.
 - Al pedir una elección, abrí la prueba local antes de presentar los botones. En una comparación mantené las demás variables iguales y mostrale las variantes juntas.

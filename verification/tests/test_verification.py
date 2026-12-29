@@ -1600,7 +1600,11 @@ def test_the_director_sheets_show_the_reel_at_phone_size_and_strips_around_each_
     from thresholds import (MOTION_STRIP_FRAMES, MOTION_STRIP_TILE, PHONE_SHEET_COLUMNS, PHONE_SHEET_SUFFIX,
                             PHONE_SHEET_TILE)
     with tempfile.TemporaryDirectory() as folder:
-        reel = _synthetic_video(folder, "reel.mp4", GOOD_REEL_SPANS)
+        # Encode each frame number as a different grayscale level.
+        reel = os.path.join(folder, "reel.mp4")
+        subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i",
+                        "color=gray:s=360x640:d=2:r=25,geq=lum='16+4*N':cb=128:cr=128,scale=1080:1920",
+                        "-c:v", "libx264", "-preset", "ultrafast", reel], check=True)
         _fast_prop_layout(folder)
         cuts = os.path.join(folder, "reel" + CUTS_MANIFEST_SUFFIX)
         _write_json(cuts, {"fuente": "crudo.mp4", "transcripcion_fuente": "crudo.words.json",
@@ -1617,7 +1621,14 @@ def test_the_director_sheets_show_the_reel_at_phone_size_and_strips_around_each_
     assert {(5, "entra"), (20, "entra"), (40, "corte")} <= reasons, reasons
     assert any(reason.startswith("se mueve") for _, reason in ((m.frame, m.reason) for m in moments)), moments
     assert sheets.phone_pages[0].endswith("reel" + PHONE_SHEET_SUFFIX) and in_review_folder
-    assert phone.size == (min(len(frames), PHONE_SHEET_COLUMNS) * PHONE_SHEET_TILE[0], PHONE_SHEET_TILE[1]), phone.size
+    # The closing frame adds a fifth tile on a new row.
+    assert len(frames) == 4 and 49 not in frames, frames
+    assert phone.size == (PHONE_SHEET_COLUMNS * PHONE_SHEET_TILE[0], 2 * PHONE_SHEET_TILE[1]), phone.size
+    for index, frame in enumerate([*frames, 49]):
+        row, column = divmod(index, PHONE_SHEET_COLUMNS)
+        center = ((column + 0.5) * PHONE_SHEET_TILE[0], (row + 0.5) * PHONE_SHEET_TILE[1])
+        expected = round(frame * 4 * 255 / 219)  # Limited-range Y to full-range RGB.
+        assert abs(phone.getpixel(center)[0] - expected) <= 2, (index, frame, phone.getpixel(center))
     assert sheets.strips == 3, sheets   # el texto (cuadro 5), el objeto (20 a 30) y el corte (40)
     cropped = [strip.region is not None for strip in choose_strips(moments, 50, (1080, 1920))]
     assert cropped == [False, True, False], ("solo la tira del objeto va recortada", cropped)

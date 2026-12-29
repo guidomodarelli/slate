@@ -185,6 +185,7 @@ class WordBlock:
         if not self.is_visible(time):
             return
         anchor_x, anchor_y, block_scale, recede_blur = self._block_transform(time)
+        receding = self.recede is not None and self.recede.time <= time < self.recede.time + RECEDE_SECONDS
         exit_progress = 0.0
         if time >= self.end:
             if self.exit_style == "cut":
@@ -197,7 +198,9 @@ class WordBlock:
                 continue
             if (layer == BEHIND_LAYER and not word.behind_subject) or (layer == FRONT_LAYER and word.behind_subject):
                 continue
-            with word_part(word_index + 1, word.text or "palabra", is_accent(word.color), word.weight):
+            stable = time < word.start or (
+                time + 1e-9 >= word.start + self.entrance_seconds and not exit_progress and not receding)
+            with word_part(word_index + 1, word.text or "palabra", is_accent(word.color), word.weight, stable=stable):
                 self._draw_word(canvas, word_index, word, time, anchor_x, anchor_y, block_scale, exit_progress,
                                 recede_blur)
 

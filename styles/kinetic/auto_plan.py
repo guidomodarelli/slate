@@ -1,5 +1,6 @@
 """Translate the director's anchor indices and timings to a native ReelPlan."""
 
+from functools import cache
 from math import ceil, sqrt
 
 from PIL import Image
@@ -7,6 +8,8 @@ from PIL import Image
 import kinetic_paths  # noqa: F401
 from constants import CANVAS_WIDTH, EYE_SPAN_SOURCE_PX, FRAMES_PER_SECOND, RED, TEXT_LEAD_SECONDS, WHITE, YELLOW
 from frame_composer import scene_at
+from thresholds import minimum_reading_seconds
+from safe_layout import reading_shift
 from framing import Framing, FramingTimeline
 from motion import paste_rgba
 from overlays import Overlay
@@ -56,7 +59,8 @@ MARK_HEIGHT = 11
 SECONDS_PER_ACCENT = 2.0
 MEDIUM_ACCENT_STRENGTH = 0.65
 MAX_STACK_WORDS = 4
-MIN_READING_SECONDS = 0.20
+# Keep five frames at full size even when the complete group needs more time.
+MIN_DRAWN_SECONDS = 5 / FRAMES_PER_SECOND
 MAX_STACK_SIZE = 106
 MAX_PUSH = 0.55
 ZOOM_PULL = 0.08
@@ -173,7 +177,8 @@ def _closing_start(spoken, highlights, duration, title_end=MAX_TITLE_SECONDS):
 
 def _links_forward(word):
     token = word["word"]
-    return token.casefold().strip(COMPARISON_PUNCTUATION) in KEEP_WITH_NEXT and not token.endswith((",", ".", ":", "?", "!"))
+    key = token.casefold().strip(COMPARISON_PUNCTUATION)
+    return (key in KEEP_WITH_NEXT or key.isdecimal()) and not token.endswith((",", ".", ":", "?", "!"))
 
 
 BRAND_NAMES = {"instagram": "Instagram", "facebook": "Facebook", "whatsapp": "WhatsApp"}
@@ -183,6 +188,7 @@ def _chunks(words, highlights, duration, closing):
     """Lay out compound concepts as a unit without advancing the spoken timing."""
     tokens = [word["word"].strip(COMPARISON_PUNCTUATION).casefold() for word in words]
     concepts = [concept.split() for concept in CAPTION_CONCEPTS]
+    lead = TEXT_LEAD_SECONDS
     for group in phrases(words):
         start = group.start
         for index in group:
@@ -192,19 +198,31 @@ def _chunks(words, highlights, duration, closing):
                           if tokens[index:min(group.stop, index + len(parts))] == parts), None)
             if match and (closing is None or index + len(match) <= closing):
                 if index > start:
-                    yield from _phrase_chunks(words, highlights, duration, closing, range(start, index))
+                    lead = yield from _phrase_chunks(words, highlights, duration, closing, range(start, index), lead)
                 start = index + len(match)
                 yield range(index, start)
+                _, _, lead = _caption_timing(words, duration, start, lead)
         if start < group.stop:
-            yield from _phrase_chunks(words, highlights, duration, closing, range(start, group.stop))
+            lead = yield from _phrase_chunks(words, highlights, duration, closing, range(start, group.stop), lead)
 
 
-def _phrase_chunks(words, highlights, duration, closing, group):
-    """Preserve reading time, then keep connectors with their phrase and avoid orphans."""
-    # Every possible break has at most four successors. Save the best continuation per word.
-    costs = {group.stop: (0, 0, 0, 0)}
-    breaks = {}
-    for start in reversed(group):
+def _caption_timing(words, duration, stop, lead):
+    """Share the settled reading window and handoff between planning and drawing."""
+    entrance = max(lead, 1 / FRAMES_PER_SECOND)
+    settled = float(words[stop - 1]["start"]) + entrance - lead
+    if stop == len(words):
+        return entrance, duration + lead, 0
+    next_word = float(words[stop]["start"])
+    next_lead = min(TEXT_LEAD_SECONDS, next_word - (settled + MIN_DRAWN_SECONDS))
+    return entrance, next_word - next_lead + lead, next_lead
+
+
+def _phrase_chunks(words, highlights, duration, closing, group, lead):
+    """A delayed entrance can change the best continuation at the same word."""
+    @cache
+    def best(start, incoming):
+        if start == group.stop:
+            return (0, 0, 0, 0, 0), None, None
         limit = min(group.stop, start + MAX_STACK_WORDS)
         if start in highlights:
             limit = min(limit, start + 2)
@@ -214,18 +232,23 @@ def _phrase_chunks(words, highlights, duration, closing, group):
         for stop in range(start + 1, limit + 1):
             if closing is not None and start <= closing < stop and (start != closing or stop != closing + 2):
                 continue
-            next_start = words[stop]["start"] if stop < len(words) else duration
-            available = next_start - words[stop - 1]["start"]
-            deficit = round(max(0, MIN_READING_SECONDS - available) * FRAMES_PER_SECOND)
-            missing, broken_links, orphans, stacks = costs[stop]
+            entrance, end, outgoing = _caption_timing(words, duration, stop, incoming)
+            available = end - words[stop - 1]["start"] - entrance
+            label = " ".join(word["word"] for word in words[start:stop])
+            deficit = round(max(0, minimum_reading_seconds(label) - available) * FRAMES_PER_SECOND)
+            short, broken_links, orphans, missing, stacks = best(stop, outgoing)[0]
+            short += round(max(0, MIN_DRAWN_SECONDS - available) * FRAMES_PER_SECOND)
             broken = stop < group.stop and _links_forward(words[stop - 1])
-            cost = (missing + deficit, broken_links + int(broken), orphans + int(stop - start == 1), stacks + 1)
-            options.append((cost, stop))
-        costs[start], breaks[start] = min(options)
+            cost = (short, broken_links + int(broken), orphans + int(stop - start == 1), missing + deficit, stacks + 1)
+            options.append((cost, stop, outgoing))
+        return min(options)
+
     start = group.start
     while start < group.stop:
-        yield range(start, breaks[start])
-        start = breaks[start]
+        _, stop, lead = best(start, lead)
+        yield range(start, stop)
+        start = stop
+    return lead
 
 
 def _mixed_caption(specs, width, phrase):
@@ -314,12 +337,7 @@ def _captions(words, duration, events, scenes=(), title_end=MAX_TITLE_SECONDS, c
             width = MAX_STACK_WIDTH / max(spec.scale for spec in specs)
             size = fit_size([" ".join(word.text for word in row) for row in rows], GROTESK, width, MAX_STACK_SIZE)
             placed = build_stack(rows, size=size, align=align, line_advance_em=1.0, entrances=("from_below", "fade"))
-        next_word = spoken[group.stop].start if group.stop < len(spoken) else duration
-        # Keep the last word at full opacity even when the next stack has to enter a frame later.
-        entrance = max(lead, 1 / FRAMES_PER_SECOND)
-        readable_until = spoken[group.stop - 1].start + entrance - lead + MIN_READING_SECONDS
-        next_lead = min(TEXT_LEAD_SECONDS, next_word - readable_until) if group.stop < len(spoken) else 0
-        end = next_word - next_lead + lead
+        entrance, end, next_lead = _caption_timing(words, duration, group.stop, lead)
         block = StageCaption(placed, (0, 0), end, exit_style="cut", lead_seconds=lead, entrance_seconds=entrance)
         lead = next_lead
         if group.start == closing:
@@ -447,6 +465,44 @@ def _timeline(events, centers, duration, zoom, span, words=(), *, protected=Fals
     return FramingTimeline(keyframes, rests=rests)
 
 
+def _position_captions(blocks, scenes, centers, span):
+    """Reserve the entire path of the face, artwork and concurrent captions."""
+    faces = face_boxes(scenes, range(len(centers)), centers, span, scene_at)
+    occupied, offsets = {}, {}
+    for block in blocks:
+        if isinstance(block, Accent):
+            block.baseline += offsets.get(id(block.caption), 0)
+            continue
+        # SplitStage already reserves its own lane and moves the underline with it.
+        if isinstance(block, StageCaption) and any(
+                start < block.video_time_of(block.visible_until) and block.video_time_of(block.start) < end
+                for start, end in block.intervals):
+            continue
+        box = block_box(block)
+        if not box:
+            continue
+        frames = range(max(0, int(block.video_time_of(block.start) * FRAMES_PER_SECOND)),
+                       min(len(centers), ceil(block.video_time_of(block.visible_until) * FRAMES_PER_SECOND)))
+        obstacles = []
+        for frame in frames:
+            time = frame / FRAMES_PER_SECOND
+            if frame in faces:
+                obstacles.append(faces[frame])
+            obstacles.extend(occupied.get(frame, ()))
+            scene = scene_at(scenes, time)
+            obstacles.extend(part.box for part in scene.layout_parts(time))
+        shift = reading_shift(box, obstacles, TITLE_INSET)
+        if shift is None:
+            print(f"  · aviso: «{block.layout_label()}» a {frames.start / FRAMES_PER_SECOND:.2f} s "
+                  "necesita reencuadre o un nuevo corte de línea para entrar en la franja de lectura.")
+            shift = 0
+        else:
+            block.translate(0, shift)
+        for frame in frames:
+            occupied.setdefault(frame, []).append((box[0], box[1] + shift, box[2], box[3] + shift))
+        offsets[id(block)] = shift
+
+
 def _sounds(events, cuts, inserts, duration):
     """Keep the strongest spoken cues on their original beats, then consider insert entrances."""
     limit = max(1, ceil(duration / SECONDS_PER_ACCENT))
@@ -555,6 +611,7 @@ def _build(job, words, events, duration, cuts, centers, span, folder, *, protect
     in_color = sum(word.color != WHITE for word in title.words)
     colored = keywords(words, accents, job["editorial"].get("cues", []), duration, in_color)
     blocks = [title, *_captions(words, duration, events, scenes, title_end, colored, mixed=mixed)]
+    _position_captions(blocks, scenes, centers, span)
     plan = ReelPlan(
         video_path=job["input"],
         output_path=job["output"],
