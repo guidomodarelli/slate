@@ -342,7 +342,7 @@ class ScriptTests(unittest.TestCase):
         self.problem(packet, "D profile.dialect")
         packet["review"]["decisions"] = {"D profile.dialect": "Es la cita exacta de un mensaje autorizado y conserva su forma."}
         report = check(packet)
-        self.assertFalse(any("profile.dialect" in issue for issue in report["errors"]))
+        self.assertEqual(report["errors"], [])
         self.assertIn("¿Tienes seguro para mi coche?", packet["script"]["descripcion"])
         packet["script"]["titulo"] = "¿Quieres verlo?"
         refresh(packet)

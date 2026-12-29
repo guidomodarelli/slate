@@ -30,7 +30,8 @@ IN_PERSON_QUESTION = re.compile(rf"\b{ASKING}\b[^.?!]*\b{IN_PERSON}\b|\b{IN_PERS
 QUOTED = re.compile(r"«[^«»]*»")
 SPEAKER = re.compile(
     r"^(?:comentario|mensaje|consulta) (?:simulad[oa]|fictici[oa]|original|real)\s*:\s*$|"
-    r"(?:^|[.!?…:]\s*)(?:(?:el|la|un|una) )?(?:cliente|comprador(?:a)?|alguien|persona)"
+    r"(?:^|[.!?…:]\s*)(?:(?:el|la|un|una) )?(?:client[ea]|comprador(?:a)?|alguien|persona|"
+    r"(?:mensaje|consulta|comentario) (?:original|(?:del|de la|de un|de una) (?:client[ea]|comprador(?:a)?)))"
     r"(?: (?:original|simulad[oa]|fictici[oa]|real))?"
     r"(?: (?:te |le |nos )?(?:dice|escribe|pregunta|pide|consulta|responde|dijo|escribió|preguntó)"
     r"(?: a guido)?)?\s*:?\s*$"
