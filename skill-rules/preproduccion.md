@@ -212,6 +212,18 @@ Quien escribe el guion no puede aprobarlo. Antes de proponerlo como listo para g
 - 2026-12-08 · **Una serie se guarda en la página Series de Reloop, no solo en el chat.** Son varios reels conectados por un tema, al ritmo que elija la cuenta. Se guarda con `series.py save serie.json` (la sintaxis está arriba de ese archivo) y se corrige con `--id`, conservando los `id` de sus episodios, porque de ellos cuelgan los guiones. Un guion que sale de un episodio lleva su `episodio_id` en el `guion.json`.
 - **Usá las experiencias reales y los temas de la marca.** Si hay un banco de experiencias, empezá por las que todavía no se usaron. Omití lo pendiente o preguntá solo por el dato que haga falta. Al guardar el guion, anotá qué experiencia usaste. Explicá en una línea qué aprendiste de [las piezas publicadas](estudios/audience.md#después-de-publicar) y qué conviene probar, o si todavía faltan datos.
 
+### Rehacer una pieza propia
+
+Antes de reescribir, fijá el original con [`reference_piece.py`](../verification/reference_piece.py). Buscalo por lo que se dice, porque el título puede ser otro. El registro va en una carpeta privada.
+
+```bash
+~/ekia/python/bin/python verification/reference_piece.py pin "<reel_vN.mp4>" --record "<privado>/registro.json" --author "<quién la escribió>" --said "<frase que se oye>" --script "<guion.json>" --comments "<comentarios.json>"
+```
+
+Para vincular los comentarios, verificá que el archivo descargado de esa versión coincida con el original por su huella SHA-256. En una copia privada de la exportación conservá la lista `comments` y agregá la huella comprobada en `video_sha256`. Si no podés verificar el vínculo, dejalo pendiente. Para resultados usá la misma huella, la fuente observada en `source`, la fecha de medición `date` (AAAA-MM-DD) y las vistas registradas en `views`. Cero vistas requiere una medición.
+
+Une video, cortes, crudo, diálogo, guion, comentarios y [primera impresión](revisor-guion.md). Lo que falta queda pendiente. No lo completes con una suposición. `compare` dice si otro archivo es el original o una reconstrucción. Repetí `pin` para sumar la lectura (`--reading`) o los resultados (`--results`). Nunca reemplaza lo fijado. Al comparar, separá los segundos medidos en el video de los estimados en el guion.
+
 ### Partir de un video ajeno
 
 1. **Analizá la referencia antes de escribir.** En `profiles/<marca>.references.md` anotá la fuente, las vistas y la mediana de esa cuenta si están disponibles. Si falta un dato, dejá «sin dato». Reconstruí los argumentos en orden y ubicá qué se ve y se oye. Respondé estas cinco preguntas con pistas concretas del video. Distinguí lo observado de las hipótesis. Si algo no aplica, explicá por qué.

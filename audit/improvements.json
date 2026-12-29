@@ -4686,6 +4686,23 @@
       ]
     },
     {
+      "id": "M138",
+      "title": "Fijar la pieza original antes de reescribirla y nombrar lo que falta",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Piloto del reel de Guido, #155.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Nada unía el crudo, el corte, la versión, el guion y la primera lectura de una pieza. En el piloto el título del encargo no coincidía con el del archivo, había veintiséis versiones, un guion distinto con un identificador casi igual y se había grabado una apertura que no era la principal.",
+      "verified_by": "test_reference_piece fija una cadena sintética, rechaza una copia rearmada, deja pendiente lo que falta, rechaza resultados sin fuente o de otro video y lecturas del autor o de otras aperturas, y conserva el registro al repetirlo. Se usó con la pieza real sin modificarla.",
+      "files": [
+        "verification/reference_piece.py",
+        "verification/tests/test_reference_piece.py",
+        "skill-rules/preproduccion.md"
+      ]
+    },
+    {
       "id": "M139",
       "title": "Que ningún comando le abra un aviso de permiso a la persona",
       "area": "repo",
@@ -4700,6 +4717,25 @@
         "hooks/plain_commands_guard.py",
         ".claude/settings.json",
         "AGENTS.md"
+      ]
+    },
+    {
+      "id": "M140",
+      "title": "Distinguir el reel que recibió la consulta del que salió de ella",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Piloto del reel de Guido, #156.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "El plan visual seguía el canal, la persona y los datos de una consulta, pero aceptaba el comentario debajo del mismo reel que esa consulta había inspirado. Tampoco notaba un título que repite la pregunta.",
+      "verified_by": "test_visual_narrative acepta el recorrido completo y rechaza el comentario puesto en la publicación nueva, la publicación anterior a su consulta, el comentario en un reel que todavía no salió y el título que repite el mensaje. Se quitó cada protección en una copia y las pruebas lo detectaron. Un título que repite la idea con otras palabras lo ve quien lee.",
+      "files": [
+        "verification/visual_narrative/exchange.py",
+        "verification/visual_narrative/README.md",
+        "verification/tests/test_visual_narrative.py",
+        "skill-rules/narrativa-visual.md",
+        "skill-rules/estudios/concrete-example.story.json"
       ]
     },
     {

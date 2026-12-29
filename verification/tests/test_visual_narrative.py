@@ -284,6 +284,42 @@ class ConcreteExampleTests(unittest.TestCase):
         self.second["exchange"]["when"] = "a la tarde"
         self.returned("escribí when")
 
+    def publish(self, **changes):
+        self.last["publishes"] = {"publication": "Reel del primer auto", "case": "Consulta por el Audi",
+                                  "title": "¿Es tu primer auto? Mirá qué datos te van a pedir", **changes}
+
+    def test_a_reel_never_receives_the_comment_that_inspired_it(self):
+        self.publish()
+        self.assertEqual(len(self.check()), 3)
+        self.publish(publication="reel de un auto usado")
+        self.returned("no pudo recibir la consulta que la inspiró")
+        self.publish()
+        self.assertEqual(len(self.check()), 3)
+
+    def test_the_inquiry_comes_first_and_both_publications_are_named(self):
+        self.publish()
+        self.first["publishes"] = {**self.last.pop("publishes"), "case": "Otra consulta"}
+        self.returned("antes que la consulta")
+        del self.first["publishes"]
+        self.publish()
+        del self.first["exchange"]["under"]
+        self.returned("en qué publicación está el comentario")
+
+    def test_a_comment_waits_until_its_publication_exists(self):
+        other = {**self.first["exchange"], "case": "Consulta por un Fiat", "under": "Reel del primer auto", "gives": {}}
+        self.second["exchange"] = other
+        self.publish()
+        self.returned("antes de que se publique")
+        self.second["publishes"] = {**self.last.pop("publishes")}
+        self.second["exchange"], self.last["exchange"] = {**self.first["exchange"], "gives": {}}, other
+        self.assertEqual(len(self.check()), 3)
+
+    def test_a_title_that_only_repeats_the_inquiry_goes_back(self):
+        self.publish(title="¿Cuánto me saldría asegurar un Audi A3 2020?")
+        self.returned("el título repite la consulta")
+        self.publish(title="")
+        self.returned("title")
+
     def test_an_example_is_recognisable_and_never_passes_as_a_real_client(self):
         del self.first["exchange"]["identified"]
         self.returned("se reconoce que es un ejemplo")
