@@ -19,7 +19,7 @@ El control de cámara revisa los recortes laterales sostenidos en los planos pri
 
 La verificación de entrega cruza los planos de Blender con la [biblioteca del perfil](../../assets/README.md), los cuadros del montaje y la [revisión editorial y de realización](../director_review.md). La mirada humana confirma que el plano coincide con el modelo elegido y que se percibe su volumen en el teléfono.
 
-La mezcla debe identificar el MP4 exacto. El formato `slate.reel_sound/2` incluye `video_sha256` y `speech_overlaps`. Una lista vacía indica que no se detectaron choques. Si falta la medición o pertenece a otra versión, volvé a exportar antes de evaluar.
+La mezcla debe identificar el MP4 exacto. El formato `slate.reel_sound/3` incluye `video_sha256` y `speech_overlaps`. Cada choque guarda en `window_db` el balance de ventanas de 50 ms cada 10 ms desde el inicio del tramo. Para evaluar una palabra se usan las ventanas centradas en ella. Una lista vacía de choques indica que no se detectaron choques. Si falta la medición o pertenece a otra versión, volvé a exportar antes de evaluar.
 
 El control lee `<reel>.layout.json` (cajas de cada texto, gráfico y la cara), `<reel>.sound.json` (efectos y niveles),
 los crudos de `<reel>.cuts.json` (la voz, para las respiraciones) y el propio video (los pixelados no los anota el motor: se miden en la imagen). Sin layout, un reel del motor kinético da
