@@ -47,6 +47,8 @@ class QuantityTests(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(keys(text), [])
         self.assertEqual(keys("Lo hacés en un día."), [("día", 1.0)])
+        for text in ("Recupera una venta por día.", "Recuperás una venta.", "Cae 1 venta por día."):
+            self.assertIn(("venta", 1.0), keys(text), text)
 
     def test_a_large_number_without_a_unit_is_a_figure_when_it_measures_something(self):
         for text, value in (("Te ahorra 2 mil por mes.", 2_000), ("Te ahorra dos mil por mes.", 2_000), ("Son 2.000 por mes.", 2_000),
@@ -71,6 +73,14 @@ class QuantityTests(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(hours_outside(text, day), expected)
         self.assertEqual(hours_outside("La foto es de las 23.", []), [])
+
+    def test_a_span_that_crosses_midnight_ends_the_next_day(self):
+        for text in ("de 22 a 6", "de las diez de la noche a las seis de la mañana"):
+            spans = hours_between(f"Estuvo {text}.")
+            self.assertEqual(spans, [(1320, 1800)], text)
+            self.assertEqual(hours_outside("La foto es de las 23.", spans), [])
+            self.assertEqual(hours_outside("La foto es de las 3 de la madrugada.", spans), [])
+            self.assertEqual(hours_outside("La foto es de las 14.", spans), ["14"])
 
 
 class SupportTests(unittest.TestCase):
