@@ -49,6 +49,19 @@ class ExposureTests(unittest.TestCase):
                 freeze(critique)
                 self.assertEqual(check(packet)["reading"]["decision"], "pending")
 
+    def test_the_final_answer_can_quote_a_spoken_or_visible_closing(self):
+        packet = critiqued()
+        script = dict(packet["script"], gancho=packet["openings"][0],
+                      cierre={"texto": "¿Cuándo sacarías la foto?", "tomas": [{"accion": "Aparece la fecha."}]})
+        critique = packet["review"]["critique"]
+        for field, quote in (("text", "sacarías la foto"), ("shot", "Aparece la fecha")):
+            with self.subTest(field=field):
+                task = dict(critique["utility"], at="C", field=field, quote=quote)
+                answer = dict(utility=task, transfer=critique["transfer"], summary="La foto deja constancia del horario.")
+                read_script._application(script, answer)
+                with self.assertRaises(read_script.ReadingError):
+                    read_script._application(script, dict(answer, utility=dict(task, quote="Un cierre distinto")))
+
     def test_a_truncated_record_is_not_a_reading(self):
         packet = critiqued()
         packet["review"]["critique"]["first"].pop("steps", None)

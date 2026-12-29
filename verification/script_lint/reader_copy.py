@@ -20,16 +20,23 @@ def script_copy(value):
     return value
 
 
+def closing_block(script):
+    ending = script.get("cierre")
+    close = dict(ending) if isinstance(ending, dict) else {"texto": ending}
+    if script.get("cierre_tomas"):
+        close["tomas"] = script["cierre_tomas"]
+    return close
+
+
 def reading_version(script, openings):
     """Identify the same visible content in the authoring file and the kit's recording order."""
     def line(value, key):
         fields = value if isinstance(value, dict) else {key: value}
         return {name: fields[name] for name in (key, "placa", "pantalla", "tomas", "como_decirlo") if fields.get(name)}
 
-    ending = line(script.get("cierre"), "texto")
-    for key in ("tomas", "como_decirlo"):
-        if script.get(f"cierre_{key}"):
-            ending[key] = script[f"cierre_{key}"]
+    ending = line(closing_block(script), "texto")
+    if script.get("cierre_como_decirlo"):
+        ending["como_decirlo"] = script["cierre_como_decirlo"]
     parts = [line(item, "texto") for item in script.get("lineas", script.get("partes", []))]
     shown = [[line(opening, "dice") for opening in openings], parts, ending, script.get("cierres_extra") or [],
              script.get("descripcion") or "", script.get("forma") or ""]
@@ -43,10 +50,7 @@ def passages(script):
     for number, value in enumerate(lines, 1):
         part = value if isinstance(value, dict) else {"texto": value}
         yield f"B{number}", _sample(part)
-    ending = script.get("cierre")
-    close = dict(ending) if isinstance(ending, dict) else {"texto": ending}
-    if script.get("cierre_tomas"):
-        close["tomas"] = script["cierre_tomas"]
+    close = closing_block(script)
     if any(close.values()):
         yield "C", _sample(close)
     for number, value in enumerate(script.get("cierres_extra") or [], 2):

@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from script_lint.contrast import evidence_points  # noqa: E402
 from script_lint.critique import (IMPRESSIONS, NEEDS_IMAGE, SECONDS, complete_reaction, critique_key,
                                   located, openings_key, same_context, valid_exposure, visible_actions)  # noqa: E402
-from script_lint.reader_copy import passages, reading_version, response_key, script_copy  # noqa: E402
+from script_lint.reader_copy import closing_block, passages, reading_version, response_key, script_copy  # noqa: E402
 from script_lint.evidence import meaningful  # noqa: E402
 from script_lint.progress import check_application, complete_step  # noqa: E402
 from script_lint.timeline import Timeline  # noqa: E402
@@ -131,7 +131,9 @@ def react(script, folder, reaction):
 def _application(script, answer):
     """Use the formal review's transfer and usefulness checks before releasing any sources."""
     parts = script.get("lineas", script.get("partes", []))
+    close = closing_block(script)
     normalized = {"forma": "", "pedido": {}, **script,
+                  "cierre": close.get("texto"), "cierre_tomas": close.get("tomas"),
                   "partes": [part if isinstance(part, dict) else {"texto": part} for part in parts]}
     timelines = [Timeline(normalized, opening, WORDS_PER_SECOND) for opening in openings_of(script)]
     errors = []
