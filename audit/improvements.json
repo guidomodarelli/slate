@@ -4575,6 +4575,22 @@
       ]
     },
     {
+      "id": "M156",
+      "title": "Guardá una tanda de guiones con una revisión propia para cada uno",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Tarea K07, guidomodarelli/ekia#173.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Una tanda se guardaba con un comando por guion y un resumen a mano. Era fácil dar por leído uno que solo acompañaba a otro aprobado.",
+      "verified_by": "La prueba de test_script_kit.py pasa un lote con el ejemplo revisado y otro sin revisión por el verificador real. Solo el segundo queda observado. También comprueba que el público no salga de la carpeta.",
+      "files": [
+        "skill-rules/preproduccion.md",
+        "verification/tests/test_script_kit.py"
+      ]
+    },
+    {
       "id": "R199",
       "title": "Probá pausas por intención y descansos de imagen sin perder las marcas",
       "area": "cutting",
