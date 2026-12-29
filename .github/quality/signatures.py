@@ -264,5 +264,5 @@ def verify(signer, receipt, items, trusted, closed_at, requirements, read, attes
         return rejected('La firma no corresponde al momento de la revisión. Repetila después de publicar el comprobante.')
     limit = datetime.fromisoformat(closed_at) if closed_at else None
     if limit and limit >= signer.since and max(max(times), datetime.fromisoformat(item['updated_at'])) > limit:
-        return rejected('La revisión firmada llegó después del cierre. Reabrí la tarea y repetí la entrega.')
+        return rejected('La revisión firmada llegó después del cierre. Dejá constancia en un comentario de la tarea.')
     return []
