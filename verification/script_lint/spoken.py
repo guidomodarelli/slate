@@ -13,6 +13,9 @@ MESSAGES = r"(?:mensajes?|consultas?|chats?|conversaci(?:ón|ones)|audios?|comen
 MADE_UP = r"(?:inventad[oa]s?|fictici[oa]s?|imaginari[oa]s?|fals[oa]s?|de (?:prueba|mentira|ejemplo)(?! de\b))"
 # Work nobody would do outside the demonstration. Real messages the person already has are fine.
 BUSYWORK = re.compile(
+    rf"\b(?:pegá|copiá)\s+(?:\w+\s+){{0,3}}{MESSAGES}\s+{MADE_UP}\b|"
+    rf"\busá\s+(?:una letra|un número)\s+por\s+{MESSAGES}\b|"
+    r"\bimaginá (?:\w+ ){0,3}(?:compradores|clientes|personas)(?: \w+){0,3} y (?:redactá|escribí) qué te preguntarían\b|"
     rf"\b(?:invent(?:á|ate|ás)|simul(?:á|ás)|fabric(?:á|ás))\s+(?:\w+\s+){{0,3}}{MESSAGES}\b|"
     rf"\b(?:(?:arm|cre|prepar|redact)(?:á|ás|ate)|escrib(?:í|ís|ite))\s+(?:\w+\s+){{0,3}}{MESSAGES}"
     rf"(?:\s+{MADE_UP}|,?\s+como si te (?:l[oa]s? )?hubieran? (?:mandado|enviado)|"

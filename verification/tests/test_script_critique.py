@@ -43,13 +43,50 @@ def contrasted(review):
             for number, point in enumerate(evidence_points(review).values(), 1)]
 
 
+def step_for(at, sample):
+    field, quote = next((field, values[0]) for field, values in sample.items() if values)
+    return {"at": at, "field": field, "quote": quote, "understood": "Identifiqué el momento del trámite.",
+            "expects": "Que se vea el recibo.", "question": "¿Coinciden las horas?", "choice": "stay",
+            "why": "Necesito comparar los datos."}
+
+
+def freeze(critique):
+    """Represent a separate synthetic pass after changing the sample in a test."""
+    first = critique["first"]
+    first["response"] = read_script.response_key(first, critique["transfer"], critique["utility"])
+
+
+def finish(script, folder, critique=None, reader="Lectura externa"):
+    reply = read_script.reveal(script, folder)
+    if "first" in reply:
+        return reply
+    while reply["at"] != "final":
+        step = step_for(reply["at"], reply["muestra"])
+        reply = read_script.reveal(script, folder, dict(step, by=reader))
+    task = {"at": "G1", "quote": read_script.openings_of(script)[0]["dice"],
+            "situation": "Recibí una multa.", "without": "Miraría el recibo.", "why": "Puedo verificar la hora.",
+            "verdict": "useful"}
+    final = {"by": reader, "at": "final", "summary": "Comparo las horas de ambos papeles.",
+             "transfer": {"none": "Solo busca mostrar una foto."}, "utility": task}
+    if critique:
+        final.update(transfer=critique["transfer"], utility=critique["utility"],
+                     summary=critique.get("summary", final["summary"]))
+    return read_script.reveal(script, folder, final)
+
+
 def critiqued(packet=None):
     packet = packet or reviewed()
     refresh(packet)
     packet["review"]["critique"] = {
         "fingerprint": packet["review"]["fingerprint"], "author": "Sesión de guion",
         "readers": [{"by": "Lectura externa", "context": "clean"}],
-        "first": {"by": "Lectura externa", "openings": openings_key(packet["openings"]),
+        "utility": {"at": "B1", "quote": "en el taller", "situation": "Me llegó una multa.",
+                    "without": "Tendría que buscar a mano los dos horarios.",
+                    "why": "La comparación descubre una contradicción.", "verdict": "useful"},
+        "first": {"context": "clean", "steps": [step_for(at, sample) for at, sample in read_script.passages(packet["script"])],
+                  "summary": "Los dos horarios no coinciden. Puedo pedir una revisión.",
+                  "by": "Lectura externa", "openings": openings_key(packet["openings"]),
+                  "version": read_script.reading_version(packet["script"], packet["openings"]), "medium": "script",
                   "shown": [f"G{number}" for number in range(len(packet["openings"]), 0, -1)],
                   "reactions": {f"G{number}": {"seconds": {"1": "Alguien mira un papel.", "3": "Es una multa.",
                                                            "6": "Hay dos horarios distintos."},
@@ -83,6 +120,7 @@ def critiqued(packet=None):
     }
     packet["review"]["critique"]["perspectives"]["skeptic"]["test"] = (
         "Sin la foto todavía hay una hora en el recibo, pero nada permite contrastarla.")
+    freeze(packet["review"]["critique"])
     return packet
 
 
@@ -388,7 +426,7 @@ class BlindReadingTests(unittest.TestCase):
         "ganchos_extra": [{"dice": "En la foto hay una pista.", "angulo": "Curiosidad"}, "Mirá este recibo."],
         "lineas": ["La respuesta son las once."], "cierre": "Guardalo.",
     }
-    NOTE = {"by": "Lectura externa", "understood": "Hay una multa con dos horas.", "expects": "Saber cuál está mal.",
+    NOTE = {"at": "A", "context": "clean", "by": "Lectura externa", "understood": "Hay una multa con dos horas.", "expects": "Saber cuál está mal.",
             "leave": "Si no aparece el papel.",
             "seconds": {"1": "Nada todavía.", "3": "Es una multa.", "6": "Hay dos horas."},
             "secondLine": "Queda igual de clara."}
@@ -411,7 +449,7 @@ class BlindReadingTests(unittest.TestCase):
     def read_all(self, folder):
         shown = [read_script.start(self.SCRIPT, folder)]
         while shown[-1].get("sigue") != "reveal":
-            shown.append(read_script.react(self.SCRIPT, folder, self.NOTE))
+            shown.append(read_script.react(self.SCRIPT, folder, dict(self.NOTE, at=shown[-1]["apertura"])))
         return shown
 
     def test_each_opening_appears_only_after_reacting_to_the_previous_one(self):
@@ -427,14 +465,42 @@ class BlindReadingTests(unittest.TestCase):
             for missing in ("A, B, C", "B, C", "C"):
                 with self.assertRaisesRegex(ReadingError, f"reacción a {missing} con"):
                     read_script.reveal(self.SCRIPT, folder)
-                following = json.dumps(read_script.react(self.SCRIPT, folder, self.NOTE), ensure_ascii=False)
+                following = json.dumps(read_script.react(self.SCRIPT, folder, dict(self.NOTE, at=missing[0])), ensure_ascii=False)
                 self.assertEqual(sum(text in following for text in texts), 0 if missing == "C" else 1)
                 self.assertNotIn("las once", following)
             with self.assertRaisesRegex(ReadingError, "no se reemplazan"):
                 read_script.react(self.SCRIPT, folder, self.NOTE)
-            opened = read_script.reveal(self.SCRIPT, folder)
-            self.assertEqual(opened["script"], self.SCRIPT)
+            opened = finish(self.SCRIPT, folder)
+            visible = opened["script"]
+            self.assertEqual(visible["lineas"], self.SCRIPT["lineas"])
+            self.assertEqual(visible["cierre"], self.SCRIPT["cierre"])
+            self.assertEqual(visible["gancho"]["tomas"], self.SCRIPT["gancho"]["tomas"])
+            for hidden in ("favorita", "Curiosidad", "Título interno"):
+                self.assertNotIn(hidden, json.dumps(visible, ensure_ascii=False))
             self.assertEqual(sorted(opened["first"]["reactions"]), ["G1", "G2", "G3"])
+
+    def test_a_changed_development_or_ending_needs_its_own_reading(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            self.read_all(folder)
+            for changes in ({"lineas": []}, {"cierre": "Un final nuevo."}, {"lineas": ["Otra frase."]}):
+                with self.subTest(changes=changes), self.assertRaises(ReadingError):
+                    read_script.reveal({**self.SCRIPT, **changes}, folder)
+            result = finish({**self.SCRIPT, "metrics": {"views": 3}}, folder)
+            self.assertEqual(result["first"]["medium"], "script")
+            self.assertEqual(len(result["first"]["version"]), 64)
+
+    def test_changing_the_formal_review_cannot_rebind_a_first_reading(self):
+        for field, value in (("medium", "video"), ("version", "a" * 64), ("version", None)):
+            packet = critiqued()
+            packet["review"]["critique"]["first"][field] = value
+            with self.subTest(field=field, value=value):
+                self.assertTrue(any("[critique.first]" in issue for issue in check(packet)["errors"]))
+
+    def test_a_reader_who_saw_the_answer_is_not_blind(self):
+        packet = critiqued()
+        packet["review"]["critique"]["readers"][0].update(context="clean", saw="El archivo decía multa a las once.")
+        self.assertTrue(any("[critique.context]" in issue for issue in check(packet)["errors"]))
 
     def test_a_blind_reading_does_not_receive_results_even_after_the_openings(self):
         private = "La curva del segundo tres confirma la crítica posterior."
@@ -447,7 +513,8 @@ class BlindReadingTests(unittest.TestCase):
             folder = Path(root)
             messages = [read_script.start(script, folder)]
             for _ in read_script.openings_of(script):
-                messages.append(read_script.react(script, folder, self.NOTE))
+                messages.append(read_script.react(script, folder, dict(self.NOTE, at=messages[-1]["apertura"])))
+            finish(script, folder)
             before = {path: path.read_bytes() for path in folder.iterdir()}
             opened = read_script.reveal(script, folder)
             self.assertNotIn(private, json.dumps([messages, opened], ensure_ascii=False))
@@ -464,19 +531,21 @@ class BlindReadingTests(unittest.TestCase):
             folder = Path(root)
             read_script.start(script, folder)
             read_script.react(script, folder, self.NOTE)
-            self.assertEqual(read_script.reveal(script, folder)["script"],
+            self.assertEqual(finish(script, folder)["script"],
                              {key: script[key] for key in ("gancho", "forma", "descripcion")})
 
     def test_the_stored_reading_is_accepted_by_the_review_of_the_same_openings(self):
         packet = critiqued()
         opening, other = packet["openings"]
-        script = {"gancho": opening, "ganchos_extra": [other], "lineas": ["Desarrollo."]}
+        script = {**packet["script"], "gancho": opening, "ganchos_extra": [other],
+                  "lineas": packet["script"]["partes"]}
+        del script["partes"]
         with tempfile.TemporaryDirectory() as root:
             folder = Path(root, "lectura")
             read_script.start(script, folder)
-            for _ in range(2):
-                read_script.react(script, folder, self.NOTE)
-            packet["review"]["critique"]["first"] = read_script.reveal(script, folder)["first"]
+            for label in "AB":
+                read_script.react(script, folder, dict(self.NOTE, at=label))
+            packet["review"]["critique"]["first"] = finish(script, folder, packet["review"]["critique"])["first"]
         self.assertEqual(check(packet)["errors"], [])
         opening["tomas"][0]["accion"] = "Mostrá otra foto."
         refresh(packet)
@@ -490,7 +559,7 @@ class BlindReadingTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as root:
                 folder = Path(root, "lectura")
                 shown = self.read_all(folder)[:-1]
-                order = read_script.reveal(self.SCRIPT, folder)["first"]["shown"]
+                order = finish(self.SCRIPT, folder)["first"]["shown"]
                 seen.add(tuple(order))
                 self.assertEqual([step["muestra"]["dice"] for step in shown],
                                  [openings[int(version[1:]) - 1]["dice"] for version in order])
@@ -517,8 +586,8 @@ class BlindReadingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             folder = Path(root, "lectura")
             read_script.start(self.SCRIPT, folder)
-            for reader in ("Lectura externa", "Otra lectura", "Lectura externa"):
-                read_script.react(self.SCRIPT, folder, {**self.NOTE, "by": reader})
+            for label, reader in zip("ABC", ("Lectura externa", "Otra lectura", "Lectura externa")):
+                read_script.react(self.SCRIPT, folder, {**self.NOTE, "by": reader, "at": label})
             with self.assertRaisesRegex(ReadingError, "personas distintas"):
                 read_script.reveal(self.SCRIPT, folder)
 

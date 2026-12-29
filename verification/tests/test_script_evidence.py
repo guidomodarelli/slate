@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from test_script_critique import critiqued
+from test_script_critique import critiqued, finish
 from test_script_lint import check, refresh, reviewed
 
 import read_script
@@ -227,11 +227,19 @@ class ContrastTests(unittest.TestCase):
         review = reviewed()["review"]
         with tempfile.TemporaryDirectory() as folder:
             script, path = Path(folder, "guion.json"), Path(folder, "guion.review.json")
-            script.write_text("{}", encoding="utf-8")
+            packet = critiqued()
+            source = dict(packet["script"], gancho=packet["openings"][0], ganchos_extra=packet["openings"][1:])
+            script.write_text(json.dumps(source), encoding="utf-8")
+            root = Path(folder, "lectura")
+            read_script.start(source, root)
+            note = packet["review"]["critique"]["first"]["reactions"]["G1"]
+            for label in "AB":
+                read_script.react(source, root, dict(note, at=label, context="clean", by="Lectura externa"))
+            finish(source, root, packet["review"]["critique"])
             path.write_text(json.dumps(review), encoding="utf-8")
             output = io.StringIO()
             with redirect_stdout(output):
-                self.assertEqual(read_script.main(["evidence", str(script), "--review", str(path)]), 0)
+                self.assertEqual(read_script.main(["evidence", str(script), "--folder", str(root), "--review", str(path)]), 0)
         point, = json.loads(output.getvalue())["contrast"]
         self.assertEqual((point["at"], point["quote"], point["condition"]), ("B2", "La foto es de las once.", "En este ejemplo"))
         self.assertEqual(len(point["promises"]), 2)

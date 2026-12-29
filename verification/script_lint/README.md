@@ -118,7 +118,9 @@ En `critique.perspectives.skeptic.test` anotá la contraprueba y su resultado en
 
 El [contraste](../../skill-rules/revisor-guion.md#el-contraste-de-las-pruebas) (`contrast`) guarda qué concluye quien lee de cada cita usada como prueba. Una prueba insuficiente impide aprobar aunque la cita sea exacta. Una duda deja la decisión pendiente. El control comprueba que estén todas y que no repitan la explicación del autor. No juzga si la conclusión es acertada.
 
-El [mapa](../../skill-rules/revisor-guion.md#el-mapa) (`map`, `risk`, `action`, `transfer` y `order`) completa la lectura. En `transfer` el control rechaza un caso copiado del guion y baja a `rewrite` una aprobación si quien leyó no pudo resolverlo. `progress.wait` avisa si pasan más de 10 s estimados sin un cambio marcado. A diferencia de `intrigue.gap`, también mira dentro de una pregunta abierta. Es un aviso y no impide guardar.
+El [mapa](../../skill-rules/revisor-guion.md#el-mapa) (`map`, `risk`, `action`, `transfer` y `order`) completa la lectura. La [lectura progresiva](../../skill-rules/revisor-guion.md#primero-la-reacción) fija `first`, `transfer` y `utility` antes de ver las pruebas. Se controla la huella de los tramos y el orden de las respuestas sobre el texto visible. Si falta un tramo o se intercambia la versión, el dictamen queda pendiente. `utility.verdict` puede exigir reescritura (`remove`) o volver a Ideas (`replan`). Un tramo marcado sin avance (`change: "none"`) también requiere corrección. Una pausa para leer se marca `reading`. El control comprueba la integridad del registro. La autenticidad de la reacción y la utilidad real las evalúa quien lee.
+
+En `transfer` el control rechaza un caso copiado del guion y baja a `rewrite` una aprobación si quien leyó no pudo resolverlo. `progress.wait` avisa si pasan más de 10 s estimados sin un cambio marcado. A diferencia de `intrigue.gap`, también mira dentro de una pregunta abierta. Es un aviso y no impide guardar.
 
 ## Cantidades, frecuencia y estado de la idea
 
