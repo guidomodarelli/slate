@@ -137,6 +137,18 @@ class PromiseTests(unittest.TestCase):
         packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}]
         self.assertEqual(self.codes(packet), "")
 
+    def test_an_omitted_noun_can_refer_back_to_the_weekly_total(self):
+        for extra, count in (("uno diario", 7), ("uno por día", 7), ("dos al día", 14),
+                             ("uno por día durante todo el mes", 30), ("uno para el lunes", 0)):
+            packet = reviewed()
+            packet["script"]["partes"][1]["texto"] += f" Te doy dos videos para toda la semana y {extra}."
+            packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}, {"at": "B1", "quote": "el taller"}]
+            with self.subTest(extra=extra):
+                if count:
+                    self.assertIn(f"pide {count} y el desarrollo entrega 2", self.codes(packet))
+                else:
+                    self.assertEqual(self.codes(packet), "")
+
     def test_an_offer_can_start_in_the_body_or_either_ending(self):
         offer = " Te doy dos ideas por día para toda la semana."
         for section in ("B2", "C", "C2"):

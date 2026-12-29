@@ -4475,8 +4475,8 @@
       "source": "Tareas #142 y #143 de la épica #123.",
       "date": "2026-12-29",
       "commit": null,
-      "evidence": "«Ideas para toda la semana» pasaba con una sola pieza y se podía decir que algo respondía solo con un ejemplo como prueba. Tampoco quedaba registro de los motivos descartados. Con dos ideas por día para toda la semana se aceptaban siete en vez de catorce. Una promesa podía pasar inadvertida si aparecía solo en un cierre alternativo.",
-      "verified_by": "Pruebas con siete, seis y cero piezas, cantidades distintas en título y descripción, una idea rotulada, una demostración y cinco motivos con sinónimos o sin obligación. Se contrastan siete, trece y catorce entregas para dos ideas diarias durante una semana, los totales semanales y las rutinas. Se revisan ofertas en el cuerpo y en cada cierre, incluida la automatización sin demostrar.",
+      "evidence": "«Ideas para toda la semana» pasaba con una sola pieza y se podía decir que algo respondía solo con un ejemplo como prueba. Tampoco quedaba registro de los motivos descartados. Con dos ideas por día para toda la semana se aceptaban siete en vez de catorce. Una promesa podía pasar inadvertida si aparecía solo en un cierre alternativo. Se exigían siete piezas por dos ideas para toda la semana. Al aislar el total se perdía la segunda oferta de la misma frase.",
+      "verified_by": "Pruebas con siete, seis y cero piezas, cantidades distintas en título y descripción, una idea rotulada, una demostración y cinco motivos con sinónimos o sin obligación. Se contrastan siete, trece y catorce entregas para dos ideas diarias durante una semana, los totales semanales y las rutinas. Se revisan ofertas en el cuerpo y en cada cierre, incluida la automatización sin demostrar. Se contrastan totales para toda la semana y todo el mes, solos y junto a otra oferta diaria con sustantivo explícito u omitido.",
       "files": [
         "verification/script_lint/promise.py",
         "verification/script_lint/exploration.py",
