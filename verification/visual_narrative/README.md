@@ -23,8 +23,11 @@ El control de guiones se ejecuta al guardar con revisión. En un montaje existen
 | `case`, `sender`, `receiver` | Qué consulta es, quién escribe y quién la recibe. |
 | `channel` | `comentario`, `directo`, `historia`, `whatsapp`, `llamada`, `correo` o `presencial`. Si cambia dentro del caso, `handoff` cuenta cómo se ve el paso. |
 | `origin` | `ejemplo` con `identified`, que dice cómo se reconoce, o `documentado` con `source`. |
+| `under` | En un comentario, la publicación donde está. |
 | `gives`, `asks` | Los datos que quedan a la vista con su valor y los que se piden. |
 | `when` | Opcional. El horario que se lee, por ejemplo `2026-03-05 15:30`. |
+
+Si de la consulta sale otra publicación, la escena que la muestra lleva `publishes` con `publication`, `case` y `title`. Por ejemplo `{"publication": "Reel del primer auto", "case": "Consulta por el Audi", "title": "¿Es tu primer auto?"}`. Se devuelve si el comentario está en la misma publicación que inspiró, si la publicación aparece antes que la consulta o si el título solo repite palabras del mensaje. Un título que repite la idea con otras palabras lo juzga quien revisa.
 
 Vuelve a corrección si se salta de canal sin mostrarlo, si se pide un dato que ya está a la vista, si cambia el auto o si la respuesta queda antes que la pregunta. Con voz, un mensaje sin `exchange` también se devuelve, tanto al guardar el guion como antes de renderizar. En una pieza sin voz se controla lo que esté declarado.
 
