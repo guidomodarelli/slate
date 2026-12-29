@@ -35,7 +35,9 @@ DENIED_LABEL = re.compile(
     r"(?:\bsin\s+(?:(?:tener|usar|nada|un|una|ningún|ninguna)\s+)*|"
     r"(?:\b(?:no|nunca|tampoco|ningún|ninguna)|(?:^|[,;:])\s*nada)\s+(?:(?!(?:y|que|porque|pero|solo)\b)\w+\s+){0,4})$")
 # A label on the input alone says nothing about the process acting on it.
-INPUT_LABEL = re.compile(r"\b(?:comentarios?|consultas?|mensajes?|preguntas?|datos?|textos?)\s+(?:de\s+)?$")
+INPUT_NOUN = r"(?:comentarios?|consultas?|mensajes?|preguntas?|datos?|textos?)"
+BEFORE_LABEL = re.compile(rf"\b{INPUT_NOUN}\s+(?:de\s+)?$")
+AFTER_LABEL = re.compile(rf"\s+(?:de\s+)?(?:(?:un|una|unos|unas)\s+)?{INPUT_NOUN}\b")
 SENTENCE = re.compile(r"[^.?!]+[.?!]*")
 QUESTION = "?"
 OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?)\b")
@@ -105,7 +107,8 @@ def check_announcement(timeline, item, script, review, reject, flag):
 
 def _illustrative(text):
     """A fictitious input can still be used to claim a real automation."""
-    return any(not INPUT_LABEL.search(text[:label.start()]) for label in EXAMPLE.finditer(text))
+    return any(not BEFORE_LABEL.search(text[:label.start()]) and not AFTER_LABEL.match(text, label.end())
+               for label in EXAMPLE.finditer(text))
 
 
 def _labelled(timeline, section):

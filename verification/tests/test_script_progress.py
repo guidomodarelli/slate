@@ -91,11 +91,17 @@ class PromiseTests(unittest.TestCase):
         self.assertRegex(self.codes(packet), r"promise\.(enough|delivers)")
 
     def test_an_illustrative_message_does_not_make_automation_illustrative(self):
-        for label in ("Comentario de ejemplo", "Consulta ficticia", "Mensaje simulado"):
+        for label in ("Comentario de ejemplo", "Consulta ficticia", "Mensaje simulado",
+                      "Ejemplo de comentario", "Ejemplo de una consulta", "Ejemplo de consulta"):
             packet = reviewed()
             packet["openings"][1].update(placa=label, dice="Cada consulta se convierte sola en un reel.")
             with self.subTest(label=label):
                 self.assertIn("G2 promise.status", self.codes(packet))
+
+    def test_a_spoken_input_label_does_not_qualify_the_process(self):
+        packet = reviewed()
+        packet["openings"][1]["dice"] += " Con este ejemplo de consulta la app responde sola."
+        self.assertIn("G2 promise.status", self.codes(packet))
 
     def test_the_image_can_say_that_it_is_an_example(self):
         for image, accepted in (({"pantalla": "Ejemplo inventado"}, True),
