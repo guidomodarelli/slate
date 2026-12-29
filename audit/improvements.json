@@ -4561,7 +4561,10 @@
         "verification/tests/test_script_critique.py",
         "verification/tests/test_script_independence.py",
         "verification/director_review.md",
-        "verification/studio.md"
+        "verification/studio.md",
+        "verification/script_report.py",
+        "cutting/action_review.py",
+        "cutting/take_selection.py"
       ]
     }
   ],
