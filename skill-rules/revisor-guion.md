@@ -36,6 +36,8 @@ Después de guardar la primera reacción, hacé esta prueba en la misma lectura,
 3. Decí cada frase como si fuera un audio para alguien concreto. Revisá también las voces citadas. ¿Quién hablaría así, a quién y en qué situación? Marcá el fragmento preciso que suena a resumen interno, exige contexto o deja una acción sin entender. Proponé cómo lo diría esa persona, sin agregar jerga ni inventarle hechos.
 4. Contestá la apertura con lo que se ve u oye. Identificá la respuesta exacta, qué aporta cada tramo y qué duda útil queda. Si falta lo prometido, usá `blockers`. Si una palabra o un detalle cambia una decisión, defendelo aunque otro lector lo quiera cortar.
 
+En la segunda lectura separá narrador, cliente, hipótesis y dictado. Leé la frase con la anterior y la siguiente, sin notas. Para una [experiencia propia](../verification/script_lint/README.md#experiencias-propias), compará las dos versiones sin conocer la favorita. ¿Queda más claro qué se probó y qué puede hacer quien mira? Marcá si se perdió la demostración. Confirmá por separado procedencia, permiso vigente y pertinencia. Mantené las citas autorizadas tal como se dijeron. Si solo hay texto, registrá la escucha pendiente.
+
 No frenes al encontrar un problema grave. Incluso si ya decidiste descartar, terminá dos recorridos breves sobre el texto completo.
 
 - Seguí cada instrucción hasta el resultado y cada referencia hasta su antecedente. Si falta algo, precisá qué tendría que saber o hacer quien escucha. Para un cierre ambiguo, decí en palabras comunes qué decisión permite tomar.

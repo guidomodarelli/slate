@@ -2,7 +2,7 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 225 hechas (50 sin commit todavía) · 4 en curso · 7 pendientes (alto 3, medio 4, bajo 4).
+**Resumen:** 225 hechas (50 sin commit todavía) · 5 en curso · 7 pendientes (alto 4, medio 4, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
@@ -236,7 +236,7 @@
 | 2026-12-29 | *sin commit todavía* | M139 | **Que ningún comando le abra un aviso de permiso a la persona.** Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado. | test_plain_commands_guard.py corre el hook con los comandos que debe frenar, los parecidos que debe dejar pasar, eventos ilegibles y un texto largo sin cierre. |
 | 2026-12-29 | *sin commit todavía* | M155 | **Separar la lectura a ciegas de los resultados posteriores.** La entrega del desarrollo incluía el registro de resultados si venía junto al guion. Se reproduce con métricas junto a las líneas y una evaluación dentro de una toma. | La prueba test_a_blind_reading_does_not_receive_results_even_after_the_openings detectó la filtración. Después se preservaron voz, acción y todas las reacciones iniciales sin entregar resultados. |
 
-## En curso (4)
+## En curso (5)
 
 ### Corte
 
@@ -249,6 +249,7 @@
 
 ### Verificación
 
+- **G139. Verificá quién habla y cuándo puede contar una experiencia propia.** Impacto alto. Una justificación genérica habilitaba una vivencia sin fuente. El plural tácito y apuntes de producción llegaban al texto para publicar. *Origen:* guidomodarelli/slate#139.
 - **X1. Calibrar los umbrales con más grabaciones que EXEN6302.** Impacto alto. Todos los umbrales se calibraron con un solo crudo (una voz, un micrófono, una habitación): la «s» de +22 dB y la confianza de 0,85 de la transcripción, y la voz de +9 dB y las «s» de +12 dB del verificador. Los videos son también para la familia, amigos y clientes de Guido, con otras voces y otros lugares. La auditoría ya mostró que el margen más chico es de 1,9 dB (el corte bueno después de «trabajar.»). Primera grabación distinta (26/11/2026): IMG_4554 (iPhone 17 Pro Max, 2:35, HEVC 10 bits HLG, 60 fps, estéreo; la voz está 26 dB sobre la habitación contra 12 de EXEN6302; parece la misma persona). Transcripción (audit/benchmarks/transcription_vs_kit.py, cortando 50 ms después del fin que da cada una): la del kit se come el final en 45 de 66 cortes y la precisa en 2 de 30 («algo.», con una cola de agudos que sigue 70 ms, y «sistema...», seguida de una palabra que no se transcribió); bordes de tramo adentro de una palabra: 0 de 20. Dudosas: 37 de 250, con los errores evidentes adentro («teología» por «tecnología» 0,58; «la ella» por «la IA» 0,71 y 0,65), pero «conversi» (0,99) y «pero» sobre un susurro sin voz (1,00) no salen. El +22 dB para ubicar palabras no alcanza en una habitación silenciosa: las respiraciones llegan a +30 (X3), y la primera palabra de una frase a veces queda en el silencio (Q3). Verificador (audit/benchmarks/verifier_margins.py --barrer, cortes simulados en las pausas de las dos grabaciones): moviendo la voz a +7/+11 y la «s» a +10/+14/+16, los resultados casi no cambian (EXEN6302: 0–1 de 35 salidas buenas marcadas y 15–17 de 20 malas; IMG_4554: 5–7 de 110 y 38 de 64): +9 y +12 están en una meseta y no se movieron. Lo que sí cambió con IMG_4554: las respiraciones y la «s» en una habitación ruidosa (Q1). El margen más chico sigue siendo de EXEN6302: la «r» final de «trabajar.» (+10,9 dB, 1,1 debajo del umbral; cortarla pasa). En IMG_4554 se marcan 38 de 64 cortes que se comen 40–120 ms del final: los demás caen en colas que están 10 dB o más debajo de la palabra, que el verificador deja cortar a propósito (WORD_DECAY_DB); falta escuchar si en una habitación silenciosa ese corte se nota. Con IMG_4554 (iPhone 17 Pro Max, HDR, 60 fps, habitación 22 dB más silenciosa) los umbrales de +9 y +12 dB del verificador quedaron en una meseta y no cambiaron. *Próximo paso:* Falta otra persona, otro micrófono (de solapa o de computadora) y un lugar con eco o ruido. Con cada crudo nuevo: transcribirlo con transcription/transcribe.py y correr audit/benchmarks/verifier_margins.py --barrer y audit/benchmarks/transcription_vs_kit.py. Escuchar en IMG_4554 dos o tres cortes en colas 10 dB debajo de la palabra para decidir WORD_DECAY_DB. *Origen:* Revisión de lo pendiente (26/11/2026).
 
 ## Pendiente (7)

@@ -70,11 +70,54 @@ En cada variante de Guido que enseña o vende una aplicación de inteligencia ar
 
 - En `start` citá la primera acción o el servicio que habría que instalar. En `manualWork` explicá la tarea que se evita y qué aporta la IA frente a una opción más simple. En `humanDecision` citá dónde el profesional verifica o decide. Las citas de inicio, resultado y decisión deben distinguirse aunque estén en una misma frase.
 - El control exige esos datos para el perfil `guido` con `educar` o `vender` cuando la versión presenta «IA», «inteligencia artificial» o «ChatGPT» en la voz, en un cierre alternativo o en una placa. Evaluá también los ejemplos visuales. Una cita válida no demuestra por sí sola la utilidad de una propuesta. Al enseñar, puede bastar una distinción sencilla que la persona pueda probar y verificar. Cuando se ofrece una implementación, explicá en `manualWork` qué queda resuelto la próxima vez y qué decisión de diseño se ve en la pieza. Contrastá ese trabajo con lo que podría resolver la persona copiando una instrucción. La evaluación de [este criterio](../../profiles/guido.md#rol-y-voz) es editorial.
-- `profile.voice` avisa sobre formas frecuentes de primera persona en título, voz, placas, todos los cierres y descripción de Guido y Multitas. Lo que escribe un personaje entre «» queda fuera de ese aviso, porque un cliente habla en primera persona. `profile.dialect` señala el tuteo y palabras de España, como «tienes», «escríbeme» o «coche», también dentro de una cita. Si la cita es exacta, conservala y justificala en `decisions`. Una palabra como «mira» o «cuentas» depende del contexto y se revisa al leer. `profile.role` señala fórmulas de consejos de ventas en Guido. `profile.niche` detecta referencias habituales a flotas y vehículos de empresa en los textos y en el público de sus guiones. Para seguros, mantené el foco en autos particulares en todas las tandas. Revisá el texto completo en contexto. No son analizadores gramaticales exhaustivos. Justificá en `decisions` solo un falso positivo de esa versión. Las indicaciones internas de cámara y las notas privadas no son voz del narrador.
+- `profile.voice` avisa sobre formas frecuentes de primera persona en título, voz, placas, todos los cierres y descripción de Guido y Multitas. Identificá al personaje antes de su intervención entre «», por ejemplo «El cliente pregunta» seguido de la cita. Una frase sin atribución se revisa como narración. Para una experiencia personal usá el control de abajo. `profile.dialect` señala el tuteo y palabras de España, como «tienes», «escríbeme» o «coche», también dentro de una cita. Si la cita es exacta, conservala y justificala en `decisions`. Una palabra como «mira» o «cuentas» depende del contexto y se revisa al leer. `profile.role` señala fórmulas de consejos de ventas en Guido. `profile.niche` detecta referencias habituales a flotas y vehículos de empresa en los textos y en el público de sus guiones. Para seguros, mantené el foco en autos particulares en todas las tandas. Revisá el texto completo en contexto. No son analizadores gramaticales exhaustivos. Justificá en `decisions` solo un falso positivo de esa versión. Una justificación genérica no habilita `profile.voice`. Las indicaciones internas de cámara y las notas privadas no son voz del narrador.
 - `spoken.direction` vale para todos los perfiles. Avisa si una indicación de cámara o de edición quedó dentro de lo que se lee, como «Placa: Ejemplo», «En pantalla: aparece el recibo» o «(pausa)». Va en la toma o en `pantalla`.
 - `task.busywork` avisa si se le pide a quien mira que invente mensajes o les ponga letras para seguir el ejemplo. Los mensajes que ya tiene están bien. Si el ejercicio le sirve por sí mismo, explicalo en `decisions`. También reconoce pedidos de simular mensajes recibidos o de armar conversaciones para clientes imaginarios. Quien lee evalúa las demás paráfrasis.
 - `channel.narrow` vale para todos los perfiles. Avisa si una frase limita la pregunta del cliente a un encuentro en persona. Ampliala o justificá por qué el consejo depende de estar cara a cara.
 - Antes de guardar, preguntate si la tarea existiría con un cliente claro y un profesional ordenado. «La IA sugiere la próxima pregunta» sigue dejando a la persona el trabajo de comparar la información. Una demostración útil deja el resultado y las fuentes a la vista. Aplicá [la regla de correcciones](../../AGENTS.md#correcciones-para-próximas-piezas) ante cada devolución.
+
+### Experiencias propias
+
+Guido le habla de vos al profesional o describe un caso en tercera persona. Multitas conserva la voz de su ficha. Las demás cuentas siguen su propia voz. La revisión distingue el pedido de edición, el ejemplo atribuido a un cliente y lo que el autor afirma haber hecho. `profile.notes` señala giros de dictado, apuntes técnicos y situaciones de estudio trasladadas a texto publicable. Revisá el contexto, incluso en una cita. Un literal autorizado se mantiene con su motivo. Las coincidencias son indicios, nunca una prueba de quién habló.
+
+Para una experiencia propia deben coincidir tres decisiones. Verificá la fuente del hecho, el permiso para usar exactamente ese fragmento en esta pieza y lo que aporta frente a la alternativa habitual. Si falta una, volvé a la alternativa. Si el hecho es imprescindible, pedí solo el dato que falta. No conviertas un ensayo del sistema en experiencia del autor.
+
+1. Consultá las preferencias del documento en Reloop. Para una pieza nueva, conservá la voz habitual hasta que tenga ID. Una preferencia de estilo puede tener alcance de documento, proyecto o perfil. Jamás prueba el hecho. Guardá en Reloop solo la indicación de estilo correspondiente. No dupliques una que ya está vigente.
+2. Conservá la fuente y el permiso en el registro privado `review/experiencias.json` de la raíz de Slate, fuera de Git. Solo quien contrastó el material y la autorización puede asentarlos. No elijas rutas desde el guion. Usá la huella de la versión obtenida con `--check`. Este ejemplo es ficticio y la huella ilustrativa se reemplaza por la real.
+
+```json
+{
+  "prueba-1": {
+    "owner": "guido/taller",
+    "documentId": "doc1",
+    "source": "material:ensayo ficticio de lectura",
+    "verified": true,
+    "authorized": true,
+    "preferenceId": "p1",
+    "preferenceText": "Podés contar pruebas propias con permiso para esta pieza.",
+    "fingerprint": "huella de la versión comprobada",
+    "fields": {"D": "Probé las preguntas en voz alta."}
+  }
+}
+```
+
+3. En la revisión privada, junto a `fingerprint`, agregá una entrada de `voice` por cada uso, incluidos los derivados que dependan de él. El siguiente ejemplo corresponde a una descripción.
+
+```json
+{
+  "voice": {
+    "D": {
+      "sourceId": "prueba-1",
+      "preferenceId": "p1",
+      "alternative": "Leé las dos preguntas.",
+      "benefit": "Distingue escuchar el ejemplo de adivinar qué diría el cliente."
+    }
+  }
+}
+```
+
+4. Al usar `save --id <id> --check --review` o agregar un gancho, EKIA pasa `documentId` y la consulta vigente `preferences` en el paquete privado. Solo cuenta una regla confirmada en `preferences.preferences` que coincida en identificador, texto y destino. Los destinos de `document`, `project` y `profile` son respectivamente `scripts/doc1`, `guido/taller` y `guido` en este ejemplo. Las sugerencias y las instrucciones generales se excluyen. La comprobación lee la declaración local, sin autenticar personas ni abrir las fuentes.
+5. Al retirar el permiso, conservá la fuente y cambiá `authorized` a `false`. Al retirar la preferencia, usá «Quitar la preferencia» en Reloop. En ambos casos repetí el control al reabrir y antes de leer, grabar o exportar. Volvé a contrastar cada `G1`, `G1.placa`, `B1`, `B1.pantalla`, `C1`, `titulo` y `D` afectado. Los subtítulos derivados se revisan con la voz y la transcripción final. Si el paquete trae `subtitulos` como texto o lista, la ubicación es `subtitulos` o `subtitulos.1`, etc. Conservá el original y la primera lectura. Reemplazá la frase en una nueva versión y repetí la revisión. La voz del cliente y las demás piezas mantienen sus permisos. Un informe anterior describe su momento. El control no vigila archivos ya exportados ni ediciones fuera del flujo.
 
 ### Otras evidencias
 

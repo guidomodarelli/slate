@@ -136,6 +136,9 @@ Usá la primera etiqueta en Ideas para identificar el tema. Las tareas internas 
 - **Punto de vista.** Aplicá [el rol y la voz de Guido](guido.md#rol-y-voz) también para escenas actuadas. Mostrá la intervención de la IA y el criterio que conserva quien ejerce el oficio.
 
 ## Cómo habla
+
+Separá lo que Guido dijo de lo que pidió editar. Un dictado como «yo sacaría el principio» sirve para decidir un corte. Las hipótesis de este estudio sirven para buscar un caso. Para imitar su voz, elegí una muestra autorizada y descartá cualquier giro que haya rechazado, aunque aparezca en un borrador anterior. En la consulta del viernes, mantené el día si explica la urgencia. Si da igual, probá «Me entregan el auto. ¿Ya lo puedo asegurar?». Es una recreación del comprador.
+
 - **Voseo rioplatense:** podés, tenés, imaginá, dale, verificá. Los subtítulos, «todo con vos».
 - **Al hablar dice «la inteligencia artificial» completo** (#1 a #4). En el guion, «IA» se lee igual; la primera vez conviene escribirla completa.
 - **Enumera los pasos:** «Primero… Segundo… Y cuarto».

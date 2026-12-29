@@ -13,6 +13,7 @@ from .intrigue import check_curiosity, opening_signals
 from .patterns import check_catalog, check_support, selection
 from .promise import check_announcement, check_status
 from .purpose import check_change, check_purpose
+from .rubric import PENDING
 from .spoken import check_spoken
 from .timeline import OPENING, Timeline, clean
 from .variety import compare_openings
@@ -117,7 +118,7 @@ def _variant(timeline, item, proofs, script, label, review, report):
     report["variants"].append(row)
 
 
-def check(packet):
+def check(packet, *, experiences=None):
     """Return editorial findings. The report never predicts engagement or certifies a fact."""
     script, openings, pace = packet["script"], packet["openings"], packet["pace"]
     if (not isinstance(script, dict) or not isinstance(openings, list) or not openings
@@ -133,7 +134,10 @@ def check(packet):
     invalid_closing = bool(report["errors"])
     review = packet.get("review")
     current_review = review if isinstance(review, dict) and review.get("fingerprint") == report["fingerprint"] else {}
-    check_voice(script, openings, current_review, lambda code, reason: _decision(current_review, report, code, reason))
+    prior_errors = len(report["errors"])
+    check_voice(packet, current_review, experiences, report,
+                lambda code, reason: _decision(current_review, report, code, reason))
+    invalid_voice = len(report["errors"]) > prior_errors
     check_channel(script, openings, lambda code, reason: _decision(current_review, report, code, reason))
     check_spoken(script, openings, lambda code, reason: _decision(current_review, report, code, reason))
     for index, notice in enumerate(packet["notices"], 1):
@@ -174,6 +178,8 @@ def check(packet):
     if script.get("profile", review.get("profile")) == GUIDO_PROFILE and len(openings) == FULL_OPENING_COUNT:
         check_exploration(review, openings, report)
     check_critique(script, openings, timelines, review, report)
+    if invalid_voice and report["reading"]["approved"]:
+        report["reading"].update(approved=False, decision=PENDING)
     # A shared structure is a cue to reconsider, not evidence of identical emotions.
     if (script.get("profile", review.get("profile")) == GUIDO_PROFILE
             and len(items) == len(openings) == FULL_OPENING_COUNT

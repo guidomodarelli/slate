@@ -4718,6 +4718,26 @@
         "verification/tests/test_script_critique.py",
         "skill-rules/revisor-guion.md"
       ]
+    },
+    {
+      "id": "G139",
+      "title": "Verificá quién habla y cuándo puede contar una experiencia propia",
+      "area": "verification",
+      "impact": "high",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#139",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Una justificación genérica habilitaba una vivencia sin fuente. El plural tácito y apuntes de producción llegaban al texto para publicar.",
+      "verified_by": "test_author_voice.py y test_script_kit.py verifican el control de preferencias confirmadas por alcance, la lectura al revocar y el regreso a la voz habitual. Pendientes la escucha y la revisión independiente.",
+      "files": [
+        "verification/script_lint/experience.py",
+        "verification/script_lint/voice.py",
+        "verification/tests/test_author_voice.py",
+        "verification/tests/test_script_kit.py",
+        "profiles/guido.md",
+        "skill-rules/preproduccion.md"
+      ]
     }
   ],
   "renamed_paths": [
