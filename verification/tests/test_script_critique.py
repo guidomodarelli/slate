@@ -446,6 +446,17 @@ class BlindReadingTests(unittest.TestCase):
                                                            "tomas": [{"accion": "Entra la multa."}]}])
             self.assertEqual(before, {path: path.read_bytes() for path in folder.iterdir()})
 
+    def test_blind_short_text_keeps_the_description_without_the_results(self):
+        script = {"gancho": "Compará las horas", "forma": "texto_corto",
+                  "descripcion": "La multa marca las once. Fijate qué dice la foto.",
+                  "metrics": {"views": 9703}, "evaluation": "Se fueron antes de la foto."}
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            read_script.start(script, folder)
+            read_script.react(script, folder, self.NOTE)
+            self.assertEqual(read_script.reveal(script, folder)["script"],
+                             {key: script[key] for key in ("gancho", "forma", "descripcion")})
+
     def test_the_stored_reading_is_accepted_by_the_review_of_the_same_openings(self):
         packet = critiqued()
         opening, other = packet["openings"]
