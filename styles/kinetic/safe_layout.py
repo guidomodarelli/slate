@@ -382,3 +382,26 @@ def warn_about_scenes(scenes, frame_count, scene_at, report=print):
     for warning in warnings:
         report(warning)
     return warnings
+
+
+def reading_shift(box, obstacles, margin):
+    """Choose one shift for the whole stack over its lifetime, without chasing the subject."""
+    from thresholds import READING_BAND
+    left, top, right, bottom = box
+    middle = (top + bottom) / 2
+    desired = round(CANVAS_HEIGHT / 2 - middle)
+    candidates = {desired}
+    barriers = set()
+    for x0, y0, x1, y1 in obstacles:
+        if x1 <= left or right <= x0:
+            continue
+        low = math.floor(y0 - margin - bottom)
+        high = math.ceil(y1 + margin - top)
+        barriers.add((low, high))
+        candidates.update((low, high))
+    for shift in sorted(candidates, key=lambda offset: (abs(offset - desired), -offset)):
+        if (READING_BAND[0] <= (middle + shift) / CANVAS_HEIGHT <= READING_BAND[1]
+                and not intrusions((left, top + shift, right, bottom + shift))
+                and all(shift <= low or shift >= high for low, high in barriers)):
+            return shift
+    return None

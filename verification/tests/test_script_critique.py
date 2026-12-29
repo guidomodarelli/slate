@@ -79,7 +79,12 @@ def critiqued(packet=None):
                    "why": "Le sirve a quien tiene el auto en el taller."},
         "order": {"alternative": "Empezar por la hora de la foto y después el taller.", "keep": "original",
                   "why": "Sin el taller la hora no llama la atención."},
+        "transfer": {"case": "El auto estaba en un lavadero hasta las tres y la foto es de las dos.",
+                     "answer": "Pediría que revisen la hora con el ticket del lavadero.", "verdict": "solved",
+                     "at": "B3", "quote": "Compará los horarios"},
     }
+    packet["review"]["critique"]["perspectives"]["skeptic"]["test"] = (
+        "Sin la foto todavía hay una hora en el recibo, pero nada permite contrastarla.")
     return packet
 
 
@@ -106,6 +111,29 @@ class CritiqueTests(unittest.TestCase):
                 self.assertNotIn(rubric_id(), known, "ERROR: dos rúbricas parecen la misma. POR QUÉ: sus notas se compararían. "
                                                      "CÓMO: revisá rubric_id en script_lint/rubric.py.")
                 known.add(rubric_id())
+
+    def test_the_countercheck_is_required_even_when_the_reader_agrees(self):
+        packet = critiqued()
+        skeptic = packet["review"]["critique"]["perspectives"]["skeptic"]
+        del skeptic["test"]
+        self.problem(packet, "skeptic")
+        for value in ("OK", None, skeptic["finding"].upper(), skeptic["finding"].rstrip("."), skeptic["quote"]):
+            with self.subTest(value=value):
+                skeptic["test"] = value
+                self.problem(packet, "skeptic")
+
+    def test_a_prior_verdict_cannot_supply_the_blind_reading_or_erase_a_rejection(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        critique["readers"][0].update(context="exposed", saw="Ya conocía el dictamen del autor.")
+        result = check(packet)
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["reading"]["decision"], "pending")
+        self.assertFalse(result["reading"]["approved"])
+        packet["script"]["estado"] = "por grabar"
+        self.problem(packet, "decision")
+        critique["scores"] = scored(6)
+        self.assertEqual(check(packet)["reading"]["decision"], "replan")
 
     def test_the_author_cannot_approve_alone_even_with_a_different_spelling(self):
         packet = critiqued()
@@ -148,6 +176,10 @@ class CritiqueTests(unittest.TestCase):
         report = check(packet)
         self.assertEqual((report["errors"], report["reading"]["decision"]), ([], "pending"))
         entry["resolution"] = "Se reserva porque es la respuesta que promete la apertura."
+        self.problem(packet, "disagreements")
+        entry.update(at="B2", quote="Todos los lectores coincidieron")
+        self.problem(packet, "disagreements")
+        entry["quote"] = "La foto es de las once"
         self.assertTrue(check(packet)["reading"]["approved"])
         for between in (entry["between"][:1], entry["between"][:1] * 2):
             entry["between"] = between
@@ -414,6 +446,37 @@ class BlindReadingTests(unittest.TestCase):
             opened = read_script.reveal(self.SCRIPT, folder)
             self.assertEqual(opened["script"], self.SCRIPT)
             self.assertEqual(sorted(opened["first"]["reactions"]), ["G1", "G2", "G3"])
+
+    def test_a_blind_reading_does_not_receive_results_even_after_the_openings(self):
+        private = "La curva del segundo tres confirma la crítica posterior."
+        closing = {"accion": "Se ven los dos horarios.", "movimiento": "acercamiento", "gesto": "senala",
+                   "postura": "sentado", "transicion": "corte"}
+        script = {**self.SCRIPT, "cierre_tomas": [{**closing, "evaluation": private}], "metrics": {"retention": private}, "verdicts": [private],
+                  "lineas": [{"texto": "La respuesta son las once.", "outcomes": private,
+                              "tomas": [{"accion": "Entra la multa.", "evaluation": private}]}]}
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            messages = [read_script.start(script, folder)]
+            for _ in read_script.openings_of(script):
+                messages.append(read_script.react(script, folder, self.NOTE))
+            before = {path: path.read_bytes() for path in folder.iterdir()}
+            opened = read_script.reveal(script, folder)
+            self.assertNotIn(private, json.dumps([messages, opened], ensure_ascii=False))
+            self.assertEqual(opened["script"]["cierre_tomas"], [closing])
+            self.assertEqual(opened["script"]["lineas"], [{"texto": "La respuesta son las once.",
+                                                           "tomas": [{"accion": "Entra la multa."}]}])
+            self.assertEqual(before, {path: path.read_bytes() for path in folder.iterdir()})
+
+    def test_blind_short_text_keeps_the_description_without_the_results(self):
+        script = {"gancho": "Compará las horas", "forma": "texto_corto",
+                  "descripcion": "La multa marca las once. Fijate qué dice la foto.",
+                  "metrics": {"views": 9703}, "evaluation": "Se fueron antes de la foto."}
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            read_script.start(script, folder)
+            read_script.react(script, folder, self.NOTE)
+            self.assertEqual(read_script.reveal(script, folder)["script"],
+                             {key: script[key] for key in ("gancho", "forma", "descripcion")})
 
     def test_the_stored_reading_is_accepted_by_the_review_of_the_same_openings(self):
         packet = critiqued()

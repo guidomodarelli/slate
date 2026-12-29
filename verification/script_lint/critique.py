@@ -6,8 +6,8 @@ import re
 from .contrast import check_contrast
 from .evidence import explained, meaningful
 from .observations import first_impressions, observations
-from .progress import check_progress
 from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, rubric_id, total
+from .progress import check_progress, check_transfer
 from .timeline import OPENING, clean
 
 PERSPECTIVES = {
@@ -108,6 +108,15 @@ def _first_reading(first, openings, readers, reject):
                             "descubrir, por qué alguien se iría o si mejora empezando por la segunda frase.")
 
 
+def has_countercheck(view):
+    """Reject a restatement of the claim, even if only the punctuation changed."""
+    def words(value):
+        return re.findall(r"\w+", clean(value))
+
+    test = view.get("test")
+    return explained(test) and all(words(test) != words(view.get(key)) for key in ("finding", "quote"))
+
+
 def _perspectives(critique, timelines, readers, reject):
     """Ask for six readings. «No objection» is a valid result, a made-up one is not."""
     views = critique.get("perspectives")
@@ -124,6 +133,8 @@ def _perspectives(critique, timelines, readers, reject):
         if not explained(view.get("finding")):
             reject(key, f"Contá qué se observó en la mirada de {name}.")
         finding = clean(view.get("finding"))
+        if key == "skeptic" and not has_countercheck(view):
+            reject(key, "Indicá en test qué comprobaste y qué pasó, sin repetir la cita ni la conclusión.")
         if finding and finding in findings:
             reject(key, f"La mirada de {name} repite la de {findings[finding]}. Observá algo propio o indicá que no hay objeción.")
         findings.setdefault(finding, name)
@@ -133,8 +144,8 @@ def _perspectives(critique, timelines, readers, reject):
             reject(key, "Una objeción necesita en fix un cambio concreto. Si no hay problema, usá clear.")
 
 
-def _disagreements(critique, readers, reject):
-    """Keep both positions and the reason that settled them."""
+def _disagreements(critique, timelines, readers, reject):
+    """Keep both positions and the passage that settled them. How many agreed is not a passage."""
     entries = critique.get("disagreements")
     if not isinstance(entries, list):
         reject("disagreements", "Registrá los desacuerdos en una lista. Si no hubo, dejala vacía.")
@@ -149,6 +160,8 @@ def _disagreements(critique, readers, reject):
             reject("disagreements", "Por cada desacuerdo indicá el tema y qué sostuvo cada parte. Tienen que ser dos distintas.")
         elif not explained(entry.get("resolution")):
             unresolved = True
+        elif not _located(timelines, entry):
+            reject("disagreements", "Citá la frase, placa o toma que resolvió el desacuerdo. Cuántos opinaron lo mismo no alcanza.")
     return unresolved
 
 
@@ -237,12 +250,13 @@ def check_critique(script, openings, timelines, review, report):
     readers = _readers(critique, reject)
     _first_reading(critique.get("first"), openings, readers, reject)
     _perspectives(critique, timelines, readers, reject)
-    unresolved = _disagreements(critique, readers, reject)
+    unresolved = _disagreements(critique, timelines, readers, reject)
     scores = _scores(critique, timelines, reject)
     blocked = _blockers(critique, timelines, reject)
     insufficient, unclear = check_contrast(critique, review, readers, reject)
     _best(critique, openings, reject)
     check_progress(critique, timelines, _located, report, reject)
+    stuck = check_transfer(critique.get("transfer"), script["intencion"], timelines, _located, reject)
     if problems:
         report["errors"].extend(problems)
         return
@@ -251,7 +265,11 @@ def check_critique(script, openings, timelines, review, report):
     for passage in unclear:
         pending("contrast", f"Queda una duda sobre la prueba. {passage}")
     decision = decide(scores, blocked or bool(insufficient))
-    if (unresolved or unclear) and decision in APPROVED:
+    if stuck and decision in APPROVED:
+        decision = REWRITE
+    first_reader = readers[clean(critique["first"]["by"])]
+    reading["blind"] = first_reader["context"] == CLEAN
+    if (unresolved or unclear or not reading["blind"]) and decision in APPROVED:
         decision = PENDING
     unseen = _unseen(critique, timelines)
     if unseen and decision in (REPLAN, REWRITE):
@@ -269,12 +287,10 @@ def check_critique(script, openings, timelines, review, report):
     reading["pendingScores"] = [key for key in WEIGHTS if scores[key] is None]
     reading["observations"] = observations(critique, OBJECTION)
     reading["firstImpressions"] = first_impressions(critique)
-    first_reader = readers[clean(critique["first"]["by"])]
-    reading["blind"] = first_reader["context"] == CLEAN
     for reader in readers.values():
         if reader["context"] == EXPOSED:
             report["warnings"].append(f"[critique.context] {reader['by']} ya conocía parte del guion. Su primera "
-                                      f"reacción no fue a ciegas. {reader['saw']}")
+                                      f"reacción no fue a ciegas. {reader['saw']} Para aprobar hace falta una primera lectura limpia.")
     if not reading["approved"]:
         pending("decision", {
             "blocked": "Hay un problema que impide aprobar aunque el promedio sea alto. Corregilo y pedí otra lectura.",

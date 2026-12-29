@@ -32,7 +32,8 @@ import numpy as np
 import kinetic_paths  # noqa: F401  (verification/: el contrato del registro de sonido)
 from reel_contracts import (SOUND_EFFECT_TIME_KEY, SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE, SOUND_FAMILY_OF_KIND,
                             SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG, SOUND_LEVEL_SUBTLE, SOUND_LEVEL_WINDOW_SECONDS,
-                            SOUND_OVERLAP_DB_KEY)
+                            SOUND_LEVEL_HOP_SECONDS as LEVEL_HOP_SECONDS, SOUND_OVERLAP_WINDOWS_KEY,
+                            SOUND_OVERLAP_DB_KEY, SOUND_OVERLAP_END_KEY, SOUND_OVERLAP_START_KEY)
 from thresholds import MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB
 from reel_contracts import REEL_AUDIO_SAMPLE_RATE
 from studio_audio import Dialogue
@@ -64,7 +65,6 @@ ENVELOPE_WINDOW_SECONDS = 0.01
 # fuerte), cada 10 ms. Las partes fuertes de la voz son el percentil 90 de esas ventanas: en un reel cortado la voz
 # ocupa casi todo el tiempo, así que el 90 cae en lo que se dice fuerte y no en los silencios.
 LEVEL_WINDOW_SECONDS = SOUND_LEVEL_WINDOW_SECONDS
-LEVEL_HOP_SECONDS = 0.01
 # Editorial triage, not a prediction of intelligibility. Ignore quiet tails and a single grazing window.
 SPEECH_HEADROOM_DB = 3.
 AUDIBLE_EFFECT_BELOW_REFERENCE_DB = 20.
@@ -119,6 +119,7 @@ class SoundEvent:
     kind: str
     level: str = None
     gesture: str | None = field(default=None, kw_only=True)
+    manual: bool = field(default=False, kw_only=True)
 
     def __post_init__(self):
         if self.kind not in SOUND_KINDS:
@@ -387,11 +388,14 @@ def fit_music(music, length):
     return np.concatenate(pieces)[:length]
 
 
-def voice_activity(voice, reference):
+def voice_activity(voice, reference, rests=()):
     """Per LEVEL_HOP_SECONDS window (the ones of levels_db): True where the voice sounds. A window is voice when it is at
     most VOICE_ACTIVITY_BELOW_REFERENCE_DB under the loud parts of the voice; a gap shorter than MUSIC_PAUSE_MIN_SECONDS
     between words is still voice."""
     active = levels_db(voice) > reference - VOICE_ACTIVITY_BELOW_REFERENCE_DB
+    # Hold only the directed windows. A section change elsewhere still lifts the bed.
+    for rest in rests:
+        active[math.floor(rest.start / LEVEL_HOP_SECONDS):math.ceil(rest.end / LEVEL_HOP_SECONDS)] = True
     shortest_pause = int(round(MUSIC_PAUSE_MIN_SECONDS / LEVEL_HOP_SECONDS))
     edges = np.flatnonzero(np.diff(np.concatenate([[1], active.astype(np.int8), [1]])))
     for start, end in zip(edges[::2], edges[1::2]):   # each run of silence: [start, end)
@@ -448,7 +452,7 @@ def _loud_parts_db(levels, where):
     return float(np.percentile(levels[where], VOICE_REFERENCE_PERCENTILE)) if where.any() else None
 
 
-def music_bed(music, voice, reference, level_db, where):
+def music_bed(music, voice, reference, level_db, where, rests=()):
     """The music ready to add to the voice: fitted to its length, ducked under it, with its fades and with its loud parts
     at level_db from the loud parts of the voice while the voice sounds. If the music is silent all the time the voice
     sounds (an intro that starts playing in a later pause), its own loud parts inside the reel are the reference
@@ -458,7 +462,8 @@ def music_bed(music, voice, reference, level_db, where):
     if len(music) == 0 or levels_db(music).max() < MIN_VOICE_REFERENCE_DBFS:
         raise ValueError(f"sound.music_bed: la música «{where}» no tiene sonido (o ffmpeg no encontró su audio)")
     active = voice_activity(voice, reference)
-    bed = fit_music(music, len(voice)) * ducking_gain(active, len(voice)) * _fades(len(voice))
+    control = voice_activity(voice, reference, rests) if rests else active
+    bed = fit_music(music, len(voice)) * ducking_gain(control, len(voice)) * _fades(len(voice))
     levels = levels_db(bed)
     audible = levels >= MIN_VOICE_REFERENCE_DBFS
     if not audible.any():
@@ -527,10 +532,13 @@ def _speech_overlaps(voice, effects, reference):
             continue
         peak = run[np.argmax(balance[run])]
         yield {SOUND_EFFECT_TIME_KEY: round(float(peak) * LEVEL_HOP_SECONDS + LEVEL_WINDOW_SECONDS / 2, 3),
-               SOUND_OVERLAP_DB_KEY: round(float(balance[peak]), 1)}
+               SOUND_OVERLAP_DB_KEY: round(float(balance[peak]), 1),
+               SOUND_OVERLAP_WINDOWS_KEY: [round(float(value), 1) for value in balance[run]],
+               SOUND_OVERLAP_START_KEY: round(float(run[0]) * LEVEL_HOP_SECONDS, 3),
+               SOUND_OVERLAP_END_KEY: round(float(run[-1]) * LEVEL_HOP_SECONDS + LEVEL_WINDOW_SECONDS, 3)}
 
 
-def build_soundtrack(dialogue: Dialogue, events, output_wav, music=None, *, duck_effects=False):
+def build_soundtrack(dialogue: Dialogue, events, output_wav, music=None, *, duck_effects=False, rests=()):
     """Mix only the samples that passed preparation. The mixer cannot open a source video for speech."""
     if not isinstance(dialogue, Dialogue):
         raise ValueError("Voz · La mezcla requiere la pista preparada. Usá prepare_voice antes de agregar música y efectos.")
@@ -548,7 +556,7 @@ def build_soundtrack(dialogue: Dialogue, events, output_wav, music=None, *, duck
     if music is not None:
         track = decode_audio(music.path, "sound.build_soundtrack")
         bed, above, in_pauses = music_bed(track, voice, reference,
-                                          music.level_db, music.path)
+                                          music.level_db, music.path, rests)
         mix += bed
         report.music = MixedMusic(os.path.basename(music.path), round(len(voice) / SAMPLE_RATE, 3), music.level_db,
                                   above, in_pauses, opening_pulse(track[:len(voice)]))

@@ -27,6 +27,22 @@
       "verified_by": "assets/tests/test_export_assets.py 2/2."
     },
     {
+      "id": "R200",
+      "title": "Medí los intentos de revisión sin perder las dos pasadas",
+      "area": "visual_review",
+      "impact": "medium",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#200",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "El informe cubría el MP4 sin distinguir reintentos ni consumo desconocido. Falta comparar trazas reales con calidad independiente.",
+      "verified_by": "Pruebas sintéticas de uso, cobertura y versión.",
+      "files": [
+        "verification/review_usage.py",
+        "verification/director_review.py"
+      ]
+    },
+    {
       "id": "B3",
       "title": "Estilos guardados por carpeta y una ficha por persona",
       "area": "styles",
@@ -4435,6 +4451,22 @@
       ]
     },
     {
+      "id": "R192",
+      "title": "Separá la zona segura de la lectura estable del grupo en vertical",
+      "area": "visual_review",
+      "impact": "high",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#192",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "La misma frase en tres alturas pasaba Instagram. Una entrada y salida largas contaban como tiempo de lectura.",
+      "verified_by": "test_reading_band.py compara alturas, máscaras y 1,50 s nominales frente a 0,30 s útiles. Falta revisión independiente en teléfono.",
+      "files": [
+        "styles/kinetic/auto_plan.py",
+        "verification/layout_checks.py"
+      ]
+    },
+    {
       "id": "M128",
       "title": "Comprobá que el guion entregue la cantidad y el estado que anuncia",
       "area": "verification",
@@ -4543,7 +4575,7 @@
       ]
     },
     {
-      "id": "M134",
+      "id": "M156",
       "title": "Guardá una tanda de guiones con una revisión propia para cada uno",
       "area": "verification",
       "impact": "medium",
@@ -4556,6 +4588,151 @@
       "files": [
         "skill-rules/preproduccion.md",
         "verification/tests/test_script_kit.py"
+      ]
+    },
+    {
+      "id": "R199",
+      "title": "Probá pausas por intención y descansos de imagen sin perder las marcas",
+      "area": "cutting",
+      "impact": "high",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#199",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Un empalme medido de 150 ms tras punto pasaba el control general y recibía un aviso de continuidad. El acompañamiento subía dentro de una respiración.",
+      "verified_by": "test_natural_pacing.py y test_directed_rest.py comparan cortes y descansos deliberados. Hubo escucha ciega de muestras sintéticas. Falta revisar voz humana y teléfono.",
+      "files": [
+        "cutting/inner_pauses.py",
+        "verification/phrase_continuity.py"
+      ]
+    },
+    {
+      "id": "M134",
+      "title": "Exigir una contraprueba y una primera lectura limpia antes de aprobar un guion",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Revisión independiente, #207.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Una lectura que conocía el cierre podía aprobar. Los revisores detectaban la respuesta ausente y pasaban por alto instrucciones sin propósito y diálogos poco creíbles. Se comprobó con textos de prueba, sin adelantarles las objeciones.",
+      "verified_by": "test_script_critique cubre lecturas expuestas, rechazos, contraprueba ausente o repetida y un caso válido. test_script_independence verifica la regla en los cuatro pares de agentes. En el ensayo editorial se conservó una comparación útil ante críticas sin evidencia y se descartó al desaparecer la diferencia.",
+      "files": [
+        "AGENTS.md",
+        "skill-rules/revisor-guion.md",
+        "skill-rules/revisor-reels.md",
+        "verification/script_lint/critique.py",
+        "verification/tests/test_script_critique.py",
+        "verification/tests/test_script_independence.py",
+        "verification/director_review.md",
+        "verification/studio.md",
+        "verification/script_report.py",
+        "cutting/action_review.py",
+        "cutting/take_selection.py"
+      ]
+    },
+    {
+      "id": "M135",
+      "title": "Conservá el mismo objeto en pantalla mientras la voz respira",
+      "area": "styles",
+      "impact": "high",
+      "status": "done",
+      "source": "Tarea V04, guidomodarelli/ekia#163.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Dos planos separados por 320 ms se unían desde el segundo 2 y no desde el 1, por el redondeo de la resta. Una respiración de 450 ms volvía a cámara en medio de la misma acción.",
+      "verified_by": "test_state_sequences.py repite nueve pausas, de 319 a 600 ms, desde tres momentos del video. También comprueba que una pausa larga, otra familia o el mismo recurso separan los planos.",
+      "files": [
+        "styles/kinetic/auto_inserts.py",
+        "styles/kinetic/STYLE.md"
+      ]
+    },
+    {
+      "id": "M136",
+      "title": "Empezar el guion por un caso que le pasa a alguien y probar lo aprendido con otro",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido, #206.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Un guion podía pasar todos los controles y pedirle a quien mira que inventara cinco mensajes para contarlos, leer en voz alta una indicación de edición o dejar una idea que no sirve para otro caso.",
+      "verified_by": "test_first_draft cubre las indicaciones dentro de la voz, el trabajo que solo existe para el ejemplo, sus formas válidas, el caso nuevo y el borrador de referencia con una cifra sin fuente y otra documentada. test_script_kit lo guarda con el kit real. test_review_trials cuida que el banco no revele respuestas. Trece mutaciones detectadas. Las lecturas ciegas del banco y la escucha en voz alta quedan pendientes.",
+      "files": [
+        "skill-rules/preproduccion.md",
+        "skill-rules/revisor-guion.md",
+        "skill-rules/estudios/first-draft.json",
+        "skill-rules/estudios/first-draft.review.json",
+        "verification/script_lint/spoken.py",
+        "verification/script_lint/progress.py",
+        "verification/script_lint/critique.py",
+        "verification/script_report.py",
+        "verification/review_trials/trials.py",
+        "verification/tests/test_first_draft.py",
+        "verification/tests/test_review_trials.py"
+      ]
+    },
+    {
+      "id": "M137",
+      "title": "Resolver cada objeción en el archivo y avisar si un efecto tapa la palabra que cambia el sentido",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido, #207.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "El registro de dirección no guardaba desacuerdos, así que una objeción fundada podía perderse entre aprobaciones. En una voz de muestra, los efectos sumados sobre el «No» inicial dejaron la frase en «Preguntes qué puede hacer tu país» y el informe solo daba el instante más fuerte, que caía al lado de la palabra. Con otros efectos 16 dB por encima, el transcriptor todavía reconocía el «No», por eso no reemplaza la escucha.",
+      "verified_by": "test_masked_meaning mezcla esa voz con el motor, pierde la negación y la recupera al correr el golpe. test_director_review enfrenta tres aprobaciones con una objeción, la confirma, exige otro video y descarta una objeción falsa. test_script_independence quita la regla de cada adaptador en una copia. test_review_trials cubre seis especialidades y comentarios sin fundamento o con pruebas. Dieciséis mutaciones detectadas. Las lecturas ciegas con modelos y su consumo quedan pendientes.",
+      "files": [
+        "verification/editorial_lint/rules/sound.py",
+        "verification/director_review.py",
+        "verification/script_lint/critique.py",
+        "verification/reel_contracts.py",
+        "verification/sound_checks.py",
+        "styles/kinetic/sound.py",
+        "cutting/piece_join.py",
+        "verification/review_trials/trials.py",
+        "verification/director_review.md",
+        "skill-rules/revisor-reels.md",
+        "skill-rules/revisor-guion.md",
+        "verification/tests/test_masked_meaning.py",
+        "verification/tests/test_director_review.py",
+        "verification/tests/test_script_independence.py",
+        "verification/tests/test_review_trials.py"
+      ]
+    },
+    {
+      "id": "M139",
+      "title": "Que ningún comando le abra un aviso de permiso a la persona",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido del 29/12/2026.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado.",
+      "verified_by": "test_plain_commands_guard.py corre el hook con los comandos que debe frenar, los parecidos que debe dejar pasar, eventos ilegibles y un texto largo sin cierre.",
+      "files": [
+        "hooks/plain_commands_guard.py",
+        ".claude/settings.json",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "M155",
+      "title": "Separar la lectura a ciegas de los resultados posteriores",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Verificación de la lectura independiente al contrastar el resultado de una publicación.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "La entrega del desarrollo incluía el registro de resultados si venía junto al guion. Se reproduce con métricas junto a las líneas y una evaluación dentro de una toma.",
+      "verified_by": "La prueba test_a_blind_reading_does_not_receive_results_even_after_the_openings detectó la filtración. Después se preservaron voz, acción y todas las reacciones iniciales sin entregar resultados.",
+      "files": [
+        "verification/read_script.py",
+        "verification/tests/test_script_critique.py",
+        "skill-rules/revisor-guion.md"
       ]
     }
   ],

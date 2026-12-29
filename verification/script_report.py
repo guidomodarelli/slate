@@ -8,8 +8,8 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from script_lint.contrast import SUPPORTS  # noqa: E402
-from script_lint.critique import EXPOSED, OBJECTION, PERSPECTIVES, critique_key  # noqa: E402
-from script_lint.progress import NOTHING  # noqa: E402
+from script_lint.critique import EXPOSED, OBJECTION, PERSPECTIVES, critique_key, has_countercheck  # noqa: E402
+from script_lint.progress import NOTHING, STUCK  # noqa: E402
 from script_lint.rubric import APPROVED, BLOCKED, PENDING, WEIGHTS, grade, total  # noqa: E402
 
 DECISIONS = {"priority": "grabarlo primero", "candidate": "listo para grabar", "rewrite": "reescribir el tramo débil",
@@ -55,6 +55,9 @@ def load(path):
         raise ReportError(f"El control no aceptó la lectura de {name}. Corregí lo que lista {checked.name} y repetilo.")
     if reading["critique"] != critique_key(critique):
         raise ReportError(f"{path.name} cambió después del control. Repetí el control antes de armar el informe.")
+    if reading["decision"] in APPROVED and (reading.get("blind") is not True
+                                           or not has_countercheck(critique["perspectives"]["skeptic"])):
+        raise ReportError(f"Falta una lectura a ciegas con contraprueba de {name}. Repetí el control antes de aprobar.")
     scores = {key: grade(critique["scores"][key].get("score")) for key in WEIGHTS}
     errors = [error for error in result.get("errors") or [] if not error.startswith(READING_PREFIX)]
     decision = FIX if errors and reading["decision"] in APPROVED else reading["decision"]
@@ -98,6 +101,17 @@ def write(rounds):
                   if critique["perspectives"][key].get("verdict") == OBJECTION]
     lines += [f"- {name.capitalize()}: {view['finding']} → {view['fix']}" for name, view in objections] or [
         "- Ninguna de las seis miradas encontró una objeción."]
+    skeptic = critique["perspectives"]["skeptic"]
+    if "test" in skeptic:
+        lines.append(f"- Contraprueba en {skeptic['at']} · {skeptic['test']}")
+    transfer = critique["transfer"]
+    if "case" in transfer:
+        lines.append(f"- Con otro caso · {transfer['case']} → {transfer['answer']}"
+                     + (f" No alcanza. {transfer['fix']}" if transfer["verdict"] == STUCK else ""))
+    for issue in critique["disagreements"]:
+        positions = " / ".join(f"{side['by']} · {side['position']}" for side in issue["between"])
+        settled = f"{issue['resolution']} Se comprobó en {issue['at']} «{issue['quote']}»." if issue.get("resolution") else "Sin resolver"
+        lines.append(f"- {issue['about']} · {positions} → {settled}")
     lines += [f"- El control marca: {error}" for error in kept["errors"]]
     lines += [f"- {'Error comprobado' if 'fact' in entry else 'Impide aprobar'} en {entry['at']} «{entry['quote']}»: "
               f"{entry['why']} → {entry['fix']}" for entry in critique["blockers"]]
@@ -109,6 +123,8 @@ def write(rounds):
     lines += [f"| {entry['at']} · «{entry['quote']}» | {CHANGES[entry['change']]} | "
               f"{'nada' if entry['question'] == NOTHING else entry['question']} | "
               f"{entry['fix'] if entry['change'] == NOTHING else entry['lost']} |" for entry in critique["map"]]
+    lines += [f"- En {entry['at']} «{entry['quote']}» → {entry['fix']}" for entry in critique["map"]
+              if entry["change"] != NOTHING and entry.get("fix")]
     lines += ["", "| Criterio | Nota | Por qué |", "| --- | ---: | --- |"]
     lines += [f"| {CRITERIA[key]} | {_score(kept['scores'][key])} | "
               f"{critique['scores'][key].get('why') or critique['scores'][key]['pending']} |" for key in WEIGHTS]

@@ -42,7 +42,8 @@ import os
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 
-from reel_contracts import TRANSITIONS, VIDEO_DIGEST
+from thresholds import READING_BAND, minimum_reading_seconds
+from reel_contracts import LAYOUT_UNSTABLE, TRANSITIONS, VIDEO_DIGEST
 from instagram_zones import (CAUTION_ACCENT_MIN_HEIGHT_PX, CAUTION_WHITE_MIN_HEIGHT_PX, EDGE_ZONE_LABEL, EDGE_ZONE_NAME,
                              FRAME_SIZE, cautions, intrusions, stands_out)
 from reel_contracts import (LAYOUT_BLENDER_KEY, eye_band_box, KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, LAYOUT_EYES_KEY, LAYOUT_KINDS, LAYOUT_LETTERS_KEY,
@@ -75,6 +76,7 @@ class Element:
     weight: str = ""              # grosor de la letra (LAYOUT_WEIGHTS) o "" si el layout no lo dice
     eyes: dict = None             # cuadro → (x, y): el punto de los ojos que usó el motor (solo la cara)
     secondary_face_frames: frozenset = frozenset()
+    unstable: frozenset = frozenset()
     letters: bool = False         # un gráfico que son letras: en la zona de precaución se juzga como un texto
 
 
@@ -113,7 +115,9 @@ def text_words(elements):
             words[key] = element if element.id == canonical else replace(element, id=canonical)
         else:
             base = prior if element.unmasked_of else element
-            words[key] = replace(base, id=canonical, boxes={**prior.boxes, **element.boxes})
+            words[key] = replace(base, id=canonical, boxes={**prior.boxes, **element.boxes},
+                                 unstable=prior.unstable | element.unstable,
+                                 visible={**(prior.visible or {}), **(element.visible or {})})
     return list(words.values())
 
 
@@ -161,6 +165,11 @@ def _parse_element(index, item, name):
             raise ValueError(f"{where} («{item['id']}») tiene un «{LAYOUT_EYES_KEY}» que no es [cuadro, x, y] con "
                              f"enteros: {str(entry)[:80]}")
         eyes[entry[0]] = tuple(entry[1:])
+    unstable = item.get(LAYOUT_UNSTABLE, [])
+    if not isinstance(unstable, list) or any(
+            not isinstance(row, list) or len(row) != 1 or not _is_integer(row[0]) or row[0] < 0
+            for row in unstable):
+        raise ValueError(f"{where} tiene cuadros de animación inválidos. Regenerá el layout.")
     secondary = item.get(LAYOUT_SECONDARY_FACE, [])
     if not isinstance(secondary, list) or any(
             not isinstance(row, list) or len(row) != 1 or not _is_integer(row[0]) or row[0] not in boxes
@@ -170,6 +179,7 @@ def _parse_element(index, item, name):
                    scene if isinstance(scene, str) else "", visible,
                    item.get("unmasked_of") if isinstance(item.get("unmasked_of"), str) else "",
                    item.get("accent", False), item.get("weight", ""), eyes,
+                   unstable=frozenset(row[0] for row in unstable),
                    secondary_face_frames=frozenset(row[0] for row in secondary), letters=item.get(LAYOUT_LETTERS_KEY, False))
 
 
@@ -212,6 +222,8 @@ def load_layout(path):
     data = read_layout_record(path)
     name = os.path.basename(path)
     elements = tuple(_parse_element(index, item, name) for index, item in enumerate(data["elements"]))
+    if any(frame >= data["frame_count"] for element in elements for frame in element.unstable):
+        raise ValueError(f"En «{name}» hay cuadros de animación fuera del video. Regenerá el layout.")
     return Layout(tuple(data["size"]), float(data["fps"]), data["frame_count"], elements,
                   camera_motion=data[LAYOUT_CAMERA_KEY], video_digest=data.get(VIDEO_DIGEST, ""),
                   transitions=tuple(data[TRANSITIONS]), blender=data.get(LAYOUT_BLENDER_KEY, {}),
@@ -591,6 +603,78 @@ def check_word_gaps(layout):
     return _result("Huecos", WARNING, problems, "las palabras de cada línea van con el espacio normal")
 
 
+@dataclass(frozen=True)
+class ReadingWindow:
+    label: str
+    start: float
+    end: float
+    useful: float
+    problems: tuple
+
+    @property
+    def nominal(self):
+        return self.end - self.start
+
+    @property
+    def detail(self):
+        return (f"«{self.label}» de {self.start:.2f} a {self.end:.2f} s, "
+                f"{self.useful:.2f} s útiles de {self.nominal:.2f} s nominales")
+
+
+def reading_windows(elements, fps, height=None):
+    """Measure the longest continuous run of fully settled, unobstructed words."""
+    blocks = defaultdict(list)
+    for word in text_words(elements):
+        if word.boxes:
+            blocks[text_block_of(word.id) or word.id].append(word)
+    focus = defaultdict(list)
+    for element in elements:
+        if element.kind in (KIND_FACE, KIND_GRAPHIC):
+            for frame, box in element.boxes.items():
+                focus[frame].append((box, element.label))
+    for words in blocks.values():
+        label = " ".join(word.label for word in sorted(words, key=lambda word: word.id))
+        nominal = set().union(*(word.boxes.keys() | word.unstable for word in words))
+        first, last = min(nominal), max(nominal)
+        issues = defaultdict(list)
+        readable = []
+        for frame in sorted(set.intersection(*(set(word.boxes) for word in words))):
+            if any(frame in word.unstable or (word.visible or {}).get(frame, 1) < READABLE_VISIBLE_FRACTION
+                   for word in words):
+                continue
+            boxes = [word.boxes[frame] for word in words]
+            if height:
+                center = (min(box[1] for box in boxes) + max(box[3] for box in boxes)) / (2 * height)
+                if not READING_BAND[0] <= center <= READING_BAND[1]:
+                    issues["queda fuera de la franja de lectura"].append(frame)
+            conflicts = {name for obstacle, name in focus.get(frame, ())
+                         if any(_area(_intersection(box, obstacle)) for box in boxes)}
+            for name in conflicts:
+                issues[f"coincide con «{name}»"].append(frame)
+            if not conflicts:
+                readable.append(frame)
+        frames = max((stop - start + 1 for start, stop in visibility_runs(readable)), default=0)
+        problems = tuple(f"{reason} {_span(run, fps)}" for reason, affected in issues.items()
+                         for run in _long_runs(affected, fps))
+        yield ReadingWindow(label, first / fps, (last + 1) / fps, frames / fps, problems)
+
+
+def check_reading_band(layout):
+    """Assess reading position separately from the platform safe zones."""
+    width, height = layout.size
+    if width >= height:
+        return CheckResult("Lectura", OK, "La franja se aplica solo a reels verticales.")
+    details, problems = [], []
+    for window in reading_windows(layout.elements, layout.fps, height):
+        details.append(window.detail)
+        reasons = list(window.problems)
+        if window.useful < minimum_reading_seconds(window.label):
+            reasons.append("verificá si se lee el grupo entero sin pausar")
+        if reasons:
+            problems.append(f"{window.detail}. {', '.join(reasons)}.")
+    return _result("Lectura", WARNING, problems, "\n".join(details) or "Sin texto superpuesto.")
+
+
 def check_layout(reel_path, layout_path=None, reel_size=None):
     """Todos los chequeos del layout. Sin layout, una sola línea informativa con lo que no se controló."""
     path = layout_path or layout_path_for(reel_path)
@@ -608,4 +692,4 @@ def check_layout(reel_path, layout_path=None, reel_size=None):
                                                        f"{reel_size[0]}×{reel_size[1]}: quizás es de otra versión"))
     return results + [check_out_of_frame(layout), check_overlapping_texts(layout), check_instagram_zones(layout),
                       check_face_cover(layout), check_legibility(layout), check_graphic_scenes(layout),
-                      check_word_gaps(layout)]
+                      check_word_gaps(layout), check_reading_band(layout)]

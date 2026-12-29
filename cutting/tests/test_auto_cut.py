@@ -38,6 +38,7 @@ class RecordingModel:
         self.prompts = []
 
     def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
+        self.system = system
         self.prompts.append(prompt)
         return {"choice": self.choice}
 
@@ -67,6 +68,9 @@ class TestTakeSelection(unittest.TestCase):
             with self.subTest(choice=choice):
                 model = RecordingModel(choice)
                 selected, decisions = montage(words, model)
+                self.assertIn("contraprueba", model.system,
+                              "ERROR: se omitió la contraprueba. POR QUÉ: se pueden perder diferencias entre tomas. "
+                              "CÓMO: revisá el rol de cutting/take_selection.py.")
                 self.assertEqual(selected, f'Te cuento una historia. {expected} Al final volví.',
                                  'ERROR: quedan dos tomas o se perdió contenido único. POR QUÉ: la historia cambia. '
                                  'CÓMO: revisá la selección de tomas en cutting/take_selection.py.')
@@ -234,6 +238,29 @@ class TestActionBetweenTakes(unittest.TestCase):
         self.fail("ERROR: se pidió recortar voz o una pausa marcada. POR QUÉ: la revisión visual no debe borrar "
                   "ninguna de las dos. CÓMO: revisá los candidatos en cutting/action_review.py.")
 
+    def test_uncertain_visual_evidence_is_not_an_instruction_to_cut(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from cutting import action_review
+
+        words = takes("Mirá.", "Listo.")
+        gap = SimpleNamespace(start=1, duration=2, before_index=0, after_index=1)
+        plan = SimpleNamespace(media=SimpleNamespace(path="clip.mp4", duration=4))
+        for count in (action_review.PORTRAIT_FRAMES, action_review.LANDSCAPE_FRAMES):
+            with self.subTest(count=count), patch.object(action_review, "contact_sheet", return_value=b"frames"):
+                facts = {"subject": "person", "change": "offscreen"}
+                model = unittest.mock.Mock()
+                model.ask.side_effect = [{"row_1": facts}, {"demonstration": "unsure"}]
+                seen, = action_review._observe(model, plan, [gap], count)
+                self.assertEqual(action_review._evaluate(model, words, gap, seen), action_review.UNSURE)
+                visual, context = model.ask.call_args_list
+                self.assertNotIn("Mirá", visual.args[1])
+                self.assertIn("Mirá", context.args[1])
+                self.assertNotIn("offscreen", context.args[1])
+                for request in (visual, context):
+                    self.assertIn("independently", request.args[0])
+                    self.assertIn("prior", request.args[0])
+
     def test_a_real_syllable_or_manual_mark_preserves_the_whole_pause(self):
         for marked in (True, False):
             with self.subTest(marked=marked), tempfile.TemporaryDirectory() as temporary:
@@ -253,7 +280,7 @@ class TestActionBetweenTakes(unittest.TestCase):
                 self.requests = []
 
             def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
-                self.requests.append((prompt, images))
+                self.requests.append((prompt, images, system))
                 if images:
                     return {key: {"subject": "person", "change": "offscreen"}
                             for key in schema["properties"]}
@@ -283,6 +310,9 @@ class TestActionBetweenTakes(unittest.TestCase):
                                     not reviewer.requests[1][1] and result["decisions"],
                                     "ERROR: faltan fotogramas, contexto o motivo de la decisión. POR QUÉ: el movimiento "
                                     "solo no distingue una espera. CÓMO: revisá el análisis en cutting/auto_cut.py.")
+                    self.assertTrue(all("independently of prior suggestions" in request[2] for request in reviewer.requests),
+                                    "ERROR: una consulta perdió el criterio propio. POR QUÉ: el modelo sigue la primera "
+                                    "sugerencia. CÓMO: sumá INDEPENDENT_CHECK en cutting/action_review.py.")
                     raw = json.loads((root / answer / "movement.words.json").read_text(encoding="utf-8"))
                     phrase = raw[len(raw) // 2 - 1]["word"]
                     self.assertTrue(phrase not in reviewer.requests[0][0] and phrase in reviewer.requests[1][0],

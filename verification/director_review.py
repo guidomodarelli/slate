@@ -10,12 +10,15 @@ from visual_narrative.plan import story_path
 from reel_contracts import selected_transcript, unique_fields, versioned_reel, video_digest
 from results import ERROR, OK, WARNING, CheckResult, explained
 from review_sheets import review_path
+from review_usage import consumption
 from thresholds import (HOOK_SECONDS, DIRECTOR_REVIEW_SUFFIX, MAX_DIRECTOR_SCORE,
                         MIN_DIRECTOR_SCORE)
 
 CHECK_NAME = "Revisión de dirección"
 CRITERIA = {"hook": "gancho", "legibility": "legibilidad", "motion": "movimiento", "rhythm": "ritmo",
             "composition": "composición", "fidelity": "fidelidad", "sound": "sonido", "closing": "cierre"}
+KEEP, FIX = "keep", "fix"
+SETTLED = (KEEP, FIX)
 
 
 def _text(value):
@@ -71,18 +74,49 @@ def check_listening_notes(report, duration, words):
         raise ValueError("compará la voz aislada con la mezcla y describí la escucha en mono a bajo volumen")
 
 
+def _disagreements(report, duration):
+    """One founded objection outweighs any number of approvals. It is settled on this cut, never by votes."""
+    entries = report.get("disagreements")
+    if not isinstance(entries, list):
+        raise ValueError("registrá en disagreements las opiniones que no coincidieron o dejá la lista vacía")
+    notes = []
+    for entry in entries:
+        between = entry.get("between") if isinstance(entry, dict) else None
+        if (not isinstance(between, list) or not _text(entry.get("criterion"))
+                or entry["criterion"] not in CRITERIA or not _valid_time(entry, duration, None)
+                or not all(isinstance(side, dict) and _text(side.get("by")) and _text(side.get("position")) for side in between)
+                or len({" ".join(side["by"].casefold().split()) for side in between}) < 2):
+            raise ValueError("cada desacuerdo necesita criterio, segundo y lo que sostuvo cada parte. Tienen que ser dos distintas")
+        where = f"{CRITERIA[entry['criterion']]} a los {entry['at']} s"
+        if (not _text(entry.get("decision")) or entry["decision"] not in SETTLED
+                or not _text(entry.get("evidence")) or len(entry["evidence"].split()) < 2):
+            raise ValueError(f"{where}, falta resolver el desacuerdo. Comprobá ese tramo y anotá evidence y decision (keep o fix)")
+        if entry["decision"] == FIX:
+            raise ValueError(f"{where}, la objeción se confirmó. {entry['evidence']} Corregilo y revisá el video nuevo")
+        notes.append(f"{where}, objeción descartada. {entry['evidence']}")
+    return notes
+
+
 def _evaluate(report, video, duration, layout, words):
     if not isinstance(report, dict) or report.get("video_sha256") != video_digest(video):
         raise ValueError("el registro no identifica este MP4")
-    if has_selection(video) or processed_path(video).exists() or (words and story_path(video).exists()) or "listening" in report:
+    processed = processed_path(video).exists()
+    if has_selection(video) or processed or (words and story_path(video).exists()) or "listening" in report:
         check_listening_notes(report, duration, words)
     reviewers = report.get("reviewer")
     if (not isinstance(reviewers, dict) or set(reviewers) != {"editorial", "realization"}
             or not all(_text(name) for name in reviewers.values())):
         raise ValueError("falta identificar a quien hizo cada revisión, editorial y realización")
+    if report.get("pending"):
+        raise ValueError("completá los controles pendientes antes de aprobar esta versión")
+    complex_piece = processed or (layout is not None and layout.blender) or report.get("complexity")
+    if complex_piece and reviewers["editorial"].strip().casefold() == reviewers["realization"].strip().casefold():
+        raise ValueError("asigná revisores independientes para editorial y realización en una pieza compleja")
+    usage = consumption(report.get("attempts", []))
     criteria = report.get("criteria")
     if not isinstance(criteria, dict) or set(criteria) != set(CRITERIA):
         raise ValueError(f"se requieren los ocho criterios ({', '.join(CRITERIA)})")
+    settled = _disagreements(report, duration)
     findings, evidence, scores = set(), set(), []
     for key, label in CRITERIA.items():
         try:
@@ -101,7 +135,7 @@ def _evaluate(report, video, duration, layout, words):
             raise ValueError(f"{detail}. El mínimo es {MIN_DIRECTOR_SCORE}")
         scores.append(detail)
     question, advice = check_creative_review(report, video, duration, layout, evidence, words)
-    details = " ".join(filter(None, [", ".join(scores), question, *advice]))
+    details = " ".join(filter(None, [", ".join(scores), *settled, question, *advice, usage.describe()]))
     return CheckResult(CHECK_NAME, WARNING if advice else OK, details)
 
 
