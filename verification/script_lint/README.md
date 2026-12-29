@@ -217,3 +217,27 @@ EKIA_TEST_KIT="$HOME/ekia" TLA2TOOLS_JAR="/ruta/a/tla2tools.jar" \
 [El modelo](model/review_gate.tla) contempla crear, reemplazar y agregar un gancho, hasta tres aperturas, revisiones vigentes o vencidas y cuatro estados de evidencia por apertura. Distingue una selección completa de una sin explorar y, cuando hay varias aperturas, una familia o un motivo repetidos. TLC explora 3.904 estados. Las 1.952 decisiones terminales se cotejan con el verificador de Python. Se ensayan cinco fallos intencionales al omitir la revisión de un gancho agregado, ignorar una edición, revisar solo la primera alternativa, omitir el catálogo o permitir repeticiones. Cada fallo debe producir un contraejemplo.
 
 La comprobación formal cubre ese modelo finito. El verificador de Python recibe el mismo contrato de datos para las tres operaciones. La integración de cada comando con el servidor se comprueba aparte en las pruebas del kit. El modelo no evalúa la verdad de las frases, las reacciones del público, la concurrencia ni la persistencia de Reloop.
+
+## Calibración privada
+
+Si hay una duda, seguí la [prueba de comprensión](../../skill-rules/revisor-guion.md#calibrar-la-lectura-cuando-hay-una-duda). Guardá en la carpeta privada de la cuenta y versión un archivo opcional `v1.calibration.json` junto a `v1.review.json` y `v1.check.json`. Ejecutá `python verification/script_report.py .kit/v1.review.json`. El informe también es privado. No se envía al kit. No cambia la nota, la decisión ni la versión que prevalece.
+
+Ejemplo sintético antes de observar. Copiá las dos huellas del control indicado, con la fecha de la predicción. Guardá esta primera copia antes de exponer la pieza y preservala al incorporar observaciones en otra carpeta.
+
+```json
+{
+  "case": {"account":"taller","opening":"G2","fingerprint":"valor de fingerprint","cut":null,"synthetic":true},
+  "critique":"valor de reading.critique",
+  "predictedAt":"2026-11-01",
+  "conditions":"Guion sin grabar. En B1 podría faltar tiempo para leer el sello.",
+  "participants":[],
+  "window":null,
+  "platform":null,
+  "experiment":"Dar un segundo más al sello y pedir que expliquen qué demuestra."
+}
+```
+
+- Usá un código de cuenta y el identificador exacto del corte en `cut` cuando exista. Un registro por cuenta, apertura, corte y ventana. En cada respuesta y medición copiá el objeto `case` completo del material realmente observado. Separá siempre ejemplos (`synthetic: true`) y datos reales (`false`). Las fechas son días locales AAAA-MM-DD. El informe rechaza una primera exposición fechada después de una lectura informada o comparación de esa persona, sin importar el orden de las filas. Documentá el orden dentro del día y la zona horaria en las condiciones. Conservá los originales privados. Las coincidencias detectan errores de carga, sin autenticar permisos, autoría ni fechas.
+- En `participants`, cada respuesta lleva `case`, `source: "participant"`, `authorized: true`, código anónimo `code`, `date`, `conditions`, `group` (target u outside) y `mode`. Una primera exposición por persona (free, interrupted o forced) y por separado las posteriores (informed con pausas o comparison). Registrá lo disponible en `stop`, `pace`, `understood`, `expects` o `transfer`. Solo en free se admiten los booleanos `continued` y `replay`. Usá texto de una línea sin identificadores y omití lo desconocido.
+- Si se publicó, `window` identifica `network`, `publishedAt`, `start` y `end`. En `platform` copiá `case` y `window` de la fuente con `capturedAt` y `source` (capture, export o manual). Agregá solo las métricas recibidas de Ekia para esa ventana, por ejemplo `"views":100,"averageSeconds":17`. Para `initialRetention` usá únicamente el porcentaje a los tres segundos (0 a 100). Cero es una medición. Si falta, omitilo o usá null. Si falta toda medición, dejá platform en null.
+- Con observaciones, agregá `contrast` al nivel de `experiment`. Preservá sorpresas, posibles errores del lector y explicaciones alternativas. Ejemplo sintético con 100 vistas y 17 segundos de promedio, sin retención a los tres segundos. Una persona del público quiso seguir pero recordó solo el sello. Otra de fuera se iría y pudo aplicar la comparación. Podría haber relectura. Dejá pendiente el dato inicial y probá una sola variable. Los [casos ejecutables](../tests/test_script_calibration.py) incluyen también cuándo conservar el original.
