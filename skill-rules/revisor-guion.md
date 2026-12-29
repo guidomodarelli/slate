@@ -58,7 +58,7 @@ En `skeptic` hace falta una contraprueba breve incluso con `clear`. Evitá repet
 
 Cada mirada cita una frase, placa o toma y dice qué observó. Con `verdict: "clear"` no hay objeción, y es una respuesta válida. Con `"objection"` proponé el cambio en `fix`. **No inventes defectos ni elogios para completar.** Dos miradas con el mismo texto se devuelven.
 
-**Desacuerdos.** Si el autor o dos lectores piensan distinto, anotá en `disagreements` el tema, qué sostuvo cada uno y cómo se resolvió. No se decide por cantidad de votos. Sin resolución no se aprueba. Si las notas ya piden reescribir o replantear, esa decisión se mantiene.
+**Desacuerdos.** Si el autor o dos lectores piensan distinto, anotá en `disagreements` el tema, qué sostuvo cada uno y, en `resolution`, cómo se resolvió, con `at` y `quote` del tramo que lo demuestra. No se decide por cantidad de votos. Sin resolución no se aprueba. Si las notas ya piden reescribir o replantear, esa decisión se mantiene.
 
 ## El mapa
 

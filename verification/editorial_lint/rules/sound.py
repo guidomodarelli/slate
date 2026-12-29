@@ -1,10 +1,14 @@
 """Sound: review emphasis, clustered accents and breaths at full volume."""
+import os
+import re
+
 from kinetic_audio import RecordedCue, ungrouped_bursts
 from reel_contracts import (SOUND_EFFECT_LEVEL_KEY, SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, SOUND_LEVEL_MEDIUM,
-                            SOUND_LEVEL_STRONG, SOUND_LEVEL_WINDOW_SECONDS, SOUND_OVERLAP_DB_KEY, SOUND_SPEECH_OVERLAPS_KEY)
+                            SOUND_LEVEL_STRONG, SOUND_LEVEL_WINDOW_SECONDS, SOUND_OVERLAP_DB_KEY, SOUND_OVERLAP_END_KEY,
+                            SOUND_OVERLAP_START_KEY, SOUND_SPEECH_OVERLAPS_KEY)
 from thresholds import ENERGY_WINDOW_SECONDS
 
-from ..constants import BURST_SECONDS, KEPT_BREATH_ERROR_SECONDS, STRONG_SOUND_MIN_REEL_SECONDS
+from ..constants import BURST_SECONDS, COVERED_WORD_SHARE, KEPT_BREATH_ERROR_SECONDS, MEANING_WORDS, STRONG_SOUND_MIN_REEL_SECONDS
 from ..model import SOUND_LAYER, ERROR, INFO, WARNING, Finding, rule, span_text
 
 
@@ -43,6 +47,33 @@ def check_speech_overlap(context):
                     f"{span_text(spans)}",
                     "Escuchá la palabra con y sin efectos. Si se pierde, bajá, desplazá o quitá el gesto secundario.",
                     spans)]
+
+
+def _covered_words(context, peaks):
+    """Words that decide the meaning of a sentence and share their time with an effect."""
+    if not peaks or not context.transcript_path or not os.path.isfile(context.transcript_path):
+        return
+    from checks import load_words   # checks imports this package: import it when measuring
+    for word in load_words(context.transcript_path):
+        if re.sub(r"\W", "", word.text).casefold() not in MEANING_WORDS:
+            continue
+        for peak in peaks:
+            shared = min(word.end, peak[SOUND_OVERLAP_END_KEY]) - max(word.start, peak[SOUND_OVERLAP_START_KEY])
+            if shared > 0:
+                yield word, peak[SOUND_OVERLAP_DB_KEY], shared / (word.end - word.start)
+
+
+@rule("sound.masked-meaning", "un efecto tapa una palabra que cambia el sentido")
+def check_masked_meaning(context):
+    """An average level hides it and everyone else may have approved. Without that word the sentence says the opposite."""
+    peaks = [peak for peak in (context.sound or {}).get(SOUND_SPEECH_OVERLAPS_KEY, ())
+             if 0 <= peak[SOUND_EFFECT_TIME_KEY] < context.duration]
+    return [Finding("sound.masked-meaning", ERROR if level > 0 and share >= COVERED_WORD_SHARE else WARNING,
+                    f"En {word.start:.2f} s los efectos ocupan el {share:.0%} de «{word.text}» y llegan a {level:+.1f} dB de la voz. "
+                    "Si no se oye, la frase dice otra cosa",
+                    "corré o bajá el efecto. Si al escuchar en mono y bajo la palabra se entiende, dejalo por escrito como "
+                    "excepción con el segundo", ((word.start, word.end),))
+            for word, level, share in _covered_words(context, peaks)]
 
 
 @rule("sound.burst", "tres o más efectos en un segundo")

@@ -54,7 +54,7 @@ from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_CAMERA_KEY, LAYOUT_EYES
                             MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,
                             MANIFEST_SOURCE_KEY, MANIFEST_TRANSCRIPTION_KEY, MANIFEST_UNVERIFIABLE_KEY,
                             is_multi_source_manifest, manifest_pieces, SOUND_EFFECT_GESTURE_KEY, SOUND_EFFECT_TIME_KEY,
-                            SOUND_EFFECTS_KEY, SOUND_SPEECH_OVERLAPS_KEY,
+                            SOUND_EFFECTS_KEY, SOUND_OVERLAP_END_KEY, SOUND_OVERLAP_START_KEY, SOUND_SPEECH_OVERLAPS_KEY,
                             SOUND_LIGHT_LEAKS_KEY, SOUND_SCHEMA, SOUND_SUFFIX, SOUND_VOICE_REFERENCE_KEY,
                             WORD_CONFIDENCE_KEY, WORD_END_KEY, WORD_START_KEY, WORD_TEXT_KEY, WORDS_SUFFIX,
                             companion_path, find_cuts_manifest, has_kinetic_record, relative_path)
@@ -373,7 +373,8 @@ def merge_sound_records(pieces, records=None):
         for peak in record[SOUND_SPEECH_OVERLAPS_KEY]:
             time = peak[SOUND_EFFECT_TIME_KEY]
             if 0 <= time < piece.duration:
-                overlaps.append({**peak, SOUND_EFFECT_TIME_KEY: round(time + offset, TIME_DECIMALS)})
+                overlaps.append({**peak, **{key: round(peak[key] + offset, TIME_DECIMALS) for key in (
+                    SOUND_EFFECT_TIME_KEY, SOUND_OVERLAP_START_KEY, SOUND_OVERLAP_END_KEY)}})
         for effect in record.get(SOUND_EFFECTS_KEY, []):
             shifted = dict(effect)
             shifted[SOUND_EFFECT_TIME_KEY] = round(float(effect[SOUND_EFFECT_TIME_KEY]) + offset, TIME_DECIMALS)

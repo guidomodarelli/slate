@@ -165,6 +165,10 @@ class CritiqueTests(unittest.TestCase):
         report = check(packet)
         self.assertEqual((report["errors"], report["reading"]["decision"]), ([], "pending"))
         entry["resolution"] = "Se reserva porque es la respuesta que promete la apertura."
+        self.problem(packet, "disagreements")
+        entry.update(at="B2", quote="Todos los lectores coincidieron")
+        self.problem(packet, "disagreements")
+        entry["quote"] = "La foto es de las once"
         self.assertTrue(check(packet)["reading"]["approved"])
         for between in (entry["between"][:1], entry["between"][:1] * 2):
             entry["between"] = between

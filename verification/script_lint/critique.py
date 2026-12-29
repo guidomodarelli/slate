@@ -144,8 +144,8 @@ def _perspectives(critique, timelines, readers, reject):
             reject(key, "Una objeción necesita en fix un cambio concreto. Si no hay problema, usá clear.")
 
 
-def _disagreements(critique, readers, reject):
-    """Keep both positions and the reason that settled them."""
+def _disagreements(critique, timelines, readers, reject):
+    """Keep both positions and the passage that settled them. How many agreed is not a passage."""
     entries = critique.get("disagreements")
     if not isinstance(entries, list):
         reject("disagreements", "Registrá los desacuerdos en una lista. Si no hubo, dejala vacía.")
@@ -160,6 +160,8 @@ def _disagreements(critique, readers, reject):
             reject("disagreements", "Por cada desacuerdo indicá el tema y qué sostuvo cada parte. Tienen que ser dos distintas.")
         elif not explained(entry.get("resolution")):
             unresolved = True
+        elif not _located(timelines, entry):
+            reject("disagreements", "Citá la frase, placa o toma que resolvió el desacuerdo. Cuántos opinaron lo mismo no alcanza.")
     return unresolved
 
 
@@ -248,7 +250,7 @@ def check_critique(script, openings, timelines, review, report):
     readers = _readers(critique, reject)
     _first_reading(critique.get("first"), openings, readers, reject)
     _perspectives(critique, timelines, readers, reject)
-    unresolved = _disagreements(critique, readers, reject)
+    unresolved = _disagreements(critique, timelines, readers, reject)
     scores = _scores(critique, timelines, reject)
     blocked = _blockers(critique, timelines, reject)
     insufficient, unclear = check_contrast(critique, review, readers, reject)

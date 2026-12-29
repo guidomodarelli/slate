@@ -21,6 +21,7 @@ from reel_contracts import (SOUND_EFFECT_ABOVE_VOICE_KEY, SOUND_EFFECT_FAMILY_KE
                             SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE,
                             SOUND_LIGHT_LEAKS_KEY, SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
                             SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY, SOUND_OVERLAP_DB_KEY,
+                            SOUND_OVERLAP_END_KEY, SOUND_OVERLAP_START_KEY,
                             SOUND_SCHEMA, SOUND_SPEECH_OVERLAPS_KEY, SOUND_SUFFIX, VIDEO_DIGEST, companion_path,
                             video_digest)
 from results import ERROR, INFO, OK, WARNING, CheckResult
@@ -57,14 +58,14 @@ def _described(effects):
 
 
 def _valid_overlap(peak):
-    """A peak is a position and a signed balance against speech, both measured on this piece."""
+    """A collision has an extent, its worst position and a signed balance against speech, all measured on this piece."""
     if not isinstance(peak, dict):
         return False
-    for key in (SOUND_EFFECT_TIME_KEY, SOUND_OVERLAP_DB_KEY):
+    for key in (SOUND_EFFECT_TIME_KEY, SOUND_OVERLAP_DB_KEY, SOUND_OVERLAP_START_KEY, SOUND_OVERLAP_END_KEY):
         value = peak.get(key)
         if type(value) not in (int, float) or not -float_info.max <= value <= float_info.max:
             return False
-    return peak[SOUND_EFFECT_TIME_KEY] >= 0
+    return 0 <= peak[SOUND_OVERLAP_START_KEY] <= peak[SOUND_EFFECT_TIME_KEY] <= peak[SOUND_OVERLAP_END_KEY]
 
 
 def load_sound_record(reel_path):

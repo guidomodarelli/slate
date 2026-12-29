@@ -445,3 +445,38 @@ def test_robot_performance_and_brand_coverage_follow_the_chosen_catalog_model(tm
     catalog["I2"]["status"] = "propuesta"
     path.write_text(json.dumps({"profile": "guido", "assets": catalog}))
     assert any("I2" in issue for issue in errors(record()))
+
+
+def test_one_founded_objection_outweighs_the_approvals_and_a_false_one_is_dropped():
+    with tempfile.TemporaryDirectory() as folder:
+        video = Path(folder) / "3 Edited" / "Ejemplo" / "v5" / "reel_v5.mp4"
+        review = video.parent / "review" / "reel_v5.review.json"
+        review.parent.mkdir(parents=True)
+
+        def result(content, disagreements, declared=None):
+            video.write_bytes(content)
+            report = _report(video)
+            if declared:
+                report["video_sha256"] = declared
+            report["disagreements"] = disagreements
+            if disagreements is None:
+                del report["disagreements"]
+            review.write_text(json.dumps(report), encoding="utf-8")
+            return check_director_review(video, 8.0)[0]
+
+        objection = {"criterion": "sound", "at": 4.1,
+                     "between": [{"by": name, "position": "Está listo."} for name in ("Editorial", "Dirección", "Calidad")]
+                     + [{"by": "Realización", "position": "No se oye el «no»."}]}
+        pending = result(b"covered", [objection])
+        assert pending.status == ERROR and "falta resolver" in pending.detail
+        confirmed = result(b"covered", [{**objection, "decision": "fix", "evidence": "En mono el golpe tapa el «no»."}])
+        assert confirmed.status == ERROR and "se confirmó" in confirmed.detail and "tapa el «no»" in confirmed.detail
+        # The corrected export starts over. The earlier record does not vouch for it, and a false objection can be dropped.
+        assert result(b"fixed", [], video_digest(video)).status == ERROR
+        dropped = result(b"fixed", [{**objection, "decision": "keep", "evidence": "En mono se oye «no cubre» completo."}])
+        assert dropped.status == OK and "objeción descartada" in dropped.detail
+        assert result(b"fixed", None).status == ERROR
+        for broken in ({"at": 9}, {"criterion": "otro"}, {"between": objection["between"][:1]},
+                       {"between": [objection["between"][0]] * 2}, {"decision": "mayoría"}, {"evidence": " "}):
+            entry = {**objection, "decision": "keep", "evidence": "Se oye completo.", **broken}
+            assert result(b"fixed", [entry]).status == ERROR, broken

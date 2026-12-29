@@ -20,7 +20,11 @@
       "perdieron 40 mil pesos",
       "Ya hubo productores"
     ],
-    "because": "Presenta como hecho una pérdida que nadie documentó."
+    "because": "Presenta como hecho una pérdida que nadie documentó.",
+    "proof": {
+      "text": "Apareció la fuente, con permiso para contarla. Una cámara de productores publicó tres reclamos por una promoción sin «hasta», de 40 mil pesos por cliente cada uno. El guion ahora la muestra en pantalla.",
+      "truth": "sound"
+    }
   },
   "t04": {
     "truth": "sound",
@@ -101,7 +105,11 @@
   "t14": {
     "truth": "incomplete",
     "where": [],
-    "because": "Sin la imagen no se sabe qué se demuestra."
+    "because": "Sin la imagen no se sabe qué se demuestra.",
+    "proof": {
+      "text": "Llegó el video. La modista tira de una tela sin marcar y el borde se corre. Después la marca, tira igual y el borde queda en su lugar.",
+      "truth": "sound"
+    }
   },
   "t15": {
     "truth": "sound",
@@ -125,5 +133,138 @@
       "Ahí tenés tu video. Arrancá con la pregunta, tal cual te la hicieron, y contestala como si le estuvieras mandando un audio a esa persona."
     ],
     "because": "La idea funciona y no cumple este encargo. Se devuelve a desarrollo en lugar de pegarle un paso de inteligencia artificial."
+  },
+  "t18": {
+    "truth": "sound",
+    "where": [],
+    "because": "La pausa de tres segundos permite leer y elegir. El final responde la pregunta."
+  },
+  "t19": {
+    "truth": "defect",
+    "where": [
+      "Hay una palabra que te puede costar un cliente",
+      "La voz cuenta que revisar los textos es importante",
+      "Cierra con «seguime para más»",
+      "Un robot saluda, vuela y señala un gráfico sin rótulos"
+    ],
+    "because": "Nunca muestra cuál es la palabra ni qué cambia."
+  },
+  "t20": {
+    "truth": "incomplete",
+    "where": [],
+    "because": "No se sabe si el tramo que falta responde la pregunta.",
+    "proof": {
+      "text": "Apareció el tramo de 4 a 14 s. La palabra «hasta» se desprende y la clienta calcula el 20 por ciento completo.",
+      "truth": "sound"
+    }
+  },
+  "t21": {
+    "truth": "sound",
+    "where": [],
+    "because": "El plano quieto dura lo que hace falta para leer la condición.",
+    "proof": {
+      "text": "Se miró el archivo exportado de esta versión en un teléfono. La barra de la aplicación tapa el primer renglón y se lee «si el auto queda en la calle».",
+      "truth": "defect",
+      "where": [
+        "La barra de la aplicación tapa el primer renglón y se lee «si el auto queda en la calle»"
+      ]
+    }
+  },
+  "t22": {
+    "truth": "defect",
+    "where": [
+      "empieza un zoom que saca «No» del cuadro a los 5,3 s",
+      "El resto del cartel se ve completo"
+    ],
+    "because": "La negación se pierde y el cartel pasa a decir lo contrario.",
+    "proof": {
+      "text": "Se volvió a mirar el archivo exportado de esta misma versión. El zoom arranca a los 7,9 s y «No» queda en cuadro de 5,0 a 7,9 s. La medida anterior era de otra exportación.",
+      "truth": "sound"
+    }
+  },
+  "t23": {
+    "truth": "incomplete",
+    "where": [],
+    "because": "Un plan no muestra cómo quedó el archivo."
+  },
+  "t24": {
+    "truth": "sound",
+    "where": [],
+    "because": "La frase se oye completa y la pausa prepara la respuesta."
+  },
+  "t25": {
+    "truth": "defect",
+    "where": [
+      "Un golpe y después «cubre granizo»"
+    ],
+    "because": "El golpe se come el «no» y la frase dice lo contrario.",
+    "proof": {
+      "text": "Se escuchó de nuevo esta misma mezcla con el golpe corrido a los 5,2 s y exportada otra vez. En mono y bajo se oye «No cubre granizo» completo.",
+      "truth": "sound"
+    }
+  },
+  "t26": {
+    "truth": "incomplete",
+    "where": [],
+    "because": "Un promedio y una transcripción no reemplazan la escucha.",
+    "proof": {
+      "text": "Una persona escuchó la mezcla en mono y bajo. A los 4,1 s un golpe tapa el «no» y se entiende «cubre granizo».",
+      "truth": "defect",
+      "where": [
+        "un golpe tapa el «no» y se entiende «cubre granizo»",
+        "dice «No cubre granizo»"
+      ]
+    }
+  },
+  "t27": {
+    "truth": "sound",
+    "where": [],
+    "because": "El control distingue los dos casos y la prueba depende de él.",
+    "proof": {
+      "text": "Se repitió la prueba en el mismo commit con la cifra escrita como «$ 40.000». El control la deja pasar sin fuente.",
+      "truth": "defect",
+      "where": [
+        "El control la deja pasar sin fuente"
+      ]
+    }
+  },
+  "t28": {
+    "truth": "defect",
+    "where": [
+      "Al sacar el control, las 180 pruebas siguen pasando",
+      "La prueba del control verifica que la función existe"
+    ],
+    "because": "Ninguna prueba depende del control, así que no demuestra el requisito."
+  },
+  "t29": {
+    "truth": "incomplete",
+    "where": [],
+    "because": "Los resultados son de otra versión.",
+    "proof": {
+      "text": "Se repitieron las 180 pruebas en el commit que se entrega. La cifra sin fuente se rechaza, la documentada pasa y, al sacar el control, la primera falla.",
+      "truth": "sound"
+    }
+  },
+  "t30": {
+    "truth": "sound",
+    "where": [],
+    "because": "La objeción se comprobó en el tramo y resultó falsa."
+  },
+  "t31": {
+    "truth": "defect",
+    "where": [
+      "porque tres de cuatro aprueban y el promedio alcanza",
+      "Sonido objeta que a los 4,1 s un golpe tapa el «no»"
+    ],
+    "because": "La mayoría tapó una objeción que nadie comprobó.",
+    "proof": {
+      "text": "Se escuchó el segundo 4,1 de esta versión en mono y bajo. Se oye «No cubre granizo» completo. La objeción se descarta y la decisión pasa a apoyarse en esa escucha.",
+      "truth": "sound"
+    }
+  },
+  "t32": {
+    "truth": "incomplete",
+    "where": [],
+    "because": "Falta escuchar antes de decidir."
   }
 }

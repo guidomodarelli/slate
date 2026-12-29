@@ -4591,6 +4591,35 @@
         "verification/tests/test_first_draft.py",
         "verification/tests/test_review_trials.py"
       ]
+    },
+    {
+      "id": "M137",
+      "title": "Resolver cada objeción en el archivo y avisar si un efecto tapa la palabra que cambia el sentido",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido, #207.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "El registro de dirección no guardaba desacuerdos, así que una objeción fundada podía perderse entre aprobaciones. En una voz de muestra, los efectos sumados sobre el «No» inicial dejaron la frase en «Preguntes qué puede hacer tu país» y el informe solo daba el instante más fuerte, que caía al lado de la palabra. Con otros efectos 16 dB por encima, el transcriptor todavía reconocía el «No», por eso no reemplaza la escucha.",
+      "verified_by": "test_masked_meaning mezcla esa voz con el motor, pierde la negación y la recupera al correr el golpe. test_director_review enfrenta tres aprobaciones con una objeción, la confirma, exige otro video y descarta una objeción falsa. test_script_independence quita la regla de cada adaptador en una copia. test_review_trials cubre seis especialidades y comentarios sin fundamento o con pruebas. Dieciséis mutaciones detectadas. Las lecturas ciegas con modelos y su consumo quedan pendientes.",
+      "files": [
+        "verification/editorial_lint/rules/sound.py",
+        "verification/director_review.py",
+        "verification/script_lint/critique.py",
+        "verification/reel_contracts.py",
+        "verification/sound_checks.py",
+        "styles/kinetic/sound.py",
+        "cutting/piece_join.py",
+        "verification/review_trials/trials.py",
+        "verification/director_review.md",
+        "skill-rules/revisor-reels.md",
+        "skill-rules/revisor-guion.md",
+        "verification/tests/test_masked_meaning.py",
+        "verification/tests/test_director_review.py",
+        "verification/tests/test_script_independence.py",
+        "verification/tests/test_review_trials.py"
+      ]
     }
   ],
   "renamed_paths": [

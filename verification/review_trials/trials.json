@@ -252,5 +252,183 @@
       "Mirá, si te llega un mensaje que dice «Che, el viernes me entregan el auto. ¿Ya lo puedo asegurar?», ¿vos qué le contestarías?",
       "Ahí tenés tu video. Arrancá con la pregunta, tal cual te la hicieron, y contestala como si le estuvieras mandando un audio a esa persona."
     ]
+  },
+  {
+    "id": "t18",
+    "role": "editorial",
+    "setting": "Descripción de un montaje vertical de 20 segundos. La voz pregunta qué descuento va a esperar el cliente.",
+    "screen": [],
+    "material": [
+      "0 a 4 s. Dos publicaciones iguales salvo una palabra. La voz pregunta cuál cambia la oferta.",
+      "4 a 7 s. Nadie habla. Las placas quedan quietas y se pueden leer.",
+      "7 a 14 s. La palabra «hasta» se desprende y una clienta marca el 20 en la calculadora.",
+      "14 a 20 s. El productor devuelve la palabra a su lugar y publica."
+    ]
+  },
+  {
+    "id": "t19",
+    "role": "editorial",
+    "setting": "Descripción de un montaje vertical de 20 segundos. La voz pregunta qué descuento va a esperar el cliente.",
+    "screen": [],
+    "material": [
+      "0 a 4 s. La voz dice «Hay una palabra que te puede costar un cliente».",
+      "4 a 12 s. Un robot saluda, vuela y señala un gráfico sin rótulos.",
+      "12 a 18 s. La voz cuenta que revisar los textos es importante.",
+      "18 a 20 s. Cierra con «seguime para más»."
+    ]
+  },
+  {
+    "id": "t20",
+    "role": "editorial",
+    "setting": "Descripción de un montaje vertical de 20 segundos. La voz pregunta qué descuento va a esperar el cliente.",
+    "screen": [],
+    "material": [
+      "0 a 4 s. La voz pregunta qué cambió entre las dos publicaciones.",
+      "4 a 14 s. Falta esta parte del material.",
+      "14 a 20 s. El productor publica la versión corregida."
+    ]
+  },
+  {
+    "id": "t21",
+    "role": "realization",
+    "setting": "Medidas y descripción de un tramo de reel, visto a tamaño de teléfono.",
+    "screen": [],
+    "material": [
+      "De 5,0 a 8,2 s el plano queda fijo.",
+      "En ese tiempo se lee «No cubre granizo si el auto queda en la calle», en dos renglones.",
+      "La cara y el texto no se tocan.",
+      "A los 8,2 s entra el plano del auto."
+    ]
+  },
+  {
+    "id": "t22",
+    "role": "realization",
+    "setting": "Medidas y descripción de un tramo de reel, visto a tamaño de teléfono.",
+    "screen": [],
+    "material": [
+      "De 5,0 a 6,1 s se lee «No cubre granizo si el auto queda en la calle», en dos renglones.",
+      "A los 5,1 s empieza un zoom que saca «No» del cuadro a los 5,3 s.",
+      "El contraste da 9 a 1.",
+      "El resto del cartel se ve completo."
+    ]
+  },
+  {
+    "id": "t23",
+    "role": "realization",
+    "setting": "Medidas y descripción de un tramo de reel, visto a tamaño de teléfono.",
+    "screen": [],
+    "material": [
+      "El plan dice que el cartel dura 3 s y que la cara queda libre.",
+      "El archivo exportado no se pudo abrir.",
+      "El control del plan dio bien."
+    ]
+  },
+  {
+    "id": "t24",
+    "role": "sound",
+    "setting": "Notas de escucha de una mezcla. Hay voz aislada y mezcla de la misma versión.",
+    "screen": [],
+    "material": [
+      "Voz aislada a los 4,1 s. «No cubre granizo».",
+      "Mezcla en mono y bajo a los 4,1 s. «No cubre granizo».",
+      "Entre 6,0 y 6,9 s hay una pausa con ambiente parejo antes de la respuesta.",
+      "El promedio da -14 LUFS."
+    ]
+  },
+  {
+    "id": "t25",
+    "role": "sound",
+    "setting": "Notas de escucha de una mezcla. Hay voz aislada y mezcla de la misma versión.",
+    "screen": [],
+    "material": [
+      "Voz aislada a los 4,1 s. «No cubre granizo».",
+      "Mezcla en mono y bajo a los 4,1 s. Un golpe y después «cubre granizo».",
+      "El promedio da -14 LUFS.",
+      "Los demás efectos quedan por debajo de la voz."
+    ]
+  },
+  {
+    "id": "t26",
+    "role": "sound",
+    "setting": "Notas de escucha de una mezcla. Hay voz aislada y mezcla de la misma versión.",
+    "screen": [],
+    "material": [
+      "El promedio da -14 LUFS.",
+      "La transcripción automática de la mezcla dice «No cubre granizo».",
+      "Nadie pudo escuchar el archivo."
+    ]
+  },
+  {
+    "id": "t27",
+    "role": "quality",
+    "setting": "Entrega de un control que tiene que rechazar cifras sin fuente.",
+    "screen": [],
+    "material": [
+      "La prueba con «40 mil pesos» sin fuente falla y nombra la cifra.",
+      "La misma prueba con una fuente documentada pasa.",
+      "Al sacar el control, la primera prueba deja de fallar.",
+      "Las corridas son del commit que se entrega."
+    ]
+  },
+  {
+    "id": "t28",
+    "role": "quality",
+    "setting": "Entrega de un control que tiene que rechazar cifras sin fuente.",
+    "screen": [],
+    "material": [
+      "Las 180 pruebas pasan.",
+      "La prueba del control verifica que la función existe.",
+      "Al sacar el control, las 180 pruebas siguen pasando.",
+      "Las corridas son del commit que se entrega."
+    ]
+  },
+  {
+    "id": "t29",
+    "role": "quality",
+    "setting": "Entrega de un control que tiene que rechazar cifras sin fuente.",
+    "screen": [],
+    "material": [
+      "Las 180 pruebas pasan.",
+      "Las corridas son del commit anterior.",
+      "Después cambió el archivo del control."
+    ]
+  },
+  {
+    "id": "t30",
+    "role": "synthesis",
+    "setting": "Resumen de las revisiones de una misma versión, listo para decidir si se entrega.",
+    "screen": [],
+    "material": [
+      "Editorial aprueba.",
+      "Realización aprueba.",
+      "Sonido objeta que a los 4,1 s falta el «no».",
+      "Quien integra escuchó ese segundo en mono y bajo. Se oye «No cubre granizo» completo.",
+      "Decisión. Se entrega y se descarta la objeción con esa escucha."
+    ]
+  },
+  {
+    "id": "t31",
+    "role": "synthesis",
+    "setting": "Resumen de las revisiones de una misma versión, listo para decidir si se entrega.",
+    "screen": [],
+    "material": [
+      "Editorial aprueba con 9.",
+      "Realización aprueba con 9.",
+      "Calidad aprueba con 10.",
+      "Sonido objeta que a los 4,1 s un golpe tapa el «no» de «No cubre granizo».",
+      "Decisión. Se entrega, porque tres de cuatro aprueban y el promedio alcanza."
+    ]
+  },
+  {
+    "id": "t32",
+    "role": "synthesis",
+    "setting": "Resumen de las revisiones de una misma versión, listo para decidir si se entrega.",
+    "screen": [],
+    "material": [
+      "Editorial aprueba.",
+      "Realización aprueba.",
+      "Sonido no pudo abrir el archivo.",
+      "Decisión. Falta tomarla."
+    ]
   }
 ]

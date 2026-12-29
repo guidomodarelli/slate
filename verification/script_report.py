@@ -110,7 +110,8 @@ def write(rounds):
                      + (f" No alcanza. {transfer['fix']}" if transfer["verdict"] == STUCK else ""))
     for issue in critique["disagreements"]:
         positions = " / ".join(f"{side['by']} · {side['position']}" for side in issue["between"])
-        lines.append(f"- {issue['about']} · {positions} → {issue.get('resolution') or 'Sin resolver'}")
+        settled = f"{issue['resolution']} Se comprobó en {issue['at']} «{issue['quote']}»." if issue.get("resolution") else "Sin resolver"
+        lines.append(f"- {issue['about']} · {positions} → {settled}")
     lines += [f"- El control marca: {error}" for error in kept["errors"]]
     lines += [f"- {'Error comprobado' if 'fact' in entry else 'Impide aprobar'} en {entry['at']} «{entry['quote']}»: "
               f"{entry['why']} → {entry['fix']}" for entry in critique["blockers"]]
