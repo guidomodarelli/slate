@@ -143,6 +143,27 @@ class SignedReviewTests(unittest.TestCase):
         archive.item['comments'] += 1
         self.assertEqual(archive.review()['outcome'], 'verified', REPAIR)
 
+    def test_a_fresh_signature_is_bound_to_the_reassessment_and_its_deadline(self):
+        archive = SignedArchive()
+        closed = '2026-01-01T08:00:00Z'
+        archive.item['closed_at'] = archive.history[-1]['created_at'] = closed
+        archive.event['issue']['closed_at'] = closed
+        receipt = archive.receipt
+        receipt['body'] = receipt['body'].replace('quality:delivery', 'quality:reassessment:20')
+        archive.publish()
+        selected = signer.select(archive.environment(), archive.read)
+        self.assertEqual(archive.review()['outcome'], 'reported')
+        def errors(limit):
+            return signatures.verify(archive.policy, selected, archive.comments, archive.accounts,
+                                     limit, selected.data['audit']['decisions'], archive.read, archive.attested)
+        self.assertTrue(errors('2026-01-03T09:54:59Z'))
+        self.assertEqual(errors('2026-01-03T09:56:00Z'), [])
+        archive.attempt['updated_at'] = '2026-01-03T09:58:00Z'
+        self.assertTrue(errors('2026-01-03T09:56:00Z'))
+        archive.history[-1]['id'] += 1
+        with self.assertRaises(signer.Rejected):
+            signer.select(archive.environment(), archive.read)
+
     def test_a_repository_without_a_reviewer_keeps_its_current_rule(self):
         archive = SignedArchive()
         archive.policy = None
