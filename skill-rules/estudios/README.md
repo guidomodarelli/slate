@@ -14,6 +14,7 @@ Acá quedan las investigaciones que cambian cómo se escriben, se graban y se ed
 | [Enseñar con intriga en 45 segundos](teaching-with-intrigue/report.md) | 23/12/2026 | Cómo enseñar entreteniendo, con curiosidad hasta el final. 65 fuentes y 39 videos medidos ([página](teaching-with-intrigue/index.html), [datos](teaching-with-intrigue/study.json)) | `skill-rules/preproduccion.md` |
 | [Contradicciones al escribir y publicar guiones](script-audit/index.html) | 25/12/2026 | Qué reglas chocan, qué falta comprobar y por dónde empezar. [41 casos con fuentes](script-audit/study.json) | `skill-rules/preproduccion.md`, EKIA y Reloop |
 | [Agente Viral de AI Mastery, síntesis propia](audience.md#de-dónde-sale-este-criterio) | 25/12/2026 | Cómo elegir una necesidad, adaptar una referencia y contrastar las aperturas con lo publicado. Aplicación a [Guido](../../profiles/guido.study.md#su-público) y a [los dos públicos de Multitas](../../profiles/guido/proyectos/multitas/estudio.md) | [Guiones e ideas](../preproduccion.md#cómo-escribir-y-revisar-un-guion), [patrón 8](hook-patterns.md#8-contra-la-corriente) y perfiles de marca |
+| [Que un video mejore el siguiente](observation-cycle.md) | 29/12/2026 | Qué hace Claude y qué hace una persona al investigar, crear, publicar, medir y ajustar. Ejemplo inventado con dos piezas | `skill-rules/preproduccion.md` |
 
 ## Qué verifica cada investigación
 

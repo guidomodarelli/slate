@@ -1,0 +1,121 @@
+"""Contrast what a piece announces with what it delivers and how far the idea really got."""
+import re
+
+from .evidence import EXAMPLE
+from .patterns import CARDINALS
+from .timeline import OPENING, clean
+
+DAYS_A_WEEK = 7
+DAYS_A_MONTH = 30
+PROMISES = (OPENING, "titulo", "D")
+OPERATIVE = {"documented", "demo"}
+NUMBER = r"\d+|" + "|".join(CARDINALS[2:])
+ANNOUNCED = re.compile(
+    rf"(?<![\w.,])(?P<count>{NUMBER})\s+(?:(?:buen[ao]s|nuev[ao]s|grandes|simples|cort[ao]s|distint[ao]s)\s+)?(?P<item>ideas|formas|maneras|pasos|errores|videos|reels|guiones|historias|"
+    r"publicaciones|contenidos|piezas|consejos|trucos|ejemplos|razones|motivos|preguntas|plantillas|mensajes(?=\s+(?:para|list[ao]s)))\b")
+# «Caminé dos pasos» is how far someone moved, not a method in two steps.
+WALKED = re.compile(rf"\b(?:camin|avan[zc]|retroced)\w+\s+(?:{NUMBER})\s+pasos\b")
+CONTENT = re.compile(r"\b(?:ideas?|videos?|reels?|guiones|guion|historias?|publicaci(?:ón|ones)|contenidos?|piezas?|"
+                     r"consejos?|trucos?)\b")
+EVERY_DAY = re.compile(r"\b(?:todos los días|cada día|por día|a diario|diari(?:as?|os)|para (?:toda )?(?:la|una|tu) semana|"
+                       r"toda la semana)\b")
+EVERY_MONTH = re.compile(r"\bpara (?:todo )?(?:el|un|tu) mes\b")
+WEEKLY = re.compile(r"\b(?:por semana|cada semana|semanal(?:es)?)\b")
+AUTOMATIC = re.compile(
+    r"\b(?:(?P<label>automátic[ao]s?|automáticamente|automatizaciones|automatización|automatizad[ao]s?)|"
+    r"(?:se (?!queda|quedó|siente|sintió)\w+|(?:responde|contesta|trabaja|funciona|publica|aprende|escribe|edita|investiga|"
+    r"manda|envía|carga|completa|corrige|mejora|graba|vende|cotiza|agenda|anda|avisa|mide|ajusta|crea|sale|hace|genera|"
+    r"arma|resuelve)n?)(?: en un[ao]? \w+)? "
+    # «Publica solo los martes» means only on Tuesdays. The feminine and the plural never read that way.
+    r"(?:solas?|solos|solo(?=\s*(?:[^\w\s]|$|(?:y|e|mientras|desde|todos|todas|cada|toda|todo)\b))))(?!\w)")
+# Only a denial of that same verb counts. «Sin que toques nada la app responde sola» still claims it.
+DENIED = re.compile(r"\b(?:(?:no|ni|nunca|tampoco)\s+(?:siempre\s+)?(?:(?:lo|la|los|las|le|les|te|me)\s+)?|ningun[ao]?\s+\w+\s+|ningún\s+\w+\s+)$")
+# «No es del todo automático» denies it. In «no hacés nada y es automático» the denial belongs to another verb.
+DENIED_LABEL = re.compile(
+    r"(?:\bsin\s+(?:(?:tener|usar|nada|un|una|ningún|ninguna)\s+)*|"
+    r"(?:\b(?:no|nunca|tampoco|ningún|ninguna)|(?:^|[,;:])\s*nada)\s+(?:(?!(?:y|que|porque|pero|solo)\b)\w+\s+){0,4})$")
+SENTENCE = re.compile(r"[^.?!]+[.?!]*")
+QUESTION = "?"
+OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?)\b")
+MIN_PIECE_WORDS = 2
+
+
+def _amount(text):
+    return int(text) if text.isdigit() else CARDINALS.index(text)
+
+
+def _surfaces(script, opening, timeline):
+    """Everything the audience can read or hear next to this opening, with the name used in the notice."""
+    for section, fields in timeline.fields.items():
+        for field in ("text", "card"):
+            for value in fields[field]:
+                yield section, value
+    yield "titulo", clean(script.get("titulo"))
+    if "D" not in timeline.fields:
+        yield "D", clean(script.get("descripcion"))
+
+
+def _delivered(timeline, review):
+    """Count distinct passages. The same quote twice is still one piece."""
+    entries = review.get("delivers", [])
+    points = []
+    for anchor in entries if isinstance(entries, list) else [None]:
+        point = timeline.locate_result(anchor, excluding=points)
+        if not point or point.section == OPENING or len(re.findall(r"\w+", point.quote)) < MIN_PIECE_WORDS:
+            return None
+        points.append(point)
+    return len(points)
+
+
+def check_announcement(timeline, item, script, review, reject, flag):
+    """An announced amount or frequency needs that many pieces, or an explicit adjustment."""
+    counts, needed = {}, 0
+    for section, text in _surfaces(script, timeline.opening, timeline):
+        for match in ANNOUNCED.finditer(WALKED.sub("", text)):
+            counts.setdefault(match["item"], {}).setdefault(_amount(match["count"]), []).append(section)
+        # Most questions describe what the viewer already lives through. «¿Querés…?» offers something.
+        offers = [sentence for sentence in SENTENCE.findall(text) if QUESTION not in sentence or OFFER.search(sentence)]
+        for offer in offers if section in PROMISES else ():
+            if CONTENT.search(offer):
+                needed = max(needed, DAYS_A_MONTH if EVERY_MONTH.search(offer) else DAYS_A_WEEK if EVERY_DAY.search(offer)
+                             else 1 if WEEKLY.search(offer) else 0)
+    for name, amounts in counts.items():
+        if len(amounts) > 1:
+            places = " y ".join(f"{amount} en {sections[0]}" for amount, sections in sorted(amounts.items()))
+            flag("promise.count", f"Se anuncian cantidades distintas de {name}, {places}. Dejá una sola.")
+    # A numbered list already cites each element through its pattern.
+    listed = isinstance(item.get("pattern"), dict) and item["pattern"].get("id") == 9
+    promised = [amount for amounts in counts.values() for amount, sections in amounts.items()
+                if any(section in PROMISES for section in sections)]
+    if listed and not needed:
+        return
+    needed = max([needed, *promised])
+    if not needed:
+        return
+    delivered = _delivered(timeline, review)
+    if delivered is None:
+        reject("promise.delivers", "Citá en «delivers» un fragmento distinto del desarrollo, de dos palabras o más, por cada pieza que "
+                                   "entregás.")
+    elif delivered < needed:
+        flag("promise.enough", f"La promesa pide {needed} y el desarrollo entrega {delivered}. Sumá las que faltan, citalas en "
+             "«delivers» o ajustá lo que promete la apertura.")
+
+
+def _labelled(timeline, section):
+    """The image of the same block can say it is an example, so the voice does not have to repeat it."""
+    fields = timeline.fields.get(section, {})
+    return any(EXAMPLE.search(value) for field in ("card", "shot") for value in fields.get(field, []))
+
+
+def check_status(timeline, proof, script, flag):
+    """An idea that nobody has seen working can be told as an idea, never as something that already runs."""
+    if proof.get("origin") in OPERATIVE:
+        return
+    for section, text in _surfaces(script, timeline.opening, timeline):
+        if _labelled(timeline, section):
+            continue
+        if any(not (DENIED_LABEL if claim["label"] else DENIED).search(sentence[:claim.start()]) and not EXAMPLE.search(sentence)
+               for sentence in SENTENCE.findall(text) for claim in AUTOMATIC.finditer(sentence)):
+            flag("promise.status", f"En {section} se cuenta como algo que ya funciona solo y la prueba no lo muestra. "
+                 "Mostralo funcionando, documentalo o decí que es una idea o un ejemplo.")
+            return

@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 213 hechas (38 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 216 hechas (41 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (213)
+## Hecho (216)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -223,6 +223,9 @@
 | 2026-12-29 | *sin commit todavía* | M125 | **Avisá sobre tuteo y palabras de España en los guiones de Guido, y dejá hablar al cliente.** Un guion con «¿Tienes un coche?» pasaba sin aviso. En cambio, la pregunta de un cliente entre comillas, «Cuánto me saldría asegurar un Audi A3 2020?», se tomaba como primera persona de Guido. | Cinco pruebas nuevas cubren cada campo publicado, la cita exacta, otro perfil y frases rioplatenses que no deben avisar. Los 170 archivos JSON de guiones locales no dan falsos avisos. |
 | 2026-12-29 | *sin commit todavía* | M126 | **Pedí que otra persona o agente lea el guion antes de darlo por listo.** La revisión por apertura la completaba la misma sesión que escribía el guion. Nadie dejaba una primera reacción antes de conocer el final y no había una regla para decidir si grabar. | Las pruebas cubren las seis miradas, autoaprobación, citas inventadas, desacuerdos, cambio de versión, cortes exactos de 7, 8 y 9 y promesa engañosa. Al quitar cada una de las protecciones principales falla su prueba. |
 | 2026-12-29 | *sin commit todavía* | M127 | **Devolvé a ideación los beneficios que promete cualquier video.** «Usar IA para conseguir más clientes» pasaba como propósito porque no repetía la categoría ni el tema. | El control rechaza cuatro promesas genéricas y acepta la misma meta con una decisión concreta. La guía de Ideas de Ekia usa el mismo criterio. |
+| 2026-12-29 | *sin commit todavía* | M128 | **Comprobá que el guion entregue la cantidad y el estado que anuncia.** «Ideas para toda la semana» pasaba con una sola pieza y se podía decir que algo respondía solo con un ejemplo como prueba. Tampoco quedaba registro de los motivos descartados. | Pruebas con siete, seis y cero piezas, cantidades distintas en título y descripción, una idea rotulada, una demostración y cinco motivos con sinónimos o sin obligación. |
+| 2026-12-29 | *sin commit todavía* | M129 | **Detectá los tramos vacíos aunque quede una pregunta abierta.** Al sumar relleno antes de la respuesta, el mayor intervalo sin preguntas no cambiaba y no había avisos. | El mismo caso ahora avisa en las dos aperturas. Con una demostración de duración parecida no avisa. El informe toma la decisión del control, conserva la mejor versión y pide otro enfoque después de tres vueltas sin mejora. Los tramos comunes se ubican con los tiempos de cada apertura. |
+| 2026-12-29 | *sin commit todavía* | M130 | **Corregí las medianas de cortes del estudio de intriga.** El informe decía 4,2 y 4,8 cortes por minuto porque contaba como cero cuatro videos sin medir. Son 8,8 en 17 videos y 5,45 en 18. | El generador recalcula el dato desde study.json y falla si el texto no coincide. Una prueba reproduce las cifras viejas al convertir los ausentes en cero. |
 
 ## En curso (1)
 

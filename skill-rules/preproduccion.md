@@ -36,7 +36,7 @@ Estas pautas valen para ideas, guiones, reescrituras y ganchos sueltos. Mandan e
 
 ### Criterios por intención
 
-Prepará **tres aperturas alternativas para la misma persona, necesidad, desarrollo y cierre**, salvo pedido expreso. Explorá **pérdida** (qué cuesta seguir igual), **ganancia** (qué cambia), **curiosidad** (qué falta descubrir) o un **dolor concreto** (qué tiene que rehacer hoy). Elegí tres motivos realmente distintos. También pueden servir el contraste o la sorpresa. Si la marca lo permite y hay algo defendible, una opción puede plantear una [polémica sutil, patrón 8](estudios/hook-patterns.md#8-contra-la-corriente). Recomendá la que mejor conecte con esa necesidad y la prueba disponible.
+Prepará **tres aperturas alternativas para la misma persona, necesidad, desarrollo y cierre**, salvo pedido expreso. Antes de quedarte con tres, probá al menos cinco motivos en una frase cada uno. Explorá **pérdida** (qué cuesta seguir igual), **ganancia** (qué cambia), **curiosidad** (qué falta descubrir) o un **dolor concreto** (qué tiene que rehacer hoy). Elegí tres motivos realmente distintos. Cambiar palabras no es otro motivo. Para Guido anotá los cinco en `exploration`, con la pregunta que abre cada uno, qué te obliga a mostrar y por qué quedó afuera el que descartes. Una corrección puntual a un gancho ya elegido no reabre esa búsqueda. También pueden servir el contraste o la sorpresa. Si la marca lo permite y hay algo defendible, una opción puede plantear una [polémica sutil, patrón 8](estudios/hook-patterns.md#8-contra-la-corriente). Recomendá la que mejor conecte con esa necesidad y la prueba disponible.
 
 | Intención | Qué debe recibir quien mira |
 | --- | --- |
@@ -48,6 +48,10 @@ Prepará **tres aperturas alternativas para la misma persona, necesidad, desarro
 ### Cómo comprobar la promesa
 
 Para cada opción, tapá el desarrollo y formulá con palabras de quien mira qué quiere averiguar. Destapalo y señalá la frase o imagen que responde eso mismo, incluida la condición del dato. Si todavía no hay cuerpo, identificá la prueba que realmente se puede conseguir. Ajustá o descartá la opción que ofrezca más de lo demostrable. Un recibo con horarios permite preguntar «¿Qué muestra la hora de la foto al compararla con el recibo?». Para explicar **por qué** llegó la multa haría falta conocer la causa. Si alcanza con un consejo directo, dalo de entrada y mostrá cómo usarlo.
+
+**Cantidad y frecuencia.** Si anunciás «siete ideas» o «contenido para toda la semana», el desarrollo tiene que entregar esas piezas. Citá cada una en `delivers`. Si hay menos, cambiá la promesa. Título, apertura, descripción y cierre dicen la misma cantidad.
+
+**Lo que existe y lo que imaginás.** «Responde solo», «automático» o «automatizado» son hechos. Mostralo funcionando o documentalo. Si es una idea, decilo en la voz o en la imagen. «Imaginá que…» alcanza.
 
 **Qué significa para quien mira.** En cada guion preguntate qué cambia en su día y si hay una sensación que ayude a entenderlo. Distinguí la emoción que abre la curiosidad (`emotion`) de la que podría producir el resultado. Para vender aplicá [el beneficio vivido](estudios/sales-structure.md#el-beneficio-vivido). En un tutorial puede alcanzar con mostrar el paso que aclara la duda. En información o advertencias priorizá precisión. No fuerces un relato emocional ni una palabra que nombre el sentimiento.
 
@@ -91,6 +95,16 @@ Usá el Python del kit y `~/ekia/tools/preproduction.py`. El formato de `guion.j
 - Repetí con `--check --review ".kit/guion.review.json"`. Corregí los errores y resolvé cada aviso en su contexto. Si cambió el guion, el ritmo o los avisos, volvé a leer y contrastar todo antes de actualizar la huella. Nunca la renueves automáticamente ni marques como hecho lo que requiere el video. Para entregar solo en el chat o en local, terminá con esta comprobación. Si el verificador no está disponible, informá qué quedó pendiente.
 - **Para guardar**, cuando pase, repetí el comando quitando solo `--check`. Conservá `--review`. El kit vuelve a revisar antes de escribir en Reloop. Mantené las fuentes y las notas privadas en la carpeta local. Si el guion guardado viene sin ficha, recuperá el público y las restricciones del pedido original al revisar el nuevo gancho.
 - Si la persona ya eligió las tres aperturas, mostrá cualquier nueva candidata en el chat y acordá cuál reemplazar. Cuando hay varios cierres, solo el elegido se lee con cada versión. Verificá en el guion guardado el texto y los tiempos de cada alternativa.
+
+### Qué cambia en cada tramo
+
+Una pregunta abierta no sostiene por sí sola un tramo vacío. Leé cada línea y hacé estas pruebas.
+
+1. **Sacala.** Si no se pierde nada, sobra. Una repetición se queda si aclara algo o es parte de la personalidad de quien habla, y podés decir cuál de las dos.
+2. **Adelantala.** Si la prueba puede llegar antes, movela. Probá el guion en otro orden antes de defender el actual.
+3. **Buscá dónde te irías.** Marcá la primera frase en la que ya adivinás el resto y proponé un cambio concreto.
+
+Vale como avance una pista, un dato, descartar una posibilidad, reconocerse, cambiar de emoción, tomar una decisión o ver la prueba. También valen el silencio que deja leer y el matiz que limita una promesa. Otra pregunta agregada o un golpe de sonido no. El cierre responde lo que se abrió **antes** de pedir algo. La [lectura independiente](revisor-guion.md#el-mapa) deja este recorrido anotado.
 
 ### Quién lo aprueba
 

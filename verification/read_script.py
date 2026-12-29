@@ -7,11 +7,15 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from script_lint.critique import IMPRESSIONS, openings_key, visible_actions  # noqa: E402
-from script_lint.evidence import explained, meaningful  # noqa: E402
+from script_lint.critique import (IMPRESSIONS, NEEDS_IMAGE, SECONDS, complete_reaction, openings_key,
+                                  visible_actions)  # noqa: E402
+from script_lint.evidence import meaningful  # noqa: E402
 
 ORDER = "order.json"
 LABELS = "ABCDEFGHIJ"
+KEPT = ("by", "seconds", *IMPRESSIONS, NEEDS_IMAGE)
+# Reading pace of a short vertical video. It only decides how many words fit in each moment.
+WORDS_PER_SECOND = 2.5
 
 
 class ReadingError(ValueError):
@@ -34,7 +38,9 @@ def openings_of(script):
 
 def _visible(opening):
     """Leave out the angle, the notes and anything the audience would not see or hear."""
-    shown = {"dice": opening["dice"]}
+    words = opening["dice"].split()
+    shown = {f"voz a los {second} s": " ".join(words[:round(int(second) * WORDS_PER_SECOND)]) for second in SECONDS}
+    shown["dice"] = opening["dice"]
     if opening.get("placa"):
         shown["placa"] = opening["placa"]
     actions = visible_actions(opening)
@@ -101,11 +107,11 @@ def react(script, folder, reaction):
     if not pending:
         raise ReadingError("Ya están todas las reacciones y no se reemplazan. Seguí con reveal.")
     label = pending[0]
-    if (not isinstance(reaction, dict) or not meaningful(reaction.get("by"))
-            or not all(explained(reaction.get(key)) for key in IMPRESSIONS)):
-        raise ReadingError(f"En {label} indicá quién leyó (by), qué entendiste (understood), qué esperás descubrir "
-                           "(expects) y por qué te irías (leave).")
-    _write_once(folder / f"{label}.json", {key: reaction[key] for key in ("by", *IMPRESSIONS)})
+    if not isinstance(reaction, dict) or not meaningful(reaction.get("by")) or not complete_reaction(reaction):
+        raise ReadingError(f"En {label} indicá quién leyó (by), qué entendiste al segundo, a los tres y a los seis "
+                           "(seconds con 1, 3 y 6), qué entendiste al final (understood), qué esperás descubrir (expects), "
+                           "por qué te irías (leave) y si mejora empezando por la segunda frase (secondLine).")
+    _write_once(folder / f"{label}.json", {key: reaction[key] for key in KEPT if key in reaction})
     return _show(script, labels, pending[1]) if len(pending) > 1 else {"faltan": [], "sigue": "reveal"}
 
 
@@ -120,7 +126,7 @@ def reveal(script, folder):
     if len(readers) != 1:
         raise ReadingError("Las reacciones son de personas distintas. Cada una hace su lectura en otra carpeta.")
     first = {"by": readers.pop(), "openings": openings_key(openings_of(script)), "shown": list(labels.values()),
-             "reactions": {labels[label]: {key: note.get(key) for key in IMPRESSIONS} for label, note in notes.items()}}
+             "reactions": {labels[label]: {key: note[key] for key in KEPT[1:] if key in note} for label, note in notes.items()}}
     return {"first": first, "script": script}
 
 

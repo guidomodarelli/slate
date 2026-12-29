@@ -24,8 +24,8 @@ Supongamos que vamos a mostrar dos fotos de una taza junto a la ventana. La taza
 
 - **G1, detalle visual.** «Fijate en la sombra del asa».
 - **G2, curiosidad.** «La taza está en el mismo lugar en las dos fotos. No toqué ningún ajuste del celu. ¿Qué cambié para que la sombra del asa se vea tan distinta?».
-- **G3, alternativa práctica.** «¿Le subirías el brillo a la foto? Probá primero con un paso al costado».
-- **Desarrollo común.** «Poné la taza entre el celu y la ventana y sacá una foto. Dejá la taza quieta y corréte hasta que la ventana te quede a la izquierda. Sacá la segunda foto y compará cómo se ve la sombra del asa».
+- **G3, alternativa práctica.** «¿Le subirías el brillo a la foto? Probá primero desde otro lugar».
+- **Desarrollo común.** «Poné la taza entre el celu y la ventana y sacá una foto. Dejá la taza quieta y correte hasta que la ventana te quede a la izquierda. Sacá la segunda foto y compará cómo se ve la sombra del asa».
 - **Cierre si se busca conversación.** «¿Cuál elegirías?».
 
 Para alguien que está aprendiendo a sacar fotos, elegiría G2 si las dos imágenes permiten ver la diferencia. Le da una pista sobre qué mirar y plantea algo que puede comprobar en casa. Si las fotos se ven iguales, repetí la demostración o ajustá la promesa. La segunda y la tercera frase de G2 van con ese gancho. Pasarlas al cuerpo haría que G1 y G3 dependieran de otra versión.

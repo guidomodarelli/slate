@@ -116,7 +116,7 @@ Un subtítulo por frase completa muestra el remate antes de que lo digas. No hay
 
 ### Ritmo visual: cuántos cambios
 
-[Lang y otros (2007)][lang] compararon mensajes de televisión con pocos y con muchos cambios de cámara. Cambiar más no alcanzó para saturar; sí lo hizo sumar mucha información nueva por segundo. [[A · media]] En los 39 videos que analicé (el corpus, en el Anexo B) pasa algo compatible: la mediana, que es el valor del medio, es de 4,2 cortes por minuto en los que rindieron bien y de 4,8 en los otros. Tu reel tiene unos 23. No bajes los cortes: **bajá los datos por corte**. Entre 19,2 y 26,9 mostrás cuatro tareas y dos cantidades en menos de ocho segundos.
+[Lang y otros (2007)][lang] compararon mensajes de televisión con pocos y con muchos cambios de cámara. Cambiar más no alcanzó para saturar; sí lo hizo sumar mucha información nueva por segundo. [[A · media]] En los 39 videos que analicé (el corpus, en el Anexo B) la mediana, que es el valor del medio, es de 8,8 cortes por minuto en 17 videos que rindieron bien y de 5,45 en 18 de los otros. Faltan 4 que no se pudieron medir. Los que no tienen ningún corte cuentan como cero. De 9 canales comparables, 4 cortan más en sus mejores videos y 5 cortan menos. Son pocos videos elegidos a mano, así que de acá no sale una cantidad ideal de cortes ni de pausas. Tu reel tiene unos 23. No bajes los cortes: **bajá los datos por corte**. Entre 19,2 y 26,9 mostrás cuatro tareas y dos cantidades en menos de ocho segundos.
 
 ### Diez formas de abrir una duda en rioplatense
 

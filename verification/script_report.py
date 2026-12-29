@@ -1,0 +1,144 @@
+"""Turn the independent readings of a script into one short report and say which version prevails."""
+import argparse
+from decimal import Decimal
+import json
+from pathlib import Path
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from script_lint.critique import EXPOSED, OBJECTION, PERSPECTIVES, critique_key  # noqa: E402
+from script_lint.progress import NOTHING  # noqa: E402
+from script_lint.rubric import APPROVED, BLOCKED, PENDING, WEIGHTS, grade, total  # noqa: E402
+
+DECISIONS = {"priority": "grabarlo primero", "candidate": "listo para grabar", "rewrite": "reescribir el tramo débil",
+             "replan": "volver a la idea", "blocked": "hay un problema que impide aprobar",
+             "fix": "corregir lo que marca el control",
+             PENDING: "falta evidencia o resolver un desacuerdo"}
+CRITERIA = {"hook": "Gancho", "idea": "Idea", "promise": "Promesa", "curiosity": "Curiosidad",
+            "progression": "Avance", "relevance": "Público", "credibility": "Credibilidad", "interaction": "Interacción"}
+CHANGES = {"clue": "una pista", "discard": "un descarte", "recognition": "se reconoce", "data": "un dato",
+           "emotion": "una emoción", "decision": "una decisión", "proof": "la prueba", "reading": "tiempo para leer",
+           "limit": "un límite", "payoff": "la respuesta", NOTHING: "nada"}
+# The reading approved it and the rest of the check did not.
+FIX = "fix"
+READING_PREFIX = "[critique."
+REVIEW_SUFFIX, CHECK_SUFFIX = ".review.json", ".check.json"
+# Half a point is about one criterion of weight 15 going up three points. Less than that is a polish.
+SUBSTANTIAL = Decimal("0.5")
+ROUNDS_BEFORE_REPLAN = 3
+
+
+class ReportError(ValueError):
+    """The report cannot be written with what was provided."""
+
+
+def _json(path, reason):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ReportError(f"No se pudo leer {path.name}. {reason}") from error
+
+
+def load(path):
+    """Only the check decides. Adding up the scores again would approve what it rejected."""
+    if not path.name.endswith(REVIEW_SUFFIX):
+        raise ReportError(f"{path.name} tiene que terminar en {REVIEW_SUFFIX}.")
+    name = path.name.removesuffix(REVIEW_SUFFIX)
+    checked = path.with_name(name + CHECK_SUFFIX)
+    review = _json(path, "Revisá la ruta y el formato.")
+    result = _json(checked, "Guardá ahí lo que devuelve preproduction.py save con --check y --review.")
+    critique = review.get("critique") if isinstance(review, dict) else None
+    reading = result.get("reading") if isinstance(result, dict) else None
+    if not isinstance(critique, dict) or not isinstance(reading, dict) or "critique" not in reading:
+        raise ReportError(f"El control no aceptó la lectura de {name}. Corregí lo que lista {checked.name} y repetilo.")
+    if reading["critique"] != critique_key(critique):
+        raise ReportError(f"{path.name} cambió después del control. Repetí el control antes de armar el informe.")
+    scores = {key: grade(critique["scores"][key].get("score")) for key in WEIGHTS}
+    errors = [error for error in result.get("errors") or [] if not error.startswith(READING_PREFIX)]
+    decision = FIX if errors and reading["decision"] in APPROVED else reading["decision"]
+    return {"name": name, "critique": critique, "scores": scores, "decision": decision, "errors": errors,
+            "total": None if None in scores.values() else total(scores)}
+
+
+def _rank(entry):
+    """A version ready to record goes first and a blocked one goes last, whatever their scores."""
+    decision = entry["decision"]
+    tier = 2 if decision in APPROVED else 0 if decision in (BLOCKED, PENDING) else 1
+    return tier, entry["total"] or 0
+
+
+def prevailing(rounds):
+    """The better version stays. A newer one only wins by being better, never by the effort it took."""
+    return max(rounds, key=_rank)
+
+
+def stalled(rounds):
+    """Three rewrites in a row that do not clearly beat the best one that could be used."""
+    if len(rounds) <= ROUNDS_BEFORE_REPLAN or prevailing(rounds)["decision"] in (*APPROVED, FIX):
+        return False
+    tier, before = _rank(prevailing(rounds[:-ROUNDS_BEFORE_REPLAN]))
+    return all(_rank(entry) < (tier, before + SUBSTANTIAL) for entry in rounds[-ROUNDS_BEFORE_REPLAN:])
+
+
+def _score(value):
+    return "pendiente" if value is None else f"{value.normalize():f}".replace(".", ",")
+
+
+def write(rounds):
+    kept, last = prevailing(rounds), rounds[-1]
+    critique = kept["critique"]
+    best = critique["best"]
+    first = critique["first"]["reactions"][best["at"]]
+    lines = [f"**{DECISIONS[kept['decision']].capitalize()}.** Promedio {_score(kept['total'])}.", "",
+             f"**Primera impresión de {best['at']}.** {first['understood']} Espera descubrir: {first['expects']}", "",
+             "**Por qué**", ""]
+    objections = [(name, critique["perspectives"][key]) for key, name in PERSPECTIVES.items()
+                  if critique["perspectives"][key].get("verdict") == OBJECTION]
+    lines += [f"- {name.capitalize()}: {view['finding']} → {view['fix']}" for name, view in objections] or [
+        "- Ninguna de las seis miradas encontró una objeción."]
+    lines += [f"- El control marca: {error}" for error in kept["errors"]]
+    lines += [f"- Impide aprobar: {entry['why']} → {entry['fix']}" for entry in critique["blockers"]]
+    lines += [f"- {reader['by']} ya conocía parte del guion: {reader['saw']}" for reader in critique["readers"]
+              if reader["context"] == EXPOSED]
+    lines += ["", "| Tramo | Qué cambia | Qué se sigue preguntando | Si se saca |", "| --- | --- | --- | --- |"]
+    lines += [f"| {entry['at']} · «{entry['quote']}» | {CHANGES[entry['change']]} | "
+              f"{'nada' if entry['question'] == NOTHING else entry['question']} | "
+              f"{entry['fix'] if entry['change'] == NOTHING else entry['lost']} |" for entry in critique["map"]]
+    lines += ["", "| Criterio | Nota | Por qué |", "| --- | ---: | --- |"]
+    lines += [f"| {CRITERIA[key]} | {_score(kept['scores'][key])} | "
+              f"{critique['scores'][key].get('why') or critique['scores'][key]['pending']} |" for key in WEIGHTS]
+    risk = critique["risk"]
+    lines += ["", f"**Mejor gancho.** {best['at']}. {best['why']}", "", f"**Propuesta.** {critique['proposal']}", ""]
+    if risk.get("none"):
+        lines.append(f"**Hipótesis.** Sin un punto de abandono claro. {risk['none']}")
+    else:
+        label = "Dato medido" if risk.get("basis") == "measured" else "Hipótesis sin medir"
+        lines.append(f"**{label}.** En {risk['at']} «{risk['quote']}» se iría porque {risk['why']} Cambio: {risk['fix']} "
+                     f"Efecto esperado: {risk['effect']}")
+    if len(rounds) > 1:
+        lines += ["", "**Versiones**", ""]
+        lines += [f"- {entry['name']}: {_score(entry['total'])}, {DECISIONS[entry['decision']]}"
+                  f"{' ← queda esta' if entry is kept else ''}" for entry in rounds]
+        if kept is not last:
+            lines += ["", "La última versión no supera a la anterior. Conservá la que ya estaba."]
+        if stalled(rounds):
+            lines += ["", f"Van {ROUNDS_BEFORE_REPLAN} vueltas sin una mejora clara. Cambiá el enfoque o la idea en vez de "
+                          "seguir puliendo frases. El esfuerzo no sube la nota."]
+    return "\n".join(lines) + "\n"
+
+
+def main(arguments=None):
+    parser = argparse.ArgumentParser(description="Informe breve de la lectura independiente de un guion.")
+    parser.add_argument("reviews", type=Path, nargs="+", help="las revisiones, de la primera versión a la última. Al lado va su .check.json")
+    options = parser.parse_args(arguments)
+    try:
+        print(write([load(path) for path in options.reviews]), end="")
+    except ReportError as error:
+        print(f"✗ script_report: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

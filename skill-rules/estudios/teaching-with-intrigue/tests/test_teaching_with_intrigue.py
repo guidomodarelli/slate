@@ -63,6 +63,19 @@ class TeachingWithIntrigueTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertTrue(build.validate(self.study, self.report + "\n" + extra + "\n"))
 
+    def test_unmeasured_videos_are_left_out_and_measured_zeros_count(self):
+        figures = build.cut_figures(self.study)
+        self.assertEqual((figures["high"], figures["low"]), ((17, 8.8), (18, 5.45)))
+        self.assertEqual((figures["missing"], figures["more"], figures["less"]), (4, 4, 5))
+        as_zero = copy.deepcopy(self.study)
+        for channel in as_zero["channels"]:
+            for video in channel["videos"]:
+                video["cuts_per_minute"] = video["cuts_per_minute"] or 0
+        self.assertEqual((build.cut_figures(as_zero)["high"], build.cut_figures(as_zero)["low"]), ((19, 4.2), (20, 4.75)))
+        self.assertTrue(any("cortes" in problem for problem in build.validate(as_zero, self.report)))
+        self.assertTrue(any("cortes" in problem for problem in
+                            build.validate(self.study, self.report.replace("8,8 cortes", "4,2 cortes"))))
+
     def test_text_from_the_data_is_escaped(self):
         study = copy.deepcopy(self.study)
         study["channels"][0]["videos"][0]["first_frame"] = "<script>x</script>"

@@ -109,6 +109,15 @@ Para cada cifra real citá su condición en `condition`, en la misma línea o an
 
 `critique` guarda la [lectura independiente](../../skill-rules/revisor-guion.md) y el informe devuelve en `reading` la decisión, el promedio exacto y si está aprobado. Sin lectura, o con una de otra versión, el guion se puede guardar «en revisión» con un aviso. En cualquier otro estado es un error. Incluí `estado` siempre, porque Reloop toma como «por grabar» un guion nuevo que no lo trae. Cambiar solo el estado conserva la lectura. El control exige que nadie se apruebe solo, las seis miradas con una cita literal, los desacuerdos resueltos y las ocho notas justificadas o pendientes. Compara nombres y textos. No acredita quién escribió el archivo ni si la opinión es acertada.
 
+El [mapa](../../skill-rules/revisor-guion.md#el-mapa) (`map`, `risk`, `action` y `order`) completa la lectura. `progress.wait` avisa si pasan más de 10 s estimados sin un cambio marcado. A diferencia de `intrigue.gap`, también mira dentro de una pregunta abierta. Es un aviso y no impide guardar.
+
+## Cantidades, frecuencia y estado de la idea
+
+- `promise.enough` aparece si el título, la apertura o la descripción anuncian una cantidad de ideas, pasos, videos u otras piezas, o una frecuencia semanal, diaria o mensual, y el desarrollo entrega menos. Una pregunta sobre lo que ya vive quien mira no cuenta como oferta. Citá cada pieza en `delivers` (`[{"at": "B2", "quote": "…"}]`), con dos palabras o más, o explicá el ajuste en `decisions`.
+- `promise.count` avisa si se anuncian dos cantidades distintas de lo mismo.
+- `promise.status` rechaza contar como automático algo cuya prueba es un ejemplo o una opinión. Mostralo funcionando, documentalo o identificalo como idea en la misma frase o en la imagen de ese tramo. Un «imaginá» en otra frase no alcanza. Si la frase no promete eso, explicalo en `decisions`.
+- `exploration` guarda los motivos que se probaron antes de elegir. Para Guido, con tres aperturas, su ausencia es un aviso. Si está, requiere al menos cinco entradas con `motive`, `says`, `question` y `owes`, sin sinónimos, y `kept` (`"G1"`) o `discarded` con la razón.
+
 ## Cómo comparar los ganchos
 
 Antes de redactar, recorré el [catálogo de ganchos](../../skill-rules/estudios/hook-patterns.md) con la prueba a la vista. Podés descartar varias estructuras de una vez por el mismo motivo. Prepará solo las alternativas que tienen sentido para la pieza y la cantidad pedida.

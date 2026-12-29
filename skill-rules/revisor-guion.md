@@ -20,7 +20,7 @@ Esta guía cubre el texto antes de grabar. El video terminado se revisa con [la 
 ```
 
 1. `start` muestra **una** apertura con una letra, elegida al azar, sin notas, ángulo, título ni desarrollo. Leela como alguien que pasa el dedo y no conoce la cuenta.
-2. En el archivo de la reacción indicá `by`, qué entendiste (`understood`), qué esperás descubrir (`expects`) y por qué te irías (`leave`). `react` la guarda una sola vez y muestra la siguiente. Repetilo hasta terminar. Así una apertura no contesta la pregunta de otra antes de tiempo. La primera es la más limpia, y `shown` conserva el orden.
+2. Leé primero lo que se alcanza a oír al segundo, a los tres y a los seis, con su imagen. En el archivo de la reacción indicá `by`, qué se entiende en cada momento (`seconds`, con `1`, `3` y `6`), qué entendiste al final (`understood`), qué esperás descubrir (`expects`), por qué te irías (`leave`) y si mejora empezando por la segunda frase (`secondLine`). Si sin la imagen no se entiende o se pierde el motivo para seguir, sumá `needsImage` y explicá qué habría que ver. Si la imagen solo ayuda, no hace falta. `react` la guarda una sola vez y muestra la siguiente. Repetilo hasta terminar. Así una apertura no contesta la pregunta de otra antes de tiempo. La primera es la más limpia, y `shown` conserva el orden. Que las siguientes ya no sean del todo a ciegas es lo esperado y no cambia `context`. Las letras no dicen qué número tiene cada apertura. `reveal` las ordena como `G1`, `G2` y `G3`. Si una apertura tiene una sola frase, anotalo en `secondLine`.
 3. Con todas guardadas, `reveal` muestra el guion entero y arma `first`. Copialo tal cual. La primera reacción se conserva aunque después cambies de opinión.
 
 Si ya conocías el final, pedí la lectura a otra persona. Si no se puede, declaralo con `context: "exposed"` y contá en `saw` qué habías visto. El aviso queda en el informe. El control evita adelantos por descuido. No impide que alguien abra el archivo por su cuenta.
@@ -40,9 +40,28 @@ Cada mirada cita una frase, placa o toma y dice qué observó. Con `verdict: "cl
 
 **Desacuerdos.** Si el autor o dos lectores piensan distinto, anotá en `disagreements` el tema, qué sostuvo cada uno y cómo se resolvió. No se decide por cantidad de votos. Sin resolución no se aprueba. Si las notas ya piden reescribir o replantear, esa decisión se mantiene.
 
+## El mapa
+
+Recorré el desarrollo y dejá en `map` una entrada por tramo, con una cita y qué cambia para quien mira (`change`).
+
+| `change` | Qué pasa |
+| --- | --- |
+| `clue`, `data`, `proof` | Aparece una pista, un dato o la prueba |
+| `discard`, `decision` | Se descarta una posibilidad o se puede decidir algo |
+| `recognition`, `emotion` | Quien mira se reconoce o cambia lo que siente |
+| `reading`, `limit` | Hace falta tiempo para leer o un matiz que acota la promesa |
+| `payoff` | Se cumple lo prometido |
+| `none` | Nada. Proponé en `fix` sacarlo o adelantar la prueba |
+
+En `question` anotá qué se sigue preguntando quien mira al terminar el tramo, o `none` si ya no queda ninguna. En `lost` contá qué se pierde sin ese tramo. Si dos tramos pierden lo mismo, sobra uno. El control avisa cuando pasan más de 10 segundos estimados sin ningún cambio marcado, aunque haya una pregunta abierta. Cuenta también la apertura, así que si es larga sumale una entrada (`G1`, `G2`…). Es una señal para revisar, no un límite.
+
+- **`risk`, el primer lugar donde alguien se iría.** Citá la frase, el motivo (`why`), el cambio (`fix`) y el efecto que esperás (`effect`). Es `basis: "hypothesis"` hasta que alguien lo mire. `"measured"` requiere la fuente en `source`. Lo mismo vale para las emociones, la confianza o las ganas de compartir. Si no hay un riesgo claro, explicalo en `none`.
+- **`action`, lo que le saldría hacer sin que se lo pidan.** Elegí una sola entre `comment`, `save`, `share`, `follow`, `visit` y `ask`, acorde al objetivo, y citá qué parte lo provoca. El pedido final no cuenta. Puede no haber ninguna.
+- **`order`, otro orden posible.** Contá la alternativa, cuál queda (`original` o `alternative`) y por qué.
+
 ## El dictamen
 
-Poné de 0 a 10 en cada criterio, con una cita y el motivo. Empezá desde lo que el texto demuestra, sin partir de diez para ir restando.
+Poné de 0 a 10 en cada criterio, con una cita y el motivo. Puntuá el guion con la apertura que elegiste en `best`. Empezá desde lo que el texto demuestra, sin partir de diez para ir restando.
 
 | Clave | Peso | Para una nota alta |
 | --- | ---: | --- |
@@ -70,7 +89,7 @@ En `credibility` juzgá lo que el texto afirma y muestra. Usá `pending`, sin no
 
 ## Dónde se guarda
 
-En `critique`, dentro de la [revisión privada](../verification/script_lint/README.md) del guion. `fingerprint` lleva la huella de la versión leída. `author` nombra a quien escribió, `readers` a quienes leyeron y `first` lo que devolvió `reveal`.
+En `critique`, dentro de la [revisión privada](../verification/script_lint/README.md) del guion. `fingerprint` lleva la huella de la versión leída, la que devuelve `preproduction.py save guion.json --check`. Si no la tenés, dejala vacía y avisá. La completa quien encargó la lectura, siempre que el guion siga igual. También es quien corre el control completo, porque hace falta su revisión de las aperturas. `author` nombra a quien escribió (si no te lo dijeron, poné «Quien encargó la lectura»), `readers` a quienes leyeron y `first` lo que devolvió `reveal`.
 
 ```json
 {
@@ -78,13 +97,30 @@ En `critique`, dentro de la [revisión privada](../verification/script_lint/READ
     "fingerprint": "…",
     "author": "Sesión que escribió el guion",
     "readers": [{"by": "Lectura externa", "context": "clean"}],
-    "first": {"by": "Lectura externa", "openings": "…", "reactions": {"G1": {"understood": "…", "expects": "…", "leave": "…"}}},
+    "first": {"by": "Lectura externa", "openings": "…", "reactions": {"G1": {"seconds": {"1": "…", "3": "…", "6": "…"}, "secondLine": "…", "understood": "…", "expects": "…", "leave": "…"}}},
     "perspectives": {"viewer": {"by": "Lectura externa", "at": "G1", "quote": "…", "finding": "…", "verdict": "clear"}},
     "disagreements": [],
     "scores": {"hook": {"at": "G2", "quote": "…", "score": 8, "why": "…"}, "interaction": {"pending": "…"}},
-    "blockers": []
+    "blockers": [],
+    "map": [{"at": "B1", "quote": "…", "change": "data", "question": "…", "lost": "…"}, {"at": "B2", "quote": "…", "change": "none", "question": "none", "fix": "…"}],
+    "risk": {"at": "B2", "quote": "…", "why": "…", "fix": "…", "effect": "…", "basis": "hypothesis"},
+    "action": {"kind": "share", "at": "B1", "quote": "…", "why": "…"},
+    "order": {"alternative": "…", "keep": "original", "why": "…"},
+    "best": {"at": "G2", "why": "…"},
+    "proposal": "…"
   }
 }
 ```
 
-`at` acepta `G1`, `G2` y `G3` para cada apertura, `B1`, `B2`… para el desarrollo y `C` para el cierre. El control devuelve el resultado en `reading`. **Si cambia el guion, la lectura anterior deja de aprobarlo** y hay que pedir otra, aunque las notas sigan pareciendo ciertas. Al copiar el informe del lector no le corrijas las notas ni las frases.
+`at` acepta `G1`, `G2` y `G3` para cada apertura, `B1`, `B2`… para el desarrollo y `C` para el cierre. La cita se busca en lo que se dice. Para una placa agregá `"field": "card"` y para una toma, `"field": "shot"`. El control devuelve el resultado en `reading`. **Si cambia el guion, la lectura anterior deja de aprobarlo** y hay que pedir otra, aunque las notas sigan pareciendo ciertas. Al copiar el informe del lector no le corrijas las notas ni las frases.
+
+Si una reacción trae `needsImage` y la decisión es descartar o reescribir, contrastá antes esa apertura con sus imágenes. En `storyboard` va una entrada por apertura, con una toma suya y qué cambió al verla: `[{"at": "G1", "field": "shot", "quote": "…", "finding": "…"}]`. Una frase de la voz no alcanza. Mientras falte alguna, la decisión queda pendiente. Si el guion se aprueba con otra apertura, el control avisa cuál quedó atrás solo por sus palabras. Un problema en `blockers` prevalece aunque falte la imagen.
+
+## Informe y vueltas
+
+```bash
+~/ekia/python/bin/python ~/ekia/tools/preproduction.py save ".kit/v1.json" --check --review ".kit/v1.review.json" > ".kit/v1.check.json"
+~/ekia/python/bin/python verification/script_report.py ".kit/v1.review.json" ".kit/v2.review.json"
+```
+
+Al lado de cada revisión tiene que estar lo que devolvió el control, con el mismo nombre y `.check.json`. El informe toma de ahí la decisión. Si la lectura aprueba y el control todavía marca un error, dice que falta corregirlo. Si el control no aceptó la lectura o la revisión cambió después, no arma nada y explica qué falta. Pasá las revisiones de la primera a la última. El informe trae la impresión, la decisión, los motivos, el mapa, las notas, la mejor apertura, la propuesta y la hipótesis de la versión que prevalece. **Queda la mejor, aunque sea más vieja.** Por eso guardá cada revisión con su guion y no pises la anterior. Si tres vueltas seguidas no suman al menos medio punto y ninguna versión está aprobada, el informe pide cambiar el enfoque. Una nota no sube por el trabajo que llevó.

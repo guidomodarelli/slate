@@ -1,0 +1,110 @@
+"""Follow what changes for the viewer, even while a question remains open."""
+import re
+
+from .evidence import explained
+from .intrigue import GAP_REVIEW_SECONDS
+from .timeline import CLOSING, OPENING
+
+# What a passage can give. A pause to read or a needed limit also counts, one more question does not.
+CHANGES = {"clue", "discard", "recognition", "data", "emotion", "decision", "proof", "reading", "limit", "payoff"}
+NOTHING = "none"
+HYPOTHESIS, MEASURED = "hypothesis", "measured"
+ACTIONS = {"comment", "save", "share", "follow", "visit", "ask"}
+
+
+def _map(entries, timelines, locate, reject):
+    """Every spoken block needs an entry that says what would be lost without it."""
+    covered, marks, idle, losses = set(), [], [], {}
+    for entry in entries if isinstance(entries, list) else []:
+        point = locate(timelines, entry)
+        if not point:
+            reject("map", "Citá en cada tramo una frase, placa o toma que esté en el guion.")
+            continue
+        where = f"{entry['at']} «{point.quote}»"
+        covered.add(entry["at"])
+        if not explained(entry.get("question")) and entry.get("question") != NOTHING:
+            reject("map", f"En {where} anotá en question qué se sigue preguntando quien mira, o none si ya no queda ninguna.")
+        if entry.get("change") == NOTHING:
+            idle.append((point.start, entry))
+            if not explained(entry.get("fix")):
+                reject("map", f"En {where} no cambia nada. Proponé sacarlo o adelantar la prueba en fix.")
+        elif not isinstance(entry.get("change"), str) or entry["change"] not in CHANGES:
+            reject("map", f"En {where} indicá qué cambia para quien mira. Elegí entre {', '.join(sorted(CHANGES))} o none.")
+        elif not explained(entry.get("lost")):
+            reject("map", f"Contá en lost qué se pierde si sacás {where}.")
+        elif entry["lost"] in losses:
+            reject("map", f"{where} y {losses[entry['lost']]} aportan lo mismo. Explicá la diferencia o sacá uno.")
+        else:
+            losses[entry["lost"]] = where
+            marks.append(entry)
+    blocks = [section for section, fields in timelines[0].fields.items()
+              if re.fullmatch(r"B\d+", section) and any(fields["text"])]
+    missing = [section for section in blocks if section not in covered]
+    if missing:
+        reject("map", f"Falta decir qué cambia en {', '.join(missing)}.")
+    return marks, idle
+
+
+def _waits(marks, timelines, locate, report):
+    """An open question does not fill the time by itself."""
+    for number, timeline in enumerate(timelines, 1):
+        if timeline.silent:
+            continue
+        # The shared blocks start later after a longer opening, so each version places them on its own clock.
+        points = [locate(timelines if entry["at"][0] == "G" else [timeline], entry) for entry in marks
+                  if entry["at"] == f"G{number}" or entry["at"][0] != "G"]
+        own = sorted((point.start, point.end) for point in points if point)
+        cursor = 0
+        for start, end in [*own, (timeline.starts[CLOSING] / timeline.pace,) * 2]:
+            if start - cursor > GAP_REVIEW_SECONDS:
+                report["warnings"].append(
+                    f"[G{number} progress.wait] De {cursor:.1f} a {start:.1f} s no se marcó ningún cambio, aunque quede una "
+                    "pregunta abierta. Sacá ese tramo, adelantá la prueba o señalá qué permite leer o entender.")
+            cursor = max(cursor, end)
+
+
+def _risk(risk, idle, timelines, locate, reject):
+    """The first reason to leave is a prediction until someone has watched the video."""
+    if isinstance(risk, dict) and explained(risk.get("none")) and not idle:
+        return
+    point = locate(timelines, risk)
+    if not point or not all(explained(risk.get(key)) for key in ("why", "fix", "effect")):
+        reject("risk", "Citá el primer lugar donde alguien se iría, por qué (why), qué cambiarías (fix) y qué efecto "
+                       "esperás (effect). Si no encontrás ninguno, explicalo en none.")
+        return
+    if idle and point.start > min(start for start, _ in idle):
+        reject("risk", "Hay un tramo anterior sin ningún cambio. El primer riesgo es ese.")
+    if risk.get("basis") not in (HYPOTHESIS, MEASURED) or (
+            risk["basis"] == MEASURED and not explained(risk.get("source"))):
+        reject("risk", "Indicá si es una hipótesis (hypothesis) o algo medido (measured) y, en ese caso, la fuente (source).")
+
+
+def _action(action, timelines, reject):
+    """Asking for something is not a reason to do it."""
+    if isinstance(action, dict) and explained(action.get("none")):
+        return
+    if (not isinstance(action, dict) or not isinstance(action.get("kind"), str)
+            or action["kind"] not in ACTIONS or not explained(action.get("why"))):
+        reject("action", f"Elegí una sola acción que le salga a quien mira ({', '.join(sorted(ACTIONS))}) y por qué. "
+                         "Si no hay ninguna, explicalo en none.")
+        return
+    at = action.get("at")
+    version = re.fullmatch(r"G([1-9]\d*)", at) if isinstance(at, str) else None
+    timeline = timelines[min(int(version[1]), len(timelines)) - 1] if version else timelines[0]
+    if not timeline.locate_result({**action, "at": OPENING} if version else action):
+        reject("action", "Citá qué parte del contenido da ganas de hacerlo. El pedido final solo no alcanza.")
+
+
+def _order(order, reject):
+    """Try the blocks in another order before defending the current one."""
+    if (not isinstance(order, dict) or order.get("keep") not in ("original", "alternative")
+            or not all(explained(order.get(key)) for key in ("alternative", "why"))):
+        reject("order", "Compará el orden actual con otro (alternative), elegí cuál queda (keep) y por qué (why).")
+
+
+def check_progress(critique, timelines, locate, report, reject):
+    marks, idle = _map(critique.get("map"), timelines, locate, reject)
+    _risk(critique.get("risk"), idle, timelines, locate, reject)
+    _action(critique.get("action"), timelines, reject)
+    _order(critique.get("order"), reject)
+    _waits(marks, timelines, locate, report)

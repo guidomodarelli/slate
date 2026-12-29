@@ -16,7 +16,7 @@ def _words(text):
     return re.findall(r"\w+", clean(text))
 
 
-def _similar(first, second):
+def similar(first, second):
     """Flag a shared question or close wording even when the submitted labels differ."""
     questions = [QUESTION.findall(text) for text in (first, second)]
     if all(questions):
@@ -51,7 +51,7 @@ def compare_openings(openings, items, report, flag):
         left, right = clean(openings[first]["dice"]), clean(openings[second]["dice"])
         if _words(left) == _words(right):
             report["errors"].append(f"[{label} variety.copy] Se repite la apertura hablada. Cambiá la propuesta.")
-        elif _similar(left, right):
+        elif similar(left, right):
             flag(f"{label} variety.similar", "Las aperturas se parecen. Revisá si proponen descubrir lo mismo.")
         if second < len(items) and isinstance(items[first], dict) and isinstance(items[second], dict):
             _compare_reviews(label, items[first], items[second], report["errors"])

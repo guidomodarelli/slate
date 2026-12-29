@@ -36,13 +36,13 @@
       ]
     },
     {
-      "dice": "¿Le subirías el brillo a la foto? Probá primero con un paso al costado.",
+      "dice": "¿Le subirías el brillo a la foto? Probá primero desde otro lugar.",
       "angulo": "Alternativa práctica",
       "tomas": [
         {
           "plano": "medio",
           "movimiento": "fija",
-          "accion": "En edición, marcá el paso al costado con una flecha."
+          "accion": "En edición, marcá con una flecha hacia dónde te corrés."
         }
       ]
     }
@@ -59,7 +59,7 @@
       ]
     },
     {
-      "texto": "Dejá la taza quieta y corréte hasta que la ventana te quede a la izquierda.",
+      "texto": "Dejá la taza quieta y correte hasta que la ventana te quede a la izquierda.",
       "tomas": [
         {
           "plano": "medio",
