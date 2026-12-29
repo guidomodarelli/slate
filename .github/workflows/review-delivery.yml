@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       issue:
-        description: Número de la tarea abierta con el comprobante publicado
+        description: Número de la tarea con el comprobante de entrega o reevaluación
         required: true
         type: string
       receipt:
@@ -27,7 +27,7 @@ jobs:
       issues: read
       id-token: write
       attestations: write
-    uses: guidomodarelli/slate/.github/workflows/independent-review.yml@64a3f9d894ba622a2567076485ce13f2b64c342c
+    uses: guidomodarelli/slate/.github/workflows/independent-review.yml@e8ba863bc79c110719cd9bbe25762ed25ff8b243
     with:
       issue: ${{ inputs.issue }}
       receipt: ${{ inputs.receipt }}

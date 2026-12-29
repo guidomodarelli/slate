@@ -164,6 +164,14 @@ class SignedReviewTests(unittest.TestCase):
         with self.assertRaises(signer.Rejected):
             signer.select(archive.environment(), archive.read)
 
+    def test_the_dispatch_uses_an_authorized_immutable_policy(self):
+        policy = signatures.configured("guidomodarelli/slate", "main")
+        workflow = (ROOT.parents[1] / policy.caller).read_text()
+        calls = [line.strip().split("@") for line in workflow.splitlines()
+                 if line.strip().startswith("uses: " + policy.workflow + "@")]
+        self.assertEqual(len(calls), 1, REPAIR)
+        self.assertIn(calls[0][1], policy.policies, REPAIR)
+
     def test_a_repository_without_a_reviewer_keeps_its_current_rule(self):
         archive = SignedArchive()
         archive.policy = None
