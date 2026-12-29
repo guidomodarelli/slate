@@ -381,17 +381,23 @@ def _timeline(events, centers, duration, zoom, span, words=(), *, protected=Fals
     minimum_scales = {}
     pushes = 0
     explicit = set()
+    filtered = False
+    next_push = True
     for event in events:
         if event["layer"] != "camera":
             continue
         if event["word_index"] in manual_words:
             explicit.add(event["start"])
         elif any(rest.covers(event["start"], event["start"]) for rest in rests):
+            filtered = True
             continue
         if not any(event["word_index"] in phrase for phrase in phrases_with_steps):
-            scale = push if event["kind"] == "push" else ZOOM_PULL
+            # The director alternates before the rest filter. Rebase on the shots that survived.
+            approaching = next_push if filtered else event["kind"] == "push"
+            next_push = not approaching
+            scale = push if approaching else ZOOM_PULL
             angle = event["strength"] * scale
-            if event["kind"] == "push":
+            if approaching:
                 # Every other approach stops halfway: only wide and tight become predictable.
                 angle = _halfway(angle, event["strength"] * ZOOM_PULL, zoom) if pushes % 2 else angle
                 pushes += 1
@@ -400,7 +406,7 @@ def _timeline(events, centers, duration, zoom, span, words=(), *, protected=Fals
                 minimum = MIN_SHOT_STEP * (1 + ZOOM_DRIFT)
                 if pushes % 2 == 0 and span * minimum * MIN_SHOT_STEP < CANVAS_WIDTH / 4:
                     minimum *= MIN_SHOT_STEP
-                if event["kind"] == "push":
+                if approaching:
                     minimum_scales[event["start"]] = minimum
                 else:
                     angle = 0

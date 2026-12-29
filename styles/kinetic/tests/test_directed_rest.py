@@ -125,16 +125,20 @@ def test_explicit_camera_cue_survives_a_quiet_dynamic_opening(tmp_path):
 def test_directed_rest_keeps_only_authored_camera_beats(tmp_path):
     from auto_plan import build_job_plan
     from editorial.plan import build_plan
-    (tmp_path / "project.txt").write_text("ritmo: dynamic\ndescanso: 0-10 | gesto | Mostrar el precio\n")
+    (tmp_path / "project.txt").write_text("para: guido\nritmo: dynamic\ndescanso: 0-10 | gesto | Mostrar el precio\n")
     text = "El precio cambió. La nueva oferta dura tres días. Después el valor aumenta otra vez."
     words = [dict(word=word, start=index * .6, end=index * .6 + .5)
              for index, word in enumerate(text.split())]
     track = np.tile([540., 800.], (250, 1))
-    for cues in ([], [{"word_index": 1, "intent": "focus"}]):
+    for index, expected in ((None, []), (1, [.3]), (9, [5.1])):
+        cues = [] if index is None else [{"word_index": index, "intent": "focus"}]
         job = dict(input=str(tmp_path / "input.mp4"), output=str(tmp_path / "output.mp4"),
                    editorial={"cues": cues}, hook=["El precio"])
         events = build_plan(words, 10, job)
         camera = [event for event in events if event["layer"] == "camera"]
         assert len(camera) >= 2
         plan = build_job_plan(job, words, events, 10, [], track, 130, tmp_path)
-        assert plan.framing_timeline.cut_times() == ([.3] if cues else [])
+        timeline = plan.framing_timeline
+        assert timeline.cut_times() == pytest.approx(expected)
+        for beat in timeline.cut_times():
+            assert timeline.at(beat)[1] > timeline.at(beat - .04)[1]
