@@ -3,6 +3,7 @@
 The record holds real paths and texts. Keep it out of the repository.
 """
 import argparse
+from datetime import date
 import json
 from pathlib import Path
 import re
@@ -98,11 +99,24 @@ def _check_reading(reading, script, author):
         raise ReferenceProblem(str(error)) from error
 
 
+def _check_comments(comments, digest):
+    if (not isinstance(comments, dict) or comments.get(VIDEO_DIGEST) != digest
+            or not isinstance(comments.get(COMMENTS), list)):
+        raise ReferenceProblem("Pasá la lista de comentarios con la huella comprobada del video de esa versión.")
+
+
 def _check_results(results, digest):
     if not isinstance(results, dict) or results.get(VIDEO_DIGEST) != digest:
         raise ReferenceProblem("Esos resultados no son de este video. Una estimación o las métricas de otra versión no cuentan.")
-    if not meaningful(results.get("source")) or not results.get("date"):
+    try:
+        observed = date.fromisoformat(results["date"])
+    except (TypeError, ValueError, KeyError) as error:
+        raise ReferenceProblem("Indicá la fecha de la medición en formato AAAA-MM-DD.") from error
+    if observed > date.today() or observed.isoformat() != results["date"] or not meaningful(results.get("source")):
         raise ReferenceProblem("Indicá de dónde salen los resultados y su fecha.")
+    if (type(results.get("views")) is not int or results["views"] < 0
+            or re.search(r"\b(?:estimaci|estimad|proyecci|simulad)", results["source"], re.I)):
+        raise ReferenceProblem("Indicá las vistas observadas en la publicación. Una estimación no es una medición.")
 
 
 def pin(video, record_path, *, author, said, script=None, comments=None, reading=None, results=None):
@@ -118,19 +132,25 @@ def pin(video, record_path, *, author, said, script=None, comments=None, reading
     if not meaningful(author) or (previous and _plain(previous["author"]) != _plain(author)):
         raise ReferenceProblem("Indicá el autor original de la pieza. No se puede cambiar al completar la ficha.")
 
+    if not said or not all(isinstance(phrase, str) and _plain(phrase).strip() for phrase in said):
+        raise ReferenceProblem("Indicá con --said una frase que se oiga en la pieza.")
     found = _beside(video)
     if WORDS in found:
         spoken = _spoken(_load(found[WORDS][0]["path"], "la transcripción"))
-        lost = [phrase for phrase in said if _plain(phrase) not in spoken]
-        if lost or not said:
-            raise ReferenceProblem(f"En este video no se dice «{'», «'.join(lost)}». Buscá la pieza por lo que se oye, no por el título."
-                                   if lost else "Indicá con --said una frase que se oiga en la pieza.")
+        quotes = dict.fromkeys([*(previous or {}).get("said", []), *said])
+        lost = [phrase for phrase in quotes if _plain(phrase) not in spoken]
+        if lost:
+            raise ReferenceProblem(f"En este video no se dice «{'», «'.join(lost)}». Buscá la pieza por lo que se oye, no por el título.")
     given = {SCRIPT: script, COMMENTS: comments, READING: reading, RESULTS: results}
     contents = {role: _load(path, CONTROLS[role][0].lower()) for role, path in given.items() if path}
     if READING in contents:
         stored = (previous or {}).get("files", {}).get(SCRIPT)
+        if stored and SCRIPT not in contents and _state(stored)[0] != "confirmed":
+            raise ReferenceProblem("El guion fijado cambió o falta. Recuperá el original antes de sumar la lectura.")
         read_script = contents.get(SCRIPT) or (_load(stored[0]["path"], "el guion") if stored else None)
         _check_reading(contents[READING], read_script, author)
+    if COMMENTS in contents:
+        _check_comments(contents[COMMENTS], piece["sha256"])
     if RESULTS in contents:
         _check_results(contents[RESULTS], piece["sha256"])
     found.update({role: [_entry(given[role])] for role in contents})
@@ -166,6 +186,16 @@ def check(record_path):
     for role, (_, missing) in CONTROLS.items():
         entries = record["files"].get(role)
         report[role] = _state(entries) if entries else ("pending", missing)
+    for role, validate in ((COMMENTS, _check_comments), (RESULTS, _check_results)):
+        if report[role][0] == "confirmed":
+            validate(_load(record["files"][role][0]["path"], CONTROLS[role][0]), record[VIDEO]["sha256"])
+    if report[WORDS][0] == "confirmed":
+        spoken = _spoken(_load(record["files"][WORDS][0]["path"], "la transcripción"))
+        if not record.get("said") or any(_plain(text) not in spoken for text in record["said"]):
+            raise ReferenceProblem("La transcripción no confirma las frases del registro.")
+    if report[READING][0] == report[SCRIPT][0] == "confirmed":
+        _check_reading(_load(record["files"][READING][0]["path"], "la lectura"),
+                       _load(record["files"][SCRIPT][0]["path"], "el guion"), record["author"])
     return report
 
 

@@ -220,6 +220,8 @@ Antes de reescribir, fijá el original con [`reference_piece.py`](../verificatio
 ~/ekia/python/bin/python verification/reference_piece.py pin "<reel_vN.mp4>" --record "<privado>/registro.json" --author "<quién la escribió>" --said "<frase que se oye>" --script "<guion.json>" --comments "<comentarios.json>"
 ```
 
+Para vincular los comentarios, verificá que el archivo descargado de esa versión coincida con el original por su huella SHA-256. En una copia privada de la exportación conservá la lista `comments` y agregá la huella comprobada en `video_sha256`. Si no podés verificar el vínculo, dejalo pendiente. Para resultados usá la misma huella, la fuente observada en `source`, la fecha de medición `date` (AAAA-MM-DD) y las vistas registradas en `views`. Cero vistas requiere una medición.
+
 Une video, cortes, crudo, diálogo, guion, comentarios y [primera impresión](revisor-guion.md). Lo que falta queda pendiente. No lo completes con una suposición. `compare` dice si otro archivo es el original o una reconstrucción. Repetí `pin` para sumar la lectura (`--reading`) o los resultados (`--results`). Nunca reemplaza lo fijado. Al comparar, separá los segundos medidos en el video de los estimados en el guion.
 
 ### Partir de un video ajeno

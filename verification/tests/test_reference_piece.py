@@ -32,7 +32,7 @@ class ReferencePieceTests(unittest.TestCase):
         self.save("reel_v2.words.json", [{"word": word} for word in "Por ejemplo, marca, modelo y año.".split()])
         self.save("reel_v2.cuts.json", {"fuente": "toma.mov", "segmentos": [[0, 1]]})
         self.script = self.save("guion.json", SCRIPT)
-        self.comments = self.save("comentarios.json", {"comments": []})
+        self.comments = self.save("comentarios.json", {"video_sha256": video_digest(self.video), "comments": []})
         self.reading = self.save("lectura.json", self.reading_of(SCRIPT))
         self.record = self.root / "registro.json"
 
@@ -125,6 +125,43 @@ class ReferencePieceTests(unittest.TestCase):
         self.pin(script=self.script, reading=self.save(self.reading, note))
         self.assertEqual("confirmed", self.states()["reading"])
 
+    def test_recovery_checks_the_original_quote_before_confirming_dialogue(self):
+        words = self.root / "reel_v2.words.json"
+        moved = words.rename(self.root / "pending.json")
+        reference.pin(self.video, self.record, author="Autor", said=["una frase ajena"])
+        before = self.record.read_bytes()
+        moved.rename(words)
+        with self.assertRaisesRegex(reference.ReferenceProblem, "una frase ajena"):
+            self.pin()
+        self.assertEqual(before, self.record.read_bytes())
+        self.assertEqual("pending", self.states()["words"])
+
+    def test_a_changed_script_cannot_lend_its_reading_to_the_original(self):
+        self.pin(script=self.script)
+        before = self.record.read_bytes()
+        changed = dict(SCRIPT, gancho={"dice": "Otra pregunta"})
+        self.save(self.script, changed)
+        with self.assertRaises(reference.ReferenceProblem):
+            self.pin(reading=self.save(self.reading, self.reading_of(changed)))
+        self.save(self.script, SCRIPT)
+        self.assertEqual(before, self.record.read_bytes())
+        self.assertEqual("pending", self.states()["reading"])
+
+    def test_comments_require_the_same_cut(self):
+        for data in ({"comments": []}, {"comments": [], "video_sha256": "a" * 64},
+                     {"comments": "sin datos", "video_sha256": video_digest(self.video)}):
+            with self.subTest(data=data), self.assertRaises(reference.ReferenceProblem):
+                self.pin(comments=self.save("otro.json", data))
+        self.assertFalse(self.record.exists())
+
+    def test_metrics_must_be_observations(self):
+        valid = dict(video_sha256=video_digest(self.video), date="2026-01-01", source="Panel de ejemplo")
+        for change in ({}, {"views": 2, "date": "mañana"}, {"views": -1}, {"views": True},
+                       {"views": 2, "source": "Estimación no observada"}):
+            with self.subTest(change=change), self.assertRaises(reference.ReferenceProblem):
+                self.pin(results=self.save("metricas.json", {**valid, **change}))
+        self.assertFalse(self.record.exists())
+
     def test_results_need_this_export_and_a_source(self):
         digest = video_digest(self.video)
         for results in ({"source": "Estimación", "date": "2026-01-01"},
@@ -132,7 +169,7 @@ class ReferencePieceTests(unittest.TestCase):
                         {"video_sha256": digest, "views": 10}):
             with self.subTest(results=results), self.assertRaises(reference.ReferenceProblem):
                 self.pin(results=self.save("resultados.json", results))
-        self.pin(results=self.save("resultados.json", {"video_sha256": digest, "source": "Panel de ejemplo", "date": "2026-01-01"}))
+        self.pin(results=self.save("resultados.json", {"video_sha256": digest, "source": "Panel de ejemplo", "date": "2026-01-01", "views": 0}))
         self.assertEqual("confirmed", self.states()["results"])
 
     def test_recovery_keeps_the_work_and_fills_only_what_was_pending(self):
@@ -153,7 +190,7 @@ class ReferencePieceTests(unittest.TestCase):
         with self.assertRaisesRegex(reference.ReferenceProblem, "otro original"):
             self.pin(video=other)
         with self.assertRaisesRegex(reference.ReferenceProblem, "No se reemplaza"):
-            self.pin(comments=self.save("nuevos.json", {"comments": [{"text": "Otro"}]}))
+            self.pin(comments=self.save("nuevos.json", {"video_sha256": video_digest(self.video), "comments": [{"text": "Otro"}]}))
         self.assertEqual(before, self.record.read_bytes())
 
     def test_a_changed_or_moved_original_is_reported(self):
