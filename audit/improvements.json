@@ -4637,6 +4637,25 @@
         "verification/tests/test_reference_piece.py",
         "skill-rules/preproduccion.md"
       ]
+    },
+    {
+      "id": "M140",
+      "title": "Distinguir el reel que recibió la consulta del que salió de ella",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Piloto del reel de Guido, #156.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "El plan visual seguía el canal, la persona y los datos de una consulta, pero aceptaba el comentario debajo del mismo reel que esa consulta había inspirado. Tampoco notaba un título que repite la pregunta.",
+      "verified_by": "test_visual_narrative acepta el recorrido completo y rechaza el comentario puesto en la publicación nueva, la publicación anterior a su consulta, el comentario en un reel que todavía no salió y el título que repite el mensaje. Se quitó cada protección en una copia y las pruebas lo detectaron. Un título que repite la idea con otras palabras lo ve quien lee.",
+      "files": [
+        "verification/visual_narrative/exchange.py",
+        "verification/visual_narrative/README.md",
+        "verification/tests/test_visual_narrative.py",
+        "skill-rules/narrativa-visual.md",
+        "skill-rules/estudios/concrete-example.story.json"
+      ]
     }
   ],
   "renamed_paths": [
