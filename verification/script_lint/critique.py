@@ -5,6 +5,7 @@ import re
 
 from .contrast import check_contrast
 from .evidence import explained, meaningful
+from .observations import first_impressions, observations
 from .progress import check_progress
 from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, total
 from .timeline import OPENING, clean
@@ -204,6 +205,8 @@ def _blockers(critique, timelines, reject):
     for entry in entries:
         if (not _located(timelines, entry) or not explained(entry.get("why")) or not explained(entry.get("fix"))):
             reject("blockers", "Citá el problema que impide aprobar, por qué importa y qué lo resolvería.")
+        elif "fact" in entry and not explained(entry["fact"]):
+            reject("blockers", "En fact contá con qué dato o material se comprueba el error. Si es tu opinión, sacalo.")
     return bool(entries)
 
 
@@ -262,6 +265,11 @@ def check_critique(script, openings, timelines, review, report):
     reading["decision"] = decision
     reading["score"] = None if None in scores.values() else str(total(scores))
     reading["approved"] = decision in APPROVED
+    reading["pendingScores"] = [key for key in WEIGHTS if scores[key] is None]
+    reading["observations"] = observations(critique, OBJECTION)
+    reading["firstImpressions"] = first_impressions(critique)
+    first_reader = readers[clean(critique["first"]["by"])]
+    reading["blind"] = first_reader["context"] == CLEAN
     for reader in readers.values():
         if reader["context"] == EXPOSED:
             report["warnings"].append(f"[critique.context] {reader['by']} ya conocía parte del guion. Su primera "
