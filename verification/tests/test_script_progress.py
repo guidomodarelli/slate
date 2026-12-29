@@ -67,6 +67,82 @@ class PromiseTests(unittest.TestCase):
         packet["review"]["decisions"] = {"G2 promise.enough": "La séptima es descansar y se dice en la descripción."}
         self.assertEqual(self.codes(packet), "")
 
+    def test_a_daily_rate_is_not_the_total_for_the_week(self):
+        packet = reviewed()
+        packet["openings"][1]["dice"] += " Dos ideas por día para toda la semana."
+        packet["script"]["titulo"] = "Catorce ideas para la semana"
+        ideas = ("la patente", "la hora", "la entrada", "la salida", "el nombre", "la firma", "el sello",
+                 "la fecha", "la foto", "el aviso", "el taller", "el recibo", "la localidad", "la calle")
+        for count in (7, 13, 14):
+            packet["script"]["partes"][3:] = [{"texto": ". ".join(ideas[:count])}]
+            packet["review"]["delivers"] = [{"at": "B4", "quote": idea} for idea in ideas[:count]]
+            with self.subTest(count=count):
+                errors = self.codes(packet)
+                self.assertNotIn("promise.count", errors)
+                if count < 14:
+                    self.assertIn(f"pide 14 y el desarrollo entrega {count}", errors)
+                else:
+                    self.assertEqual(errors, "")
+
+    def test_frequency_only_multiplies_a_daily_rate_for_the_announced_period(self):
+        for claim, amount in (("Dos ideas por día para toda la semana.", 14), ("3 ideas diarias.", 21),
+                              ("Dos ideas al día para todo el mes.", 60), ("Dos ideas cada día.", 14),
+                              ("Dos ideas semanales.", 2), ("Dos ideas por semana.", 2),
+                              ("Siete ideas para toda la semana.", 7), ("30 ideas para todo el mes.", 30),
+                              ("Dos pasos para crear contenido a diario.", 7),
+                              ("¿Querés dos reels por día?", 14), ("¿Cuáles son las tres ideas?", 3)):
+            packet = reviewed()
+            packet["openings"][1]["dice"] += f" {claim}"
+            with self.subTest(claim=claim):
+                self.assertIn(f"pide {amount} y el desarrollo entrega 0", self.codes(packet))
+
+    def test_a_total_for_the_week_and_a_weekly_routine_are_not_daily_offers(self):
+        for claim, amount in (("Un video diario.", 7), ("Un video por día.", 7),
+                              ("Dos ideas para la semana.", 2), ("Dos ideas para el mes.", 2),
+                              ("¿Querés dos reels por semana?", 2), ("¿Querés dos reels por día?", 14),
+                              ("¿Cómo conseguir tres ideas?", 3),
+                              ("Una foto del diario y un video.", 0), ("¿Publicás dos reels por semana?", 0), ("¿Publicás dos reels por día?", 0)):
+            packet = reviewed()
+            packet["openings"][1]["dice"] += f" {claim}"
+            with self.subTest(claim=claim):
+                if amount:
+                    self.assertIn(f"pide {amount} y el desarrollo entrega 0", self.codes(packet))
+                else:
+                    self.assertNotIn("promise.enough", self.codes(packet))
+                packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}, {"at": "B1", "quote": "el taller"}]
+                if amount <= 2:
+                    self.assertNotIn("promise.enough", self.codes(packet))
+
+    def test_an_offer_can_start_in_the_body_or_either_ending(self):
+        offer = " Te doy dos ideas por día para toda la semana."
+        for section in ("B2", "C", "C2"):
+            packet = reviewed()
+            script = packet["script"]
+            if section == "B2":
+                script["partes"][1]["texto"] += offer
+            elif section == "C":
+                script["cierre"] += offer
+            else:
+                script["cierres_extra"][0] += offer
+            with self.subTest(section=section):
+                self.assertIn("pide 14 y el desarrollo entrega 0", self.codes(packet))
+        packet = reviewed()
+        packet["script"]["partes"][1]["texto"] += " En el taller publican dos ideas por día."
+        self.assertEqual(self.codes(packet), "")
+
+    def test_alternative_endings_cannot_change_the_promise_or_supply_its_proof(self):
+        packet = reviewed()
+        packet["script"]["cierres_extra"] = ["Tocá el botón. La app responde sola."]
+        self.assertIn("En C2 se cuenta", self.codes(packet))
+        packet["script"]["titulo"] = "Dos ideas para revisar una multa"
+        packet["script"]["cierres_extra"] = ["Tocá el botón para ver las tres ideas."]
+        self.assertIn("promise.count", self.codes(packet))
+        packet["script"]["cierres_extra"] = ["Imaginá una app que responde sola. Tocá el botón."]
+        packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}, {"at": "C2", "quote": "una app"}]
+        self.assertIn("promise.delivers", self.codes(packet))
+        packet["review"]["delivers"][1] = {"at": "B1", "quote": "el taller"}
+        self.assertEqual(self.codes(packet), "")
+
     def test_the_same_passage_cannot_count_twice_nor_live_in_the_opening(self):
         packet = reviewed()
         packet["openings"][1]["dice"] = "En esta foto hay una pista. ¿La ves? Dos ideas."
@@ -125,7 +201,7 @@ class PromiseTests(unittest.TestCase):
                 self.assertIn(f"pide {amount} y", self.codes(packet))
 
     def test_what_the_viewer_already_lives_through_is_not_an_offer(self):
-        for line in ("¿Contestás los mismos mensajes todos los días?", "Un cliente te mandó tres mensajes.",
+        for line in ("¿Contestás los mismos mensajes todos los días?", "¿Publicás dos reels por día?", "Un cliente te mandó tres mensajes.",
                      "¿Subís historias todos los días?", "Entre una foto y otra solo caminé dos pasos."):
             packet = reviewed()
             packet["openings"][1]["dice"] = f"En esta foto hay una pista. ¿La ves? {line}"
@@ -160,6 +236,12 @@ class PromiseTests(unittest.TestCase):
                                 ("Supongamos una app que responde sola.", False),
                                 ("Imaginá que llega esta consulta, pero en la realidad la app ya manda el reclamo automáticamente.", True),
                                 ("Imaginá que llega esta consulta, la app responde sola.", True),
+                                ("Imaginá que llega esta consulta y hoy la app ya responde sola.", True),
+                                ("Imaginá que llega esta consulta y la app hoy responde sola.", True),
+                                ("Imaginá una app que recibe consultas y responde sola.", False),
+                                ("Imaginá que la app ya funciona automáticamente.", False),
+                                ("Imaginá que llega esta consulta y la app hoy no responde sola.", False),
+                                ("La app recibe mensajes y hoy no responde sola.", False),
                                 ("La app no responde sola.", False), ("Imaginá que la app responde sola.", False),
                                 ("Cada consulta se convierte sola en un reel.", True), ("La cuenta publica sola.", True),
                                 ("El agente aprende solo.", True), ("La app se queda sola.", False),
@@ -454,6 +536,23 @@ class ReportTests(unittest.TestCase):
             self.assertIn("cambió después del control", self.refused(path))
             Path(folder, "v1.check.json").unlink()
             self.assertIn("v1.check.json", self.refused(path))
+
+    def test_an_approved_reading_cannot_cover_an_unsupported_offer_or_automation(self):
+        for section, claim, code in (
+            ("C2", "En este video te dejo dos ideas por día para toda la semana.", "promise.enough"),
+            ("G2", "Imaginá que llega una consulta y la app ya funciona automáticamente desde hace meses.", "promise.status"),
+        ):
+            packet = critiqued()
+            if section == "C2":
+                packet["script"]["cierres_extra"] = [claim]
+            else:
+                packet["openings"][1]["dice"] += f" {claim}"
+            update(packet)
+            with self.subTest(section=section), tempfile.TemporaryDirectory() as folder:
+                path = self.save(folder, "v1", packet["review"], check(packet))
+                entry = script_report.load(path)
+                self.assertEqual(entry["decision"], script_report.FIX)
+                self.assertIn(code, " ".join(entry["errors"]))
 
     def test_an_approved_reading_does_not_hide_what_the_check_still_marks(self):
         packet = critiqued()
