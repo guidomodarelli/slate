@@ -14,6 +14,22 @@ Partí del [ejemplo de las facturas y el café](../../plantillas/relato.json). E
 
 El control de guiones se ejecuta al guardar con revisión. En un montaje existente, `--draft` permite ajustar tiempos sin renderizar. En el director, `finish` valida el relato antes de resolver recursos. En Kinetic, la llamada directa a `render` vuelve a comprobarlo. Un análisis de texto o un storyboard siempre es provisional.
 
+### Consultas y campos
+
+[exchange.py](exchange.py) revisa las consultas que se muestran en pantalla. En cada escena con un mensaje completá `exchange`, como en el [ejemplo del Audi](../../skill-rules/estudios/concrete-example.story.json).
+
+| Campo | Qué va |
+|---|---|
+| `case`, `sender`, `receiver` | Qué consulta es, quién escribe y quién la recibe. |
+| `channel` | `comentario`, `directo`, `historia`, `whatsapp`, `llamada`, `correo` o `presencial`. Si cambia dentro del caso, `handoff` cuenta cómo se ve el paso. |
+| `origin` | `ejemplo` con `identified`, que dice cómo se reconoce, o `documentado` con `source`. |
+| `gives`, `asks` | Los datos que quedan a la vista con su valor y los que se piden. |
+| `when` | Opcional. El horario que se lee, por ejemplo `2026-03-05 15:30`. |
+
+Vuelve a corrección si se salta de canal sin mostrarlo, si se pide un dato que ya está a la vista, si cambia el auto o si la respuesta queda antes que la pregunta. Al guardar un guion, un mensaje sin `exchange` también se devuelve. En un montaje se controla lo que esté declarado.
+
+Dos o más nombres de campo en los rótulos de una escena, sin un valor, piden un caso concreto. Si se enseñan esos nombres, anotá el motivo en `teaches` y conservá los rótulos en la entrega. Los subtítulos quedan afuera. El control reconoce una lista corta de campos habituales y no sabe si el ejemplo es bueno. Eso lo decide quien revisa.
+
 ## Separar las capas según lo que aportan
 
 Una palabra que pasa de detrás del cuerpo a delante conserva su posición y sus cuadros de lectura. Registrala una sola vez. Cada entrada de `text` identifica un bloque completo o las letras de un objeto en el layout. En Kinetic usá el identificador del bloque, por ejemplo `text-0001`, o el identificador del objeto con sus letras. En EKIA, el título es `hook`. Usá lista vacía si no hay texto. La transcripción accesible se controla aparte palabra por palabra.

@@ -351,6 +351,25 @@ class ScriptTests(unittest.TestCase):
         refresh(packet)
         self.assertFalse(any("profile.dialect" in issue for issue in check(packet)["errors"]))
 
+    def test_an_unneeded_in_person_limit_is_reviewed_for_any_profile(self):
+        for profile in ("guido", "otra-marca"):
+            packet = reviewed()
+            packet["script"]["profile"] = profile
+            for phrase in ("Cuando un cliente te hace una pregunta en persona, anotala.", "Si te consultan cara a cara, guardalo.",
+                           "Presencialmente también te preguntan esto."):
+                with self.subTest(profile=profile, phrase=phrase):
+                    packet["script"]["descripcion"] = phrase
+                    refresh(packet)
+                    self.problem(packet, "D channel.narrow")
+            packet["review"]["decisions"] = {"D channel.narrow": "El consejo trata de los gestos y solo sirve si la persona está adelante."}
+            self.assertFalse(any("channel.narrow" in issue for issue in check(packet)["errors"]))
+            for phrase in ("Cuando un cliente te pregunta algo, anotalo.", "Pensá en la última pregunta que te hizo un cliente.",
+                           "Atendés en persona. Te preguntan por el precio."):
+                with self.subTest(profile=profile, phrase=phrase):
+                    packet["script"]["descripcion"] = phrase
+                    refresh(packet)
+                    self.assertFalse(any("channel.narrow" in issue for issue in check(packet)["errors"]))
+
     def test_natural_rioplatense_is_not_mistaken_for_the_tu_form(self):
         packet = workshop()
         packet["script"]["profile"] = "guido"

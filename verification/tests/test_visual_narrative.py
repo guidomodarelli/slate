@@ -199,6 +199,94 @@ class StoryTests(unittest.TestCase):
             self.assertFalse(video.exists())
 
 
+CONCRETE = VERIFICATION.parent / "skill-rules/estudios/concrete-example.story.json"
+CONCRETE_OPENING = ["Cuando un cliente te pregunta algo, ahí tenés tu próximo reel."]
+
+
+class ConcreteExampleTests(unittest.TestCase):
+    """The inquiry about one car and its place on the calendar, and what must send it back."""
+
+    def setUp(self):
+        self.story = json.loads(CONCRETE.read_text(encoding="utf-8"))
+        self.first, self.second, self.last = self.story["scenes"]
+
+    def check(self):
+        return check_story(self.story, openings=CONCRETE_OPENING)
+
+    def returned(self, reason):
+        with self.assertRaisesRegex(ValueError, reason):
+            self.check()
+
+    def test_a_case_shows_the_car_and_the_slot_without_listing_categories(self):
+        self.assertEqual(len(self.check()), 3)
+        for scene, listed in ((self.first, "Marca / Modelo / Año"), (self.last, "Día y hora")):
+            original = scene["text"][0]["value"]
+            with self.subTest(listed=listed):
+                scene["text"][0]["value"] = listed
+                self.returned("repite categorías")
+            scene["text"][0]["value"] = original
+
+    def test_categories_split_over_several_labels_are_still_a_list(self):
+        label = self.last["text"][0]
+        self.last["text"] = [{**label, "id": name, "value": name} for name in ("Marca", "Modelo", "Año")]
+        self.returned("año, marca, modelo")
+
+    def test_captions_and_a_single_identifier_are_not_a_list_of_categories(self):
+        label = self.last["text"][0]
+        self.last["text"] += [{**label, "id": "campo", "value": "Horario", "role": "identificativo"},
+                              {**label, "id": "voz", "value": "marca, modelo y año", "source": "subtitulo", "role": "explicativo"}]
+        self.assertEqual(len(self.check()), 3)
+
+    def test_teaching_the_field_names_is_justified_and_keeps_the_labels(self):
+        label = self.last["text"][0]
+        label["value"] = "Marca / Modelo / Año"
+        self.last["teaches"] = "El productor arma por primera vez el formulario y necesita reconocer esos tres campos."
+        self.assertEqual(len(self.check()), 3)
+        label.update(role="redundante", keep=False)
+        self.returned("conservá sus rótulos")
+        label.update(role="identificativo", value="Audi A3 2020")
+        self.returned("conservá sus rótulos")
+        label["value"], self.last["teaches"] = "Marca / Modelo / Año", "ok"
+        self.returned("teaches")
+
+    def test_a_change_of_channel_needs_a_visible_handoff(self):
+        self.second["exchange"]["channel"] = "whatsapp"
+        self.returned("salta de comentario a whatsapp")
+        self.second["exchange"]["handoff"] = "El productor responde «te escribo por WhatsApp» y se abre ese chat."
+        self.assertEqual(len(self.check()), 3)
+        self.second["exchange"]["channel"] = "paloma"
+        self.returned("elegí un canal")
+
+    def test_asking_for_visible_data_or_swapping_the_car_goes_back(self):
+        self.second["exchange"]["asks"] = ["Año"]
+        self.returned("ya está a la vista")
+        self.second["exchange"]["asks"] = ["localidad"]
+        self.assertEqual(len(self.check()), 3)
+        self.second["exchange"]["gives"] = {"auto": "Fiat Cronos"}
+        self.returned("cambia de «Audi A3» a «Fiat Cronos»")
+        self.second["exchange"]["case"] = "Otra consulta"
+        self.assertEqual(len(self.check()), 3)
+
+    def test_the_answer_never_comes_before_the_question(self):
+        self.second["exchange"]["when"] = "2026-03-05 09:50"
+        self.returned("antes que la consulta")
+        self.second["exchange"]["when"] = "a la tarde"
+        self.returned("escribí when")
+
+    def test_an_example_is_recognisable_and_never_passes_as_a_real_client(self):
+        del self.first["exchange"]["identified"]
+        self.returned("se reconoce que es un ejemplo")
+        self.first["exchange"]["origin"] = "documentado"
+        self.returned("fuente autorizada")
+        self.first["exchange"]["source"] = "material: conversación autorizada, renglón 3"
+        self.returned("ejemplo y documentado")
+
+    def test_a_message_without_its_case_is_caught_before_the_voice_is_closed(self):
+        del self.first["exchange"]
+        self.returned("Indicá en exchange")
+        self.assertEqual(len(check_story(self.story)), 3)
+
+
 class RubricTests(unittest.TestCase):
     def test_uncertain_first_exposure_requires_explicit_disclosure(self):
         plan, first, report = case()

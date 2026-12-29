@@ -33,6 +33,14 @@ Evaluá palabras clave, chats, correos, etiquetas y diagramas uno por uno. Prior
 
 Por cada elemento registrá qué aporta, si se reconoce al pasar, si exige lectura continua, si disputa el foco, qué ocurriría al quitarlo y cómo simplificarlo. Si reemplaza una acción que se puede mostrar, rediseñá el gesto antes de agregar más texto. Una palabra puede ser la solución más clara.
 
+## Un caso en lugar de la lista
+
+Si la voz nombra categorías, dejá que la imagen muestre un caso. La voz dice «los datos del auto» y en pantalla se lee «Hola! Cuánto me saldría asegurar un Audi A3 2020?». La voz habla de agendar y se ve un turno el «Jueves 15:30». Antes de elegir el plano preguntate qué dato aporta que la voz no dio. Si repite «Marca / Modelo / Año» o «Día y hora», cambialo. El auto, el nombre y el horario se eligen por pieza. Un Fiat también sirve.
+
+Cuando el video enseña a reconocer esos campos, los rótulos son el contenido. Conservalos y explicá el motivo en `teaches`.
+
+**Una consulta creíble.** Elegí un canal y quedate ahí. Un comentario se entiende de un vistazo y suele evitar una conversación entre personajes. Mantené al mismo cliente, el mismo auto y el orden de los horarios. Si la charla pasa a otro canal, mostrá cómo pasa. Nadie vuelve a pedir un dato que ya se lee arriba. Un ejemplo inventado se reconoce como ejemplo y nunca se cuenta como testimonio. La secuencia [de una pregunta por un Audi a un turno para grabar](estudios/concrete-example.story.json) reúne los dos casos. Los campos están en el [contrato](../verification/visual_narrative/README.md#consultas-y-campos).
+
 ## Control en cada etapa
 
 La creación verifica cada salida antes de avanzar. La revisión independiente contrasta el resultado real con la intención después de registrar la primera mirada. Un cambio de tiempos exige comprobar otra vez la continuidad de gestos, textos, voz y efectos y la comprensión de la nueva toma. Aplicá las [fases de voz](../verification/studio.md) también al reusar una locución.

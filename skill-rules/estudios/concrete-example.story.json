@@ -1,0 +1,152 @@
+{
+  "creator": "Equipo de dirección",
+  "idea": {
+    "message": "Una pregunta que ya te hicieron alcanza para preparar el próximo video.",
+    "understanding": "Qué auto quiere asegurar el cliente y en qué termina su pregunta.",
+    "emotion": "Alivio de tener un tema.",
+    "memory": "El Audi del comentario aparece en la pantalla de grabación.",
+    "change": "Un comentario suelto se convierte en una grabación con día y hora.",
+    "situation": "Alguien pregunta debajo de un reel cuánto le saldría asegurar su auto.",
+    "benefit": "Sabe qué grabar y cuándo."
+  },
+  "hooks": [
+    {
+      "spoken": "Cuando un cliente te pregunta algo, ahí tenés tu próximo reel.",
+      "frame": "Un reel de un auto usado con el teclado a medio abrir.",
+      "at": 0.2,
+      "action": "Entra un comentario debajo del auto.",
+      "focus": "El comentario recién publicado.",
+      "curiosity": "¿Qué se hace con esa pregunta?",
+      "payoff": "El mismo auto queda agendado para grabar."
+    }
+  ],
+  "self_check": {
+    "problem": "Falta un tema para publicar.",
+    "connection": "El Audi del comentario es el mismo de la nota y del calendario.",
+    "transformation": "La pregunta pasa a ser un tema con fecha.",
+    "result": "Queda un turno de grabación visible.",
+    "interest": "Se quiere saber en qué termina el comentario.",
+    "blind_spot": "El calendario solo podría parecer la cita con el cliente.",
+    "revision": "Poner una cámara en el turno para que se entienda que se graba."
+  },
+  "scenes": [
+    {
+      "id": "comentario",
+      "at": 0,
+      "until": 4,
+      "essential": true,
+      "goal": "Mostrar una consulta reconocible",
+      "action": "Aparece un comentario debajo del reel de un auto usado y un pulgar lo mantiene apretado.",
+      "focus": "El comentario.",
+      "understood": "Alguien quiere asegurar ese auto.",
+      "emotion": "Reconocimiento",
+      "curiosity": "¿Qué va a hacer con la pregunta?",
+      "framing": "Celular en primer plano.",
+      "continuity": "El pulgar que aprieta sigue en la toma siguiente.",
+      "narration": "Nombra la situación sin decir por dónde llega la pregunta.",
+      "sound": "Aviso breve de comentario.",
+      "text": [
+        {
+          "id": "pregunta",
+          "value": "Hola! Cuánto me saldría asegurar un Audi A3 2020?",
+          "role": "informativo",
+          "source": "mensaje",
+          "purpose": "Ver la marca, el modelo y el año dentro de una pregunta real.",
+          "glance": true,
+          "competes": false,
+          "substitutes": false,
+          "without": "No se sabría qué auto ni qué quiere resolver.",
+          "simplify": "Una sola pregunta, como la escribiría un cliente."
+        }
+      ],
+      "load": "Un solo mensaje para leer.",
+      "dependency": "independiente",
+      "exchange": {
+        "case": "Consulta por el Audi",
+        "channel": "comentario",
+        "origin": "ejemplo",
+        "identified": "La voz dice «por ejemplo» y la cuenta que comenta se llama «Cliente de ejemplo».",
+        "sender": "Cliente de ejemplo",
+        "receiver": "Productor",
+        "when": "2026-03-05 10:12",
+        "gives": {
+          "auto": "Audi A3",
+          "año": "2020"
+        }
+      }
+    },
+    {
+      "id": "tema",
+      "at": 4,
+      "until": 8,
+      "essential": true,
+      "goal": "Guardar la pregunta",
+      "action": "El pulgar arrastra el comentario a una nota y la foto del mismo auto queda pegada al lado.",
+      "focus": "El comentario que viaja a la nota.",
+      "understood": "La pregunta quedó guardada como tema.",
+      "emotion": "Alivio",
+      "curiosity": "¿Cuándo se graba?",
+      "framing": "Misma pantalla, apenas más abierta.",
+      "continuity": "La foto del auto pasa a la toma siguiente.",
+      "narration": "Explica que la pregunta ya es el tema.",
+      "sound": "Clic suave al soltar.",
+      "text": [
+        {
+          "id": "nota",
+          "value": "Asegurar un Audi A3 2020",
+          "role": "informativo",
+          "source": "interfaz",
+          "purpose": "Reconocer la misma pregunta en la nota.",
+          "glance": true,
+          "competes": false,
+          "substitutes": false,
+          "without": "Se perdería el vínculo con el comentario.",
+          "simplify": "Solo el auto de la pregunta."
+        }
+      ],
+      "load": "Un objeto que cambia de lugar.",
+      "dependency": "baja",
+      "exchange": {
+        "case": "Consulta por el Audi",
+        "channel": "comentario",
+        "origin": "ejemplo",
+        "identified": "La voz dice «por ejemplo» y la cuenta que comenta se llama «Cliente de ejemplo».",
+        "sender": "Productor",
+        "receiver": "Productor",
+        "when": "2026-03-05 10:14"
+      }
+    },
+    {
+      "id": "turno",
+      "at": 8,
+      "until": 12,
+      "essential": true,
+      "goal": "Dejar la grabación con fecha",
+      "action": "El dedo suelta la foto del auto en un casillero del calendario y se enciende una cámara.",
+      "focus": "El casillero que se completa.",
+      "understood": "Ese tema se graba el jueves a la tarde.",
+      "emotion": "Satisfacción",
+      "curiosity": "¿Qué pregunta tenés guardada?",
+      "framing": "Calendario semanal recortado a tres días.",
+      "continuity": "La foto del auto llega desde la nota.",
+      "narration": "Invita a buscar la última pregunta recibida.",
+      "sound": "Encaje y luz de cámara.",
+      "text": [
+        {
+          "id": "horario",
+          "value": "Jueves 15:30",
+          "role": "informativo",
+          "source": "interfaz",
+          "purpose": "Ver cuándo se graba.",
+          "glance": true,
+          "competes": false,
+          "substitutes": false,
+          "without": "Quedaría un calendario sin turno.",
+          "simplify": "El día y la hora concretos."
+        }
+      ],
+      "load": "Un casillero.",
+      "dependency": "baja"
+    }
+  ]
+}

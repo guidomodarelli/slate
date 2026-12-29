@@ -6,6 +6,7 @@ from pathlib import Path
 from layout_checks import text_words
 from reel_contracts import KIND_TEXT, STORY_SUFFIX, text_block_of
 from thresholds import HOOK_SECONDS
+from .exchange import check_exchanges, check_fields
 
 DURATION_TOLERANCE_SECONDS = .04
 AUTONOMY = "autonomy"
@@ -146,6 +147,9 @@ def check_story(plan, *, duration=None, openings=None, silent=False, visual_only
             if key in text_ids:
                 raise ValueError(f"{where} · se repite el identificador de texto {key}")
             text_ids.add(key)
+        check_fields(scene, where, require, lambda entry: text_visible(entry, COMPLETE))
+    if not visual_only:
+        check_exchanges(scenes, require, mandatory=openings is not None)
     if any(not number(hook.get("at")) or not 0 <= hook["at"] < min(HOOK_SECONDS, previous_end) for hook in hooks):
         raise ValueError("el gesto del gancho debe existir en los dos primeros segundos del video")
     if duration is not None and not math.isclose(duration, previous_end, abs_tol=DURATION_TOLERANCE_SECONDS):

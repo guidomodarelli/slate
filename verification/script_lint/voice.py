@@ -22,6 +22,10 @@ FOREIGN_DIALECT = re.compile(
     r"guárdal[oa]|compártel[oa]|pruébal[oa]|descúbrel[oa]|pídel[oa]|hazl[oa]|ponl[oa]|haz|"
     r"coches?|ordenador(?:es)?|vídeos?|aparcar)\b"
 )
+IN_PERSON = r"(?:en persona|cara a cara|presencial(?:mente)?|personalmente)"
+ASKING = r"(?:pregunt\w*|consult\w*|pid[ea]\w*|escrib\w*)"
+# Only the pair limits the advice. «Atendés en persona» alone can be a fact of the business.
+IN_PERSON_QUESTION = re.compile(rf"\b{ASKING}\b[^.?!]*\b{IN_PERSON}\b|\b{IN_PERSON}\b[^.?!]*\b{ASKING}\b")
 QUOTED = re.compile(r"«[^«»]*»")
 FLEET = re.compile(
     r"\b(?:(?:una|la|esa|tu|de|esta|cada|su|para|cotizar|asegurar) flota|flotas|"
@@ -53,6 +57,14 @@ def _narration(text):
     """Leave out what a character says. A line that is only a quote still belongs to the narrator."""
     outside = QUOTED.sub(" ", text)
     return outside if any(character.isalnum() for character in outside) else text
+
+
+def check_channel(script, openings, flag):
+    """Any profile. The advice stays wide unless it depends on where the question arrives."""
+    for location, value in _published_text(script, openings):
+        if IN_PERSON_QUESTION.search(clean(value)):
+            flag(f"{location} channel.narrow", "Pedir que la pregunta sea en persona deja afuera las demás. "
+                 "Probá «cuando un cliente te pregunta algo» o explicá por qué el consejo depende de ese canal.")
 
 
 def check_voice(script, openings, review, flag):
