@@ -52,7 +52,9 @@ class QuantityTests(unittest.TestCase):
 
     def test_a_large_number_without_a_unit_is_a_figure_when_it_measures_something(self):
         for text, value in (("Te ahorra 2 mil por mes.", 2_000), ("Te ahorra dos mil por mes.", 2_000), ("Son 2.000 por mes.", 2_000),
-                            ("Entran 30000 por mes.", 30_000), ("Gastás mil por día.", 1_000), ("Son 2 mil millones.", 2_000_000_000)):
+                            ("Entran 30000 por mes.", 30_000), ("Gastás mil por día.", 1_000), ("Son 2 mil millones.", 2_000_000_000),
+                            ("La multa es 30 mil.", 30_000), ("La factura es treinta mil.", 30_000), ("Lo vieron 2.000 personas.", 2_000),
+                            ("Lo vieron dos mil personas.", 2_000), ("Cobré 30000.", 30_000), ("Ahorrate 30000.", 30_000)):
             with self.subTest(text):
                 self.assertEqual(keys(text), [("", float(value))])
 
@@ -173,8 +175,9 @@ class ContrastTests(unittest.TestCase):
                 self.assertIn("dos contrastes", issue)
 
     def test_an_approval_that_names_what_is_missing_or_an_unreadable_contrast_is_returned(self):
-        _, report = self.contrast(missing="La foto ubica el auto a las once, no toda la tarde.")
-        self.assertTrue(any("elegiste supports" in issue for issue in report["errors"]))
+        for missing in ("La foto ubica el auto a las once, no toda la tarde.", "Insuficiente", ["la hora"]):
+            _, report = self.contrast(missing=missing)
+            self.assertTrue(any("elegiste supports" in issue for issue in report["errors"]), missing)
         packet, _ = self.contrast()
         packet["review"]["critique"]["contrast"].append([{"verdict": "insufficient"}])
         self.assertTrue(any("otra forma" in issue for issue in check(packet)["errors"]))
