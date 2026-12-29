@@ -31,7 +31,9 @@ AUTOMATIC = re.compile(
 # Only a denial of that same verb counts. «Sin que toques nada la app responde sola» still claims it.
 DENIED = re.compile(r"\b(?:(?:no|ni|nunca|tampoco)\s+(?:siempre\s+)?(?:(?:lo|la|los|las|le|les|te|me)\s+)?|ningun[ao]?\s+\w+\s+|ningún\s+\w+\s+)$")
 # «No es del todo automático» denies it. In «no hacés nada y es automático» the denial belongs to another verb.
-DENIED_LABEL = re.compile(r"\b(?:no|sin|nunca|nada|tampoco|ningún|ninguna)\s+(?:(?!(?:y|que|porque|pero)\b)\w+\s+){0,4}$")
+DENIED_LABEL = re.compile(
+    r"(?:\bsin\s+(?:(?:tener|usar|nada|un|una|ningún|ninguna)\s+)*|"
+    r"(?:\b(?:no|nunca|tampoco|ningún|ninguna)|(?:^|[,;:])\s*nada)\s+(?:(?!(?:y|que|porque|pero|solo)\b)\w+\s+){0,4})$")
 SENTENCE = re.compile(r"[^.?!]+[.?!]*")
 QUESTION = "?"
 OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?)\b")
