@@ -121,7 +121,8 @@ def apply_framing_to_size(image, framing, zoom, size):
 class FramingTimeline:
     """Encuadres que cambian por corte en tiempos dados, con un leve acercamiento continuo dentro de cada uno."""
 
-    def __init__(self, keyframes):
+    def __init__(self, keyframes, *, rests=()):
+        self.rests = sorted(rests, key=lambda rest: rest.start)
         self.keyframes = sorted(keyframes, key=lambda keyframe: keyframe[0])
         self.times = [time for time, _ in self.keyframes]
         self.base_zooms = [coverage_zoom(framing, framing.zoom) for _, framing in self.keyframes]
@@ -135,7 +136,16 @@ class FramingTimeline:
         start_time, framing = self.keyframes[index]
         since_change = time - start_time
         until_change = self.times[index + 1] - time if index + 1 < len(self.times) else math.inf
-        zoom = self.base_zooms[index] + framing.push_per_second * max(0.0, since_change)
+        # Pause only the drift clock. Cuts and their transitions stay on video time.
+        elapsed = 0.
+        cursor = start_time
+        for rest in self.rests:
+            if rest.start >= time:
+                break
+            elapsed += max(0., rest.start - cursor)
+            cursor = max(cursor, rest.end)
+        elapsed += max(0., time - cursor)
+        zoom = self.base_zooms[index] + framing.push_per_second * elapsed
         return framing, zoom, since_change, until_change
 
     def between(self, start, end):

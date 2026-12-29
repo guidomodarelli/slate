@@ -1,4 +1,5 @@
 """Check the effective plan at the shared entry to stills and video, before drawing or mixing."""
+from collections import Counter
 from dataclasses import dataclass
 from math import ceil
 from pathlib import Path
@@ -74,6 +75,7 @@ class Direction:
     angles: int
     stages: int
     music: Path | None
+    cues: tuple
 
     @classmethod
     def measure(cls, plan):
@@ -86,15 +88,28 @@ class Direction:
                    sum(0 < time < duration for time in transition_times(plan)),
                    sum(isinstance(shot, PixelStageScene) or hasattr(shot, "blender_shot")
                        for shot in (getattr(scene, "scene", scene) for scene in plan.scenes)),
-                   Path(plan.music_path).resolve() if plan.music_path else None)
+                   Path(plan.music_path).resolve() if plan.music_path else None,
+                   tuple((sound.time, sound.kind, sound.level, sound.manual) for sound in audible))
 
-    def losses(self, current):
+    def losses(self, current, rests=()):
+        removed = Counter(self.cues) - Counter(current.cues)
+        approved = 0
+        for (time, kind, level, manual), count in removed.items():
+            if manual:
+                yield f"Falta la señal manual «{kind}» en {time:.3f} s. Confirmá el cambio con quien la marcó."
+            elif kind == "click" and level == SOUND_LEVEL_SUBTLE and any(
+                    rest.redundant_click == time for rest in rests):
+                approved += 1
+            elif rests:
+                yield f"Falta «{kind}» en {time:.3f} s fuera de una sustracción autorizada."
         if self.music and self.music != current.music:
             yield "Conservá la música elegida en la dirección de Kinetic."
         for key, label in (("sounds", "efectos de sonido"), ("pixel_sounds", "sonidos pixel"),
                            ("accents", "acentos sonoros"),
                            ("angles", "transiciones"), ("stages", "escenas animadas")):
             before, after = getattr(self, key), getattr(current, key)
+            if key == "sounds":
+                before -= approved
             if after < before:
                 yield f"Se redujeron los recursos de Kinetic ({label}, de {int(before)} a {int(after)})."
 
@@ -183,7 +198,7 @@ def check_direction(plan):
             isinstance(scene, TalkingScene) and scene.start <= 0 < scene.end for scene in plan.scenes):
         issues.append("Abrí con el hablante a cámara. Para voz en off usá presentador: auto en la pieza.")
     if preferences.dynamic:
-        issue = opening_issue(duration, transition_times(plan), _opening_tracks(plan.scenes))
+        issue = opening_issue(duration, transition_times(plan), _opening_tracks(plan.scenes), preferences.rests)
         if issue:
             issues.append(issue)
     if plan.music_path and preferences.music == "off":
@@ -210,7 +225,7 @@ def check_direction(plan):
     if plan.baseline is None:
         issues.append("Partí de build_job_plan para comparar los ajustes con la dirección de Kinetic.")
     else:
-        issues.extend(plan.baseline.losses(Direction.measure(plan)))
+        issues.extend(plan.baseline.losses(Direction.measure(plan), preferences.rests))
     graphics = (getattr(scene, "scene", scene) for scene in plan.scenes)
     stills = sum(scene.end - scene.start for scene in graphics if isinstance(scene, InsertScene) and scene.still)
     talking = [scene for scene in plan.scenes if isinstance(scene, TalkingScene)]
@@ -218,6 +233,6 @@ def check_direction(plan):
               for frame in scene_frames(scene)]
     issues.extend(direction_issues(duration, stills, sum(scene.end - scene.start for scene in talking),
                                    zoom_directions(widths), transition_times(plan),
-                                   [sound.time for sound in plan.sound_events]))
+                                   [sound.time for sound in plan.sound_events], preferences.rests))
     if issues:
         raise ValueError("Revisá la dirección kinética antes de renderizar. " + " ".join(issues))

@@ -15,13 +15,14 @@ Al final se pasan los tramos por el mismo chequeo del verificador (`checks.find_
 palabra, no se corta nada y se dice cuál.
 """
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import cutting_paths  # noqa: F401
 from checks import Word as CheckedWord, cut_point_problem, find_cut_problems  # noqa: E402
 from cut_settings import (AIR_TIGHT, ENDING_TAIL_AFTER_WORD_SECONDS, MAX_EDGE_SHIFT_SECONDS,  # noqa: E402
                           MIN_ENDING_TAIL_AFTER_WORD_SECONDS, MIN_LEAD_BEFORE_VOICE_SECONDS, MIN_OUT_TAIL_SECONDS, NEIGHBOR_GUARD_SECONDS, TIGHT_LEAD_BEFORE_VOICE_SECONDS,
                           TIGHT_TAIL_AFTER_WORD_SECONDS)
+from voice_pacing import ENDING, target_seconds
 from segment_requests import TimeRequest  # noqa: E402
 from settings import MIN_ONSET_RUN_SECONDS  # noqa: E402
 from thresholds import ENDING_PROBE_SECONDS, ENERGY_WINDOW_SECONDS  # noqa: E402
@@ -314,7 +315,15 @@ def _place_times(request, frames_per_second, duration):
     return PlacedSegment(start, end, request, aligned=start_aligned and end_aligned)
 
 
-def place_segments(words, resolved, masks, frames_per_second, duration, air=TIGHT_AIR, probe=None):
+def outgoing_air(air, word, ending):
+    """Reserve only the share not already supplied by the next clip's lead."""
+    if ending:
+        return replace(air, tail=sum(ENDING) / 2000)
+    target = target_seconds(word.text)
+    return replace(air, tail=max(air.tail, target - air.lead)) if target else air
+
+
+def place_segments(words, resolved, masks, frames_per_second, duration, air=TIGHT_AIR, probe=None, *, natural=False):
     """Places every segment with the air of air. probe (VerifierProbe): if given, a border where the verifier still
     hears the voice moves toward the silence. PlacementError with all the ones that cannot be placed."""
     placed, problems = [], []
@@ -324,8 +333,10 @@ def place_segments(words, resolved, masks, frames_per_second, duration, air=TIGH
                 placed.append(_place_times(item.request, frames_per_second, duration))
                 continue
             start, start_aligned = place_start(words, item.first_index, masks, frames_per_second, air, probe)
+            last = number == len(resolved)
+            outgoing = outgoing_air(air, words[item.last_index], last and air.ending_air) if natural else air
             end, end_aligned = place_end(words, item.last_index, masks, frames_per_second, duration,
-                                         is_last=number == len(resolved), air=air, probe=probe)
+                                         is_last=last, air=outgoing, probe=probe)
             first = words[item.first_index]
             previous_end = words[item.first_index - 1].end if item.first_index > 0 else 0.0
             lead = voice_onset(masks.speech, first, previous_end) - start

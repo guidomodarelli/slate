@@ -481,6 +481,11 @@ def join_clips(pieces, output, fps=None, force=False, on_step=None, *, size=None
         _write_json(staged["words"], words)
         with open(staged["txt"], "w", encoding="utf-8") as text_file:
             text_file.write(" ".join(str(word[WORD_TEXT_KEY]) for word in words) + "\n")
+        from voice_pacing import natural_pacing
+        if len(planned) > 1 and natural_pacing(staged["video"]):
+            from phrase_continuity import join_warnings
+            seams = [item["offset"] for item in planned[1:]]
+            warnings.extend(message for _, message in join_warnings(staged["video"], seams))
         _write_json(staged["cuts"], cuts)
         publish(staged, outputs)
     except BaseException:

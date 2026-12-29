@@ -13,7 +13,7 @@ def check_direction(context):
         frames = opening_frames(context.fps)
         tracks = ([element.boxes[frame] for frame in frames if frame in element.boxes]
                   for element in context.elements if element.kind == KIND_GRAPHIC and not element.letters)
-        issue = opening_issue(context.duration, context.transitions, tracks)
+        issue = opening_issue(context.duration, context.transitions, tracks, preferences.rests)
         if issue:
             yield finding(issue)
     for track in (context.sound or {}).get(SOUND_MUSIC_KEY) or []:
@@ -33,5 +33,5 @@ def check_direction(context):
     directions = zoom_directions(widths[frame] for frame in sorted(widths))
     sounds = effect_times(context.sound or {}, context.duration)
     for message in direction_issues(context.duration, len(stills) / context.fps, len(widths) / context.fps,
-                                    directions, context.transitions, sounds):
+                                    directions, context.transitions, sounds, preferences.rests if preferences else ()):
         yield finding(message)
