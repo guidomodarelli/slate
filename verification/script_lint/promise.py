@@ -18,7 +18,7 @@ CONTENT = re.compile(r"\b(?:ideas?|videos?|reels?|guiones|guion|historias?|publi
                      r"consejos?|trucos?)\b")
 PER_DAY = r"(?:todos los días|cada día|por día|al día|a diario|diari(?:as?|os))"
 DAILY_RATE = re.compile(rf"\s+{PER_DAY}\b")
-IMPLIED_RATE = re.compile(rf"\b(?:y|o) (?P<count>uno|una|{NUMBER}) (?:diario|{PER_DAY})\b")
+IMPLIED_RATE = re.compile(rf"\b(?:y|o) (?:otr[oa]s )?(?P<count>uno|una|{NUMBER}) (?:más )?(?:diario|{PER_DAY})\b")
 WEEK = r"(?:toda )?(?:la|una|tu) semana"
 MONTH = r"(?:todo )?(?:el|un|tu) mes"
 EVERY_DAY = re.compile(rf"\b(?:{PER_DAY}|{CONTENT.pattern} diario|para {WEEK}|toda la semana)\b")
@@ -116,7 +116,8 @@ def check_announcement(timeline, item, script, review, reject, flag):
                     for rate in IMPLIED_RATE.finditer(remainder):
                         amount = 1 if rate["count"] in ("uno", "una") else _amount(rate["count"])
                         promised.append(amount * (DAYS_A_MONTH if month else DAYS_A_WEEK))
-                needed = max(needed, period)
+                if CONTENT.search(remainder):
+                    needed = max(needed, period)
     for name, amounts in counts.items():
         if len(amounts) > 1:
             places = " y ".join(f"{amount} en {sections[0]}" for amount, sections in sorted(amounts.items()))

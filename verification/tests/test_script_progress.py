@@ -139,7 +139,9 @@ class PromiseTests(unittest.TestCase):
 
     def test_an_omitted_noun_can_refer_back_to_the_weekly_total(self):
         for extra, count in (("uno diario", 7), ("uno por día", 7), ("dos al día", 14),
-                             ("uno por día durante todo el mes", 30), ("uno para el lunes", 0)):
+                             ("uno por día durante todo el mes", 30), ("uno para el lunes", 0),
+                             ("otros dos por día", 14), ("dos más por día", 14),
+                             ("vos elegís cuál mostrar cada día", 0), ("te atiendo durante todo el mes", 0)):
             packet = reviewed()
             packet["script"]["partes"][1]["texto"] += f" Te doy dos videos para toda la semana y {extra}."
             packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}, {"at": "B1", "quote": "el taller"}]
