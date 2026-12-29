@@ -1,5 +1,5 @@
 {
-  "fingerprint": "a209bd789c0cb35693863c5df5d9e391e1d7347db9b9f28615218d132eda7d70",
+  "fingerprint": "6f4445556e50fcb65c3422a7e8205a904ddc6f73488c0c13a38283a2edfb601f",
   "profile": "guido",
   "viewer": "Quien vende algo por redes y acorta con inteligencia artificial las publicaciones que redactó.",
   "scope": "reach",
@@ -47,14 +47,14 @@
   "exploration": [
     {
       "motive": "contraste",
-      "says": "¿Ves la diferencia entre estas dos publicaciones?",
+      "says": "¿Ves la diferencia entre estas dos ofertas?",
       "question": "¿Qué cambió si parecen iguales?",
       "owes": "Se ven primero las dos placas y B1 dice la palabra que falta. De la comparación en un mismo encuadre se toma dejar quieto todo lo demás.",
       "kept": "G1"
     },
     {
       "motive": "decision",
-      "says": "¿Publicarías las dos así como están?",
+      "says": "¿Publicarías estas dos ofertas así como están?",
       "question": "¿Qué tendría de malo una de las dos?",
       "owes": "Mostrar en B4 qué va a esperar el cliente con la segunda.",
       "kept": "G2"
@@ -136,7 +136,7 @@
       "emotion": "curiosidad",
       "recognition": {
         "at": "G",
-        "quote": "estas dos publicaciones"
+        "quote": "estas dos ofertas"
       },
       "pattern": {
         "id": 11,
@@ -175,7 +175,7 @@
     },
     {
       "mode": "intrigue",
-      "trigger": "Publicarías las dos",
+      "trigger": "Publicarías estas dos ofertas",
       "emotion": "duda",
       "recognition": {
         "at": "G",
@@ -274,7 +274,7 @@
         "payoff": "La palabra que falta se ilumina."
       },
       {
-        "spoken": "¿Publicarías las dos",
+        "spoken": "¿Publicarías estas dos",
         "frame": "Un dedo está por tocar el botón de publicar.",
         "at": 0.25,
         "action": "El dedo frena y duda entre las dos versiones.",

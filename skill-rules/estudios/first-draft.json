@@ -10,7 +10,7 @@
     "tipo": "ninguno"
   },
   "gancho": {
-    "dice": "¿Ves la diferencia entre estas dos publicaciones?",
+    "dice": "¿Ves la diferencia entre estas dos ofertas?",
     "placa": "Ejemplo",
     "tomas": [
       {
@@ -22,7 +22,7 @@
   },
   "ganchos_extra": [
     {
-      "dice": "¿Publicarías las dos así como están?",
+      "dice": "¿Publicarías estas dos ofertas así como están?",
       "angulo": "Decidir antes de saber",
       "placa": "Ejemplo",
       "tomas": [
@@ -104,7 +104,7 @@
         {
           "plano": "detalle",
           "movimiento": "fija",
-          "accion": "La respuesta trae el texto corto y abajo la palabra quitada, «hasta». Una mano la encuentra en el original y vuelve a escribirla antes de publicar."
+          "accion": "La respuesta trae el texto corto y abajo la palabra quitada, «hasta». El original queda al lado. Una mano compara los dos renglones y vuelve a escribirla antes de publicar."
         }
       ]
     }
