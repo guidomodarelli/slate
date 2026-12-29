@@ -128,6 +128,29 @@ def refresh(packet):
 
 
 class ScriptTests(unittest.TestCase):
+    def test_sales_pitch_is_not_hidden_by_a_new_format_or_label(self):
+        error = ("ERROR: el aviso comercial no distingue el pedido efectivo. POR QUÉ: cambiar el formato no cambia "
+                 "la intención. CÓMO: revisá commercial_close en verification/script_lint/purpose.py.")
+        for intent, form, field, value, place in (
+                ("educar", "demo", "cierre", "Ya sabés cómo. Contratame para hacerlo.", "C1"),
+                ("educar", "comparacion", "cierre", "Si querés fotos así, contratame.", "C1"),
+                ("inspirar", "historia", "cierres_extra", ["Reservá tu asesoría hoy."], "C2"),
+                ("entretener", "sketch", "descripcion", "Escribime para contratar el servicio.", "D"),
+                ("educar", "texto_corto", "descripcion", "¡Comprá ahora!", "D"),
+                ("vender", "demo", "cierre", "Contratame para hacerlo.", ""),
+                ("educar", "demo", "cierre", "No hace falta que me contrates.", ""),
+                ("inspirar", "historia", "cierre", "Reservá un rato para escucharte.", ""),
+                ("entretener", "sketch", "cierre", "Dijo «comprá ahora» y se olvidó del precio.", ""),
+                ("educar", "tip", "cierre", "Escribime para contarme qué aprendiste.", "")):
+            with self.subTest(intent=intent, form=form, field=field):
+                packet = reviewed()
+                packet["script"].update(intencion=intent, forma=form, cierre="", cierres_extra=[], descripcion="")
+                packet["script"][field] = value
+                refresh(packet)
+                notices = [line for line in check(packet)["warnings"] if "purpose.sale" in line]
+                self.assertEqual([line.split("]")[0] for line in notices],
+                                 [f"[{place} purpose.sale"] if place else [], error)
+
     def test_sales_hooks_locate_a_hint_of_the_desired_outcome_in_each_opening(self):
         packet = reviewed()
         hook = packet["review"]["openings"][1]

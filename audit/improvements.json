@@ -4832,6 +4832,29 @@
         "verification/tests/test_visual_narrative.py",
         "skill-rules/revisor-reels.md"
       ]
+    },
+    {
+      "id": "M158",
+      "title": "Separar la intención de cada reel de la meta comercial de la cuenta",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "guidomodarelli/slate#230",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Cambiar de formato dejaba pasar el mismo pedido de contratación en piezas que querían enseñar, inspirar o entretener.",
+      "verified_by": "Los cinco ejemplos comerciales generan un aviso y los cinco contrastes quedan libres. El CLI muestra las tres advertencias de la tanda sintética. La lectura independiente compara el desenlace con el encargo y admite una campaña de venta pedida.",
+      "files": [
+        "profiles/guido.md",
+        "skill-rules/estudios/audience.md",
+        "skill-rules/preproduccion.md",
+        "skill-rules/revisor-guion.md",
+        "verification/script_lint/README.md",
+        "verification/script_lint/__init__.py",
+        "verification/script_lint/purpose.py",
+        "verification/tests/test_script_kit.py",
+        "verification/tests/test_script_lint.py"
+      ]
     }
   ],
   "renamed_paths": [

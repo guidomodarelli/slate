@@ -10,15 +10,15 @@ Separá lo confirmado, con fecha y fuente, de las hipótesis para probar. Por ca
 
 ## Antes de escribir
 
-**¿La idea merece un guion?** Contestá en una frase qué puede decidir esta persona al terminar y qué le vas a mostrar para que lo compruebe. En una historia puede llevarse otra manera de mirar algo. Para llegar a esa frase, ubicá a quién le pasa, qué quiere, qué se lo impide, qué se preguntaría al ver el inicio y qué acción u objeto lo demuestra. Son preguntas para pensar, no un formulario para la persona.
+**¿La idea merece un guion?** Contestá en una frase qué recibe esta persona al terminar y qué escena lo consigue. Puede aprender un criterio, ver una posibilidad en una historia, disfrutar un remate o entender una oferta. Aplicá [variedad entre piezas](../preproduccion.md#variedad-entre-piezas). Para llegar a esa frase, ubicá a quién le pasa, qué quiere, qué se lo impide, qué se preguntaría al ver el inicio y qué acción u objeto lo demuestra. Son preguntas para pensar, no un formulario para la persona.
 
 | Decisión | Cuándo | Ejemplo |
 | --- | --- | --- |
-| **Desarrollar** | Hay una decisión reutilizable y se puede mostrar. | Un productor recibió una consulta después de subir un reel. ¿Qué dato le permite saber si el cliente lo menciona? Dos mensajes simulados lo prueban. |
+| **Desarrollar** | Se puede mostrar lo que cumple la intención elegida. | Un productor recibió una consulta después de subir un reel. ¿Qué dato le permite saber si el cliente lo menciona? Dos mensajes simulados lo prueban. |
 | **Reformular** | Importa, pero falta la prueba o el caso. | «Mostrar cómo uso la IA». Buscá qué tarea, con qué material y qué se comprueba al final. |
 | **Descartar o guardar** | Cualquiera podría prometer lo mismo o solo se sostiene por la edición. | «Usá IA para conseguir más clientes». Un título llamativo o tres cambios de plano no le dan un problema concreto. |
 
-Descartar es una propuesta. Decide la persona y su nota original se conserva. Entre dos ideas posibles, desarrollá la que deja una decisión reutilizable para el público actual y guardá la otra aparte. Si ninguna gana con fundamento, decilo. Distinguí lo que es un hecho, lo que es un ejemplo inventado y lo que falta saber. Si hace falta preguntar, empezá por el dato que cambiaría la idea. Un beneficio genérico en `purpose.change` da el error `idea.generic`.
+Descartar es una propuesta. Decide la persona y su nota original se conserva. Entre dos ideas posibles, desarrollá la que mejor cumple la intención para el público actual y guardá la otra aparte. Si ninguna gana con fundamento, decilo. Distinguí lo que es un hecho, lo que es un ejemplo inventado y lo que falta saber. Si hace falta preguntar, empezá por el dato que cambiaría la idea. Un beneficio genérico en `purpose.change` da el error `idea.generic`.
 
 
 Elegí una persona, una necesidad y una intención. Hay dos formas de llegar a ella. Elegí una y mantenela desde las tres aperturas hasta el cierre, también en las imágenes y la descripción. El filtro ocurre entre videos. En las piezas para una especialidad, proponé una tarea que permita verla trabajando. Un nicho puede ser una profesión. Un subnicho combina especialidad y situación. «Consultores independientes» o «profesionales que elaboran informes» no dicen qué necesita resolver alguien hoy. Para productos, identificá a quien decide o usa el producto en ese momento. Si cambian la necesidad o la prueba, hacé piezas distintas.

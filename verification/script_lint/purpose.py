@@ -20,6 +20,28 @@ CONNECTORS = {"para", "con", "que", "quien", "mira", "puede", "podés", "poder",
               "inteligencia", "artificial"}
 
 
+# Only direct invitations at a sentence boundary. The reader resolves tone, examples and indirect offers.
+SALES_INVITATION = re.compile(
+    r"(?:^|[.!?…])\s*[¡¿]?(?:si querés\b[^.!?…,]*,\s*)?(?:contratame|contratanos|comprá (?:ahora|hoy)|"
+    r"(?:reservá|agendá) (?:tu|una) (?:asesoría|consultoría|demo)|"
+    r"(?:escribime|escribinos|contactame|contactanos) para (?:contratar|comprar|reservar|cotizar)\w*)\b"
+)
+
+
+def commercial_close(script, report):
+    """Surface a possible change of intent once per ending, even before the first review."""
+    if script.get("intencion") == "vender":
+        return
+    endings = [script.get("cierre"), *(script.get("cierres_extra") or [])]
+    fields = [(f"C{index}", text) for index, text in enumerate(endings, 1)]
+    fields.append(("D", script.get("descripcion")))
+    for label, text in fields:
+        if SALES_INVITATION.search(clean(text)):
+            report["warnings"].append(
+                f"[{label} purpose.sale] Hay una posible invitación de venta. ¿La pieza cumple su intención "
+                "sin contratar? Revisá el contexto y quitá el pedido si desvía el cierre.")
+
+
 def _generic(change):
     """A concrete situation next to the benefit makes the idea specific."""
     text = clean(change)
