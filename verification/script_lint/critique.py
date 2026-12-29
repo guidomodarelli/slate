@@ -86,7 +86,7 @@ def _readers(critique, reject):
     return readers
 
 
-def _first_reading(first, openings, readers, reject):
+def check_first_reading(first, openings, readers, reject):
     """The reaction was fixed before the rest of the script and stays available next to the final decision."""
     if not isinstance(first, dict):
         reject("first", "Falta la primera reacción. Prepará la lectura con verification/read_script.py.")
@@ -248,7 +248,7 @@ def check_critique(script, openings, timelines, review, report):
         problems.append(f"[critique.{code}] {reason}")
 
     readers = _readers(critique, reject)
-    _first_reading(critique.get("first"), openings, readers, reject)
+    check_first_reading(critique.get("first"), openings, readers, reject)
     _perspectives(critique, timelines, readers, reject)
     unresolved = _disagreements(critique, timelines, readers, reject)
     scores = _scores(critique, timelines, reject)
