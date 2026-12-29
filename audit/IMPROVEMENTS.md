@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 219 hechas (44 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 220 hechas (45 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (219)
+## Hecho (220)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -229,6 +229,7 @@
 | 2026-12-29 | *sin commit todavía* | M131 | **Pedí un caso en lugar de una lista y seguí cada consulta entre canales.** El plan visual aceptaba «Marca / Modelo / Año» como único texto, una consulta que saltaba de un comentario a WhatsApp y una respuesta que volvía a pedir el año. El guion aceptaba «una pregunta en persona» sin motivo. | Diez pruebas cubren los fallos y sus casos válidos, incluidos los nombres de campo que se enseñan y el cambio de canal mostrado. |
 | 2026-12-29 | *sin commit todavía* | M132 | **Contrastá si una cita correcta alcanza para lo que se promete.** «Ahorra 30 minutos» pedía respaldo y «treinta minutos» pasaba. Una foto de las 23 probaba una estadía de nueve a cinco si la cita era literal. | test_script_evidence.py cubre las dos formas de escribir una cifra, los tres pasos con dos entregas, la foto de otro horario y una cita correcta que no alcanza. Los montos grandes en dígitos o palabras se leen igual, sin confundir años, modelos ni direcciones. Cada corrección saca solo su aviso. |
 | 2026-12-29 | *sin commit todavía* | M133 | **Separá un error comprobado de una opinión y de una estimación en cada lectura.** El informe devolvía la decisión y el promedio. Para saber qué frase tenía un error, una objeción o un riesgo sin medir había que abrir la revisión privada. | Las pruebas de test_script_critique.py cubren los tres tipos, un rechazo con diez de promedio, una nota pendiente, la primera impresión y que el material con el que se comprobó un error no salga de la revisión. |
+| 2026-12-29 | *sin commit todavía* | M134 | **Guardá una tanda de guiones con una revisión propia para cada uno.** Una tanda se guardaba con un comando por guion y un resumen a mano. Era fácil dar por leído uno que solo acompañaba a otro aprobado. | La prueba de test_script_kit.py pasa un lote con el ejemplo revisado y otro sin revisión por el verificador real. Solo el segundo queda observado. También comprueba que el público no salga de la carpeta. |
 
 ## En curso (1)
 
