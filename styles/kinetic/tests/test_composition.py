@@ -174,3 +174,12 @@ def test_reading_time_takes_priority_over_the_number_of_stacks():
     words = [dict(word=word, start=index * .9, end=index * .9 + .85)
              for index, word in enumerate("Hoy pagás menos dinero".split())]
     assert list(_chunks(words, set(), 3.6, None)) == [range(2), range(2, 4)]
+
+
+def test_next_entrance_cannot_steal_the_previous_captions_reading_time():
+    words = [dict(word=word, start=start, end=start + .35)
+             for word, start in zip("Hoy vas muy bien".split(), [0., .40, .84, 1.24])]
+    captions = [block for block in _captions(words, 2.08, []) if isinstance(block, WordBlock)]
+    assert [block.layout_label().casefold() for block in captions] == ["hoy vas muy bien"]
+    block, = captions
+    assert block.end - block.words[-1].start - block.entrance_seconds == pytest.approx(.84)
