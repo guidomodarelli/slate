@@ -23,7 +23,7 @@ Quien coordina registra cada intento en [Consumo por entrega](../verification/di
 
 1. `start` muestra **una** apertura con una letra, elegida al azar, sin notas, ángulo, título ni desarrollo. Leela como alguien que pasa el dedo y no conoce la cuenta.
 2. Leé primero lo que se alcanza a oír al segundo, a los tres y a los seis, con su imagen. En el archivo de la reacción indicá `by`, qué se entiende en cada momento (`seconds`, con `1`, `3` y `6`), qué entendiste al final (`understood`), qué esperás descubrir (`expects`), por qué te irías (`leave`) y si mejora empezando por la segunda frase (`secondLine`). Si sin la imagen no se entiende o se pierde el motivo para seguir, sumá `needsImage` y explicá qué habría que ver. Si la imagen solo ayuda, no hace falta. `react` la guarda una sola vez y muestra la siguiente. Repetilo hasta terminar. Así una apertura no contesta la pregunta de otra antes de tiempo. La primera es la más limpia, y `shown` conserva el orden. Que las siguientes ya no sean del todo a ciegas es lo esperado y no cambia `context`. Las letras no dicen qué número tiene cada apertura. `reveal` las ordena como `G1`, `G2` y `G3`. Si una apertura tiene una sola frase, anotalo en `secondLine`.
-3. Con todas guardadas, `reveal` muestra el guion entero y arma `first`. Copialo tal cual. La primera reacción se conserva aunque después cambies de opinión.
+3. Con todas guardadas, `reveal` muestra el guion y arma `first`. La copia omite los registros de resultados y las evaluaciones posteriores. Mantenelos aparte hasta que el lector fije su dictamen. Antes de empezar, comprobá que nadie haya pegado esos datos dentro de la propia locución o de las notas de producción. Copialo tal cual. La primera reacción se conserva aunque después cambies de opinión.
 
 Si ya conocías el final, pedí la lectura a otra persona. Si no se puede, declaralo con `context: "exposed"` y contá en `saw` qué habías visto. También cuenta haber visto recomendaciones o notas de otra IA. La lectura sirve para detectar fallas. Para aprobar hace falta una primera reacción limpia. El control evita adelantos por descuido. No impide que alguien abra el archivo por su cuenta.
 
@@ -60,7 +60,7 @@ En `skeptic` hace falta una contraprueba breve incluso con `clear`. Evitá repet
 
 Cada mirada cita una frase, placa o toma y dice qué observó. Con `verdict: "clear"` no hay objeción, y es una respuesta válida. Con `"objection"` proponé el cambio en `fix`. **No inventes defectos ni elogios para completar.** Dos miradas con el mismo texto se devuelven.
 
-**Desacuerdos.** Si el autor o dos lectores piensan distinto, anotá en `disagreements` el tema, qué sostuvo cada uno y cómo se resolvió. No se decide por cantidad de votos. Sin resolución no se aprueba. Si las notas ya piden reescribir o replantear, esa decisión se mantiene.
+**Desacuerdos.** Si el autor o dos lectores piensan distinto, anotá en `disagreements` el tema, qué sostuvo cada uno y, en `resolution`, cómo se resolvió, con `at` y `quote` del tramo que lo demuestra. No se decide por cantidad de votos. Sin resolución no se aprueba. Si las notas ya piden reescribir o replantear, esa decisión se mantiene.
 
 ## El mapa
 
@@ -79,6 +79,7 @@ En `question` anotá qué se sigue preguntando quien mira al terminar el tramo, 
 
 - **`risk`, el primer lugar donde alguien se iría.** Citá la frase, el motivo (`why`), el cambio (`fix`) y el efecto que esperás (`effect`). Es `basis: "hypothesis"` hasta que alguien lo mire. `"measured"` requiere la fuente en `source`. Lo mismo vale para las emociones, la confianza o las ganas de compartir. Si no hay un riesgo claro, explicalo en `none`.
 - **`action`, lo que le saldría hacer sin que se lo pidan.** Elegí una sola entre `comment`, `save`, `share`, `follow`, `visit` y `ask`, acorde al objetivo, y citá qué parte lo provoca. El pedido final no cuenta. Puede no haber ninguna.
+- **`transfer`, otro caso.** Repetir el título no es aprender. Inventá una situación parecida que el guion no cuente (`case`) y resolvela solo con lo que dice (`answer`), citando la frase que usaste. Si pudiste, `verdict: "solved"`. Si no, `"stuck"` y en `fix` el dato o criterio mínimo que falta. Con `stuck` el guion no se aprueba. Si la pieza no enseña, explicalo en `none`. Con `educar` no se puede omitir.
 - **`order`, otro orden posible.** Contá la alternativa, cuál queda (`original` o `alternative`) y por qué.
 
 ## El contraste de las pruebas
@@ -153,6 +154,7 @@ En `critique`, dentro de la [revisión privada](../verification/script_lint/READ
     "risk": {"at": "B2", "quote": "…", "why": "…", "fix": "…", "effect": "…", "basis": "hypothesis"},
     "contrast": [{"by": "Lectura externa", "at": "B2", "field": "text", "quote": "…", "concludes": "…", "verdict": "supports"}],
     "action": {"kind": "share", "at": "B1", "quote": "…", "why": "…"},
+    "transfer": {"case": "…", "answer": "…", "verdict": "solved", "at": "B2", "quote": "…"},
     "order": {"alternative": "…", "keep": "original", "why": "…"},
     "best": {"at": "G2", "why": "…"},
     "proposal": "…"

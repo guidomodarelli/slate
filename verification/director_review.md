@@ -11,9 +11,15 @@ La [plantilla del revisor](../skill-rules/revisor-reels.md) sirve para juzgar el
 
 Separá los dictámenes hasta haber comprobado por tu cuenta el momento más arriesgado del MP4. Después reproducí el fragmento de cada objeción decisiva y resolvé contra la misma versión. En el registro existente dejá segundo o toma, efecto comprobado y fundamento de conservar, corregir o rectificar. Si falta una palabra que cambia el sentido, frená aunque el resto apruebe. Si se oye intacta, descartá la objeción. Sin acceso al tramo o con conflicto determinante sin resolver, el criterio sigue pendiente. La mayoría y el promedio nunca resuelven ese conflicto.
 
+Anotá en `disagreements` cada opinión que no coincidió, o dejá la lista vacía. `keep` descarta la objeción con lo que comprobaste. `fix` la confirma e impide entregar este archivo, aunque las notas alcancen. Sin `decision` o `evidence` queda pendiente. Al corregir, empezá la lista de nuevo sobre el video nuevo.
+
+```json
+{"criterion": "sound", "at": 4.1, "between": [{"by": "Editorial", "position": "Está listo."}, {"by": "Realización", "position": "No se oye el «no»."}], "evidence": "En mono y bajo el golpe tapa el «no» completo.", "decision": "fix"}
+```
+
 ## Formato
 
-El objeto raíz tiene `video_sha256`, `reviewer`, `criteria` y los [campos de cobertura y revisión creativa](#cobertura-y-revisión-creativa). En `reviewer` identificá a los responsables con `{"editorial": "nombre", "realization": "nombre"}`. Usá el mismo nombre si una sola persona hizo las dos pasadas. Registrá quién completó cada tramo en `coverage`. En `criteria` usá las ocho claves de la tabla. Cada observación contiene el segundo `at` dentro del video, una evidencia concreta y distinta en `evidence` y la lista `deductions`. Para sonido confirmá la escucha completa con `"listened": true`.
+El objeto raíz tiene `video_sha256`, `reviewer`, `criteria`, `disagreements` y los [campos de cobertura y revisión creativa](#cobertura-y-revisión-creativa). En `reviewer` identificá a los responsables con `{"editorial": "nombre", "realization": "nombre"}`. Usá el mismo nombre si una sola persona hizo las dos pasadas. Registrá quién completó cada tramo en `coverage`. En `criteria` usá las ocho claves de la tabla. Cada observación contiene el segundo `at` dentro del video, una evidencia concreta y distinta en `evidence` y la lista `deductions`. Para sonido confirmá la escucha completa con `"listened": true`.
 
 | Clave | Qué se comprueba |
 | --- | --- |

@@ -23,8 +23,11 @@ El control de guiones se ejecuta al guardar con revisión. En un montaje existen
 | `case`, `sender`, `receiver` | Qué consulta es, quién escribe y quién la recibe. |
 | `channel` | `comentario`, `directo`, `historia`, `whatsapp`, `llamada`, `correo` o `presencial`. Si cambia dentro del caso, `handoff` cuenta cómo se ve el paso. |
 | `origin` | `ejemplo` con `identified`, que dice cómo se reconoce, o `documentado` con `source`. |
+| `under` | En un comentario, la publicación donde está. |
 | `gives`, `asks` | Los datos que quedan a la vista con su valor y los que se piden. |
 | `when` | Opcional. El horario que se lee, por ejemplo `2026-03-05 15:30`. |
+
+Si de la consulta sale otra publicación, la escena que la muestra lleva `publishes` con `publication`, `case` y `title`. Por ejemplo `{"publication": "Reel del primer auto", "case": "Consulta por el Audi", "title": "¿Es tu primer auto?"}`. Se devuelve si el comentario está en la misma publicación que inspiró, si la publicación aparece antes que la consulta o si el título solo repite palabras del mensaje. Un título que repite la idea con otras palabras lo juzga quien revisa.
 
 Vuelve a corrección si se salta de canal sin mostrarlo, si se pide un dato que ya está a la vista, si cambia el auto o si la respuesta queda antes que la pregunta. Con voz, un mensaje sin `exchange` también se devuelve, tanto al guardar el guion como antes de renderizar. En una pieza sin voz se controla lo que esté declarado.
 
@@ -58,9 +61,13 @@ Completá `narrative` dentro del [registro de dirección de esa versión](../dir
 | `comparison`, `casual`, `hook`, `reading`, `interest`, `layers`, `regression` | Contraste entre historias, esfuerzo del público, gancho, textos, interés, experiencia completa y efectos secundarios de cambios. |
 | `retained` | Identificadores ordenados de los apoyos visibles en autonomía. |
 | `diagnostic` | Si se hizo, `sha256` y `observation` de la copia sin palabras. |
-| `scenes` | Un registro por toma en orden con `id`, `at`, `observed`, `utility`, `load`, `continuity`, `dependency` y justificación si corresponde. |
+| `scenes` | Un registro por toma en orden con `id`, segundo observado `at`, acción comprendida `observed`, ayuda útil `aid`, textos leídos `shown`, decisión `decision`, `utility`, `load`, `continuity`, `dependency` y justificación si corresponde. |
 | `ratings` | Una entrada con `at`, `score` de 1 a 10 y `evidence` propia por cada clave de [la rúbrica](rubric.py). El gancho se justifica dentro de los dos primeros segundos. |
 | `round`, `findings` | Ronda entre 1 y 3 y hallazgos acumulados de la revisión. |
+
+Anotá en `aid` qué facilitó entender la acción o qué se entendió sin ayuda. En `decision` indicá la corrección y su efecto o el motivo para conservar el plano. Si queda una corrección pendiente, vinculala en `findings` a esa toma. Distinguí el segundo previsto en el plan del segundo que viste en el MP4.
+
+En `shown` transcribí lo que llegaste a leer en la entrega completa. Usá el identificador y el valor exacto de cada texto, por ejemplo `{"turno": "jueves 15:30"}`, o `{}` si no hubo texto. Compará con el plan después de mirar. Un valor ausente, cambiado o agregado devuelve la toma a revisión. Los bloques y objetos medidos requieren también su layout. Para textos integrados sin medición, el contraste depende de la lectura independiente. La pista accesible se verifica aparte en el MP4 con voz. Un SRT en `review/` sirve de referencia y por sí solo deja la entrega pendiente.
 
 Cada hallazgo tiene `scene`, `at`, `problem`, `impact`, `cause`, `fix`, `owner`, `severity` y `status`. Usá `critica`, `correccion` o `sugerencia`. Solo una sugerencia puede quedar en `conservar` con `reason`. Para marcar `corregido` registrá el cambio observado en `result` y la comprobación de regresión en `regression`. Un fallo crítico pendiente bloquea siempre.
 

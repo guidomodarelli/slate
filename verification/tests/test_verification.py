@@ -599,7 +599,7 @@ def test_version_review_blocks_upload_until_the_actual_reel_has_timed_evidence()
     from pathlib import Path
     from reel_contracts import video_digest
     from review_fixture import case
-    from visual_narrative.accessibility import captions_path, subtitles
+    from visual_narrative.accessibility import captions_path, include_subtitles, subtitles
     from visual_narrative.media import proof_path
     from visual_narrative.plan import AUTONOMY, story_path
     from visual_narrative.review import capture_reading
@@ -638,7 +638,8 @@ def test_version_review_blocks_upload_until_the_actual_reel_has_timed_evidence()
         subprocess.run([FFMPEG, "-v", "error", "-i", reel, "-c:v", "copy", "-an", str(proof)], check=True)
         first["source_sha256"] = video_digest(proof)
         digest = capture_reading(reel, first, 2)
-        captions = json.loads(Path(reel).with_suffix(WORDS_SUFFIX).read_text(encoding="utf-8"))
+        transcript = Path(reel).with_suffix(WORDS_SUFFIX)
+        captions = json.loads(transcript.read_text(encoding="utf-8"))
         captions_path(reel).write_text(subtitles(captions, 2), encoding="utf-8")
         # The test tone is entirely synthetic, without a camera or recorded human voice.
         Path(version, "project.txt").write_text(f"voz: generada | {video_digest(reel)}\n", encoding="utf-8")
@@ -648,7 +649,14 @@ def test_version_review_blocks_upload_until_the_actual_reel_has_timed_evidence()
                                      autonomy_sha256=first["source_sha256"])
         _write_json(report, {**evidence, **reviewed, "video_sha256": video_digest(reel), "criteria": criteria})
         code, message = _hook(command, folder)
+        assert code == EXIT_BLOCK and "subtítulos" in message and "MP4" in message, message
+
+        include_subtitles(reel, transcript, 2, FFMPEG)
+        Path(version, "project.txt").write_text(f"voz: generada | {video_digest(reel)}\n", encoding="utf-8")
+        _write_json(report, {**evidence, **reviewed, "video_sha256": video_digest(reel), "criteria": criteria})
+        code, message = _hook(command, folder)
         assert code == EXIT_ALLOW, message
+        assert video_digest(proof.parent.parent / "primera-mirada.json") == digest
         alternate = os.path.join(version, "consulta.words.json")
         _write_json(alternate, [{"word": "Te", "start": .2, "end": .8},
                                 {"word": "preguntan", "start": 1., "end": 1.4}])
@@ -1844,10 +1852,12 @@ def test_local_speech_overlap_rejects_broken_measurements():
         reel = _sound_record(folder, [])
         record, path = load_sound_record(reel)
         assert path == companion_path(reel, SOUND_SUFFIX)
-        peak = {SOUND_EFFECT_TIME_KEY: 0, SOUND_OVERLAP_DB_KEY: -1.1}
-        for invalid in (None, {}, [None], [{}], [{**peak, SOUND_EFFECT_TIME_KEY: -0.1}],
+        peak = {SOUND_EFFECT_TIME_KEY: .025, SOUND_OVERLAP_DB_KEY: -1.1, "start": 0, "end": .06, "window_db": [-1.1, -2]}
+        for invalid in (None, {}, [None], [{}], [{**peak, "window_db": []}], [{**peak, "window_db": [-1.1]}],
+                        [{**peak, "window_db": [True, -1.1]}], [{**peak, "window_db": [-2, -2]}], [{**peak, SOUND_EFFECT_TIME_KEY: -0.1}],
                         [{**peak, SOUND_EFFECT_TIME_KEY: True}], [{**peak, SOUND_EFFECT_TIME_KEY: float("nan")}],
-                        [{**peak, SOUND_OVERLAP_DB_KEY: 10 ** 500}],
+                        [{**peak, SOUND_OVERLAP_DB_KEY: 10 ** 500}], [{**peak, "start": .04}], [{**peak, "end": .01}],
+                        [{SOUND_EFFECT_TIME_KEY: .02, SOUND_OVERLAP_DB_KEY: -1.1}],
                         [{**peak, SOUND_OVERLAP_DB_KEY: "4"}], [{**peak, SOUND_OVERLAP_DB_KEY: float("inf")}]):
             with open(path, "w", encoding="utf-8") as target:
                 json.dump({**record, SOUND_SPEECH_OVERLAPS_KEY: invalid}, target)

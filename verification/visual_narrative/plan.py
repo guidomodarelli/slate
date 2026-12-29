@@ -42,7 +42,7 @@ def require(record, keys, where):
     if not isinstance(record, dict):
         raise ValueError(f"{where} requiere un registro")
     for key in keys:
-        value = clean(record.get(key))
+        value = re.sub(r"^[\W_]+|[\W_]+$", "", clean(record.get(key)))
         if value in UNFINISHED or not any(char.isalnum() for char in value):
             raise ValueError(f"{where} · completá {key}")
 
@@ -168,16 +168,15 @@ def text_inventory(scenes):
 
 def check_layout_coverage(scenes, layout):
     """Match measured label groups, native letters and shots to the board regardless of JSON order."""
-    if layout is None:
-        return
+    inventory = text_inventory(scenes)
+    elements = layout.elements if layout is not None else ()
     actual = {}
-    labels = [item for item in layout.elements if item.kind != KIND_TEXT and item.letters]
-    for item in text_words(layout.elements) + labels:
+    labels = [item for item in elements if item.kind != KIND_TEXT and item.letters]
+    for item in text_words(elements) + labels:
         if not item.boxes:
             continue
         key = text_block_of(item.id) or item.id
         actual.setdefault(key, []).append(item)
-    inventory = text_inventory(scenes)
     for key, parts in actual.items():
         entry = inventory.get(key)
         if not entry or not text_visible(entry, COMPLETE):
@@ -192,8 +191,10 @@ def check_layout_coverage(scenes, layout):
                 start = min(min(part.boxes) for part in actual[key]) / layout.fps
                 if not scene["at"] - 1 / layout.fps <= start < scene["until"]:
                     raise ValueError(f"{key} no comienza en la escena declarada")
-            elif key.startswith(("text-", "animated-shot-")) and text_visible(element, COMPLETE):
+            elif key.startswith(("text-", "animated-shot-")) and delivered(element):
                 raise ValueError(f"falta en el montaje el texto previsto {key}")
+    if layout is None:
+        return
     for name, frames in layout.blender.items():
         if frames and not any(scene["at"] <= min(frames) / layout.fps and
                               max(frames) / layout.fps < scene["until"] for scene in scenes):

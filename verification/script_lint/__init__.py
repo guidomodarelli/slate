@@ -13,6 +13,7 @@ from .intrigue import check_curiosity, opening_signals
 from .patterns import check_catalog, check_support, selection
 from .promise import check_announcement, check_status
 from .purpose import check_change, check_purpose
+from .spoken import check_spoken
 from .timeline import OPENING, Timeline, clean
 from .variety import compare_openings
 from .voice import check_channel, check_voice
@@ -134,6 +135,7 @@ def check(packet):
     current_review = review if isinstance(review, dict) and review.get("fingerprint") == report["fingerprint"] else {}
     check_voice(script, openings, current_review, lambda code, reason: _decision(current_review, report, code, reason))
     check_channel(script, openings, lambda code, reason: _decision(current_review, report, code, reason))
+    check_spoken(script, openings, lambda code, reason: _decision(current_review, report, code, reason))
     for index, notice in enumerate(packet["notices"], 1):
         _decision(current_review, report, f"kit.{index}", notice)
     if not isinstance(review, dict) or review.get("fingerprint") != report["fingerprint"]:

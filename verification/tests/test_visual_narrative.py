@@ -17,7 +17,7 @@ from reel_contracts import KIND_TEXT, video_digest  # noqa: E402
 from results import ERROR, INFO, OK  # noqa: E402
 from thresholds import FFMPEG, FFPROBE  # noqa: E402
 from visual_narrative.accessibility import captions_path, include_subtitles, subtitles, verify_subtitles  # noqa: E402
-from visual_narrative.media import proof_path  # noqa: E402
+from visual_narrative.media import _captions, proof_path  # noqa: E402
 from visual_narrative.plan import (AUTONOMY, COMPLETE, DIAGNOSTIC, check_layout_coverage, check_story,
                                    story_path, text_inventory, text_visible)  # noqa: E402
 from visual_narrative.production import before_render, check_recording  # noqa: E402
@@ -284,6 +284,42 @@ class ConcreteExampleTests(unittest.TestCase):
         self.second["exchange"]["when"] = "a la tarde"
         self.returned("escribí when")
 
+    def publish(self, **changes):
+        self.last["publishes"] = {"publication": "Reel del primer auto", "case": "Consulta por el Audi",
+                                  "title": "¿Es tu primer auto? Mirá qué datos te van a pedir", **changes}
+
+    def test_a_reel_never_receives_the_comment_that_inspired_it(self):
+        self.publish()
+        self.assertEqual(len(self.check()), 3)
+        self.publish(publication="reel de un auto usado")
+        self.returned("no pudo recibir la consulta que la inspiró")
+        self.publish()
+        self.assertEqual(len(self.check()), 3)
+
+    def test_the_inquiry_comes_first_and_both_publications_are_named(self):
+        self.publish()
+        self.first["publishes"] = {**self.last.pop("publishes"), "case": "Otra consulta"}
+        self.returned("antes que la consulta")
+        del self.first["publishes"]
+        self.publish()
+        del self.first["exchange"]["under"]
+        self.returned("en qué publicación está el comentario")
+
+    def test_a_comment_waits_until_its_publication_exists(self):
+        other = {**self.first["exchange"], "case": "Consulta por un Fiat", "under": "Reel del primer auto", "gives": {}}
+        self.second["exchange"] = other
+        self.publish()
+        self.returned("antes de que se publique")
+        self.second["publishes"] = {**self.last.pop("publishes")}
+        self.second["exchange"], self.last["exchange"] = {**self.first["exchange"], "gives": {}}, other
+        self.assertEqual(len(self.check()), 3)
+
+    def test_a_title_that_only_repeats_the_inquiry_goes_back(self):
+        self.publish(title="¿Cuánto me saldría asegurar un Audi A3 2020?")
+        self.returned("el título repite la consulta")
+        self.publish(title="")
+        self.returned("title")
+
     def test_an_example_is_recognisable_and_never_passes_as_a_real_client(self):
         del self.first["exchange"]["identified"]
         self.returned("se reconoce que es un ejemplo")
@@ -305,6 +341,77 @@ class ConcreteExampleTests(unittest.TestCase):
             check_recording(self.story, words, None, silent=False)
         self.story["hooks"][0]["silent_reason"] = "La historia se entiende sin voz."
         self.assertEqual(len(check_recording(self.story, [], None, silent=True)), 3)
+
+
+class VisualReadingTests(unittest.TestCase):
+    def test_each_shot_needs_an_aid_and_an_editing_decision(self):
+        for field in ("aid", "decision"):
+            for stub in ("pendiente", "Pendiente.", "¿OK?", "«N/A»", "¡A definir…!"):
+                with self.subTest(field=field, stub=stub):
+                    story, first, report = case()
+                    report["narrative"]["scenes"][0][field] = stub
+                    with self.assertRaisesRegex(ValueError, f"caida .*{field}"):
+                        assess(report, first, story, story["scenes"], 2)
+
+    def test_complete_reading_separates_an_explanation_from_a_discarded_label(self):
+        story, first, report = case()
+        base = text_inventory(example()["scenes"])["entrada"]
+        story["scenes"][0]["text"] = [
+            dict(base, id="title", role="explicativo", value="Elegí la fecha"),
+            dict(base, id="extra", role="redundante", value="Calendario", keep=False),
+        ]
+        note = report["narrative"]["scenes"][0]
+        note.pop("shown")
+        with self.assertRaisesRegex(ValueError, "caida .*shown"):
+            assess(report, first, story, story["scenes"], 2)
+        note["shown"] = {"title": "Elegí la fecha", "extra": "Calendario"}
+        with self.assertRaisesRegex(ValueError, "caida .*extra"):
+            assess(report, first, story, story["scenes"], 2)
+        note["shown"] = {"title": "Elegí la fecha"}
+        self.assertEqual(assess(report, first, story, story["scenes"], 2), 9)
+
+    def test_restoring_the_label_keeps_the_first_reading_in_both_formats(self):
+        for source, label, action, aid, decision in (
+            ("rotulo", "Martes", "Señala el día y vuelve a cámara.",
+             "El rótulo ubica el día.", "Conservarlo mientras señala el martes."),
+            ("interfaz", "15:30", "El horario seleccionado pasa al comprobante.",
+             "La hora confirma qué turno eligió.", "Repetir la hora al confirmar.")):
+            with self.subTest(source=source):
+                story, first, report = case()
+                original = copy.deepcopy(first)
+                tag = dict(text_inventory(example()["scenes"])["entrada"], id="turno", source=source,
+                           role="informativo", value=label)
+                story["scenes"][0]["text"] = [tag]
+                review = report["narrative"]
+                review["retained"] = ["turno"]
+                note = review["scenes"][0]
+                note.update(observed=action, aid=aid, decision=decision, shown={"turno": label})
+                self.assertEqual(assess(report, first, story, story["scenes"], 2), 9)
+                saved = copy.deepcopy(report)
+                for missing in ({}, {"turno": "Otro dato"}):
+                    note["shown"] = missing
+                    with self.assertRaisesRegex(ValueError, "caida .*turno"):
+                        assess(report, first, story, story["scenes"], 2)
+                note["shown"] = {"turno": label}
+                self.assertEqual(assess(report, first, story, story["scenes"], 2), 9)
+                self.assertEqual(first, original)
+                self.assertEqual(report, saved)
+
+    def test_review_copy_of_captions_cannot_replace_the_mp4_track(self):
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder, "reel_v1.mp4")
+            reference = captions_path(video)
+            reference.parent.mkdir()
+            transcript = timed_words()
+            reference.write_text(subtitles(transcript, 2), encoding="utf-8")
+            words = [Word(item["word"], item["start"], item["end"]) for item in transcript]
+            with self.assertRaisesRegex(ValueError, "subtítulos.*MP4"):
+                _captions(video, words, 2, [{"codec_type": "video"}, {"codec_type": "audio"}])
+
+    def test_measured_letters_cannot_disappear_with_the_layout(self):
+        for key in ("text-0001", "animated-shot-00000-clock"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                check_layout_coverage([dict(text=[dict(id=key, role="informativo")])], None)
 
 
 class RubricTests(unittest.TestCase):
@@ -436,6 +543,7 @@ class ReleaseTests(unittest.TestCase):
         self.layout = Layout((180, 320), 25, 50, elements, False)
         self.review = self.report["narrative"]
         self.review["retained"] = ["text-0002"]
+        self.review["scenes"][0]["shown"] = {"text-0001": "Mirá el trabajo", "text-0002": "Entrada"}
         self.movie(self.video, explanation=True, audio=True)
         self.audio_digest = self.stream("a:0")
         self.video_digest = self.stream("v:0")

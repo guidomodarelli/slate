@@ -112,17 +112,14 @@ def _captions(video, words, duration, streams):
         raise ValueError("falta la pista de audio de la experiencia completa")
     tracks = [stream for stream in streams if stream["codec_type"] == "subtitle"]
     external = captions_path(video)
-    if not tracks and not external.is_file():
-        raise ValueError("faltan los subtítulos de accesibilidad en la entrega")
+    if not tracks:
+        raise ValueError("faltan los subtítulos de accesibilidad en el MP4 de entrega")
     transcript = [dict(word=word.text, start=word.start, end=word.end) for word in words]
-    content = []
+    text = _read([FFMPEG, "-nostdin", "-v", "error", "-i", str(video), "-map", "0:s:0",
+                  "-f", "srt", "-"]).decode("utf-8")
+    verify_subtitles(text, transcript, duration)
     if external.is_file():
-        content.append(external.read_text(encoding="utf-8-sig"))
-    if tracks:
-        content.append(_read([FFMPEG, "-nostdin", "-v", "error", "-i", str(video), "-map", "0:s:0",
-                              "-f", "srt", "-"]).decode("utf-8"))
-    for text in content:
-        verify_subtitles(text, transcript, duration)
+        verify_subtitles(external.read_text(encoding="utf-8-sig"), transcript, duration)
 
 
 def check_media(video, scenes, layout, duration, words, silent, review):
