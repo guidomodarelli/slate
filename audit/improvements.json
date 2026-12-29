@@ -4528,10 +4528,12 @@
       "source": "Tareas #137 y #138 de la épica #122.",
       "date": "2026-12-29",
       "commit": null,
-      "evidence": "El plan visual aceptaba «Marca / Modelo / Año» como único texto, una consulta que saltaba de un comentario a WhatsApp y una respuesta que volvía a pedir el año. El guion aceptaba «una pregunta en persona» sin motivo.",
-      "verified_by": "Diez pruebas cubren los fallos y sus casos válidos, incluidos los nombres de campo que se enseñan y el cambio de canal mostrado.",
+      "evidence": "El plan visual aceptaba «Marca / Modelo / Año» como único texto, una consulta que saltaba de un comentario a WhatsApp y una respuesta que volvía a pedir el año. El guion aceptaba «una pregunta en persona» sin motivo. El ejemplo declaraba el auto completo y el año, pero dejaba volver a pedir la marca y el modelo.",
+      "verified_by": "Los controles del ejemplo cubren los nombres de campo que se enseñan y el cambio de canal mostrado. Se rechaza volver a pedir auto, marca, modelo o año. La localidad sigue disponible como dato nuevo.",
       "files": [
         "verification/visual_narrative/exchange.py",
+        "verification/visual_narrative/README.md",
+        "verification/tests/test_visual_narrative.py",
         "verification/script_lint/voice.py",
         "skill-rules/narrativa-visual.md",
         "skill-rules/estudios/concrete-example.story.json"

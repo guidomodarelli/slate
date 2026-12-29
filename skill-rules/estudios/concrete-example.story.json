@@ -72,6 +72,8 @@
         "when": "2026-03-05 10:12",
         "gives": {
           "auto": "Audi A3",
+          "marca": "Audi",
+          "modelo": "A3",
           "año": "2020"
         }
       }
