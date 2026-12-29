@@ -56,6 +56,8 @@ def load(path):
         raise ReportError(f"El control no aceptó la lectura de {name}. Corregí lo que lista {checked.name} y repetilo.")
     if reading["critique"] != critique_key(critique):
         raise ReportError(f"{path.name} cambió después del control. Repetí el control antes de armar el informe.")
+    if not isinstance(critique.get("transfer"), dict):
+        raise ReportError(f"Falta la prueba de transferencia (transfer) en {path.name}. Completá la revisión y repetí el control.")
     if reading["decision"] in APPROVED and (reading.get("blind") is not True
                                            or not has_countercheck(critique["perspectives"]["skeptic"])):
         raise ReportError(f"Falta una lectura a ciegas con contraprueba de {name}. Repetí el control antes de aprobar.")

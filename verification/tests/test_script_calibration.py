@@ -41,6 +41,16 @@ class CalibrationTests(unittest.TestCase):
             self.assertEqual(script_report.main([str(self.review)]), 0)
         return output.getvalue()
 
+    def test_a_matching_digest_does_not_replace_the_transfer_test(self):
+        review = json.loads(self.review.read_text(encoding="utf-8"))
+        del review["critique"]["transfer"]
+        result = json.loads(self.checked.read_text(encoding="utf-8"))
+        result["reading"]["critique"] = script_report.critique_key(review["critique"])
+        self.save("review", review)
+        self.save("check", result)
+        with self.assertRaisesRegex(script_report.ReportError, "transfer"):
+            script_report.load(self.review)
+
     def test_partial_then_complete_is_repeatable_and_preserves_the_decision(self):
         previous = script_report.load(self.review)
         originals = self.review.read_bytes(), self.checked.read_bytes()
