@@ -34,14 +34,14 @@
       ]
     },
     {
-      "dice": "Le pediste que te acortara la publicación y te terminó cambiando la oferta.",
+      "dice": "Le pediste que te acortara esta publicación y te cambió la oferta.",
       "angulo": "La consecuencia primero",
       "placa": "Ejemplo",
       "tomas": [
         {
           "plano": "medio",
           "movimiento": "fija",
-          "accion": "Una clienta muestra en su teléfono la publicación corta y espera el descuento completo."
+          "accion": "La publicación original y la corta quedan juntas. Una clienta señala la corta y espera el descuento completo."
         }
       ]
     }
@@ -59,7 +59,7 @@
       ]
     },
     {
-      "texto": "Ahora imaginá que vos le pasaste la primera a la inteligencia artificial y lo único que le pediste fue que te acortara el texto.",
+      "texto": "Imaginá que le pediste a la inteligencia artificial que te acortara la primera. Nada más.",
       "tomas": [
         {
           "plano": "detalle",
@@ -89,22 +89,22 @@
       ]
     },
     {
-      "texto": "Por eso, cuando le pidas que te acorte algo, pedile también que te muestre qué sacó.",
-      "tomas": [
-        {
-          "plano": "detalle",
-          "movimiento": "fija",
-          "accion": "La respuesta trae el texto corto y abajo la palabra quitada, «hasta»."
-        }
-      ]
-    },
-    {
-      "texto": "Porque si mirás cómo quedó escrito, está perfecto. El problema es que ahora estás ofreciendo otra cosa.",
+      "texto": "Y si mirás cómo quedó escrito, está perfecto. El problema es que ahora estás ofreciendo otra cosa.",
       "tomas": [
         {
           "plano": "medio",
           "movimiento": "fija",
-          "accion": "El productor vuelve a escribir «hasta» antes de publicar."
+          "accion": "Un pulgar frena sobre el botón de publicar, con la versión corta en pantalla."
+        }
+      ]
+    },
+    {
+      "texto": "Por eso, cuando le pidas que te acorte algo, pedile también que te muestre qué sacó y compará el texto corto con el original.",
+      "tomas": [
+        {
+          "plano": "detalle",
+          "movimiento": "fija",
+          "accion": "La respuesta trae el texto corto y abajo la palabra quitada, «hasta». Una mano la encuentra en el original y vuelve a escribirla antes de publicar."
         }
       ]
     }

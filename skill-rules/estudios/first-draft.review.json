@@ -1,28 +1,27 @@
 {
-  "fingerprint": "a3222b638be6053cb3372588a20c8eaadfa5ee28f3e3b90898f631ff69fd0568",
+  "fingerprint": "a209bd789c0cb35693863c5df5d9e391e1d7347db9b9f28615218d132eda7d70",
   "profile": "guido",
-  "viewer": "Quien vende seguros de autos y acorta con inteligencia artificial las publicaciones que redactó.",
-  "scope": "focused",
-  "subniche": "Productores que publican ofertas con condiciones en sus redes",
+  "viewer": "Quien vende algo por redes y acorta con inteligencia artificial las publicaciones que redactó.",
+  "scope": "reach",
   "need": "Publicar un texto más corto sin ofrecer algo distinto de lo que escribió.",
   "topic": "Acortar publicaciones",
   "purpose": {
     "change": "La próxima vez que acorte una oferta va a poder encontrar qué condición desapareció antes de publicarla.",
-    "at": "B5",
+    "at": "B6",
     "quote": "pedile también que te muestre qué sacó",
     "start": {
       "at": "B2",
-      "quote": "le pasaste la primera a la inteligencia artificial"
+      "quote": "le pediste a la inteligencia artificial que te acortara la primera"
     },
     "manualWork": "Comparar palabra por palabra el texto largo con el corto. Con dos frases alcanza con mirar. En una publicación con varias condiciones, la lista de lo quitado dice dónde revisar.",
     "humanDecision": {
       "at": "B6",
       "field": "shot",
-      "quote": "El productor vuelve a escribir «hasta» antes de publicar."
+      "quote": "vuelve a escribirla antes de publicar."
     }
   },
   "use": {
-    "at": "B5",
+    "at": "B6",
     "quote": "cuando le pidas que te acorte algo, pedile también que te muestre qué sacó"
   },
   "discardedPatterns": [
@@ -62,7 +61,7 @@
     },
     {
       "motive": "sorpresa",
-      "says": "Le pediste que te acortara la publicación y te terminó cambiando la oferta.",
+      "says": "Le pediste que te acortara esta publicación y te cambió la oferta.",
       "question": "¿Cómo puede cambiar una oferta por acortarla?",
       "owes": "Mostrar la palabra quitada en B3 sin volver a anunciar que la oferta cambió.",
       "kept": "G3"
@@ -114,20 +113,20 @@
       "origin": "example",
       "condition": {
         "at": "B2",
-        "quote": "imaginá"
+        "quote": "Imaginá"
       },
       "scope": "Explica cómo cambia la oferta en este ejemplo. No dice con qué frecuencia ocurre."
     },
     "ask": {
       "kind": "method",
-      "at": "B5",
+      "at": "B6",
       "quote": "cuando le pidas que te acorte algo, pedile también que te muestre qué sacó",
       "origin": "example",
       "condition": {
         "at": "B2",
-        "quote": "imaginá"
+        "quote": "Imaginá"
       },
-      "scope": "Enseña qué pedir. La lista de lo quitado también puede venir incompleta, así que la decisión sigue siendo de quien publica."
+      "scope": "Enseña qué pedir. La lista de lo quitado también puede venir incompleta. Por eso se mira contra el original y decide quien publica."
     }
   },
   "openings": [
@@ -157,7 +156,7 @@
         {
           "trigger": {
             "at": "B2",
-            "quote": "lo único que le pediste"
+            "quote": "Nada más"
           },
           "promise": "¿Qué le cambia al cliente si solo acortó?",
           "expects": "outcome",
@@ -211,11 +210,11 @@
     },
     {
       "mode": "intrigue",
-      "trigger": "te terminó cambiando la oferta",
+      "trigger": "te cambió la oferta",
       "emotion": "sorpresa",
       "recognition": {
         "at": "G",
-        "quote": "Le pediste que te acortara la publicación"
+        "quote": "Le pediste que te acortara esta publicación"
       },
       "pattern": {
         "id": 8,
@@ -285,9 +284,9 @@
       },
       {
         "spoken": "Le pediste que te acortara",
-        "frame": "Una clienta sostiene el teléfono con la publicación corta.",
+        "frame": "Las dos publicaciones están juntas y una clienta señala la corta.",
         "at": 0.3,
-        "action": "La clienta señala el descuento y extiende la mano.",
+        "action": "La clienta toca el descuento de la corta y extiende la mano.",
         "focus": "El teléfono con la oferta.",
         "curiosity": "¿Cómo cambió la oferta?",
         "payoff": "«Hasta» se desprende del texto original."
@@ -360,12 +359,12 @@
         "until": 41,
         "essential": true,
         "goal": "Recuperar la condición",
-        "action": "La clienta calcula el descuento y el productor devuelve la palabra a su lugar.",
+        "action": "La clienta calcula el descuento y quien publica devuelve la palabra a su lugar.",
         "focus": "La mano que escribe.",
         "understood": "Revisar lo quitado evita ofrecer otra cosa.",
         "emotion": "Alivio",
         "curiosity": "¿Queda igual que al principio?",
-        "framing": "De la clienta al teléfono del productor.",
+        "framing": "De la clienta al teléfono de quien publica.",
         "continuity": "La placa termina como la primera.",
         "narration": "Da el pedido que hay que sumar.",
         "sound": "Teclado breve.",
