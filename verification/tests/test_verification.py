@@ -1844,10 +1844,12 @@ def test_local_speech_overlap_rejects_broken_measurements():
         reel = _sound_record(folder, [])
         record, path = load_sound_record(reel)
         assert path == companion_path(reel, SOUND_SUFFIX)
-        peak = {SOUND_EFFECT_TIME_KEY: 0, SOUND_OVERLAP_DB_KEY: -1.1}
-        for invalid in (None, {}, [None], [{}], [{**peak, SOUND_EFFECT_TIME_KEY: -0.1}],
+        peak = {SOUND_EFFECT_TIME_KEY: .025, SOUND_OVERLAP_DB_KEY: -1.1, "start": 0, "end": .06, "window_db": [-1.1, -2]}
+        for invalid in (None, {}, [None], [{}], [{**peak, "window_db": []}], [{**peak, "window_db": [-1.1]}],
+                        [{**peak, "window_db": [True, -1.1]}], [{**peak, "window_db": [-2, -2]}], [{**peak, SOUND_EFFECT_TIME_KEY: -0.1}],
                         [{**peak, SOUND_EFFECT_TIME_KEY: True}], [{**peak, SOUND_EFFECT_TIME_KEY: float("nan")}],
-                        [{**peak, SOUND_OVERLAP_DB_KEY: 10 ** 500}],
+                        [{**peak, SOUND_OVERLAP_DB_KEY: 10 ** 500}], [{**peak, "start": .04}], [{**peak, "end": .01}],
+                        [{SOUND_EFFECT_TIME_KEY: .02, SOUND_OVERLAP_DB_KEY: -1.1}],
                         [{**peak, SOUND_OVERLAP_DB_KEY: "4"}], [{**peak, SOUND_OVERLAP_DB_KEY: float("inf")}]):
             with open(path, "w", encoding="utf-8") as target:
                 json.dump({**record, SOUND_SPEECH_OVERLAPS_KEY: invalid}, target)

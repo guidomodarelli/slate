@@ -540,6 +540,7 @@ def test_local_effect_balance_hears_the_sum_but_spares_silence_and_ducked_words(
         assert all(effect["above_voice_db"] <= -11.9 for effect in collision["effects"])
         [peak] = collision["speech_overlaps"]
         assert abs(peak["time"] - 2.42) < .05
+        assert peak["start"] < peak["time"] < peak["end"] < peak["start"] + .3
         assert 0 < peak["effects_above_speech_db"] < 2.
         assert not mix([.26, .26, 1.25, 2.42])["speech_overlaps"]
         assert not mix([2.42, 2.42], duck=True)["speech_overlaps"]

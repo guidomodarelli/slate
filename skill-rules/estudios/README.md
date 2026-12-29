@@ -6,7 +6,7 @@ Acá quedan las investigaciones que cambian cómo se escriben, se graban y se ed
 | --- | --- | --- | --- |
 | [Ganchos, desarrollo, cierre y cámara](ganchos-desarrollo-cierre-y-camara.md) | 30/11/2026 | Qué sostiene un reel a cámara según la intención y el formato. 23 reels y 27 shorts medidos | `skill-rules/preproduccion.md` |
 | [Estudio de Guido](../../profiles/guido.study.md) | 30/11/2026 | Quién es, a quién le habla y desde dónde puede contar | `profiles/guido.md` |
-| [Patrones de gancho](hook-patterns.md) | 08/12/2026 | Qué formas de abrir hay y cómo adaptarlas ([ejemplo](hook-example.json)) | `skill-rules/preproduccion.md` |
+| [Patrones de gancho](hook-patterns.md) | 08/12/2026 | Qué formas de abrir hay y cómo adaptarlas ([dos fotos](hook-example.json) y [primer borrador](first-draft.json)) | `skill-rules/preproduccion.md` |
 | [Estructura de un guion de venta](sales-structure.md) | 08/12/2026 | Qué partes lleva una pieza para vender y qué datos reales pide | `skill-rules/preproduccion.md` |
 | [Público, guion y resultados](audience.md) | 20/12/2026 | Cómo revisar una pieza desde quien mira, antes y después de publicar | `AGENTS.md`, `skill-rules/preproduccion.md` |
 | [Límites de guiones e historias](content-limits/index.html) | 21/12/2026 | Cifras, duración y cantidad de pantallas, con sus [fuentes](content-limits/sources.json) | `skill-rules/preproduccion.md`, `stories/guide.md` |

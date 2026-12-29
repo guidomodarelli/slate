@@ -656,12 +656,12 @@ def test_local_speech_overlap_follows_each_piece_when_joined():
 
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "body.mp4")
-        peak = {"time": .45, "effects_above_speech_db": -1.5}
+        peak = {"time": .45, "effects_above_speech_db": -1.5, "start": .4, "end": .52, "window_db": [-1.5] * 8}
         open(path, "xb").close()
         _write(companion_path(path, SOUND_SUFFIX), {"schema": SOUND_SCHEMA, "video_sha256": video_digest(path),
                                                    "speech_overlaps": [peak]})
         piece = PieceVideo(path, 1080, 1920, Fraction(25), 32, True)
-        assert merge_sound_records([piece, piece])["speech_overlaps"] == [peak, {**peak, "time": 1.73}]
+        assert merge_sound_records([piece, piece])["speech_overlaps"] == [peak, {**peak, "time": 1.73, "start": 1.68, "end": 1.8}]
 
 
 def test_joins_the_sound_records_so_the_verifier_sees_the_whole_reel():

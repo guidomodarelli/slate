@@ -9,6 +9,7 @@ import unittest
 
 PROJECT = Path(__file__).resolve().parents[2]
 EXAMPLE = PROJECT / "skill-rules/estudios/hook-example.json"
+FIRST_DRAFT = EXAMPLE.with_name("first-draft.json")
 KIT = os.environ.get("EKIA_TEST_KIT")
 
 
@@ -154,7 +155,43 @@ class KitTests(unittest.TestCase):
             appended = command(*hook, "--review", str(updated))
             self.assertEqual(appended.returncode, 0, appended.stderr)
             edit, = [entry[2] for entry in boundary.requests if entry[0] == "POST"]
-            self.assertEqual(set(edit), {"editado_base", "variantes"})
+            self.assertEqual(set(edit), {"editado_base", "variantes", "readingBasis"})
+            self.assertEqual(set(edit["readingBasis"]), {"audience", "references"})
+            self.assertNotIn(evidence["viewer"], str(edit["readingBasis"]))
             self.assertEqual(edit["editado_base"], 42)
             self.assertEqual(edit["variantes"][0], previous)
             self.assertEqual(edit["variantes"][1]["dice"], extra["dice"])
+
+    def test_the_first_draft_is_saved_reopened_and_rewritten_without_inheriting_approval(self):
+        tools = Path(KIT).expanduser().resolve() / "tools"
+        sys.path.insert(0, str(tools / "tests"))
+        from test_preproduction_recording_command import FakeReloop
+
+        boundary = FakeReloop({"id": "20261224-090000"}, pace={"valor": 2.58})
+        self.addCleanup(boundary.stop)
+        draft = json.loads(FIRST_DRAFT.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, ".instalado").write_text(f"kit={PROJECT}\n", encoding="utf-8")
+
+            def save(script, *options):
+                path = Path(folder, "script.json")
+                path.write_text(json.dumps(script), encoding="utf-8")
+                return subprocess.run(
+                    [sys.executable, str(tools / "preproduction.py"), "save", str(path),
+                     "--review", str(FIRST_DRAFT.with_suffix(".review.json")), *options],
+                    env={**os.environ, "EKIA_HOME": folder, "RELOOP_URL": boundary.url, "PYTHONIOENCODING": "utf-8"},
+                    cwd=folder, text=True, encoding="utf-8", capture_output=True, timeout=20)
+
+            saved = save(draft)
+            self.assertEqual(saved.returncode, 0, saved.stderr)
+            stored, = [entry[2] for entry in boundary.requests if entry[0] == "PUT"]
+            spoken = [line["texto"] for line in stored["partes"]]
+            self.assertEqual(spoken, [line["texto"] for line in draft["lineas"]])
+            self.assertNotIn("Te sacó una palabra", str([line["tomas"] for line in stored["partes"]]))
+            self.assertEqual(len(stored["variantes"]), 2)
+
+            for change in ({"titulo": "Otra versión"}, {"profile": "otra-marca"}, {"estado": "por grabar"}):
+                with self.subTest(change=change):
+                    refused = save({**draft, **change})
+                    self.assertEqual(refused.returncode, 1, refused.stdout)
+            self.assertEqual(len([entry for entry in boundary.requests if entry[0] != "GET"]), 1)

@@ -19,7 +19,7 @@ El control de cámara revisa los recortes laterales sostenidos en los planos pri
 
 La verificación de entrega cruza los planos de Blender con la [biblioteca del perfil](../../assets/README.md), los cuadros del montaje y la [revisión editorial y de realización](../director_review.md). La mirada humana confirma que el plano coincide con el modelo elegido y que se percibe su volumen en el teléfono.
 
-La mezcla debe identificar el MP4 exacto. El formato `slate.reel_sound/2` incluye `video_sha256` y `speech_overlaps`. Una lista vacía indica que no se detectaron choques. Si falta la medición o pertenece a otra versión, volvé a exportar antes de evaluar.
+La mezcla debe identificar el MP4 exacto. El formato `slate.reel_sound/3` incluye `video_sha256` y `speech_overlaps`. Cada choque guarda en `window_db` el balance de ventanas de 50 ms cada 10 ms desde el inicio del tramo. Para evaluar una palabra se usan las ventanas centradas en ella. Una lista vacía de choques indica que no se detectaron choques. Si falta la medición o pertenece a otra versión, volvé a exportar antes de evaluar.
 
 El control lee `<reel>.layout.json` (cajas de cada texto, gráfico y la cara), `<reel>.sound.json` (efectos y niveles),
 los crudos de `<reel>.cuts.json` (la voz, para las respiraciones) y el propio video (los pixelados no los anota el motor: se miden en la imagen). Sin layout, un reel del motor kinético da
@@ -68,6 +68,7 @@ Multitas-descargo (los que rechazó Guido), `IMG_5167` `reel_v2` (el estilo de #
 | `sound.no-strong-accent` | aviso (reels de 15 s o más) | ningún efecto es `medium` ni `strong` | `peak_sound(segundo, "impact", "medium")` en la palabra o el corte más importante |
 | `sound.burst` | aviso | tres efectos en un segundo fuera de una lista breve identificada | conservá solo el gesto principal |
 | `sound.speech-overlap` | aviso | con voz presente, la suma de efectos queda a 3 dB o menos por debajo de la voz local o la supera en dos o más ventanas seguidas de 50 ms, cada 10 ms | compará con y sin el efecto en los segundos indicados. Desplazá, bajá o eliminá el que compite |
+| `sound.masked-meaning` | error si los efectos superan a la voz durante media palabra o más, si no aviso | uno de esos tramos toca «no», «sin», «hasta», «nunca» u otra palabra que cambia el sentido | corré o bajá el efecto. Si se entiende en mono y bajo, dejá la excepción con el segundo escuchado |
 | `rhythm.no-rest` | aviso, solo motion graphics | más de 15 s sin bajar la intensidad durante 0,4 s en ritmo dinámico o 1 s en tranquilo (cambia menos del 1 % del cuadro) | dejá leer sin sumar otro foco, con movimiento suave |
 | `text.two-at-once` | aviso, solo motion graphics | dos textos separados, uno debajo del otro o a los costados, en pantalla durante 1 s o más (las líneas de un mismo título no cuentan). En 3D informa que no se midió | dejá uno: mientras está el texto grande, no van subtítulos |
 | `sound.too-many` | aviso, solo motion graphics | más de un efecto cada 2 s en promedio | dejá los que marcan un cambio que se ve y sacá los que acompañan cada pieza que cae |

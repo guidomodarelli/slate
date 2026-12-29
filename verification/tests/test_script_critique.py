@@ -77,6 +77,9 @@ def critiqued(packet=None):
                    "why": "Le sirve a quien tiene el auto en el taller."},
         "order": {"alternative": "Empezar por la hora de la foto y después el taller.", "keep": "original",
                   "why": "Sin el taller la hora no llama la atención."},
+        "transfer": {"case": "El auto estaba en un lavadero hasta las tres y la foto es de las dos.",
+                     "answer": "Pediría que revisen la hora con el ticket del lavadero.", "verdict": "solved",
+                     "at": "B3", "quote": "Compará los horarios"},
     }
     packet["review"]["critique"]["perspectives"]["skeptic"]["test"] = (
         "Sin la foto todavía hay una hora en el recibo, pero nada permite contrastarla.")
@@ -162,6 +165,10 @@ class CritiqueTests(unittest.TestCase):
         report = check(packet)
         self.assertEqual((report["errors"], report["reading"]["decision"]), ([], "pending"))
         entry["resolution"] = "Se reserva porque es la respuesta que promete la apertura."
+        self.problem(packet, "disagreements")
+        entry.update(at="B2", quote="Todos los lectores coincidieron")
+        self.problem(packet, "disagreements")
+        entry["quote"] = "La foto es de las once"
         self.assertTrue(check(packet)["reading"]["approved"])
         for between in (entry["between"][:1], entry["between"][:1] * 2):
             entry["between"] = between

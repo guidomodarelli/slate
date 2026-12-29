@@ -16,6 +16,7 @@ def audience_review(duration=8):
         "action": (1.72, "Se pide escribir para una demostración con una pregunta."),
     }
     return {
+        "disagreements": [],
         "coverage": [{"by": "Editor", "pass": mode, "at": 0, "until": duration}
                      for mode in ("silent", "sound")],
         "first_view": {"frame": "El destinatario vende seguros de autos.",

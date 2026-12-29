@@ -48,7 +48,7 @@ RICH_SECONDS = 41.5
 ALL_RULE_IDS = {"graphics.drift", "graphics.stretched-edge", "camera.presenter", "graphics.hold", "text.reading", "graphics.repeated-background", "text.kinetic-emphasis", "kinetic.direction", "story.audience", "rhythm.phrase-continuity", "rhythm.bare-stretch", "graphics.too-small",
                 "graphics.no-full-screen-scene", "camera.few-zoom-levels", "text.no-highlight-word",
                 "text.few-highlights", "text.covers-eyes", "sound.no-strong-accent", "sound.breath-kept", "sound.burst", "transitions.no-pixelate", "hook.weak-first-seconds",
-                "rhythm.no-rest", "text.two-at-once", "sound.too-many", "sound.speech-overlap", "story.channel-overlap"}
+                "rhythm.no-rest", "text.two-at-once", "sound.too-many", "sound.speech-overlap", "sound.masked-meaning", "story.channel-overlap"}
 
 
 def _frames(start, end):

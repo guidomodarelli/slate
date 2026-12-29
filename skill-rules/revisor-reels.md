@@ -14,11 +14,11 @@ El editor reparte las ocho decisiones una sola vez. Conservá las dos especialid
 
 ## Contraprueba dentro de cada rol
 
-Después de la primera reacción y antes de leer otro dictamen, identificá la decisión que más podría fallar y comprobala en la versión recibida. Registrá en la línea del criterio el segundo, qué se entiende o se pierde y qué conservarías o cambiarías. Si una crítica ajena contradice el medio, explicá por qué la descartás. No descuenten puntos por disentir ni premien coincidir.
+Después de la primera reacción y antes de leer otro dictamen, identificá la decisión que más podría fallar y comprobala en la versión recibida. Registrá en la línea del criterio el segundo, qué se entiende o se pierde y qué conservarías o cambiarías. Si una crítica ajena contradice el medio, explicá por qué la descartás. Al integrar, cada diferencia va en [`disagreements`](../verification/director_review.md#antes-de-integrar-las-notas). No descuenten puntos por disentir ni premien coincidir.
 
 - **Editorial.** Tapá mentalmente el remate. ¿Qué prometió el inicio y qué escena concreta responde? Comprobá si el espectador gana algo con cada paso y si la emoción que se supone que siente tiene una causa visible. Marcá las predicciones como hipótesis.
 - **Realización.** Verificá en el teléfono qué debe poder leerse mientras cambia el plano. Contrastá zoom, personaje, animación, tipografía y subtítulos con el instante estable. ¿Se pierde una cifra, una negación o el gesto clave? Defendé tanto el movimiento que aclara como la quietud que da tiempo.
-- **Voz y sonido.** En una unión difícil y en el cierre compará original, voz procesada y mezcla a nivel parejo cuando estén disponibles. Escuchá si un corte se come una sílaba o una pausa útil, si cambia el timbre o si música y efectos tapan una palabra en mono bajo. Un promedio de volumen o una forma de onda no dan esa respuesta. Sin escucha, dejala pendiente.
+- **Voz y sonido.** En una unión difícil y en el cierre compará original, voz procesada y mezcla a nivel parejo cuando estén disponibles. Escuchá si un corte se come una sílaba o una pausa útil, si cambia el timbre o si música y efectos tapan una palabra en mono bajo. Un promedio de volumen o una forma de onda no dan esa respuesta. Una transcripción automática tampoco. Puede reconocer un «no» que la gente ya no oye. Si `sound.masked-meaning` señala una palabra, escuchá ese segundo. Sin escucha, dejala pendiente.
 
 Usá los controles de la pasada completa para estas comprobaciones. Una observación repetida cuenta una vez. No hace falta otro render ni una llamada por criterio.
 

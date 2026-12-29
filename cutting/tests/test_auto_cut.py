@@ -280,7 +280,7 @@ class TestActionBetweenTakes(unittest.TestCase):
                 self.requests = []
 
             def ask(self, system, prompt, schema, *, images=(), max_tokens=512):
-                self.requests.append((prompt, images))
+                self.requests.append((prompt, images, system))
                 if images:
                     return {key: {"subject": "person", "change": "offscreen"}
                             for key in schema["properties"]}
@@ -310,6 +310,9 @@ class TestActionBetweenTakes(unittest.TestCase):
                                     not reviewer.requests[1][1] and result["decisions"],
                                     "ERROR: faltan fotogramas, contexto o motivo de la decisión. POR QUÉ: el movimiento "
                                     "solo no distingue una espera. CÓMO: revisá el análisis en cutting/auto_cut.py.")
+                    self.assertTrue(all("independently of prior suggestions" in request[2] for request in reviewer.requests),
+                                    "ERROR: una consulta perdió el criterio propio. POR QUÉ: el modelo sigue la primera "
+                                    "sugerencia. CÓMO: sumá INDEPENDENT_CHECK en cutting/action_review.py.")
                     raw = json.loads((root / answer / "movement.words.json").read_text(encoding="utf-8"))
                     phrase = raw[len(raw) // 2 - 1]["word"]
                     self.assertTrue(phrase not in reviewer.requests[0][0] and phrase in reviewer.requests[1][0],

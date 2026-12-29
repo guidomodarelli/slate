@@ -1,6 +1,6 @@
 """What a reading leaves on each passage, apart from its decision. A page can place these next to the words."""
 from .contrast import SUPPORTS
-from .progress import HYPOTHESIS, NOTHING
+from .progress import HYPOTHESIS, NOTHING, STUCK
 
 # Something checked against a source, what a reader thinks, and a prediction nobody has measured.
 ERROR, EDITORIAL, ESTIMATE = "error", "editorial", "estimate"
@@ -22,6 +22,9 @@ def observations(critique, objection):
               for view in critique["perspectives"].values() if view["verdict"] == objection]
     found += [_observation(entry, EDITORIAL, "No cambia nada para quien mira.", entry["fix"])
               for entry in critique["map"] if entry["change"] == NOTHING]
+    transfer = critique["transfer"]
+    if transfer.get("verdict") == STUCK:
+        found.append(_observation(transfer, EDITORIAL, f"No alcanza para otro caso. {transfer['answer']}", transfer["fix"]))
     risk = critique["risk"]
     if not risk.get("none"):
         found.append(_observation(risk, ESTIMATE if risk["basis"] == HYPOTHESIS else EDITORIAL, risk["why"], risk["fix"]))
