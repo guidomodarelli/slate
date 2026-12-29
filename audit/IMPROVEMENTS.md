@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 220 hechas (45 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 221 hechas (46 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (220)
+## Hecho (221)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -230,6 +230,7 @@
 | 2026-12-29 | *sin commit todavía* | M132 | **Contrastá si una cita correcta alcanza para lo que se promete.** «Ahorra 30 minutos» pedía respaldo y «treinta minutos» pasaba. Una foto de las 23 probaba una estadía de nueve a cinco si la cita era literal. | test_script_evidence.py cubre las dos formas de escribir una cifra, los tres pasos con dos entregas, la foto de otro horario y una cita correcta que no alcanza. Los montos grandes en dígitos o palabras se leen igual, sin confundir años, modelos ni direcciones. Cada corrección saca solo su aviso. |
 | 2026-12-29 | *sin commit todavía* | M133 | **Separá un error comprobado de una opinión y de una estimación en cada lectura.** El informe devolvía la decisión y el promedio. Para saber qué frase tenía un error, una objeción o un riesgo sin medir había que abrir la revisión privada. | Las pruebas de test_script_critique.py cubren los tres tipos, un rechazo con diez de promedio, una nota pendiente, la primera impresión y que el material con el que se comprobó un error no salga de la revisión. |
 | 2026-12-29 | *sin commit todavía* | M134 | **Exigir una contraprueba y una primera lectura limpia antes de aprobar un guion.** Una lectura que conocía el cierre podía aprobar. Los revisores detectaban la respuesta ausente y pasaban por alto instrucciones sin propósito y diálogos poco creíbles. Se comprobó con textos de prueba, sin adelantarles las objeciones. | test_script_critique cubre lecturas expuestas, rechazos, contraprueba ausente o repetida y un caso válido. test_script_independence verifica la regla en los cuatro pares de agentes. En el ensayo editorial se conservó una comparación útil ante críticas sin evidencia y se descartó al desaparecer la diferencia. |
+| 2026-12-29 | *sin commit todavía* | M135 | **Conservá el mismo objeto en pantalla mientras la voz respira.** Dos planos separados por 320 ms se unían desde el segundo 2 y no desde el 1, por el redondeo de la resta. Una respiración de 450 ms volvía a cámara en medio de la misma acción. | test_state_sequences.py repite nueve pausas, de 319 a 600 ms, desde tres momentos del video. También comprueba que una pausa larga, otra familia o el mismo recurso separan los planos. |
 
 ## En curso (1)
 
