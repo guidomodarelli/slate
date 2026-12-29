@@ -4568,6 +4568,22 @@
       ]
     },
     {
+      "id": "M135",
+      "title": "Conservá el mismo objeto en pantalla mientras la voz respira",
+      "area": "styles",
+      "impact": "high",
+      "status": "done",
+      "source": "Tarea V04, guidomodarelli/ekia#163.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Dos planos separados por 320 ms se unían desde el segundo 2 y no desde el 1, por el redondeo de la resta. Una respiración de 450 ms volvía a cámara en medio de la misma acción.",
+      "verified_by": "test_state_sequences.py repite nueve pausas, de 319 a 600 ms, desde tres momentos del video. También comprueba que una pausa larga, otra familia o el mismo recurso separan los planos.",
+      "files": [
+        "styles/kinetic/auto_inserts.py",
+        "styles/kinetic/STYLE.md"
+      ]
+    },
+    {
       "id": "M136",
       "title": "Empezar el guion por un caso que le pasa a alguien y probar lo aprendido con otro",
       "area": "verification",
