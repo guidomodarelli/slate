@@ -24,9 +24,11 @@ class QuantityTests(unittest.TestCase):
                      ("35 días", "treinta y cinco días"), ("20%", "veinte por ciento", "20 por ciento"),
                      ("$ 120.000", "120 mil pesos", "ciento veinte mil pesos"), ("10 a 15 minutos", "entre diez y quince minutos"),
                      ("2 millones de pesos", "dos millones de pesos"), ("30 mil", "treinta mil", "30.000", "30000"),
-                     ("2 millones", "dos millones", "2.000.000"), ("1 millón", "un millón"), ("2500", "dos mil quinientos"),
+                     ("2 millones", "dos millones", "2.000.000"), ("1 millón", "un millón"), ("2.500", "2500", "dos mil quinientos"),
+                     ("2 mil", "dos mil", "2.000", "2000"), ("500 mil pesos", "medio millón de pesos", "$ 500.000"),
+                     ("1,5 millones", "un millón y medio", "1.500.000"), ("un millón doscientos mil", "1.200.000"),
                      ("una hora y cuarto", "1 hora y cuarto", "75 minutos"), ("medio minuto", "30 segundos"), ("1/2 hora", "media hora"),
-                     ("USD 100", "US$ 100", "cien dólares"), ("1,5 km", "1.5 kilómetros")):
+                     ("USD 100", "USD100", "US$ 100", "cien dólares"), ("1,5 km", "1.5 kilómetros")):
             with self.subTest(same):
                 self.assertEqual(len({tuple(keys(f"Ahorra {text}.")) for text in same}), 1)
                 self.assertTrue(all(amounts(f"Ahorra {text}.")[0].literal == text for text in same))
@@ -38,10 +40,19 @@ class QuantityTests(unittest.TestCase):
     def test_a_model_a_thing_an_hour_or_a_turn_of_phrase_is_not_an_amount(self):
         for text in ("Vi un auto.", "Un Audi A3 2020.", "Un cliente te pregunta.", "Un día te llega la multa.", "Mil gracias.", "Un millón de gracias.",
                      "Lo dije mil veces.", "En 2026 cambió.", "En dos mil veintiséis cambió.", "Es el expediente 45210.",
+                     "Es un Peugeot 3008.", "Es un Peugeot 2008.", "Tenés mil mensajes sin leer.", "De mil amores.", "Vas a mil.",
+                     "Sos un millón.", "Mil y una veces.", "Lo dije mil quinientas veces.", "Queda en Corrientes 1234.", "Queda en Salta 4400.", "DNI 30.123.456.",
+                     "Llamá al 1145678900.", "Factura 45210.", "Decreto 1234.", "Pasó en 1810.", "Una luz de 5600 K.",
                      "Pasó a las 9 horas.", "Seguí tres pasos.", "Una venta se cae."):
             with self.subTest(text):
                 self.assertEqual(keys(text), [])
         self.assertEqual(keys("Lo hacés en un día."), [("día", 1.0)])
+
+    def test_a_large_number_without_a_unit_is_a_figure_when_it_measures_something(self):
+        for text, value in (("Te ahorra 2 mil por mes.", 2_000), ("Te ahorra dos mil por mes.", 2_000), ("Son 2.000 por mes.", 2_000),
+                            ("Entran 30000 por mes.", 30_000), ("Gastás mil por día.", 1_000), ("Son 2 mil millones.", 2_000_000_000)):
+            with self.subTest(text):
+                self.assertEqual(keys(text), [("", float(value))])
 
     def test_a_headline_can_change_the_spelling_and_not_the_figure(self):
         self.assertFalse(stated("3 pasos en 30 minutos") - supported("Son tres pasos y tardan media hora."))
@@ -137,7 +148,7 @@ class ContrastTests(unittest.TestCase):
             self.assertIn(part, notice)
         packet["script"]["estado"] = "por grabar"
         self.assertTrue(any("[critique.contrast]" in issue for issue in check(packet)["errors"]))
-        packet["review"]["critique"]["contrast"][0].update(verdict="supports")
+        packet["review"]["critique"]["contrast"][0].update(verdict="supports", missing="")
         self.assertEqual(check(packet)["errors"], [])
 
     def test_two_contrasts_of_one_passage_never_hide_the_strict_one(self):
@@ -145,10 +156,18 @@ class ContrastTests(unittest.TestCase):
             packet = critiqued()
             contrast = packet["review"]["critique"]["contrast"]
             entry = {**contrast[0], "missing": "La foto ubica el auto a las once, no toda la tarde."}
-            contrast[:1] = [{**entry, "verdict": verdict} for verdict in verdicts]
+            contrast[:1] = [{**entry, "verdict": verdict, **({"missing": ""} if verdict == "supports" else {})}
+                             for verdict in verdicts]
             with self.subTest(verdicts):
                 issue, = [error for error in check(packet)["errors"] if "[critique.contrast]" in error]
                 self.assertIn("dos contrastes", issue)
+
+    def test_an_approval_that_names_what_is_missing_or_an_unreadable_contrast_is_returned(self):
+        _, report = self.contrast(missing="La foto ubica el auto a las once, no toda la tarde.")
+        self.assertTrue(any("elegiste supports" in issue for issue in report["errors"]))
+        packet, _ = self.contrast()
+        packet["review"]["critique"]["contrast"].append([{"verdict": "insufficient"}])
+        self.assertTrue(any("otra forma" in issue for issue in check(packet)["errors"]))
 
     def test_added_claims_and_the_next_question_are_contrasted_too(self):
         packet = reviewed()

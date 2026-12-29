@@ -4515,7 +4515,7 @@
       "date": "2026-12-29",
       "commit": null,
       "evidence": "«Ahorra 30 minutos» pedía respaldo y «treinta minutos» pasaba. Una foto de las 23 probaba una estadía de nueve a cinco si la cita era literal.",
-      "verified_by": "test_script_evidence.py cubre las dos formas de escribir una cifra, los tres pasos con dos entregas, la foto de otro horario y una cita correcta que no alcanza. Cada corrección saca solo su aviso.",
+      "verified_by": "test_script_evidence.py cubre las dos formas de escribir una cifra, los tres pasos con dos entregas, la foto de otro horario y una cita correcta que no alcanza. Los montos grandes en dígitos o palabras se leen igual, sin confundir años, modelos ni direcciones. Cada corrección saca solo su aviso.",
       "files": [
         "verification/script_lint/quantities.py",
         "verification/script_lint/contrast.py",

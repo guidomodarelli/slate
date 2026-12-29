@@ -51,6 +51,9 @@ def check_contrast(critique, review, readers, reject):
     """Return the passages that do not hold their promise and the ones nobody can settle yet."""
     points = evidence_points(review)
     entries = {}
+    sent = critique.get("contrast")
+    if isinstance(sent, list) and len(_listed(sent)) < len(sent):
+        reject("contrast", "Cada contraste es un objeto con at, quote, by, concludes y verdict. Hay uno con otra forma.")
     for entry in _listed(critique.get("contrast")):
         key = _anchor(entry)
         if key in entries:
@@ -78,6 +81,8 @@ def check_contrast(critique, review, readers, reject):
             reject("contrast", f"Para {where} elegí supports si alcanza, insufficient si no o unclear si hay una duda.")
         elif entry["verdict"] != SUPPORTS and not explained(entry.get("missing")):
             reject("contrast", f"En missing indicá qué dato le falta a {where} o cómo acotar lo que se afirma.")
+        elif entry["verdict"] == SUPPORTS and explained(entry.get("missing")):
+            reject("contrast", f"En {where} elegiste supports y en missing contás que falta algo. Dejá una sola respuesta.")
         elif entry["verdict"] != SUPPORTS:
             affected = f" Afecta a {', '.join(point['openings'])}." if point["openings"] else ""
             (insufficient if entry["verdict"] == INSUFFICIENT else unclear).append(f"{where}. {entry['missing']}{affected}")
