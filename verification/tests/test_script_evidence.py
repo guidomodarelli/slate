@@ -10,6 +10,7 @@ from test_script_critique import critiqued
 from test_script_lint import check, refresh, reviewed
 
 import read_script
+from script_lint.contrast import evidence_points
 from script_lint.quantities import amounts, hours_between, hours_outside, stated, supported
 
 
@@ -22,7 +23,10 @@ class QuantityTests(unittest.TestCase):
         for same in (("30 minutos", "treinta minutos", "media hora"), ("1 hora y media", "una hora y media", "90 minutos"),
                      ("35 días", "treinta y cinco días"), ("20%", "veinte por ciento", "20 por ciento"),
                      ("$ 120.000", "120 mil pesos", "ciento veinte mil pesos"), ("10 a 15 minutos", "entre diez y quince minutos"),
-                     ("2 millones de pesos", "dos millones de pesos"), ("1,5 km", "1.5 kilómetros")):
+                     ("2 millones de pesos", "dos millones de pesos"), ("30 mil", "treinta mil", "30.000", "30000"),
+                     ("2 millones", "dos millones", "2.000.000"), ("1 millón", "un millón"), ("2500", "dos mil quinientos"),
+                     ("una hora y cuarto", "1 hora y cuarto", "75 minutos"), ("medio minuto", "30 segundos"), ("1/2 hora", "media hora"),
+                     ("USD 100", "US$ 100", "cien dólares"), ("1,5 km", "1.5 kilómetros")):
             with self.subTest(same):
                 self.assertEqual(len({tuple(keys(f"Ahorra {text}.")) for text in same}), 1)
                 self.assertTrue(all(amounts(f"Ahorra {text}.")[0].literal == text for text in same))
@@ -32,7 +36,8 @@ class QuantityTests(unittest.TestCase):
         self.assertEqual(len({tuple(keys(text)) for text in texts}), len(texts))
 
     def test_a_model_a_thing_an_hour_or_a_turn_of_phrase_is_not_an_amount(self):
-        for text in ("Vi un auto.", "Un Audi A3 2020.", "Un cliente te pregunta.", "Un día te llega la multa.", "Mil gracias.",
+        for text in ("Vi un auto.", "Un Audi A3 2020.", "Un cliente te pregunta.", "Un día te llega la multa.", "Mil gracias.", "Un millón de gracias.",
+                     "Lo dije mil veces.", "En 2026 cambió.", "En dos mil veintiséis cambió.", "Es el expediente 45210.",
                      "Pasó a las 9 horas.", "Seguí tres pasos.", "Una venta se cae."):
             with self.subTest(text):
                 self.assertEqual(keys(text), [])
@@ -134,6 +139,26 @@ class ContrastTests(unittest.TestCase):
         self.assertTrue(any("[critique.contrast]" in issue for issue in check(packet)["errors"]))
         packet["review"]["critique"]["contrast"][0].update(verdict="supports")
         self.assertEqual(check(packet)["errors"], [])
+
+    def test_two_contrasts_of_one_passage_never_hide_the_strict_one(self):
+        for verdicts in (("insufficient", "supports"), ("supports", "insufficient"), ("supports", "supports")):
+            packet = critiqued()
+            contrast = packet["review"]["critique"]["contrast"]
+            entry = {**contrast[0], "missing": "La foto ubica el auto a las once, no toda la tarde."}
+            contrast[:1] = [{**entry, "verdict": verdict} for verdict in verdicts]
+            with self.subTest(verdicts):
+                issue, = [error for error in check(packet)["errors"] if "[critique.contrast]" in error]
+                self.assertIn("dos contrastes", issue)
+
+    def test_added_claims_and_the_next_question_are_contrasted_too(self):
+        packet = reviewed()
+        claim = {"at": "B1", "quote": "el auto estuvo en el taller", "origin": "documented", "source": "material:registro, fila 3"}
+        packet["review"]["claims"] = [claim]
+        packet["review"]["openings"][0]["claims"] = [{**claim, "at": "G", "quote": "Qué horario"}]
+        packet["review"]["proofs"]["next"] = {**claim, "at": "B3", "quote": "guardar los dos comprobantes"}
+        packet["review"]["openings"][0]["next"] = [{"answer": "next", "promise": "¿Qué guardo?"}]
+        self.assertEqual({(at, len(point["promises"])) for (at, _, _), point in evidence_points(packet["review"]).items()},
+                         {("B1", 0), ("G1", 0), ("B2", 2), ("B3", 1)})
 
     def test_a_doubt_waits_instead_of_approving_or_blocking(self):
         self.assertEqual(self.contrast(verdict="unclear", missing="¿La hora del recibo es la de salida?")[1]["reading"]["decision"],

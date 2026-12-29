@@ -50,7 +50,13 @@ def evidence_points(review):
 def check_contrast(critique, review, readers, reject):
     """Return the passages that do not hold their promise and the ones nobody can settle yet."""
     points = evidence_points(review)
-    entries = {_anchor(entry): entry for entry in _listed(critique.get("contrast"))}
+    entries = {}
+    for entry in _listed(critique.get("contrast")):
+        key = _anchor(entry)
+        if key in entries:
+            reject("contrast", f"{entry.get('at')} «{entry.get('quote')}» tiene dos contrastes. Si no coinciden, dejá el más "
+                               "exigente y contá el desacuerdo en missing.")
+        entries.setdefault(key, entry)
     if entries.keys() - points.keys():
         reject("contrast", "Hay un contraste de una prueba que ya no se usa. Prepará la lista con read_script.py evidence.")
     reasons = {clean(text) for proof in [*_listed(list((review.get("proofs") or {}).values())), *_listed(review.get("claims"))]

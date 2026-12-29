@@ -25,6 +25,11 @@ _BELOW_HUNDRED = rf"(?:(?:{_words(TENS)})(?:\s+y\s+(?:{_BELOW_TEN}))?|{_words([*
 _BELOW_THOUSAND = (rf"(?:(?:{_words([word for word in VALUES if VALUES[word] >= 100])})(?:\s+{_BELOW_HUNDRED})?"
                    rf"|{_BELOW_HUNDRED})")
 SPELLED = rf"(?:(?:{_BELOW_THOUSAND}\s+)?mil(?:\s+{_BELOW_THOUSAND})?|{_BELOW_THOUSAND})(?:\s+mill(?:on|ones))?\b"
+# «Mil gracias» counts nothing. A year or the number of a document is a name.
+IDIOM = (r"(?!\s+(?:de\s+)?(?:gracias|veces|cosas|formas|maneras|disculpas|perdones|historias|vueltas|excusas)\b)")
+LARGE = 1_000
+YEARS = range(1900, 2100)
+NAMED = re.compile(r"(?:n°|nº|\b(?:numero|codigo|expediente|articulo|ley|modelo|ruta|interno))\s*:?\s*$")
 DIGITS = r"\d+(?:[.,]\d+)*(?:\s*(?:mil|millon|millones)\b)?"
 NUMBER = rf"(?:{DIGITS}|\b{SPELLED})"
 SECONDS = {"segundo": 1, "minuto": 60, "hora": 3600}
@@ -36,13 +41,13 @@ UNITS = {
     "euro": r"(?:de\s+)?euros?\b", "km/h": r"km/h\b", "km": r"(?:km|kilometros?)\b", "kg": r"(?:kg|kilos?)\b",
     "cm": r"(?:cm|centimetros?)\b", "metro": r"metros?\b",
 }
-CURRENCY = {"us$": "dólar", "u$s": "dólar", "$": "peso", "€": "euro", "£": "libra"}
+CURRENCY = {"us$": "dólar", "usd": "dólar", "u$s": "dólar", "$": "peso", "€": "euro", "£": "libra"}
 _UNIT = "|".join(f"(?P<u{index}>{pattern})" for index, pattern in enumerate(UNITS.values()))
 _NOT_INSIDE = r"(?<![\w.,/:-])"
 AMOUNT = re.compile(
-    rf"{_NOT_INSIDE}(?:(?P<sign>us\$|u\$s|[$€£])\s*(?P<money>{DIGITS})|(?P<half>media)\s+hora\b|"
+    rf"{_NOT_INSIDE}(?:(?P<sign>us\$|u\$s|usd\b|[$€£])\s*(?P<money>{DIGITS})|(?P<half>media\s+hora|medio\s+minuto|1/2\s+hora)\b|"
     rf"(?:entre\s+)?(?P<low>{NUMBER})(?:\s*(?:-|–|—|\by\b|\ba\b|\bo\b)\s*(?P<high>{NUMBER}))?\s*(?:{_UNIT})"
-    rf"(?P<and_half>\s+y\s+media\b)?|(?P<large>\d+(?:[.,]\d+)*\s*(?:mil|millon|millones)\b))")
+    rf"(?P<and_half>\s+y\s+(?:medi[ao]|cuarto)\b)?|(?P<large>{NUMBER}\b){IDIOM})")
 # «Un cliente te pregunta» presents someone. «Un día» is an amount only when something takes or saves that day.
 SINGLE = re.compile(r"(?:un|una|uno)\b")
 COUNTED = {"cliente", "venta", "reserva", "turno", "pedido"}
@@ -108,7 +113,7 @@ def value_of(text):
 
 
 def amounts(text):
-    """Every measure with its unit, in order. Bare numbers, models, hours of the day and «un auto» are left out."""
+    """Every measure with its unit, in order. Small bare numbers, years, models, hours of the day and «un auto» are left out."""
     folded = _fold(text)
     found = []
     for match in AMOUNT.finditer(folded):
@@ -122,11 +127,14 @@ def amounts(text):
         if match["sign"]:
             unit, values = CURRENCY[match["sign"]], [value_of(match["money"])]
         elif match["half"]:
-            unit, values = "hora", [.5]
+            unit, values = ("minuto" if "minuto" in match["half"] else "hora"), [.5]
         else:
             values = [value_of(part) for part in (match["low"] or match["large"], match["high"]) if part]
-            if match["and_half"]:
-                values[-1] += .5
+            if match["and_half"] and values[-1] is not None:
+                values[-1] += .25 if "cuarto" in match["and_half"] else .5
+            # without a unit, only a large number is a figure, written in any way
+            if match["large"] and (values[0] is None or values[0] < LARGE or values[0] in YEARS or NAMED.search(before)):
+                continue
         if unit in SECONDS:
             values, unit = [None if value is None else value * SECONDS[unit] for value in values], "tiempo"
         # a number nobody can read only equals itself
