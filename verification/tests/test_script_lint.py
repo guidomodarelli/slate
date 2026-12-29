@@ -35,7 +35,7 @@ def workshop():
     return {
         "openings": [{"dice": "¿Qué horario no encaja?", "placa": "Una multa", "tomas": [{"accion": "Mostrá el recibo."}]},
                      {"dice": "En esta foto hay una pista. ¿La ves?", "placa": "La pista"}],
-        "script": {"intencion": "vender", "forma": "demo", "pedido": {"tipo": "enlace"},
+        "script": {"intencion": "vender", "forma": "demo", "pedido": {"tipo": "enlace"}, "estado": "en revisión",
                    "partes": [{"texto": "En este ejemplo el auto estuvo en el taller de nueve a cinco."},
                               {"texto": "La foto es de las once.", "como_decirlo": "Pausa antes de la hora."},
                               {"texto": "Compará los horarios. La app arma un borrador. Podés guardar los dos comprobantes."}],

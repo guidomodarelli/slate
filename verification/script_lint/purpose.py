@@ -10,10 +10,10 @@ AI_MENTION = re.compile(r"\b(?:ia|inteligencia artificial|chatgpt)\b")
 
 # Benefits anyone could promise. They say nothing about what this piece lets the viewer decide.
 GENERIC_BENEFIT = re.compile(
-    r"\b(?:(?:conseguir|tener|atraer|captar|generar|ganar|lograr|sumar) más (?:clientes|ventas|seguidores|consultas|alcance|dinero|plata)|"
+    r"\b(?:(?:conseguir|tener|atraer|captar|generar|ganar|lograr|sumar) (?:más |nuevos |nuevas )?(?:clientes|ventas|seguidores|consultas|alcance|dinero|plata)|"
     r"(?:vender|ganar|crecer|facturar) más|(?:hacer )?crecer (?:tu|su|el|un) (?:negocio|cuenta|marca|emprendimiento)|"
     r"(?:mejorar|potenciar|optimizar|transformar) (?:tu|su|el|un) (?:negocio|trabajo|productividad|marca|día a día)|"
-    r"ahorrar tiempo|ser más productiv[oa]s?|(?:usar|usá|aprovechar|aplicar) (?:la )?(?:ia|inteligencia artificial))\b"
+    r"ahorrar tiempo|ser más productiv[oa]s?|(?:usar|usá|usando|aprovechar|aplicar) (?:la )?(?:ia|inteligencia artificial))\b"
 )
 CONNECTORS = {"para", "con", "que", "quien", "mira", "puede", "podés", "poder", "sus", "los", "las", "una", "uno", "más",
               "mejor", "así", "también", "gracias", "aprende", "aprendé", "persona", "alguien", "todo", "todos",

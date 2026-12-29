@@ -5,7 +5,7 @@ WEIGHTS = {"hook": 20, "idea": 15, "promise": 15, "curiosity": 15, "progression"
            "relevance": 10, "credibility": 5, "interaction": 5}
 TOP_SCORE = 10
 REWRITE_FROM, CANDIDATE_FROM, PRIORITY_FROM = Decimal(7), Decimal(8), Decimal(9)
-# Below «correct but easy to ignore», a hook or a promise cannot be rescued by the average.
+# Below «correct but easy to ignore», a hook or its credibility cannot be rescued by the average.
 MINIMUMS = {"hook": Decimal(5), "credibility": Decimal(5)}
 PENDING, BLOCKED, REPLAN, REWRITE, CANDIDATE, PRIORITY = (
     "pending", "blocked", "replan", "rewrite", "candidate", "priority")

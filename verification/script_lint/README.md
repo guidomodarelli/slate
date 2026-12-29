@@ -107,7 +107,7 @@ Para cada cifra real citá su condición en `condition`, en la misma línea o an
 
 ## Lectura de otra persona o agente
 
-`critique` guarda la [lectura independiente](../../skill-rules/revisor-guion.md) y el informe devuelve en `reading` la decisión, el promedio exacto y si está aprobado. Sin lectura, o con una de otra versión, el guion se puede guardar «en revisión» con un aviso. Con estado «por grabar» es un error. El control exige que nadie se apruebe solo, las seis miradas con una cita literal, los desacuerdos resueltos y las ocho notas justificadas o pendientes. Compara nombres y textos. No acredita quién escribió el archivo ni si la opinión es acertada.
+`critique` guarda la [lectura independiente](../../skill-rules/revisor-guion.md) y el informe devuelve en `reading` la decisión, el promedio exacto y si está aprobado. Sin lectura, o con una de otra versión, el guion se puede guardar «en revisión» con un aviso. En cualquier otro estado es un error. Incluí `estado` siempre, porque Reloop toma como «por grabar» un guion nuevo que no lo trae. Cambiar solo el estado conserva la lectura. El control exige que nadie se apruebe solo, las seis miradas con una cita literal, los desacuerdos resueltos y las ocho notas justificadas o pendientes. Compara nombres y textos. No acredita quién escribió el archivo ni si la opinión es acertada.
 
 ## Cómo comparar los ganchos
 

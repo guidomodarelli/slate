@@ -14,7 +14,8 @@ PERSPECTIVES = {
 CLEAR, OBJECTION = "clear", "objection"
 CLEAN, EXPOSED = "clean", "exposed"
 IMPRESSIONS = ("understood", "expects", "leave")
-READY_TO_RECORD = "por grabar"
+# Reloop turns a new script without a status into «por grabar», so only this one can wait for a reading.
+IN_REVIEW = "en revisión"
 VERSION = re.compile(r"G([1-9]\d*)")
 
 
@@ -63,6 +64,9 @@ def _readers(critique, reject):
             reject("context", "Indicá si la primera lectura fue sin contexto (clean) o si ya conocía algo (exposed).")
         elif reader["context"] == EXPOSED and not explained(reader.get("saw")):
             reject("context", "Explicá en saw qué conocía antes de leer. Si se puede, repetí con alguien sin contexto.")
+        if name in readers:
+            reject("readers", f"{reader['by']} figura dos veces. Dejá una sola entrada con lo que ya conocía.")
+            continue
         readers[name] = reader
     if not readers:
         reject("readers", "Falta una lectura de alguien que no haya escrito el guion.")
@@ -122,8 +126,9 @@ def _disagreements(critique, readers, reject):
         between = entry.get("between") if isinstance(entry, dict) else None
         if (not isinstance(between, list) or len(between) < 2 or not explained(entry.get("about"))
                 or not all(isinstance(side, dict) and clean(side.get("by")) in {*readers, clean(critique.get("author"))}
-                           and explained(side.get("position")) for side in between)):
-            reject("disagreements", "Por cada desacuerdo indicá el tema y qué sostuvo cada parte.")
+                           and explained(side.get("position")) for side in between)
+                or len({clean(side["by"]) for side in between}) < 2):
+            reject("disagreements", "Por cada desacuerdo indicá el tema y qué sostuvo cada parte. Tienen que ser dos distintas.")
         elif not explained(entry.get("resolution")):
             unresolved = True
     return unresolved
@@ -164,7 +169,7 @@ def _blockers(critique, timelines, reject):
 def check_critique(script, openings, timelines, review, report):
     """Report the decision of the second reading. Without one, a script remains a proposal."""
     critique = review.get("critique")
-    ready = script.get("estado") == READY_TO_RECORD
+    ready = clean(script.get("estado")) != IN_REVIEW
     reading = report["reading"] = {"decision": PENDING, "score": None, "approved": False}
 
     def pending(code, reason):
