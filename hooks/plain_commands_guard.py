@@ -15,17 +15,18 @@ import sys
 EXIT_ALLOW = 0
 EXIT_BLOCK = 2
 
-HEREDOC = re.compile(r"<<-?\s*(['\"])(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)
+HEREDOC = re.compile(r"<<-?\s*(['\"])(\w+)\1[^\n]*\n.*?^[ \t]*\2[ \t]*$", re.DOTALL | re.MULTILINE)
 SINGLE_QUOTED = re.compile(r"'[^']*'")
-ZSH_EXPANSION = re.compile(r"\$\{(?:\([^)}\s]+\)|[=~^])")
-SEPARATOR = re.compile(r"[;\n|&]+|\bdo\b|\bthen\b")
+ZSH_EXPANSION = re.compile(r"\$\{(?:\([^)}\n]+\)|[=~^])")
 INNER_COMMAND = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
-REMOVAL = re.compile(r"^\s*(?:sudo\s+|command\s+)*(?:rm|rmdir|unlink|shred)\s+(?P<targets>.*)$")
-UNKNOWN_TARGET = re.compile(r"[$*?{`\[]")
 QUOTED_OR_ESCAPED = re.compile(r'\\.|"(?:\\.|[^"\\])*"', re.DOTALL)
-SUBSTITUTION = "\0"  # in a target, stands for what a command would answer
-FIND_REMOVAL = re.compile(r"^\s*find\b.*(?:\s-delete\b|-exec(?:dir)?\s+rm\b)")
-XARGS_REMOVAL = re.compile(r"^\s*xargs\b.*\brm\b")
+KNOWN_TEXT, UNKNOWN_TEXT = "\1", "\0"  # what was quoted, once it is known whether the shell changes it
+SEPARATOR = re.compile(r"[;\n|&()]+|(?:^|(?<=\s))(?:do|then|else|elif|if|while|until|\{|\}|!)(?=\s|$)")
+PROGRAM = r"^\s*(?:(?:sudo|command|env|\w+=\S*)\s+)*(?:\S*/)?"
+REMOVAL = re.compile(PROGRAM + r"(?:rm|rmdir|unlink|shred)\s+(?P<targets>.*)$")
+UNKNOWN_TARGET = re.compile(r"[$*?{\[\0]")
+FIND_REMOVAL = re.compile(PROGRAM + r"find\b.*(?:\s-delete\b|-exec(?:dir)?\s+(?:\S*/)?rm\b)")
+XARGS_REMOVAL = re.compile(PROGRAM + r"xargs\s+(?:-\S+\s+(?:\d+\s+)?)*(?:\S*/)?rm\b")
 
 ZSH_ADVICE = (
     "usa una expansión propia de zsh que Claude Code no puede leer. Escribilo con sintaxis común, de a un paso, o "
@@ -44,18 +45,14 @@ def simple_commands(code):
         text = pending.pop()
         while found := INNER_COMMAND.search(text):
             pending.append(found[1] or found[2] or "")
-            text = text[:found.start()] + SUBSTITUTION + text[found.end():]
-        yield from SEPARATOR.split(text)
+            text = text[:found.start()] + UNKNOWN_TEXT + text[found.end():]
+        yield from SEPARATOR.split(QUOTED_OR_ESCAPED.sub(_without_quotes, text))
 
 
-def is_unknown(targets):
-    """Whether the shell decides what these names are. Inside double quotes only a variable or a command does."""
-    if SUBSTITUTION in targets:
-        return True
-    quoted = [part for part in QUOTED_OR_ESCAPED.findall(targets) if part.startswith('"')]
-    if any("$" in re.sub(r"\\.", "", part) for part in quoted):
-        return True
-    return bool(UNKNOWN_TARGET.search(QUOTED_OR_ESCAPED.sub("", targets)))
+def _without_quotes(found):
+    """Inside double quotes the shell only changes variables and commands: a glob or a separator there is a letter."""
+    text = re.sub(r"\\.", "", found[0], flags=re.DOTALL)
+    return UNKNOWN_TEXT if "$" in text or UNKNOWN_TEXT in text else KNOWN_TEXT
 
 
 def problem_of(command):
@@ -65,7 +62,7 @@ def problem_of(command):
         return ZSH_ADVICE
     for part in simple_commands(code):
         removal = REMOVAL.match(part)
-        if removal and is_unknown(removal["targets"]):
+        if removal and UNKNOWN_TARGET.search(removal["targets"]):
             return REMOVAL_ADVICE
         if FIND_REMOVAL.match(part) or XARGS_REMOVAL.match(part):
             return REMOVAL_ADVICE
@@ -75,12 +72,12 @@ def problem_of(command):
 def main():
     try:
         event = json.load(sys.stdin)
-        command = event["tool_input"]["command"] if event.get("tool_name") == "Bash" else ""
+        command = event["tool_input"]["command"] if event["tool_name"] == "Bash" else ""
+        problem = problem_of(command)
     except (ValueError, KeyError, TypeError) as error:
         print(f"plain_commands_guard: no pude leer el pedido del hook ({error!r}), el comando sigue sin este control",
               file=sys.stderr)
         return EXIT_ALLOW
-    problem = problem_of(command)
     if problem is None:
         return EXIT_ALLOW
     print(f"Comando frenado para no interrumpir a la persona: {problem}", file=sys.stderr)

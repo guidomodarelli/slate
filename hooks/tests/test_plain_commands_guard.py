@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import unittest
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plain_commands_guard.py")
@@ -29,6 +30,15 @@ class PlainCommandsGuard(unittest.TestCase):
             "rm `cat lista.txt`",
             "echo $(rm -f *.log)",
             "rm -f /tmp/review[1].txt",
+            "rm -f \"/tmp/a;b/$archivo\"",
+            "(cd /tmp && rm -f *.log)",
+            "{ rm -f *.log; }",
+            "if true; then rm $x; fi",
+            "! rm $x",
+            "X=1 /bin/rm $x",
+            "find . -name x -exec /bin/rm {} +",
+            "ls | xargs -0 -n 1 rm -f",
+            "echo ${(@s: :)x}",
         ):
             with self.subTest(command=command):
                 result = answer(command)
@@ -45,6 +55,11 @@ class PlainCommandsGuard(unittest.TestCase):
             "python3 - <<'PY'\nprint('${(f)x}')\nrm = '*'\nPY",
             "find . -name '*.py' | head",
             "npm run format",
+            "rm -f \"/tmp/a;b.txt\"",
+            "git commit -m \"Explicá rm -rf $x; rm *.log ya no va\"",
+            "git commit -m \"Título\n\nrm *.log queda afuera\"",
+            "grep -nE \"mv|rm .*\" docs/a.md",
+            "ls | xargs grep rm",
             "rm -f \"/tmp/review[1].txt\"",
             "rm -f \"/tmp/a*b.txt\" /tmp/review\\[1\\].txt",
             "rm -f \"/tmp/cinco \\$ de prueba.txt\"",
@@ -55,9 +70,16 @@ class PlainCommandsGuard(unittest.TestCase):
 
     def test_other_tools_and_unreadable_events_go_on(self):
         self.assertEqual(answer("rm $x", tool="PowerShell").returncode, 0)
-        broken = subprocess.run([sys.executable, HOOK], input="{", capture_output=True, text=True, timeout=30)
-        self.assertEqual(broken.returncode, 0)
-        self.assertIn("no pude leer", broken.stderr)
+        for event in ("{", "null", "[]", '{"tool_name": "Bash", "tool_input": {"command": 4}}'):
+            with self.subTest(event=event):
+                broken = subprocess.run([sys.executable, HOOK], input=event, capture_output=True, text=True, timeout=30)
+                self.assertEqual((broken.returncode, broken.stdout), (0, ""))
+                self.assertIn("no pude leer", broken.stderr)
+
+    def test_a_long_unclosed_text_does_not_make_anyone_wait(self):
+        started = time.monotonic()
+        self.assertEqual(answer("cat <<'EOF'\n" + "\n" * 60000).returncode, 0)
+        self.assertLess(time.monotonic() - started, 5)
 
 
 if __name__ == "__main__":
