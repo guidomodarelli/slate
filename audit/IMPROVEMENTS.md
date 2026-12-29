@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 217 hechas (42 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 218 hechas (43 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (217)
+## Hecho (218)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -227,6 +227,7 @@
 | 2026-12-29 | *sin commit todavía* | M129 | **Detectá los tramos vacíos aunque quede una pregunta abierta.** Al sumar relleno antes de la respuesta, el mayor intervalo sin preguntas no cambiaba y no había avisos. | El mismo caso ahora avisa en las dos aperturas. Con una demostración de duración parecida no avisa. El informe toma la decisión del control, conserva la mejor versión y pide otro enfoque después de tres vueltas sin mejora. Los tramos comunes se ubican con los tiempos de cada apertura. |
 | 2026-12-29 | *sin commit todavía* | M130 | **Corregí las medianas de cortes del estudio de intriga.** El informe decía 4,2 y 4,8 cortes por minuto porque contaba como cero cuatro videos sin medir. Son 8,8 en 17 videos y 5,45 en 18. | El generador recalcula el dato desde study.json y falla si el texto no coincide. Una prueba reproduce las cifras viejas al convertir los ausentes en cero. |
 | 2026-12-29 | *sin commit todavía* | M131 | **Pedí un caso en lugar de una lista y seguí cada consulta entre canales.** El plan visual aceptaba «Marca / Modelo / Año» como único texto, una consulta que saltaba de un comentario a WhatsApp y una respuesta que volvía a pedir el año. El guion aceptaba «una pregunta en persona» sin motivo. | Diez pruebas cubren los fallos y sus casos válidos, incluidos los nombres de campo que se enseñan y el cambio de canal mostrado. |
+| 2026-12-29 | *sin commit todavía* | M132 | **Contrastá si una cita correcta alcanza para lo que se promete.** «Ahorra 30 minutos» pedía respaldo y «treinta minutos» pasaba. Una foto de las 23 probaba una estadía de nueve a cinco si la cita era literal. | test_script_evidence.py cubre las dos formas de escribir una cifra, los tres pasos con dos entregas, la foto de otro horario y una cita correcta que no alcanza. Cada corrección saca solo su aviso. |
 
 ## En curso (1)
 

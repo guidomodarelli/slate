@@ -59,6 +59,24 @@ En `question` anotá qué se sigue preguntando quien mira al terminar el tramo, 
 - **`action`, lo que le saldría hacer sin que se lo pidan.** Elegí una sola entre `comment`, `save`, `share`, `follow`, `visit` y `ask`, acorde al objetivo, y citá qué parte lo provoca. El pedido final no cuenta. Puede no haber ninguna.
 - **`order`, otro orden posible.** Contá la alternativa, cuál queda (`original` o `alternative`) y por qué.
 
+## El contraste de las pruebas
+
+Una cita puede estar bien copiada y no demostrar lo que se promete. Pedí la lista de las citas que el guion usa como prueba. Trae cada una con las promesas que dependen de ella y deja afuera la explicación de quien escribió.
+
+```bash
+~/ekia/python/bin/python verification/read_script.py evidence ".kit/guion.json" --review ".kit/guion.review.json"
+```
+
+Por cada una dejá en `contrast` tu nombre (`by`), la misma cita (`at`, `field` y `quote`), qué demuestra por sí sola (`concludes`) y si alcanza (`verdict`).
+
+| `verdict` | Cuándo | Qué pasa |
+| --- | --- | --- |
+| `supports` | Demuestra lo que se promete, con su condición | Sigue la lectura |
+| `insufficient` | Es cierta y no alcanza. Una foto de las 23 no muestra dónde estaba el auto de 9 a 17 | Impide aprobar. En `missing` indicá el dato que falta o cómo acotar la frase |
+| `unclear` | Hay una sola duda que no podés resolver | Queda pendiente. En `missing` escribí esa duda |
+
+Primero comprobá que la fuente exista y diga eso. Después separá lo que muestra de lo que se deduce. «Si cada trámite lleva la mitad, habría lugar para más» no prueba más ingresos, y «vi tu reel» no prueba qué causó una venta. Una foto de las 11 ubica el auto a esa hora, no todo el día. Si el guion cambia de prueba, repetí solo ese contraste.
+
 ## El dictamen
 
 Poné de 0 a 10 en cada criterio, con una cita y el motivo. Puntuá el guion con la apertura que elegiste en `best`. Empezá desde lo que el texto demuestra, sin partir de diez para ir restando.
@@ -104,6 +122,7 @@ En `critique`, dentro de la [revisión privada](../verification/script_lint/READ
     "blockers": [],
     "map": [{"at": "B1", "quote": "…", "change": "data", "question": "…", "lost": "…"}, {"at": "B2", "quote": "…", "change": "none", "question": "none", "fix": "…"}],
     "risk": {"at": "B2", "quote": "…", "why": "…", "fix": "…", "effect": "…", "basis": "hypothesis"},
+    "contrast": [{"by": "Lectura externa", "at": "B2", "field": "text", "quote": "…", "concludes": "…", "verdict": "supports"}],
     "action": {"kind": "share", "at": "B1", "quote": "…", "why": "…"},
     "order": {"alternative": "…", "keep": "original", "why": "…"},
     "best": {"at": "G2", "why": "…"},

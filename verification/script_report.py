@@ -7,6 +7,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from script_lint.contrast import SUPPORTS  # noqa: E402
 from script_lint.critique import EXPOSED, OBJECTION, PERSPECTIVES, critique_key  # noqa: E402
 from script_lint.progress import NOTHING  # noqa: E402
 from script_lint.rubric import APPROVED, BLOCKED, PENDING, WEIGHTS, grade, total  # noqa: E402
@@ -99,6 +100,8 @@ def write(rounds):
         "- Ninguna de las seis miradas encontró una objeción."]
     lines += [f"- El control marca: {error}" for error in kept["errors"]]
     lines += [f"- Impide aprobar: {entry['why']} → {entry['fix']}" for entry in critique["blockers"]]
+    lines += [f"- La prueba de {entry['at']} «{entry['quote']}» no cierra. Demuestra que {entry['concludes']} Falta: "
+              f"{entry['missing']}" for entry in critique["contrast"] if entry["verdict"] != SUPPORTS]
     lines += [f"- {reader['by']} ya conocía parte del guion: {reader['saw']}" for reader in critique["readers"]
               if reader["context"] == EXPOSED]
     lines += ["", "| Tramo | Qué cambia | Qué se sigue preguntando | Si se saca |", "| --- | --- | --- | --- |"]

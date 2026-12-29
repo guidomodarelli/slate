@@ -2,16 +2,12 @@
 import re
 from urllib.parse import urlsplit
 
+from .quantities import amounts, hours_between, hours_outside
 from .timeline import OPENING, clean, match_quote
 
 KINDS = {"cause", "comparison", "method", "outcome", "story", "opinion"}
 ORIGINS = {"documented", "example", "demo", "opinion"}
 EXAMPLE = re.compile(r"\b(ejemplos?|simulad[ao]s?|simulación|fictici[oa]s?|hipotétic[ao]s?|supongamos|imaginá)\b")
-MEASURE = re.compile(
-    r"\b(?:\d+(?:[.,]\d+)?|un[ao]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|veinte|cien|mil)\s*"
-    r"(?:%|(?:por ciento|minutos?|horas?|días?|clientes?|ventas?|pesos|km|kilómetros?)\b)|[$€]\s*\d[\d.,]*",
-    re.I,
-)
 
 
 def meaningful(value):
@@ -55,14 +51,14 @@ def check_origin(timeline, proof, answer, shape, reject):
         reject("proof.case", "Un caso real requiere respaldo. Cambiá el formato si es una recreación.")
     if origin == "documented" and not _reference(proof.get("source")):
         reject("proof.source", "Indicá una fuente concreta o el material autorizado y su ubicación.")
-    if origin == "opinion" and (proof.get("kind") != "opinion" or MEASURE.search(answer.quote)):
+    if origin == "opinion" and (proof.get("kind") != "opinion" or amounts(answer.quote)):
         reject("proof.opinion", "Una opinión solo respalda una opinión, no un hecho.")
     if origin == "demo":
         show = proof.get("show")
         shown = timeline.locate_result(show)
         if not shown or show.get("field") != "shot":
             reject("proof.show", "Señalá en las tomas la acción que demuestra el resultado.")
-    if origin == "example" or MEASURE.search(answer.quote) or "condition" in proof:
+    if origin == "example" or amounts(answer.quote) or "condition" in proof:
         condition = timeline.locate_result(proof.get("condition"))
         if not condition or (condition.section != answer.section and condition.start >= answer.end):
             reject("proof.condition", "Marcá el alcance, la condición o el ejemplo donde se afirma el dato o antes.")
@@ -106,12 +102,25 @@ def check_quantities(timeline, review, item, linked_proofs, reject, flag):
                 continue
             check_origin(timeline, claim, point, None, reject)
             linked_proofs.append(claim)
+    for proof in linked_proofs:
+        check_hours(timeline, timeline.locate(proof), flag)
     for section, fields in timeline.fields.items():
         for field in ("text", "card"):
             text = fields[field][0]
             supported = [match_quote(text, clean(proof.get("quote"))) for proof in linked_proofs
                          if proof.get("at") == section and proof.get("field", "text") == field]
-            if any(not any(span and span.start() <= number.start() and number.end() <= span.end()
-                           for span in supported) for number in MEASURE.finditer(text)):
-                flag(f"claim.{section}.{field}", "Hay una cifra fuera de la prueba. Citá el dato y su condición en "
-                     "«claims» o explicá si se usa en sentido figurado.")
+            loose = [amount.literal for amount in amounts(text)
+                     if not any(span and span.start() <= amount.start and amount.end <= span.end() for span in supported)]
+            if loose:
+                flag(f"claim.{section}.{field}", f"«{'», «'.join(loose)}» queda fuera de la prueba. Citá el dato y su "
+                     "condición en «claims», acotá lo que afirmás o explicá si se usa en sentido figurado.")
+
+
+def check_hours(timeline, answer, flag):
+    """A photo taken at 23 cannot show where a car was from 9 to 17, even when the quote is exact."""
+    spans = [span for fields in timeline.fields.values() for field in ("text", "card") for text in fields[field]
+             for span in hours_between(text)]
+    outside = hours_outside(answer.quote, spans) if answer else []
+    if outside:
+        flag("proof.hours", f"La prueba habla de «{'», «'.join(outside)}» y el horario que cuenta el guion no lo incluye. "
+             "Buscá una prueba de ese horario o acotá lo que concluís.")

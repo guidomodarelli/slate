@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from script_lint.contrast import evidence_points  # noqa: E402
 from script_lint.critique import (IMPRESSIONS, NEEDS_IMAGE, SECONDS, complete_reaction, openings_key,
                                   visible_actions)  # noqa: E402
 from script_lint.evidence import meaningful  # noqa: E402
@@ -130,21 +131,35 @@ def reveal(script, folder):
     return {"first": first, "script": script}
 
 
+def evidence(review):
+    """List what is offered as proof without the author's conclusion, so the reader states their own."""
+    if not isinstance(review, dict):
+        raise ReadingError("La revisión tiene que ser un objeto con sus pruebas y aperturas.")
+    return {"contrast": [{key: value for key, value in point.items() if key != "openings"}
+                         for point in evidence_points(review).values()]}
+
+
 def main(arguments=None):
     parser = argparse.ArgumentParser(description="Lectura de un guion sin adelantar el desarrollo.")
     commands = parser.add_subparsers(dest="command", required=True)
     for name, description in (("start", "muestra la primera apertura, en orden al azar y sin notas"),
                               ("react", "guarda la reacción a esa apertura y muestra la siguiente"),
-                              ("reveal", "muestra el guion completo después de guardar todas las reacciones")):
+                              ("reveal", "muestra el guion completo después de guardar todas las reacciones"),
+                              ("evidence", "muestra las citas usadas como prueba, sin la explicación de quien escribió")):
         command = commands.add_parser(name, help=description)
         command.add_argument("script", type=Path, help="el guion.json")
+        if name == "evidence":
+            command.add_argument("--review", type=Path, required=True, help="la revisión.json de quien escribió")
+            continue
         command.add_argument("--folder", type=Path, required=True, help="carpeta privada de esta lectura")
         if name == "react":
             command.add_argument("--input", type=Path, required=True, help="la reacción en JSON")
     options = parser.parse_args(arguments)
     try:
         script = json.loads(options.script.read_text(encoding="utf-8"))
-        if options.command == "react":
+        if options.command == "evidence":
+            result = evidence(json.loads(options.review.read_text(encoding="utf-8")))
+        elif options.command == "react":
             result = react(script, options.folder, json.loads(options.input.read_text(encoding="utf-8")))
         else:
             result = (start if options.command == "start" else reveal)(script, options.folder)

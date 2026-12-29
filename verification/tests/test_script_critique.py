@@ -10,6 +10,7 @@ from test_script_lint import VERIFICATION, check, refresh, reviewed
 
 import read_script
 from read_script import ReadingError
+from script_lint.contrast import evidence_points
 from script_lint.critique import PERSPECTIVES, critique_key, openings_key
 from script_lint.rubric import WEIGHTS, decide, grade, total
 
@@ -33,6 +34,13 @@ def scored(value=8, **changes):
     evidence = {"at": "B2", "quote": "las once"}
     return {key: {**evidence, "score": changes.get(key, value), "why": "La hora se ve en los dos papeles."}
             for key in WEIGHTS}
+
+
+def contrasted(review):
+    """What the reader concludes from each passage, in their own words."""
+    return [{"by": "Lectura externa", "at": point["at"], "field": point["field"], "quote": point["quote"],
+             "concludes": f"Por sí sola, esta frase {number} deja comparar dos horas del mismo día.", "verdict": "supports"}
+            for number, point in enumerate(evidence_points(review).values(), 1)]
 
 
 def critiqued(packet=None):
@@ -64,6 +72,7 @@ def critiqued(packet=None):
         "risk": {"at": "B1", "quote": "en el taller", "why": "Todavía no se ve ningún papel.",
                  "fix": "Mostrar el comprobante mientras se nombra.", "effect": "Que se entienda antes la contradicción.",
                  "basis": "hypothesis"},
+        "contrast": contrasted(packet["review"]),
         "action": {"kind": "share", "at": "B3", "quote": "guardar los dos comprobantes",
                    "why": "Le sirve a quien tiene el auto en el taller."},
         "order": {"alternative": "Empezar por la hora de la foto y después el taller.", "keep": "original",
