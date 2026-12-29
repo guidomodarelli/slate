@@ -36,7 +36,8 @@ def trial():
 class AuthorVoiceTests(unittest.TestCase):
     def test_generic_decision_cannot_turn_a_claim_into_a_fact(self):
         for phrase in ("Probé dos opciones.", "Hicimos la prueba.", "Leí las frases.", "En mi caso «probé las dos».",
-                        "Ejemplo: «Probé con cinco clientes»."):
+                        "Ejemplo: «Probé con cinco clientes».", "Guido escribió este mensaje: «Hicimos la prueba el viernes».",
+                        "Guido lee su propio mensaje «Probé con cinco clientes»."):
             with self.subTest(phrase=phrase):
                 packet = reviewed()
                 packet["script"].update(profile="guido", descripcion=phrase)

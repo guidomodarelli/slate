@@ -29,7 +29,8 @@ ASKING = r"(?:pregunt\w*|consult\w*|pid[ea]\w*|escrib\w*)"
 IN_PERSON_QUESTION = re.compile(rf"\b{ASKING}\b[^.?!]*\b{IN_PERSON}\b|\b{IN_PERSON}\b[^.?!]*\b{ASKING}\b")
 QUOTED = re.compile(r"«[^«»]*»")
 SPEAKER = re.compile(
-    r"\b(?:cliente|comprador(?:a)?|alguien|persona|comentario|mensaje|consulta)"
+    r"^(?:comentario|mensaje|consulta) (?:simulad[oa]|fictici[oa]|original|real)\s*:\s*$|"
+    r"\b(?:cliente|comprador(?:a)?|alguien|persona)"
     r"(?: (?:original|simulad[oa]|fictici[oa]|real|te|le|nos|dice|escribe|pregunta|pide|consulta|responde|dijo|escribió|preguntó))*\s*:?\s*$"
 )
 WORK_NOTES = re.compile(
