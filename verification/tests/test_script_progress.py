@@ -1,0 +1,284 @@
+"""What a script announces, explores and changes for the viewer, and which of its versions prevails."""
+from contextlib import redirect_stderr, redirect_stdout
+import copy
+from io import StringIO
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from test_script_critique import critiqued
+from test_script_lint import check, refresh, reviewed
+
+import script_report
+
+FILLER = " ".join(["También conviene tener presente que los papeles importan y que cada caso es un mundo aparte."] * 3)
+SHOWN = " ".join(["Acá se ve la entrada, después la salida y al costado la hora impresa de la foto original."] * 3)
+
+
+def update(packet):
+    refresh(packet)
+    if "critique" in packet["review"]:
+        packet["review"]["critique"]["fingerprint"] = packet["review"]["fingerprint"]
+        packet["review"]["critique"]["first"]["openings"] = critiqued(copy.deepcopy(packet))["review"]["critique"]["first"][
+            "openings"]
+    return packet
+
+
+class PromiseTests(unittest.TestCase):
+    def codes(self, packet):
+        return " ".join(check(update(packet))["errors"])
+
+    def test_a_week_of_ideas_needs_seven_pieces_or_an_explicit_adjustment(self):
+        packet = reviewed()
+        packet["openings"][1]["dice"] = "En esta foto hay una pista. ¿La ves? Ideas para toda la semana."
+        self.assertIn("G2 promise.enough", self.codes(packet))
+        self.assertIn("pide 7 y el desarrollo entrega 0", self.codes(packet))
+        packet["script"]["partes"].append({"texto": "Uno, el recibo. Dos, la foto. Tres, la patente. Cuatro, la calle. "
+                                                    "Cinco, la orden. Seis, la firma. Siete, el aviso."})
+        names = ("el recibo", "la foto", "la patente", "la calle", "la orden", "la firma", "el aviso")
+        packet["review"]["delivers"] = [{"at": "B4", "quote": name} for name in names]
+        self.assertEqual(self.codes(packet), "")
+        packet["review"]["delivers"].pop()
+        self.assertIn("entrega 6", self.codes(packet))
+        packet["review"]["decisions"] = {"G2 promise.enough": "La séptima es descansar y se dice en la descripción."}
+        self.assertEqual(self.codes(packet), "")
+
+    def test_the_same_passage_cannot_count_twice_nor_live_in_the_opening(self):
+        packet = reviewed()
+        packet["openings"][1]["dice"] = "En esta foto hay una pista. ¿La ves? Dos ideas."
+        for repeated in ([{"at": "B2", "quote": "La foto"}] * 2, [{"at": "G", "quote": "Dos ideas"}]):
+            packet["review"]["delivers"] = repeated
+            self.assertIn("promise.delivers", self.codes(packet))
+        packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}, {"at": "B1", "quote": "el taller"}]
+        self.assertEqual(self.codes(packet), "")
+
+    def test_title_opening_and_description_announce_the_same_amount(self):
+        packet = reviewed()
+        packet["review"]["delivers"] = [{"at": "B1", "quote": "el taller"}, {"at": "B2", "quote": "La foto"},
+                                        {"at": "B3", "quote": "la app"}, {"at": "B3", "quote": "los horarios"}]
+        packet["script"]["titulo"] = "Tres ideas para revisar una multa"
+        self.assertEqual(self.codes(packet), "")
+        packet["script"]["descripcion"] = "Las 4 ideas del video."
+        self.assertIn("promise.count", self.codes(packet))
+
+    def test_numbers_and_days_that_promise_nothing_are_left_alone(self):
+        packet = reviewed()
+        packet["script"]["titulo"] = "Una multa de todos los días"
+        packet["script"]["partes"][0]["texto"] += " Llegan dos mensajes y un aviso por semana."
+        self.assertEqual(self.codes(packet), "")
+
+    def test_an_idea_is_not_told_as_something_that_already_runs_alone(self):
+        for claim, expected in (("La app responde sola.", True), ("Todo queda automatizado.", True),
+                                ("La app no responde sola.", False), ("Imaginá que la app responde sola.", False)):
+            packet = reviewed()
+            packet["script"]["partes"][2]["texto"] += f" {claim}"
+            with self.subTest(claim=claim):
+                # Each statement stands in its own block so that the label belongs to it.
+                packet["script"]["partes"][2]["texto"] = packet["script"]["partes"][2]["texto"].replace(f" {claim}", "")
+                packet["script"]["partes"].append({"texto": claim})
+                self.assertEqual("promise.status" in self.codes(packet), expected)
+        packet = reviewed()
+        packet["script"]["partes"].append({"texto": "La app responde sola."})
+        packet["script"]["partes"][1]["tomas"] = [{"accion": "La app marca la hora en la foto."}]
+        packet["review"]["proofs"]["time"].update(origin="demo", show={"at": "B2", "field": "shot", "quote": "marca la hora"})
+        self.assertNotIn("promise.status", self.codes(packet))
+
+
+class ExplorationTests(unittest.TestCase):
+    def packet(self):
+        packet = reviewed()
+        packet["openings"].append({"dice": "Guardá este papel antes de salir del taller."})
+        packet["review"]["openings"].append({
+            **packet["review"]["openings"][1], "trigger": "Guardá este papel", "promise": "¿Para qué me va a servir?",
+            "desire": {"at": "G", "quote": "este papel", "why": "Quiere poder defenderse si llega una multa."},
+            "recognition": {"at": "G", "quote": "salir del taller"}, "clue": {"at": "G", "quote": "este papel"},
+            "pattern": {"id": "propio", "motive": "accion", "fit": "Pide algo que se puede hacer hoy mismo."}})
+        packet["review"]["profile"] = "guido"
+        packet["review"]["exploration"] = [
+            {"motive": motive, "says": says, "question": question, "owes": owes, **end} for motive, says, question, owes, end in (
+                ("contraste", packet["openings"][0]["dice"], "¿Cuál de las horas?", "Mostrar las dos horas.", {"kept": "G1"}),
+                ("reto", packet["openings"][1]["dice"], "¿Qué detalle es?", "Señalar la pista.", {"kept": "G2"}),
+                ("accion", packet["openings"][2]["dice"], "¿Para qué sirve?", "Usar el papel.", {"kept": "G3"}),
+                ("riesgo", "Sin este dato pagás igual.", "¿Qué dato falta?", "Probar que se paga.",
+                 {"discarded": "No hay prueba de que alguien haya pagado."}),
+                ("relato", "Llegó un sobre un lunes.", "¿Qué decía el sobre?", "Contar el caso completo.",
+                 {"discarded": "Pide un caso real que no está."}))]
+        return update(packet)
+
+    def test_five_reasons_lead_to_three_openings(self):
+        report = check(self.packet())
+        self.assertEqual(report["errors"], [])
+        self.assertFalse([issue for issue in report["warnings"] if "exploration" in issue])
+
+    def test_a_partial_exploration_is_not_accepted(self):
+        def swap(packet, **changes):
+            packet["review"]["exploration"][4].update(changes)
+        cases = {
+            "few": lambda packet: packet["review"]["exploration"].pop(),
+            "synonyms": lambda packet: swap(packet, says="Sin ese dato pagás igual."),
+            "motive": lambda packet: swap(packet, motive="riesgo"),
+            "entry": lambda packet: swap(packet, owes=""),
+            "discarded": lambda packet: swap(packet, discarded="ok"),
+            "kept": lambda packet: packet["review"]["exploration"][0].update(says="Otra frase que nadie grabó."),
+        }
+        for code, change in cases.items():
+            packet = self.packet()
+            change(packet)
+            with self.subTest(code=code):
+                self.assertTrue(any(f"[exploration.{code}]" in issue for issue in check(packet)["errors"]))
+
+    def test_a_single_correction_does_not_reopen_the_exploration(self):
+        packet = self.packet()
+        packet["review"].pop("exploration")
+        report = check(packet)
+        self.assertEqual(report["errors"], [])
+        self.assertTrue(any("[exploration.missing]" in issue for issue in report["warnings"]))
+        self.assertNotIn("exploration", str(check(update(reviewed()))["warnings"]))
+
+
+class ProgressTests(unittest.TestCase):
+    def problem(self, code, change):
+        packet = critiqued()
+        change(packet["review"]["critique"])
+        errors = check(packet)["errors"]
+        self.assertTrue(any(f"[critique.{code}]" in issue for issue in errors), errors)
+
+    def waits(self, text=None, mark=None):
+        packet = critiqued()
+        if text:
+            packet["script"]["partes"].insert(1, {"texto": text})
+            review = packet["review"]
+            for value in (review["proofs"]["time"], *review["critique"]["map"], *review["critique"]["perspectives"].values(),
+                          *review["critique"]["scores"].values(), review["purpose"], review["use"], review["benefit"],
+                          review["deliverable"], review["critique"]["action"]):
+                if value.get("at") in ("B2", "B3"):
+                    value["at"] = f"B{int(value['at'][1]) + 1}"
+            review["critique"]["map"].insert(1, mark)
+            if mark["change"] == "none":
+                review["critique"]["risk"].update(at="B2", quote=mark["quote"])
+        report = check(update(packet))
+        self.assertEqual(report["errors"], [])
+        return [issue for issue in report["warnings"] if "progress.wait" in issue]
+
+    def test_an_open_question_does_not_hide_a_stretch_where_nothing_changes(self):
+        self.assertEqual(self.waits(), [])
+        filler = {"at": "B2", "quote": "También conviene", "change": "none", "fix": "Sacarlo y mostrar la foto."}
+        found = self.waits(FILLER, filler)
+        self.assertEqual([issue[:4] for issue in found], ["[G1 ", "[G2 "])
+        shown = {"at": "B2", "quote": "al costado la hora impresa", "change": "proof", "lost": "No se ven las horas juntas."}
+        self.assertEqual(self.waits(SHOWN, shown), [])
+
+    def test_the_filler_was_invisible_to_the_question_interval(self):
+        packet = reviewed()
+        before = [variant["longestGap"]["seconds"] for variant in check(packet)["variants"]]
+        packet["script"]["partes"].insert(1, {"texto": FILLER})
+        for value in (packet["review"]["proofs"]["time"], packet["review"]["purpose"], packet["review"]["use"],
+                      packet["review"]["benefit"], packet["review"]["deliverable"]):
+            value["at"] = f"B{int(value['at'][1]) + 1}"
+        after = [variant["longestGap"]["seconds"] for variant in check(update(packet))["variants"]]
+        self.assertEqual(before, after)
+
+    def test_every_block_says_what_would_be_lost_without_it(self):
+        self.problem("map", lambda critique: critique["map"].pop())
+        self.problem("map", lambda critique: critique["map"][0].update(quote="Algo que no se dice"))
+        self.problem("map", lambda critique: critique["map"][0].update(change="golpe sonoro"))
+        self.problem("map", lambda critique: critique["map"][0].update(lost=critique["map"][1]["lost"]))
+        self.problem("map", lambda critique: critique["map"][0].update(change="none"))
+
+    def test_the_first_risk_is_the_first_stretch_without_change_and_stays_a_hypothesis(self):
+        def late(critique):
+            critique["map"][0].update(change="none", fix="Adelantar la foto.")
+            critique["risk"].update(at="B3", quote="Compará los horarios")
+        self.problem("risk", late)
+        self.problem("risk", lambda critique: critique["risk"].update(basis="measured"))
+        self.problem("risk", lambda critique: critique["risk"].update(fix=""))
+        packet = critiqued()
+        packet["review"]["critique"]["risk"] = {"none": "Cada bloque muestra un dato nuevo en menos de cinco segundos."}
+        self.assertEqual(check(packet)["errors"], [])
+        packet["review"]["critique"]["risk"] = critiqued()["review"]["critique"]["risk"]
+        packet["review"]["critique"]["risk"].update(basis="measured", source="Retención de la versión publicada.")
+        self.assertEqual(check(packet)["errors"], [])
+
+    def test_a_call_to_action_is_not_a_reason_and_there_may_be_none(self):
+        self.problem("action", lambda critique: critique["action"].update(at="C", quote="Tocá el botón"))
+        self.problem("action", lambda critique: critique["action"].update(kind="todas"))
+        packet = critiqued()
+        packet["review"]["critique"]["action"] = {"none": "Resuelve una duda puntual y no hace falta más."}
+        self.assertEqual(check(packet)["errors"], [])
+
+    def test_the_order_and_the_best_opening_are_compared(self):
+        self.problem("order", lambda critique: critique["order"].update(alternative=""))
+        self.problem("best", lambda critique: critique["best"].update(at="G3"))
+        self.problem("proposal", lambda critique: critique.update(proposal="ok"))
+
+    def test_an_opening_that_depends_on_the_image_is_not_discarded_from_its_words(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        for entry in critique["scores"].values():
+            entry["score"] = 5
+        self.assertEqual(check(packet)["reading"]["decision"], "replan")
+        critique["first"]["reactions"]["G1"]["needsImage"] = "Sin ver el recibo no se entiende."
+        report = check(packet)
+        self.assertEqual(report["reading"]["decision"], "pending")
+        self.assertTrue(any("[critique.storyboard]" in issue for issue in report["warnings"]))
+        critique["storyboard"] = {"at": "G1", "field": "shot", "quote": "Mostrá el recibo",
+                                  "finding": "Con el recibo a la vista tampoco se entiende qué falta."}
+        self.assertEqual(check(packet)["reading"]["decision"], "replan")
+
+
+class ReportTests(unittest.TestCase):
+    def rounds(self, *values, change=None):
+        entries = []
+        with tempfile.TemporaryDirectory() as folder:
+            for number, value in enumerate(values, 1):
+                review = critiqued()["review"]
+                for entry in review["critique"]["scores"].values():
+                    entry["score"] = value
+                if change:
+                    change(number, review["critique"])
+                path = Path(folder, f"v{number}.json")
+                path.write_text(json.dumps(review), encoding="utf-8")
+                entries.append(script_report.load(path))
+        return entries
+
+    def test_the_report_carries_every_part_of_the_reading(self):
+        text = script_report.write(self.rounds(8))
+        for part in ("Listo para grabar", "Primera impresión de G2", "Por qué", "Tramo", "Criterio", "Mejor gancho",
+                     "Propuesta", "Hipótesis sin medir", "Efecto esperado"):
+            self.assertIn(part, text)
+        self.assertNotIn("Versiones", text)
+
+    def test_the_better_version_stays_even_if_it_is_older(self):
+        entries = self.rounds(7.5, 8.5, 8)
+        self.assertEqual(script_report.prevailing(entries)["name"], "v2.json")
+        self.assertIn("v2.json: 8,5, listo para grabar ← queda esta", script_report.write(entries))
+        self.assertIn("Conservá la que ya estaba", script_report.write(entries))
+        self.assertEqual(script_report.prevailing(self.rounds(8, 8))["name"], "v1.json")
+
+        def blocked(number, critique):
+            if number == 2:
+                critique["blockers"] = [{"at": "B2", "quote": "las once", "why": "La hora es inventada.", "fix": "Sacarla."}]
+        self.assertEqual(script_report.prevailing(self.rounds(8, 9, change=blocked))["name"], "v1.json")
+
+    def test_three_rounds_without_a_clear_gain_change_the_approach(self):
+        for values, expected in (((7, 7.1, 7.2, 7.3), True), ((7, 7.1, 7.2, 7.5), False), ((7, 7.1, 7.2), False),
+                                 ((7, 8, 8.1, 8.2, 8.3), True), ((7, 6, 6, 6), True)):
+            with self.subTest(values=values):
+                entries = self.rounds(*values)
+                self.assertEqual(script_report.stalled(entries), expected)
+                self.assertEqual("El esfuerzo no sube la nota" in script_report.write(entries), expected)
+
+    def test_an_incomplete_reading_is_named_instead_of_summarized(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "vacia.json")
+            for content in ("{}", "[]", "{", '{"critique": {"scores": {}}}'):
+                path.write_text(content, encoding="utf-8")
+                errors = StringIO()
+                with self.subTest(content=content), redirect_stderr(errors), redirect_stdout(StringIO()):
+                    self.assertEqual(script_report.main([str(path)]), 1)
+                self.assertIn("vacia.json", errors.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

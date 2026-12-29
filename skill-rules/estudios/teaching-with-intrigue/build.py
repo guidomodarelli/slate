@@ -12,6 +12,7 @@ import json
 import os
 import re
 import sys
+from statistics import median
 
 STUDY_FOLDER = os.path.dirname(os.path.abspath(__file__))
 STUDY_PATH = os.path.join(STUDY_FOLDER, "study.json")
@@ -82,6 +83,38 @@ def validate_report(report, study):
     return problems
 
 
+def cut_figures(study):
+    """Median cuts per minute. A video that could not be measured is left out, while a measured zero counts."""
+    measured, missing = {"high": [], "low": []}, 0
+    more = less = 0
+    for channel in study["channels"]:
+        own = {"high": [], "low": []}
+        for video in channel["videos"]:
+            if video["cuts_per_minute"] is None:
+                missing += 1
+            elif video["performance"] in own:
+                own[video["performance"]].append(video["cuts_per_minute"])
+        for group, values in own.items():
+            measured[group] += values
+        if own["high"] and own["low"]:
+            high, low = median(own["high"]), median(own["low"])
+            more, less = more + (high > low), less + (high < low)
+    return {"high": (len(measured["high"]), round(median(measured["high"]), 2)),
+            "low": (len(measured["low"]), round(median(measured["low"]), 2)),
+            "missing": missing, "more": more, "less": less}
+
+
+def cut_sentences(study):
+    """What the report has to say about cuts, so that the text cannot drift from the data."""
+    figures = cut_figures(study)
+    (high_count, high), (low_count, low) = figures["high"], figures["low"]
+    return (f"{str(high).replace('.', ',')} cortes por minuto en {high_count} videos que rindieron bien y de "
+            f"{str(low).replace('.', ',')} en {low_count} de los otros",
+            f"Faltan {figures['missing']} que no se pudieron medir",
+            f"De {figures['more'] + figures['less']} canales comparables, {figures['more']} cortan más en sus mejores "
+            f"videos y {figures['less']} cortan menos")
+
+
 def validate(study, report):
     """List of problems (empty when everything is right)."""
     problems = []
@@ -109,6 +142,8 @@ def validate(study, report):
         for question in timeline["questions"]:
             if not 0 <= question["opens"] < question["closes"] <= study["reel_seconds"]:
                 problems.append(f"{timeline['name']}: «{question['text']}» tiene que abrir antes de cerrar")
+    problems += [f"report.md: el dato de cortes no coincide con study.json; tiene que decir «{sentence}»"
+                 for sentence in cut_sentences(study) if sentence not in report]
     return problems + validate_report(report, study)
 
 

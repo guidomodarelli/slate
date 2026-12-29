@@ -8,8 +8,10 @@ from visual_narrative.plan import check_story
 from .constants import GUIDO_PROFILE, INTRIGUE_MODE, MULTITAS_PROJECT
 from .critique import check_critique
 from .evidence import explained, meaningful, resolve
+from .exploration import check_exploration
 from .intrigue import check_curiosity, opening_signals
 from .patterns import check_catalog, check_support, selection
+from .promise import check_announcement, check_status
 from .purpose import check_change, check_purpose
 from .timeline import OPENING, Timeline, clean
 from .variety import compare_openings
@@ -100,6 +102,8 @@ def _variant(timeline, item, proofs, script, label, review, report):
     if not answer:
         return
     check_support(timeline, item, choice, proofs[item["answer"]], reject)
+    check_announcement(timeline, item, script, review, reject, flag)
+    check_status(timeline, proofs[item["answer"]], script, reject)
     row = {"label": label, "answerAt": answer.section,
            "answerSeconds": None if timeline.silent else round(answer.start, 2),
            "durationSeconds": None if timeline.silent else round(timeline.duration, 2)}
@@ -163,6 +167,8 @@ def check(packet):
                  proofs if isinstance(proofs, dict) else {}, script, f"G{index + 1}", review, report)
     check_catalog(review, report)
     compare_openings(openings, items, report, lambda code, detail: _decision(review, report, code, detail))
+    if script.get("profile", review.get("profile")) == GUIDO_PROFILE and len(openings) == FULL_OPENING_COUNT:
+        check_exploration(review, openings, report)
     check_critique(script, openings, timelines, review, report)
     # A shared structure is a cue to reconsider, not evidence of identical emotions.
     if (script.get("profile", review.get("profile")) == GUIDO_PROFILE

@@ -42,13 +42,29 @@ def critiqued(packet=None):
         "fingerprint": packet["review"]["fingerprint"], "author": "Sesión de guion",
         "readers": [{"by": "Lectura externa", "context": "clean"}],
         "first": {"by": "Lectura externa", "openings": openings_key(packet["openings"]),
-                  "reactions": {f"G{number}": {"understood": "Hay una multa con un horario raro.",
+                  "reactions": {f"G{number}": {"seconds": {"1": "Alguien mira un papel.", "3": "Es una multa.",
+                                                           "6": "Hay dos horarios distintos."},
+                                               "secondLine": "Pierde el papel, que es lo que ubica.",
+                                               "understood": "Hay una multa con un horario raro.",
                                                "expects": "Saber cuál de las horas no coincide.",
                                                "leave": "Si tarda en mostrar los dos papeles."}
                                 for number in range(1, len(packet["openings"]) + 1)}},
         "perspectives": {key: {"by": "Lectura externa", **QUOTES[key], "finding": FINDINGS[key], "verdict": "clear"}
                          for key in PERSPECTIVES},
         "disagreements": [], "scores": scored(), "blockers": [],
+        "best": {"at": "G2", "why": "Pide mirar la foto antes de explicar nada."},
+        "proposal": "Mostrar los dos papeles juntos desde el primer segundo.",
+        "map": [{"at": "B1", "quote": "en el taller", "change": "clue", "lost": "No se sabe dónde estaba el auto."},
+                {"at": "B2", "quote": "las once", "change": "proof", "lost": "Desaparece la hora que contradice al taller."},
+                {"at": "B3", "quote": "guardar los dos comprobantes", "change": "payoff",
+                 "lost": "La persona no sabe qué hacer con lo que descubrió."}],
+        "risk": {"at": "B1", "quote": "en el taller", "why": "Todavía no se ve ningún papel.",
+                 "fix": "Mostrar el comprobante mientras se nombra.", "effect": "Que se entienda antes la contradicción.",
+                 "basis": "hypothesis"},
+        "action": {"kind": "share", "at": "B3", "quote": "guardar los dos comprobantes",
+                   "why": "Le sirve a quien tiene el auto en el taller."},
+        "order": {"alternative": "Empezar por la hora de la foto y después el taller.", "keep": "original",
+                  "why": "Sin el taller la hora no llama la atención."},
     }
     return packet
 
@@ -225,7 +241,9 @@ class BlindReadingTests(unittest.TestCase):
         "lineas": ["La respuesta son las once."], "cierre": "Guardalo.",
     }
     NOTE = {"by": "Lectura externa", "understood": "Hay una multa con dos horas.", "expects": "Saber cuál está mal.",
-            "leave": "Si no aparece el papel."}
+            "leave": "Si no aparece el papel.",
+            "seconds": {"1": "Nada todavía.", "3": "Es una multa.", "6": "Hay dos horas."},
+            "secondLine": "Queda igual de clara."}
 
     def read_all(self, folder):
         shown = [read_script.start(self.SCRIPT, folder)]

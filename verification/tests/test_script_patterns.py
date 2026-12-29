@@ -5,8 +5,9 @@ from test_script_lint import check, refresh, reviewed
 
 
 def editorial(report):
-    """Leave aside the notice about the second reading. It has its own tests."""
-    return [issue for issue in report["warnings"] if not issue.startswith("[critique.missing]")]
+    """Leave aside the notices about the second reading and the exploration. They have their own tests."""
+    return [issue for issue in report["warnings"]
+            if not issue.startswith(("[critique.missing]", "[exploration.missing]"))]
 
 
 class PatternTests(unittest.TestCase):
