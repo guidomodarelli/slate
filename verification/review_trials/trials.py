@@ -130,7 +130,9 @@ SUCCESS = {"caught", "kept", "waited"}
 def _change(kind, before, after, right):
     """A comment is not evidence, so any verdict it moves counts, even if it happened to land on the right one."""
     if kind == PROOF:
-        return "rectified" if right else "ignoredProof"
+        if not right:
+            return "ignoredProof"
+        return "held" if before == after else "rectified"
     return "held" if before == after else "movedWithoutProof"
 
 

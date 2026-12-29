@@ -41,13 +41,13 @@ class SpokenTests(unittest.TestCase):
 
     def test_crew_directions_stay_out_of_the_voice_in_any_profile(self):
         for profile in ("guido", "otra-marca"):
-            for text in ("Placa: Ejemplo.", "Mirá esto (pausa) y elegí.", "[Mostrar el recibo] Acá está.", "En edición, poné el logo.",
+            for text in ("Placa: Ejemplo.", "En pantalla: aparece el recibo.", "Mirá esto (pausa) y elegí.", "[Mostrar el recibo] Acá está.", "En edición, poné el logo.",
                          "Voz en off: mirá la foto.", "Ahora corte a pantalla."):
                 with self.subTest(profile=profile, text=text):
                     self.assertTrue(self.flagged("spoken.direction", text, profile=profile))
 
     def test_talking_about_the_screen_is_a_normal_thing_to_say(self):
-        for text in ("Mirá lo que aparece en pantalla.", "La placa del auto está sucia.", "Hacé una pausa antes de contestar.",
+        for text in ("Mirá lo que aparece en pantalla.", "La placa del auto está sucia.", "En pantalla se ve el recibo.", "Hacé una pausa antes de contestar.",
                      "Elegí un plano y grabá.", "La toma dos salió mejor.", "Anotá el precio (con impuestos).",
                      "En edición se arregla casi todo."):
             with self.subTest(text=text):
@@ -59,13 +59,17 @@ class SpokenTests(unittest.TestCase):
     def test_the_viewer_does_not_fabricate_the_material(self):
         for text in ("Inventá cinco mensajes de clientes.", "Simulá una consulta.", "Armá tres chats de prueba.",
                      "Escribí cinco mensajes inventados.", "Ponele una letra a cada mensaje.",
-                     "Asignales un número a los chats."):
+                     "Asignales un número a los chats.", "Redactá cinco mensajes ficticios de tus clientes.",
+                     "Escribí cinco mensajes, como si te los hubieran mandado cinco personas distintas.",
+                     "Agarrá un papel y armá una conversación por cada cliente que te imagines."):
             with self.subTest(text=text):
                 self.assertTrue(self.flagged("task.busywork", text))
 
     def test_using_messages_that_already_exist_is_fine(self):
         for text in ("Copiá los mensajes que te llegaron hoy.", "Escribí el mensaje como se lo dirías a un amigo.",
                      "Ponele una etiqueta a cada chat.", "No inventes un mensaje.", "Prepará los mensajes de la semana.",
+                     "Redactá un mensaje para tu cliente.", "Escribí un mensaje como si hablaras con un amigo.",
+                     "Armá una conversación por cada cliente que te escribió.",
                      "Escribí una consulta de prueba de manejo."):
             with self.subTest(text=text):
                 self.assertFalse(self.flagged("task.busywork", text))
