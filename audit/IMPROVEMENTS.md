@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 227 hechas (52 sin commit todavía) · 4 en curso · 7 pendientes (alto 3, medio 4, bajo 4).
+**Resumen:** 228 hechas (53 sin commit todavía) · 4 en curso · 7 pendientes (alto 3, medio 4, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (227)
+## Hecho (228)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -237,6 +237,7 @@
 | 2026-12-29 | *sin commit todavía* | M139 | **Que ningún comando le abra un aviso de permiso a la persona.** Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado. | test_plain_commands_guard.py corre el hook con los comandos que debe frenar, los parecidos que debe dejar pasar, eventos ilegibles y un texto largo sin cierre. |
 | 2026-12-29 | *sin commit todavía* | M140 | **Distinguir el reel que recibió la consulta del que salió de ella.** El plan visual seguía el canal, la persona y los datos de una consulta, pero aceptaba el comentario debajo del mismo reel que esa consulta había inspirado. Tampoco notaba un título que repite la pregunta. | test_visual_narrative acepta el recorrido completo y rechaza el comentario puesto en la publicación nueva, la publicación anterior a su consulta, el comentario en un reel que todavía no salió y el título que repite el mensaje. Se quitó cada protección en una copia y las pruebas lo detectaron. Un título que repite la idea con otras palabras lo ve quien lee. |
 | 2026-12-29 | *sin commit todavía* | M155 | **Separar la lectura a ciegas de los resultados posteriores.** La entrega del desarrollo incluía el registro de resultados si venía junto al guion. Se reproduce con métricas junto a las líneas y una evaluación dentro de una toma. | La prueba test_a_blind_reading_does_not_receive_results_even_after_the_openings detectó la filtración. Después se preservaron voz, acción y todas las reacciones iniciales sin entregar resultados. |
+| 2026-12-29 | *sin commit todavía* | M156 | **Guardá una tanda de guiones con una revisión propia para cada uno.** Una tanda se guardaba con un comando por guion y un resumen a mano. Era fácil dar por leído uno que solo acompañaba a otro aprobado. | La prueba de test_script_kit.py pasa un lote con el ejemplo revisado y otro sin revisión por el verificador real. Solo el segundo queda observado. También comprueba que el público no salga de la carpeta. |
 
 ## En curso (4)
 
