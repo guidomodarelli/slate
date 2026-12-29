@@ -237,6 +237,17 @@ class ConcreteExampleTests(unittest.TestCase):
                               {**label, "id": "voz", "value": "marca, modelo y año", "source": "subtitulo", "role": "explicativo"}]
         self.assertEqual(len(self.check()), 3)
 
+    def test_a_label_or_a_message_left_out_of_the_video_no_longer_counts(self):
+        label = self.last["text"][0]
+        self.last["text"].append({**label, "id": "lista", "value": "Marca / Modelo / Año", "role": "redundante", "keep": False})
+        self.assertEqual(len(self.check()), 3)
+        self.last["text"][-1]["keep"] = True
+        self.returned("repite categorías")
+        self.last["text"][-1].update(value="¿Tenés el A3?", source="mensaje", keep=False)
+        self.assertEqual(len(self.check()), 3)
+        self.last["text"][-1]["keep"] = True
+        self.returned("hay un mensaje en pantalla")
+
     def test_teaching_the_field_names_is_justified_and_keeps_the_labels(self):
         label = self.last["text"][0]
         label["value"] = "Marca / Modelo / Año"

@@ -33,9 +33,10 @@ def _labels(scene):
     return [element for element in scene["text"] if element["source"] not in SPOKEN]
 
 
-def _listed_fields(scene):
+def _listed_fields(scene, delivered):
+    """A label discarded from the final video no longer repeats anything."""
     names = set()
-    for element in _labels(scene):
+    for element in filter(delivered, _labels(scene)):
         words = [word for word in _words(element["value"]) if word not in CONNECTORS]
         if words and all(word in FIELD_NAMES for word in words):
             names.update(words)
@@ -44,7 +45,7 @@ def _listed_fields(scene):
 
 def check_fields(scene, where, require, delivered):
     """Swap a list of categories for a case, unless the shot teaches the names of those fields."""
-    listed = _listed_fields(scene)
+    listed = _listed_fields(scene, delivered)
     if len(listed) < MIN_LISTED_FIELDS and "teaches" not in scene:
         return
     if "teaches" not in scene:
@@ -56,14 +57,15 @@ def check_fields(scene, where, require, delivered):
         raise ValueError(f"{where} · si se enseñan los nombres de los campos, conservá sus rótulos en la entrega")
 
 
-def check_exchanges(scenes, require, *, mandatory):
+def check_exchanges(scenes, require, delivered, *, mandatory):
     """Follow each case in story order. A message without its case is caught before the voice is closed."""
     cases = {}
     for index, scene in enumerate(scenes, 1):
         where = f"escena {index}"
         exchange = scene.get("exchange")
         if exchange is None:
-            if mandatory and any(element["source"] == "mensaje" for element in scene["text"]):
+            if mandatory and any(
+                    element["source"] == "mensaje" and delivered(element) for element in scene["text"]):
                 raise ValueError(f"{where} · hay un mensaje en pantalla. Indicá en exchange el caso, el canal y los datos")
             continue
         require(exchange, ("case", "origin", "sender", "receiver"), f"{where} · consulta")
