@@ -39,6 +39,19 @@ class PromiseTests(unittest.TestCase):
     def codes(self, packet):
         return " ".join(check(update(packet))["errors"])
 
+    def test_a_saved_opening_can_overpromise_on_a_manual_body_without_changing_the_reference(self):
+        original = reviewed()
+        reference = copy.deepcopy(original)
+        combined = copy.deepcopy(original)
+        combined["openings"][1]["dice"] += " La app manda el reclamo automáticamente."
+        self.assertIn("review.stale", " ".join(check(combined)["errors"]))
+        self.assertIn("G2 promise.status", self.codes(combined))
+        self.assertEqual(combined["script"], reference["script"])
+        combined["openings"][1] = copy.deepcopy(reference["openings"][1])
+        self.assertEqual(self.codes(combined), "")
+        self.assertEqual(combined, reference)
+        self.assertEqual(original, reference)
+
     def test_a_week_of_ideas_needs_seven_pieces_or_an_explicit_adjustment(self):
         packet = reviewed()
         packet["openings"][1]["dice"] = "En esta foto hay una pista. ¿La ves? Ideas para toda la semana."
@@ -79,8 +92,23 @@ class PromiseTests(unittest.TestCase):
         packet["script"]["partes"][0]["texto"] += " Estas son las tres ideas."
         self.assertRegex(self.codes(packet), r"promise\.(enough|delivers)")
 
+    def test_an_illustrative_message_does_not_make_automation_illustrative(self):
+        for label in ("Comentario de ejemplo", "Consulta ficticia", "Mensaje simulado",
+                      "Ejemplo: consulta ficticia", "Ejemplo: «¿Cuánto sale?»", "Imaginá que llega esta consulta",
+                      "Ejemplo de la consulta", "Mensaje de un cliente (ejemplo)", "Ejemplo de comentario", "Ejemplo de una consulta", "Ejemplo de consulta"):
+            packet = reviewed()
+            packet["openings"][1].update(placa=label, dice="Cada consulta se convierte sola en un reel.")
+            with self.subTest(label=label):
+                self.assertIn("G2 promise.status", self.codes(packet))
+
+    def test_a_spoken_input_label_does_not_qualify_the_process(self):
+        packet = reviewed()
+        packet["openings"][1]["dice"] += " Con este ejemplo de consulta la app responde sola."
+        self.assertIn("G2 promise.status", self.codes(packet))
+
     def test_the_image_can_say_that_it_is_an_example(self):
         for image, accepted in (({"pantalla": "Ejemplo inventado"}, True),
+                                ({"pantalla": "Ejemplo de un proceso"}, True),
                                 ({"tomas": [{"accion": "Rotulá la escena como ejemplo inventado."}]}, True),
                                 ({"pantalla": "La app"}, False)):
             packet = reviewed()
@@ -125,6 +153,13 @@ class PromiseTests(unittest.TestCase):
 
     def test_an_idea_is_not_told_as_something_that_already_runs_alone(self):
         for claim, expected in (("La app responde sola.", True), ("Todo queda automatizado.", True),
+                                ("Con este comentario de ejemplo la app responde sola.", True),
+                                ("Con este ejemplo de la consulta la app responde sola.", True),
+                                ("En este proceso hipotético la app responde sola.", False),
+                                ("Imaginá una app que responde sola.", False),
+                                ("Supongamos una app que responde sola.", False),
+                                ("Imaginá que llega esta consulta, pero en la realidad la app ya manda el reclamo automáticamente.", True),
+                                ("Imaginá que llega esta consulta, la app responde sola.", True),
                                 ("La app no responde sola.", False), ("Imaginá que la app responde sola.", False),
                                 ("Cada consulta se convierte sola en un reel.", True), ("La cuenta publica sola.", True),
                                 ("El agente aprende solo.", True), ("La app se queda sola.", False),
