@@ -12,7 +12,7 @@ from .exploration import check_exploration
 from .intrigue import check_curiosity, opening_signals
 from .patterns import check_catalog, check_support, selection
 from .promise import check_announcement, check_status
-from .purpose import check_change, check_purpose
+from .purpose import check_change, check_purpose, commercial_close
 from .rubric import PENDING
 from .spoken import check_spoken
 from .timeline import OPENING, Timeline, clean
@@ -132,6 +132,7 @@ def check(packet, *, experiences=None):
         report["errors"].extend(f"[C{number} closing.request] {problem}"
                                 for problem in review_script({**script, "cierre": ending}))
     invalid_closing = bool(report["errors"])
+    commercial_close(script, report)
     review = packet.get("review")
     current_review = review if isinstance(review, dict) and review.get("fingerprint") == report["fingerprint"] else {}
     prior_errors = len(report["errors"])

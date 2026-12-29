@@ -73,6 +73,23 @@ class KitTests(unittest.TestCase):
             self.assertEqual(report["comparedPairs"], ["G1/G2", "G1/G3", "G2/G3"])
             self.assertNotIn(evidence["discardedPatterns"][0]["reason"], preview.stdout)
 
+            # Different labels on one pitch must surface in the batch preview, without saving.
+            reason = ("ERROR: una tanda disimula una venta. POR QUÉ: rotar formatos no cambia el pedido. "
+                      "CÓMO: revisá purpose.sale en verification/script_lint/purpose.py.")
+            pieces = []
+            for intent, form in (("educar", "tip"), ("inspirar", "historia"), ("entretener", "sketch")):
+                draft = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+                draft.update(intencion=intent, forma=form, descripcion="Contratame para hacer tus fotos.")
+                path = Path(folder, intent + ".json")
+                path.write_text(json.dumps(draft), encoding="utf-8")
+                pieces.append({"script": path.name})
+            collection = Path(folder, "pitches.json")
+            collection.write_text(json.dumps(pieces), encoding="utf-8")
+            batch_preview = command("batch", str(collection), "--check")
+            rows = json.loads(batch_preview.stdout)["pieces"]
+            self.assertEqual([any("D purpose.sale" in warning for warning in row["warnings"]) for row in rows],
+                             [True, True, True], reason)
+
             missing_purpose = Path(folder, "missing-purpose.json")
             missing_purpose.write_text(json.dumps({key: value for key, value in evidence.items() if key != "purpose"}),
                                        encoding="utf-8")

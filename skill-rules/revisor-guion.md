@@ -39,6 +39,14 @@ Quien coordina registra cada intento en [Consumo por entrega](../verification/di
 
 Si ya conocías el final, pedí la lectura a otra persona. Si no se puede, declaralo con `context: "exposed"` y contá en `saw` qué habías visto. También cuenta haber visto recomendaciones o notas de otra IA, o una etiqueta de archivo que adelantara la respuesta. Si declarás esa exposición en `saw`, la lectura no puede figurar como limpia. La lectura sirve para detectar fallas. Para aprobar hace falta una primera reacción limpia. El control evita adelantos por descuido. No impide que alguien abra el archivo por su cuenta.
 
+## Variedad e intención real
+
+Después de fijar las reacciones a ciegas, antes de conocer la intención declarada o leer argumentos del autor, resumí en una frase qué te dejó la pieza y qué te pide. Citá dónde sucede. ¿Aprendiste algo que podés repetir, viste una decisión que abre una posibilidad, disfrutaste un giro o te ofrecieron algo? Usá la lectura y el informe existentes. Un remate puede ser el resultado completo. En una historia o un sketch evaluá qué perderías al sacar la escena decisiva, sin exigir instrucciones, una oferta o un paso siguiente.
+
+Al contrastar con el encargo, probá quitar la invitación comercial. Si desaparece todo el valor, tratá la pieza como venta. Si el pedido desvía una pieza que ya cumplió, señalá dónde cortarla. Revisá también placas, variantes y descripción, incluido cualquier aviso `purpose.sale`. Diferenciá una cita, una parodia y un recurso gratuito de una oferta. Si hay una promesa comercial, preguntate «Si se cumple lo acordado y nadie escribe, ¿qué frase o imagen quedaría desmentida?». Señalá la garantía sin respaldo y proponé mostrar el paso que sí se puede comprobar.
+
+Una vez fijadas todas las lecturas, quien integra compara los dictámenes de la [tanda](preproduccion.md#variedad-entre-piezas) con el pedido y las piezas recientes disponibles de esa marca. Señalá qué desenlaces se repiten aunque cambie el formato. Si todas venden sin que se haya pedido una campaña, devolvé la tanda con las piezas a replantear y repetí el contraste después de corregir. No adelantes la mezcla buscada al lector ni abras otra ronda por cada etiqueta.
+
 ## Probá la idea antes de pulir las frases
 
 Después de guardar la primera reacción, hacé esta prueba en la misma lectura, antes de leer opiniones del autor o de otras IAs.
