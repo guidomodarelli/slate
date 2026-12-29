@@ -4582,6 +4582,23 @@
         "styles/kinetic/auto_inserts.py",
         "styles/kinetic/STYLE.md"
       ]
+    },
+    {
+      "id": "M139",
+      "title": "Que ningún comando le abra un aviso de permiso a la persona",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido del 29/12/2026.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado.",
+      "verified_by": "test_plain_commands_guard.py corre el hook con los comandos que debe frenar, los parecidos que debe dejar pasar, eventos ilegibles y un texto largo sin cierre.",
+      "files": [
+        "hooks/plain_commands_guard.py",
+        ".claude/settings.json",
+        "AGENTS.md"
+      ]
     }
   ],
   "renamed_paths": [
