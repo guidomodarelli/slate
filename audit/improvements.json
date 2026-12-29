@@ -4620,6 +4620,23 @@
         "verification/tests/test_script_independence.py",
         "verification/tests/test_review_trials.py"
       ]
+    },
+    {
+      "id": "M138",
+      "title": "Fijar la pieza original antes de reescribirla y nombrar lo que falta",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Piloto del reel de Guido, #155.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Nada unía el crudo, el corte, la versión, el guion y la primera lectura de una pieza. En el piloto el título del encargo no coincidía con el del archivo, había veintiséis versiones, un guion distinto con un identificador casi igual y se había grabado una apertura que no era la principal.",
+      "verified_by": "test_reference_piece fija una cadena sintética, rechaza una copia rearmada, deja pendiente lo que falta, rechaza resultados sin fuente o de otro video y lecturas del autor o de otras aperturas, y conserva el registro al repetirlo. Se usó con la pieza real sin modificarla.",
+      "files": [
+        "verification/reference_piece.py",
+        "verification/tests/test_reference_piece.py",
+        "skill-rules/preproduccion.md"
+      ]
     }
   ],
   "renamed_paths": [
