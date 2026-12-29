@@ -64,6 +64,8 @@ def case():
                  action="Ataja otra pila.", result="Se tapa la taza.", benefit="Se ve cuánto desborda la mesa.",
                  uncertainties=[])
     note = dict(id="caida", at=.4, observed="Queda apenas un borde de la taza al caer la pila.",
+                aid="El borde de la taza permite seguir la caída.", shown={},
+                decision="Mantener la taza visible hasta que la tapa el papel.",
                 utility="Introduce el trabajo.", load="Se sigue un gesto.", continuity="La taza permanece en el plano.",
                 dependency="independiente")
     review = dict(round=1, prior_knowledge=False, autonomy_sha256=first["source_sha256"], retained=[],

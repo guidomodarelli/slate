@@ -104,6 +104,7 @@ Usá el Python del kit y `~/ekia/tools/preproduction.py`. El formato de `guion.j
 - **Comprobá cada versión.** En la raíz indicá quién mira (`viewer`), su necesidad (`need`), el tema (`topic`) y el alcance (`scope`). Para `focused`, precisá el subnicho en `subniche`. Para `reach`, omitilo y describí en `viewer` la situación compartida. Aplicá el mismo alcance a G1, G2 y G3. En cada apertura anotá la emoción que esperás despertar (`emotion`) y citá en `recognition` el detalle de `G` que le permite reconocerse en la voz, la placa o la toma. Justificá el motivo y el encaje en `pattern`. Agrupá los descartes en `discardedPatterns`. Si alguna entrada cambia de público o el cuerpo y el cierre dejan de servirle, reescribila. Al sumar un gancho, revisá de nuevo el conjunto.
 - Repetí con `--check --review ".kit/guion.review.json"`. Corregí los errores y resolvé cada aviso en su contexto. Si cambió el guion, el ritmo o los avisos, volvé a leer y contrastar todo antes de actualizar la huella. Nunca la renueves automáticamente ni marques como hecho lo que requiere el video. Para entregar solo en el chat o en local, terminá con esta comprobación. Si el verificador no está disponible, informá qué quedó pendiente.
 - **Para guardar**, cuando pase, repetí el comando quitando solo `--check`. Conservá `--review`. El kit vuelve a revisar antes de escribir en Reloop. Mantené las fuentes y las notas privadas en la carpeta local. Si el guion guardado viene sin ficha, recuperá el público y las restricciones del pedido original al revisar el nuevo gancho.
+- **Si son varios guiones**, usá `preproduction.py batch lote.json`, primero con `--check`. El lote es una lista como `[{"script": "a.json", "review": "a.review.json"}]`, con las rutas relativas a ese archivo. Cada guion necesita su propia revisión. Uno aprobado no aprueba a los demás. El que tiene un problema queda afuera y los otros se guardan. El comando anota el id de cada uno, así que podés repetirlo sin duplicar.
 - Si la persona ya eligió las tres aperturas, mostrá cualquier nueva candidata en el chat y acordá cuál reemplazar. Cuando hay varios cierres, solo el elegido se lee con cada versión. Verificá en el guion guardado el texto y los tiempos de cada alternativa.
 
 ### Qué cambia en cada tramo
@@ -211,6 +212,18 @@ Quien escribe el guion no puede aprobarlo. Antes de proponerlo como listo para g
   - En un guion ya guardado completá los recursos con `preproduction.py recording <id> archivo.json`, sin cambiar las líneas.
 - 2026-12-08 · **Una serie se guarda en la página Series de Reloop, no solo en el chat.** Son varios reels conectados por un tema, al ritmo que elija la cuenta. Se guarda con `series.py save serie.json` (la sintaxis está arriba de ese archivo) y se corrige con `--id`, conservando los `id` de sus episodios, porque de ellos cuelgan los guiones. Un guion que sale de un episodio lleva su `episodio_id` en el `guion.json`.
 - **Usá las experiencias reales y los temas de la marca.** Si hay un banco de experiencias, empezá por las que todavía no se usaron. Omití lo pendiente o preguntá solo por el dato que haga falta. Al guardar el guion, anotá qué experiencia usaste. Explicá en una línea qué aprendiste de [las piezas publicadas](estudios/audience.md#después-de-publicar) y qué conviene probar, o si todavía faltan datos.
+
+### Rehacer una pieza propia
+
+Antes de reescribir, fijá el original con [`reference_piece.py`](../verification/reference_piece.py). Buscalo por lo que se dice, porque el título puede ser otro. El registro va en una carpeta privada.
+
+```bash
+~/ekia/python/bin/python verification/reference_piece.py pin "<reel_vN.mp4>" --record "<privado>/registro.json" --author "<quién la escribió>" --said "<frase que se oye>" --script "<guion.json>" --comments "<comentarios.json>"
+```
+
+Para vincular los comentarios, verificá que el archivo descargado de esa versión coincida con el original por su huella SHA-256. En una copia privada de la exportación conservá la lista `comments` y agregá la huella comprobada en `video_sha256`. Si no podés verificar el vínculo, dejalo pendiente. Para resultados usá la misma huella, la fuente observada en `source`, la fecha de medición `date` (AAAA-MM-DD) y las vistas registradas en `views`. Cero vistas requiere una medición.
+
+Une video, cortes, crudo, diálogo, guion, comentarios y [primera impresión](revisor-guion.md). Lo que falta queda pendiente. No lo completes con una suposición. `compare` dice si otro archivo es el original o una reconstrucción. Repetí `pin` para sumar la lectura (`--reading`) o los resultados (`--results`). Nunca reemplaza lo fijado. Al comparar, separá los segundos medidos en el video de los estimados en el guion.
 
 ### Partir de un video ajeno
 

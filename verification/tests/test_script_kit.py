@@ -162,6 +162,20 @@ class KitTests(unittest.TestCase):
             self.assertEqual(edit["variantes"][0], previous)
             self.assertEqual(edit["variantes"][1]["dice"], extra["dice"])
 
+            # In a batch each script needs its own review. The one next to it does not count.
+            other = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+            other["titulo"] = "Otra pieza"
+            Path(folder, "other.json").write_text(json.dumps(other), encoding="utf-8")
+            batch = Path(folder, "batch.json")
+            batch.write_text(json.dumps([{"script": str(EXAMPLE), "review": str(review)}, {"script": "other.json"}]),
+                             encoding="utf-8")
+            checked = command("batch", str(batch), "--check")
+            self.assertEqual(checked.returncode, 1, checked.stderr)
+            report = json.loads(checked.stdout)
+            self.assertEqual(report["observed"], ["other.json"])
+            self.assertEqual(report["pieces"][0]["fingerprint"], json.loads(review.read_text(encoding="utf-8"))["fingerprint"])
+            self.assertIn("review.missing", str(report["pieces"][1]["errors"]))
+
     def test_the_first_draft_is_saved_reopened_and_rewritten_without_inheriting_approval(self):
         tools = Path(KIT).expanduser().resolve() / "tools"
         sys.path.insert(0, str(tools / "tests"))

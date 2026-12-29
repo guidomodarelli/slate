@@ -8,7 +8,7 @@ from .evidence import explained, meaningful
 from .observations import first_impressions, observations
 from .progress import check_application, check_progress, complete_step
 from .reader_copy import passages, reading_version, response_key
-from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, total
+from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, rubric_id, total
 from .timeline import OPENING, clean
 
 PERSPECTIVES = {
@@ -308,6 +308,7 @@ def check_critique(script, openings, timelines, review, report):
     reading["critique"] = critique_key(critique)
     reading["decision"] = decision
     reading["score"] = None if None in scores.values() else str(total(scores))
+    reading["rubric"] = rubric_id()
     reading["approved"] = decision in APPROVED
     reading["pendingScores"] = [key for key in WEIGHTS if scores[key] is None]
     reading["observations"] = observations(critique, OBJECTION)

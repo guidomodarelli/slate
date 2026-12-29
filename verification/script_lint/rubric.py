@@ -1,5 +1,6 @@
 """Creative rubric for a script. The decision comes from the exact weighted score, before rounding."""
 from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 
 WEIGHTS = {"hook": 20, "idea": 15, "promise": 15, "curiosity": 15, "progression": 15,
            "relevance": 10, "credibility": 5, "interaction": 5}
@@ -10,6 +11,14 @@ MINIMUMS = {"hook": Decimal(5), "credibility": Decimal(5)}
 PENDING, BLOCKED, REPLAN, REWRITE, CANDIDATE, PRIORITY = (
     "pending", "blocked", "replan", "rewrite", "candidate", "priority")
 APPROVED = {CANDIDATE, PRIORITY}
+RUBRIC_ID_LENGTH = 16
+
+
+def rubric_id():
+    """These weights and limits. Two scores are only comparable when it is the same."""
+    rules = (sorted(WEIGHTS.items()), TOP_SCORE, sorted((key, str(limit)) for key, limit in MINIMUMS.items()),
+             *map(str, (REWRITE_FROM, CANDIDATE_FROM, PRIORITY_FROM)))
+    return sha256(repr(rules).encode()).hexdigest()[:RUBRIC_ID_LENGTH]
 
 
 def grade(value):
