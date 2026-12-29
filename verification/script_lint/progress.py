@@ -22,11 +22,13 @@ def _map(entries, timelines, locate, reject):
             continue
         where = f"{entry['at']} «{point.quote}»"
         covered.add(entry["at"])
+        if not explained(entry.get("question")) and entry.get("question") != NOTHING:
+            reject("map", f"En {where} anotá en question qué se sigue preguntando quien mira, o none si ya no queda ninguna.")
         if entry.get("change") == NOTHING:
             idle.append((point.start, entry))
             if not explained(entry.get("fix")):
                 reject("map", f"En {where} no cambia nada. Proponé sacarlo o adelantar la prueba en fix.")
-        elif entry.get("change") not in CHANGES:
+        elif not isinstance(entry.get("change"), str) or entry["change"] not in CHANGES:
             reject("map", f"En {where} indicá qué cambia para quien mira. Elegí entre {', '.join(sorted(CHANGES))} o none.")
         elif not explained(entry.get("lost")):
             reject("map", f"Contá en lost qué se pierde si sacás {where}.")
@@ -34,7 +36,7 @@ def _map(entries, timelines, locate, reject):
             reject("map", f"{where} y {losses[entry['lost']]} aportan lo mismo. Explicá la diferencia o sacá uno.")
         else:
             losses[entry["lost"]] = where
-            marks.append((entry["at"], point))
+            marks.append(entry)
     blocks = [section for section, fields in timelines[0].fields.items()
               if re.fullmatch(r"B\d+", section) and any(fields["text"])]
     missing = [section for section in blocks if section not in covered]
@@ -43,12 +45,15 @@ def _map(entries, timelines, locate, reject):
     return marks, idle
 
 
-def _waits(marks, timelines, report):
+def _waits(marks, timelines, locate, report):
     """An open question does not fill the time by itself."""
     for number, timeline in enumerate(timelines, 1):
         if timeline.silent:
             continue
-        own = sorted((point.start, point.end) for at, point in marks if at == f"G{number}" or at[0] != "G")
+        # The shared blocks start later after a longer opening, so each version places them on its own clock.
+        points = [locate(timelines if entry["at"][0] == "G" else [timeline], entry) for entry in marks
+                  if entry["at"] == f"G{number}" or entry["at"][0] != "G"]
+        own = sorted((point.start, point.end) for point in points if point)
         cursor = 0
         for start, end in [*own, (timeline.starts[CLOSING] / timeline.pace,) * 2]:
             if start - cursor > GAP_REVIEW_SECONDS:
@@ -78,7 +83,8 @@ def _action(action, timelines, reject):
     """Asking for something is not a reason to do it."""
     if isinstance(action, dict) and explained(action.get("none")):
         return
-    if (not isinstance(action, dict) or action.get("kind") not in ACTIONS or not explained(action.get("why"))):
+    if (not isinstance(action, dict) or not isinstance(action.get("kind"), str)
+            or action["kind"] not in ACTIONS or not explained(action.get("why"))):
         reject("action", f"Elegí una sola acción que le salga a quien mira ({', '.join(sorted(ACTIONS))}) y por qué. "
                          "Si no hay ninguna, explicalo en none.")
         return
@@ -101,4 +107,4 @@ def check_progress(critique, timelines, locate, report, reject):
     _risk(critique.get("risk"), idle, timelines, locate, reject)
     _action(critique.get("action"), timelines, reject)
     _order(critique.get("order"), reject)
-    _waits(marks, timelines, report)
+    _waits(marks, timelines, locate, report)

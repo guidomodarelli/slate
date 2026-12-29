@@ -6,20 +6,29 @@ from .patterns import CARDINALS
 from .timeline import OPENING, clean
 
 DAYS_A_WEEK = 7
+DAYS_A_MONTH = 30
 PROMISES = (OPENING, "titulo", "D")
 OPERATIVE = {"documented", "demo"}
 NUMBER = r"\d+|" + "|".join(CARDINALS[2:])
 ANNOUNCED = re.compile(
-    rf"(?<![\w.,])(?P<count>{NUMBER})\s+(?P<item>ideas|formas|maneras|pasos|errores|videos|reels|guiones|historias|"
-    r"publicaciones|contenidos|piezas|consejos|trucos|ejemplos|razones|motivos|preguntas|mensajes|plantillas)\b")
+    rf"(?<![\w.,])(?P<count>{NUMBER})\s+(?:(?:buen[ao]s|nuev[ao]s|grandes|simples|cort[ao]s|distint[ao]s)\s+)?(?P<item>ideas|formas|maneras|pasos|errores|videos|reels|guiones|historias|"
+    r"publicaciones|contenidos|piezas|consejos|trucos|ejemplos|razones|motivos|preguntas|plantillas|mensajes(?=\s+(?:para|list[ao]s)))\b")
 CONTENT = re.compile(r"\b(?:ideas?|videos?|reels?|guiones|guion|historias?|publicaci(?:ón|ones)|contenidos?|piezas?|"
-                     r"mensajes?|consejos?|trucos?)\b")
+                     r"consejos?|trucos?)\b")
 EVERY_DAY = re.compile(r"\b(?:todos los días|cada día|por día|a diario|diari(?:as?|os)|para (?:toda )?(?:la|una|tu) semana|"
                        r"toda la semana)\b")
+EVERY_MONTH = re.compile(r"\bpara (?:todo )?(?:el|un|tu) mes\b")
 WEEKLY = re.compile(r"\b(?:por semana|cada semana|semanal(?:es)?)\b")
-AUTOMATIC = re.compile(r"\b(?:automátic[ao]s?|automáticamente|automatizaciones|automatización|automatizad[ao]s?|"
-                       r"(?:se hace|se arma|se escribe|responde|trabaja|funciona) sol[oa])\b")
-DENIED = re.compile(r"\b(?:no|sin|nunca)\b[^.?!]*$")
+AUTOMATIC = re.compile(
+    r"\b(?:automátic[ao]s?|automáticamente|automatizaciones|automatización|automatizad[ao]s?|"
+    r"(?:se (?!queda|quedó|siente|sintió)\w+|(?:responde|contesta|trabaja|funciona|publica|aprende|escribe|edita|investiga|"
+    r"manda|envía|carga|completa|corrige|mejora|graba|vende|cotiza|agenda|anda|avisa|mide|ajusta|crea)n?)"
+    r"(?: en un[ao]? \w+)? sol[oa]s?)\b")
+# A denial only reaches its own clause. «No perdés tiempo, la app responde sola» still claims it.
+DENIED = re.compile(r"\b(?:no|sin|nunca)\b[^.?!,;:]*$")
+SENTENCE = re.compile(r"[^.?!]+[.?!]*")
+QUESTION = "?"
+MIN_PIECE_WORDS = 2
 
 
 def _amount(text):
@@ -43,7 +52,7 @@ def _delivered(timeline, review):
     points = []
     for anchor in entries if isinstance(entries, list) else [None]:
         point = timeline.locate_result(anchor, excluding=points)
-        if not point or point.section == OPENING:
+        if not point or point.section == OPENING or len(re.findall(r"\w+", point.quote)) < MIN_PIECE_WORDS:
             return None
         points.append(point)
     return len(points)
@@ -55,11 +64,12 @@ def check_announcement(timeline, item, script, review, reject, flag):
     for section, text in _surfaces(script, timeline.opening, timeline):
         for match in ANNOUNCED.finditer(text):
             counts.setdefault(match["item"], {}).setdefault(_amount(match["count"]), section)
-        if section in PROMISES and CONTENT.search(text):
-            if EVERY_DAY.search(text):
-                needed = DAYS_A_WEEK
-            elif WEEKLY.search(text):
-                needed = max(needed, 1)
+        # A question describes what the viewer already lives through. Only a statement offers something.
+        offers = [sentence for sentence in SENTENCE.findall(text) if QUESTION not in sentence]
+        for offer in offers if section in PROMISES else ():
+            if CONTENT.search(offer):
+                needed = max(needed, DAYS_A_MONTH if EVERY_MONTH.search(offer) else DAYS_A_WEEK if EVERY_DAY.search(offer)
+                             else 1 if WEEKLY.search(offer) else 0)
     for name, amounts in counts.items():
         if len(amounts) > 1:
             places = " y ".join(f"{amount} en {section}" for amount, section in sorted(amounts.items()))
@@ -74,7 +84,8 @@ def check_announcement(timeline, item, script, review, reject, flag):
         return
     delivered = _delivered(timeline, review)
     if delivered is None:
-        reject("promise.delivers", "Citá en «delivers» un fragmento distinto del desarrollo por cada pieza que entregás.")
+        reject("promise.delivers", "Citá en «delivers» un fragmento distinto del desarrollo, de dos palabras o más, por cada pieza que "
+                                   "entregás.")
     elif delivered < needed:
         flag("promise.enough", f"La promesa pide {needed} y el desarrollo entrega {delivered}. Sumá las que faltan, citalas en "
              "«delivers» o ajustá lo que promete la apertura.")
@@ -85,8 +96,8 @@ def check_status(timeline, proof, script, reject):
     if proof.get("origin") in OPERATIVE:
         return
     for section, text in _surfaces(script, timeline.opening, timeline):
-        claim = AUTOMATIC.search(text)
-        if claim and not DENIED.search(text[:claim.start()]) and not EXAMPLE.search(text):
+        if any(not DENIED.search(sentence[:claim.start()]) and not EXAMPLE.search(sentence)
+               for sentence in SENTENCE.findall(text) for claim in AUTOMATIC.finditer(sentence)):
             reject("promise.status", f"En {section} se cuenta como algo que ya funciona solo y la prueba no lo muestra. "
                    "Mostralo funcionando, documentalo o decí que es una idea o un ejemplo.")
             return

@@ -5,7 +5,7 @@ import re
 
 from .evidence import explained, meaningful
 from .progress import check_progress
-from .rubric import APPROVED, PENDING, WEIGHTS, decide, grade, total
+from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, total
 from .timeline import OPENING, clean
 
 PERSPECTIVES = {
@@ -94,7 +94,8 @@ def _first_reading(first, openings, readers, reject):
         return
     if clean(first.get("by")) not in readers:
         reject("first", "La primera reacción tiene que ser de una de las personas o agentes que leyeron el guion.")
-    if sorted(first["shown"] if isinstance(first.get("shown"), list) else []) != [
+    shown = first["shown"] if isinstance(first.get("shown"), list) else []
+    if sorted(map(str, shown)) != [
             f"G{number}" for number in range(1, len(openings) + 1)]:
         reject("first", "Falta en shown el orden en que se leyeron las aperturas. Copiá completo lo que devuelve reveal.")
     reactions = first.get("reactions")
@@ -179,13 +180,19 @@ def _best(critique, openings, reject):
         reject("proposal", "Proponé el cambio que más mejoraría el guion o explicá por qué lo dejarías igual.")
 
 
-def _storyboard(critique, timelines):
-    """A script that depends on what is seen cannot be discarded from its words alone."""
-    reactions = critique["first"]["reactions"].values()
-    if not any(NEEDS_IMAGE in reaction for reaction in reactions):
-        return True
-    seen = critique.get("storyboard")
-    return bool(_located(timelines, seen) and explained(seen.get("finding")))
+def _unseen(critique, timelines):
+    """Openings that depend on a picture nobody contrasted. Their words alone cannot discard them."""
+    entries = critique.get("storyboard")
+    seen = {entry["at"] for entry in (entries if isinstance(entries, list) else [])
+            if _located(timelines, entry) and entry.get("field") == "shot" and explained(entry.get("finding"))}
+    reactions = critique["first"]["reactions"]
+    return [at for at in (f"G{number}" for number in range(1, len(timelines) + 1))
+            if NEEDS_IMAGE in reactions[at] and at not in seen]
+
+
+def critique_key(critique):
+    """Tie a decision to the exact reading it came from."""
+    return hashlib.sha256(json.dumps(critique, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
 def _blockers(critique, timelines, reject):
@@ -237,10 +244,15 @@ def check_critique(script, openings, timelines, review, report):
     decision = decide(scores, blocked)
     if unresolved and decision in APPROVED:
         decision = PENDING
-    if decision not in (*APPROVED, PENDING) and not _storyboard(critique, timelines):
-        pending("storyboard", "El interés depende de lo que se ve. Contrastalo con la secuencia de imágenes y citá la toma "
-                              "en «storyboard» antes de descartar la idea.")
+    unseen = _unseen(critique, timelines)
+    if unseen and decision in (REPLAN, REWRITE):
+        pending("storyboard", f"El interés de {', '.join(unseen)} depende de lo que se ve. Contrastá cada una con sus "
+                              "imágenes y citá su toma en «storyboard» antes de descartar la idea.")
         decision = PENDING
+    elif discarded := [at for at in unseen if at != critique["best"]["at"]]:
+        report["warnings"].append(f"[critique.storyboard] {', '.join(discarded)} quedó atrás solo por sus palabras y depende "
+                                  "de lo que se ve. Citá su toma en «storyboard» si querés descartarla con la imagen.")
+    reading["critique"] = critique_key(critique)
     reading["decision"] = decision
     reading["score"] = None if None in scores.values() else str(total(scores))
     reading["approved"] = decision in APPROVED

@@ -27,7 +27,7 @@ def check_exploration(review, openings, report):
                           "(question) y qué queda obligado a mostrar (owes).")
             continue
         motive = entry.get("motive")
-        if motive not in MOTIVES or motive in motives:
+        if not isinstance(motive, str) or motive not in MOTIVES or motive in motives:
             errors.append(f"[exploration.motive] El enfoque {number} necesita un motivo propio. Elegí entre "
                           f"{', '.join(sorted(MOTIVES))}.")
         motives.append(motive)

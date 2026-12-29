@@ -53,7 +53,7 @@ Recorré el desarrollo y dejá en `map` una entrada por tramo, con una cita y qu
 | `payoff` | Se cumple lo prometido |
 | `none` | Nada. Proponé en `fix` sacarlo o adelantar la prueba |
 
-En `lost` contá qué se pierde sin ese tramo. Si dos tramos pierden lo mismo, sobra uno. El control avisa cuando pasan más de 10 segundos estimados sin ningún cambio marcado, aunque haya una pregunta abierta. Es una señal para revisar, no un límite.
+En `question` anotá qué se sigue preguntando quien mira al terminar el tramo, o `none` si ya no queda ninguna. En `lost` contá qué se pierde sin ese tramo. Si dos tramos pierden lo mismo, sobra uno. El control avisa cuando pasan más de 10 segundos estimados sin ningún cambio marcado, aunque haya una pregunta abierta. Es una señal para revisar, no un límite.
 
 - **`risk`, el primer lugar donde alguien se iría.** Citá la frase, el motivo (`why`), el cambio (`fix`) y el efecto que esperás (`effect`). Es `basis: "hypothesis"` hasta que alguien lo mire. `"measured"` requiere la fuente en `source`. Lo mismo vale para las emociones, la confianza o las ganas de compartir. Si no hay un riesgo claro, explicalo en `none`.
 - **`action`, lo que le saldría hacer sin que se lo pidan.** Elegí una sola entre `comment`, `save`, `share`, `follow`, `visit` y `ask`, acorde al objetivo, y citá qué parte lo provoca. El pedido final no cuenta. Puede no haber ninguna.
@@ -102,7 +102,7 @@ En `critique`, dentro de la [revisión privada](../verification/script_lint/READ
     "disagreements": [],
     "scores": {"hook": {"at": "G2", "quote": "…", "score": 8, "why": "…"}, "interaction": {"pending": "…"}},
     "blockers": [],
-    "map": [{"at": "B1", "quote": "…", "change": "data", "lost": "…"}, {"at": "B2", "quote": "…", "change": "none", "fix": "…"}],
+    "map": [{"at": "B1", "quote": "…", "change": "data", "question": "…", "lost": "…"}, {"at": "B2", "quote": "…", "change": "none", "question": "none", "fix": "…"}],
     "risk": {"at": "B2", "quote": "…", "why": "…", "fix": "…", "effect": "…", "basis": "hypothesis"},
     "action": {"kind": "share", "at": "B1", "quote": "…", "why": "…"},
     "order": {"alternative": "…", "keep": "original", "why": "…"},
@@ -114,12 +114,13 @@ En `critique`, dentro de la [revisión privada](../verification/script_lint/READ
 
 `at` acepta `G1`, `G2` y `G3` para cada apertura, `B1`, `B2`… para el desarrollo y `C` para el cierre. La cita se busca en lo que se dice. Para una placa agregá `"field": "card"` y para una toma, `"field": "shot"`. El control devuelve el resultado en `reading`. **Si cambia el guion, la lectura anterior deja de aprobarlo** y hay que pedir otra, aunque las notas sigan pareciendo ciertas. Al copiar el informe del lector no le corrijas las notas ni las frases.
 
-Si alguna reacción trae `needsImage` y la decisión es descartar o reescribir, contrastalo antes con la secuencia de imágenes. Citá la toma y qué cambió en `storyboard` (`at`, `field: "shot"`, `quote`, `finding`). Mientras falte, la decisión queda pendiente.
+Si una reacción trae `needsImage` y la decisión es descartar o reescribir, contrastá antes esa apertura con sus imágenes. En `storyboard` va una entrada por apertura, con una toma suya y qué cambió al verla: `[{"at": "G1", "field": "shot", "quote": "…", "finding": "…"}]`. Una frase de la voz no alcanza. Mientras falte alguna, la decisión queda pendiente. Si el guion se aprueba con otra apertura, el control avisa cuál quedó atrás solo por sus palabras. Un problema en `blockers` prevalece aunque falte la imagen.
 
 ## Informe y vueltas
 
 ```bash
+~/ekia/python/bin/python ~/ekia/tools/preproduction.py save ".kit/v1.json" --check --review ".kit/v1.review.json" > ".kit/v1.check.json"
 ~/ekia/python/bin/python verification/script_report.py ".kit/v1.review.json" ".kit/v2.review.json"
 ```
 
-Pasá las revisiones de la primera a la última. El informe trae la impresión, la decisión, los motivos, el mapa, las notas, la mejor apertura, la propuesta y la hipótesis de la versión que prevalece. **Queda la mejor, aunque sea más vieja.** Por eso guardá cada revisión con su guion y no pises la anterior. Si tres vueltas seguidas no suman al menos medio punto, el informe pide cambiar el enfoque. Una nota no sube por el trabajo que llevó.
+Al lado de cada revisión tiene que estar lo que devolvió el control, con el mismo nombre y `.check.json`. El informe toma de ahí la decisión. Si el control no aceptó la lectura o la revisión cambió después, no arma nada y explica qué falta. Pasá las revisiones de la primera a la última. El informe trae la impresión, la decisión, los motivos, el mapa, las notas, la mejor apertura, la propuesta y la hipótesis de la versión que prevalece. **Queda la mejor, aunque sea más vieja.** Por eso guardá cada revisión con su guion y no pises la anterior. Si tres vueltas seguidas no suman al menos medio punto y ninguna versión está aprobada, el informe pide cambiar el enfoque. Una nota no sube por el trabajo que llevó.

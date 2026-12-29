@@ -10,7 +10,7 @@ from test_script_lint import VERIFICATION, check, refresh, reviewed
 
 import read_script
 from read_script import ReadingError
-from script_lint.critique import PERSPECTIVES, openings_key
+from script_lint.critique import PERSPECTIVES, critique_key, openings_key
 from script_lint.rubric import WEIGHTS, decide, grade, total
 
 READER = VERIFICATION / "read_script.py"
@@ -55,9 +55,11 @@ def critiqued(packet=None):
         "disagreements": [], "scores": scored(), "blockers": [],
         "best": {"at": "G2", "why": "Pide mirar la foto antes de explicar nada."},
         "proposal": "Mostrar los dos papeles juntos desde el primer segundo.",
-        "map": [{"at": "B1", "quote": "en el taller", "change": "clue", "lost": "No se sabe dónde estaba el auto."},
-                {"at": "B2", "quote": "las once", "change": "proof", "lost": "Desaparece la hora que contradice al taller."},
-                {"at": "B3", "quote": "guardar los dos comprobantes", "change": "payoff",
+        "map": [{"at": "B1", "quote": "en el taller", "change": "clue", "question": "¿Qué hora dice la multa?",
+                 "lost": "No se sabe dónde estaba el auto."},
+                {"at": "B2", "quote": "las once", "change": "proof", "question": "¿Qué hago con los dos papeles?",
+                 "lost": "Desaparece la hora que contradice al taller."},
+                {"at": "B3", "quote": "guardar los dos comprobantes", "change": "payoff", "question": "none",
                  "lost": "La persona no sabe qué hacer con lo que descubrió."}],
         "risk": {"at": "B1", "quote": "en el taller", "why": "Todavía no se ve ningún papel.",
                  "fix": "Mostrar el comprobante mientras se nombra.", "effect": "Que se entienda antes la contradicción.",
@@ -80,7 +82,8 @@ class CritiqueTests(unittest.TestCase):
         report = check(critiqued())
         self.assertEqual(report["errors"], [])
         self.assertEqual(report["warnings"], [])
-        self.assertEqual(report["reading"], {"decision": "candidate", "score": "8", "approved": True})
+        self.assertEqual(report["reading"], {"decision": "candidate", "score": "8", "approved": True,
+                                             "critique": critique_key(critiqued()["review"]["critique"])})
 
     def test_the_author_cannot_approve_alone_even_with_a_different_spelling(self):
         packet = critiqued()
@@ -277,6 +280,21 @@ class BlindReadingTests(unittest.TestCase):
             "leave": "Si no aparece el papel.",
             "seconds": {"1": "Nada todavía.", "3": "Es una multa.", "6": "Hay dos horas."},
             "secondLine": "Queda igual de clara."}
+
+    def test_each_moment_shows_only_what_was_heard_by_then(self):
+        long = {"gancho": {"dice": " ".join(f"p{number}" for number in range(1, 31))}}
+        with tempfile.TemporaryDirectory() as folder:
+            shown = json.dumps(read_script.start(long, Path(folder, "lectura")), ensure_ascii=False)
+        for second, words in (("1", 2), ("3", 8), ("6", 15)):
+            heard = " ".join(f"p{number}" for number in range(1, words + 1))
+            self.assertIn(f'"voz a los {second} s": "{heard}"', shown)
+
+    def test_a_reaction_without_one_of_the_moments_is_incomplete(self):
+        for moment in ("1", "3", "6"):
+            packet = critiqued()
+            packet["review"]["critique"]["first"]["reactions"]["G1"]["seconds"].pop(moment)
+            with self.subTest(moment=moment):
+                self.assertTrue(any("[critique.first]" in issue for issue in check(packet)["errors"]))
 
     def read_all(self, folder):
         shown = [read_script.start(self.SCRIPT, folder)]

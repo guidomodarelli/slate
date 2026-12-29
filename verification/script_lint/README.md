@@ -113,9 +113,9 @@ El [mapa](../../skill-rules/revisor-guion.md#el-mapa) (`map`, `risk`, `action` y
 
 ## Cantidades, frecuencia y estado de la idea
 
-- `promise.enough` aparece si el título, la apertura o la descripción anuncian una cantidad de ideas, pasos, videos u otras piezas, o una frecuencia semanal o diaria, y el desarrollo entrega menos. Citá cada pieza en `delivers` (`[{"at": "B2", "quote": "…"}]`) o explicá el ajuste en `decisions`.
+- `promise.enough` aparece si el título, la apertura o la descripción anuncian una cantidad de ideas, pasos, videos u otras piezas, o una frecuencia semanal, diaria o mensual, y el desarrollo entrega menos. Una pregunta sobre lo que ya vive quien mira no cuenta como oferta. Citá cada pieza en `delivers` (`[{"at": "B2", "quote": "…"}]`), con dos palabras o más, o explicá el ajuste en `decisions`.
 - `promise.count` avisa si se anuncian dos cantidades distintas de lo mismo.
-- `promise.status` rechaza contar como automático algo cuya prueba es un ejemplo o una opinión. Mostralo funcionando, documentalo o identificalo como idea en la misma frase.
+- `promise.status` rechaza contar como automático algo cuya prueba es un ejemplo o una opinión. Mostralo funcionando, documentalo o identificalo como idea en la misma frase. Un «imaginá» en otra frase no alcanza.
 - `exploration` guarda los motivos que se probaron antes de elegir. Para Guido, con tres aperturas, su ausencia es un aviso. Si está, requiere al menos cinco entradas con `motive`, `says`, `question` y `owes`, sin sinónimos, y `kept` (`"G1"`) o `discarded` con la razón.
 
 ## Cómo comparar los ganchos

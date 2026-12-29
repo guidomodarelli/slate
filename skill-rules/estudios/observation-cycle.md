@@ -12,13 +12,13 @@ Sirve para dos cosas: trabajar la próxima pieza de una marca y contar en un vid
 | **Medir** | Lee los números de las capturas que subís a **Resultados** en Reloop | Capturas de las estadísticas de ese video | Qué apertura salió en realidad |
 | **Ajustar** | Propone una hipótesis y un solo cambio para la próxima pieza | Una observación con su frase y su segundo | Si vale la pena probarlo |
 
-**Esto no es un agente que trabaja solo.** Dos de los cinco pasos dependen de que una persona haga algo a mano y cada vuelta empieza cuando alguien la pide. En un video se cuenta como «le pido a Claude que…». «Mi agente investiga, publica y aprende solo» hoy sería falso. El control `promise.status` rechaza frases como «funciona solo» si la prueba es un ejemplo.
+**Esto no es un agente que trabaja solo.** Grabar, publicar y pasar las capturas queda en manos de una persona, y cada vuelta empieza cuando alguien la pide. En un video se cuenta como «le pasás las fotos y te arma la lista». «Mi agente investiga, publica y aprende solo» hoy sería falso. El control `promise.status` rechaza frases como «funciona solo» si la prueba es un ejemplo.
 
 ## Una observación que cambia el video siguiente
 
 El público son productores de seguros. La primera pieza responde qué hacer con un vencimiento que llegó en una foto.
 
-**Pieza 1.** «¿Cuántos vencimientos tenés en fotos de WhatsApp? Le paso tres a la IA. Me arma una lista con el cliente, la patente y la fecha. Y al costado, la foto de donde salió cada una. Reviso las tres y recién ahí las cargo.»
+**Pieza 1.** «¿Cuántos vencimientos tenés en fotos de WhatsApp? Acá hay tres. La IA arma una lista con el cliente, la patente y la fecha. Y al costado, la foto de donde salió cada una. Revisás las tres y recién ahí las cargás.»
 
 **Lo que se observó (inventado).** La mitad de quienes seguían en el segundo 6 se fue entre el 6 y el 9, mientras aparecía la lista ya armada. En los comentarios, tres personas preguntaron lo mismo: qué pasa si la foto salió movida.
 
@@ -30,7 +30,7 @@ El público son productores de seguros. La primera pieza responde qué hacer con
 
 | | Pieza 1 | Pieza 2 |
 | --- | --- | --- |
-| Pregunta que abre | Cuántos tengo así | Es un 3 o un 8 |
+| Pregunta que abre | Cuántos tenés así | Es un 3 o un 8 |
 | Qué se descubre en el medio | La lista terminada | Qué hace la IA cuando no sabe |
 | Qué decide la persona | Revisar y cargar | Preguntar antes de cargar una fecha equivocada |
 | Qué se mira después | Si la caída del segundo 6 al 9 se repite | Si vuelven a preguntar por las fotos movidas |
@@ -43,7 +43,7 @@ Si la segunda retiene más, queda como indicio. Cambiaron el tema de la apertura
 | --- | --- |
 | «Claude se conecta con herramientas y procesa imágenes» | «Las fechas de las fotos quedan en una lista y sabés de qué foto salió cada una» |
 | «El modelo detecta baja confianza» | «Si no se lee, te avisa antes de que cargues mal un vencimiento» |
-| «Armé un ciclo de mejora con métricas» | «El próximo video contesta lo que te preguntaron en este» |
+| «Un ciclo de mejora con métricas» | «El próximo video contesta lo que te preguntaron en este» |
 
 El enfoque técnico puede ir en una pieza para quien ya arma procesos con IA. Para el productor, dejá visible el trabajo que se ahorra y dónde sigue decidiendo.
 

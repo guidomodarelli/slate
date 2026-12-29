@@ -4461,7 +4461,7 @@
       "date": "2026-12-29",
       "commit": null,
       "evidence": "Al sumar relleno antes de la respuesta, el mayor intervalo sin preguntas no cambiaba y no había avisos.",
-      "verified_by": "El mismo caso ahora avisa en las dos aperturas. Con una demostración de duración parecida no avisa. El informe conserva la mejor versión y pide otro enfoque después de tres vueltas sin mejora.",
+      "verified_by": "El mismo caso ahora avisa en las dos aperturas. Con una demostración de duración parecida no avisa. El informe toma la decisión del control, conserva la mejor versión y pide otro enfoque después de tres vueltas sin mejora. Los tramos comunes se ubican con los tiempos de cada apertura.",
       "files": [
         "verification/script_lint/progress.py",
         "verification/script_report.py",

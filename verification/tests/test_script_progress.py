@@ -16,9 +16,12 @@ FILLER = " ".join(["También conviene tener presente que los papeles importan y 
 SHOWN = ("Acá se ve la entrada, con el sello del taller y la firma de quien recibió el auto esa mañana. "
          "Después aparece la salida, con otro sello, otra firma y la hora escrita a mano al costado. "
          "Ahora apoyá la foto de la multa en el medio y seguí con el dedo la hora impresa arriba.")
-STEPS = ({"at": "B2", "quote": "se ve la entrada", "change": "data", "lost": "No se sabe cuándo entró el auto."},
-         {"at": "B2", "quote": "aparece la salida", "change": "data", "lost": "No se sabe hasta cuándo estuvo."},
-         {"at": "B2", "quote": "seguí con el dedo la hora", "change": "proof", "lost": "No se ven las horas juntas."})
+STEPS = ({"at": "B2", "quote": "se ve la entrada", "change": "data", "question": "¿Coinciden las horas?",
+          "lost": "No se sabe cuándo entró el auto."},
+         {"at": "B2", "quote": "aparece la salida", "change": "data", "question": "¿Coinciden las horas?",
+          "lost": "No se sabe hasta cuándo estuvo."},
+         {"at": "B2", "quote": "seguí con el dedo la hora", "change": "proof", "question": "¿Qué hago con esto?",
+          "lost": "No se ven las horas juntas."})
 
 
 def update(packet):
@@ -67,6 +70,34 @@ class PromiseTests(unittest.TestCase):
         packet["script"]["descripcion"] = "Las 4 ideas del video."
         self.assertIn("promise.count", self.codes(packet))
 
+    def test_a_month_of_content_and_a_described_amount_are_also_promises(self):
+        for claim, amount in (("Contenido para todo el mes.", 30), ("Siete grandes ideas.", 7)):
+            packet = reviewed()
+            packet["openings"][1]["dice"] = f"En esta foto hay una pista. ¿La ves? {claim}"
+            with self.subTest(claim=claim):
+                self.assertIn(f"pide {amount} y", self.codes(packet))
+
+    def test_what_the_viewer_already_lives_through_is_not_an_offer(self):
+        for line in ("¿Contestás los mismos mensajes todos los días?", "Un cliente te mandó tres mensajes.",
+                     "¿Subís historias todos los días?"):
+            packet = reviewed()
+            packet["openings"][1]["dice"] = f"En esta foto hay una pista. ¿La ves? {line}"
+            with self.subTest(line=line):
+                self.assertNotIn("promise.enough", self.codes(packet))
+
+    def test_a_numbered_list_already_cites_its_elements(self):
+        packet = reviewed()
+        packet["openings"][1]["dice"] = "En esta foto hay una pista. ¿La ves? Tres ideas."
+        self.assertIn("G2 promise.enough", self.codes(packet))
+        packet["review"]["openings"][1]["pattern"] = {"id": 9}
+        self.assertNotIn("promise.enough", self.codes(packet))
+
+    def test_a_loose_word_is_not_a_delivered_piece(self):
+        packet = reviewed()
+        packet["openings"][1]["dice"] = "En esta foto hay una pista. ¿La ves? Dos ideas."
+        packet["review"]["delivers"] = [{"at": "B2", "quote": "foto"}, {"at": "B1", "quote": "el taller"}]
+        self.assertIn("promise.delivers", self.codes(packet))
+
     def test_numbers_and_days_that_promise_nothing_are_left_alone(self):
         packet = reviewed()
         packet["script"]["titulo"] = "Una multa de todos los días"
@@ -75,7 +106,13 @@ class PromiseTests(unittest.TestCase):
 
     def test_an_idea_is_not_told_as_something_that_already_runs_alone(self):
         for claim, expected in (("La app responde sola.", True), ("Todo queda automatizado.", True),
-                                ("La app no responde sola.", False), ("Imaginá que la app responde sola.", False)):
+                                ("La app no responde sola.", False), ("Imaginá que la app responde sola.", False),
+                                ("Cada consulta se convierte sola en un reel.", True), ("La cuenta publica sola.", True),
+                                ("El agente aprende solo.", True), ("La app se queda sola.", False),
+                                ("La app no responde sola, publica sola.", True),
+                                ("La app no responde sola al principio. Al otro día responde sola.", True),
+                                ("Imaginá una mañana tranquila. La app responde sola.", True),
+                                ("No perdés tiempo, la app responde sola.", True)):
             packet = reviewed()
             packet["script"]["partes"][2]["texto"] += f" {claim}"
             with self.subTest(claim=claim):
@@ -125,13 +162,14 @@ class ExplorationTests(unittest.TestCase):
             "motive": lambda packet: swap(packet, motive="riesgo"),
             "entry": lambda packet: swap(packet, owes=""),
             "discarded": lambda packet: swap(packet, discarded="ok"),
+            "motive ": lambda packet: swap(packet, motive=["riesgo"]),
             "kept": lambda packet: packet["review"]["exploration"][0].update(says="Otra frase que nadie grabó."),
         }
         for code, change in cases.items():
             packet = self.packet()
             change(packet)
             with self.subTest(code=code):
-                self.assertTrue(any(f"[exploration.{code}]" in issue for issue in check(packet)["errors"]))
+                self.assertTrue(any(f"[exploration.{code.strip()}]" in issue for issue in check(packet)["errors"]))
 
     def test_a_single_correction_does_not_reopen_the_exploration(self):
         packet = self.packet()
@@ -168,11 +206,24 @@ class ProgressTests(unittest.TestCase):
 
     def test_an_open_question_does_not_hide_a_stretch_where_nothing_changes(self):
         self.assertEqual(self.waits(), [])
-        filler = {"at": "B2", "quote": "También conviene", "change": "none", "fix": "Sacarlo y mostrar la foto."}
+        filler = {"at": "B2", "quote": "También conviene", "change": "none", "question": "¿Qué hora dice?",
+                  "fix": "Sacarlo y mostrar la foto."}
         found = self.waits(FILLER, filler)
         self.assertEqual([issue[:4] for issue in found], ["[G1 ", "[G2 "])
         self.assertAlmostEqual(len(SHOWN.split()), len(FILLER.split()), delta=10)
         self.assertEqual(self.waits(SHOWN, *STEPS), [])
+
+    def test_a_change_in_another_opening_does_not_fill_this_one(self):
+        packet = critiqued()
+        packet["openings"][1]["dice"] = f"En esta foto hay una pista. ¿La ves? {SHOWN}"
+        packet["review"]["critique"]["map"].insert(0, {
+            "at": "G1", "quote": "Qué horario", "change": "clue", "question": "¿Cuál es?", "lost": "No se sabe qué mirar."})
+        own = [{**step, "at": "G2"} for step in STEPS]
+        waits = [issue for issue in check(update(packet))["warnings"] if "G2 progress.wait" in issue]
+        self.assertTrue(waits)
+        self.assertIn("De 0.0", waits[0])
+        packet["review"]["critique"]["map"][:1] = own
+        self.assertFalse(any("G2 progress.wait" in issue for issue in check(update(packet))["warnings"]))
 
     def test_the_filler_was_invisible_to_the_question_interval(self):
         packet = reviewed()
@@ -227,23 +278,103 @@ class ProgressTests(unittest.TestCase):
         report = check(packet)
         self.assertEqual(report["reading"]["decision"], "pending")
         self.assertTrue(any("[critique.storyboard]" in issue for issue in report["warnings"]))
-        critique["storyboard"] = {"at": "G1", "field": "shot", "quote": "Mostrá el recibo",
-                                  "finding": "Con el recibo a la vista tampoco se entiende qué falta."}
+        seen = {"at": "G1", "field": "shot", "quote": "Mostrá el recibo",
+                "finding": "Con el recibo a la vista tampoco se entiende qué falta."}
+        # Words, or a picture from somewhere else, say nothing about what that opening shows.
+        for other in ({"at": "B1", "quote": "en el taller", "field": "text"}, {"at": "G1", "field": "text", "quote": "Qué horario"},
+                      {"finding": ""}):
+            critique["storyboard"] = [{**seen, **other}]
+            self.assertEqual(check(packet)["reading"]["decision"], "pending", other)
+        critique["storyboard"] = [seen]
         self.assertEqual(check(packet)["reading"]["decision"], "replan")
+        critique["first"]["reactions"]["G2"]["needsImage"] = "La pista solo se ve en la foto."
+        self.assertEqual(check(packet)["reading"]["decision"], "pending")
+
+    def test_an_opening_left_behind_without_its_image_is_named(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        critique["first"]["reactions"]["G1"]["needsImage"] = "Sin ver el recibo no se entiende."
+        report = check(packet)
+        self.assertTrue(report["reading"]["approved"])
+        self.assertTrue(any("[critique.storyboard] G1" in issue for issue in report["warnings"]))
+        critique["first"]["reactions"]["G2"]["needsImage"] = critique["first"]["reactions"]["G1"].pop("needsImage")
+        self.assertFalse(any("critique.storyboard" in issue for issue in check(packet)["warnings"]))
+
+    def test_a_blocking_problem_prevails_over_a_missing_image(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        critique["first"]["reactions"]["G1"]["needsImage"] = "Sin ver el recibo no se entiende."
+        critique["blockers"] = [{"at": "B2", "quote": "las once", "why": "Esa hora es inventada.", "fix": "Sacar la hora inventada."}]
+        self.assertEqual(check(packet)["reading"]["decision"], "blocked")
+
+    def test_malformed_values_are_explained_instead_of_crashing(self):
+        self.problem("map", lambda critique: critique["map"][0].update(change=["data"]))
+        self.problem("map", lambda critique: critique["map"][0].update(question=""))
+        self.problem("action", lambda critique: critique["action"].update(kind=["save"]))
+        self.problem("first", lambda critique: critique["first"].update(shown=["G1", 2]))
 
 
 class ReportTests(unittest.TestCase):
+    def save(self, folder, name, review, report):
+        path = Path(folder, f"{name}.review.json")
+        path.write_text(json.dumps(review), encoding="utf-8")
+        Path(folder, f"{name}.check.json").write_text(json.dumps(report), encoding="utf-8")
+        return path
+
+    def refused(self, path):
+        errors = StringIO()
+        with redirect_stderr(errors), redirect_stdout(StringIO()):
+            self.assertEqual(script_report.main([str(path)]), 1)
+        return errors.getvalue()
+
+    def test_the_report_never_approves_what_the_check_rejected(self):
+        cases = {
+            "autor": lambda critique: critique.update(author="Lectura externa"),
+            "huella": lambda critique: critique.update(fingerprint="0" * 64),
+            "cita": lambda critique: critique["scores"]["hook"].update(quote="Algo que no se dice"),
+        }
+        for name, change in cases.items():
+            packet = critiqued()
+            change(packet["review"]["critique"])
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
+                path = self.save(folder, name, packet["review"], check(packet))
+                self.assertIn("El control no aceptó", self.refused(path))
+
+    def test_a_reading_edited_after_the_check_or_never_checked_is_refused(self):
+        packet = critiqued()
+        report = check(packet)
+        packet["review"]["critique"]["scores"]["hook"]["score"] = 10
+        with tempfile.TemporaryDirectory() as folder:
+            path = self.save(folder, "v1", packet["review"], report)
+            self.assertIn("cambió después del control", self.refused(path))
+            Path(folder, "v1.check.json").unlink()
+            self.assertIn("v1.check.json", self.refused(path))
+
+    def test_an_image_nobody_contrasted_keeps_the_report_pending(self):
+        def depends(_, critique):
+            critique["first"]["reactions"]["G1"]["needsImage"] = "Sin ver el recibo no se entiende."
+        text = script_report.write(self.rounds(5, change=depends))
+        self.assertIn("Falta evidencia", text)
+        self.assertNotIn("Volver a la idea", text)
+
+    def test_reasons_and_a_known_bias_reach_the_report(self):
+        def exposed(_, critique):
+            critique["readers"][0].update(context="exposed", saw="Leyó el título antes de empezar.")
+        text = script_report.write(self.rounds(8, change=exposed))
+        for part in ("La hora se ve en los dos papeles.", "Leyó el título antes", "la respuesta | nada", "¿Qué hora dice"):
+            self.assertIn(part, text)
+
     def rounds(self, *values, change=None):
         entries = []
         with tempfile.TemporaryDirectory() as folder:
             for number, value in enumerate(values, 1):
-                review = critiqued()["review"]
+                packet = critiqued()
+                review = packet["review"]
                 for entry in review["critique"]["scores"].values():
                     entry["score"] = value
                 if change:
                     change(number, review["critique"])
-                path = Path(folder, f"v{number}.json")
-                path.write_text(json.dumps(review), encoding="utf-8")
+                path = self.save(folder, f"v{number}", review, check(packet))
                 entries.append(script_report.load(path))
         return entries
 
@@ -256,19 +387,20 @@ class ReportTests(unittest.TestCase):
 
     def test_the_better_version_stays_even_if_it_is_older(self):
         entries = self.rounds(7.5, 8.5, 8)
-        self.assertEqual(script_report.prevailing(entries)["name"], "v2.json")
-        self.assertIn("v2.json: 8,5, listo para grabar ← queda esta", script_report.write(entries))
+        self.assertEqual(script_report.prevailing(entries)["name"], "v2")
+        self.assertIn("v2: 8,5, listo para grabar ← queda esta", script_report.write(entries))
         self.assertIn("Conservá la que ya estaba", script_report.write(entries))
-        self.assertEqual(script_report.prevailing(self.rounds(8, 8))["name"], "v1.json")
+        self.assertEqual(script_report.prevailing(self.rounds(8, 8))["name"], "v1")
 
         def blocked(number, critique):
             if number == 2:
-                critique["blockers"] = [{"at": "B2", "quote": "las once", "why": "La hora es inventada.", "fix": "Sacarla."}]
-        self.assertEqual(script_report.prevailing(self.rounds(8, 9, change=blocked))["name"], "v1.json")
+                critique["blockers"] = [{"at": "B2", "quote": "las once", "why": "Esa hora es inventada.", "fix": "Sacar la hora inventada."}]
+        self.assertEqual(script_report.prevailing(self.rounds(8, 9, change=blocked))["name"], "v1")
 
     def test_three_rounds_without_a_clear_gain_change_the_approach(self):
         for values, expected in (((7, 7.1, 7.2, 7.3), True), ((7, 7.1, 7.2, 7.5), False), ((7, 7.1, 7.2), False),
-                                 ((7, 8, 8.1, 8.2, 8.3), True), ((7, 6, 6, 6), True)):
+                                 ((7, 7.4, 7.5, 7.6, 7.7), True), ((7, 6, 6, 6), True),
+                                 ((7, 8, 8.1, 8.2, 8.3), False)):
             with self.subTest(values=values):
                 entries = self.rounds(*values)
                 self.assertEqual(script_report.stalled(entries), expected)
@@ -276,13 +408,14 @@ class ReportTests(unittest.TestCase):
 
     def test_an_incomplete_reading_is_named_instead_of_summarized(self):
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder, "vacia.json")
+            path = Path(folder, "vacia.review.json")
+            Path(folder, "vacia.check.json").write_text("{}", encoding="utf-8")
             for content in ("{}", "[]", "{", '{"critique": {"scores": {}}}'):
                 path.write_text(content, encoding="utf-8")
                 errors = StringIO()
                 with self.subTest(content=content), redirect_stderr(errors), redirect_stdout(StringIO()):
                     self.assertEqual(script_report.main([str(path)]), 1)
-                self.assertIn("vacia.json", errors.getvalue())
+                self.assertIn("vacia", errors.getvalue())
 
 
 if __name__ == "__main__":
