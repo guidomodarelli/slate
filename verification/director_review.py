@@ -10,6 +10,7 @@ from visual_narrative.plan import story_path
 from reel_contracts import selected_transcript, unique_fields, versioned_reel, video_digest
 from results import ERROR, OK, WARNING, CheckResult, explained
 from review_sheets import review_path
+from review_usage import consumption
 from thresholds import (HOOK_SECONDS, DIRECTOR_REVIEW_SUFFIX, MAX_DIRECTOR_SCORE,
                         MIN_DIRECTOR_SCORE)
 
@@ -97,12 +98,19 @@ def _disagreements(report, duration):
 def _evaluate(report, video, duration, layout, words):
     if not isinstance(report, dict) or report.get("video_sha256") != video_digest(video):
         raise ValueError("el registro no identifica este MP4")
-    if has_selection(video) or processed_path(video).exists() or (words and story_path(video).exists()) or "listening" in report:
+    processed = processed_path(video).exists()
+    if has_selection(video) or processed or (words and story_path(video).exists()) or "listening" in report:
         check_listening_notes(report, duration, words)
     reviewers = report.get("reviewer")
     if (not isinstance(reviewers, dict) or set(reviewers) != {"editorial", "realization"}
             or not all(_text(name) for name in reviewers.values())):
         raise ValueError("falta identificar a quien hizo cada revisión, editorial y realización")
+    if report.get("pending"):
+        raise ValueError("completá los controles pendientes antes de aprobar esta versión")
+    complex_piece = processed or (layout is not None and layout.blender) or report.get("complexity")
+    if complex_piece and reviewers["editorial"].strip().casefold() == reviewers["realization"].strip().casefold():
+        raise ValueError("asigná revisores independientes para editorial y realización en una pieza compleja")
+    usage = consumption(report.get("attempts", []))
     criteria = report.get("criteria")
     if not isinstance(criteria, dict) or set(criteria) != set(CRITERIA):
         raise ValueError(f"se requieren los ocho criterios ({', '.join(CRITERIA)})")
@@ -125,7 +133,7 @@ def _evaluate(report, video, duration, layout, words):
             raise ValueError(f"{detail}. El mínimo es {MIN_DIRECTOR_SCORE}")
         scores.append(detail)
     question, advice = check_creative_review(report, video, duration, layout, evidence, words)
-    details = " ".join(filter(None, [", ".join(scores), *settled, question, *advice]))
+    details = " ".join(filter(None, [", ".join(scores), *settled, question, *advice, usage.describe()]))
     return CheckResult(CHECK_NAME, WARNING if advice else OK, details)
 
 

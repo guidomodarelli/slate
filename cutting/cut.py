@@ -34,6 +34,7 @@ from cut_manifest import (build_manifest, default_base, discard, output_paths, p
                           staging_paths, write_json_atomically, write_text_atomically)
 from cut_points import (CutAir, PlacementError, VerifierProbe, check_with_verifier, ignore_clicks,  # noqa: E402
                         join_adjacent, place_segments, placement_masks)
+from voice_pacing import NATURAL, natural_pacing
 from thresholds import MIN_END_TAIL_SECONDS  # noqa: E402
 from cut_render import RenderError, render_cut  # noqa: E402
 from cut_words import TranscriptionError, load_precise_words, plain_text, remap_words, to_json_items  # noqa: E402
@@ -332,6 +333,7 @@ class Plan:
     pauses: list = field(default_factory=list)
     pause_warnings: list = field(default_factory=list)
     motion_source: str = None
+    natural: bool = False
 
 
 def choose_cleanup(options):
@@ -349,7 +351,7 @@ def choose_cleanup(options):
                    denoiser=denoiser), warnings
 
 
-def pause_options(options, paths):
+def pause_options(options, paths, natural=False):
     """What the person asked for about pauses, plus the marks of <raw>.pause_marks.json (in the project folder).
     UsageError if the marks file is broken."""
     stem = os.path.splitext(os.path.basename(paths.raw))[0]
@@ -359,14 +361,14 @@ def pause_options(options, paths):
         raise UsageError(str(error)) from error
     keep_pairs = tuple((normalized(before), normalized(after)) for before, after in options.keep_pause)
     emphasis = tuple(normalized(word) for word in options.emphasis)
-    return PauseOptions(options.keep_pauses, keep_pairs, emphasis, resolve_marks(marks)), marks
+    return PauseOptions(options.keep_pauses, keep_pairs, emphasis, resolve_marks(marks), natural), marks
 
 
 def measure_pauses(plan, paths, options, analysis, samples, masks, placed, probe, review_pauses=None):
     """Classifies the pauses between words of the segments and splits the segments where they must be shortened.
     Motion is measured on the voice's raw file (paths.raw), never on an edited video (it may have text or another
     image on top)."""
-    settings, marks = pause_options(options, paths)
+    settings, marks = pause_options(options, paths, plan.natural)
     motion = None
     if any(segment.first_index is not None and segment.last_index > segment.first_index for segment in placed):
         try:
@@ -401,9 +403,11 @@ def build_plan(paths, options, reporter, *, review_pauses=None):
     masks = ignore_clicks(placement_masks(voice_masks_from_analysis(analysis)))
     reporter.step("Ubicando los cortes en silencio")
     plan.air = choose_air(options)
+    plan.natural = (plan.air.mode == AIR_TIGHT and not options.keep_pauses
+                    and natural_pacing(paths.outputs["video"]))
     verifier_probe = VerifierProbe(analysis, plan.words)
     placed = place_segments(plan.words, resolved, masks, float(plan.media.frames_per_second), plan.media.duration,
-                            plan.air, verifier_probe)
+                            plan.air, verifier_probe, natural=plan.natural)
     plan.placed = measure_pauses(plan, paths, options, analysis, samples, masks, join_adjacent(placed), verifier_probe,
                                  review_pauses)
     check_with_verifier(analysis, plan.words, plan.placed)
@@ -412,7 +416,12 @@ def build_plan(paths, options, reporter, *, review_pauses=None):
     plan.fillers = fillers_inside(find_fillers(plan.words, sustained_voice(analysis)), plan.placed)
     plan.duration = sum(segment.duration for segment in plan.placed)
     plan.cleanup, plan.warnings = choose_cleanup(options)
-    plan.pause_plan = plan_for(analysis, plan.words, plan.cleanup)
+    protected = [(pause.start, pause.end) for pause in plan.pauses if not pause.shortened] if plan.natural else ()
+    plan.pause_plan = plan_for(analysis, plan.words, plan.cleanup, protected)
+    if plan.natural:
+        for pause in plan.pauses:
+            if pause.confidence_reasons:
+                plan.pause_warnings.append(f"{pause.start:.3f} s del crudo. " + " ".join(pause.confidence_reasons))
     plan.breaths = breaths_inside(plan.pause_plan, segments)
     return plan
 
@@ -444,6 +453,11 @@ def render_plan(plan, paths, options, reporter, plain_progress):
                           "pausas": {"achicadas": sum(pause.shortened for pause in plan.pauses),
                                      "no_achicar_ninguna": options.keep_pauses},
                           "avisos_del_sonido": plan.warnings}
+        if plan.natural:
+            options_record["pausas"]["mode"] = NATURAL
+            options_record["pausas"]["edges_ms"] = [
+                {"lead": round(segment.lead * 1000), "tail": round(segment.tail * 1000)}
+                for segment in plan.placed if segment.lead is not None and segment.tail is not None]
         manifest = build_manifest(os.path.basename(paths.outputs["video"]), paths.raw, paths.raw_words, paths.folder,
                                   [[segment.start, segment.end] for segment in plan.placed],
                                   [segment.request for segment in plan.placed], options_record)

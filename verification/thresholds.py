@@ -7,6 +7,17 @@ FFMPEG = os.path.join(KIT_BIN, "ffmpeg.exe" if os.name == "nt" else "ffmpeg")
 FFPROBE = os.path.join(KIT_BIN, "ffprobe.exe" if os.name == "nt" else "ffprobe")
 
 # Reel dimensions are defined by reel_contracts.REEL_SIZE.
+# Portrait framing target for the vertical center of the complete ink box.
+READING_BAND = (.34, .66)
+MIN_WORD_HOLD_SECONDS = .44
+READING_CHARACTERS_PER_SECOND = 18
+
+
+def minimum_reading_seconds(text):
+    """Guide phone review without retiming dialogue."""
+    return max(MIN_WORD_HOLD_SECONDS, len(text.strip()) / READING_CHARACTERS_PER_SECOND)
+
+
 MIN_DURATION_SECONDS = 1.0
 WARN_FILE_MEGABYTES = 100
 MAX_FILE_MEGABYTES = 200

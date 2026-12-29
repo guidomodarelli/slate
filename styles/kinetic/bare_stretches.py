@@ -32,10 +32,11 @@ def _stretches(covered, duration):
         yield cursor, duration
 
 
-def pixelates_for(scenes, icons, cuts, words, duration):
+def pixelates_for(scenes, icons, cuts, words, duration, rests=()):
     """One pixelate for each time a stretch is too long, on the cut that splits it best."""
     covered = [(scene.start, scene.end) for scene in scenes if not isinstance(scene, TalkingScene)]
     covered += [(icon.start, icon.end) for icon in icons]
+    covered.extend((rest.start, min(rest.end, duration)) for rest in rests if rest.start < duration)
     chosen = []
     pending = list(_stretches(covered, duration))
     while pending:

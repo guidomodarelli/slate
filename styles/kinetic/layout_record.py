@@ -39,7 +39,7 @@ import numpy as np
 import kinetic_paths  # noqa: F401  (suma verification/, donde está el contrato del layout)
 # Los tipos de elemento se re-exportan: render.py, scenes.py y overlays.py los toman de acá (KIND_FACE no se usa acá)
 from reel_contracts import video_digest
-from reel_contracts import LAYOUT_BLENDER_KEY, LAYOUT_SECONDARY_FACE, TRANSITIONS, VIDEO_DIGEST
+from reel_contracts import LAYOUT_BLENDER_KEY, LAYOUT_SECONDARY_FACE, LAYOUT_UNSTABLE, TRANSITIONS, VIDEO_DIGEST
 from reel_contracts import (KIND_FACE, KIND_GRAPHIC, KIND_TEXT, LAYOUT_CAMERA_KEY, LAYOUT_HYPERFRAMES, LAYOUT_EYES_KEY, LAYOUT_LETTERS_KEY,  # noqa: F401
                             LAYOUT_SCHEMA, LAYOUT_SILENT_KEY, LAYOUT_SUFFIX, companion_path)
 
@@ -112,13 +112,15 @@ def lettering(suffix, label, look):
 
 
 @contextmanager
-def word_part(number, label, accent=False, weight=None):
+def word_part(number, label, accent=False, weight=None, *, stable=True):
     """Lo usa el bloque de texto al dibujar cada palabra: si se está registrando el layout, cada una tiene su caja (y
     dice si es de color y el grosor de su letra)."""
     if _active is None:
         yield
         return
     with _active.part(number, label, accent, weight):
+        if not stable and _active._current is not None:
+            _active.elements[_active._current].setdefault(LAYOUT_UNSTABLE, []).append([_active.frame])
         yield
 
 
@@ -292,7 +294,7 @@ class LayoutRecorder:
             self.elements[element["id"]]["boxes"].extend(element["boxes"])
             if "visible" in element:
                 self.elements[element["id"]]["visible"].extend(element["visible"])
-            for key in (LAYOUT_EYES_KEY, LAYOUT_SECONDARY_FACE):
+            for key in (LAYOUT_EYES_KEY, LAYOUT_SECONDARY_FACE, LAYOUT_UNSTABLE):
                 if key in element:
                     self.elements[element["id"]].setdefault(key, []).extend(element[key])
 
@@ -375,6 +377,8 @@ class LayoutRecorder:
             element.get("visible", []).sort()
             element.get(LAYOUT_EYES_KEY, []).sort()
             element.get(LAYOUT_SECONDARY_FACE, []).sort()
+            # Include nominal frames below the ink threshold during a fade.
+            element.get(LAYOUT_UNSTABLE, []).sort()
         return {"schema": LAYOUT_SCHEMA, "size": list(self.size), "fps": self.fps, "frame_count": frame_count,
                 LAYOUT_BLENDER_KEY: {name: sorted(frames) for name, frames in self.blender.items()},
                 LAYOUT_CAMERA_KEY: self.camera_motion, TRANSITIONS: [], "elements": elements}

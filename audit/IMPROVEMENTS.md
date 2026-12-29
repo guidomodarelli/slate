@@ -2,7 +2,7 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 224 hechas (49 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 224 hechas (49 sin commit todavía) · 4 en curso · 7 pendientes (alto 3, medio 4, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
@@ -235,7 +235,16 @@
 | 2026-12-29 | *sin commit todavía* | M137 | **Resolver cada objeción en el archivo y avisar si un efecto tapa la palabra que cambia el sentido.** El registro de dirección no guardaba desacuerdos, así que una objeción fundada podía perderse entre aprobaciones. En una voz de muestra, los efectos sumados sobre el «No» inicial dejaron la frase en «Preguntes qué puede hacer tu país» y el informe solo daba el instante más fuerte, que caía al lado de la palabra. Con otros efectos 16 dB por encima, el transcriptor todavía reconocía el «No», por eso no reemplaza la escucha. | test_masked_meaning mezcla esa voz con el motor, pierde la negación y la recupera al correr el golpe. test_director_review enfrenta tres aprobaciones con una objeción, la confirma, exige otro video y descarta una objeción falsa. test_script_independence quita la regla de cada adaptador en una copia. test_review_trials cubre seis especialidades y comentarios sin fundamento o con pruebas. Dieciséis mutaciones detectadas. Las lecturas ciegas con modelos y su consumo quedan pendientes. |
 | 2026-12-29 | *sin commit todavía* | M139 | **Que ningún comando le abra un aviso de permiso a la persona.** Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado. | test_plain_commands_guard.py corre el hook con los comandos que debe frenar, los parecidos que debe dejar pasar, eventos ilegibles y un texto largo sin cierre. |
 
-## En curso (1)
+## En curso (4)
+
+### Corte
+
+- **R199. Probá pausas por intención y descansos de imagen sin perder las marcas.** Impacto alto. Un empalme medido de 150 ms tras punto pasaba el control general y recibía un aviso de continuidad. El acompañamiento subía dentro de una respiración. *Origen:* guidomodarelli/slate#199.
+
+### Revisión visual
+
+- **R192. Separá la zona segura de la lectura estable del grupo en vertical.** Impacto alto. La misma frase en tres alturas pasaba Instagram. Una entrada y salida largas contaban como tiempo de lectura. *Origen:* guidomodarelli/slate#192.
+- **R200. Medí los intentos de revisión sin perder las dos pasadas.** Impacto medio. El informe cubría el MP4 sin distinguir reintentos ni consumo desconocido. Falta comparar trazas reales con calidad independiente. *Origen:* guidomodarelli/slate#200.
 
 ### Verificación
 

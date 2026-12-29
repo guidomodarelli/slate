@@ -12,6 +12,9 @@ def bare_stretches(context):
     """The (from, to) stretches without any illustration, scene or pixelate."""
     covered = sorted(illustration.seconds(context.fps) for illustration in illustrations_of(context.elements))
     covered += [(time, time) for time in context.pixelate_times or []]
+    if context.reel_preferences:
+        covered.extend((rest.start, min(rest.end, context.duration)) for rest in context.reel_preferences.rests
+                       if rest.start < context.duration)
     covered.sort()
     stretches, cursor = [], 0.0
     for start, end in covered:
@@ -37,7 +40,7 @@ def check_bare_stretch(context):
                     f"{BARE_STRETCH_ERROR_SECONDS:g} s): {span_text(long_ones)}", BARE_STRETCH_FIX, tuple(long_ones))]
 
 
-@rule("rhythm.phrase-continuity", "silencio excesivo según la puntuación en una unión")
+@rule("rhythm.phrase-continuity", "continuidad de voz a voz en cada unión")
 def check_continuity(context):
     rule_id = "rhythm.phrase-continuity"
     if context.continuity is None:

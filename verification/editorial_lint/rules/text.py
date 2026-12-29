@@ -108,22 +108,18 @@ def check_kinetic_emphasis(context):
 
 @rule("text.reading", "tiempo de lectura y focos simultáneos", scope=ON_CAMERA, needs_layout=True)
 def check_reading(context):
-    from ..constants import MIN_WORD_HOLD_SECONDS, READING_CHARACTERS_PER_SECOND, TWO_TEXTS_MIN_SECONDS
+    from ..constants import TWO_TEXTS_MIN_SECONDS
     from ..measures import competing_texts
     from ..model import span_text
+    from layout_checks import reading_windows
+    from thresholds import minimum_reading_seconds
     if not context.reel_preferences:
         return
-    brief = set()
-    for word in text_words(context.elements):
-        if not word.boxes:
-            continue
-        minimum = max(MIN_WORD_HOLD_SECONDS, len(word.label.strip()) / READING_CHARACTERS_PER_SECOND)
-        if len(word.boxes) < minimum * context.fps:
-            brief.add((min(word.boxes) / context.fps, (max(word.boxes) + 1) / context.fps))
-    if brief:
-        spans = tuple(sorted(brief))
-        yield Finding("text.reading", WARNING, f"Texto fugaz en {span_text(spans)}",
-                      "Mostrá la frase junta y sostenela. Acortá el texto antes de acelerar la lectura.", spans)
+    for window in reading_windows(context.elements, context.fps):
+        if window.useful < minimum_reading_seconds(window.label):
+            yield Finding("text.reading", WARNING, f"Texto fugaz. {window.detail}",
+                          "Mostrá la frase junta y sostenela. Revisá la entrada y la salida en el teléfono.",
+                          ((window.start, window.end),))
     busy = competing_texts(context.elements, context.fps, TWO_TEXTS_MIN_SECONDS)
     if busy:
         yield Finding("text.reading", WARNING, f"Focos de lectura simultáneos en {span_text(busy)}",

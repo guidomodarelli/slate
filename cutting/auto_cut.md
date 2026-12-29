@@ -26,3 +26,28 @@ El muestreo puede pasar por alto un movimiento muy breve. Los originales y la li
 ## Verificación
 
 Desde la raíz de Slate, corré `~/ekia/python/bin/python cutting/tests/test_auto_cut.py`. En Windows usá `~/ekia/python/Scripts/python.exe`. Las pruebas comprueban que se conserva un objeto en movimiento entre frases, se acorta una espera quieta y se excluyen los intentos descartados. También incluyen grabaciones temporales con silencio, la muestra española que trae Parakeet y una mezcla de esa voz con dos notas continuas. En la mezcla se comparan todos los tiempos de palabras y el nivel de cada intervalo de 10 ms antes y después de codificar. Para comprobar el recorrido completo en el kit, se transcribió un crudo de 277,55 segundos, se eligieron seis grupos de tomas y se verificaron 22 tramos y el final de un corte de 41,5 segundos. El corte autónomo coincidió byte a byte con el corte previo hecho con IA. No se le pasó el plan anterior. Es una comparación sobre un caso concreto.
+
+## Comparar el fraseo sin cambiar el perfil
+
+Para el ensayo de Guido hacé dos versiones desde los mismos crudos, transcripción, orden y marcas. Guardá el montaje y el `project.txt` originales. En la versión de comparación escribí `pausas: natural` en `project.txt` antes de cortar. Vale la elección más cercana a la pieza, luego la del proyecto. Ningún perfil lo activa solo. Para recuperar el corte habitual, usá `pausas: original` y volvé a cortar desde las fuentes. Para recuperar la entrega exacta, conservá la versión anterior. No recortes un MP4 ya cortado.
+
+En automático y en el corte manual, conservá la protección de las tomas con música original. Respetá los márgenes expresos y el modo suelto. Dentro de una toma mandan `--keep-pauses`, la marca de la persona, la del agente y el par de palabras protegido, en ese orden. Con señales insuficientes, escuchá el pasaje marcado antes de acortar. Para una espera deliberada conservá también la respiración que la sostiene.
+
+Medí de voz a voz en el corte sin mezclar, después de redondear a cuadros. Compará los dos márgenes con el crudo, descartá clics de boca y escuchá consonantes y finales suaves. El objetivo se reparte una vez entre los bordes. La referencia de escucha es 120–200 ms en una enumeración, 200–350 al terminar la oración, 350–600 antes de revelar algo con puntos suspensivos y 400–600 al cierre. Conservá enlaces fluidos aunque sean más breves. Nunca estires una palabra ni agregues silencio para alcanzar una cifra. Contrastá la puntuación con la intención, el gesto y la continuidad de la frase.
+
+Revisá las señales de cada pausa y los milisegundos de cada lado en las listas de pausas y cortes. Después de cambiar una decisión, regenerá corte, unión, palabras y plan. Verificá en el MP4 el orden de las tomas, la última sílaba, los labios, cada subtítulo y el gesto que confirma el resultado. Si algo se pierde, recuperá ese borde del original antes de volver a mezclar.
+
+### Ensayo local del 29/12/2026
+
+A 25 cuadros por segundo, con el mismo material por frase de corrido y en archivos separados, se cortó con `cut.py --quitar-ruido ninguno --bajar-fondo 0 --dejar-respiraciones` y `--continues` salvo en el último clip. Se unió con `clip_join.join_clips` y se midieron ambas orillas de cada corte sin música. Cada etiqueta de la transcripción abarcaba una frase. Las muestras sintéticas sirven para comparar tiempos.
+
+| Variante | Uniones en clips (ms) | En toma continua (ms) | Total en clips |
+| --- | --- | --- | --- |
+| RN original | 180 | 320 | 5,60 s |
+| RK natural | 300 | 320 | 5,96 s |
+| MN original | 170 / 190 / 180 | 310 / 300 / 310 | 5,92 s |
+| MK natural | 300 / 290 / 500 | 310 / 300 / 510 | 6,68 s |
+
+En la escucha a ciegas RK, RN, MN, MK se entendieron ambas partes de R. RK dio margen para registrar el cambio de sujeto. En M, después de la pregunta y la lista de marca, modelo y año, MK dejó anticipar la ficha al confirmar. Conservar esas dos variantes para contraste. Las otras dos uniones de M quedan sin preferencia. La diferencia medida de 760 ms en el total incluye 550 ms entre frases y el resto en los bordes y el ajuste a cuadros.
+
+Con el mismo audio de MK, verificado sobre el audio decodificado, se comparó T (cortes directos) con J (imagen 240 ms antes de la voz nueva, luego 240 ms después y final directo). En cuadros de ambos se reconocieron los tres datos, la confirmación y la ficha guardada. J mostró los datos antes y T sostuvo más la pregunta. Queda pendiente elegir en teléfono a velocidad normal con y sin sonido, comprobar el recuerdo y el interés, y contrastar respiración, labios y naturalidad en una toma humana autorizada con y sin música. Se conserva el perfil habitual.

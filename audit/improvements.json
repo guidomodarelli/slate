@@ -27,6 +27,22 @@
       "verified_by": "assets/tests/test_export_assets.py 2/2."
     },
     {
+      "id": "R200",
+      "title": "Medí los intentos de revisión sin perder las dos pasadas",
+      "area": "visual_review",
+      "impact": "medium",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#200",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "El informe cubría el MP4 sin distinguir reintentos ni consumo desconocido. Falta comparar trazas reales con calidad independiente.",
+      "verified_by": "Pruebas sintéticas de uso, cobertura y versión.",
+      "files": [
+        "verification/review_usage.py",
+        "verification/director_review.py"
+      ]
+    },
+    {
       "id": "B3",
       "title": "Estilos guardados por carpeta y una ficha por persona",
       "area": "styles",
@@ -4435,6 +4451,22 @@
       ]
     },
     {
+      "id": "R192",
+      "title": "Separá la zona segura de la lectura estable del grupo en vertical",
+      "area": "visual_review",
+      "impact": "high",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#192",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "La misma frase en tres alturas pasaba Instagram. Una entrada y salida largas contaban como tiempo de lectura.",
+      "verified_by": "test_reading_band.py compara alturas, máscaras y 1,50 s nominales frente a 0,30 s útiles. Falta revisión independiente en teléfono.",
+      "files": [
+        "styles/kinetic/auto_plan.py",
+        "verification/layout_checks.py"
+      ]
+    },
+    {
       "id": "M128",
       "title": "Comprobá que el guion entregue la cantidad y el estado que anuncia",
       "area": "verification",
@@ -4540,6 +4572,22 @@
         "verification/script_lint/critique.py",
         "verification/script_report.py",
         "skill-rules/revisor-guion.md"
+      ]
+    },
+    {
+      "id": "R199",
+      "title": "Probá pausas por intención y descansos de imagen sin perder las marcas",
+      "area": "cutting",
+      "impact": "high",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#199",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Un empalme medido de 150 ms tras punto pasaba el control general y recibía un aviso de continuidad. El acompañamiento subía dentro de una respiración.",
+      "verified_by": "test_natural_pacing.py y test_directed_rest.py comparan cortes y descansos deliberados. Hubo escucha ciega de muestras sintéticas. Falta revisar voz humana y teléfono.",
+      "files": [
+        "cutting/inner_pauses.py",
+        "verification/phrase_continuity.py"
       ]
     },
     {
