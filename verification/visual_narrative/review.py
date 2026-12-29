@@ -9,14 +9,14 @@ from results import CheckResult, ERROR, INFO, OK, explained
 from review_sheets import review_path
 from thresholds import DIRECTOR_REVIEW_SUFFIX
 from .media import archived_duration, check_media, diagnostic_note, proof_duration, proof_path
-from .plan import (AUTONOMY, DURATION_TOLERANCE_SECONDS, check_dependency, check_layout_coverage, clean,
+from .plan import (AUTONOMY, DURATION_TOLERANCE_SECONDS, check_dependency, check_layout_coverage, clean, delivered,
                    number, require, story_path, text_inventory, text_visible)
 from .production import check_recording, read_record
 from .rubric import MAX_ROUNDS, REMEDIES, ScoreDeficit, corrections, grade, timed
 
 CHECK_NAME = "Narrativa visual"
 INITIAL_READING = "primera-mirada.json"
-OBSERVATIONS = ("observed", "utility", "load", "continuity")
+OBSERVATIONS = ("observed", "aid", "decision", "utility", "load", "continuity")
 EXPECTATIONS = ("hook", "story", "protagonist", "problem", "action", "result", "benefit", "context")
 COMPLETE_REVIEW = ("comparison", "casual", "hook", "reading", "interest", "layers", "regression")
 
@@ -34,6 +34,13 @@ def _reviewed_scenes(observations, scenes):
         if observed in seen or observed == clean(scene["action"]):
             raise ValueError(f"{slug} · describí la evidencia del MP4 en tus palabras")
         seen.add(observed)
+        expected = {item["id"]: item["value"] for item in scene["text"] if delivered(item)}
+        shown = observation.get("shown")
+        if not isinstance(shown, dict):
+            raise ValueError(f"{slug} · registrá en shown los textos leídos en el montaje completo")
+        for key in sorted(expected.keys() | shown.keys()):
+            if key not in expected or shown.get(key) != expected[key]:
+                raise ValueError(f"{slug} · revisá el texto {key} del montaje completo contra el plan")
         level = check_dependency(observation, slug)
         if scene["essential"] and level == "media":
             require(observation, ("support",), slug + " · explicá qué queda a cargo de la voz")

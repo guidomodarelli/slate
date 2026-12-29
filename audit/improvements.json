@@ -4718,6 +4718,25 @@
         "verification/tests/test_script_critique.py",
         "skill-rules/revisor-guion.md"
       ]
+    },
+    {
+      "id": "M157",
+      "title": "Conservar las ayudas útiles y los subtítulos en la entrega",
+      "area": "verification",
+      "impact": "high",
+      "status": "in_progress",
+      "source": "guidomodarelli/slate#140",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Se aceptaba una toma sin decisión ni ayuda identificada y un archivo de revisión podía ocultar la falta de subtítulos en el MP4.",
+      "verified_by": "VisualReadingTests reproduce los dos formatos, texto ausente o cambiado, falta de layout y SRT suelto. Pendiente de contraste independiente.",
+      "files": [
+        "verification/visual_narrative/review.py",
+        "verification/visual_narrative/plan.py",
+        "verification/visual_narrative/media.py",
+        "verification/tests/test_visual_narrative.py",
+        "skill-rules/revisor-reels.md"
+      ]
     }
   ],
   "renamed_paths": [
