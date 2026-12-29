@@ -1,6 +1,6 @@
 """Check readability and the scale of a visual demonstration, with or without the presenter."""
 from layout_checks import visibility_runs
-from reel_contracts import KIND_FACE
+from reel_contracts import KIND_FACE, KIND_TEXT
 
 from ..constants import (DRIFT_ENTRY_SECONDS, DRIFT_EXIT_SECONDS, DRIFT_MIN_TRAVEL_SHARE, DRIFT_MIN_REVERSALS,
                          BIG_SCENE_ERROR_MIN_SECONDS, BIG_SCENE_MIN_AREA_SHARE, BIG_SCENE_WARN_MIN_SECONDS,
@@ -155,6 +155,12 @@ def check_graphic_holds(context):
         for start, stop in context.graphic_holds:
             length = round((stop - start) * context.fps)
             severity = ERROR if length >= GRAPHIC_HOLD_ERROR_SECONDS * context.fps else WARNING
+            # A justified still needs visible text throughout. Keep the review warning.
+            if any(rest.kind == "lectura" and rest.covers(start, stop) for rest in context.reel_preferences.rests):
+                frames = range(round(start * context.fps), round(stop * context.fps))
+                if any(not word.behind_person and all(frame in word.boxes for frame in frames)
+                       for word in context.of_kind(KIND_TEXT)):
+                    severity = WARNING
             yield Finding("graphics.hold", severity,
                           f"Recurso sin cambio visible de {start:.2f} a {stop:.2f} s.",
                           "Continuá el gesto, cambiá el foco o adelantá el siguiente paso sin acortar la lectura.",

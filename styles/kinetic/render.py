@@ -521,7 +521,7 @@ def _mix_sound(plan, audio_path, dialogue):
     else:
         music = BackgroundMusic(plan.music_path, plan.music_level_db) if plan.music_path else None
         soundtrack = build_soundtrack(dialogue, plan.sound_events, audio_path, music,
-                                      duck_effects=plan.duck_effects)
+                                      duck_effects=plan.duck_effects, rests=reel_preferences(project_fields(plan.output_path)).rests)
     return soundtrack, normalization_for_input(["-i", audio_path], f"la mezcla de «{os.path.basename(plan.output_path)}»", FFMPEG)
 
 

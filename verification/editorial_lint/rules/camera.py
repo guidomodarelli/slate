@@ -14,6 +14,9 @@ def check_zoom_levels(context):
     if levels is None:
         return [Finding("camera.few-zoom-levels", INFO, "el layout no trae la cara: no pude medir el zoom",
                         "renderizá con el motor kinético actual")]
+    if context.reel_preferences and any(rest.covers(0, context.duration) for rest in context.reel_preferences.rests):
+        return [Finding("camera.few-zoom-levels", INFO, "Plano sostenido con una intención declarada.",
+                        "Verificá en el teléfono que la acción llegue al resultado y mantenga el interés.")]
     if levels >= MIN_ZOOM_LEVELS:
         return []
     return [Finding("camera.few-zoom-levels", WARNING,

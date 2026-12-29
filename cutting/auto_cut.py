@@ -133,6 +133,13 @@ def prepare_cut(model, source, folder, *, profile=None, progress=None, continues
         ending = check_ending(video, probe_video(video)['duration'], plan.written['words'])
         if ending.status == ERROR:
             raise RuntimeError(f"Falló la revisión del final de «{source.name}». {ending.detail}")
+    if plan.natural:
+        for pause in plan.pauses:
+            kept = round(pause.result_duration * 1000)
+            action = "Se acortó" if pause.shortened else "Se conservó"
+            decisions.append({"start": pause.start, "end": pause.end,
+                              "reason": f"{action} la pausa de {pause.duration * 1000:.0f} a {kept} ms. "
+                                        + " ".join(pause.reasons + pause.confidence_reasons)})
     first = plan.placed[0]
     if first.start == 0 and first.lead is not None and first.lead < MIN_LEAD_BEFORE_VOICE_SECONDS:
         warnings.append("El archivo original comienza con la voz muy cerca del inicio. Se conservó desde "

@@ -372,7 +372,7 @@ def _halfway(tight, pull, zoom):
     return (sqrt(close * wide) - 1) / zoom
 
 
-def _timeline(events, centers, duration, zoom, span, words=(), *, protected=False, dynamic=True):
+def _timeline(events, centers, duration, zoom, span, words=(), *, protected=False, dynamic=True, rests=()):
     # Aim toward a close talking shot. Avoid magnifying a face that already fills the frame.
     push = min(MAX_PUSH, max(ZOOM_PULL, EYE_SPAN_SOURCE_PX / span - 1)) / DEFAULT_STRENGTH
     phrases_with_steps = repeated_phrases(words)
@@ -402,7 +402,9 @@ def _timeline(events, centers, duration, zoom, span, words=(), *, protected=Fals
         # A close face takes smaller steps, but each one has to be noticeable.
         peak = min(MAX_PUSH, max(push * DEFAULT_STRENGTH, ZOOM_PULL * len(phrase.beats)))
         _step_through(phrase, words, angles, kept, peak, duration)
-    if dynamic and duration > OPENING_BEAT_SECONDS and not any(0 < time <= OPENING_BEAT_SECONDS for time in angles):
+    if (dynamic and duration > OPENING_BEAT_SECONDS
+            and not any(rest.covers(0, OPENING_BEAT_SECONDS) for rest in rests)
+            and not any(0 < time <= OPENING_BEAT_SECONDS for time in angles)):
         # Open tight and release on a spoken beat. Do not duplicate an existing early cut.
         beat = next((word["start"] for word in words if .45 <= word["start"] <= OPENING_BEAT_SECONDS), .56)
         minimum_scales[0] = MIN_SHOT_STEP * (1 + ZOOM_DRIFT)
@@ -411,6 +413,10 @@ def _timeline(events, centers, duration, zoom, span, words=(), *, protected=Fals
         # Repeated phrases can also introduce steps, including one at time zero.
         angles = {0: 0., **{time: scale for time, scale in angles.items() if time > OPENING_BEAT_SECONDS}}
         minimum_scales.pop(0, None)
+    # Explicit camera cues keep their time. Suppress automatic steps only inside a marked interval.
+    explicit = {event["start"] for event in events if event["layer"] == "camera"}
+    angles = {time: angle for time, angle in angles.items()
+              if time == 0 or time in explicit or not any(rest.covers(time, time) for rest in rests)}
     keyframes = []
     starts = sorted(angles)
     for moment, stop in zip(starts, [*starts[1:], duration]):
@@ -425,7 +431,7 @@ def _timeline(events, centers, duration, zoom, span, words=(), *, protected=Fals
         scale = max(1 + zoom * angles[moment], minimum_scales.get(moment, 1))
         framing = Framing(scale, *point, source_point=point, push_per_second=drift)
         keyframes.append((moment, framing))
-    return FramingTimeline(keyframes)
+    return FramingTimeline(keyframes, rests=rests)
 
 
 def _sounds(events, cuts, inserts, duration):
@@ -490,7 +496,7 @@ def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
         if preferences.music == "off":
             job = {**job, "music": None}
         plan = _build(apply_identity(job, identity), words, events, duration, cuts, centers, span, folder,
-                      protected=bool(identity), dynamic=preferences.dynamic,
+                      protected=bool(identity), dynamic=preferences.dynamic, rests=preferences.rests,
                       mixed=preferences.mixed_captions and "serif" in faces)
         apply_backdrop(plan, preferences)
         if identity:
@@ -498,11 +504,13 @@ def build_job_plan(job, words, events, duration, cuts, centers, span, folder):
         return plan
 
 
-def _build(job, words, events, duration, cuts, centers, span, folder, *, protected, dynamic, mixed):
+def _build(job, words, events, duration, cuts, centers, span, folder, *, protected, dynamic, mixed, rests):
     zoom = render_preferences(job).get("zoom", 1.0)
     level = job.get("music_level_db", MUSIC_DEFAULT_LEVEL_DB)
     validate_preferences({"music_level_db": level, "zoom": zoom})
-    timeline = _timeline(events, centers, duration, zoom, span, words, protected=protected, dynamic=dynamic)
+    opening = dynamic and not any(rest.covers(0, OPENING_BEAT_SECONDS) for rest in rests)
+    timeline = _timeline(events, centers, duration, zoom, span, words, protected=protected, dynamic=dynamic,
+                         rests=rests)
     scenes, icons = build_scenes(job, timeline, duration, folder, centers)
     if dynamic:
         from auto_inserts import InsertScene
@@ -519,6 +527,17 @@ def _build(job, words, events, duration, cuts, centers, span, folder, *, protect
                         SECONDS_PER_ACCENT)
     else:
         sounds = _sounds(events, cuts, job.get("b_roll", []), duration)
+    # Preserve authored audio cues when an editor simplifies the automatic plan.
+    manual_words = {cue["word_index"] for cue in job["editorial"].get("cues", []) if not cue.get("automatic")}
+    manual_times = {event["start"] for event in events
+                    if event["layer"] == "sfx" and event["word_index"] in manual_words}
+    for sound in sounds:
+        if sound.time in manual_times:
+            sound.manual = True
+    # Only routine clicks can be removed. A manual gesture or a pixel motif always stays.
+    sounds = [sound for sound in sounds if sound.manual or sound.kind != "click"
+              or sound.level != SOUND_LEVEL_SUBTLE or hasattr(sound, "motif")
+              or not any(rest.redundant_click == sound.time for rest in rests)]
     accents = {event["word_index"] for event in events if event["kind"] == "emphasis"}
     in_color = sum(word.color != WHITE for word in title.words)
     colored = keywords(words, accents, job["editorial"].get("cues", []), duration, in_color)
@@ -531,7 +550,7 @@ def _build(job, words, events, duration, cuts, centers, span, folder, *, protect
         scenes=scenes,
         text_blocks=[*blocks, *icons, *comment, *_series_counter(job, scenes, centers, span, duration)],
         framing_timeline=timeline,
-        pixelates=pixelates_for(scenes, icons, [*cuts, *timeline.cut_times()], words, duration),
+        pixelates=pixelates_for(scenes, icons, [*cuts, *timeline.cut_times()], words, duration, rests),
         eye_tracking_start=(0, tuple(centers[0])),
         eye_span_px=span,
         defocus_intro=False,
@@ -542,9 +561,10 @@ def _build(job, words, events, duration, cuts, centers, span, folder, *, protect
         premium=job.get("premium") is True,
     )
     stabilize_icons(plan, centers, cuts)
-    if (dynamic and duration > OPENING_BEAT_SECONDS
+    if (opening and duration > OPENING_BEAT_SECONDS
             and not any(0 < time <= OPENING_BEAT_SECONDS for time in transition_times(plan))):
         # An insert can hide the camera cut. Carry its beat over the composed frame.
-        beat = next(time for time in timeline.cut_times() if 0 < time <= OPENING_BEAT_SECONDS)
-        plan.pixelates.insert(0, Pixelate(beat))
+        beat = next((time for time in timeline.cut_times() if 0 < time <= OPENING_BEAT_SECONDS), None)
+        if beat is not None and not any(rest.covers(beat, beat) for rest in rests):
+            plan.pixelates.insert(0, Pixelate(beat))
     return plan

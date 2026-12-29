@@ -48,6 +48,7 @@ from reel_contracts import (PAUSE_AFTER_KEY, PAUSE_BEFORE_KEY, PAUSE_CONFIDENCE_
                             PAUSE_SIGNALS_KEY, PAUSE_START_KEY, PAUSE_WORD_INDEX_KEY, PAUSE_WORD_TEXT_KEY,
                             PAUSES_LIST_KEY, PAUSES_MOTION_SOURCE_KEY, PAUSES_SCHEMA, PAUSES_SCHEMA_KEY,
                             PAUSES_SOURCE_KEY, PAUSES_TRANSCRIPT_KEY, pause_id)
+from voice_pacing import target_seconds, unquoted
 from thresholds import ENERGY_WINDOW_SECONDS  # noqa: E402
 
 KIND_LABELS = {PAUSE_KIND_MICRO: "micropausa", PAUSE_KIND_UNINTENTIONAL: "no intencional (duda)",
@@ -123,6 +124,7 @@ class PauseOptions:
     keep_pairs: tuple = ()
     emphasis_words: tuple = ()
     marks: dict = field(default_factory=dict)
+    natural: bool = False
 
 
 def _voice_inside(speech, start, end):
@@ -132,10 +134,15 @@ def _voice_inside(speech, start, end):
     return any(speech[index] for index in range(max(0, first), min(len(speech), last)))
 
 
-def _phrase_start(words, first_index, before_index):
+def _punctuation(text, natural):
+    ending = (unquoted(text) if natural else text)[-1:]
+    return ending if ending and ending in SENTENCE_PUNCTUATION else None
+
+
+def _phrase_start(words, first_index, before_index, natural=False):
     """The start of the phrase of words[before_index], within the segment: the word after the last punctuation."""
     for index in range(before_index - 1, first_index - 1, -1):
-        if words[index].text[-1:] in SENTENCE_PUNCTUATION:
+        if _punctuation(words[index].text, natural):
             return index + 1
     return first_index
 
@@ -144,9 +151,9 @@ def _near(value, threshold, margin):
     return value is not None and abs(value - threshold) < margin
 
 
-def classify(pause, prosody, motion_ratio, voice_inside, is_emphasis_word):
+def classify(pause, prosody, motion_ratio, voice_inside, is_emphasis_word, *, natural=False):
     """Sets the kind, reasons, signals and confidence of pause (measured, without AI)."""
-    punctuation = pause.before_text[-1:] if pause.before_text[-1:] in SENTENCE_PUNCTUATION else None
+    punctuation = _punctuation(pause.before_text, natural)
     prosody = prosody or Prosody()
     pause.signals = {"punctuation": punctuation, "motion_ratio": motion_ratio,
                      "energy_jump_db": prosody.energy_jump_db, "pitch_jump_semitones": prosody.pitch_jump_semitones,
@@ -214,6 +221,21 @@ def class_target(pause):
     return None
 
 
+def _natural_target(pause):
+    """Preserve expressive and ambiguous intervals for review on the source."""
+    if pause.kind in (PAUSE_KIND_ACTION, PAUSE_KIND_WITH_VOICE, PAUSE_KIND_EMPHASIS, PAUSE_KIND_MICRO):
+        return None
+    fall = pause.signals.get("closing_fall_semitones")
+    if (pause.confidence == PAUSE_CONFIDENCE_LOW or pause.signals.get("energy_jump_db") is None
+            or (pause.kind == PAUSE_KIND_SENTENCE and (fall is None or fall > 0))):
+        pause.confidence = PAUSE_CONFIDENCE_LOW
+        pause.confidence_reasons.append("Escuchá la frase completa. No hay señales suficientes para acortar.")
+        return None
+    if pause.kind == PAUSE_KIND_SENTENCE:
+        return target_seconds(pause.before_text)
+    return class_target(pause)
+
+
 def decide(pause, options):
     """Who decides and the resulting length: --keep-pauses > person's mark > Claude's > --keep-pause > kind."""
     person, claude = options.marks.get(pause.id, (None, None))
@@ -229,7 +251,8 @@ def decide(pause, options):
     elif (normalized(pause.before_text), normalized(pause.after_text)) in options.keep_pairs:
         pause.decided_by, target = PAUSE_DECIDED_BY_KEEP_PAUSE, None
     else:
-        pause.decided_by, target = PAUSE_DECIDED_BY_CLASSIFIER, class_target(pause)
+        pause.decided_by = PAUSE_DECIDED_BY_CLASSIFIER
+        target = _natural_target(pause) if options.natural else class_target(pause)
     if target is not None and pause.duration - target < MIN_SHORTENING_GAIN_SECONDS:
         target = None
     pause.target = target
@@ -257,14 +280,14 @@ def find_pauses(words, placed, masks, raw_name, analysis=None, samples=None, mot
                           before.end, onset)
             prosody = None
             if analysis is not None and samples is not None:
-                phrase = words[_phrase_start(words, segment.first_index, index):index + 1]
+                phrase = words[_phrase_start(words, segment.first_index, index, options.natural):index + 1]
                 prosody = measure_prosody(analysis, samples, phrase, before, after)
             motion_ratio = None
             if motion is not None and typical:
                 peak = motion.peak_between(before.end, onset)
                 motion_ratio = None if peak is None else peak / typical
             classify(pause, prosody, motion_ratio, _voice_inside(masks.speech, before.end, onset),
-                     normalized(after.text) in options.emphasis_words)
+                     normalized(after.text) in options.emphasis_words, natural=options.natural)
             pauses.append(decide(pause, options))
     return pauses
 
@@ -308,6 +331,9 @@ def shorten_pauses(placed, words, masks, frames_per_second, duration, pauses, pr
                                         end - words[pause.before_index].end, segment.aligned))
             start, first, lead = next_start, pause.after_index, onset - next_start
             pause.shortened, pause.result_duration = True, remaining
+            pause.signals.update(tail_ms=round((end - pause.start) * 1000),
+                                 lead_ms=round((onset - next_start) * 1000),
+                                 removed_ms=round((pause.duration - remaining) * 1000))
         result.append(PlacedSegment(start, segment.end, segment.request, first, segment.last_index, lead,
                                     segment.tail, segment.aligned))
     return result
