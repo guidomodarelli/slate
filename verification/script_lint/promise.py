@@ -18,8 +18,9 @@ CONTENT = re.compile(r"\b(?:ideas?|videos?|reels?|guiones|guion|historias?|publi
                      r"consejos?|trucos?)\b")
 PER_DAY = r"(?:todos los días|cada día|por día|al día|a diario|diari(?:as?|os))"
 DAILY_RATE = re.compile(rf"\s+{PER_DAY}\b")
-EVERY_DAY = re.compile(rf"\b(?:{PER_DAY}|para (?:toda )?(?:la|una|tu) semana|toda la semana)\b")
+EVERY_DAY = re.compile(rf"\b(?:{PER_DAY}|{CONTENT.pattern} diario|para (?:toda )?(?:la|una|tu) semana|toda la semana)\b")
 EVERY_MONTH = re.compile(r"\b(?:(?:para|durante) (?:todo )?(?:el|un|tu) mes|todo el mes)\b")
+PERIOD_TOTAL = re.compile(r"\s+para (?:(?:la|una|tu) semana|(?:el|un|tu) mes)\b")
 WEEKLY = re.compile(r"\b(?:por semana|cada semana|semanal(?:es)?)\b")
 AUTOMATIC = re.compile(
     r"\b(?:(?P<label>automátic[ao]s?|automáticamente|automatizaciones|automatización|automatizad[ao]s?)|"
@@ -41,10 +42,13 @@ PROCESS_LABEL = re.compile(
     rf"\b{PROCESS} (?:como |de )?{ILLUSTRATION}\b|"
     rf"\b{ILLUSTRATION} (?:del |de (?:(?:la|un|una) )?){PROCESS}\b|^{ILLUSTRATION}[.!]?$")
 HYPOTHESIS = re.compile(r"\b(?:imaginá|supongamos) (?:un(?:a)? [\w ]+? )?que\b")
-CLAUSE_BREAK = re.compile(r"[,;:]|\b(?:pero|sin embargo|en realidad|en la realidad|y hoy|y ahora)\b")
+# «Y responde sola» can still belong to the imagined app. «Y la app ya responde sola» asserts a current fact.
+CLAUSE_BREAK = re.compile(
+    r"[,;:]|\b(?:pero|sin embargo|en realidad|en la realidad|y (?:(?:(?:la|el|las|los|mi|tu) )?\w+ )?(?:hoy|ahora|ya))\b")
 SENTENCE = re.compile(r"[^.?!]+[.?!]*")
 QUESTION = "?"
-OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?)\b")
+OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?|cuáles son|cómo (?:conseguir|crear|hacer))\b")
+EXPLICIT_OFFER = re.compile(r"(?<!no )\bte (?:doy|dejo|muestro|traigo|comparto)\b")
 MIN_PIECE_WORDS = 2
 
 
@@ -80,33 +84,36 @@ def _delivered(timeline, review):
 
 def check_announcement(timeline, item, script, review, reject, flag):
     """An announced amount or frequency needs that many pieces, or an explicit adjustment."""
-    counts, needed = {}, 0
+    counts, needed, promised = {}, 0, []
     for section, text in _surfaces(script, timeline.opening, timeline):
         text = WALKED.sub("", text)
         for sentence in SENTENCE.finditer(text):
             offer = sentence.group()
-            # Most questions describe the viewer's routine. «¿Querés…?» offers something.
-            routine = QUESTION in offer and not OFFER.search(offer)
             month = EVERY_MONTH.search(offer)
+            period = DAYS_A_MONTH if month else DAYS_A_WEEK if EVERY_DAY.search(offer) else 1 if WEEKLY.search(offer) else 0
+            explicit = EXPLICIT_OFFER.search(offer)
+            if period and QUESTION in offer and not (OFFER.search(offer) or explicit):
+                continue
+            # Context in the body can contradict the headline. Only an explicit offer adds a delivery requirement.
+            promises = section in PROMISES or explicit
+            has_total = False
             for match in ANNOUNCED.finditer(text, *sentence.span()):
                 amount = _amount(match["count"])
-                # «Dos ideas por día» is a rate. «Dos ideas para la semana» is already a total.
                 if DAILY_RATE.match(text, match.end(), sentence.end()):
-                    if routine:
-                        continue
                     amount *= DAYS_A_MONTH if month else DAYS_A_WEEK
+                elif PERIOD_TOTAL.match(text, match.end(), sentence.end()):
+                    has_total = True
                 counts.setdefault(match["item"], {}).setdefault(amount, []).append(section)
-            if section in PROMISES and not routine and CONTENT.search(offer):
-                needed = max(needed, DAYS_A_MONTH if month else DAYS_A_WEEK if EVERY_DAY.search(offer)
-                             else 1 if WEEKLY.search(offer) else 0)
+                if promises:
+                    promised.append(amount)
+            if promises and not has_total and CONTENT.search(offer):
+                needed = max(needed, period)
     for name, amounts in counts.items():
         if len(amounts) > 1:
             places = " y ".join(f"{amount} en {sections[0]}" for amount, sections in sorted(amounts.items()))
             flag("promise.count", f"Se anuncian cantidades distintas de {name}, {places}. Dejá una sola.")
     # A numbered list already cites each element through its pattern.
     listed = isinstance(item.get("pattern"), dict) and item["pattern"].get("id") == 9
-    promised = [amount for amounts in counts.values() for amount, sections in amounts.items()
-                if any(section in PROMISES for section in sections)]
     if listed and not needed:
         return
     needed = max([needed, *promised])
