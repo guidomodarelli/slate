@@ -81,6 +81,21 @@ def _risk(risk, idle, timelines, locate, reject):
         reject("risk", "Indicá si es una hipótesis (hypothesis) o algo medido (measured) y, en ese caso, la fuente (source).")
 
 
+# Keep full-match narrow: «guardá el comprobante» can be the useful part of a demonstration.
+REQUEST_ONLY = re.compile(
+    r"(?:(?:compartí|comparte|compartilo|compártelo|guardá|guarda|guardalo|guárdalo|comentá|comenta|mandá|mandalo)"
+    r"(?: (?:este|el|mi|ese) (?:video|reel|post|mensaje))?|"
+    r"(?:seguime|seguinos|sígueme|suscribite|suscríbete|escribime|consultame|preguntame|dale like|visitá mi perfil)|"
+    r"(?:dejá|deja) (?:un|tu) comentario|(?:tocá|apretá) el botón)"
+    r"(?: por favor)?")
+
+
+def request_only(anchor):
+    """A request alone does not establish why someone would act, wherever it appears."""
+    words = " ".join(re.findall(r"\w+", clean(anchor.get("quote"))))
+    return bool(REQUEST_ONLY.fullmatch(words))
+
+
 def _action(action, timelines, reject):
     """Asking for something is not a reason to do it."""
     if isinstance(action, dict) and explained(action.get("none")):
@@ -93,8 +108,8 @@ def _action(action, timelines, reject):
     at = action.get("at")
     version = re.fullmatch(r"G([1-9]\d*)", at) if isinstance(at, str) else None
     timeline = timelines[min(int(version[1]), len(timelines)) - 1] if version else timelines[0]
-    if not timeline.locate_result({**action, "at": OPENING} if version else action):
-        reject("action", "Citá qué parte del contenido da ganas de hacerlo. El pedido final solo no alcanza.")
+    if request_only(action) or not timeline.locate_result({**action, "at": OPENING} if version else action):
+        reject("action", "Citá qué parte del contenido da ganas de hacerlo. El pedido por sí solo no alcanza.")
 
 
 def _order(order, reject):

@@ -133,6 +133,8 @@ Poné de 0 a 10 en cada criterio, con una cita y el motivo. Puntuá el guion con
 | `credibility` | 5 | La prueba y el final cumplen lo prometido |
 | `interaction` | 5 | Un motivo espontáneo acorde al objetivo |
 
+Para justificar la acción o darle puntos a la interacción, citá qué le sirve a quien mira. «Compartí este video» solo pide una acción, aunque aparezca en el desarrollo. «Los dos comprobantes muestran horarios distintos» le da un motivo para mandárselo a quien tiene el auto en el taller. Revisá también los pedidos indirectos que el control de texto no reconoce.
+
 0 a 2, sin propuesta reconocible. 3 y 4, genérico. 5 y 6, correcto y fácil de ignorar. 7, interesante con debilidades. 8, atractivo con fundamento. 9, excepcional en su contexto. 10, referencia con evidencia de que funcionó.
 
 | Promedio exacto | Decisión |

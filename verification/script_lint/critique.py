@@ -6,7 +6,7 @@ import re
 from .contrast import check_contrast
 from .evidence import explained, meaningful
 from .observations import first_impressions, observations
-from .progress import check_application, check_progress, complete_step
+from .progress import check_application, check_progress, complete_step, request_only
 from .reader_copy import passages, reading_version, response_key
 from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, rubric_id, total
 from .timeline import OPENING, clean
@@ -196,6 +196,8 @@ def _scores(critique, timelines, reject):
             reject(f"score.{key}", "La nota va de 0 a 10.")
         elif not located(timelines, entry) or not explained(entry.get("why")):
             reject(f"score.{key}", "Citá en el guion qué sostiene la nota y explicá por qué.")
+        elif key == "interaction" and grade(entry["score"]) > 0 and request_only(entry):
+            reject("score.interaction", "Citá un motivo para interactuar, además del pedido. Si falta evidencia, usá pending.")
         else:
             scores[key] = grade(entry["score"])
     return scores
