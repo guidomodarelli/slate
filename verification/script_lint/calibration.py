@@ -45,14 +45,18 @@ def _participants(rows, case, predicted):
         _fields(row, "code", "conditions", "group", "mode")
         _require(row.get("source") == "participant" and row.get("authorized") is True,
                  "Incluí solo respuestas autorizadas de participantes.")
-        _require(_same_case(row, case) and _date(row, "date") >= predicted,
+        viewed = _date(row, "date")
+        _require(_same_case(row, case) and viewed >= predicted,
                  "Revisá la versión y la fecha de la exposición.")
         code, group, mode = row["code"], row["group"], row["mode"]
         _require(group in GROUPS and mode in MODES, "Revisá el público y el tipo de exposición.")
         exposure = mode if mode in ("comparison", "informed") else "first"
-        previous, seen = people.setdefault(code, (group, set()))
+        previous, seen = people.setdefault(code, (group, {}))
         _require(group == previous and exposure not in seen, "Revisá el público o la exposición repetida.")
-        seen.add(exposure)
+        seen[exposure] = viewed
+        if "first" in seen:
+            _require(seen["first"] == min(seen.values()),
+                     "La primera exposición no puede ser posterior a una lectura informada o una comparación.")
         details = [row["conditions"]]
         for key, label in (("continued", "Quiso seguir"), ("replay", "Volvió a mirar")):
             if row.get(key) is not None:

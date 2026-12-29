@@ -4658,7 +4658,7 @@
       "date": "2026-12-29",
       "commit": null,
       "evidence": "La recomendación de una apertura puede diferir de la elegida. Sin retención a tres segundos el promedio no permite medir ese punto.",
-      "verified_by": "test_script_calibration.py separa lectura, participantes y plataforma, rechaza cruces entre cortes y repite el informe con métricas parciales y completas.",
+      "verified_by": "test_script_calibration.py separa lectura, participantes y plataforma, rechaza una primera pasada posterior a otra informada y cruces entre cortes y repite el informe con métricas parciales y completas.",
       "files": [
         "verification/script_report.py",
         "verification/script_lint/calibration.py",

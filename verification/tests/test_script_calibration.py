@@ -144,3 +144,19 @@ class CalibrationTests(unittest.TestCase):
         self.assertIn("Curva del segundo cuatro.", text)
         self.assertIn("Explicación por comprobar", text)
         self.assertNotIn("Dato medido", text)
+
+    def test_first_viewing_cannot_follow_an_informed_one_regardless_of_row_order(self):
+        self.data["participants"] = [dict(self.response(), continued=True, conditions="Primera pasada libre."),
+                                     dict(self.response(mode="informed"), conditions="Segunda pasada con pausas.")]
+        first, later = self.data["participants"]
+        for mode in ("informed", "comparison"):
+            later["mode"] = mode
+            for rows in ([first, later], [later, first]):
+                with self.subTest(mode=mode, order=rows[0]["mode"]):
+                    self.data["participants"] = rows
+                    first["date"] = "2026-11-03"
+                    self.reject()
+                    first["date"] = "2026-11-02"
+                    self.assertEqual(self.report().count("Quiso seguir"), 1)
+                    first["date"] = "2026-11-01"
+                    self.assertEqual(self.report().count("Quiso seguir"), 1)
