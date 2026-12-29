@@ -39,7 +39,8 @@ ILLUSTRATION = r"(?:ejemplo(?: inventado)?|simulación|simulad[ao]|fictici[oa]|h
 PROCESS_LABEL = re.compile(
     rf"\b{PROCESS} (?:como |de )?{ILLUSTRATION}\b|"
     rf"\b{ILLUSTRATION} (?:del |de (?:(?:la|un|una) )?){PROCESS}\b|^{ILLUSTRATION}[.!]?$")
-HYPOTHESIS = re.compile(r"\b(?:imaginá|supongamos) que\b")
+HYPOTHESIS = re.compile(r"\b(?:imaginá|supongamos) (?:un(?:a)? [\w ]+? )?que\b")
+CLAUSE_BREAK = re.compile(r"[,;:]|\b(?:pero|sin embargo|en realidad|en la realidad)\b")
 SENTENCE = re.compile(r"[^.?!]+[.?!]*")
 QUESTION = "?"
 OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?)\b")
@@ -109,7 +110,8 @@ def check_announcement(timeline, item, script, review, reject, flag):
 
 def _illustrative(text, claim):
     """A fictitious input can still be used to claim a real automation."""
-    return PROCESS_LABEL.search(text.strip()) or HYPOTHESIS.search(text, 0, claim.start())
+    prefix = CLAUSE_BREAK.split(text[:claim.start()])[-1]
+    return bool(PROCESS_LABEL.search(text.strip()) or HYPOTHESIS.search(prefix))
 
 
 def _labelled(timeline, section):
