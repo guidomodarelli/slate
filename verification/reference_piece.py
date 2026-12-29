@@ -13,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from read_script import ReadingError, openings_of  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, MANIFEST_PIECES_KEY, MANIFEST_SOURCE_KEY, VIDEO_DIGEST,
                             WORDS_SUFFIX, video_digest)  # noqa: E402
-from script_lint.critique import complete_reaction, openings_key  # noqa: E402
+from script_lint.critique import check_first_reading  # noqa: E402
+from script_lint.timeline import clean  # noqa: E402
 from script_lint.evidence import meaningful  # noqa: E402
 
 SCHEMA = "slate.reference_piece/1"
@@ -81,19 +82,20 @@ def _beside(video):
 def _check_reading(reading, script, author):
     """Accept only a first reaction to this script, by somebody who did not write it."""
     first = reading.get("first") if isinstance(reading, dict) else None
-    reactions = first.get("reactions") if isinstance(first, dict) else None
-    if not isinstance(reactions, dict) or not reactions or not all(map(complete_reaction, reactions.values())):
+    if not isinstance(first, dict):
         raise ReferenceProblem("La primera impresión está incompleta. Usá lo que devuelve read_script.py reveal.")
     if not meaningful(first.get("by")) or _plain(first["by"]) == _plain(author):
         raise ReferenceProblem("La primera impresión tiene que ser de alguien que no escribió la pieza.")
     if script is None:
         raise ReferenceProblem("Pasá también el guion que se leyó con --script.")
+
+    def reject(_, message):
+        raise ReferenceProblem(f"La primera impresión está incompleta. {message}")
+
     try:
-        current = openings_key(openings_of(script))
+        check_first_reading(first, openings_of(script), {clean(first["by"])}, reject)
     except ReadingError as error:
         raise ReferenceProblem(str(error)) from error
-    if first.get("openings") != current:
-        raise ReferenceProblem("Esa primera impresión es de otras aperturas. Repetí la lectura con este guion.")
 
 
 def _check_results(results, digest):
@@ -112,6 +114,9 @@ def pin(video, record_path, *, author, said, script=None, comments=None, reading
     previous = _load(record_path, "el registro") if record_path.exists() else None
     if previous and previous.get(VIDEO, {}).get("sha256") != piece["sha256"]:
         raise ReferenceProblem("El registro ya tiene otro original. Conservalo y usá otro archivo para esta pieza.")
+
+    if not meaningful(author) or (previous and _plain(previous["author"]) != _plain(author)):
+        raise ReferenceProblem("Indicá el autor original de la pieza. No se puede cambiar al completar la ficha.")
 
     found = _beside(video)
     if WORDS in found:

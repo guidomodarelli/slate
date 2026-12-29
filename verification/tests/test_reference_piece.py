@@ -100,6 +100,31 @@ class ReferencePieceTests(unittest.TestCase):
         with self.assertRaisesRegex(reference.ReferenceProblem, "--script"):
             self.pin(reading=self.reading)
 
+    def test_another_author_cannot_certify_the_original_author_as_a_reader(self):
+        self.pin(script=self.script)
+        before = self.record.read_bytes()
+        self.save(self.reading, self.reading_of(SCRIPT, by="Autor"))
+        with self.assertRaises(reference.ReferenceProblem):
+            reference.pin(self.video, self.record, author="Otro", said=[SAID], reading=self.reading)
+        self.assertEqual(before, self.record.read_bytes())
+
+    def test_a_matching_digest_does_not_replace_the_second_reaction(self):
+        script = {**SCRIPT, "ganchos_extra": [{"dice": "Otra pregunta."}]}
+        self.save(self.script, script)
+        note = self.reading_of(script)
+        first = note["first"]
+        first["openings"] = openings_key(reference.openings_of(script))
+        first["shown"] = ["G2", "G1"]
+        with self.assertRaises(reference.ReferenceProblem):
+            self.pin(script=self.script, reading=self.save(self.reading, note))
+        first["reactions"]["G2"] = REACTION
+        first["shown"] = ["G1", "G1"]
+        with self.assertRaises(reference.ReferenceProblem):
+            self.pin(script=self.script, reading=self.save(self.reading, note))
+        first["shown"] = ["G2", "G1"]
+        self.pin(script=self.script, reading=self.save(self.reading, note))
+        self.assertEqual("confirmed", self.states()["reading"])
+
     def test_results_need_this_export_and_a_source(self):
         digest = video_digest(self.video)
         for results in ({"source": "Estimación", "date": "2026-01-01"},
