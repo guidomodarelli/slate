@@ -12,7 +12,7 @@ from script_lint.contrast import SUPPORTS  # noqa: E402
 from script_lint.critique import EXPOSED, OBJECTION, PERSPECTIVES, critique_key, has_countercheck  # noqa: E402
 from script_lint.reader_copy import response_key  # noqa: E402
 from script_lint.progress import NOTHING, STUCK  # noqa: E402
-from script_lint.rubric import APPROVED, BLOCKED, PENDING, WEIGHTS, grade, total  # noqa: E402
+from script_lint.rubric import APPROVED, BLOCKED, PENDING, WEIGHTS, grade, rubric_id, total  # noqa: E402
 
 DECISIONS = {"priority": "grabarlo primero", "candidate": "listo para grabar", "rewrite": "reescribir el tramo débil",
              "replan": "volver a la idea", "blocked": "hay un problema que impide aprobar",
@@ -55,6 +55,8 @@ def load(path):
     reading = result.get("reading") if isinstance(result, dict) else None
     if not isinstance(critique, dict) or not isinstance(reading, dict) or "critique" not in reading:
         raise ReportError(f"El control no aceptó la lectura de {name}. Corregí lo que lista {checked.name} y repetilo.")
+    if reading.get("rubric") != rubric_id():
+        raise ReportError(f"Repetí el control de {name} con la rúbrica vigente antes de comparar.")
     if reading["critique"] != critique_key(critique):
         raise ReportError(f"{path.name} cambió después del control. Repetí el control antes de armar el informe.")
     if not isinstance(critique.get("transfer"), dict):
