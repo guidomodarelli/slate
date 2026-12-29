@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 222 hechas (47 sin commit todavía) · 4 en curso · 7 pendientes (alto 3, medio 4, bajo 4).
+**Resumen:** 223 hechas (48 sin commit todavía) · 4 en curso · 7 pendientes (alto 3, medio 4, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (222)
+## Hecho (223)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -232,6 +232,7 @@
 | 2026-12-29 | *sin commit todavía* | M134 | **Exigir una contraprueba y una primera lectura limpia antes de aprobar un guion.** Una lectura que conocía el cierre podía aprobar. Los revisores detectaban la respuesta ausente y pasaban por alto instrucciones sin propósito y diálogos poco creíbles. Se comprobó con textos de prueba, sin adelantarles las objeciones. | test_script_critique cubre lecturas expuestas, rechazos, contraprueba ausente o repetida y un caso válido. test_script_independence verifica la regla en los cuatro pares de agentes. En el ensayo editorial se conservó una comparación útil ante críticas sin evidencia y se descartó al desaparecer la diferencia. |
 | 2026-12-29 | *sin commit todavía* | M135 | **Conservá el mismo objeto en pantalla mientras la voz respira.** Dos planos separados por 320 ms se unían desde el segundo 2 y no desde el 1, por el redondeo de la resta. Una respiración de 450 ms volvía a cámara en medio de la misma acción. | test_state_sequences.py repite nueve pausas, de 319 a 600 ms, desde tres momentos del video. También comprueba que una pausa larga, otra familia o el mismo recurso separan los planos. |
 | 2026-12-29 | *sin commit todavía* | M139 | **Que ningún comando le abra un aviso de permiso a la persona.** Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado. | test_plain_commands_guard.py corre el hook con los comandos que debe frenar, los parecidos que debe dejar pasar, eventos ilegibles y un texto largo sin cierre. |
+| 2026-12-29 | *sin commit todavía* | M155 | **Separar la lectura a ciegas de los resultados posteriores.** La entrega del desarrollo incluía el registro de resultados si venía junto al guion. Se reproduce con métricas junto a las líneas y una evaluación dentro de una toma. | La prueba test_a_blind_reading_does_not_receive_results_even_after_the_openings detectó la filtración. Después se preservaron voz, acción y todas las reacciones iniciales sin entregar resultados. |
 
 ## En curso (4)
 
