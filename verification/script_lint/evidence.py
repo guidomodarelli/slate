@@ -27,7 +27,7 @@ def explained(value):
     }
 
 
-def _reference(source):
+def valid_reference(source):
     if not isinstance(source, str):
         return False
     if source.startswith("material:"):
@@ -49,7 +49,7 @@ def check_origin(timeline, proof, answer, shape, reject):
         reject("proof.scope", "Explicá qué permite concluir la prueba y qué queda sin demostrar.")
     if shape in ("caso", "error_propio") and origin != "documented":
         reject("proof.case", "Un caso real requiere respaldo. Cambiá el formato si es una recreación.")
-    if origin == "documented" and not _reference(proof.get("source")):
+    if origin == "documented" and not valid_reference(proof.get("source")):
         reject("proof.source", "Indicá una fuente concreta o el material autorizado y su ubicación.")
     if origin == "opinion" and (proof.get("kind") != "opinion" or amounts(answer.quote)):
         reject("proof.opinion", "Una opinión solo respalda una opinión, no un hecho.")

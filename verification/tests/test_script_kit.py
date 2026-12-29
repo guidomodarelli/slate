@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -198,7 +199,15 @@ class KitTests(unittest.TestCase):
 
             saved = save(draft)
             self.assertEqual(saved.returncode, 0, saved.stderr)
-            stored, = [entry[2] for entry in boundary.requests if entry[0] == "PUT"]
+            writes = [entry for entry in boundary.requests if entry[0] != "GET"]
+            script_write, owner_write = writes
+            method, route, stored = script_write
+            self.assertEqual(method, "PUT")
+            self.assertTrue(route.startswith("/api/preproduction/scripts/"))
+            document = route.rsplit("/", 1)[1]
+            self.assertEqual(owner_write, ("PUT", f"/api/preferences/scripts/{document}/owner", {"owner": "guido"}))
+            self.assertNotIn("profile", stored)
+            self.assertNotIn("review", stored)
             spoken = [line["texto"] for line in stored["partes"]]
             self.assertEqual(spoken, [line["texto"] for line in draft["lineas"]])
             self.assertNotIn("Te sacó una palabra", str([line["tomas"] for line in stored["partes"]]))
@@ -208,4 +217,82 @@ class KitTests(unittest.TestCase):
                 with self.subTest(change=change):
                     refused = save({**draft, **change})
                     self.assertEqual(refused.returncode, 1, refused.stdout)
-            self.assertEqual(len([entry for entry in boundary.requests if entry[0] != "GET"]), 1)
+            self.assertEqual([entry for entry in boundary.requests if entry[0] != "GET"], writes)
+
+    def test_an_experience_is_rechecked_against_live_preferences_before_each_write(self):
+        from test_author_voice import trial
+        tools = Path(KIT).expanduser().resolve() / "tools"
+        sys.path.insert(0, str(tools / "tests"))
+        from test_preproduction_recording_command import FakeReloop
+
+        packet, sources = trial()
+        boundary = FakeReloop({"id": packet["documentId"]})
+        self.addCleanup(boundary.stop)
+        self.assertTrue(boundary.url.startswith("http://127.0.0.1:"))
+        boundary.preferences = packet["preferences"]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shutil.copytree(PROJECT / "verification", root / "verification",
+                            ignore=shutil.ignore_patterns("tests", "__pycache__"))
+            (root / "review").mkdir()
+            (root / "review/experiencias.json").write_text(json.dumps(sources), encoding="utf-8")
+            (root / "private.json").write_text(json.dumps(packet["review"]), encoding="utf-8")
+            program = """
+import json, pathlib, sys
+sys.path.insert(0, sys.argv[1])
+from script_review import verify_script, ScriptReviewError
+data = json.load(sys.stdin)
+try:
+    _, verdict = verify_script(str(pathlib.Path.cwd()), data['script'], data['openings'], data['pace'],
+                               data['notices'], 'private.json', False, document_id=data['documentId'])
+except ScriptReviewError as error:
+    sys.exit(str(error))
+assert verdict is None
+"""
+            def verify():
+                return subprocess.run([sys.executable, "-B", "-c", program, str(tools)],
+                                      input=json.dumps({key: packet[key] for key in
+                                                        ("script", "openings", "pace", "notices", "documentId")}),
+                                      cwd=root, env={**os.environ, "EKIA_HOME": folder, "RELOOP_URL": boundary.url},
+                                      text=True, encoding="utf-8", capture_output=True, timeout=20)
+
+            first = verify()
+            self.assertEqual(first.returncode, 0, first.stderr)
+            self.assertNotIn("ensayo ficticio", first.stdout + first.stderr)
+            confirmed = boundary.preferences["preferences"]
+            boundary.preferences["preferences"] = []
+            revoked = verify()
+            self.assertNotEqual(revoked.returncode, 0)
+            self.assertIn("D profile.voice", revoked.stderr)
+            boundary.preferences["preferences"] = confirmed
+            restored = verify()
+            self.assertEqual(restored.returncode, 0, restored.stderr)
+            self.assertEqual(boundary.requests, [("GET", "/api/preferences/scripts/doc1", None)] * 3)
+
+    def test_recording_rechecks_the_caption_even_without_a_review_file(self):
+        tools = Path(KIT).expanduser().resolve() / "tools"
+        sys.path.insert(0, str(tools / "tests"))
+        from test_preproduction_recording_command import FakeReloop
+
+        gid = "20261224-090000"
+        boundary = FakeReloop({"id": gid, "titulo": "Preguntas", "editado": 42})
+        self.addCleanup(boundary.stop)
+        boundary.preferences = {"owner": "guido", "preferences": [], "everywhere": []}
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, ".instalado").write_text(f"kit={PROJECT}\n", encoding="utf-8")
+
+            def record(text):
+                path = Path(folder, "description.json")
+                path.write_text(json.dumps({"descripcion": text}), encoding="utf-8")
+                return subprocess.run(
+                    [sys.executable, str(tools / "preproduction.py"), "recording", gid, str(path)],
+                    env={**os.environ, "EKIA_HOME": folder, "RELOOP_URL": boundary.url},
+                    cwd=folder, text=True, encoding="utf-8", capture_output=True, timeout=20)
+
+            refused = record("Probé con cinco clientes.")
+            self.assertIn("D profile.voice", refused.stderr)
+            self.assertFalse(any(method != "GET" for method, _, _ in boundary.requests))
+            accepted = record("Probá con cinco clientes.")
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            edit, = [body for method, _, body in boundary.requests if method == "POST"]
+            self.assertEqual(edit["descripcion"], "Probá con cinco clientes.")
