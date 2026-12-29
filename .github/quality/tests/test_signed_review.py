@@ -171,6 +171,8 @@ class SignedReviewTests(unittest.TestCase):
                  if line.strip().startswith("uses: " + policy.workflow + "@")]
         self.assertEqual(len(calls), 1, REPAIR)
         self.assertIn(calls[0][1], policy.policies, REPAIR)
+        configured = json.loads((ROOT / "signers.json").read_text())
+        self.assertEqual(calls[0][1], configured["guidomodarelli/slate"]["policies"][0], REPAIR)
 
     def test_a_repository_without_a_reviewer_keeps_its_current_rule(self):
         archive = SignedArchive()
