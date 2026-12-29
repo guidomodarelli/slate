@@ -78,7 +78,7 @@ Una entrevista de descubrimiento del 15/12/2026, para uso interno. Son las prior
 
 ### La persona a la que busca el productor
 
-**Hipótesis para una pieza.** Una persona retira un usado el viernes. Quiere llegar a esa fecha con el seguro resuelto, duda de qué información necesita reunir y teme tener que volver a pedir datos al vendedor. Le serviría saber cómo iniciar una cotización por WhatsApp y quién va a atenderla. Validá con el productor qué preguntas recibe, qué puede publicar y qué información necesita realmente. No infieras su aseguradora, precio ni cobertura.
+**Hipótesis para una pieza.** A una persona le entregan el auto el viernes. Si recreás la consulta, podría decir «Che, el viernes me entregan el auto. ¿Ya lo puedo asegurar?». Es un ejemplo inventado, no una cita real. Quiere llegar a esa fecha con el seguro resuelto, duda de qué información necesita reunir y teme tener que volver a pedir datos al vendedor. Le serviría saber cómo iniciar una cotización por WhatsApp y quién va a atenderla. Validá con el productor qué preguntas recibe, qué puede publicar y qué información necesita realmente. No infieras su aseguradora, precio ni cobertura.
 
 **Ejemplo de trabajo.** Con dudas autorizadas y anónimas, la IA detecta temas que se repiten. Si no hay historial, tomá una sola pregunta aportada por el productor y presentala como ejemplo. Prepará una pieza con los datos que él haya validado, la invitación a cotizar y un origen reconocible por canal cuando sea posible. En la demo mostrale al productor la pieza, el mensaje recibido y el punto en que se hace cargo. Marcá lo simulado y no expongas conversaciones privadas.
 

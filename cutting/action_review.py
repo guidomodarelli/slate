@@ -25,6 +25,7 @@ REASONS = {
     DEMONSTRATION: "Se conserva la acción visible entre las frases.",
     UNSURE: "Se conserva el intervalo porque no se distingue con certeza una preparación.",
 }
+INDEPENDENT_CHECK = "Judge independently of prior suggestions. Check the strongest alternative against the evidence. "
 VISIBLE_CHANGES = (
     "Identify the main subject, then its visible activity. 'offscreen' means turning sideways to look away, "
     "waiting, or checking something outside the frame, then returning to the initial position. "
@@ -76,7 +77,8 @@ def _observe(model, plan, batch, count):
     category = object_schema(subject=choice_schema(["person", "objects", "screen", "other"]),
                              change=choice_schema(["offscreen", "demonstrating", "expressing", "unclear"]))
     rows = {f"row_{index}": category for index in range(1, len(batch) + 1)}
-    observed = model.ask(role, prompt, object_schema(**rows), images=[sheet], max_tokens=200)
+    observed = model.ask(role + " " + INDEPENDENT_CHECK, prompt, object_schema(**rows),
+                         images=[sheet], max_tokens=200)
     return [observed[key] for key in rows]
 
 
@@ -103,7 +105,7 @@ def _evaluate(model, words, pause, facts):
     if facts["subject"] != "person" or facts["change"] != "offscreen":
         return DEMONSTRATION
     schema = object_schema(demonstration=choice_schema(["yes", "no", UNSURE]))
-    result = model.ask(CHECK_CONTEXT, _context(words, pause), schema, max_tokens=40)
+    result = model.ask(INDEPENDENT_CHECK + CHECK_CONTEXT, _context(words, pause), schema, max_tokens=40)
     return {"yes": DEMONSTRATION, "no": SETUP, UNSURE: UNSURE}[result["demonstration"]]
 
 

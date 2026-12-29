@@ -108,6 +108,15 @@ def _first_reading(first, openings, readers, reject):
                             "descubrir, por qué alguien se iría o si mejora empezando por la segunda frase.")
 
 
+def has_countercheck(view):
+    """Reject a restatement of the claim, even if only the punctuation changed."""
+    def words(value):
+        return re.findall(r"\w+", clean(value))
+
+    test = view.get("test")
+    return explained(test) and all(words(test) != words(view.get(key)) for key in ("finding", "quote"))
+
+
 def _perspectives(critique, timelines, readers, reject):
     """Ask for six readings. «No objection» is a valid result, a made-up one is not."""
     views = critique.get("perspectives")
@@ -124,6 +133,8 @@ def _perspectives(critique, timelines, readers, reject):
         if not explained(view.get("finding")):
             reject(key, f"Contá qué se observó en la mirada de {name}.")
         finding = clean(view.get("finding"))
+        if key == "skeptic" and not has_countercheck(view):
+            reject(key, "Indicá en test qué comprobaste y qué pasó, sin repetir la cita ni la conclusión.")
         if finding and finding in findings:
             reject(key, f"La mirada de {name} repite la de {findings[finding]}. Observá algo propio o indicá que no hay objeción.")
         findings.setdefault(finding, name)
@@ -251,7 +262,9 @@ def check_critique(script, openings, timelines, review, report):
     for passage in unclear:
         pending("contrast", f"Queda una duda sobre la prueba. {passage}")
     decision = decide(scores, blocked or bool(insufficient))
-    if (unresolved or unclear) and decision in APPROVED:
+    first_reader = readers[clean(critique["first"]["by"])]
+    reading["blind"] = first_reader["context"] == CLEAN
+    if (unresolved or unclear or not reading["blind"]) and decision in APPROVED:
         decision = PENDING
     unseen = _unseen(critique, timelines)
     if unseen and decision in (REPLAN, REWRITE):
@@ -268,12 +281,10 @@ def check_critique(script, openings, timelines, review, report):
     reading["pendingScores"] = [key for key in WEIGHTS if scores[key] is None]
     reading["observations"] = observations(critique, OBJECTION)
     reading["firstImpressions"] = first_impressions(critique)
-    first_reader = readers[clean(critique["first"]["by"])]
-    reading["blind"] = first_reader["context"] == CLEAN
     for reader in readers.values():
         if reader["context"] == EXPOSED:
             report["warnings"].append(f"[critique.context] {reader['by']} ya conocía parte del guion. Su primera "
-                                      f"reacción no fue a ciegas. {reader['saw']}")
+                                      f"reacción no fue a ciegas. {reader['saw']} Para aprobar hace falta una primera lectura limpia.")
     if not reading["approved"]:
         pending("decision", {
             "blocked": "Hay un problema que impide aprobar aunque el promedio sea alto. Corregilo y pedí otra lectura.",
