@@ -456,6 +456,38 @@ class ProgressTests(unittest.TestCase):
         packet["review"]["critique"]["action"] = {"none": "Resuelve una duda puntual y no hace falta más."}
         self.assertEqual(check(packet)["errors"], [])
 
+    def test_a_bare_request_in_the_body_is_not_evidence_of_interest(self):
+        for request in ("Compartí este video", "¡Guardá este reel!", "Seguime", "Tocá el botón", "Dejá un comentario",
+                        "Visitá mi perfil", "Consultame", "Compártelo", "Compartí esto", "Dale me gusta",
+                        "Compartí este video ahora", "Compartí este video con tus amigos",
+                        "Compartí este video y seguime", "Dale like, comentá y compartí",
+                        "¡Compartí este video, por favor!", "Compartí este video por favor",
+                        "Compartí este video, ahora", "Seguime, y compartí"):
+            packet = critiqued()
+            packet["script"]["partes"][2]["texto"] += f" {request}."
+            critique = packet["review"]["critique"]
+            anchor = {"at": "B3", "quote": request}
+            critique["action"].update(**anchor, why="Lo pide al final del video.")
+            critique["scores"]["interaction"].update(**anchor, score=10)
+            with self.subTest(request=request):
+                report = check(update(packet))
+                self.assertFalse(report["reading"]["approved"])
+                for code in ("action", "score.interaction"):
+                    self.assertTrue(any(f"[critique.{code}]" in e for e in report["errors"]), report["errors"])
+
+    def test_an_invitation_can_be_criticized_or_backed_by_the_actual_content(self):
+        packet = critiqued()
+        packet["script"]["partes"][2]["texto"] += " Compartí este video."
+        critique = packet["review"]["critique"]
+        critique["scores"]["interaction"].update(at="B3", quote="Compartí este video", score=0,
+                                                  why="El pedido no da un motivo para compartir.")
+        critique["action"] = {"none": "La invitación sola no genera interés."}
+        self.assertEqual(check(update(packet))["errors"], [])
+        packet = critiqued()
+        packet["script"]["partes"][2]["texto"] += " Guardá el comprobante del taller."
+        packet["review"]["critique"]["action"].update(at="B3", quote="Guardá el comprobante del taller")
+        self.assertEqual(check(update(packet))["errors"], [])
+
     def test_the_order_and_the_best_opening_are_compared(self):
         self.problem("order", lambda critique: critique["order"].update(alternative=""))
         self.problem("best", lambda critique: critique["best"].update(at="G3"))
