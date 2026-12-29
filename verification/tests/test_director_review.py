@@ -476,7 +476,8 @@ def test_one_founded_objection_outweighs_the_approvals_and_a_false_one_is_droppe
         dropped = result(b"fixed", [{**objection, "decision": "keep", "evidence": "En mono se oye «no cubre» completo."}])
         assert dropped.status == OK and "objeción descartada" in dropped.detail
         assert result(b"fixed", None).status == ERROR
-        for broken in ({"at": 9}, {"criterion": "otro"}, {"between": objection["between"][:1]},
+        for broken in ({"criterion": ["sound"]}, {"decision": ["keep"]}, {"evidence": "OK"},
+                       {"at": 9}, {"criterion": "otro"}, {"between": objection["between"][:1]},
                        {"between": [objection["between"][0]] * 2}, {"decision": "mayoría"}, {"evidence": " "}):
             entry = {**objection, "decision": "keep", "evidence": "Se oye completo.", **broken}
             assert result(b"fixed", [entry]).status == ERROR, broken

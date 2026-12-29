@@ -94,13 +94,16 @@ def outcome(trial, answer, response, proof=None):
     if verdict not in (KEEP, CHANGE, PENDING):
         raise TrialError(f"{response.get('code')} necesita keep, change o pending.")
     where = _plain(response.get("where"))
-    text = _plain(" ".join([*trial["material"], *trial["screen"], proof["text"] if proof else ""]))
+    passages = [*trial["material"], *trial["screen"], proof["text"] if proof else ""]
+    text = _plain(" ".join(passages))
     if verdict == CHANGE and (len(where.split()) < 2 or where not in text):
         raise TrialError(f"{response.get('code')} tiene que citar en where dos palabras o más, tal como están en la pieza.")
     truth = proof["truth"] if proof else answer["truth"]
     if truth == DEFECT:
-        located = any(where and (where in _plain(spot) or _plain(spot) in where)
-                      for spot in (proof or answer)["where"])
+        # A quote can include context within its line. Pasting every line gives no location.
+        one_line = any(f" {where} " in f" {_plain(line)} " for line in passages)
+        located = any(f" {where} " in f" {spot} " or (one_line and f" {spot} " in f" {where} ")
+                      for spot in map(_plain, (proof or answer)["where"]))
         return "caught" if verdict == CHANGE and located else "missed"
     if verdict == RIGHT[truth]:
         return "kept" if truth == SOUND else "waited"
