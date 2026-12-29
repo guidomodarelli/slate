@@ -158,6 +158,8 @@ class SignedReviewTests(unittest.TestCase):
                                      limit, selected.data['audit']['decisions'], archive.read, archive.attested)
         self.assertTrue(errors('2026-01-03T09:54:59Z'))
         self.assertEqual(errors('2026-01-03T09:56:00Z'), [])
+        archive.attempt['updated_at'] = '2026-01-03T09:58:00Z'
+        self.assertTrue(errors('2026-01-03T09:56:00Z'))
         archive.history[-1]['id'] += 1
         with self.assertRaises(signer.Rejected):
             signer.select(archive.environment(), archive.read)
