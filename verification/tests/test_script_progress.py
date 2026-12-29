@@ -113,6 +113,44 @@ class PromiseTests(unittest.TestCase):
                 if amount <= 2:
                     self.assertNotIn("promise.enough", self.codes(packet))
 
+    def test_a_total_for_the_whole_period_is_not_a_daily_rate(self):
+        for period in ("toda la semana", "todo el mes"):
+            packet = reviewed()
+            packet["script"]["partes"][1]["texto"] += f" Te doy dos ideas para {period}."
+            with self.subTest(period=period):
+                self.assertIn("pide 2 y el desarrollo entrega 0", self.codes(packet))
+                packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}, {"at": "B1", "quote": "el taller"}]
+                self.assertEqual(self.codes(packet), "")
+
+    def test_a_period_total_only_applies_to_its_own_offer(self):
+        for extra, count in (("un video diario", 7), ("un video por día", 7),
+                             ("contenido para todo el mes", 30), ("dos videos por día", 14)):
+            for separator in (" y ", ". Te doy "):
+                packet = reviewed()
+                packet["script"]["partes"][1]["texto"] += f" Te doy dos ideas para toda la semana{separator}{extra}."
+                packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}, {"at": "B1", "quote": "el taller"}]
+                with self.subTest(extra=extra, separator=separator):
+                    self.assertIn(f"pide {count} y el desarrollo entrega 2", self.codes(packet))
+        packet = reviewed()
+        packet["script"]["partes"][1]["texto"] += " Te doy una idea para toda la semana."
+        self.assertIn("pide 1 y el desarrollo entrega 0", self.codes(packet))
+        packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}]
+        self.assertEqual(self.codes(packet), "")
+
+    def test_an_omitted_noun_can_refer_back_to_the_weekly_total(self):
+        for extra, count in (("uno diario", 7), ("uno por día", 7), ("dos al día", 14),
+                             ("uno por día durante todo el mes", 30), ("uno para el lunes", 0),
+                             ("otros dos por día", 14), ("dos más por día", 14),
+                             ("vos elegís cuál mostrar cada día", 0), ("te atiendo durante todo el mes", 0)):
+            packet = reviewed()
+            packet["script"]["partes"][1]["texto"] += f" Te doy dos videos para toda la semana y {extra}."
+            packet["review"]["delivers"] = [{"at": "B2", "quote": "La foto"}, {"at": "B1", "quote": "el taller"}]
+            with self.subTest(extra=extra):
+                if count:
+                    self.assertIn(f"pide {count} y el desarrollo entrega 2", self.codes(packet))
+                else:
+                    self.assertEqual(self.codes(packet), "")
+
     def test_an_offer_can_start_in_the_body_or_either_ending(self):
         offer = " Te doy dos ideas por día para toda la semana."
         for section in ("B2", "C", "C2"):

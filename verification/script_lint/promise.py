@@ -18,9 +18,13 @@ CONTENT = re.compile(r"\b(?:ideas?|videos?|reels?|guiones|guion|historias?|publi
                      r"consejos?|trucos?)\b")
 PER_DAY = r"(?:todos los días|cada día|por día|al día|a diario|diari(?:as?|os))"
 DAILY_RATE = re.compile(rf"\s+{PER_DAY}\b")
-EVERY_DAY = re.compile(rf"\b(?:{PER_DAY}|{CONTENT.pattern} diario|para (?:toda )?(?:la|una|tu) semana|toda la semana)\b")
-EVERY_MONTH = re.compile(r"\b(?:(?:para|durante) (?:todo )?(?:el|un|tu) mes|todo el mes)\b")
-PERIOD_TOTAL = re.compile(r"\s+para (?:(?:la|una|tu) semana|(?:el|un|tu) mes)\b")
+IMPLIED_RATE = re.compile(rf"\b(?:y|o) (?:otr[oa]s )?(?P<count>uno|una|{NUMBER}) (?:más )?(?:diario|{PER_DAY})\b")
+WEEK = r"(?:toda )?(?:la|una|tu) semana"
+MONTH = r"(?:todo )?(?:el|un|tu) mes"
+EVERY_DAY = re.compile(rf"\b(?:{PER_DAY}|{CONTENT.pattern} diario|para {WEEK}|toda la semana)\b")
+EVERY_MONTH = re.compile(rf"\b(?:(?:para|durante) {MONTH}|todo el mes)\b")
+PERIOD_TOTAL = re.compile(
+    rf"(?:{ANNOUNCED.pattern}|(?P<single>\b(?:un|una|1) {CONTENT.pattern}))\s+para (?:{WEEK}|{MONTH})\b")
 WEEKLY = re.compile(r"\b(?:por semana|cada semana|semanal(?:es)?)\b")
 AUTOMATIC = re.compile(
     r"\b(?:(?P<label>automátic[ao]s?|automáticamente|automatizaciones|automatización|automatizad[ao]s?)|"
@@ -89,25 +93,31 @@ def check_announcement(timeline, item, script, review, reject, flag):
         text = WALKED.sub("", text)
         for sentence in SENTENCE.finditer(text):
             offer = sentence.group()
-            month = EVERY_MONTH.search(offer)
-            period = DAYS_A_MONTH if month else DAYS_A_WEEK if EVERY_DAY.search(offer) else 1 if WEEKLY.search(offer) else 0
+            # A total covers only its own period. A second offer can still promise a daily video.
+            remainder = PERIOD_TOTAL.sub(" ", offer)
+            month = EVERY_MONTH.search(remainder)
+            period = DAYS_A_MONTH if month else DAYS_A_WEEK if EVERY_DAY.search(remainder) else 1 if WEEKLY.search(offer) else 0
             explicit = EXPLICIT_OFFER.search(offer)
-            if period and QUESTION in offer and not (OFFER.search(offer) or explicit):
+            if (period or remainder != offer) and QUESTION in offer and not (OFFER.search(offer) or explicit):
                 continue
             # Context in the body can contradict the headline. Only an explicit offer adds a delivery requirement.
             promises = section in PROMISES or explicit
-            has_total = False
+            if promises and any(total["single"] for total in PERIOD_TOTAL.finditer(offer)):
+                promised.append(1)
             for match in ANNOUNCED.finditer(text, *sentence.span()):
                 amount = _amount(match["count"])
                 if DAILY_RATE.match(text, match.end(), sentence.end()):
                     amount *= DAYS_A_MONTH if month else DAYS_A_WEEK
-                elif PERIOD_TOTAL.match(text, match.end(), sentence.end()):
-                    has_total = True
                 counts.setdefault(match["item"], {}).setdefault(amount, []).append(section)
                 if promises:
                     promised.append(amount)
-            if promises and not has_total and CONTENT.search(offer):
-                needed = max(needed, period)
+            if promises and CONTENT.search(offer):
+                if remainder != offer:
+                    for rate in IMPLIED_RATE.finditer(remainder):
+                        amount = 1 if rate["count"] in ("uno", "una") else _amount(rate["count"])
+                        promised.append(amount * (DAYS_A_MONTH if month else DAYS_A_WEEK))
+                if CONTENT.search(remainder):
+                    needed = max(needed, period)
     for name, amounts in counts.items():
         if len(amounts) > 1:
             places = " y ".join(f"{amount} en {sections[0]}" for amount, sections in sorted(amounts.items()))
