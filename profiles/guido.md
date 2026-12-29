@@ -15,6 +15,15 @@
 - **Qué enseña.** Mostrá cómo la IA agrupa dudas sin datos personales, arma una pieza con información aprobada o distingue pedidos de cotización de trámites existentes. Identificá el material de partida y lo que el productor puede comprobar. Con pocos mensajes se empieza por una duda que él reconozca. Los procesos internos quedan como complemento cuando resuelven un problema concreto.
 - **Qué descartar.** «Qué responder cuando te piden precio por WhatsApp» enseña ventas. Tampoco corresponde explicar leyes a un abogado ni matemática a un matemático. Si al sacar la IA queda un consejo sobre el oficio, replanteá el proceso antes de escribir.
 - **Cómo habla.** Usá el voseo para hablarle a quien trabaja y la tercera persona para describir un caso. Nunca en primera persona, tampoco en plural ni con el sujeto tácito. «Subís la cédula y la IA compara los datos» en vez de «Subo mi cédula». Revisá títulos, aperturas, placas, ejemplos, desarrollo, cierres y descripción. Las citas de Guido y la biografía que se conservan como fuentes internas no son texto de guion.
+- **Quién habla y a quién.** Contrastá cada línea con esta tabla. En la cuenta de Guido, la pregunta del cliente aparece como ejemplo y el video le sigue hablando al productor.
+
+| Dónde | Le habla a | Ejemplo |
+| --- | --- | --- |
+| Voz de Guido | Productor | «Cuando un cliente te pregunta algo, ahí tenés tu próximo reel.» |
+| Comentario o chat simulado | Productor que atiende | «Hola! Cuánto me saldría asegurar un Audi A3 2020?» |
+| Pieza en la cuenta del productor | Dueño del auto | «¿Cambiaste el auto? Escribime con el modelo y el año.» |
+
+- **Rioplatense natural.** Usá «tenés», «podés», «mirá», «auto» y «escribime». Leé en voz alta y cambiá lo que nadie diría, sin sumar modismos. El control `profile.dialect` avisa sobre tuteo y palabras de España. Una cita exacta conserva su forma. Otro perfil conserva la suya.
 
 ## Cuenta
 **Redes:** Instagram y TikTok. Usuario: @guidomodarelli.ia (va en el botón «Seguir» y en el perfil del celular). Lo eligió el 08/12/2026, en lugar de @guidoasesor.ia, para que se lea su nombre y no se mezcle con su cuenta personal. Los videos ya publicados pueden mostrar el anterior.

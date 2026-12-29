@@ -4377,6 +4377,24 @@
         ".github/quality/epics.md",
         ".github/quality/completion.md"
       ]
+    },
+    {
+      "id": "M125",
+      "title": "Avisá sobre tuteo y palabras de España en los guiones de Guido, y dejá hablar al cliente",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Tarea #136. La ficha pedía voseo y ningún control lo comprobaba.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Un guion con «¿Tienes un coche?» pasaba sin aviso. En cambio, la pregunta de un cliente entre comillas, «Cuánto me saldría asegurar un Audi A3 2020?», se tomaba como primera persona de Guido.",
+      "verified_by": "Cinco pruebas nuevas cubren cada campo publicado, la cita exacta, otro perfil y frases rioplatenses que no deben avisar. Los 170 archivos JSON de guiones locales no dan falsos avisos.",
+      "files": [
+        "verification/script_lint/voice.py",
+        "verification/script_lint/README.md",
+        "verification/tests/test_script_lint.py",
+        "profiles/guido.md"
+      ]
     }
   ],
   "renamed_paths": [
