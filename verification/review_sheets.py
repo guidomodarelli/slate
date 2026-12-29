@@ -420,7 +420,7 @@ def make_review_sheets(reel_path, fps, frame_count, frame_size, phone_frames, la
                        folder=None):
     """La hoja a tamaño celu (con phone_frames, los cuadros de la hoja de cuadros) y las tiras de movimiento."""
     if layout:
-        phone_frames = complete_caption_frames(phone_frames, layout)
+        phone_frames = sorted(set(complete_caption_frames(phone_frames, layout)) | {frame_count - 1})
     phone_pages = make_phone_sheet(reel_path, phone_frames, fps, folder)
     motion_pages, strips = make_motion_strips(reel_path, fps, frame_count, frame_size, layout, cuts_path, folder)
     return ReviewSheets(tuple(phone_pages), tuple(motion_pages), len(strips))

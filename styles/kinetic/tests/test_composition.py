@@ -38,13 +38,13 @@ def _plan(folder, mode=None, comparison=True, stage_start=4.):
 
 
 def test_caption_moves_only_when_split_begins(tmp_path):
-    plan, _ = _plan(tmp_path, "split", stage_start=3.4)
+    plan, _ = _plan(tmp_path, "split", stage_start=4.)
     caption = next(block for block in plan.text_blocks if isinstance(block, WordBlock)
-                   and block.is_visible(block.moment_at(3.4)))
-    boxes = ink_boxes(caption, [75, 84, 85])
-    assert boxes[75][1] > 900
-    assert boxes[84][1] > 900
-    assert boxes[85][3] < 510
+                   and block.is_visible(block.moment_at(4.)))
+    boxes = ink_boxes(caption, [90, 99, 100])
+    assert boxes[90][1] > 900
+    assert boxes[99][1] > 900
+    assert 215 <= boxes[100][1] < boxes[100][3] < 510
 
 
 def test_comparison_reserves_caption_space_and_blocks_collisions(tmp_path):
@@ -132,3 +132,45 @@ def test_preflight_reports_a_sustained_main_face_crop_only(tmp_path, capsys):
     check_split_layout(plan, len(track), track, scene_at)
     warning = capsys.readouterr().out
     assert "borde lateral" in warning and "1.00" in warning and "2.00" in warning
+
+
+def test_reading_shift_uses_one_position_for_the_whole_trajectory():
+    from safe_layout import reading_shift
+    box = (260, 250, 780, 410)
+    center = reading_shift(box, [], 24)
+    assert center == 630
+    focus = [(410, top, 610, top + 120) for top in range(700, 901)]
+    beside = reading_shift(box, focus, 24)
+    assert 1020 + 24 <= box[1] + beside and 330 + beside <= 1920 * .66
+    assert reading_shift(box, [(210, 300, 800, 1400)], 24) is None
+
+
+def test_reading_keeps_negation_and_amount_with_its_unit():
+    words = [dict(word=word, start=index * .5, end=index * .5 + .4)
+             for index, word in enumerate("Hoy no pagues 20 pesos por adelantado".split())]
+    labels = [block.layout_label().casefold() for block in _captions(words, 4, []) if isinstance(block, WordBlock)]
+    assert any("no pagues" in label for label in labels)
+    assert any("20 pesos" in label for label in labels)
+
+
+@pytest.mark.parametrize("target", [(60, 1080), (64, 560)])
+def test_receding_caption_settles_after_scaling_or_moving(target):
+    from frame_composer import draw_element
+    from layout_record import LayoutRecorder, LAYOUT_UNSTABLE
+    from text_layers import Recede, WordSpec, build_stack, FRONT_LAYER, RECEDE_SECONDS
+
+    block = WordBlock(build_stack([[WordSpec("Hoy", 0)]], 60), (60, 1080), 4,
+                      recede=Recede(1, target, .7))
+    with LayoutRecorder((1080, 1920), 25) as recorder:
+        for frame, time in enumerate([.8, 1 + RECEDE_SECONDS / 2, 1 + RECEDE_SECONDS, 3]):
+            recorder.begin_frame(frame)
+            draw_element(block, 1, Image.new("RGBA", (1080, 1920)), time, FRONT_LAYER, recorder)
+        word, = recorder.as_dict(4)["elements"]
+    assert word.get(LAYOUT_UNSTABLE) == [[1]]
+
+
+def test_reading_time_takes_priority_over_the_number_of_stacks():
+    from auto_plan import _chunks
+    words = [dict(word=word, start=index * .9, end=index * .9 + .85)
+             for index, word in enumerate("Hoy pagás menos dinero".split())]
+    assert list(_chunks(words, set(), 3.6, None)) == [range(2), range(2, 4)]
