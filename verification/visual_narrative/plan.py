@@ -42,7 +42,7 @@ def require(record, keys, where):
     if not isinstance(record, dict):
         raise ValueError(f"{where} requiere un registro")
     for key in keys:
-        value = clean(record.get(key))
+        value = re.sub(r"^[\W_]+|[\W_]+$", "", clean(record.get(key)))
         if value in UNFINISHED or not any(char.isalnum() for char in value):
             raise ValueError(f"{where} · completá {key}")
 

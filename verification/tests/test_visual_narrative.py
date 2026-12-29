@@ -346,11 +346,12 @@ class ConcreteExampleTests(unittest.TestCase):
 class VisualReadingTests(unittest.TestCase):
     def test_each_shot_needs_an_aid_and_an_editing_decision(self):
         for field in ("aid", "decision"):
-            with self.subTest(field=field):
-                story, first, report = case()
-                report["narrative"]["scenes"][0][field] = "pendiente"
-                with self.assertRaisesRegex(ValueError, f"caida .*{field}"):
-                    assess(report, first, story, story["scenes"], 2)
+            for stub in ("pendiente", "Pendiente.", "¿OK?", "«N/A»", "¡A definir…!"):
+                with self.subTest(field=field, stub=stub):
+                    story, first, report = case()
+                    report["narrative"]["scenes"][0][field] = stub
+                    with self.assertRaisesRegex(ValueError, f"caida .*{field}"):
+                        assess(report, first, story, story["scenes"], 2)
 
     def test_complete_reading_separates_an_explanation_from_a_discarded_label(self):
         story, first, report = case()
