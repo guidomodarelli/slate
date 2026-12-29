@@ -2,7 +2,7 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 222 hechas (47 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 222 hechas (47 sin commit todavía) · 2 en curso · 7 pendientes (alto 2, medio 3, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
@@ -233,7 +233,11 @@
 | 2026-12-29 | *sin commit todavía* | M135 | **Conservá el mismo objeto en pantalla mientras la voz respira.** Dos planos separados por 320 ms se unían desde el segundo 2 y no desde el 1, por el redondeo de la resta. Una respiración de 450 ms volvía a cámara en medio de la misma acción. | test_state_sequences.py repite nueve pausas, de 319 a 600 ms, desde tres momentos del video. También comprueba que una pausa larga, otra familia o el mismo recurso separan los planos. |
 | 2026-12-29 | *sin commit todavía* | M139 | **Que ningún comando le abra un aviso de permiso a la persona.** Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado. | test_plain_commands_guard.py corre el hook con los comandos que debe frenar, los parecidos que debe dejar pasar, eventos ilegibles y un texto largo sin cierre. |
 
-## En curso (1)
+## En curso (2)
+
+### Revisión visual
+
+- **R192. Separá la zona segura de la lectura estable del grupo en vertical.** Impacto alto. La misma frase en tres alturas pasaba Instagram. Una entrada y salida largas contaban como tiempo de lectura. *Origen:* guidomodarelli/slate#192.
 
 ### Verificación
 

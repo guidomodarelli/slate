@@ -1,13 +1,13 @@
 # EKIA (el del kit)
 
-**En una línea:** gancho arriba en dos líneas con la palabra clave sobre una línea de color, y subtítulos palabra por palabra abajo, en Poppins.
+**En una línea:** gancho de dos líneas con la palabra clave sobre una línea de color y subtítulos por sentido cerca del centro, en Poppins.
 **Para:** reels verticales 1080×1920 y videos horizontales 1920×1080.
 **Referencia:** la skill `editar-reels`.
 
 ## Cómo se ve
 - **Tipografía:** Poppins Medium blanca en todo el video; una sola palabra clave en Poppins Bold; tracking −50; nunca cursiva.
-- **Gancho:** arriba (y≈330), en 2 líneas, tamaño ~64, con una línea roja (algo malo) o verde (algo bueno) detrás de la palabra clave.
-- **Subtítulos:** abajo (y≈1398), palabra por palabra, centrados, Poppins Medium ~78, sin caja.
+- **Gancho:** en la [franja de lectura](../../skill-rules/editar-reels.md#tipografía-y-foco-selectivo), en 2 líneas, tamaño ~64, con una línea roja (algo malo) o verde (algo bueno) detrás de la palabra clave.
+- **Subtítulos:** estables en la misma franja, cerca del gesto y sin taparlo, Poppins Medium ~78, sin caja.
 - El detalle completo está en la skill `editar-reels` («1. Estética»).
 
 ## Cómo se aplica
