@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 224 hechas (49 sin commit todavía) · 4 en curso · 7 pendientes (alto 3, medio 4, bajo 4).
+**Resumen:** 225 hechas (50 sin commit todavía) · 4 en curso · 7 pendientes (alto 3, medio 4, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (224)
+## Hecho (225)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -234,6 +234,7 @@
 | 2026-12-29 | *sin commit todavía* | M136 | **Empezar el guion por un caso que le pasa a alguien y probar lo aprendido con otro.** Un guion podía pasar todos los controles y pedirle a quien mira que inventara cinco mensajes para contarlos, leer en voz alta una indicación de edición o dejar una idea que no sirve para otro caso. | test_first_draft cubre las indicaciones dentro de la voz, el trabajo que solo existe para el ejemplo, sus formas válidas, el caso nuevo y el borrador de referencia con una cifra sin fuente y otra documentada. test_script_kit lo guarda con el kit real. test_review_trials cuida que el banco no revele respuestas. Trece mutaciones detectadas. Las lecturas ciegas del banco y la escucha en voz alta quedan pendientes. |
 | 2026-12-29 | *sin commit todavía* | M137 | **Resolver cada objeción en el archivo y avisar si un efecto tapa la palabra que cambia el sentido.** El registro de dirección no guardaba desacuerdos, así que una objeción fundada podía perderse entre aprobaciones. En una voz de muestra, los efectos sumados sobre el «No» inicial dejaron la frase en «Preguntes qué puede hacer tu país» y el informe solo daba el instante más fuerte, que caía al lado de la palabra. Con otros efectos 16 dB por encima, el transcriptor todavía reconocía el «No», por eso no reemplaza la escucha. | test_masked_meaning mezcla esa voz con el motor, pierde la negación y la recupera al correr el golpe. test_director_review enfrenta tres aprobaciones con una objeción, la confirma, exige otro video y descarta una objeción falsa. test_script_independence quita la regla de cada adaptador en una copia. test_review_trials cubre seis especialidades y comentarios sin fundamento o con pruebas. Dieciséis mutaciones detectadas. Las lecturas ciegas con modelos y su consumo quedan pendientes. |
 | 2026-12-29 | *sin commit todavía* | M139 | **Que ningún comando le abra un aviso de permiso a la persona.** Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado. | test_plain_commands_guard.py corre el hook con los comandos que debe frenar, los parecidos que debe dejar pasar, eventos ilegibles y un texto largo sin cierre. |
+| 2026-12-29 | *sin commit todavía* | M155 | **Separar la lectura a ciegas de los resultados posteriores.** La entrega del desarrollo incluía el registro de resultados si venía junto al guion. Se reproduce con métricas junto a las líneas y una evaluación dentro de una toma. | La prueba test_a_blind_reading_does_not_receive_results_even_after_the_openings detectó la filtración. Después se preservaron voz, acción y todas las reacciones iniciales sin entregar resultados. |
 
 ## En curso (4)
 

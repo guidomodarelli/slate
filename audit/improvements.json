@@ -4701,6 +4701,23 @@
         ".claude/settings.json",
         "AGENTS.md"
       ]
+    },
+    {
+      "id": "M155",
+      "title": "Separar la lectura a ciegas de los resultados posteriores",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Verificación de la lectura independiente al contrastar el resultado de una publicación.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "La entrega del desarrollo incluía el registro de resultados si venía junto al guion. Se reproduce con métricas junto a las líneas y una evaluación dentro de una toma.",
+      "verified_by": "La prueba test_a_blind_reading_does_not_receive_results_even_after_the_openings detectó la filtración. Después se preservaron voz, acción y todas las reacciones iniciales sin entregar resultados.",
+      "files": [
+        "verification/read_script.py",
+        "verification/tests/test_script_critique.py",
+        "skill-rules/revisor-guion.md"
+      ]
     }
   ],
   "renamed_paths": [
