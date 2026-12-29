@@ -104,11 +104,15 @@ Cuando se ve el resultado y queda por descubrir el método, formulá esa pregunt
 | `demo` | `show` cita la acción de una toma con `field` igual a `shot`. Comprobá la captura real al grabar y al editar. |
 | `opinion` | Solo para una opinión. No valida un resultado medido. |
 
-Para cada cifra real citá su condición en `condition`, en la misma línea o antes. Para una afirmación adicional, usá `claims` en la raíz si es compartida o en la apertura si es propia. Cada elemento se documenta como una prueba con cita, origen y alcance. El control señala algunas unidades y montos fuera de las pruebas. Revisá también los que no reconozca, los números escritos con palabras, el conteo de una lista, los testimonios, los precios y las promesas.
+Para cada cifra real citá su condición en `condition`, en la misma línea o antes. Para una afirmación adicional, usá `claims` en la raíz si es compartida o en la apertura si es propia. Cada elemento se documenta como una prueba con cita, origen y alcance. [quantities.py](quantities.py) lee igual «30 minutos», «treinta minutos» y «media hora», con su unidad y su rango, y el aviso conserva el texto del guion. Deja afuera «un auto», «A3», las horas del día y giros como «un día te llega». Sin unidad cuenta un monto con «mil», «millón» o separador de miles, o cualquiera que se ahorre, cobre o pague. Un año, un modelo, una dirección y «mil gracias» quedan afuera. Revisá también las unidades que no reconozca, los testimonios y los precios.
+
+`proof.hours` avisa si la prueba nombra una hora que queda fuera del horario que cuenta el guion, por ejemplo una foto de las 23 para una estadía de nueve a cinco. Si la diferencia es a propósito, explicala en `decisions`.
 
 ## Lectura de otra persona o agente
 
 `critique` guarda la [lectura independiente](../../skill-rules/revisor-guion.md) y el informe devuelve en `reading` la decisión, el promedio exacto y si está aprobado. Sin lectura, o con una de otra versión, el guion se puede guardar «en revisión» con un aviso. En cualquier otro estado es un error. Incluí `estado` siempre, porque Reloop toma como «por grabar» un guion nuevo que no lo trae. Cambiar solo el estado conserva la lectura. El control exige que nadie se apruebe solo, las seis miradas con una cita literal, los desacuerdos resueltos y las ocho notas justificadas o pendientes. Compara nombres y textos. No acredita quién escribió el archivo ni si la opinión es acertada.
+
+El [contraste](../../skill-rules/revisor-guion.md#el-contraste-de-las-pruebas) (`contrast`) guarda qué concluye quien lee de cada cita usada como prueba. Una prueba insuficiente impide aprobar aunque la cita sea exacta. Una duda deja la decisión pendiente. El control comprueba que estén todas y que no repitan la explicación del autor. No juzga si la conclusión es acertada.
 
 El [mapa](../../skill-rules/revisor-guion.md#el-mapa) (`map`, `risk`, `action` y `order`) completa la lectura. `progress.wait` avisa si pasan más de 10 s estimados sin un cambio marcado. A diferencia de `intrigue.gap`, también mira dentro de una pregunta abierta. Es un aviso y no impide guardar.
 

@@ -227,7 +227,8 @@ class ProgressTests(unittest.TestCase):
         if text:
             packet["script"]["partes"].insert(1, {"texto": text})
             review = packet["review"]
-            for value in (review["proofs"]["time"], *review["critique"]["map"], *review["critique"]["perspectives"].values(),
+            for value in (review["proofs"]["time"], *review["critique"]["map"], *review["critique"]["contrast"],
+                          *review["critique"]["perspectives"].values(),
                           *review["critique"]["scores"].values(), review["purpose"], review["use"], review["benefit"],
                           review["deliverable"], review["critique"]["action"]):
                 if value.get("at") in ("B2", "B3"):

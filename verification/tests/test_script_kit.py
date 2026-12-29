@@ -14,6 +14,21 @@ KIT = os.environ.get("EKIA_TEST_KIT")
 
 @unittest.skipUnless(KIT, "Definí EKIA_TEST_KIT para comprobar el contrato con el kit.")
 class KitTests(unittest.TestCase):
+    def test_both_repositories_read_the_same_amounts(self):
+        """The kit warns while drafting and Slate decides. A figure cannot exist for only one of them."""
+        texts = ("Ahorra 30 minutos, treinta minutos o media hora.", "De nueve a cinco, y la foto es de las 23.", "Vi un auto A3.",
+                 "Entre 10 y 15 ventas por $ 1.500 o el 20 por ciento.", "Un día te llega. Lo hacés en un día y medio.")
+        read = ("import json, sys; sys.path.insert(0, sys.argv[1])\n"
+                "from {package}.quantities import amounts, hours_between, hours_outside, stated, supported\n"
+                "print(json.dumps([[repr(amounts(text)), hours_between(text), hours_outside(text, [(540, 1020)]), "
+                "sorted(map(str, stated(text))), sorted(map(str, supported(text)))] for text in json.loads(sys.argv[2])]))")
+        ours, kits = (json.loads(subprocess.run(
+            [sys.executable, "-B", "-c", read.format(package=package), str(folder), json.dumps(texts)],
+            check=True, capture_output=True, text=True, encoding="utf-8").stdout)
+            for package, folder in (("script_lint", PROJECT / "verification"),
+                                    ("editorial", Path(KIT).expanduser().resolve() / "tools")))
+        self.assertEqual(ours, kits)
+
     def test_the_guide_works_with_the_real_cli_and_a_changed_opening_is_refused_before_writing(self):
         tools = Path(KIT).expanduser().resolve() / "tools"
         sys.path.insert(0, str(tools / "tests"))

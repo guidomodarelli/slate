@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 
+from .contrast import check_contrast
 from .evidence import explained, meaningful
 from .progress import check_progress
 from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, total
@@ -236,13 +237,18 @@ def check_critique(script, openings, timelines, review, report):
     unresolved = _disagreements(critique, readers, reject)
     scores = _scores(critique, timelines, reject)
     blocked = _blockers(critique, timelines, reject)
+    insufficient, unclear = check_contrast(critique, review, readers, reject)
     _best(critique, openings, reject)
     check_progress(critique, timelines, _located, report, reject)
     if problems:
         report["errors"].extend(problems)
         return
-    decision = decide(scores, blocked)
-    if unresolved and decision in APPROVED:
+    for passage in insufficient:
+        pending("contrast", f"La cita es correcta y no alcanza para lo que se promete. {passage}")
+    for passage in unclear:
+        pending("contrast", f"Queda una duda sobre la prueba. {passage}")
+    decision = decide(scores, blocked or bool(insufficient))
+    if (unresolved or unclear) and decision in APPROVED:
         decision = PENDING
     unseen = _unseen(critique, timelines)
     if unseen and decision in (REPLAN, REWRITE):
