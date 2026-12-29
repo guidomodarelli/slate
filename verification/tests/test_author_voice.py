@@ -37,6 +37,8 @@ class AuthorVoiceTests(unittest.TestCase):
     def test_generic_decision_cannot_turn_a_claim_into_a_fact(self):
         for phrase in ("Probé dos opciones.", "Hicimos la prueba.", "Leí las frases.", "En mi caso «probé las dos».",
                         "Ejemplo: «Probé con cinco clientes».", "Guido escribió este mensaje: «Hicimos la prueba el viernes».",
+                        "Guido le responde al cliente: «Probé con cinco clientes».",
+                        "Guido le responde a una persona: «Probé con cinco clientes».",
                         "Guido lee su propio mensaje «Probé con cinco clientes»."):
             with self.subTest(phrase=phrase):
                 packet = reviewed()
@@ -50,6 +52,9 @@ class AuthorVoiceTests(unittest.TestCase):
         packet["script"].update(profile="guido", descripcion="El cliente dice «¿Me reenviás el comprobante?». Hicimos la prueba.")
         refresh(packet)
         self.assertTrue(any("D profile.voice" in item for item in check(packet)["errors"]))
+        packet["script"]["descripcion"] = "El cliente le responde a Guido: «Probé con cinco clientes»."
+        refresh(packet)
+        self.assertEqual(check(packet)["errors"], [])
         literal = "El cliente dice «¿Tienes el comprobante de mi coche?»."
         packet["script"]["descripcion"] = literal
         packet["review"]["decisions"] = {"D profile.dialect": "Cita literal autorizada del cliente."}
