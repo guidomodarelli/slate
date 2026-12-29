@@ -4566,6 +4566,31 @@
         "cutting/action_review.py",
         "cutting/take_selection.py"
       ]
+    },
+    {
+      "id": "M136",
+      "title": "Empezar el guion por un caso que le pasa a alguien y probar lo aprendido con otro",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "Pedido de Guido, #206.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Un guion podía pasar todos los controles y pedirle a quien mira que inventara cinco mensajes para contarlos, leer en voz alta una indicación de edición o dejar una idea que no sirve para otro caso.",
+      "verified_by": "test_first_draft cubre las indicaciones dentro de la voz, el trabajo que solo existe para el ejemplo, sus formas válidas, el caso nuevo y el borrador de referencia con una cifra sin fuente y otra documentada. test_script_kit lo guarda con el kit real. test_review_trials cuida que el banco no revele respuestas. Trece mutaciones detectadas. Las lecturas ciegas del banco y la escucha en voz alta quedan pendientes.",
+      "files": [
+        "skill-rules/preproduccion.md",
+        "skill-rules/revisor-guion.md",
+        "skill-rules/estudios/first-draft.json",
+        "skill-rules/estudios/first-draft.review.json",
+        "verification/script_lint/spoken.py",
+        "verification/script_lint/progress.py",
+        "verification/script_lint/critique.py",
+        "verification/script_report.py",
+        "verification/review_trials/trials.py",
+        "verification/tests/test_first_draft.py",
+        "verification/tests/test_review_trials.py"
+      ]
     }
   ],
   "renamed_paths": [

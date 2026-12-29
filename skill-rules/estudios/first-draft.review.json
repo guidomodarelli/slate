@@ -1,0 +1,402 @@
+{
+  "fingerprint": "a3222b638be6053cb3372588a20c8eaadfa5ee28f3e3b90898f631ff69fd0568",
+  "profile": "guido",
+  "viewer": "Quien vende seguros de autos y acorta con inteligencia artificial las publicaciones que redactó.",
+  "scope": "focused",
+  "subniche": "Productores que publican ofertas con condiciones en sus redes",
+  "need": "Publicar un texto más corto sin ofrecer algo distinto de lo que escribió.",
+  "topic": "Acortar publicaciones",
+  "purpose": {
+    "change": "La próxima vez que acorte una oferta va a poder encontrar qué condición desapareció antes de publicarla.",
+    "at": "B5",
+    "quote": "pedile también que te muestre qué sacó",
+    "start": {
+      "at": "B2",
+      "quote": "le pasaste la primera a la inteligencia artificial"
+    },
+    "manualWork": "Comparar palabra por palabra el texto largo con el corto. Con dos frases alcanza con mirar. En una publicación con varias condiciones, la lista de lo quitado dice dónde revisar.",
+    "humanDecision": {
+      "at": "B6",
+      "field": "shot",
+      "quote": "El productor vuelve a escribir «hasta» antes de publicar."
+    }
+  },
+  "use": {
+    "at": "B5",
+    "quote": "cuando le pidas que te acorte algo, pedile también que te muestre qué sacó"
+  },
+  "discardedPatterns": [
+    {
+      "ids": [
+        1,
+        2,
+        4,
+        6,
+        9
+      ],
+      "reason": "Una sola palabra no sostiene una lista, un plazo, una prohibición general ni un resultado medido."
+    },
+    {
+      "ids": [
+        5,
+        7,
+        10
+      ],
+      "reason": "El caso es un ejemplo. No hay una historia propia ni una objeción documentada."
+    }
+  ],
+  "exploration": [
+    {
+      "motive": "contraste",
+      "says": "¿Ves la diferencia entre estas dos publicaciones?",
+      "question": "¿Qué cambió si parecen iguales?",
+      "owes": "Se ven primero las dos placas y B1 dice la palabra que falta. De la comparación en un mismo encuadre se toma dejar quieto todo lo demás.",
+      "kept": "G1"
+    },
+    {
+      "motive": "decision",
+      "says": "¿Publicarías las dos así como están?",
+      "question": "¿Qué tendría de malo una de las dos?",
+      "owes": "Mostrar en B4 qué va a esperar el cliente con la segunda.",
+      "kept": "G2"
+    },
+    {
+      "motive": "sorpresa",
+      "says": "Le pediste que te acortara la publicación y te terminó cambiando la oferta.",
+      "question": "¿Cómo puede cambiar una oferta por acortarla?",
+      "owes": "Mostrar la palabra quitada en B3 sin volver a anunciar que la oferta cambió.",
+      "kept": "G3"
+    },
+    {
+      "motive": "riesgo",
+      "says": "Un cliente te puede exigir un descuento que nunca quisiste dar.",
+      "question": "¿Me puede pasar a mí?",
+      "owes": "Un reclamo real con su fuente.",
+      "discarded": "No hay un caso documentado y sin eso queda en una amenaza."
+    },
+    {
+      "motive": "accion",
+      "says": "Agregale una línea a tu pedido cada vez que acortes un texto.",
+      "question": "¿Qué línea?",
+      "owes": "Dar la frase enseguida y mostrar qué devuelve.",
+      "discarded": "Da la solución antes de que se entienda para qué hace falta."
+    }
+  ],
+  "proofs": {
+    "word": {
+      "kind": "comparison",
+      "at": "B1",
+      "quote": "En una dice «Hasta 20% de descuento». En la otra, «20% de descuento».",
+      "origin": "example",
+      "condition": {
+        "at": "B1",
+        "field": "card",
+        "quote": "Ejemplo"
+      },
+      "scope": "Muestra que las dos ofertas difieren en una palabra. No acredita una promoción real ni un fallo observado de una herramienta."
+    },
+    "client": {
+      "kind": "outcome",
+      "at": "B4",
+      "quote": "Si a un cliente le aparece la segunda, ¿cuánto descuento va a esperar que le hagas?",
+      "origin": "example",
+      "condition": {
+        "at": "B1",
+        "field": "card",
+        "quote": "Ejemplo"
+      },
+      "scope": "Plantea qué entendería alguien que lee solo la versión corta. No cuenta un reclamo que haya pasado."
+    },
+    "removed": {
+      "kind": "cause",
+      "at": "B3",
+      "quote": "Te sacó una palabra. Una sola.",
+      "origin": "example",
+      "condition": {
+        "at": "B2",
+        "quote": "imaginá"
+      },
+      "scope": "Explica cómo cambia la oferta en este ejemplo. No dice con qué frecuencia ocurre."
+    },
+    "ask": {
+      "kind": "method",
+      "at": "B5",
+      "quote": "cuando le pidas que te acorte algo, pedile también que te muestre qué sacó",
+      "origin": "example",
+      "condition": {
+        "at": "B2",
+        "quote": "imaginá"
+      },
+      "scope": "Enseña qué pedir. La lista de lo quitado también puede venir incompleta, así que la decisión sigue siendo de quien publica."
+    }
+  },
+  "openings": [
+    {
+      "mode": "intrigue",
+      "trigger": "la diferencia",
+      "emotion": "curiosidad",
+      "recognition": {
+        "at": "G",
+        "quote": "estas dos publicaciones"
+      },
+      "pattern": {
+        "id": 11,
+        "motive": "contraste",
+        "fit": "Pide comparar dos placas iguales salvo una palabra, que está a la vista."
+      },
+      "promise": "¿Qué tienen de distinto las dos publicaciones?",
+      "answer": "word",
+      "expects": "comparison",
+      "reason": "La primera línea lee las dos ofertas y deja oír la palabra que falta.",
+      "clue": {
+        "at": "G",
+        "field": "shot",
+        "quote": "Las dos publicaciones aparecen juntas"
+      },
+      "next": [
+        {
+          "trigger": {
+            "at": "B2",
+            "quote": "lo único que le pediste"
+          },
+          "promise": "¿Qué le cambia al cliente si solo acortó?",
+          "expects": "outcome",
+          "answer": "client"
+        },
+        {
+          "trigger": {
+            "at": "B4",
+            "quote": "cuánto descuento va a esperar"
+          },
+          "promise": "¿Cómo me doy cuenta antes de publicar?",
+          "expects": "method",
+          "answer": "ask"
+        }
+      ]
+    },
+    {
+      "mode": "intrigue",
+      "trigger": "Publicarías las dos",
+      "emotion": "duda",
+      "recognition": {
+        "at": "G",
+        "field": "shot",
+        "quote": "Un dedo queda sobre el botón de publicar"
+      },
+      "pattern": {
+        "id": 3,
+        "motive": "decision",
+        "fit": "Pone a elegir antes de explicar qué cambia entre una y otra."
+      },
+      "promise": "¿Qué pasaría si publico la segunda?",
+      "answer": "client",
+      "expects": "outcome",
+      "reason": "La cuarta línea muestra qué va a esperar quien lea la versión corta.",
+      "clue": {
+        "at": "G",
+        "field": "shot",
+        "quote": "con las dos versiones a la vista"
+      },
+      "next": [
+        {
+          "trigger": {
+            "at": "B4",
+            "quote": "cuánto descuento va a esperar"
+          },
+          "promise": "¿Cómo me doy cuenta antes de publicar?",
+          "expects": "method",
+          "answer": "ask"
+        }
+      ]
+    },
+    {
+      "mode": "intrigue",
+      "trigger": "te terminó cambiando la oferta",
+      "emotion": "sorpresa",
+      "recognition": {
+        "at": "G",
+        "quote": "Le pediste que te acortara la publicación"
+      },
+      "pattern": {
+        "id": 8,
+        "motive": "sorpresa",
+        "fit": "Cuenta la consecuencia primero y deja por descubrir cómo pasó."
+      },
+      "promise": "¿Cómo puede cambiar la oferta si solo pedí acortarla?",
+      "answer": "removed",
+      "expects": "cause",
+      "reason": "La tercera línea muestra la única palabra que se fue.",
+      "clue": {
+        "at": "G",
+        "field": "shot",
+        "quote": "espera el descuento completo"
+      },
+      "next": [
+        {
+          "trigger": {
+            "at": "B3",
+            "quote": "Una sola"
+          },
+          "promise": "¿Qué va a esperar el cliente por esa palabra?",
+          "expects": "outcome",
+          "answer": "client"
+        },
+        {
+          "trigger": {
+            "at": "B4",
+            "quote": "cuánto descuento va a esperar"
+          },
+          "promise": "¿Cómo me doy cuenta antes de publicar?",
+          "expects": "method",
+          "answer": "ask"
+        }
+      ]
+    }
+  ],
+  "visualStory": {
+    "creator": "Equipo de dirección",
+    "idea": {
+      "message": "Al acortar una oferta puede perderse la palabra que la limita.",
+      "understanding": "Qué pedir para ver lo que se quitó.",
+      "emotion": "Sorpresa por lo poco que cambió.",
+      "memory": "La palabra «hasta» que se cae del texto.",
+      "change": "La publicación corta recupera su condición antes de salir.",
+      "situation": "Dos versiones de una misma publicación en el teléfono.",
+      "benefit": "Se publica lo que se quiso ofrecer."
+    },
+    "hooks": [
+      {
+        "spoken": "¿Ves la diferencia",
+        "frame": "Dos publicaciones con el mismo diseño, lado a lado.",
+        "at": 0.2,
+        "action": "Las dos placas se acercan hasta quedar alineadas.",
+        "focus": "El renglón del descuento.",
+        "curiosity": "¿Qué cambió?",
+        "payoff": "La palabra que falta se ilumina."
+      },
+      {
+        "spoken": "¿Publicarías las dos",
+        "frame": "Un dedo está por tocar el botón de publicar.",
+        "at": 0.25,
+        "action": "El dedo frena y duda entre las dos versiones.",
+        "focus": "El botón de publicar.",
+        "curiosity": "¿Qué tendría de malo una?",
+        "payoff": "La clienta marca el 20 en la calculadora."
+      },
+      {
+        "spoken": "Le pediste que te acortara",
+        "frame": "Una clienta sostiene el teléfono con la publicación corta.",
+        "at": 0.3,
+        "action": "La clienta señala el descuento y extiende la mano.",
+        "focus": "El teléfono con la oferta.",
+        "curiosity": "¿Cómo cambió la oferta?",
+        "payoff": "«Hasta» se desprende del texto original."
+      }
+    ],
+    "self_check": {
+      "problem": "Las dos publicaciones parecen iguales.",
+      "connection": "La clienta lee la misma placa que se vio al principio.",
+      "transformation": "Una palabra se desprende y después vuelve.",
+      "result": "Se publica la oferta con su condición.",
+      "interest": "Se busca la diferencia antes de oírla.",
+      "blind_spot": "Sin leer las placas no se entiende qué cambió.",
+      "revision": "Dejar quietas las placas hasta que se puedan leer."
+    },
+    "scenes": [
+      {
+        "id": "placas",
+        "at": 0,
+        "until": 8,
+        "essential": true,
+        "goal": "Comparar las dos ofertas",
+        "action": "Las placas se alinean y se ilumina el renglón que cambia.",
+        "focus": "El renglón del descuento.",
+        "understood": "Las dos dicen casi lo mismo.",
+        "emotion": "Curiosidad",
+        "curiosity": "¿Qué falta?",
+        "framing": "Las dos placas a la misma altura.",
+        "continuity": "La primera placa entra después en el chat.",
+        "narration": "Lee las dos ofertas.",
+        "sound": "Un toque suave en cada placa.",
+        "text": [
+          {
+            "id": "oferta",
+            "value": "Hasta 20% de descuento",
+            "source": "objeto",
+            "role": "informativo",
+            "glance": true,
+            "competes": false,
+            "substitutes": false,
+            "purpose": "Es la oferta que se compara.",
+            "without": "No hay nada que comparar.",
+            "simplify": "Solo el renglón del descuento."
+          }
+        ],
+        "load": "Un renglón por placa.",
+        "dependency": "baja"
+      },
+      {
+        "id": "recorte",
+        "at": 8,
+        "until": 19,
+        "essential": true,
+        "goal": "Ver qué se perdió",
+        "action": "La palabra se desprende y el renglón se cierra sobre el hueco.",
+        "focus": "La palabra que cae.",
+        "understood": "El recorte sacó la condición.",
+        "emotion": "Sorpresa",
+        "curiosity": "¿Qué va a entender el cliente?",
+        "framing": "Detalle del renglón.",
+        "continuity": "Es la misma placa del comienzo.",
+        "narration": "Aclara que es un caso imaginado.",
+        "sound": "Un desprendimiento corto, lejos de la palabra «una».",
+        "text": [],
+        "load": "Un solo movimiento.",
+        "dependency": "baja"
+      },
+      {
+        "id": "vuelta",
+        "at": 19,
+        "until": 41,
+        "essential": true,
+        "goal": "Recuperar la condición",
+        "action": "La clienta calcula el descuento y el productor devuelve la palabra a su lugar.",
+        "focus": "La mano que escribe.",
+        "understood": "Revisar lo quitado evita ofrecer otra cosa.",
+        "emotion": "Alivio",
+        "curiosity": "¿Queda igual que al principio?",
+        "framing": "De la clienta al teléfono del productor.",
+        "continuity": "La placa termina como la primera.",
+        "narration": "Da el pedido que hay que sumar.",
+        "sound": "Teclado breve.",
+        "text": [],
+        "load": "Una acción por persona.",
+        "dependency": "baja"
+      }
+    ]
+  },
+  "claims": [
+    {
+      "kind": "comparison",
+      "at": "B1",
+      "quote": "En una dice «Hasta 20% de descuento». En la otra, «20% de descuento».",
+      "origin": "example",
+      "condition": {
+        "at": "B1",
+        "field": "card",
+        "quote": "Ejemplo"
+      },
+      "scope": "El porcentaje es parte del ejemplo. No es una promoción real."
+    }
+  ],
+  "delivers": [
+    {
+      "at": "B1",
+      "quote": "Hasta 20% de descuento"
+    },
+    {
+      "at": "B1",
+      "quote": "En la otra, «20% de descuento»"
+    }
+  ]
+}

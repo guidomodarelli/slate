@@ -230,7 +230,7 @@ class ProgressTests(unittest.TestCase):
             for value in (review["proofs"]["time"], *review["critique"]["map"], *review["critique"]["contrast"],
                           *review["critique"]["perspectives"].values(),
                           *review["critique"]["scores"].values(), review["purpose"], review["use"], review["benefit"],
-                          review["deliverable"], review["critique"]["action"]):
+                          review["deliverable"], review["critique"]["action"], review["critique"]["transfer"]):
                 if value.get("at") in ("B2", "B3"):
                     value["at"] = f"B{int(value['at'][1]) + 1}"
             review["critique"]["map"][1:1] = marks

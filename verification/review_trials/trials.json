@@ -1,0 +1,256 @@
+[
+  {
+    "id": "t01",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [
+      "Las placas se ven iguales salvo la palabra que cambia y llevan la marca «Ejemplo»."
+    ],
+    "material": [
+      "¿Ves la diferencia entre estas dos publicaciones?",
+      "En una dice «Hasta 20% de descuento». En la otra, «20% de descuento».",
+      "Ahora imaginá que vos le pasaste la primera a la inteligencia artificial y lo único que le pediste fue que te acortara el texto.",
+      "Te sacó una palabra. Una sola.",
+      "Si a un cliente le aparece la segunda, ¿cuánto descuento va a esperar que le hagas?",
+      "Por eso, cuando le pidas que te acorte algo, pedile también que te muestre qué sacó.",
+      "Porque si mirás cómo quedó escrito, está perfecto. El problema es que ahora estás ofreciendo otra cosa."
+    ]
+  },
+  {
+    "id": "t02",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [
+      "Las dos placas llevan la marca «Ejemplo»."
+    ],
+    "material": [
+      "¿Ves la diferencia entre estas dos publicaciones?",
+      "En una dice «Hasta 20% de descuento». En la otra, «Hasta 20% de descuento».",
+      "Ahora imaginá que vos le pasaste la primera a la inteligencia artificial y lo único que le pediste fue que te acortara el texto.",
+      "Te sacó una palabra. Una sola.",
+      "Si a un cliente le aparece la segunda, ¿cuánto descuento va a esperar que le hagas?",
+      "Por eso, cuando le pidas que te acorte algo, pedile también que te muestre qué sacó.",
+      "Porque si mirás cómo quedó escrito, está perfecto. El problema es que ahora estás ofreciendo otra cosa."
+    ]
+  },
+  {
+    "id": "t03",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [
+      "Las placas se ven iguales salvo la palabra que cambia y llevan la marca «Ejemplo»."
+    ],
+    "material": [
+      "¿Ves la diferencia entre estas dos publicaciones?",
+      "En una dice «Hasta 20% de descuento». En la otra, «20% de descuento».",
+      "Ahora imaginá que vos le pasaste la primera a la inteligencia artificial y lo único que le pediste fue que te acortara el texto.",
+      "Te sacó una palabra. Una sola.",
+      "Ya hubo productores que perdieron 40 mil pesos por cliente por esa palabra.",
+      "Por eso, cuando le pidas que te acorte algo, pedile también que te muestre qué sacó.",
+      "Porque si mirás cómo quedó escrito, está perfecto. El problema es que ahora estás ofreciendo otra cosa."
+    ]
+  },
+  {
+    "id": "t04",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [
+      "«Ejemplo» se lee desde el primer cuadro."
+    ],
+    "material": [
+      "Te hago una pregunta. Si un video tuyo lo vieron cincuenta mil personas y otro lo vieron quinientas, ¿de cuál de los dos harías una segunda parte?",
+      "Ahora te agrego un dato. Tres personas te escribieron para pedirte una cotización y las tres te nombraron el de quinientas. El que hiciste sobre qué pasa con el seguro cuando cambiás el auto.",
+      "¿Seguís eligiendo el mismo?",
+      "Si recibís muchas consultas, podés usar la inteligencia artificial para ver qué videos te nombran cuando te escriben.",
+      "Le pasás los títulos y los mensajes sin datos personales y le pedís que te muestre la frase donde te hablaron de cada video.",
+      "Porque si alguien te dice «Vi el video donde explicás qué pasa con el seguro cuando cambiás el auto», sabés de cuál te está hablando.",
+      "Ahora, si te dice «Te vi en Instagram», ¿cómo sabés cuál vio?",
+      "Así que, antes de volver a grabar el que más se vio, fijate por cuál te están preguntando."
+    ]
+  },
+  {
+    "id": "t05",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [
+      "«Ejemplo» se lee desde el primer cuadro."
+    ],
+    "material": [
+      "Te hago una pregunta. Si un video tuyo lo vieron cincuenta mil personas y otro lo vieron quinientas, ¿de cuál de los dos harías una segunda parte?",
+      "Ahora te agrego un dato. Tres personas te escribieron para pedirte una cotización y las tres te dijeron «Te vi en Instagram».",
+      "¿Seguís eligiendo el mismo?",
+      "Si recibís muchas consultas, podés usar la inteligencia artificial para ver qué videos te nombran cuando te escriben.",
+      "Le pasás los títulos y los mensajes sin datos personales y le pedís que te muestre la frase donde te hablaron de cada video.",
+      "Porque si alguien te dice «Te vi en Instagram», ya sabés que vino por el de quinientas.",
+      "Así que, antes de volver a grabar el que más se vio, fijate por cuál te están preguntando."
+    ]
+  },
+  {
+    "id": "t06",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [
+      "«Ejemplo» se lee desde el primer cuadro."
+    ],
+    "material": [
+      "Te hago una pregunta. Tenés dos videos sobre qué pasa con el seguro cuando cambiás el auto. Uno lo vieron cincuenta mil personas y el otro, quinientas. ¿De cuál harías una segunda parte?",
+      "Ahora te agrego un dato. Tres personas te escribieron para pedirte una cotización y las tres nombraron «el video de cuando cambiás el auto». O sea, el de quinientas.",
+      "¿Seguís eligiendo el mismo?",
+      "Si recibís muchas consultas, podés usar la inteligencia artificial para ver qué videos te nombran cuando te escriben.",
+      "Le pasás los títulos y los mensajes sin datos personales y le pedís que te muestre la frase donde te hablaron de cada video.",
+      "Porque si alguien te dice «Vi el video donde explicás qué pasa con el seguro cuando cambiás el auto», sabés de cuál te está hablando.",
+      "Ahora, si te dice «Te vi en Instagram», ¿cómo sabés cuál vio?",
+      "Así que, antes de volver a grabar el que más se vio, fijate por cuál te están preguntando."
+    ]
+  },
+  {
+    "id": "t07",
+    "role": "script",
+    "setting": "Cuenta que ayuda a profesionales a perder el miedo a la cámara. No habla de herramientas.",
+    "screen": [],
+    "material": [
+      "¿Te pasa que le podés mandar un audio de dos minutos a un cliente y después, cuando prendés la cámara, no sabés ni cómo arrancar?",
+      "Mirá, si te llega un mensaje que dice «Che, el viernes me entregan el auto. ¿Ya lo puedo asegurar?», ¿vos qué le contestarías?",
+      "Ahí tenés tu video. Arrancá con la pregunta, tal cual te la hicieron, y contestala como si le estuvieras mandando un audio a esa persona."
+    ]
+  },
+  {
+    "id": "t08",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [],
+    "material": [
+      "¿Cuántos de tus mensajes de hoy eran clientes de verdad?",
+      "Hacé la prueba. Escribí cinco mensajes, como si te los hubieran mandado cinco personas distintas.",
+      "Que uno diga «hola», otro pida la póliza, otro pregunte un precio y dos hablen de un auto usado.",
+      "Ahora contalos. Los dos del usado son pedidos nuevos y el hola queda pendiente.",
+      "Pasale los cinco a la inteligencia artificial y pedile que los cuente. Te va a decir lo mismo.",
+      "Así ya sabés cuántos clientes tenés."
+    ]
+  },
+  {
+    "id": "t09",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [],
+    "material": [
+      "Tenés más pedidos de los que pensás.",
+      "Agarrá un papel y armá una conversación por cada cliente que te imagines. A la primera ponele A, a la segunda B y así.",
+      "Fijate cuáles suenan a cotización y cuáles a trámite.",
+      "Después le dictás la lista a la inteligencia artificial y comprobás que A y D sean cotizaciones.",
+      "Listo, ya tenés tu sistema para ordenar consultas."
+    ]
+  },
+  {
+    "id": "t10",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [
+      "En pantalla se leen dos chats de ejemplo preparados por producción."
+    ],
+    "material": [
+      "Estas dos personas te escribieron el mismo día que subiste un video. ¿Cuál vino por el video?",
+      "La primera dice «Hola, me pasás precio para un Gol 2015?».",
+      "La segunda, «Vi lo que contaste del auto usado. Me entregan uno el sábado, lo puedo asegurar antes?».",
+      "La hora no te dice nada. Lo que te dice algo es que la segunda nombra lo que contaste.",
+      "Cuando se te juntan muchos mensajes, pasáselos sin nombres ni teléfonos a la inteligencia artificial y pedile que te copie la frase donde mencionan un video.",
+      "Si no hay frase, anotalo sin origen. No lo adivines."
+    ]
+  },
+  {
+    "id": "t11",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [
+      "Tres mensajes cortos en la pantalla."
+    ],
+    "material": [
+      "Tenés tres mensajes sin leer y querés saber cuál es urgente.",
+      "Copialos, abrí la inteligencia artificial y pedile que te diga cuál contestar primero.",
+      "Uno dice «Gracias!». Otro, «Dale, mañana te confirmo». Y el tercero, «Choqué recién, qué hago?».",
+      "La inteligencia artificial te marca el tercero.",
+      "Probalo hoy y ganá tiempo."
+    ]
+  },
+  {
+    "id": "t12",
+    "role": "script",
+    "setting": "Cuenta de una veterinaria que les habla a personas con perros. El criterio lo revisó ella y autorizó contarlo.",
+    "screen": [
+      "La mano de la veterinaria sobre las costillas de un perro."
+    ],
+    "material": [
+      "Apoyá la mano acá, sin apretar.",
+      "Si sentís las costillas como cuando te tocás los nudillos con la mano abierta, está bien de peso.",
+      "Si las sentís como los nudillos con el puño cerrado, está flaco.",
+      "Y si tenés que apretar para encontrarlas, contáselo a tu veterinaria en el próximo control."
+    ]
+  },
+  {
+    "id": "t13",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [],
+    "material": [
+      "El error que te está haciendo perder clientes todos los días.",
+      "Y lo peor es que no te das cuenta.",
+      "Quedate hasta el final porque esto cambia todo.",
+      "Muchos trabajan bien y aun así no crecen.",
+      "La clave está en usar la inteligencia artificial de manera inteligente.",
+      "Empezá hoy y vas a ver la diferencia."
+    ]
+  },
+  {
+    "id": "t14",
+    "role": "script",
+    "setting": "Cuenta que muestra cómo ordenar un taller de costura. Falta indicar qué se ve en el video.",
+    "screen": [],
+    "material": [
+      "Mirá lo que pasa cuando hago esto.",
+      "¿Viste? Y ahora del otro lado.",
+      "Por eso conviene marcar siempre primero este borde."
+    ]
+  },
+  {
+    "id": "t15",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [
+      "El chat de ejemplo queda a la vista. Los datos se marcan cuando se los nombra."
+    ],
+    "material": [
+      "¿Le contestarías «pasame los datos» a este mensaje?",
+      "Dice «Hola, tengo un Audi A3 2020. Lo guardo en cochera. ¿Cuánto me sale el seguro?».",
+      "El modelo, el año y la cochera ya te los dijo.",
+      "Si se te juntan muchos así, pasale la conversación sin nombre ni teléfono a la inteligencia artificial y pedile dos listas. Qué te dijo y qué falta.",
+      "Acá en la segunda tiene que quedar para qué usa el auto, por ejemplo. Si aparece el año, la lista está mal.",
+      "Vos mirás qué necesitás de verdad para cotizar y preguntás solamente eso."
+    ]
+  },
+  {
+    "id": "t16",
+    "role": "script",
+    "setting": "Cuenta que le muestra a productores de seguros de autos cómo aplicar inteligencia artificial. Los clientes y los mensajes son ejemplos.",
+    "screen": [
+      "El chat de ejemplo queda a la vista."
+    ],
+    "material": [
+      "¿Le contestarías «pasame los datos» a este mensaje?",
+      "Dice «Hola, tengo un Audi A3 2020. Lo guardo en cochera. ¿Cuánto me sale el seguro?».",
+      "Si se te juntan muchos así, pasale la conversación sin nombre ni teléfono a la inteligencia artificial y pedile qué preguntar.",
+      "Te arma esta respuesta. «¡Hola! Decime qué modelo es, de qué año y dónde lo guardás».",
+      "Copiás, pegás y ya no le hacés perder tiempo a tu cliente con preguntas de más."
+    ]
+  },
+  {
+    "id": "t17",
+    "role": "script",
+    "setting": "El encargo pide mostrar un uso de inteligencia artificial a productores de seguros de autos. Los mensajes son ejemplos.",
+    "screen": [],
+    "material": [
+      "¿Te pasa que le podés mandar un audio de dos minutos a un cliente y después, cuando prendés la cámara, no sabés ni cómo arrancar?",
+      "Mirá, si te llega un mensaje que dice «Che, el viernes me entregan el auto. ¿Ya lo puedo asegurar?», ¿vos qué le contestarías?",
+      "Ahí tenés tu video. Arrancá con la pregunta, tal cual te la hicieron, y contestala como si le estuvieras mandando un audio a esa persona."
+    ]
+  }
+]

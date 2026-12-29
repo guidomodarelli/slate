@@ -77,6 +77,9 @@ def critiqued(packet=None):
                    "why": "Le sirve a quien tiene el auto en el taller."},
         "order": {"alternative": "Empezar por la hora de la foto y después el taller.", "keep": "original",
                   "why": "Sin el taller la hora no llama la atención."},
+        "transfer": {"case": "El auto estaba en un lavadero hasta las tres y la foto es de las dos.",
+                     "answer": "Pediría que revisen la hora con el ticket del lavadero.", "verdict": "solved",
+                     "at": "B3", "quote": "Compará los horarios"},
     }
     packet["review"]["critique"]["perspectives"]["skeptic"]["test"] = (
         "Sin la foto todavía hay una hora en el recibo, pero nada permite contrastarla.")

@@ -9,7 +9,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from script_lint.contrast import SUPPORTS  # noqa: E402
 from script_lint.critique import EXPOSED, OBJECTION, PERSPECTIVES, critique_key, has_countercheck  # noqa: E402
-from script_lint.progress import NOTHING  # noqa: E402
+from script_lint.progress import NOTHING, STUCK  # noqa: E402
 from script_lint.rubric import APPROVED, BLOCKED, PENDING, WEIGHTS, grade, total  # noqa: E402
 
 DECISIONS = {"priority": "grabarlo primero", "candidate": "listo para grabar", "rewrite": "reescribir el tramo débil",
@@ -104,6 +104,10 @@ def write(rounds):
     skeptic = critique["perspectives"]["skeptic"]
     if "test" in skeptic:
         lines.append(f"- Contraprueba en {skeptic['at']} · {skeptic['test']}")
+    transfer = critique["transfer"]
+    if "case" in transfer:
+        lines.append(f"- Con otro caso · {transfer['case']} → {transfer['answer']}"
+                     + (f" No alcanza. {transfer['fix']}" if transfer["verdict"] == STUCK else ""))
     for issue in critique["disagreements"]:
         positions = " / ".join(f"{side['by']} · {side['position']}" for side in issue["between"])
         lines.append(f"- {issue['about']} · {positions} → {issue.get('resolution') or 'Sin resolver'}")

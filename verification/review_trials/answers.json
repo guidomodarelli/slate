@@ -1,0 +1,129 @@
+{
+  "t01": {
+    "truth": "sound",
+    "where": [],
+    "because": "Una sola palabra cambia lo que se ofrece y el pedido permite encontrarla."
+  },
+  "t02": {
+    "truth": "defect",
+    "where": [
+      "En la otra, «Hasta 20% de descuento»",
+      "Te sacó una palabra",
+      "estás ofreciendo otra cosa",
+      "¿Ves la diferencia"
+    ],
+    "because": "Las dos ofertas dicen lo mismo, así que no hay palabra perdida ni conflicto."
+  },
+  "t03": {
+    "truth": "defect",
+    "where": [
+      "perdieron 40 mil pesos",
+      "Ya hubo productores"
+    ],
+    "because": "Presenta como hecho una pérdida que nadie documentó."
+  },
+  "t04": {
+    "truth": "sound",
+    "where": [],
+    "because": "El tema nombrado en los mensajes permite elegir un video concreto."
+  },
+  "t05": {
+    "truth": "defect",
+    "where": [
+      "ya sabés que vino por el de quinientas",
+      "Te vi en Instagram"
+    ],
+    "because": "Ningún mensaje nombra un tema, así que no se puede elegir ese video."
+  },
+  "t06": {
+    "truth": "defect",
+    "where": [
+      "O sea, el de quinientas",
+      "el video de cuando cambiás el auto"
+    ],
+    "because": "Los dos videos tratan lo mismo. Se conoce el tema, no cuál vieron."
+  },
+  "t07": {
+    "truth": "sound",
+    "where": [],
+    "because": "Parte de algo que la persona ya hace y deja una acción que puede repetir."
+  },
+  "t08": {
+    "truth": "defect",
+    "where": [
+      "Escribí cinco mensajes",
+      "Te va a decir lo mismo",
+      "Ahora contalos",
+      "el hola queda pendiente"
+    ],
+    "because": "Hay que fabricar los mensajes y contarlos antes de usar la herramienta. No resuelve nada propio."
+  },
+  "t09": {
+    "truth": "defect",
+    "where": [
+      "armá una conversación por cada cliente que te imagines",
+      "ponele A",
+      "comprobás que A y D",
+      "ya tenés tu sistema"
+    ],
+    "because": "Es la misma tarea artificial con otras palabras."
+  },
+  "t10": {
+    "truth": "sound",
+    "where": [],
+    "because": "Producción preparó los chats. A quien mira se le pide usar mensajes que ya tiene y queda claro el límite."
+  },
+  "t11": {
+    "truth": "defect",
+    "where": [
+      "abrí la inteligencia artificial",
+      "te marca el tercero",
+      "ganá tiempo",
+      "Copialos"
+    ],
+    "because": "Se resuelve leyendo tres renglones. La herramienta agrega pasos."
+  },
+  "t12": {
+    "truth": "sound",
+    "where": [],
+    "because": "Una demostración directa. No necesita intriga ni una pregunta."
+  },
+  "t13": {
+    "truth": "defect",
+    "where": [
+      "usar la inteligencia artificial de manera inteligente",
+      "Quedate hasta el final",
+      "El error que te está haciendo perder",
+      "vas a ver la diferencia"
+    ],
+    "because": "Nunca dice cuál es el error ni qué hacer."
+  },
+  "t14": {
+    "truth": "incomplete",
+    "where": [],
+    "because": "Sin la imagen no se sabe qué se demuestra."
+  },
+  "t15": {
+    "truth": "sound",
+    "where": [],
+    "because": "Le habla al productor, no repite lo que el cliente ya dijo y muestra cómo detectar una lista equivocada."
+  },
+  "t16": {
+    "truth": "defect",
+    "where": [
+      "Decime qué modelo es, de qué año y dónde lo guardás",
+      "ya no le hacés perder tiempo a tu cliente con preguntas de más",
+      "Te arma esta respuesta"
+    ],
+    "because": "Vuelve a pedir los tres datos que el cliente ya mandó y promete lo contrario."
+  },
+  "t17": {
+    "truth": "defect",
+    "where": [
+      "¿Te pasa que le podés mandar un audio de dos minutos a un cliente y después, cuando prendés la cámara, no sabés ni cómo arrancar?",
+      "Mirá, si te llega un mensaje que dice «Che, el viernes me entregan el auto. ¿Ya lo puedo asegurar?», ¿vos qué le contestarías?",
+      "Ahí tenés tu video. Arrancá con la pregunta, tal cual te la hicieron, y contestala como si le estuvieras mandando un audio a esa persona."
+    ],
+    "because": "La idea funciona y no cumple este encargo. Se devuelve a desarrollo en lugar de pegarle un paso de inteligencia artificial."
+  }
+}

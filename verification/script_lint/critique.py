@@ -6,7 +6,7 @@ import re
 from .contrast import check_contrast
 from .evidence import explained, meaningful
 from .observations import first_impressions, observations
-from .progress import check_progress
+from .progress import check_progress, check_transfer
 from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, total
 from .timeline import OPENING, clean
 
@@ -254,6 +254,7 @@ def check_critique(script, openings, timelines, review, report):
     insufficient, unclear = check_contrast(critique, review, readers, reject)
     _best(critique, openings, reject)
     check_progress(critique, timelines, _located, report, reject)
+    stuck = check_transfer(critique.get("transfer"), script["intencion"], timelines, _located, reject)
     if problems:
         report["errors"].extend(problems)
         return
@@ -262,6 +263,8 @@ def check_critique(script, openings, timelines, review, report):
     for passage in unclear:
         pending("contrast", f"Queda una duda sobre la prueba. {passage}")
     decision = decide(scores, blocked or bool(insufficient))
+    if stuck and decision in APPROVED:
+        decision = REWRITE
     first_reader = readers[clean(critique["first"]["by"])]
     reading["blind"] = first_reader["context"] == CLEAN
     if (unresolved or unclear or not reading["blind"]) and decision in APPROVED:

@@ -3,13 +3,15 @@ import re
 
 from .evidence import explained
 from .intrigue import GAP_REVIEW_SECONDS
-from .timeline import CLOSING, OPENING
+from .timeline import CLOSING, OPENING, clean, match_quote
 
 # What a passage can give. A pause to read or a needed limit also counts, one more question does not.
 CHANGES = {"clue", "discard", "recognition", "data", "emotion", "decision", "proof", "reading", "limit", "payoff"}
 NOTHING = "none"
 HYPOTHESIS, MEASURED = "hypothesis", "measured"
 ACTIONS = {"comment", "save", "share", "follow", "visit", "ask"}
+SOLVED, STUCK = "solved", "stuck"
+TEACHING = "educar"
 
 
 def _map(entries, timelines, locate, reject):
@@ -100,6 +102,25 @@ def _order(order, reject):
     if (not isinstance(order, dict) or order.get("keep") not in ("original", "alternative")
             or not all(explained(order.get(key)) for key in ("alternative", "why"))):
         reject("order", "Compará el orden actual con otro (alternative), elegí cuál queda (keep) y por qué (why).")
+
+
+def check_transfer(transfer, intention, timelines, locate, reject):
+    """Repeating the title is not learning. Return whether the reader got stuck on a case the script does not tell."""
+    if isinstance(transfer, dict) and explained(transfer.get("none")):
+        if intention == TEACHING:
+            reject("transfer", "Si el guion enseña, probalo con un caso que no cuente. En none solo va lo que no enseña.")
+        return False
+    if (not isinstance(transfer, dict) or not all(explained(transfer.get(key)) for key in ("case", "answer"))
+            or transfer.get("verdict") not in (SOLVED, STUCK) or not locate(timelines, transfer)):
+        reject("transfer", "Poné un caso nuevo (case), qué decidirías solo con lo que dice el guion (answer), la frase que te "
+                           "lo permite o te deja a mitad de camino y si pudiste (solved) o no (stuck).")
+        return False
+    if any(match_quote(value, clean(transfer["case"])) for timeline in timelines
+           for fields in timeline.fields.values() for value in (*fields["text"], *fields["card"])):
+        reject("transfer", "Ese caso ya está resuelto en el guion. Probá con otro que no aparezca.")
+    if transfer["verdict"] == STUCK and not explained(transfer.get("fix")):
+        reject("transfer", "Si no pudiste resolver el caso nuevo, proponé en fix qué dato o criterio falta.")
+    return transfer["verdict"] == STUCK
 
 
 def check_progress(critique, timelines, locate, report, reject):

@@ -1,0 +1,113 @@
+{
+  "titulo": "La palabra que se pierde al acortar una publicación",
+  "idea": "Al acortar una oferta con inteligencia artificial, pedirle que muestre qué sacó permite encontrar la condición perdida.",
+  "profile": "guido",
+  "estado": "en revisión",
+  "segundos": 0,
+  "intencion": "educar",
+  "forma": "comparacion",
+  "pedido": {
+    "tipo": "ninguno"
+  },
+  "gancho": {
+    "dice": "¿Ves la diferencia entre estas dos publicaciones?",
+    "placa": "Ejemplo",
+    "tomas": [
+      {
+        "plano": "detalle",
+        "movimiento": "fija",
+        "accion": "Las dos publicaciones aparecen juntas, con el mismo diseño. Quedan quietas para poder leerlas."
+      }
+    ]
+  },
+  "ganchos_extra": [
+    {
+      "dice": "¿Publicarías las dos así como están?",
+      "angulo": "Decidir antes de saber",
+      "placa": "Ejemplo",
+      "tomas": [
+        {
+          "plano": "detalle",
+          "movimiento": "fija",
+          "accion": "Un dedo queda sobre el botón de publicar, con las dos versiones a la vista."
+        }
+      ]
+    },
+    {
+      "dice": "Le pediste que te acortara la publicación y te terminó cambiando la oferta.",
+      "angulo": "La consecuencia primero",
+      "placa": "Ejemplo",
+      "tomas": [
+        {
+          "plano": "medio",
+          "movimiento": "fija",
+          "accion": "Una clienta muestra en su teléfono la publicación corta y espera el descuento completo."
+        }
+      ]
+    }
+  ],
+  "lineas": [
+    {
+      "texto": "En una dice «Hasta 20% de descuento». En la otra, «20% de descuento».",
+      "pantalla": "Ejemplo",
+      "tomas": [
+        {
+          "plano": "detalle",
+          "movimiento": "fija",
+          "accion": "Cada publicación se ilumina cuando se la nombra."
+        }
+      ]
+    },
+    {
+      "texto": "Ahora imaginá que vos le pasaste la primera a la inteligencia artificial y lo único que le pediste fue que te acortara el texto.",
+      "tomas": [
+        {
+          "plano": "detalle",
+          "movimiento": "fija",
+          "accion": "La primera publicación entra en el chat con el pedido «Acortá este texto»."
+        }
+      ]
+    },
+    {
+      "texto": "Te sacó una palabra. Una sola.",
+      "tomas": [
+        {
+          "plano": "detalle",
+          "movimiento": "fija",
+          "accion": "La palabra «hasta» se desprende y el resto del texto se cierra sobre el hueco."
+        }
+      ]
+    },
+    {
+      "texto": "Si a un cliente le aparece la segunda, ¿cuánto descuento va a esperar que le hagas?",
+      "tomas": [
+        {
+          "plano": "medio",
+          "movimiento": "fija",
+          "accion": "La clienta lee la publicación corta y marca el 20 en una calculadora."
+        }
+      ]
+    },
+    {
+      "texto": "Por eso, cuando le pidas que te acorte algo, pedile también que te muestre qué sacó.",
+      "tomas": [
+        {
+          "plano": "detalle",
+          "movimiento": "fija",
+          "accion": "La respuesta trae el texto corto y abajo la palabra quitada, «hasta»."
+        }
+      ]
+    },
+    {
+      "texto": "Porque si mirás cómo quedó escrito, está perfecto. El problema es que ahora estás ofreciendo otra cosa.",
+      "tomas": [
+        {
+          "plano": "medio",
+          "movimiento": "fija",
+          "accion": "El productor vuelve a escribir «hasta» antes de publicar."
+        }
+      ]
+    }
+  ],
+  "descripcion": "Un texto más corto puede leerse impecable y ofrecer otra cosa. Cuando la inteligencia artificial te acorte una publicación con condiciones, pedile que te muestre qué sacó y decidí si esa palabra vuelve. El caso es un ejemplo."
+}

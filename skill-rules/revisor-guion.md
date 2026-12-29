@@ -77,6 +77,7 @@ En `question` anotá qué se sigue preguntando quien mira al terminar el tramo, 
 
 - **`risk`, el primer lugar donde alguien se iría.** Citá la frase, el motivo (`why`), el cambio (`fix`) y el efecto que esperás (`effect`). Es `basis: "hypothesis"` hasta que alguien lo mire. `"measured"` requiere la fuente en `source`. Lo mismo vale para las emociones, la confianza o las ganas de compartir. Si no hay un riesgo claro, explicalo en `none`.
 - **`action`, lo que le saldría hacer sin que se lo pidan.** Elegí una sola entre `comment`, `save`, `share`, `follow`, `visit` y `ask`, acorde al objetivo, y citá qué parte lo provoca. El pedido final no cuenta. Puede no haber ninguna.
+- **`transfer`, otro caso.** Repetir el título no es aprender. Inventá una situación parecida que el guion no cuente (`case`) y resolvela solo con lo que dice (`answer`), citando la frase que usaste. Si pudiste, `verdict: "solved"`. Si no, `"stuck"` y en `fix` el dato o criterio mínimo que falta. Con `stuck` el guion no se aprueba. Si la pieza no enseña, explicalo en `none`. Con `educar` no se puede omitir.
 - **`order`, otro orden posible.** Contá la alternativa, cuál queda (`original` o `alternative`) y por qué.
 
 ## El contraste de las pruebas
@@ -151,6 +152,7 @@ En `critique`, dentro de la [revisión privada](../verification/script_lint/READ
     "risk": {"at": "B2", "quote": "…", "why": "…", "fix": "…", "effect": "…", "basis": "hypothesis"},
     "contrast": [{"by": "Lectura externa", "at": "B2", "field": "text", "quote": "…", "concludes": "…", "verdict": "supports"}],
     "action": {"kind": "share", "at": "B1", "quote": "…", "why": "…"},
+    "transfer": {"case": "…", "answer": "…", "verdict": "solved", "at": "B2", "quote": "…"},
     "order": {"alternative": "…", "keep": "original", "why": "…"},
     "best": {"at": "G2", "why": "…"},
     "proposal": "…"
