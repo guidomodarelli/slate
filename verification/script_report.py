@@ -99,7 +99,8 @@ def write(rounds):
     lines += [f"- {name.capitalize()}: {view['finding']} → {view['fix']}" for name, view in objections] or [
         "- Ninguna de las seis miradas encontró una objeción."]
     lines += [f"- El control marca: {error}" for error in kept["errors"]]
-    lines += [f"- Impide aprobar: {entry['why']} → {entry['fix']}" for entry in critique["blockers"]]
+    lines += [f"- {'Error comprobado' if 'fact' in entry else 'Impide aprobar'} en {entry['at']} «{entry['quote']}»: "
+              f"{entry['why']} → {entry['fix']}" for entry in critique["blockers"]]
     lines += [f"- La prueba de {entry['at']} «{entry['quote']}» no cierra. Demuestra que {entry['concludes']} Falta: "
               f"{entry['missing']}" for entry in critique["contrast"] if entry["verdict"] != SUPPORTS]
     lines += [f"- {reader['by']} ya conocía parte del guion: {reader['saw']}" for reader in critique["readers"]

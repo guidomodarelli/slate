@@ -4523,6 +4523,24 @@
         "verification/read_script.py",
         "skill-rules/revisor-guion.md"
       ]
+    },
+    {
+      "id": "M133",
+      "title": "Separá un error comprobado de una opinión y de una estimación en cada lectura",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "Tarea K06, guidomodarelli/ekia#172.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "El informe devolvía la decisión y el promedio. Para saber qué frase tenía un error, una objeción o un riesgo sin medir había que abrir la revisión privada.",
+      "verified_by": "Las pruebas de test_script_critique.py cubren los tres tipos, un rechazo con diez de promedio, una nota pendiente, la primera impresión y que el material con el que se comprobó un error no salga de la revisión.",
+      "files": [
+        "verification/script_lint/observations.py",
+        "verification/script_lint/critique.py",
+        "verification/script_report.py",
+        "skill-rules/revisor-guion.md"
+      ]
     }
   ],
   "renamed_paths": [

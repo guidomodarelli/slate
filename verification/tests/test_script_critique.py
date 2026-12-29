@@ -91,8 +91,10 @@ class CritiqueTests(unittest.TestCase):
         report = check(critiqued())
         self.assertEqual(report["errors"], [])
         self.assertEqual(report["warnings"], [])
-        self.assertEqual(report["reading"], {"decision": "candidate", "score": "8", "approved": True,
-                                             "critique": critique_key(critiqued()["review"]["critique"])})
+        reading = report["reading"]
+        self.assertEqual((reading["decision"], reading["score"], reading["approved"], reading["pendingScores"]),
+                         ("candidate", "8", True, []))
+        self.assertEqual(reading["critique"], critique_key(critiqued()["review"]["critique"]))
 
     def test_the_author_cannot_approve_alone_even_with_a_different_spelling(self):
         packet = critiqued()
@@ -257,6 +259,75 @@ class RubricTests(unittest.TestCase):
             scores["interaction"] = invalid
             with self.subTest(invalid=invalid):
                 self.assertTrue(any("critique.score.interaction" in issue for issue in check(packet)["errors"]))
+
+
+class ObservationTests(unittest.TestCase):
+    """What a page can place next to each phrase."""
+
+    def test_an_error_an_opinion_and_a_prediction_are_told_apart(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        critique["scores"] = scored(10)
+        critique["blockers"] = [
+            {"at": "B2", "quote": "las once", "why": "La foto dice las diez.", "fix": "Decir las diez.",
+             "fact": "Foto autorizada, abajo a la derecha."},
+            {"at": "G2", "quote": "una pista", "why": "Anuncia algo que no se muestra.", "fix": "Mostrar la pista."}]
+        critique["perspectives"]["skeptic"].update(verdict="objection", fix="Aclarar que no prueba quién manejaba.")
+        critique["map"][0].update(change="none", fix="Sacar el taller.")
+        report = check(packet)
+        self.assertEqual(report["errors"], [])
+        # the best average does not lift a rejection
+        self.assertEqual((report["reading"]["decision"], report["reading"]["score"], report["reading"]["approved"]),
+                         ("blocked", "10", False))
+        found = report["reading"]["observations"]
+        self.assertEqual([(entry["kind"], entry["at"], entry["quote"]) for entry in found], [
+            ("error", "B2", "las once"), ("editorial", "G2", "una pista"),
+            ("editorial", "B2", "La foto es de las once"), ("editorial", "B1", "en el taller"),
+            ("estimate", "B1", "en el taller")])
+        self.assertEqual({key for entry in found for key in entry}, {"at", "field", "quote", "kind", "reason", "fix"})
+        self.assertTrue(all(entry["reason"] and entry["fix"] for entry in found))
+        # how it was checked can name private material
+        self.assertNotIn("Foto autorizada", json.dumps(report["reading"], ensure_ascii=False))
+
+    def test_a_measured_risk_is_no_longer_a_prediction_and_a_weak_proof_is_an_objection(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        critique["risk"].update(basis="measured", source="Retención del segundo 4 en la prueba.")
+        weak = critique["contrast"][0]
+        weak.update(verdict="insufficient", missing="Falta la hora del comprobante.")
+        reading = check(packet)["reading"]
+        self.assertEqual([entry["kind"] for entry in reading["observations"]], ["editorial", "editorial"])
+        self.assertEqual(reading["observations"][0]["fix"], "Falta la hora del comprobante.")
+        self.assertEqual(reading["observations"][0]["field"], weak["field"])
+
+    def test_a_clean_reading_leaves_only_what_was_found(self):
+        packet = critiqued()
+        packet["review"]["critique"]["risk"] = {"none": "Cada tramo agrega una hora distinta para comparar."}
+        self.assertEqual(check(packet)["reading"]["observations"], [])
+
+    def test_the_first_impression_stays_as_it_was_and_says_if_it_was_blind(self):
+        packet = critiqued()
+        reading = check(packet)["reading"]
+        written = packet["review"]["critique"]["first"]["reactions"]
+        self.assertTrue(reading["blind"])
+        self.assertEqual(reading["firstImpressions"], {
+            at: {key: written[at][key] for key in ("understood", "expects", "leave")} for at in written})
+        packet["review"]["critique"]["readers"][0].update(context="exposed", saw="Ya había leído el desarrollo entero.")
+        self.assertFalse(check(packet)["reading"]["blind"])
+
+    def test_a_criterion_without_a_score_is_named_and_never_averaged(self):
+        packet = critiqued()
+        packet["review"]["critique"]["scores"] = scored(10) | {"interaction": {"pending": "Falta ver la demostración."}}
+        reading = check(packet)["reading"]
+        self.assertEqual((reading["score"], reading["pendingScores"], reading["approved"]), (None, ["interaction"], False))
+
+    def test_an_error_needs_to_say_how_it_was_checked(self):
+        packet = critiqued()
+        packet["review"]["critique"]["blockers"] = [
+            {"at": "B2", "quote": "las once", "why": "La foto dice las diez.", "fix": "Decir las diez.", "fact": "sí"}]
+        report = check(packet)
+        self.assertTrue(any("[critique.blockers]" in issue for issue in report["errors"]))
+        self.assertNotIn("observations", report["reading"])
 
 
 class IdeaTests(unittest.TestCase):

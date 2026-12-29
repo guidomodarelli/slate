@@ -103,6 +103,10 @@ Poné de 0 a 10 en cada criterio, con una cita y el motivo. Puntuá el guion con
 
 Los cortes se aplican sin redondear, así que 7,995 todavía se reescribe. Un gancho o una credibilidad por debajo de 5, o un problema en `blockers`, dan `blocked` aunque el promedio sea alto. Usá `blockers` si lo que promete la apertura es falso o nunca aparece. Por ejemplo, anuncia «siete ideas» y muestra cuatro. Si la respuesta está y es floja o incompleta, bajá `promise` y proponé el cambio.
 
+Cuando el error se puede comprobar, sumá en `fact` con qué lo comparaste: `{"at": "G1", "quote": "siete ideas", "why": "Se muestran cuatro.", "fix": "Decir cuatro.", "fact": "El desarrollo tiene cuatro líneas, una por idea."}`. Sin `fact` queda como una objeción editorial. Las dos frenan la grabación.
+
+El control junta las observaciones de la lectura en `reading.observations`, cada una con su frase y su tipo: `error` si se comprobó, `editorial` si es criterio de quien lee y `estimate` si es una predicción sin medir, como `risk`. Reloop las muestra al lado de la frase. No llevan `fact`, fuentes ni nombres. `firstImpressions` conserva qué se entendió, qué se esperaba y por qué alguien se iría antes de conocer el resto.
+
 En `credibility` juzgá lo que el texto afirma y muestra. Usá `pending`, sin nota, solo cuando no se puede decidir sin algo que todavía no existe, por ejemplo un gancho que depende por completo de una transformación visual. Si ni con diez en lo pendiente se llega a 7, la decisión ya es `replan`. **Las notas ordenan decisiones. No predicen vistas.**
 
 ## Dónde se guarda
@@ -141,5 +145,7 @@ Si una reacción trae `needsImage` y la decisión es descartar o reescribir, con
 ~/ekia/python/bin/python ~/ekia/tools/preproduction.py save ".kit/v1.json" --check --review ".kit/v1.review.json" > ".kit/v1.check.json"
 ~/ekia/python/bin/python verification/script_report.py ".kit/v1.review.json" ".kit/v2.review.json"
 ```
+
+`--check` también devuelve en `signals` los tramos que se podrían recortar, con lo que demora cada uno. Usalos como pista para `retention` y el mapa, después de la primera reacción. Son estimaciones y no obligan a cortar nada.
 
 Al lado de cada revisión tiene que estar lo que devolvió el control, con el mismo nombre y `.check.json`. El informe toma de ahí la decisión. Si la lectura aprueba y el control todavía marca un error, dice que falta corregirlo. Si el control no aceptó la lectura o la revisión cambió después, no arma nada y explica qué falta. Pasá las revisiones de la primera a la última. El informe trae la impresión, la decisión, los motivos, el mapa, las notas, la mejor apertura, la propuesta y la hipótesis de la versión que prevalece. **Queda la mejor, aunque sea más vieja.** Por eso guardá cada revisión con su guion y no pises la anterior. Si tres vueltas seguidas no suman al menos medio punto y ninguna versión está aprobada, el informe pide cambiar el enfoque. Una nota no sube por el trabajo que llevó.

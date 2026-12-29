@@ -1,0 +1,34 @@
+"""What a reading leaves on each passage, apart from its decision. A page can place these next to the words."""
+from .contrast import SUPPORTS
+from .progress import HYPOTHESIS, NOTHING
+
+# Something checked against a source, what a reader thinks, and a prediction nobody has measured.
+ERROR, EDITORIAL, ESTIMATE = "error", "editorial", "estimate"
+FIRST_IMPRESSION = ("understood", "expects", "leave")
+
+
+def _observation(point, kind, reason, fix):
+    return {"at": point["at"], "field": point.get("field", "text"), "quote": point["quote"], "kind": kind,
+            "reason": reason, "fix": fix}
+
+
+def observations(critique, objection):
+    """Each one with its place and what to change. The evidence and the names of the readers stay in the review."""
+    found = [_observation(entry, ERROR if "fact" in entry else EDITORIAL, entry["why"], entry["fix"])
+             for entry in critique["blockers"]]
+    found += [_observation(entry, EDITORIAL, f"Demuestra que {entry['concludes']}", entry["missing"])
+              for entry in critique["contrast"] if entry["verdict"] != SUPPORTS]
+    found += [_observation(view, EDITORIAL, view["finding"], view["fix"])
+              for view in critique["perspectives"].values() if view["verdict"] == objection]
+    found += [_observation(entry, EDITORIAL, "No cambia nada para quien mira.", entry["fix"])
+              for entry in critique["map"] if entry["change"] == NOTHING]
+    risk = critique["risk"]
+    if not risk.get("none"):
+        found.append(_observation(risk, ESTIMATE if risk["basis"] == HYPOTHESIS else EDITORIAL, risk["why"], risk["fix"]))
+    return [entry for index, entry in enumerate(found) if entry not in found[:index]]
+
+
+def first_impressions(critique):
+    """What each opening said before anyone explained it, as it was written that first time."""
+    return {at: {key: reaction[key] for key in FIRST_IMPRESSION}
+            for at, reaction in critique["first"]["reactions"].items()}
