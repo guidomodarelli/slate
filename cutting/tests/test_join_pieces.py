@@ -656,7 +656,7 @@ def test_local_speech_overlap_follows_each_piece_when_joined():
 
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "body.mp4")
-        peak = {"time": .45, "effects_above_speech_db": -1.5, "start": .4, "end": .52}
+        peak = {"time": .45, "effects_above_speech_db": -1.5, "start": .4, "end": .52, "window_db": [-1.5] * 8}
         open(path, "xb").close()
         _write(companion_path(path, SOUND_SUFFIX), {"schema": SOUND_SCHEMA, "video_sha256": video_digest(path),
                                                    "speech_overlaps": [peak]})

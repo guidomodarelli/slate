@@ -11,7 +11,7 @@ video, se juntan lo que acompaña a cada pieza, para que el reel unido se verifi
     donde empieza la pieza en el reel y sus ids renumerados para que no se pisen («text-0003-02» de la pieza 2 pasa a
     ser «text-20003-02»: el bloque de texto se sigue leyendo igual). La cara de todas las piezas es un solo elemento.
     Cada pieza kinética debe traer los informes de su propia exportación.
-  · El registro de sonido (<pieza>.sound.json, «slate.reel_sound/2»). Los destellos y los efectos
+  · El registro de sonido (<pieza>.sound.json, «slate.reel_sound/3»). Los destellos y los efectos
     de cada pieza corridos a donde empieza en el reel, así el verificador ve también dos «boom» pegados en la unión.
     Cada efecto ya viene medido contra la voz de su pieza, así que la referencia de la voz del reel queda en null.
     La música de fondo de cada pieza se corre a su lugar.

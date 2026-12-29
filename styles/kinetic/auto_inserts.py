@@ -29,7 +29,7 @@ from text_layers import WordBlock
 from thresholds import MIN_GRAPHIC_SECONDS as MIN_SCENE_SECONDS
 from video_io import FFMPEG
 from editorial.b_roll import MATTE, STILL_IMAGES, frame_range, validate
-from editorial.plan import MIN_GRAPHIC_SECONDS
+from editorial.timing import REFERENCE_MS, pause_ms
 from editorial_lint.constants import MIN_ILLUSTRATION_SIDE_PX
 
 # Leave space between the title at the top and two lines of captions at the bottom.
@@ -282,7 +282,10 @@ def _placement(entry):
 
 
 def _sequences(entries, descriptions):
-    """Link consecutive states, but never substitute an asset just because its id matches."""
+    """Link consecutive states, but never substitute an asset just because its id matches.
+
+    The kit measures and limits the pause, so its plan and this engine agree at any moment of the video.
+    """
     sequence = []
     for entry in entries:
         info = descriptions.get((entry["start"], entry["end"]), {})
@@ -300,7 +303,7 @@ def _sequences(entries, descriptions):
                 and item["family"]
                 and item["family"] == previous["family"]
                 and item["id"] != previous["id"]
-                and item["start"] - previous["end"] < MIN_GRAPHIC_SECONDS
+                and pause_ms(previous["end"], item["start"]) < REFERENCE_MS
             )
             if not together:
                 yield sequence

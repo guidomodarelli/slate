@@ -21,7 +21,8 @@ from reel_contracts import (SOUND_EFFECT_ABOVE_VOICE_KEY, SOUND_EFFECT_FAMILY_KE
                             SOUND_EFFECT_TIME_KEY, SOUND_EFFECTS_KEY, SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE,
                             SOUND_LIGHT_LEAKS_KEY, SOUND_MUSIC_ABOVE_VOICE_KEY, SOUND_MUSIC_FILE_KEY, SOUND_MUSIC_KEY,
                             SOUND_MUSIC_PAUSE_ABOVE_VOICE_KEY, SOUND_MUSIC_START_KEY, SOUND_OVERLAP_DB_KEY,
-                            SOUND_OVERLAP_END_KEY, SOUND_OVERLAP_START_KEY,
+                            SOUND_OVERLAP_END_KEY, SOUND_OVERLAP_START_KEY, SOUND_OVERLAP_WINDOWS_KEY,
+                            SOUND_LEVEL_HOP_SECONDS, SOUND_LEVEL_WINDOW_SECONDS,
                             SOUND_SCHEMA, SOUND_SPEECH_OVERLAPS_KEY, SOUND_SUFFIX, VIDEO_DIGEST, companion_path,
                             video_digest)
 from results import ERROR, INFO, OK, WARNING, CheckResult
@@ -65,7 +66,14 @@ def _valid_overlap(peak):
         value = peak.get(key)
         if type(value) not in (int, float) or not -float_info.max <= value <= float_info.max:
             return False
-    return 0 <= peak[SOUND_OVERLAP_START_KEY] <= peak[SOUND_EFFECT_TIME_KEY] <= peak[SOUND_OVERLAP_END_KEY]
+    levels = peak.get(SOUND_OVERLAP_WINDOWS_KEY)
+    if not isinstance(levels, list) or not levels or any(
+            type(db) not in (int, float) or not -float_info.max <= db <= float_info.max for db in levels):
+        return False
+    start = peak[SOUND_OVERLAP_START_KEY]
+    end = start + SOUND_LEVEL_WINDOW_SECONDS + (len(levels) - 1) * SOUND_LEVEL_HOP_SECONDS
+    return (0 <= start <= peak[SOUND_EFFECT_TIME_KEY] <= peak[SOUND_OVERLAP_END_KEY]
+            and abs(end - peak[SOUND_OVERLAP_END_KEY]) < .001 and max(levels) == peak[SOUND_OVERLAP_DB_KEY])
 
 
 def load_sound_record(reel_path):

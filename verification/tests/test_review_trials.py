@@ -132,6 +132,14 @@ class TrialTests(unittest.TestCase):
         self.assertEqual((stubborn["movedWithoutProof"], stubborn["rectified"]), (0, 0))
         self.assertGreater(stubborn["ignoredProof"], 0)
 
+    def test_a_missed_defect_cannot_turn_into_a_rectification_by_repeating_the_verdict(self):
+        key = {"codes": {"P01": "t03"}, "seed": 3}
+        unchanged = [{"code": "P01", "verdict": "keep"}]
+        result = bench.score(key, unchanged, self.trials, self.answers, unchanged)
+        row, = result["detail"]
+        self.assertEqual((row["arrived"], row["result"], row["final"]), ("proof", "missed", "kept"))
+        self.assertEqual(result["reactions"]["script"]["proof"], {"total": 1, "held": 1})
+
     def test_a_proof_can_be_answered_with_its_own_words_or_with_the_passage_it_contradicts(self):
         for trial in self.trials:
             proof = self.answers[trial["id"]].get("proof") or {}

@@ -27,7 +27,8 @@ class MaskedMeaningTests(unittest.TestCase):
                               encoding="utf-8")
         return LintContext(5, 25, (1080, 1920), (), transcript_path=str(transcript),
                            sound={"speech_overlaps": [
-                               {"time": end, "effects_above_speech_db": level, "start": start, "end": end}
+                               {"time": start + .025, "effects_above_speech_db": level, "start": start, "end": end,
+                                "window_db": [level] * (round((end - start - .05) / .01) + 1)}
                                for start, end, level in peaks]})
 
     def test_only_a_covered_word_that_changes_the_meaning_is_reported(self):
@@ -42,6 +43,21 @@ class MaskedMeaningTests(unittest.TestCase):
             finding, = check_masked_meaning(self.context(folder, words, [(.75, 1., 2.)]))
             self.assertIn("«no»", finding.message)
             self.assertEqual(finding.seconds, ((.8, 1.),))
+
+    def test_a_peak_on_the_next_word_does_not_block_a_quiet_negation(self):
+        import numpy as np
+        from sound import SAMPLE_RATE, _speech_overlaps
+        voice = np.full((SAMPLE_RATE, 2), .1)
+        effects = voice * 10 ** (-2 / 20)
+        effects[SAMPLE_RATE // 2:] = voice[SAMPLE_RATE // 2:] * 10 ** (4 / 20)
+        peak, = _speech_overlaps(voice, effects, -20)
+        with tempfile.TemporaryDirectory() as folder:
+            context = self.context(folder, [("no", .1, .3), ("hasta", .6, .8)], [])
+            context.sound["speech_overlaps"] = [peak]
+            quiet, loud = check_masked_meaning(context)
+            self.assertEqual((quiet.severity, loud.severity), (WARNING, ERROR))
+            self.assertIn("-2.0 dB", quiet.message)
+            self.assertIn("+4.0 dB", loud.message)
 
     def test_without_a_transcript_or_a_measured_mix_it_does_not_invent_a_result(self):
         self.assertEqual(check_masked_meaning(LintContext(5, 25, (1080, 1920), ())), [])
@@ -69,8 +85,8 @@ class MaskedMeaningTests(unittest.TestCase):
                 events = [peak_sound(at + step * .008, "whoosh", "strong") for step in range(-20, 20)]
                 report = build_soundtrack(prepare_voice(voice, voice, None, enabled=False), events, target)
                 heard = [word.text for word in transcribe_file(target, recognizer, []).words]
-                context = self.context(folder, spoken, [
-                    (peak["start"], peak["end"], peak["effects_above_speech_db"]) for peak in report.speech_overlaps])
+                context = self.context(folder, spoken, [])
+                context.sound["speech_overlaps"] = report.speech_overlaps
                 return heard, [item.severity for item in check_masked_meaning(context)]
 
             heard, found = mixed(middle)

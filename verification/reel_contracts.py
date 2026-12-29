@@ -410,7 +410,7 @@ EYES_DESCRIPTION_KEY = "descripcion"
 # 50 ms relative to that reference. The effects list can be empty when the plan calls for a quiet mix.
 # Every record is tied to the media bytes with VIDEO_DIGEST. Only an explicit empty list states no overlaps.
 SOUND_SUFFIX = ".sound.json"
-SOUND_SCHEMA = "slate.reel_sound/2"
+SOUND_SCHEMA = "slate.reel_sound/3"
 SOUND_VOICE_REFERENCE_KEY = "voice_reference_dbfs"
 SOUND_LIGHT_LEAKS_KEY = "light_leaks"  # A reported leak blocks delivery, including in a joined piece.
 SOUND_EFFECTS_KEY = "effects"
@@ -420,6 +420,8 @@ SOUND_EFFECTS_KEY = "effects"
 SOUND_SPEECH_OVERLAPS_KEY = "speech_overlaps"
 SOUND_OVERLAP_DB_KEY = "effects_above_speech_db"
 SOUND_OVERLAP_START_KEY, SOUND_OVERLAP_END_KEY = "start", "end"
+SOUND_OVERLAP_WINDOWS_KEY = "window_db"
+SOUND_LEVEL_HOP_SECONDS = .01
 SOUND_LEVEL_WINDOW_SECONDS = .05
 SOUND_EFFECT_GESTURE_KEY = "gesture"
 SOUND_EFFECT_TIME_KEY, SOUND_EFFECT_KIND_KEY, SOUND_EFFECT_FAMILY_KEY = "time", "kind", "family"

@@ -155,7 +155,9 @@ class KitTests(unittest.TestCase):
             appended = command(*hook, "--review", str(updated))
             self.assertEqual(appended.returncode, 0, appended.stderr)
             edit, = [entry[2] for entry in boundary.requests if entry[0] == "POST"]
-            self.assertEqual(set(edit), {"editado_base", "variantes"})
+            self.assertEqual(set(edit), {"editado_base", "variantes", "readingBasis"})
+            self.assertEqual(set(edit["readingBasis"]), {"audience", "references"})
+            self.assertNotIn(evidence["viewer"], str(edit["readingBasis"]))
             self.assertEqual(edit["editado_base"], 42)
             self.assertEqual(edit["variantes"][0], previous)
             self.assertEqual(edit["variantes"][1]["dice"], extra["dice"])

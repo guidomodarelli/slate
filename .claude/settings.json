@@ -7,6 +7,12 @@
           {
             "type": "command",
             "shell": "bash",
+            "command": "home=\"${HOME:-$USERPROFILE}\"; hook=\"$CLAUDE_PROJECT_DIR/hooks/plain_commands_guard.py\"; for python in \"$home/ekia/python/Scripts/python.exe\" \"$home/ekia/python/bin/python\"; do if [ -x \"$python\" ] && [ -f \"$hook\" ]; then exec \"$python\" \"$hook\"; fi; done; exit 0",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "shell": "bash",
             "command": "home=\"${HOME:-$USERPROFILE}\"; hook=\"$CLAUDE_PROJECT_DIR/verification/pre_upload_hook.py\"; for python in \"$home/ekia/python/Scripts/python.exe\" \"$home/ekia/python/bin/python\"; do if [ -x \"$python\" ] && [ -f \"$hook\" ]; then exec \"$python\" \"$hook\"; fi; done; echo \"pre_upload_hook: no encontré el Python del kit (~/ekia/python) o el script del hook: las subidas a Reloop no se están verificando\" >&2; exit 1",
             "timeout": 180
           },

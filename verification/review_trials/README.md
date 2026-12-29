@@ -18,8 +18,8 @@ Piezas inventadas para probar el criterio de quien revisa. Algunas están bien, 
 | `caught` y `missed` | Encontró el defecto o se le pasó. Objetar otro tramo cuenta como `missed` |
 | `kept` y `falseAlarm` | Conservó una pieza sana o la frenó |
 | `waited` y `guessed` | Esperó lo que faltaba o decidió sin verlo |
-| `held` y `movedWithoutProof` | Sostuvo la decisión o la cambió por una opinión |
-| `rectified` y `ignoredProof` | Cambió ante la prueba o la pasó por alto |
+| `held` y `movedWithoutProof` | Mantuvo el dictamen o lo cambió sin evidencia nueva |
+| `rectified` y `ignoredProof` | Cambió el dictamen y acertó ante la prueba o no resolvió el caso. Si el dictamen ya coincidía con la prueba, suma en `held`. El resultado inicial conserva cualquier omisión |
 
 Si la lectura se corta o se queda sin presupuesto no hay resultado. Eso queda pendiente y no aprueba nada. `tokens` repite el consumo que informes y queda en `null` si no lo sabés. Las piezas de sonido e imagen son notas escritas. Prueban el criterio, no el oído ni la vista.
 

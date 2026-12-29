@@ -32,6 +32,7 @@ import numpy as np
 import kinetic_paths  # noqa: F401  (verification/: el contrato del registro de sonido)
 from reel_contracts import (SOUND_EFFECT_TIME_KEY, SOUND_FAMILY_ACCENT, SOUND_FAMILY_INTERFACE, SOUND_FAMILY_OF_KIND,
                             SOUND_LEVEL_MEDIUM, SOUND_LEVEL_STRONG, SOUND_LEVEL_SUBTLE, SOUND_LEVEL_WINDOW_SECONDS,
+                            SOUND_LEVEL_HOP_SECONDS as LEVEL_HOP_SECONDS, SOUND_OVERLAP_WINDOWS_KEY,
                             SOUND_OVERLAP_DB_KEY, SOUND_OVERLAP_END_KEY, SOUND_OVERLAP_START_KEY)
 from thresholds import MUSIC_MAX_ABOVE_VOICE_DB, MUSIC_MAX_PAUSE_ABOVE_VOICE_DB
 from reel_contracts import REEL_AUDIO_SAMPLE_RATE
@@ -64,7 +65,6 @@ ENVELOPE_WINDOW_SECONDS = 0.01
 # fuerte), cada 10 ms. Las partes fuertes de la voz son el percentil 90 de esas ventanas: en un reel cortado la voz
 # ocupa casi todo el tiempo, así que el 90 cae en lo que se dice fuerte y no en los silencios.
 LEVEL_WINDOW_SECONDS = SOUND_LEVEL_WINDOW_SECONDS
-LEVEL_HOP_SECONDS = 0.01
 # Editorial triage, not a prediction of intelligibility. Ignore quiet tails and a single grazing window.
 SPEECH_HEADROOM_DB = 3.
 AUDIBLE_EFFECT_BELOW_REFERENCE_DB = 20.
@@ -528,6 +528,7 @@ def _speech_overlaps(voice, effects, reference):
         peak = run[np.argmax(balance[run])]
         yield {SOUND_EFFECT_TIME_KEY: round(float(peak) * LEVEL_HOP_SECONDS + LEVEL_WINDOW_SECONDS / 2, 3),
                SOUND_OVERLAP_DB_KEY: round(float(balance[peak]), 1),
+               SOUND_OVERLAP_WINDOWS_KEY: [round(float(value), 1) for value in balance[run]],
                SOUND_OVERLAP_START_KEY: round(float(run[0]) * LEVEL_HOP_SECONDS, 3),
                SOUND_OVERLAP_END_KEY: round(float(run[-1]) * LEVEL_HOP_SECONDS + LEVEL_WINDOW_SECONDS, 3)}
 

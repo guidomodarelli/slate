@@ -4568,6 +4568,22 @@
       ]
     },
     {
+      "id": "M135",
+      "title": "Conservá el mismo objeto en pantalla mientras la voz respira",
+      "area": "styles",
+      "impact": "high",
+      "status": "done",
+      "source": "Tarea V04, guidomodarelli/ekia#163.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Dos planos separados por 320 ms se unían desde el segundo 2 y no desde el 1, por el redondeo de la resta. Una respiración de 450 ms volvía a cámara en medio de la misma acción.",
+      "verified_by": "test_state_sequences.py repite nueve pausas, de 319 a 600 ms, desde tres momentos del video. También comprueba que una pausa larga, otra familia o el mismo recurso separan los planos.",
+      "files": [
+        "styles/kinetic/auto_inserts.py",
+        "styles/kinetic/STYLE.md"
+      ]
+    },
+    {
       "id": "M136",
       "title": "Empezar el guion por un caso que le pasa a alguien y probar lo aprendido con otro",
       "area": "verification",
@@ -4636,6 +4652,23 @@
         "verification/reference_piece.py",
         "verification/tests/test_reference_piece.py",
         "skill-rules/preproduccion.md"
+      ]
+    },
+    {
+      "id": "M139",
+      "title": "Que ningún comando le abra un aviso de permiso a la persona",
+      "area": "repo",
+      "impact": "medium",
+      "status": "done",
+      "source": "Pedido de Guido del 29/12/2026.",
+      "date": "2026-12-29",
+      "commit": null,
+      "evidence": "Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado.",
+      "verified_by": "test_plain_commands_guard.py corre el hook con los comandos que debe frenar, los parecidos que debe dejar pasar, eventos ilegibles y un texto largo sin cierre.",
+      "files": [
+        "hooks/plain_commands_guard.py",
+        ".claude/settings.json",
+        "AGENTS.md"
       ]
     },
     {
