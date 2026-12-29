@@ -179,9 +179,6 @@ DRIFT_ENTRY_SECONDS = .30
 DRIFT_EXIT_SECONDS = .16
 DRIFT_MIN_TRAVEL_SHARE = .025
 DRIFT_MIN_REVERSALS = 3
-MIN_WORD_HOLD_SECONDS = .44
-READING_CHARACTERS_PER_SECOND = 18
-
 # Losing one of these words reverses the sentence or removes its limit. The rest of the phrase still sounds complete.
 MEANING_WORDS = frozenset(("no", "ni", "sin", "nunca", "jamás", "tampoco", "nada", "nadie", "hasta", "desde", "solo", "sólo",
                            "salvo", "excepto", "menos", "casi"))

@@ -48,7 +48,7 @@ from studio_match import verify_mix
 from voice_origin import JOINED_AUDIO, processed_path
 from visual_narrative.accessibility import captions_path, include_subtitles
 from visual_narrative.production import before_render
-from reel_contracts import LAYOUT_BLENDER_KEY, LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, TRANSITIONS, VIDEO_DIGEST
+from reel_contracts import LAYOUT_BLENDER_KEY, LAYOUT_HYPERFRAMES, LAYOUT_SECONDARY_FACE, LAYOUT_UNSTABLE, TRANSITIONS, VIDEO_DIGEST
 from loudness_normalization import MODE_ONE_PASS, LoudnessError, plan_normalization, run_measurement  # noqa: E402
 from reel_contracts import (CUTS_MANIFEST_SUFFIX, LAYOUT_CAMERA_KEY, LAYOUT_EYES_KEY, LAYOUT_SCHEMA, LAYOUT_SUFFIX,  # noqa: E402
                             MANIFEST_PIECE_DURATION_KEY, MANIFEST_PIECES_KEY, MANIFEST_SEGMENTS_KEY,
@@ -64,7 +64,7 @@ from thresholds import FFMPEG, FFPROBE  # noqa: E402
 
 FACE_ELEMENT_ID = "face"
 NUMBERED_ID_PATTERN = re.compile(r"^(.*?-)(\d+)(.*)$")
-FRAME_KEYS = ("boxes", "visible", LAYOUT_EYES_KEY, LAYOUT_SECONDARY_FACE)     # listas cuyo primer valor es el número de cuadro
+FRAME_KEYS = ("boxes", "visible", LAYOUT_UNSTABLE, LAYOUT_EYES_KEY, LAYOUT_SECONDARY_FACE)     # listas cuyo primer valor es el número de cuadro
 DESCRIPTION_KEY = "descripcion"
 TOOL_KEY = "herramienta"
 TOOL_LABEL = f"cutting/join_pieces.py {JOIN_TOOL_VERSION}"

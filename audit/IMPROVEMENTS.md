@@ -2,7 +2,7 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 226 hechas (51 sin commit todavía) · 1 en curso · 7 pendientes (alto 1, medio 3, bajo 4).
+**Resumen:** 226 hechas (51 sin commit todavía) · 4 en curso · 7 pendientes (alto 3, medio 4, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
@@ -237,7 +237,16 @@
 | 2026-12-29 | *sin commit todavía* | M139 | **Que ningún comando le abra un aviso de permiso a la persona.** Un comando con una expansión propia de zsh dentro de un bucle hizo que Claude Code preguntara antes de seguir, porque no pudo descartar un borrado. | test_plain_commands_guard.py corre el hook con los comandos que debe frenar, los parecidos que debe dejar pasar, eventos ilegibles y un texto largo sin cierre. |
 | 2026-12-29 | *sin commit todavía* | M140 | **Distinguir el reel que recibió la consulta del que salió de ella.** El plan visual seguía el canal, la persona y los datos de una consulta, pero aceptaba el comentario debajo del mismo reel que esa consulta había inspirado. Tampoco notaba un título que repite la pregunta. | test_visual_narrative acepta el recorrido completo y rechaza el comentario puesto en la publicación nueva, la publicación anterior a su consulta, el comentario en un reel que todavía no salió y el título que repite el mensaje. Se quitó cada protección en una copia y las pruebas lo detectaron. Un título que repite la idea con otras palabras lo ve quien lee. |
 
-## En curso (1)
+## En curso (4)
+
+### Corte
+
+- **R199. Probá pausas por intención y descansos de imagen sin perder las marcas.** Impacto alto. Un empalme medido de 150 ms tras punto pasaba el control general y recibía un aviso de continuidad. El acompañamiento subía dentro de una respiración. *Origen:* guidomodarelli/slate#199.
+
+### Revisión visual
+
+- **R192. Separá la zona segura de la lectura estable del grupo en vertical.** Impacto alto. La misma frase en tres alturas pasaba Instagram. Una entrada y salida largas contaban como tiempo de lectura. *Origen:* guidomodarelli/slate#192.
+- **R200. Medí los intentos de revisión sin perder las dos pasadas.** Impacto medio. El informe cubría el MP4 sin distinguir reintentos ni consumo desconocido. Falta comparar trazas reales con calidad independiente. *Origen:* guidomodarelli/slate#200.
 
 ### Verificación
 

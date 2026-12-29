@@ -40,9 +40,9 @@ class Cleanup:
         return self.lower_breaths or self.background_db > 0 or bool(self.denoiser or self.prefilter)
 
 
-def plan_for(analysis, words, cleanup):
+def plan_for(analysis, words, cleanup, protected=()):
     """El plan de las pausas del crudo para esta limpieza (analysis: el del crudo original, 10 ms a 16 kHz)."""
-    return plan_pauses(analysis, words, cleanup.background_db, cleanup.lower_breaths)
+    return plan_pauses(analysis, words, cleanup.background_db, cleanup.lower_breaths, protected_spans=protected)
 
 
 def clean_audio(media, plan, cleanup):

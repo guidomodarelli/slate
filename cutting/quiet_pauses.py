@@ -149,7 +149,8 @@ def ramp(values, protected, fade_seconds=PAUSE_FADE_SECONDS):
     return np.where(protected, 0.0, smoothed * limit)
 
 
-def plan_pauses(analysis, words, background_db=0.0, lower_breaths=True, guard_seconds=WORD_GUARD_SECONDS):
+def plan_pauses(analysis, words, background_db=0.0, lower_breaths=True, guard_seconds=WORD_GUARD_SECONDS, *,
+                protected_spans=()):
     """Qué se protege y cuánto se baja cada ventana del crudo. background_db ≥ 0: cuánto baja el fondo de las pausas."""
     count = len(analysis.energy)
     _, sibilant_excess = excess(analysis)
@@ -163,6 +164,8 @@ def plan_pauses(analysis, words, background_db=0.0, lower_breaths=True, guard_se
     for first, last in _word_spans(words, voiced, breath_runs):
         keep[max(0, first):min(count, last)] = True
     protected = _dilate(keep, int(round(guard_seconds / ENERGY_WINDOW_SECONDS)))
+    for start, end in protected_spans:
+        protected[round(start / ENERGY_WINDOW_SECONDS):round(end / ENERGY_WINDOW_SECONDS)] = True
     weight = np.zeros(count)
     breath_mask = np.zeros(count, bool)
     breaths = []

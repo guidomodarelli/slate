@@ -409,7 +409,7 @@ def check_cuts_and_room(manifest_path):
     cuts, analyses, sides = _cuts_and_analyses(manifest_path)
     if not analyses:
         return [cuts]
-    results = [cuts, check_join_silences(sides)]
+    results = [cuts, check_join_silences(sides, manifest_path)]
     if len(analyses) == 1:
         return results + [check_room_tone(analyses[0][1], analyses[0][0])]
     measured = [(room_margin_db(analysis), name, analysis) for name, analysis in analyses]

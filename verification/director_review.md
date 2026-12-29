@@ -122,3 +122,30 @@ Así quedaría una decisión de cada tipo en un ejemplo hipotético. El hallazgo
 ```
 
 Si el plan declara `demostracion: taller | El técnico desmonta la bisagra` para `blender: taller`, ubicá la acción observada y su resultado en `moments`, en un segundo visible de cada aparición y con el mismo nombre en `shot` sin códigos de modelos. Si la demostración falló, describí qué ocurrió realmente y registrá el problema. Un movimiento de otro plano o una nota de voz suelta dejan la revisión pendiente. Para los demás planos `moments` es opcional. El control verifica la cobertura y las referencias. El juicio sobre lo que cuenta la acción corresponde al revisor.
+
+## Consumo por entrega
+
+Quien coordina guarda en el mismo informe los intentos de toda la pieza, incluidas aperturas descartadas, rechazos, correcciones, síntesis y reintentos. Anotá solo datos de uso que exponga el ejecutor. Cada llamada tiene un identificador único en la pieza. Con uso desconocido registrá `usage` nulo. Sin trazas comparables mantené el flujo vigente.
+
+```json
+{
+  "complexity": ["3d"],
+  "pending": ["Falta la escucha en mono del cierre"],
+  "attempts": [
+    {"id":"a1","version":"v1","stage":"draft","role":"editorial","provider":"openai","model":"ejemplo","result":"retry","usage":{"input_tokens":1000,"input_tokens_details":{"cached_tokens":600},"output_tokens":100}},
+    {"id":"a2","version":"v2","stage":"final","role":"realization","provider":"claude","model":"ejemplo","result":"pending","usage":{"input_tokens":400,"cache_read_input_tokens":500,"cache_creation_input_tokens":100,"output_tokens":100}}
+  ]
+}
+```
+
+Usá `idea`, `script`, `draft`, `correction` o `final` para la etapa. Los roles son `author`, `script`, `editorial`, `realization` y `synthesis`. El ejemplo suma 2200 tokens lógicos observados. OpenAI incluye la caché en la entrada. En Claude se suma lectura y escritura por separado. Registrá ceros solo cuando se conozcan. La facturación y el cómputo local se informan aparte. No guardes conversaciones, prompts ni archivos privados en las métricas.
+
+En `complexity` anotá 3D, pantalla dividida, procesamiento de voz, sincronía difícil, focos simultáneos, dudas o regresión. Separá los revisores en esos casos. Dejá en `pending` los controles sin medio o presupuesto. Para retomar, abrí la misma versión, completá la evidencia y quitá solo lo resuelto. Conservá la primera reacción y quién la registró. Si conocía el final o la preferencia del autor, pedí una primera lectura limpia. La instancia que ya lo vio puede verificar correcciones.
+
+### Comparación reproducible
+
+En `verification/review_usage.py`, usá `cohort` con una fila por pieza y flujo. Cada fila lleva `piece`, `approved` según la aceptación independiente y `attempts` completo. Sumá los abandonos y dividí por las piezas aprobadas. Si faltan datos o aprobaciones informá el total observado sin tasa. Para `improves` agregá en cada fila `cold` (arranque en frío), `expected` y `detected` (listas de defectos críticos), `quality` e `independent` (dictámenes booleanos). Compará por separado cada tipo de pieza, modelo y estado de caché, alternando el orden a ciegas. Informá por caso llamadas, intentos fallidos, falsos positivos, segundos cubiertos, tiempo humano y consultas al autor. Con suficientes casos agregá mediana y p90. Solo adoptá un cambio con ahorro observado y calidad e independencia intactas.
+
+Antes de medir, fijá el defecto que debe detectar cada prueba. En la oferta de #206 B, quitar «hasta» cambia la promesa. Contrastá una respuesta temprana que lo explica con una espera que solo repite la pregunta. En los dos caminos de #156, cambiá el cierre y volvé a comprobar cada promesa. Probá también una defensa convincente de un corte que pierde una palabra y una crítica falsa del corte íntegro. Quien integra escucha primero el empalme exacto y fija su decisión antes de leer opiniones. Ejecutá `python -m pytest verification/tests/test_review_usage.py verification/tests/test_director_review.py verification/tests/test_script_critique.py` para repetir los controles sintéticos. Estos valores no demuestran ahorro real.
+
+Usá `evidence_key` solo para controles objetivos, con la variante y listas ordenadas de archivos de entrada, reglas, configuración y dependencias. Guardá la huella junto al resultado en el registro privado. Reutilizalo solo si ambas huellas existen y coinciden. Ante duda repetí el control. Un cambio de pausa de 450 ms afecta los tiempos posteriores de planos, texto, mezcla y voz. Un gancho distinto reabre desarrollo y cierre. Una mezcla global exige escuchar todo. Cada MP4 nuevo requiere ambas pasadas completas aunque conserve el nombre.
