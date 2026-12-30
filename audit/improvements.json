@@ -3,6 +3,24 @@
   "description": "Registro de mejoras del flujo de edición de slate. Fuente única: audit/IMPROVEMENTS.md se genera desde acá con «python audit/improvements.py». Cada mejora hecha lleva fecha, commit (null si todavía no se commiteó) y cómo se comprobó; cada pendiente, la evidencia que la muestra.",
   "items": [
     {
+      "id": "M242",
+      "title": "Guardá el dato observado y su consecuencia al revisar un guion",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "guidomodarelli/ekia#134 I03",
+      "date": "2026-12-30",
+      "commit": "3a08b03",
+      "evidence": "Dos hallazgos sobre la misma frase podían llegar a Reloop con un motivo genérico. La lectura conserva el dato que cambia y su efecto, pide ese efecto en las objeciones y mantiene aparte las fuentes reservadas.",
+      "verified_by": "Las pruebas de guion cubren los efectos faltantes. Dos avisos sintéticos sobre la misma cita conservaron datos y efectos distintos en dos aperturas del servidor compilado, también al reabrirlo. La inspección independiente repitió 131 pruebas y 342 subcasos.",
+      "files": [
+        "verification/script_lint/observations.py",
+        "verification/script_lint/critique.py",
+        "verification/tests/test_script_critique.py",
+        "skill-rules/revisor-guion.md"
+      ]
+    },
+    {
       "id": "M241",
       "title": "Ubicá los hallazgos con su gravedad y el intervalo de cada apertura",
       "area": "verification",
