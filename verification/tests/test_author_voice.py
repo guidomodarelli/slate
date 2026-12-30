@@ -196,6 +196,24 @@ class AuthorVoiceTests(unittest.TestCase):
         for location in ("titulo", "subtitulos.1", "D"):
             self.assertTrue(any(f"[{location} profile.voice]" in error for error in errors))
 
+    def test_temporal_connectors_keep_the_explicit_speaker_and_only_their_quote(self):
+        packet = reviewed()
+        quote = "«¿Me pasás el precio de la póliza?»"
+        first = "El cliente escribe «Hola». "
+        for text, expected in (
+            (first + "Después el cliente pregunta " + quote, False),
+            ("Luego, la clienta escribe " + quote, False),
+            (first + "Después pregunta " + quote, True),
+            ("Después le pregunto al cliente " + quote, True),
+            ("Después el cliente pregunta " + quote + ". Probé con tres clientes.", True),
+            ("Después el cliente pregunta " + quote + ". «Probé con tres clientes».", True),
+        ):
+            with self.subTest(text=text):
+                packet["script"].update(profile="guido", descripcion=text)
+                refresh(packet)
+                errors = check(packet)["errors"]
+                self.assertEqual(any("[D profile.voice]" in error for error in errors), expected)
+
     def test_quoted_customer_and_production_notes_are_distinct(self):
         packet = reviewed()
         packet["script"].update(profile="guido", descripcion="El cliente pregunta «¿Me reenviás el comprobante?»",

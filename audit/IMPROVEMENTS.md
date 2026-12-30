@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 230 hechas (55 sin commit todavía) · 6 en curso · 7 pendientes (alto 5, medio 4, bajo 4).
+**Resumen:** 231 hechas (55 sin commit todavía) · 6 en curso · 7 pendientes (alto 5, medio 4, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (230)
+## Hecho (231)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -240,6 +240,7 @@
 | 2026-12-29 | *sin commit todavía* | M155 | **Separar la lectura a ciegas de los resultados posteriores.** La entrega del desarrollo incluía el registro de resultados si venía junto al guion. Se reproduce con métricas junto a las líneas y una evaluación dentro de una toma. | La prueba test_a_blind_reading_does_not_receive_results_even_after_the_openings detectó la filtración. Después se preservaron voz, acción y todas las reacciones iniciales sin entregar resultados. |
 | 2026-12-29 | *sin commit todavía* | M156 | **Guardá una tanda de guiones con una revisión propia para cada uno.** Una tanda se guardaba con un comando por guion y un resumen a mano. Era fácil dar por leído uno que solo acompañaba a otro aprobado. | La prueba de test_script_kit.py pasa un lote con el ejemplo revisado y otro sin revisión por el verificador real. Solo el segundo queda observado. También comprueba que el público no salga de la carpeta. |
 | 2026-12-29 | *sin commit todavía* | M158 | **Separar la intención de cada reel de la meta comercial de la cuenta.** Cambiar de formato dejaba pasar el mismo pedido de contratación en piezas que querían enseñar, inspirar o entretener. | Los cinco ejemplos comerciales generan un aviso y los cinco contrastes quedan libres. El CLI muestra las tres advertencias de la tanda sintética. La lectura independiente compara el desenlace con el encargo y admite una campaña de venta pedida. |
+| 2026-12-30 | `5a5ec0d` | G233 | **Conservá la voz del cliente después de un conector temporal.** Al anteponer «después» o «luego» al emisor explícito, la primera persona de la cita se atribuía al narrador. Se conserva la identificación del cliente y se controla la voz antes y después de su intervención. | En test_author_voice.py fallaron las dos citas con conector antes del cambio. Tras corregirlo pasaron las seis variantes del caso, incluidas las cuatro sin atribución suficiente o con voz propia. La revisión independiente repitió cuatro citas válidas y ocho alertas en dos perfiles. |
 
 ## En curso (6)
 
