@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 231 hechas (55 sin commit todavía) · 6 en curso · 7 pendientes (alto 5, medio 4, bajo 4).
+**Resumen:** 232 hechas (55 sin commit todavía) · 6 en curso · 7 pendientes (alto 5, medio 4, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (231)
+## Hecho (232)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -241,6 +241,7 @@
 | 2026-12-29 | *sin commit todavía* | M156 | **Guardá una tanda de guiones con una revisión propia para cada uno.** Una tanda se guardaba con un comando por guion y un resumen a mano. Era fácil dar por leído uno que solo acompañaba a otro aprobado. | La prueba de test_script_kit.py pasa un lote con el ejemplo revisado y otro sin revisión por el verificador real. Solo el segundo queda observado. También comprueba que el público no salga de la carpeta. |
 | 2026-12-29 | *sin commit todavía* | M158 | **Separar la intención de cada reel de la meta comercial de la cuenta.** Cambiar de formato dejaba pasar el mismo pedido de contratación en piezas que querían enseñar, inspirar o entretener. | Los cinco ejemplos comerciales generan un aviso y los cinco contrastes quedan libres. El CLI muestra las tres advertencias de la tanda sintética. La lectura independiente compara el desenlace con el encargo y admite una campaña de venta pedida. |
 | 2026-12-30 | `5a5ec0d` | G233 | **Conservá la voz del cliente después de un conector temporal.** Al anteponer «después» o «luego» al emisor explícito, la primera persona de la cita se atribuía al narrador. Se conserva la identificación del cliente y se controla la voz antes y después de su intervención. | En test_author_voice.py fallaron las dos citas con conector antes del cambio. Tras corregirlo pasaron las seis variantes del caso, incluidas las cuatro sin atribución suficiente o con voz propia. La revisión independiente repitió cuatro citas válidas y ocho alertas en dos perfiles. |
+| 2026-12-30 | `90585a0` | G235 | **Respetá la voz de quien consulta en una pregunta condicional.** En «Mirá, si un cliente te pregunta» y «Si una clienta te escribe» se atribuía al narrador la primera persona dentro de la cita. Se exige un sujeto y un verbo de habla antes de la intervención. | En test_author_voice fallaban dos citas con emisor explícito. Tras el cambio pasaron esas citas y cinco controles de atribución incompleta o primera persona del narrador. En aislamiento pasaron 303 pruebas y 2619 subpruebas de guion, voz, revisión y audio. |
 
 ## En curso (6)
 

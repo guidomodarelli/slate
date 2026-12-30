@@ -4872,6 +4872,23 @@
         "verification/script_lint/README.md",
         "verification/tests/test_author_voice.py"
       ]
+    },
+    {
+      "id": "G235",
+      "title": "Respetá la voz de quien consulta en una pregunta condicional",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "guidomodarelli/slate#139 y guidomodarelli/ekia#173",
+      "date": "2026-12-30",
+      "commit": "90585a0",
+      "evidence": "En «Mirá, si un cliente te pregunta» y «Si una clienta te escribe» se atribuía al narrador la primera persona dentro de la cita. Se exige un sujeto y un verbo de habla antes de la intervención.",
+      "verified_by": "En test_author_voice fallaban dos citas con emisor explícito. Tras el cambio pasaron esas citas y cinco controles de atribución incompleta o primera persona del narrador. En aislamiento pasaron 303 pruebas y 2619 subpruebas de guion, voz, revisión y audio.",
+      "files": [
+        "verification/script_lint/voice.py",
+        "verification/script_lint/README.md",
+        "verification/tests/test_author_voice.py"
+      ]
     }
   ],
   "renamed_paths": [
