@@ -92,6 +92,17 @@ class AuthorVoiceTests(unittest.TestCase):
         for location in ("B1", "B2"):
             self.assertTrue(any(f"[{location} profile.voice]" in issue for issue in errors))
 
+    def test_a_second_pair_in_the_opening_changes_the_speakers(self):
+        packet = workshop()
+        packet["script"].update(profile="guido", partes=[{"texto": "La primera dice «Yo te ayudo»."},
+                                                         {"texto": "La segunda, «Yo te llamo»."}])
+        for opening in ("Dos personas te escribieron. ¿Cuál de estas dos respuestas de Guido les mandarías?",
+                        "Dos personas te escribieron el mismo día que preparaste dos respuestas."):
+            with self.subTest(opening=opening):
+                packet["openings"] = [{"dice": opening}]
+                errors = check(packet)["errors"]
+                self.assertEqual([e.split()[0][1:] for e in errors if "profile.voice]" in e], ["B1", "B2"])
+
     def test_an_ordinal_alone_cannot_attribute_a_quote_or_cover_the_narrator(self):
         packet = workshop()
         packet["openings"] = [{"dice": "Dos personas te escribieron."}]

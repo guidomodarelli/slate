@@ -30,8 +30,8 @@ IN_PERSON_QUESTION = re.compile(rf"\b{ASKING}\b[^.?!]*\b{IN_PERSON}\b|\b{IN_PERS
 QUOTED = re.compile(r"«[^«»]*»")
 # An ordinal points back to a speaker only in the exchange introduced by the spoken opening.
 TWO_SENDERS = re.compile(
-    r"(?:estas )?dos (?:personas|clientas) te escribieron(?: hoy| ayer| el mismo día(?: que [^.!?«»]+)?)?"
-    r"(?:\. ¿cuál\b[^.!?«»]*\?|\.)?"
+    r"(?:estas )?dos (?:personas|clientas) te escribieron(?: hoy| ayer| el mismo día(?: que (?:subiste|publicaste) (?:un|el) (?:video|reel))?)?"
+    r"(?:\. ¿cuál (?:de las dos )?(?:vino|te escribió) por (?:el|ese) (?:video|reel)\?|\.)?"
 )
 REPORTING_VERB = r"(?:te )?(?:dice|escribe|pregunta):?"
 FIRST_REPLY = re.compile(rf"la primera {REPORTING_VERB} «[^«»]+»")
