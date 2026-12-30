@@ -19,17 +19,18 @@ def observations(critique, objection, timelines, locate):
              for entry in critique["blockers"]]
     task = critique["utility"]
     if task["verdict"] != "useful":
-        found.append(_observation(task, EDITORIAL, task["why"], task["fix"]))
+        found.append(_observation(task, EDITORIAL, task["why"], task["fix"], severity=BLOCKING))
     found += [_observation(entry, EDITORIAL, f"Quien leyó concluyó «{entry['concludes']}».", entry["missing"],
                            severity=BLOCKING if entry["verdict"] == INSUFFICIENT else ADVICE)
               for entry in critique["contrast"] if entry["verdict"] != SUPPORTS]
     found += [_observation(view, EDITORIAL, view["finding"], view["fix"])
               for view in critique["perspectives"].values() if view["verdict"] == objection]
-    found += [_observation(entry, EDITORIAL, "No cambia nada para quien mira.", entry["fix"])
+    found += [_observation(entry, EDITORIAL, "No cambia nada para quien mira.", entry["fix"], severity=BLOCKING)
               for entry in critique["map"] if entry["change"] == NOTHING]
     transfer = critique["transfer"]
     if transfer.get("verdict") == STUCK:
-        found.append(_observation(transfer, EDITORIAL, f"No alcanza para otro caso. {transfer['answer']}", transfer["fix"]))
+        found.append(_observation(transfer, EDITORIAL, f"No alcanza para otro caso. {transfer['answer']}", transfer["fix"],
+                                  severity=BLOCKING))
     risk = critique["risk"]
     if not risk.get("none"):
         found.append(_observation(risk, ESTIMATE if risk["basis"] == HYPOTHESIS else EDITORIAL, risk["why"], risk["fix"]))

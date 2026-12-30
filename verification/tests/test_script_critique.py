@@ -470,6 +470,29 @@ class ObservationTests(unittest.TestCase):
         packet["review"]["critique"]["risk"] = {"none": "Cada tramo agrega una hora distinta para comparar."}
         self.assertEqual(check(packet)["reading"]["observations"], [])
 
+    def test_observations_that_require_rewriting_or_replanning_block_approval(self):
+        fix = "Mostrá en qué caso conviene comparar los dos horarios."
+        cases = (
+            ("utility", {"verdict": "remove", "fix": fix}, "rewrite"),
+            ("utility", {"verdict": "replan", "fix": fix}, "replan"),
+            ("transfer", {"verdict": "stuck", "fix": fix}, "rewrite"),
+            ("map", {"change": "none", "fix": fix}, "rewrite"),
+        )
+        for field, change, decision in cases:
+            with self.subTest(field=field, decision=decision):
+                packet = critiqued()
+                critique = packet["review"]["critique"]
+                critique["scores"] = scored(8)
+                point = critique["map"][0] if field == "map" else critique[field]
+                point.update(change)
+                freeze(critique)
+                report = check(packet)
+                self.assertEqual(report["errors"], [])
+                reading = report["reading"]
+                self.assertEqual(reading["decision"], decision)
+                self.assertEqual([entry["severity"] for entry in reading["observations"] if entry["fix"] == fix],
+                                 ["blocking"], "Indicá qué observación impide aprobar este guion.")
+
     def test_the_first_impression_stays_as_it_was_and_says_if_it_was_blind(self):
         packet = critiqued()
         reading = check(packet)["reading"]
