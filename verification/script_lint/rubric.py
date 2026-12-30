@@ -14,6 +14,11 @@ APPROVED = {CANDIDATE, PRIORITY}
 RUBRIC_ID_LENGTH = 16
 
 
+def valid_weights():
+    """Each criterion contributes a percentage, and the entire rubric contributes exactly 100%."""
+    return all(type(weight) is int and 0 <= weight <= 100 for weight in WEIGHTS.values()) and sum(WEIGHTS.values()) == 100
+
+
 def rubric_id():
     """These weights and limits. Two scores are only comparable when it is the same."""
     rules = (sorted(WEIGHTS.items()), TOP_SCORE, sorted((key, str(limit)) for key, limit in MINIMUMS.items()),
