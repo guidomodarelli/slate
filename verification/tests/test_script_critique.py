@@ -392,12 +392,15 @@ class ObservationTests(unittest.TestCase):
         view = critique["perspectives"]["skeptic"]
         fix = "Aclarar qué demuestra la hora de la foto."
         view.update(verdict="objection", fix=fix)
-        critique["blockers"] = [{"at": view["at"], "quote": view["quote"], "why": view["finding"], "fix": fix}]
-        report = check(packet)
-        self.assertEqual(report["errors"], [])
-        found = [entry for entry in report["reading"]["observations"] if entry["reason"] == view["finding"]]
-        self.assertEqual([entry["severity"] for entry in found], ["blocking"],
-                         "Mostrá una sola vez el hallazgo y conservá la gravedad que impide aprobar.")
+        blocker = {"at": view["at"], "quote": view["quote"], "why": view["finding"], "fix": fix}
+        for extra, kind in (({}, "editorial"), ({"fact": "Foto autorizada, abajo a la derecha."}, "error")):
+            with self.subTest(kind=kind):
+                critique["blockers"] = [{**blocker, **extra}]
+                report = check(packet)
+                self.assertEqual(report["errors"], [])
+                found = [entry for entry in report["reading"]["observations"] if entry["reason"] == view["finding"]]
+                self.assertEqual([(entry["kind"], entry["severity"]) for entry in found], [(kind, "blocking")],
+                                 "Mostrá una sola vez el hallazgo y conservá la gravedad que impide aprobar.")
 
     def test_an_observation_names_its_severity_and_the_clock_of_each_opening(self):
         packet = critiqued()
