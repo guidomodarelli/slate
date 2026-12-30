@@ -10,9 +10,9 @@
       "status": "done",
       "source": "guidomodarelli/ekia#134 I03 e I08",
       "date": "2026-12-30",
-      "commit": "f7824d6",
-      "evidence": "Un contraste insuficiente aparecía como consejo. Una cita compartida se escucha a distinta altura después de cada apertura. El informe conserva el bloqueo, estima cada intervalo de voz y muestra una sola vez el mismo hallazgo con su gravedad más alta.",
-      "verified_by": "test_script_critique contrasta dos aperturas, una toma sin reloj de voz, un contraste insuficiente y dos duplicados con y sin dato comprobado. Pasaron 228 pruebas de guion y 7 quedaron omitidas por sus condiciones de ejecución.",
+      "commit": "8e74af7",
+      "evidence": "Un contraste insuficiente o una corrección necesaria para grabar podían parecer consejos. El informe conserva la gravedad del hallazgo, estima cada intervalo de voz por apertura y distingue las predicciones de los problemas observados.",
+      "verified_by": "test_script_critique contrasta dos aperturas, una toma sin reloj de voz, bloqueos por evidencia, utilidad, aplicación y progreso, y dos duplicados con y sin dato comprobado. Pasaron 230 pruebas de guion y 7 quedaron omitidas por sus condiciones de ejecución.",
       "files": [
         "verification/script_lint/observations.py",
         "verification/script_lint/critique.py",
