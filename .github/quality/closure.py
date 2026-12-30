@@ -3,7 +3,7 @@ from artifacts import recorded
 from deliveries import assess, closed_event, live_issue, read_closure
 from dependencies import inspect
 from github_api import GitHubError, get, identity
-from policy import Policy
+from policy import Policy, peers, repository_policy
 from receipts import cancellation, comments
 from workflow_results import CLOSURE, UNCERTAIN, blocked, explain, result
 
@@ -56,10 +56,15 @@ def reconcile(event, repository, branch, trusted, read, write, *, requested=None
         return result(CLOSURE, 'blocked', graph.errors, closure.origin)
     if graph.documents.get(subject) != issue:
         return result(CLOSURE, 'stale', origin=closure.origin)
+
+    external = repository_policy(read, repository, '')
+
     def policy(owner):
-        if owner != repository:
+        if owner == repository:
+            return Policy(branch, trusted, signer)
+        if owner not in peers(repository):
             raise GitHubError('forbidden')
-        return Policy(branch, trusted, signer)
+        return external(owner)
 
     errors = assess(graph, policy, read, root_context=(closure, items)).errors
     if live_issue(read, endpoint, subject) != issue:
