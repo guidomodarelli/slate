@@ -108,11 +108,10 @@ def cohort(records):
             if identity in seen:
                 raise ValueError("hay un intento repetido en la misma pieza")
             seen.add(identity)
-        if record.get("approved") is True:
-            if summary.pending or record.get("pending"):
-                complete = False
-            else:
-                approved.add(record["piece"])
+        if summary.pending or record.get("pending"):
+            complete = False
+        elif record.get("approved") is True:
+            approved.add(record["piece"])
     measured = [summary.review for summary in summaries if summary.by_role.keys() - {"author"}]
     observed = sum(measured) if measured else None
     complete = complete and bool(summaries)

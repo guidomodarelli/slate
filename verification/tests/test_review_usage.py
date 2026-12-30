@@ -184,3 +184,22 @@ def test_budget_requires_a_completed_review_in_the_same_scope(tmp_path):
         assert cohort([trial])["observed"] == 1100, MESSAGE
         assert cohort([recovered])["per_approved"] == 2200, MESSAGE
         assert not improves([recovered], [trial]), MESSAGE
+
+
+def test_savings_cannot_come_from_a_rejected_piece_with_incomplete_review():
+    from review_usage import cohort, improves
+
+    def row(name, approved, tokens, status="complete"):
+        call = dict(attempt(name, "openai", {"input_tokens": tokens, "output_tokens": 0}), result=status)
+        return dict(piece=name, approved=approved, cold=True, quality=True, independent=True,
+                    expected=[], detected=[], attempts=[call])
+
+    accepted = row("A", True, 100)
+    baseline = [accepted, row("B", False, 100)]
+    assert improves(baseline, [accepted, row("B", False, 10)]), MESSAGE
+    for rejected in (row("B", False, 10, "budget_exhausted"), row("B", False, 10, "pending"),
+                     dict(row("B", False, 10), pending=["Falta lectura"])):
+        candidate = [accepted, rejected]
+        assert not improves(baseline, candidate), MESSAGE
+        assert cohort(candidate)["per_approved"] is None, MESSAGE
+        assert cohort(candidate)["observed"] == 110, MESSAGE
