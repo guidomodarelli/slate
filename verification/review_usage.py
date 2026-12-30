@@ -31,6 +31,7 @@ class Consumption:
     measured: int
     by_role: dict
     by_stage: dict
+    pending: bool
 
     @property
     def total(self):
@@ -60,6 +61,7 @@ def consumption(attempts):
     if not isinstance(attempts, list):
         raise ValueError("registrá los intentos en una lista")
     identifiers = set()
+    pending = set()
     by_role, by_stage = Counter(), Counter()
     measured = 0
     for index, attempt in enumerate(attempts, 1):
@@ -74,13 +76,19 @@ def consumption(attempts):
         if (attempt["role"] not in REVIEW_ROLES | {"author", "synthesis"} or attempt["stage"] not in STAGES
                 or attempt["provider"] not in PROVIDERS):
             raise ValueError(f"revisá rol, etapa y proveedor del intento {index}")
+        scope = (attempt["version"], attempt["stage"], attempt["role"])
+        result = attempt["result"].strip()
+        if result in {"budget_exhausted", "pending"}:
+            pending.add(scope)
+        elif result == "complete":
+            pending.discard(scope)
         if attempt.get("usage") is None:
             continue
         tokens = _logical_tokens(attempt["provider"], attempt["usage"])
         by_role[attempt["role"]] += tokens
         by_stage[attempt["stage"]] += tokens
         measured += 1
-    return Consumption(len(attempts), measured, dict(by_role), dict(by_stage))
+    return Consumption(len(attempts), measured, dict(by_role), dict(by_stage), bool(pending))
 
 
 def cohort(records):
@@ -100,7 +108,9 @@ def cohort(records):
             if identity in seen:
                 raise ValueError("hay un intento repetido en la misma pieza")
             seen.add(identity)
-        if record.get("approved") is True:
+        if summary.pending or record.get("pending"):
+            complete = False
+        elif record.get("approved") is True:
             approved.add(record["piece"])
     measured = [summary.review for summary in summaries if summary.by_role.keys() - {"author"}]
     observed = sum(measured) if measured else None
