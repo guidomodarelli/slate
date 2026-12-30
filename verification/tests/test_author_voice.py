@@ -260,12 +260,14 @@ class AuthorVoiceTests(unittest.TestCase):
         preference.update(scope="document", target="scripts/doc1")
         self.assertEqual(check(packet, experiences=sources)["errors"], [])
         packet["documentId"] = "doc2"
-        self.assertTrue(check(packet, experiences=sources)["errors"])
+        errors = check(packet, experiences=sources)["errors"]
+        self.assertTrue(any(error.startswith("[D profile.voice]") for error in errors), errors)
         packet["documentId"] = "doc1"
         owner = packet["script"]["profile"] = packet["preferences"]["owner"] = "guido/multitas"
         refresh(packet)
         sources["prueba-1"].update(owner=owner, fingerprint=packet["review"]["fingerprint"])
-        self.assertTrue(check(packet, experiences=sources)["errors"])
+        errors = check(packet, experiences=sources)["errors"]
+        self.assertTrue(any(error.startswith("[D profile.voice]") for error in errors), errors)
 
     def test_the_json_boundary_rereads_the_local_grant_without_exporting_it(self):
         packet, sources = trial()
