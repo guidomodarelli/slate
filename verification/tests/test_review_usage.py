@@ -164,3 +164,23 @@ def test_a_cold_run_cannot_hide_a_regression_with_warm_cache_or_another_model():
     for group in (dict(cold=False), dict(model="otro")):
         assert not improves([run("a", 1000), run("b", 100, **group)],
                             [run("a", 100), run("b", 500, **group)]), MESSAGE
+
+
+def test_budget_requires_a_completed_review_in_the_same_scope(tmp_path):
+    from review_usage import cohort, improves
+
+    for result in ("budget_exhausted", "pending"):
+        stopped = dict(attempt("a", "openai", OPENAI), result=result)
+        done = dict(stopped, id="b", result="complete")
+        trial = dict(piece="demo", approved=True, cold=True, quality=True, independent=True,
+                     expected=[], detected=[], attempts=[stopped])
+        recovered = dict(trial, attempts=[stopped, done])
+        assert evaluate(tmp_path, [stopped]).status == ERROR, MESSAGE
+        assert evaluate(tmp_path, [stopped, done]).status == OK, MESSAGE
+        for changes in ({"stage": "final"}, {"role": "realization"}, {"version": "v2"}):
+            assert evaluate(tmp_path, [stopped, dict(done, **changes)]).status == ERROR, MESSAGE
+        assert evaluate(tmp_path, [done, stopped]).status == ERROR, MESSAGE
+        assert cohort([trial])["approved"] == 0, MESSAGE
+        assert cohort([trial])["observed"] == 1100, MESSAGE
+        assert cohort([recovered])["per_approved"] == 2200, MESSAGE
+        assert not improves([recovered], [trial]), MESSAGE

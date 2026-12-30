@@ -113,6 +113,8 @@ def _evaluate(report, video, duration, layout, words):
     if complex_piece and reviewers["editorial"].strip().casefold() == reviewers["realization"].strip().casefold():
         raise ValueError("asigná revisores independientes para editorial y realización en una pieza compleja")
     usage = consumption(report.get("attempts", []))
+    if usage.pending:
+        raise ValueError("completá la revisión interrumpida para la misma versión, etapa y rol")
     criteria = report.get("criteria")
     if not isinstance(criteria, dict) or set(criteria) != set(CRITERIA):
         raise ValueError(f"se requieren los ocho criterios ({', '.join(CRITERIA)})")

@@ -20,6 +20,9 @@ def missing_rules(root):
     rules = [line for line in (root / "AGENTS.md").read_text(encoding="utf-8").splitlines() if line.startswith("Fijá tu dictamen")]
     if len(rules) != 1 or "contraprueba" not in rules[0]:
         return ["AGENTS.md"]
+    entry = root / "CLAUDE.md"
+    if not entry.is_file() or "@AGENTS.md" not in entry.read_text(encoding="utf-8").splitlines():
+        return ["CLAUDE.md"]
     problems = []
     for folder, suffix in ((".codex/agents", ".toml"), (".claude/agents", ".md")):
         found = {path.stem.replace("_", "-"): path for path in (root / folder).glob(f"*{suffix}")}
@@ -40,10 +43,14 @@ class ReviewerContractTests(unittest.TestCase):
             copy = Path(folder)
             for name in (".codex/agents", ".claude/agents"):
                 shutil.copytree(ROOT / name, copy / name)
-            for name in ("AGENTS.md", *set(GUIDES.values())):
+            for name in ("AGENTS.md", "CLAUDE.md", *set(GUIDES.values())):
                 (copy / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(ROOT / name, copy / name)
             self.assertEqual(missing_rules(copy), [])
+            entry = copy / "CLAUDE.md"
+            entry.write_text("Solo contexto", encoding="utf-8")
+            self.assertEqual(missing_rules(copy), ["CLAUDE.md"])
+            shutil.copy(ROOT / "CLAUDE.md", entry)
             launchers = sorted([*copy.glob(".codex/agents/*.toml"), *copy.glob(".claude/agents/*.md")])
             self.assertEqual(len(launchers), 2 * len(GUIDES))
             for path in launchers:

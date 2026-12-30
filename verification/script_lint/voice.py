@@ -28,6 +28,14 @@ ASKING = r"(?:pregunt\w*|consult\w*|pid[ea]\w*|escrib\w*)"
 # Only the pair limits the advice. «Atendés en persona» alone can be a fact of the business.
 IN_PERSON_QUESTION = re.compile(rf"\b{ASKING}\b[^.?!]*\b{IN_PERSON}\b|\b{IN_PERSON}\b[^.?!]*\b{ASKING}\b")
 QUOTED = re.compile(r"«[^«»]*»")
+# An ordinal points back to a speaker only in the exchange introduced by the spoken opening.
+TWO_SENDERS = re.compile(
+    r"(?:estas )?dos (?:personas|clientas) te escribieron(?: hoy| ayer| el mismo día(?: que [^.!?«»]+)?)?"
+    r"(?:\. ¿cuál\b[^.!?«»]*\?|\.)?"
+)
+REPORTING_VERB = r"(?:te )?(?:dice|escribe|pregunta):?"
+FIRST_REPLY = re.compile(rf"la primera {REPORTING_VERB} «[^«»]+»")
+SECOND_REPLY = re.compile(rf"la segunda(?:,| {REPORTING_VERB}) «[^«»]+»")
 SPEAKER = re.compile(
     r"^(?:comentario|mensaje|consulta) (?:simulad[oa]|fictici[oa]|original|real)\s*:\s*$|"
     r"(?:^|[.!?…:]\s*)(?:(?:el|la|un|una) )?(?:client[ea]|comprador(?:a)?|alguien|persona|"
@@ -75,6 +83,24 @@ def _published_text(script, openings):
             yield f"subtitulos.{index}", item.get("texto") if isinstance(item, dict) else item
 
 
+def _exchange_narration(openings, fields):
+    """The shared body needs the same antecedent in every opening. Keep all narration after each quote."""
+    if not openings or not all(TWO_SENDERS.fullmatch(clean(opening.get("dice"))) for opening in openings):
+        return {}
+    first = clean(fields.get("B1"))
+    reply = FIRST_REPLY.match(first)
+    if not reply:
+        return {}
+    remainder = first[reply.end():]
+    narration = {"B1": remainder}
+    if remainder in ("", "."):
+        second = clean(fields.get("B2"))
+        reply = SECOND_REPLY.match(second)
+        if reply:
+            narration["B2"] = second[reply.end():]
+    return narration
+
+
 def _personal(value):
     """Leave out what a character says. A line that is only a quote still belongs to the narrator."""
     text = clean(value)
@@ -95,12 +121,14 @@ def check_voice(packet, review, experiences, report, flag):
     script = packet["script"]
     profile = script.get("profile", review.get("profile"))
     fields = list(_published_text(script, packet["openings"]))
-    checked = check_permissions(packet, review, dict(fields), experiences, report, _personal)
+    published = dict(fields)
+    checked = check_permissions(packet, review, published, experiences, report, _personal)
     if not isinstance(profile, str) or profile.split("/")[0] != GUIDO_PROFILE:
         return
+    narration = _exchange_narration(packet["openings"], published)
     for location, value in fields:
         text = clean(value)
-        if location not in checked and _personal(value):
+        if location not in checked and _personal(narration.get(location, value)):
             report["errors"].append(f"[{location} profile.voice] Hablale de vos al público, identificá al personaje "
                                     "o comprobá la experiencia y el permiso de esta pieza.")
         if WORK_NOTES.search(text):

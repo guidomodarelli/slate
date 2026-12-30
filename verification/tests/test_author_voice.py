@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from test_script_lint import reviewed, refresh
+from test_script_lint import reviewed, refresh, workshop
 from test_script_critique import critiqued
 from script_lint import check
 
@@ -75,6 +75,40 @@ class AuthorVoiceTests(unittest.TestCase):
                 packet["script"]["descripcion"] += " Yo lo probé."
                 refresh(packet)
                 self.assertTrue(any("D profile.voice" in item for item in check(packet)["errors"]))
+
+    def test_two_incoming_messages_keep_their_speakers_only_in_context(self):
+        packet = workshop()
+        trials = json.loads((VERIFICATION / "review_trials/trials.json").read_text(encoding="utf-8"))
+        opening, *body = next(trial["material"] for trial in trials if trial["id"] == "t10")
+        packet["openings"] = [{"dice": opening}]
+        packet["script"].update(profile="guido", partes=[{"texto": line} for line in body])
+        original = copy.deepcopy(packet)
+        errors = check(packet)["errors"]
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].startswith("[review.missing]"))
+        self.assertEqual(packet, original)
+        packet["openings"].append({"dice": "Estas son dos frases de Guido."})
+        errors = check(packet)["errors"]
+        for location in ("B1", "B2"):
+            self.assertTrue(any(f"[{location} profile.voice]" in issue for issue in errors))
+
+    def test_an_ordinal_alone_cannot_attribute_a_quote_or_cover_the_narrator(self):
+        packet = workshop()
+        packet["openings"] = [{"dice": "Dos personas te escribieron."}]
+        packet["script"]["profile"] = "guido"
+        for first, second, expected in (
+            ("La primera dice «Me interesa».", "La segunda, «Me sirve».", []),
+            ("La primera dice «Me interesa». Yo también.", "La segunda, «Me sirve».", ["B1", "B2"]),
+            ("La primera dice «Me interesa».", "La segunda, «Me sirve». «Yo lo probé».", ["B2"]),
+            ("La primera dice «Me interesa».", "«Me sirve».", ["B2"]),
+            ("«Me interesa».", "La segunda, «Me sirve».", ["B1", "B2"]),
+            ("Guido dice «Me interesa».", "La segunda, «Me sirve».", ["B1", "B2"]),
+        ):
+            with self.subTest(first=first, second=second):
+                packet["script"]["partes"] = [{"texto": first}, {"texto": second}]
+                packet["script"]["descripcion"] = "La segunda, «Me sirve»."
+                errors = check(packet)["errors"]
+                self.assertEqual([issue.split()[0][1:] for issue in errors if "profile.voice]" in issue], expected + ["D"])
 
     def test_the_alternative_must_be_in_the_default_voice(self):
         packet, sources = trial()

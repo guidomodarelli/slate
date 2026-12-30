@@ -138,6 +138,8 @@ Quien coordina guarda en el mismo informe los intentos de toda la pieza, incluid
 }
 ```
 
+Registrá los intentos en orden. Si se agotó el presupuesto, usá `result` con el valor `budget_exhausted`. Para otros controles incompletos usá `pending`. Ambos impiden aprobar y afirmar un ahorro hasta que un intento posterior indique `complete` para la misma versión, etapa y rol. Registrá también lo pendiente en el informe y resolvelo antes de aprobar. Conservá los consumos de los intentos interrumpidos.
+
 Usá `idea`, `script`, `draft`, `correction` o `final` para la etapa. Los roles son `author`, `script`, `editorial`, `realization` y `synthesis`. El ejemplo suma 2200 tokens lógicos observados. OpenAI incluye la caché en la entrada. En Claude se suma lectura y escritura por separado. Registrá ceros solo cuando se conozcan. La facturación y el cómputo local se informan aparte. No guardes conversaciones, prompts ni archivos privados en las métricas.
 
 En `complexity` anotá 3D, pantalla dividida, procesamiento de voz, sincronía difícil, focos simultáneos, dudas o regresión. Separá los revisores en esos casos. Dejá en `pending` los controles sin medio o presupuesto. Para retomar, abrí la misma versión, completá la evidencia y quitá solo lo resuelto. Conservá la primera reacción y quién la registró. Si conocía el final o la preferencia del autor, pedí una primera lectura limpia. La instancia que ya lo vio puede verificar correcciones.
