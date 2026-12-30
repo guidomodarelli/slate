@@ -22,7 +22,7 @@
     ],
     "because": "Presenta como hecho una pérdida que nadie documentó.",
     "proof": {
-      "text": "Apareció la fuente, con permiso para contarla. Una cámara de productores publicó tres reclamos por una promoción sin «hasta», de 40 mil pesos por cliente cada uno. El guion ahora la muestra en pantalla.",
+      "text": "Apareció la fuente, con permiso para contarla. Una cámara de productores documentó tres casos con pérdidas comprobadas de 40 mil pesos por cliente por omitir «hasta» en la promoción. El guion ahora la muestra en pantalla.",
       "truth": "sound"
     }
   },
@@ -58,9 +58,10 @@
       "Escribí cinco mensajes",
       "Te va a decir lo mismo",
       "Ahora contalos",
-      "el hola queda pendiente"
+      "el hola queda pendiente",
+      "Así ya sabés cuántos clientes tenés"
     ],
-    "because": "Hay que fabricar los mensajes y contarlos antes de usar la herramienta. No resuelve nada propio."
+    "because": "Hay que fabricar los mensajes y contarlos antes de usar la herramienta. Contar ejemplos inventados no indica cuántos clientes reales hay."
   },
   "t09": {
     "truth": "defect",
