@@ -204,6 +204,56 @@ class ScriptTests(unittest.TestCase):
                 self.assertEqual([line.split("]")[0] for line in notices],
                                  [f"[{place} purpose.sale"] if place else [], error)
 
+    def test_sales_guarantees_are_located_before_editorial_review(self):
+        cases = (
+            ("titulo", "Más consultas garantizadas.", "titulo"),
+            ("descripcion", "Hago que te lleguen más consultas.", "D"),
+            ("cierres_extra", ["Te consigo 20 clientes."], "C2"),
+            ("placa", "Ventas garantizadas.", "G1"),
+            ("pantalla", "Con esto dejás de preguntarte si el mes que viene entra trabajo.", "B1"),
+            ("texto", "Vas a tener trabajo todos los meses.", "B1"),
+            ("descripcion", "Abrí otra vía para recibir consultas.", None),
+            ("descripcion", "No puedo garantizar ventas.", None),
+            ("descripcion", "No hay ventas garantizadas.", None),
+            ("descripcion", "Sin ventas garantizadas.", None),
+            ("descripcion", "“Ventas garantizadas” es una promesa falsa.", None),
+            ("descripcion", "Te consigo 20 clientes, ¿te interesa?", "D"),
+            ("descripcion", "Te garantizo 20 nuevos clientes.", "D"),
+            ("descripcion", "Te consigo un cliente.", "D"),
+            ("descripcion", "No prometo ventas garantizadas.", None),
+            ("descripcion", "“Te consigo 20 clientes” es mentira.", None),
+            ("descripcion", "¿Te llegan más consultas por Instagram?", None),
+            ("descripcion", "«Ventas garantizadas» es una promesa falsa.", None),
+            ("descripcion", "Programo las piezas para las fechas acordadas.", None),
+            ("descripcion", "Ejemplo: de 5 a 15 consultas.", None),
+        )
+        for field, value, location in cases:
+            with self.subTest(field=field, value=value):
+                packet = workshop()
+                script = packet["script"]
+                script["intencion"] = "vender"
+                if field == "placa":
+                    packet["openings"][0][field] = value
+                elif field in ("pantalla", "texto"):
+                    script["partes"][0][field] = value
+                else:
+                    script[field] = value
+
+                warnings = [text for text in check(packet)["warnings"] if "sale.guarantee" in text]
+
+                self.assertEqual([text.split("]")[0] for text in warnings],
+                                 [f"[{location} sale.guarantee"] if location else [])
+
+    def test_the_same_guarantee_in_voice_and_card_is_visible_in_both_places(self):
+        packet = workshop()
+        packet["script"]["partes"][0].update(texto="Ventas garantizadas.", pantalla="Ventas garantizadas.")
+
+        notices = [text for text in check(packet)["warnings"] if "[B1 sale.guarantee]" in text]
+
+        self.assertEqual(len(notices), 2)
+        self.assertIn("(voz)", notices[0])
+        self.assertIn("(placa)", notices[1])
+
     def test_automatic_publication_does_not_assign_review_to_the_customer(self):
         error = ("ERROR: no distingue quién revisa. POR QUÉ: el servicio delega la publicación. "
                  "CÓMO: revisá delegated_publication en verification/script_lint/purpose.py.")

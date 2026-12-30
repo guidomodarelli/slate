@@ -482,6 +482,31 @@ class ObservationTests(unittest.TestCase):
         blocker = report["reading"]["observations"][0]
         self.assertEqual((blocker["at"], blocker["field"], blocker["intervals"]), ("G1", "shot", {}), diagnosis)
 
+    def test_a_guarantee_on_a_card_stays_blocked_until_the_claim_is_removed(self):
+        packet = reviewed()
+        card = "Consultas garantizadas."
+        packet["script"]["partes"][0]["pantalla"] = card
+        critiqued(packet)
+        blocker = {"at": "B1", "field": "card", "quote": card,
+                   "why": "La vista solo muestra el acceso al mensaje preparado.",
+                   "effect": "El cartel permite entender que se recibirá al menos una consulta.",
+                   "fix": "Mostrá dónde se puede abrir la consulta."}
+        packet["review"]["critique"]["blockers"] = [blocker]
+
+        reading = check(packet)
+        self.assertEqual(reading["reading"]["decision"], "blocked")
+        self.assertTrue(any("[B1 sale.guarantee]" in warning for warning in reading["warnings"]))
+        finding = reading["reading"]["observations"][0]
+        self.assertEqual((finding["at"], finding["field"], finding["severity"]), ("B1", "card", "blocking"))
+
+        packet["script"]["partes"][0]["pantalla"] = "Dónde abrir una consulta."
+        self.assertTrue(any("[review.stale]" in error for error in check(packet)["errors"]))
+        critiqued(packet)
+        corrected = check(packet)
+        self.assertEqual(corrected["errors"], [])
+        self.assertFalse(any("sale.guarantee" in warning for warning in corrected["warnings"]))
+        self.assertNotEqual(corrected["reading"]["decision"], "blocked")
+
     def test_a_measured_risk_is_no_longer_a_prediction_and_a_weak_proof_is_an_objection(self):
         packet = critiqued()
         critique = packet["review"]["critique"]

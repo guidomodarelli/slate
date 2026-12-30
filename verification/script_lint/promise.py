@@ -55,6 +55,56 @@ OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sir
 EXPLICIT_OFFER = re.compile(r"(?<!no )\bte (?:doy|dejo|muestro|traigo|comparto)\b")
 MIN_PIECE_WORDS = 2
 
+# Specific statements worth a second reading. Commercial evidence still needs a reader.
+COMMERCIAL_RESULT = r"(?:consultas?|clientes?|ventas?|ingresos?|facturación|trabajo|alcance|mensajes?)"
+RESULT_MODIFIER = rf"(?:(?:más|un|una|{NUMBER})\s+)?(?:nuev[oa]s\s+)?"
+COMMERCIAL_GUARANTEE = re.compile(
+    rf"\b(?:{COMMERCIAL_RESULT}\s+garantizad[oa]s?|"
+    rf"garantiz(?:amos|o|ás)\s+{RESULT_MODIFIER}{COMMERCIAL_RESULT}|"
+    rf"te\s+(?:consigo|conseguimos|aseguro|aseguramos|garantizo|garantizamos|traigo|traemos)\s+"
+    rf"{RESULT_MODIFIER}{COMMERCIAL_RESULT}|"
+    rf"(?:hago|hacemos) que te lleguen\s+{RESULT_MODIFIER}{COMMERCIAL_RESULT}|"
+    rf"vas a tener\s+{RESULT_MODIFIER}{COMMERCIAL_RESULT}(?: todos los meses| cada mes| sí o sí)|"
+    r"dejás de preguntarte si (?:el mes que viene|mañana) (?:te )?entra trabajo)\b"
+)
+REFUTED_QUOTE = re.compile(
+    r'(?:«[^»]+»|“[^”]+”|"[^"]+")\s+(?:es (?:falso|mentira|una (?:mentira|promesa falsa|garantía sin respaldo))|no es cierto)\b'
+)
+DENIED_GUARANTEE = re.compile(r"\b(?:sin|(?:no|nunca)\s+(?:hay|habrá|hubo|existen|existirán|prometo|prometemos|ofrezco|ofrecemos))\s+$")
+COMMERCIAL_SENTENCE = re.compile(r"¿[^?]*[?]?|[^¿.?!]+[.?!]*")
+
+
+def check_commercial_guarantees(script, openings, report):
+    """Point to the exact public surface when wording suggests a guaranteed business result."""
+    surfaces = [("titulo", "título", script.get("titulo")), ("D", "descripción", script.get("descripcion"))]
+    endings = [script.get("cierre"), *(script.get("cierres_extra") or [])]
+    surfaces.extend((f"C{index}", "cierre", ending) for index, ending in enumerate(endings, 1))
+    for prefix, blocks, fields in (
+        ("G", openings, {"dice": "voz", "placa": "placa"}),
+        ("B", script.get("partes") or [], {"texto": "voz", "pantalla": "placa"}),
+    ):
+        for index, block in enumerate(blocks, 1):
+            if isinstance(block, dict):
+                surfaces.extend((f"{prefix}{index}", name, block.get(field)) for field, name in fields.items())
+    seen = set()
+    for label, field, value in surfaces:
+        text = REFUTED_QUOTE.sub("", clean(value))
+        for sentence in COMMERCIAL_SENTENCE.finditer(text):
+            claim = sentence.group().strip()
+            if claim.startswith("¿") or QUESTION in claim:
+                continue
+            for match in COMMERCIAL_GUARANTEE.finditer(claim):
+                key = (label, field, match.group())
+                prefix = claim[:match.start()]
+                if key in seen or DENIED.search(prefix) or DENIED_GUARANTEE.search(prefix):
+                    continue
+                seen.add(key)
+                report["warnings"].append(
+                    f"[{label} sale.guarantee] «{match.group()}» puede sonar a un resultado asegurado ({field}). "
+                    "Si se cumple lo acordado y nadie escribe, ¿qué parte del guion quedaría desmentida? "
+                    "Mostrá lo que se puede comprobar y expresá el resultado comercial como un objetivo."
+                )
+
 
 def _amount(text):
     return int(text) if text.isdigit() else CARDINALS.index(text)
