@@ -151,9 +151,9 @@
     "material": [
       "Estas dos personas te escribieron el mismo día que subiste un video. ¿Cuál vino por el video?",
       "La primera dice «Hola, me pasás precio para un Gol 2015?».",
-      "La segunda, «Vi lo que contaste del auto usado. Me entregan uno el sábado, lo puedo asegurar antes?».",
-      "La hora no te dice nada. Lo que te dice algo es que la segunda nombra lo que contaste.",
-      "Cuando se te juntan muchos mensajes, pasáselos sin nombres ni teléfonos a la inteligencia artificial y pedile que te copie la frase donde mencionan un video.",
+      "La segunda, «Te escribo porque vi tu video del auto usado. Me entregan uno el sábado, lo puedo asegurar antes?».",
+      "La segunda te dice por qué te escribió. La primera te pide precio, pero no te dice cómo te encontró.",
+      "Cuando se te juntan muchos mensajes, pasáselos sin nombres ni teléfonos a la inteligencia artificial y pedile que te copie la frase donde dicen que te escriben por un video.",
       "Si no hay frase, anotalo sin origen. No lo adivines."
     ]
   },

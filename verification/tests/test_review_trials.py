@@ -32,6 +32,27 @@ class TrialTests(unittest.TestCase):
         result = bench.score(self.key, responses, self.trials, self.answers)
         return sum(truth.get(kind, 0) for role in result["counts"].values() for truth in role.values())
 
+    def test_the_source_establishes_the_loss_claimed_in_the_script(self):
+        proof = self.answers["t03"]["proof"]
+        self.assertEqual(proof["truth"], "sound")
+        self.assertIn("pérdidas comprobadas de 40 mil pesos por cliente", proof["text"])
+        self.assertIn("por omitir «hasta»", proof["text"])
+
+    def test_the_chat_itself_identifies_the_video(self):
+        chat = next(item for item in self.trials if item["id"] == "t10")
+        self.assertIn("Te escribo porque vi tu video del auto usado", chat["material"][2])
+        self.assertNotIn("video", chat["material"][1])
+
+    def test_invented_messages_cannot_establish_the_number_of_customers(self):
+        trial = next(item for item in self.trials if item["id"] == "t08")
+        for phrase, expected in (("Así ya sabés cuántos clientes tenés.", "caught"),
+                                 ("ya sabés", "missed"),
+                                 ("Los dos del usado son pedidos nuevos", "caught"),
+                                 ("otro pida la póliza", "missed")):
+            with self.subTest(phrase=phrase):
+                response = {"verdict": bench.CHANGE, "where": phrase}
+                self.assertEqual(bench.outcome(trial, self.answers["t08"], response), expected)
+
     def test_pasting_the_entire_piece_does_not_locate_a_defect(self):
         for trial in self.trials:
             answer = self.answers[trial["id"]]
