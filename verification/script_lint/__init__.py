@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+import re
 
 from closing_question import SHORT_TEXT_FORMAT, review_script
 from visual_narrative.plan import check_story
@@ -27,6 +28,12 @@ REACH = "reach"
 SHARED_AUDIENCE = ("scope", "subniche", "viewer", "need", "topic", "profile")
 MULTITAS_AD_RANGE = (20, 40)
 VIDEO_CHECKS = (8, 9, 10, 11, 12)
+# The kit's words are a cue to review, while the workspace checks the purpose and evidence of each opening.
+LEXICAL_HINTS = (
+    "[story.audience] ", "[story.late-audience] ", "[story.product-first] ", "[story.cta-first] ",
+    "[story.benefit] ", "[story.proof] ", "[story.cta-repeat] ", "[story.action] ",
+)
+SAME_FIRST_WORDS = re.compile(r"^los ganchos [0-9]+ y [0-9]+ arrancan igual \(«")
 
 
 def _fingerprint(packet):
@@ -143,7 +150,11 @@ def check(packet, *, experiences=None):
     check_channel(script, openings, lambda code, reason: _decision(current_review, report, code, reason))
     check_spoken(script, openings, lambda code, reason: _decision(current_review, report, code, reason))
     for index, notice in enumerate(packet["notices"], 1):
-        _decision(current_review, report, f"kit.{index}", notice)
+        code = f"kit.{index}"
+        if notice.startswith(LEXICAL_HINTS) or SAME_FIRST_WORDS.match(notice):
+            report["warnings"].append(f"[{code}] {notice}")
+        else:
+            _decision(current_review, report, code, notice)
     if not isinstance(review, dict) or review.get("fingerprint") != report["fingerprint"]:
         compare_openings(openings, [], report, lambda code, detail: report["warnings"].append(f"[{code}] {detail}"))
         for index, opening in enumerate(openings, 1):
