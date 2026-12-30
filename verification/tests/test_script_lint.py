@@ -151,6 +151,25 @@ class ScriptTests(unittest.TestCase):
                 self.assertEqual([line.split("]")[0] for line in notices],
                                  [f"[{place} purpose.sale"] if place else [], error)
 
+    def test_automatic_publication_does_not_assign_review_to_the_customer(self):
+        error = ("ERROR: no distingue quién revisa. POR QUÉ: el servicio delega la publicación. "
+                 "CÓMO: revisá delegated_publication en verification/script_lint/purpose.py.")
+        for profile, line, flag in (
+                ("guido", "Podés revisar solo lo que la inteligencia artificial marca como dudoso.", True),
+                ("guido", "Vos revisás cada reel antes de publicarlo.", True),
+                ("guido", "Revisá el borrador.", True),
+                ("guido", "Revisá cada publicación.", True),
+                ("guido", "No tenés que revisar cada video.", False),
+                ("guido", "Yo reviso las excepciones. Vos atendés las consultas.", False),
+                ("guido", "Revisá la cobertura de tu auto.", False),
+                ("otro", "Vos revisás cada reel antes de publicarlo.", False)):
+            with self.subTest(line=line, profile=profile):
+                packet = workshop()
+                packet["script"].update(profile=profile, descripcion="Servicio de publicación automática.")
+                packet["script"]["partes"][0]["texto"] = line
+                warnings = check(packet)["warnings"]
+                self.assertEqual(any("[B1 purpose.delegation]" in warning for warning in warnings), flag, error)
+
     def test_sales_hooks_locate_a_hint_of_the_desired_outcome_in_each_opening(self):
         packet = reviewed()
         hook = packet["review"]["openings"][1]

@@ -28,6 +28,32 @@ SALES_INVITATION = re.compile(
 )
 
 
+AUTOMATIC_PUBLICATION = re.compile(r"\b(?:publicaci[oó]n autom[aá]tica|publicar autom[aá]ticamente|delegar (?:la publicaci[oó]n|tus reels))\b")
+CUSTOMER_REVIEW = re.compile(
+    r"\b(?:vos (?:revisás|aprobás)|(?:tenés que|podés|vas a) (?:revisar|aprobar)|revisá|aprobá) "
+    r"(?:(?:cada|el|los|las|tus|todos los) (?:videos?|reels?|publicaci(?:ón|ones)|borrador(?:es)?)|solo lo que (?:la ia|la inteligencia artificial) marca)\b"
+)
+
+
+def delegated_publication(script, openings, review, report):
+    """Flag direct assignments. The reviewer distinguishes a demonstration from the service being offered."""
+    if script.get("profile", review.get("profile")) != GUIDO_PROFILE:
+        return
+    fields = [(f"G{i}", clean(item.get("dice"))) for i, item in enumerate(openings, 1)]
+    fields.extend((f"B{i}", clean(item.get("texto"))) for i, item in enumerate(script.get("partes") or [], 1)
+                  if isinstance(item, dict))
+    endings = [script.get("cierre"), *(script.get("cierres_extra") or [])]
+    fields.extend((f"C{i}", clean(text)) for i, text in enumerate(endings, 1))
+    fields.append(("D", clean(script.get("descripcion"))))
+    if not any(AUTOMATIC_PUBLICATION.search(text) for _, text in fields):
+        return
+    for label, text in fields:
+        if any(not text[:match.start()].endswith("no ") for match in CUSTOMER_REVIEW.finditer(text)):
+            report["warnings"].append(
+                f"[{label} purpose.delegation] ¿Le devolvés la revisión al productor? Si es el servicio de publicación "
+                "delegada, mostrá quién corrige el borrador antes de publicarlo. Conservá las citas y los ejemplos explícitos.")
+
+
 def commercial_close(script, report):
     """Surface a possible change of intent once per ending, even before the first review."""
     if script.get("intencion") == "vender":
