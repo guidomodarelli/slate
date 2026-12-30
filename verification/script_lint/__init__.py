@@ -12,7 +12,7 @@ from .exploration import check_exploration
 from .intrigue import check_curiosity, opening_signals
 from .patterns import check_catalog, check_support, selection
 from .promise import check_announcement, check_status
-from .purpose import check_change, check_purpose, commercial_close
+from .purpose import check_change, check_purpose, commercial_close, delegated_publication
 from .rubric import PENDING
 from .spoken import check_spoken
 from .timeline import OPENING, Timeline, clean
@@ -135,6 +135,7 @@ def check(packet, *, experiences=None):
     commercial_close(script, report)
     review = packet.get("review")
     current_review = review if isinstance(review, dict) and review.get("fingerprint") == report["fingerprint"] else {}
+    delegated_publication(script, openings, current_review, report)
     prior_errors = len(report["errors"])
     check_voice(packet, current_review, experiences, report,
                 lambda code, reason: _decision(current_review, report, code, reason))
