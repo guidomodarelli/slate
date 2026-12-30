@@ -853,6 +853,7 @@ class ScriptTests(unittest.TestCase):
             "[story.product-first] gancho 1 ≈ 0 s · Probá empezar por el problema.",
             "[story.cta-first] gancho 1 ≈ 0 s · Probá mostrar qué cambia antes de pedirle algo al público.",
             "[story.cta-repeat] gancho 1 ≈ 5 s · Revisá si alcanza con una invitación al final.",
+            "los ganchos 1 y 2 arrancan igual («the»): que cada uno empiece de otra forma",
         ]
         refresh(packet)
         valid = check(packet)
@@ -866,6 +867,12 @@ class ScriptTests(unittest.TestCase):
         result = check(packet)
         self.assertTrue(result["errors"])
         self.assertFalse(any(error.startswith("[kit.") for error in result["errors"]))
+
+    def test_template_slots_are_still_flagged_for_a_decision(self):
+        packet = reviewed()
+        packet["notices"] = ["G1 conserva «[caso]» de la plantilla. Completalo con el dato de tu caso antes de grabar."]
+        refresh(packet)
+        self.problem(packet, "kit.1")
 
     def test_durations_are_specific_to_the_ad_and_do_not_apply_to_other_sellers(self):
         packet = reviewed()
