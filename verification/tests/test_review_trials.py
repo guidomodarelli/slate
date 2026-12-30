@@ -46,6 +46,8 @@ class TrialTests(unittest.TestCase):
     def test_invented_messages_cannot_establish_the_number_of_customers(self):
         trial = next(item for item in self.trials if item["id"] == "t08")
         for phrase, expected in (("Así ya sabés cuántos clientes tenés.", "caught"),
+                                 ("ya sabés", "missed"),
+                                 ("Los dos del usado son pedidos nuevos", "caught"),
                                  ("otro pida la póliza", "missed")):
             with self.subTest(phrase=phrase):
                 response = {"verdict": bench.CHANGE, "where": phrase}
