@@ -3,6 +3,23 @@
   "description": "Registro de mejoras del flujo de edición de slate. Fuente única: audit/IMPROVEMENTS.md se genera desde acá con «python audit/improvements.py». Cada mejora hecha lleva fecha, commit (null si todavía no se commiteó) y cómo se comprobó; cada pendiente, la evidencia que la muestra.",
   "items": [
     {
+      "id": "M239",
+      "title": "Validá los pesos de la rúbrica antes de puntuar un guion",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "guidomodarelli/ekia#134 I06",
+      "date": "2026-12-30",
+      "commit": "002cb4d",
+      "evidence": "Una suma de 120 elevaba una lectura de 8 a 9,6. Una suma de 100 también permitía compensar un peso negativo con otro más alto. La lectura queda pendiente y sin nota si un peso sale del rango de 0 a 100 o el total difiere de 100.",
+      "verified_by": "test_script_critique reproduce una suma incorrecta y dos valores fuera de rango con suma 100. Una repetición independiente confirmó que los casos válidos conservan sus notas.",
+      "files": [
+        "verification/script_lint/rubric.py",
+        "verification/script_lint/critique.py",
+        "verification/tests/test_script_critique.py"
+      ]
+    },
+    {
       "id": "B1",
       "title": "Nace slate: motor del estilo kinético, verificador de reels, hook antes de subir a Reloop y reglas de edición",
       "area": "repo",
