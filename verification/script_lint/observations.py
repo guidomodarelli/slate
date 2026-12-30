@@ -1,25 +1,27 @@
 """What a reading leaves on each passage, apart from its decision. A page can place these next to the words."""
-from .contrast import SUPPORTS
+from .contrast import INSUFFICIENT, SUPPORTS
 from .progress import HYPOTHESIS, NOTHING, STUCK
 
 # Something checked against a source, what a reader thinks, and a prediction nobody has measured.
 ERROR, EDITORIAL, ESTIMATE = "error", "editorial", "estimate"
+BLOCKING, ADVICE = "blocking", "advice"
 FIRST_IMPRESSION = ("understood", "expects", "leave")
 
 
-def _observation(point, kind, reason, fix):
+def _observation(point, kind, reason, fix, *, severity=ADVICE):
     return {"at": point["at"], "field": point.get("field", "text"), "quote": point["quote"], "kind": kind,
-            "reason": reason, "fix": fix}
+            "severity": severity, "reason": reason, "fix": fix}
 
 
-def observations(critique, objection):
+def observations(critique, objection, timelines, locate):
     """Each one with its place and what to change. The evidence and the names of the readers stay in the review."""
-    found = [_observation(entry, ERROR if "fact" in entry else EDITORIAL, entry["why"], entry["fix"])
+    found = [_observation(entry, ERROR if "fact" in entry else EDITORIAL, entry["why"], entry["fix"], severity=BLOCKING)
              for entry in critique["blockers"]]
     task = critique["utility"]
     if task["verdict"] != "useful":
         found.append(_observation(task, EDITORIAL, task["why"], task["fix"]))
-    found += [_observation(entry, EDITORIAL, f"Demuestra que {entry['concludes']}", entry["missing"])
+    found += [_observation(entry, EDITORIAL, f"Quien leyó concluyó «{entry['concludes']}».", entry["missing"],
+                           severity=BLOCKING if entry["verdict"] == INSUFFICIENT else ADVICE)
               for entry in critique["contrast"] if entry["verdict"] != SUPPORTS]
     found += [_observation(view, EDITORIAL, view["finding"], view["fix"])
               for view in critique["perspectives"].values() if view["verdict"] == objection]
@@ -31,7 +33,24 @@ def observations(critique, objection):
     risk = critique["risk"]
     if not risk.get("none"):
         found.append(_observation(risk, ESTIMATE if risk["basis"] == HYPOTHESIS else EDITORIAL, risk["why"], risk["fix"]))
-    return [entry for index, entry in enumerate(found) if entry not in found[:index]]
+    return [{**entry, "intervals": _intervals(entry, timelines, locate)}
+            for index, entry in enumerate(found) if entry not in found[:index]]
+
+
+def _intervals(entry, timelines, locate):
+    """Time shared text after each opening. Only report clocks that the script provides."""
+    if entry["field"] != "text":
+        return {}
+    at = entry["at"]
+    intervals = {}
+    for opening, timeline in enumerate(timelines, 1):
+        label = f"G{opening}"
+        if timeline.silent or (at.startswith("G") and at != label):
+            continue
+        point = locate(timelines if at == label else [timeline], entry)
+        if point:
+            intervals[label] = {"source": "estimated", "start": round(point.start, 2), "end": round(point.end, 2)}
+    return intervals
 
 
 def first_impressions(critique):

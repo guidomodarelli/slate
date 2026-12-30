@@ -381,10 +381,47 @@ class ObservationTests(unittest.TestCase):
             ("error", "B2", "las once"), ("editorial", "G2", "una pista"),
             ("editorial", "B2", "La foto es de las once"), ("editorial", "B1", "en el taller"),
             ("estimate", "B1", "en el taller")])
-        self.assertEqual({key for entry in found for key in entry}, {"at", "field", "quote", "kind", "reason", "fix"})
+        self.assertEqual({key for entry in found for key in entry}, {"at", "field", "quote", "kind", "severity", "reason", "fix", "intervals"})
         self.assertTrue(all(entry["reason"] and entry["fix"] for entry in found))
         # how it was checked can name private material
         self.assertNotIn("Foto autorizada", json.dumps(report["reading"], ensure_ascii=False))
+
+    def test_an_observation_names_its_severity_and_the_clock_of_each_opening(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        critique["blockers"] = [
+            {"at": "B2", "quote": "las once", "why": "La foto dice las diez.", "fix": "Decir las diez.",
+             "fact": "Foto autorizada, abajo a la derecha."}]
+        report = check(packet)
+        diagnosis = ("ERROR: falta la gravedad o el intervalo de la versión. POR QUÉ: un mismo tramo del cuerpo "
+                     "puede empezar en instantes diferentes después de cada apertura. CÓMO: revisá observations "
+                     "en verification/script_lint/observations.py con el Timeline de cada apertura.")
+        self.assertEqual(report["errors"], [], diagnosis)
+        blocker, *other = report["reading"]["observations"]
+        self.assertEqual(blocker.get("severity"), "blocking", diagnosis)
+        self.assertEqual([point.get("severity") for point in other], ["advice"], diagnosis)
+        self.assertEqual(set(blocker.get("intervals", {})), {"G1", "G2"}, diagnosis)
+        first = blocker["intervals"]["G1"]
+        second = blocker["intervals"]["G2"]
+        self.assertEqual({first["source"], second["source"]}, {"estimated"}, diagnosis)
+        words = [len(opening["dice"].split()) for opening in packet["openings"]]
+        self.assertAlmostEqual(second["start"] - first["start"], (words[1] - words[0]) / packet["pace"],
+                               places=1, msg=diagnosis)
+        self.assertGreater(first["end"], first["start"], diagnosis)
+
+    def test_a_shot_observation_does_not_claim_a_speech_interval(self):
+        packet = critiqued()
+        action = packet["openings"][0]["tomas"][0]["accion"]
+        packet["review"]["critique"]["blockers"] = [
+            {"at": "G1", "field": "shot", "quote": action,
+             "why": "El plano no muestra el dato que necesita la comparación.",
+             "fix": "Mostrá las dos horas juntas para poder compararlas."}]
+        report = check(packet)
+        diagnosis = ("ERROR: un hallazgo de cámara tiene tiempo de locución. POR QUÉ: el guion indica la acción "
+                     "pero no cuándo ocurre. CÓMO: conservá el plano como ancla y dejá el intervalo pendiente.")
+        self.assertEqual(report["errors"], [], diagnosis)
+        blocker = report["reading"]["observations"][0]
+        self.assertEqual((blocker["at"], blocker["field"], blocker["intervals"]), ("G1", "shot", {}), diagnosis)
 
     def test_a_measured_risk_is_no_longer_a_prediction_and_a_weak_proof_is_an_objection(self):
         packet = critiqued()
@@ -394,6 +431,9 @@ class ObservationTests(unittest.TestCase):
         weak.update(verdict="insufficient", missing="Falta la hora del comprobante.")
         reading = check(packet)["reading"]
         self.assertEqual([entry["kind"] for entry in reading["observations"]], ["editorial", "editorial"])
+        self.assertEqual((reading["decision"], reading["observations"][0]["severity"]), ("blocked", "blocking"),
+                         "ERROR: el aviso minimiza una prueba insuficiente. POR QUÉ: el lector no puede aprobar la "
+                         "promesa con esa cita. CÓMO: conservá la gravedad del contraste en observations.py.")
         self.assertEqual(reading["observations"][0]["fix"], "Falta la hora del comprobante.")
         self.assertEqual(reading["observations"][0]["field"], weak["field"])
 
