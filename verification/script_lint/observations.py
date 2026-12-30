@@ -33,8 +33,12 @@ def observations(critique, objection, timelines, locate):
     risk = critique["risk"]
     if not risk.get("none"):
         found.append(_observation(risk, ESTIMATE if risk["basis"] == HYPOTHESIS else EDITORIAL, risk["why"], risk["fix"]))
-    return [{**entry, "intervals": _intervals(entry, timelines, locate)}
-            for index, entry in enumerate(found) if entry not in found[:index]]
+    unique = {}
+    for entry in found:
+        key = (entry["at"], entry["field"], entry["quote"], entry["kind"], entry["reason"], entry["fix"])
+        if key not in unique or entry["severity"] == BLOCKING:
+            unique[key] = entry
+    return [{**entry, "intervals": _intervals(entry, timelines, locate)} for entry in unique.values()]
 
 
 def _intervals(entry, timelines, locate):
