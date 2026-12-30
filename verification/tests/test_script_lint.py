@@ -128,6 +128,59 @@ def refresh(packet):
 
 
 class ScriptTests(unittest.TestCase):
+    def test_local_review_locates_repeated_passages_in_supplied_versions_of_the_same_brand(self):
+        packet = reviewed()
+        packet["review"]["profile"] = "taller"
+        reference = check(packet)
+        packet["review"]["previousPieces"] = {
+            "foto/V1": {"profile": "taller", "passages": {"B4": "LA FOTO es de las once."}},
+            "recibo/V2": {"profile": "taller", "passages": {"C": "Compará los horarios."}},
+            "contraste/V1": {"profile": "taller", "passages": {"B2": "La foto es de las once y media."}},
+            "otra/V3": {"profile": "otra-marca", "passages": {"B1": "La foto es de las once."}},
+        }
+
+        report = check(packet)
+
+        self.assertEqual(report["errors"], reference["errors"])
+        self.assertEqual(report["reading"], reference["reading"])
+        self.assertEqual(report["previousComparison"], {
+            "checked": ["foto/V1", "recibo/V2", "contraste/V1"],
+            "matches": [
+                {"version": "foto/V1", "previousAt": "B4", "at": "B2", "quote": "LA FOTO es de las once."},
+                {"version": "recibo/V2", "previousAt": "C", "at": "B3", "quote": "Compará los horarios."},
+            ],
+        })
+
+    def test_comparing_previous_versions_preserves_operators_and_numbers_in_both_sources(self):
+        packet = reviewed()
+        packet["script"]["partes"][0]["texto"] = "Si a < 3 y b > 2, funciona."
+        packet["script"]["partes"][1]["texto"] = "Si a &lt; 3, funciona."
+        packet["review"].update(profile="taller", fingerprint=check(packet)["fingerprint"])
+        packet["review"]["previousPieces"] = {
+            "anterior/V2": {
+                "profile": "taller",
+                "passages": {
+                    "B1": "Si a < 9 y b > 2, funciona.",
+                    "B2": "Si a &gt; 3, funciona.",
+                    "B3": "<em>Si a</em> < 3, funciona.",
+                },
+            },
+        }
+
+        self.assertEqual(check(packet)["previousComparison"]["matches"], [
+            {"version": "anterior/V2", "previousAt": "B3", "at": "B2", "quote": "<em>Si a</em> < 3, funciona."},
+        ])
+
+    def test_local_review_does_not_report_a_comparison_without_a_known_brand_or_valid_passages(self):
+        packet = reviewed()
+        packet["review"]["previousPieces"] = {
+            "sin-marca": {"passages": {"B1": "La foto es de las once."}},
+            "incorrecta": {"profile": "taller", "passages": {"cámara": "La foto es de las once."}},
+        }
+        self.assertNotIn("previousComparison", check(packet))
+        packet["review"]["profile"] = "taller"
+        self.assertEqual(check(packet)["previousComparison"], {"checked": [], "matches": []})
+
     def test_sales_pitch_is_not_hidden_by_a_new_format_or_label(self):
         error = ("ERROR: el aviso comercial no distingue el pedido efectivo. POR QUÉ: cambiar el formato no cambia "
                  "la intención. CÓMO: revisá commercial_close en verification/script_lint/purpose.py.")

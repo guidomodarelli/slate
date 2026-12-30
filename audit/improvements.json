@@ -3,6 +3,23 @@
   "description": "Registro de mejoras del flujo de edición de slate. Fuente única: audit/IMPROVEMENTS.md se genera desde acá con «python audit/improvements.py». Cada mejora hecha lleva fecha, commit (null si todavía no se commiteó) y cómo se comprobó; cada pendiente, la evidencia que la muestra.",
   "items": [
     {
+      "id": "M243",
+      "title": "Contrastá frases con otras versiones disponibles de la marca",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "guidomodarelli/ekia#134 · Anticipar relleno y reiteración",
+      "date": "2026-12-30",
+      "commit": "e4039db",
+      "evidence": "El control de apertura comparaba solo las alternativas actuales. La revisión privada admite frases de versiones previas de la misma marca y ubica los dos tramos coincidentes. La coincidencia no bloquea una reutilización intencional.",
+      "verified_by": "Tres regresiones comprueban marcas distintas, texto ausente, números y operadores. La ejecución del CLI contra un Reloop descartable conservó la huella y la biblioteca. Una prueba independiente reprodujo la coincidencia y la exclusión.",
+      "files": [
+        "verification/script_lint/variety.py",
+        "verification/script_lint/__init__.py",
+        "verification/tests/test_script_lint.py"
+      ]
+    },
+    {
       "id": "M242",
       "title": "Guardá el dato observado y su consecuencia al revisar un guion",
       "area": "verification",
