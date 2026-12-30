@@ -1,13 +1,16 @@
-"""Compare every pair of openings. The body, ending and even the same answer can be shared."""
+"""Compare openings and locate phrases from previous pieces when the reviewer has their text."""
 from difflib import SequenceMatcher
+from html import unescape
 from itertools import combinations
 import re
 
+from closing_question import SHORT_TEXT_FORMAT
 from .patterns import ORIGINAL
-from .timeline import clean
+from .timeline import CLOSING, DESCRIPTION, EMPHASIS, clean, match_quote
 
 # A prompt for editorial review, independent of the evidence about timing and engagement.
 REWORDING_RATIO = 0.8
+PREVIOUS_PASSAGE = re.compile(r"(?:[GB][1-9]\d*|C|D)")
 QUESTION = re.compile(r"¿([^?]+)\?")
 DIFFERENCES = re.compile(r"\b(?:qué cambia|en qué (?:se )?(?:distinguen|diferencian)|diferencias?|qué es distinto)\b")
 
@@ -55,3 +58,38 @@ def compare_openings(openings, items, report, flag):
             flag(f"{label} variety.similar", "Las aperturas se parecen. Revisá si proponen descubrir lo mismo.")
         if second < len(items) and isinstance(items[first], dict) and isinstance(items[second], dict):
             _compare_reviews(label, items[first], items[second], report["errors"])
+
+
+def _literal(text):
+    """Ignore presentation emphasis but preserve mathematical operators and other content."""
+    return " ".join(unescape(EMPHASIS.sub("", text)).casefold().split()) if isinstance(text, str) else ""
+
+
+def _previous_passages(piece, profile):
+    if not isinstance(piece, dict) or piece.get("profile") != profile:
+        return {}
+    passages = piece.get("passages")
+    if not isinstance(passages, dict):
+        return {}
+    return {at: quote for at, quote in passages.items() if isinstance(at, str) and PREVIOUS_PASSAGE.fullmatch(at)
+            and any(character.isalnum() for character in _literal(quote))}
+
+
+def compare_previous(script, openings, pieces, profile):
+    """Locate supplied quotations in the current piece without treating recurrence as an editorial fault."""
+    current = {f"G{number}": _literal(opening.get("dice")) for number, opening in enumerate(openings, 1)}
+    current.update({f"B{number}": _literal(part.get("texto")) for number, part in enumerate(script.get("partes", []), 1)})
+    current[CLOSING] = _literal(script.get("cierre"))
+    if script["forma"] == SHORT_TEXT_FORMAT:
+        current[DESCRIPTION] = _literal(script.get("descripcion"))
+    checked, matches = [], []
+    for version, piece in pieces.items():
+        passages = _previous_passages(piece, profile)
+        if not _literal(version) or not passages:
+            continue
+        checked.append(version)
+        for previous_at, quote in passages.items():
+            target = _literal(quote)
+            matches.extend({"version": version, "previousAt": previous_at, "at": at, "quote": quote}
+                           for at, text in current.items() if match_quote(text, target))
+    return {"checked": checked, "matches": matches}

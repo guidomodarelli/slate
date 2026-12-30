@@ -200,6 +200,25 @@ El informe devuelve los identificadores en `patterns` y los pares revisados en `
 
 Leé cada par sin mirar los nombres elegidos. Si ambas aperturas piden lo mismo, reescribí una. Si el parecido es intencional, explicá qué cambia para quien mira en la decisión de ese par. El programa comprueba las declaraciones y las citas. El criterio sobre el sentido de la frase y la credibilidad del ejemplo sigue en manos de quien prepara el guion. Medí la recepción de la [versión publicada](../../skill-rules/estudios/audience.md#después-de-publicar).
 
+## Coincidencias con piezas anteriores
+
+Después de fijar la primera lectura, copiá en el archivo privado de `--review` las frases disponibles de otras versiones de esa marca. Identificá la versión exacta y copiá el tramo tal como se lee. Una muestra mínima:
+
+```json
+{
+  "previousPieces": {
+    "ejemplo-20261228/V2": {
+      "profile": "taller",
+      "passages": {"B4": "La foto es de las once.", "C": "Compará los horarios."}
+    }
+  }
+}
+```
+
+`passages` admite `G1`, `G2` y el resto de las aperturas, `B1` y las demás líneas, `C` para el cierre y `D` para la descripción de un texto corto. En `save --check --review`, `previousComparison.checked` indica las versiones de la misma marca que se pudieron contrastar. `matches` ubica la cita en cada pieza y en el guion que estás comprobando. La comparación local ignora mayúsculas, énfasis y espacios. Una lista vacía en `checked` indica que faltó material para comparar.
+
+El resultado queda en el informe privado. Una coincidencia permite conservar una frase intencionalmente o revisar si se volvió a prometer lo mismo. El efecto narrativo de una reformulación se compara en la lectura humana. Conservá tu motivo de reutilización en esa lectura. Revisá el antecedente antes de copiarlo y mantené privada su referencia.
+
 ## Cómo leer el resultado
 
 - Una prueba ausente, una cita que no existe, una pregunta sin respuesta, un origen sin respaldo declarado, un pedido inválido o una revisión vencida impiden guardar. No se levantan con `decisions`.

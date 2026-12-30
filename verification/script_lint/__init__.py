@@ -17,7 +17,7 @@ from .purpose import check_change, check_purpose, commercial_close, delegated_pu
 from .rubric import PENDING
 from .spoken import check_spoken
 from .timeline import OPENING, Timeline, clean
-from .variety import compare_openings
+from .variety import compare_openings, compare_previous
 from .voice import check_channel, check_voice
 
 EXPLANATIONS = {"demo", "comparacion", "pasos", "lista", "tip", "antes_despues", "mito", "error"}
@@ -183,6 +183,10 @@ def check(packet, *, experiences=None):
         report["errors"].append("[review.extra] Hay revisiones que no corresponden a este guion.")
     proofs = review.get("proofs")
     timelines = [Timeline(script, opening, pace) for opening in openings]
+    profile = script.get("profile", review.get("profile"))
+    previous_pieces = review.get("previousPieces")
+    if clean(profile) and isinstance(previous_pieces, dict):
+        report["previousComparison"] = compare_previous(script, openings, previous_pieces, profile)
     for index, timeline in enumerate(timelines):
         _variant(timeline, items[index] if index < len(items) else None,
                  proofs if isinstance(proofs, dict) else {}, script, f"G{index + 1}", review, report)
