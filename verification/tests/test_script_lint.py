@@ -862,11 +862,24 @@ class ScriptTests(unittest.TestCase):
             f"[kit.{index}] {notice}" for index, notice in enumerate(packet["notices"], 1)
         ])
 
-        answer = packet["review"]["openings"][0]["answer"]
-        packet["review"]["proofs"][answer]["quote"] = "Este pasaje no existe en el guion"
-        result = check(packet)
-        self.assertTrue(result["errors"])
-        self.assertFalse(any(error.startswith("[kit.") for error in result["errors"]))
+        for field, expected in (("proof", "G1 proof.anchor"), ("viewer", "audience.missing"),
+                                ("change", "purpose.change"), ("request", "C1 closing.request")):
+            with self.subTest(field=field):
+                broken = reviewed()
+                broken["notices"] = packet["notices"]
+                review = broken["review"]
+                if field == "proof":
+                    answer = review["openings"][0]["answer"]
+                    review["proofs"][answer]["quote"] = "Este pasaje no existe en el guion"
+                elif field == "viewer":
+                    review["viewer"] = ""
+                elif field == "change":
+                    review["purpose"]["change"] = review["topic"]
+                else:
+                    broken["script"]["cierre"] = ""
+                refresh(broken)
+                self.problem(broken, expected)
+                self.assertFalse(any(error.startswith("[kit.") for error in check(broken)["errors"]))
 
     def test_template_slots_are_still_flagged_for_a_decision(self):
         packet = reviewed()
