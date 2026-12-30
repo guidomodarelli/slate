@@ -12,7 +12,7 @@ from .evidence import explained, meaningful, resolve
 from .exploration import check_exploration
 from .intrigue import check_curiosity, opening_signals
 from .patterns import check_catalog, check_support, selection
-from .promise import check_announcement, check_status
+from .promise import check_announcement, check_commercial_guarantees, check_status
 from .purpose import check_change, check_purpose, commercial_close, delegated_publication
 from .rubric import PENDING
 from .spoken import check_spoken
@@ -140,6 +140,7 @@ def check(packet, *, experiences=None):
                                 for problem in review_script({**script, "cierre": ending}))
     invalid_closing = bool(report["errors"])
     commercial_close(script, report)
+    check_commercial_guarantees(script, openings, report)
     review = packet.get("review")
     current_review = review if isinstance(review, dict) and review.get("fingerprint") == report["fingerprint"] else {}
     delegated_publication(script, openings, current_review, report)
@@ -215,4 +216,5 @@ def check_caption(packet):
                  "openings": [], "pace": None, "notices": []}
     report = {"fingerprint": _fingerprint(candidate), "errors": [], "warnings": []}
     check_voice(candidate, {}, None, report, lambda code, message: _decision({}, report, code, message))
+    check_commercial_guarantees(candidate["script"], candidate["openings"], report)
     return report

@@ -313,3 +313,13 @@ assert verdict is None
             self.assertEqual(accepted.returncode, 0, accepted.stderr)
             edit, = [body for method, _, body in boundary.requests if method == "POST"]
             self.assertEqual(edit["descripcion"], "Probá con cinco clientes.")
+
+            possible_guarantee = record("Vas a tener trabajo todos los meses.")
+            self.assertEqual(possible_guarantee.returncode, 0, possible_guarantee.stderr)
+            self.assertIn("[D sale.guarantee]", possible_guarantee.stdout + possible_guarantee.stderr)
+            corrected = record("Dejá a mano una vía para pedir una cotización.")
+            self.assertEqual(corrected.returncode, 0, corrected.stderr)
+            self.assertNotIn("sale.guarantee", corrected.stdout + corrected.stderr)
+            edits = [body for method, _, body in boundary.requests if method == "POST"]
+            self.assertEqual([set(body) for body in edits], [{"descripcion", "editado_base"}] * 3)
+            self.assertEqual(edits[-1]["descripcion"], "Dejá a mano una vía para pedir una cotización.")

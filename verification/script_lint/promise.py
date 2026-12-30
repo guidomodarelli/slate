@@ -2,7 +2,7 @@
 import re
 
 from .patterns import CARDINALS
-from .timeline import OPENING, clean
+from .timeline import OPENING, clean, shot_actions
 
 DAYS_A_WEEK = 7
 DAYS_A_MONTH = 30
@@ -54,6 +54,72 @@ QUESTION = "?"
 OFFER = re.compile(r"\b(?:querés|quieres|necesitás|buscás|te gustaría|te sirven?|cuáles son|cómo (?:conseguir|crear|hacer))\b")
 EXPLICIT_OFFER = re.compile(r"(?<!no )\bte (?:doy|dejo|muestro|traigo|comparto)\b")
 MIN_PIECE_WORDS = 2
+
+# Specific statements worth a second reading. Commercial evidence still needs a reader.
+COMMERCIAL_RESULT = r"(?:consultas?|clientes?|ventas?|ingresos?|facturación|trabajo|alcance|mensajes?)"
+RESULT_MODIFIER = rf"(?:(?:más|un|una|{NUMBER})\s+)?(?:nuev[oa]s\s+)?"
+COMMERCIAL_GUARANTEE = re.compile(
+    rf"\b(?:{COMMERCIAL_RESULT}\s+garantizad[oa]s?|"
+    rf"garantiz(?:amos|o|ás)\s+{RESULT_MODIFIER}{COMMERCIAL_RESULT}|"
+    rf"te\s+(?:consigo|conseguimos|aseguro|aseguramos|garantizo|garantizamos|traigo|traemos)\s+"
+    rf"{RESULT_MODIFIER}{COMMERCIAL_RESULT}|"
+    rf"(?:hago|hacemos) que te lleguen\s+{RESULT_MODIFIER}{COMMERCIAL_RESULT}|"
+    rf"vas a tener\s+{RESULT_MODIFIER}{COMMERCIAL_RESULT}(?: todos los meses| cada mes| sí o sí)|"
+    r"dejás de preguntarte si (?:el mes que viene|mañana) (?:te )?entra trabajo)\b"
+)
+REFUTED_QUOTE = re.compile(
+    r'(?:«[^»]+»|“[^”]+”|"[^"]+")\s+(?:es (?:falso|mentira|una (?:mentira|promesa falsa|garantía sin respaldo))|no es cierto)\b'
+)
+DENIED_GUARANTEE = re.compile(
+    r"\b(?:sin|(?:no|nunca)\s+(?:(?:te|les?|se|nos)\s+)?"
+    r"(?:hay|habrá|hubo|existen|existirán|son|serán|fueron|prometo|prometemos|ofrezco|ofrecemos))\s+$"
+)
+FOLLOWUP_QUESTION = re.compile(r",\s*¿?\s*(?:te interesa|te sirve|querés|te gustaría|qué decís|no)\b[^,¿.?!]*\?")
+COMMERCIAL_SENTENCE = re.compile(rf"¿[^?]*[?]?|[^¿.?!]+?(?:{FOLLOWUP_QUESTION.pattern}|[.?!]+|(?=¿|$))")
+CONDITIONAL_CLAIM = re.compile(r"^(?:y )?si\b")
+
+
+def check_commercial_guarantees(script, openings, report):
+    """Point to the exact public surface when wording suggests a guaranteed business result."""
+    surfaces = [("titulo", "título", script.get("titulo")), ("D", "descripción", script.get("descripcion"))]
+    endings = [script.get("cierre"), *(script.get("cierres_extra") or [])]
+    surfaces.extend((f"C{index}", "cierre", ending) for index, ending in enumerate(endings, 1))
+    surfaces.extend(("C1", "toma", shot) for shot in shot_actions(script.get("cierre_tomas")))
+    for prefix, blocks, fields in (
+        ("G", openings, {"dice": "voz", "placa": "placa"}),
+        ("B", script.get("partes") or [], {"texto": "voz", "pantalla": "placa"}),
+    ):
+        for index, block in enumerate(blocks, 1):
+            if isinstance(block, dict):
+                label = f"{prefix}{index}"
+                surfaces.extend((label, name, block.get(field)) for field, name in fields.items())
+                surfaces.extend((label, "toma", shot) for shot in shot_actions(block.get("tomas")))
+    seen = set()
+    for label, field, value in surfaces:
+        text = REFUTED_QUOTE.sub("", clean(value))
+        # A follow-up question can accompany a statement. Keep the statement and its condition together.
+        for sentence in COMMERCIAL_SENTENCE.finditer(text):
+            claim = sentence.group().strip()
+            if claim.startswith("¿"):
+                continue
+            tag = FOLLOWUP_QUESTION.search(claim)
+            if tag:
+                claim = claim[:tag.start()]
+                if CONDITIONAL_CLAIM.match(claim):
+                    claim = claim.partition(",")[2]
+            if QUESTION in claim:
+                continue
+            for match in COMMERCIAL_GUARANTEE.finditer(claim):
+                key = (label, field, match.group())
+                prefix = claim[:match.start()]
+                if key in seen or DENIED.search(prefix) or DENIED_GUARANTEE.search(prefix):
+                    continue
+                seen.add(key)
+                report["warnings"].append(
+                    f"[{label} sale.guarantee] «{match.group()}» puede sonar a un resultado asegurado ({field}). "
+                    "Si se cumple lo acordado y nadie escribe, ¿qué parte del guion quedaría desmentida? "
+                    "Mostrá lo que se puede comprobar y expresá el resultado comercial como un objetivo."
+                )
 
 
 def _amount(text):

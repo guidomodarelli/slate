@@ -270,3 +270,5 @@ Ejemplo sintético antes de observar. Copiá las dos huellas del control indicad
 ### Intención del cierre
 
 `purpose.sale` señala algunas invitaciones directas a contratar o comprar en cierres, variantes y descripción de piezas con otra intención. Es un aviso para leer el contexto. No detecta todas las ventas ni determina por sí solo si una pieza debe cambiar. La [lectura independiente](../../skill-rules/revisor-guion.md#variedad-e-intención-real) comprueba el sentido y la [revisión de la tanda](../../skill-rules/preproduccion.md#variedad-entre-piezas) compara qué recibe la audiencia en cada pieza.
+
+`sale.guarantee` avisa sobre frases concretas que pueden prometer consultas, ventas o continuidad laboral. Localiza el título, la apertura, el cuerpo, la descripción o el cierre donde aparece, incluidas las placas. Una alerta prepara la lectura editorial. Si el lector comprueba que la prueba no sostiene el resultado, registra un bloqueo con el pasaje, el efecto y la corrección. Al cambiar la pieza, el dictamen anterior pierde vigencia y se revisa la versión corregida.
