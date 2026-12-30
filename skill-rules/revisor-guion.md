@@ -56,7 +56,7 @@ Después de guardar la primera reacción, hacé esta prueba en la misma lectura,
 3. Decí cada frase como si fuera un audio para alguien concreto. Revisá también las voces citadas. ¿Quién hablaría así, a quién y en qué situación? Marcá el fragmento preciso que suena a resumen interno, exige contexto o deja una acción sin entender. Proponé cómo lo diría esa persona, sin agregar jerga ni inventarle hechos.
 4. Contestá la apertura con lo que se ve u oye. Identificá la respuesta exacta, qué aporta cada tramo y qué duda útil queda. Si falta lo prometido, usá `blockers`. Si una palabra o un detalle cambia una decisión, defendelo aunque otro lector lo quiera cortar.
 
-En `utility` citá la primera instrucción artificial o el paso que sí aporta. Anotá la situación y el beneficio (`situation`), qué haría esa persona sin la preparación ni la herramienta (`without`) y tu motivo (`why`). Si aporta, usá `verdict: "useful"`. Si la IA repite lo que ya se ve, usá `remove` para sacar el paso. Si al sacarlo se cae la idea o el encargo exige ese uso de IA, usá `replan` para volver a Ideas. En ambos casos proponé un cambio en `fix`. Una buena nota no anula el problema. Mantené los datos privados fuera de `why` y `fix`, que se comparten como observación.
+En `utility` citá la primera instrucción artificial o el paso que sí aporta. Anotá la situación y el beneficio (`situation`), qué haría esa persona sin la preparación ni la herramienta (`without`) y qué viste que aporta o se repite (`why`). Si aporta, usá `verdict: "useful"`. Si la IA repite lo que ya se ve, usá `remove` para sacar el paso. Si al sacarlo se cae la idea o el encargo exige ese uso de IA, usá `replan` para volver a Ideas. En ambos casos anotá en `effect` qué decisión pierde quien mira y proponé un cambio en `fix`. Una buena nota no anula el problema. Usá una síntesis que se pueda compartir en `why`, `effect` y `fix`.
 
 Por ejemplo, ante el fragmento reconstruido «pegá cinco mensajes inventados», quien trabaja tendría que inventar el insumo solo para probar la herramienta. Si busca decidir qué video repetir, empezá por los dos que tiene para elegir. Con datos insuficientes, mostrá una comparación ilustrativa o descartá la idea. Una demostración que prepara el equipo para mostrar la diferencia puede servir. No se conoce el guion original completo de esos fragmentos.
 
@@ -84,7 +84,7 @@ Fijá el dictamen con evidencia de esta versión. Frente a una opinión contrari
 
 En `skeptic` hace falta una contraprueba breve incluso con `clear`. Evitá repetir la cita o la conclusión. Si falta material, indicá el límite y dejá el criterio pendiente.
 
-Cada mirada cita una frase, placa o toma y dice qué observó. Con `verdict: "clear"` no hay objeción, y es una respuesta válida. Con `"objection"` proponé el cambio en `fix`. **No inventes defectos ni elogios para completar.** Dos miradas con el mismo texto se devuelven.
+Cada mirada cita una frase, placa o toma y dice qué observó. Con `verdict: "clear"` no hay objeción, y es una respuesta válida. Con `"objection"` explicá la consecuencia para quien mira en `effect` y proponé el cambio en `fix`. **No inventes defectos ni elogios para completar.** Dos miradas con el mismo texto se devuelven.
 
 **Desacuerdos.** Si el autor o dos lectores piensan distinto, anotá en `disagreements` el tema, qué sostuvo cada uno y, en `resolution`, cómo se resolvió, con `at` y `quote` del tramo que lo demuestra. No se decide por cantidad de votos. Sin resolución no se aprueba. Ante dos cambios sobre la misma base conservá las dos razones y el original. Compará el conjunto aceptado con lo que había antes y después del tramo, incluidos los límites protegidos. Si al sacar «te puede faltar información» parece que conocés el precio, bloqueá esa versión. Registrá qué ganaste y qué perdiste. Si quitar la voz ahorra relleno pero hace falta leer la pantalla, probá conservar la pausa. Si queda duda, conservá la opción clara y anotá qué falta medir. Cada texto recompuesto necesita una carpeta y una lectura propias. Al deshacer, comprobá la versión exacta antes de recuperar su dictamen. Si las notas ya piden reescribir o replantear, esa decisión se mantiene.
 
@@ -99,7 +99,7 @@ Recorré el desarrollo y dejá en `map` una entrada por tramo, con una cita y qu
 | `recognition`, `emotion` | Quien mira se reconoce o cambia lo que siente |
 | `reading`, `limit` | Hace falta tiempo para leer o un matiz que acota la promesa |
 | `payoff` | Se cumple lo prometido |
-| `none` | Nada. Proponé en `fix` sacarlo o adelantar la prueba |
+| `none` | Nada. Indicá qué se repite en `why`, qué queda sin entender en `effect` y qué cambiarías en `fix` |
 
 En `question` anotá qué se sigue preguntando quien mira al terminar el tramo, o `none` si ya no queda ninguna. En `lost` contá qué se pierde sin ese tramo. Si dos tramos pierden lo mismo, sobra uno. El control avisa cuando pasan más de 10 segundos estimados sin ningún cambio marcado, aunque haya una pregunta abierta. Cuenta también la apertura, así que si es larga sumale una entrada (`G1`, `G2`…). Es una señal para revisar, no un límite.
 
@@ -116,7 +116,7 @@ Una cita puede estar bien copiada y no demostrar lo que se promete. Pedí la lis
 ~/ekia/python/bin/python verification/read_script.py evidence ".kit/guion.json" --folder ".kit/lectura-1" --review ".kit/guion.review.json"
 ```
 
-Por cada una dejá en `contrast` tu nombre (`by`), la misma cita (`at`, `field` y `quote`), qué demuestra por sí sola (`concludes`) y si alcanza (`verdict`).
+Por cada una dejá en `contrast` tu nombre (`by`), la misma cita (`at`, `field` y `quote`), qué demuestra por sí sola (`concludes`) y si alcanza (`verdict`). Si queda corto o deja una duda, anotá en `effect` qué podría concluir mal quien mira o qué decisión queda abierta.
 
 | `verdict` | Cuándo | Qué pasa |
 | --- | --- | --- |
@@ -154,9 +154,9 @@ Para justificar la acción o darle puntos a la interacción, citá qué le sirve
 
 Los cortes se aplican sin redondear, así que 7,995 todavía se reescribe. Un gancho o una credibilidad por debajo de 5, o un problema en `blockers`, dan `blocked` aunque el promedio sea alto. Usá `blockers` si lo que promete la apertura es falso o nunca aparece. Por ejemplo, anuncia «siete ideas» y muestra cuatro. Si la respuesta está y es floja o incompleta, bajá `promise` y proponé el cambio.
 
-Cuando el error se puede comprobar, sumá en `fact` con qué lo comparaste: `{"at": "G1", "quote": "siete ideas", "why": "Se muestran cuatro.", "fix": "Decir cuatro.", "fact": "El desarrollo tiene cuatro líneas, una por idea."}`. Sin `fact` queda como una objeción editorial. Las dos frenan la grabación.
+En `why` anotá el dato que observaste y en `effect` qué consecuencia concreta tiene. Cuando el error se puede comprobar, sumá en `fact` con qué lo comparaste: `{"at": "G1", "quote": "siete ideas", "why": "Se muestran cuatro.", "effect": "Quedan tres ideas prometidas sin explicar.", "fix": "Decir cuatro.", "fact": "El desarrollo tiene cuatro líneas, una por idea."}`. Sin `fact` queda como una objeción editorial. Las dos frenan la grabación.
 
-El control junta las observaciones de la lectura en `reading.observations`, cada una con su frase y su tipo: `error` si se comprobó, `editorial` si es criterio de quien lee y `estimate` si es una predicción sin medir, como `risk`. Reloop las muestra al lado de la frase. No llevan `fact`, fuentes ni nombres. `firstImpressions` conserva qué se entendió, qué se esperaba y por qué alguien se iría antes de conocer el resto.
+El control junta las observaciones en `reading.observations`. Reloop muestra el dato observado y su consecuencia juntos al lado de la frase, con la gravedad y el cambio propuesto. El tipo indica cómo leerlo. `error` corresponde a un dato comprobado, `editorial` al criterio de quien lee y `estimate` a una predicción sin medir, como `risk`. El respaldo de `fact`, las fuentes y los nombres quedan en el informe local. `firstImpressions` conserva qué se entendió, qué se esperaba y por qué alguien se iría antes de conocer el resto.
 
 En `credibility` juzgá lo que el texto afirma y muestra. Usá `pending`, sin nota, solo cuando no se puede decidir sin algo que todavía no existe, por ejemplo un gancho que depende por completo de una transformación visual. Si ni con diez en lo pendiente se llega a 7, la decisión ya es `replan`. **Las notas ordenan decisiones. No predicen vistas.**
 

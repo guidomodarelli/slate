@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 234 hechas (55 sin commit todavía) · 6 en curso · 7 pendientes (alto 5, medio 4, bajo 4).
+**Resumen:** 235 hechas (55 sin commit todavía) · 6 en curso · 7 pendientes (alto 5, medio 4, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (234)
+## Hecho (235)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -244,6 +244,7 @@
 | 2026-12-30 | `90585a0` | G235 | **Respetá la voz de quien consulta en una pregunta condicional.** En «Mirá, si un cliente te pregunta» y «Si una clienta te escribe» se atribuía al narrador la primera persona dentro de la cita. Se exige un sujeto y un verbo de habla antes de la intervención. | En test_author_voice fallaban dos citas con emisor explícito. Tras el cambio pasaron esas citas y cinco controles de atribución incompleta o primera persona del narrador. En aislamiento pasaron 303 pruebas y 2619 subpruebas de guion, voz, revisión y audio. |
 | 2026-12-30 | `002cb4d` | M239 | **Validá los pesos de la rúbrica antes de puntuar un guion.** Una suma de 120 elevaba una lectura de 8 a 9,6. Una suma de 100 también permitía compensar un peso negativo con otro más alto. La lectura queda pendiente y sin nota si un peso sale del rango de 0 a 100 o el total difiere de 100. | test_script_critique reproduce una suma incorrecta y dos valores fuera de rango con suma 100. Una repetición independiente confirmó que los casos válidos conservan sus notas. |
 | 2026-12-30 | `8e74af7` | M241 | **Ubicá los hallazgos con su gravedad y el intervalo de cada apertura.** Un contraste insuficiente o una corrección necesaria para grabar podían parecer consejos. El informe conserva la gravedad del hallazgo, estima cada intervalo de voz por apertura y distingue las predicciones de los problemas observados. | test_script_critique contrasta dos aperturas, una toma sin reloj de voz, bloqueos por evidencia, utilidad, aplicación y progreso, y dos duplicados con y sin dato comprobado. Pasaron 230 pruebas de guion y 7 quedaron omitidas por sus condiciones de ejecución. |
+| 2026-12-30 | `3a08b03` | M242 | **Guardá el dato observado y su consecuencia al revisar un guion.** Dos hallazgos sobre la misma frase podían llegar a Reloop con un motivo genérico. La lectura conserva el dato que cambia y su efecto, pide ese efecto en las objeciones y mantiene aparte las fuentes reservadas. | Las pruebas de guion cubren los efectos faltantes. Dos avisos sintéticos sobre la misma cita conservaron datos y efectos distintos en dos aperturas del servidor compilado, también al reabrirlo. La inspección independiente repitió 131 pruebas y 342 subcasos. |
 
 ## En curso (6)
 
