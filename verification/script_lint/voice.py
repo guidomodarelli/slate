@@ -37,6 +37,7 @@ REPORTING_VERB = r"(?:te )?(?:dice|escribe|pregunta):?"
 FIRST_REPLY = re.compile(rf"la primera {REPORTING_VERB} «[^«»]+»")
 SECOND_REPLY = re.compile(rf"la segunda(?:,| {REPORTING_VERB}) «[^«»]+»")
 SPEAKER = re.compile(
+    rf"(?:^|[.!?…:]\s*)(?:mirá,? )?si (?:un cliente|una clienta|el cliente|la clienta) {REPORTING_VERB}\s*$|"
     r"^(?:comentario|mensaje|consulta) (?:simulad[oa]|fictici[oa]|original|real)\s*:\s*$|"
     r"(?:^|[.!?…:]\s*)(?:(?:después|luego),? )?(?:(?:el|la|un|una) )?(?:client[ea]|comprador(?:a)?|alguien|persona|"
     r"(?:mensaje|consulta|comentario) (?:original|(?:del|de la|de un|de una) (?:client[ea]|comprador(?:a)?)))"

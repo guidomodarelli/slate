@@ -196,13 +196,20 @@ class AuthorVoiceTests(unittest.TestCase):
         for location in ("titulo", "subtitulos.1", "D"):
             self.assertTrue(any(f"[{location} profile.voice]" in error for error in errors))
 
-    def test_temporal_connectors_keep_the_explicit_speaker_and_only_their_quote(self):
+    def test_connectors_keep_the_explicit_speaker_and_only_their_quote(self):
         packet = reviewed()
         quote = "«¿Me pasás el precio de la póliza?»"
         first = "El cliente escribe «Hola». "
         for text, expected in (
             (first + "Después el cliente pregunta " + quote, False),
             ("Luego, la clienta escribe " + quote, False),
+            ("Mirá, si un cliente te pregunta " + quote + ", ¿qué le contestarías?", False),
+            ("Si una clienta te escribe " + quote, False),
+            ("Si te pregunta " + quote, True),
+            ("Si le preguntás al cliente " + quote, True),
+            ("Si un cliente " + quote, True),
+            ("Si un cliente te pregunta " + quote + ", yo le respondo.", True),
+            ("Mirá, si un cliente te pregunta " + quote + ". «Yo lo probé».", True),
             (first + "Después pregunta " + quote, True),
             ("Después le pregunto al cliente " + quote, True),
             ("Después el cliente pregunta " + quote + ". Probé con tres clientes.", True),
