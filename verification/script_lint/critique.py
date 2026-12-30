@@ -325,7 +325,7 @@ def check_critique(script, openings, timelines, review, report):
     reading["rubric"] = rubric_id()
     reading["approved"] = decision in APPROVED
     reading["pendingScores"] = [key for key in WEIGHTS if scores[key] is None]
-    reading["observations"] = observations(critique, OBJECTION)
+    reading["observations"] = observations(critique, OBJECTION, timelines, located)
     reading["firstImpressions"] = first_impressions(critique)
     for reader in readers.values():
         if reader["context"] == EXPOSED:

@@ -3,6 +3,23 @@
   "description": "Registro de mejoras del flujo de edición de slate. Fuente única: audit/IMPROVEMENTS.md se genera desde acá con «python audit/improvements.py». Cada mejora hecha lleva fecha, commit (null si todavía no se commiteó) y cómo se comprobó; cada pendiente, la evidencia que la muestra.",
   "items": [
     {
+      "id": "M241",
+      "title": "Ubicá los hallazgos con su gravedad y el intervalo de cada apertura",
+      "area": "verification",
+      "impact": "medium",
+      "status": "done",
+      "source": "guidomodarelli/ekia#134 I03 e I08",
+      "date": "2026-12-30",
+      "commit": "8e74af7",
+      "evidence": "Un contraste insuficiente o una corrección necesaria para grabar podían parecer consejos. El informe conserva la gravedad del hallazgo, estima cada intervalo de voz por apertura y distingue las predicciones de los problemas observados.",
+      "verified_by": "test_script_critique contrasta dos aperturas, una toma sin reloj de voz, bloqueos por evidencia, utilidad, aplicación y progreso, y dos duplicados con y sin dato comprobado. Pasaron 230 pruebas de guion y 7 quedaron omitidas por sus condiciones de ejecución.",
+      "files": [
+        "verification/script_lint/observations.py",
+        "verification/script_lint/critique.py",
+        "verification/tests/test_script_critique.py"
+      ]
+    },
+    {
       "id": "M239",
       "title": "Validá los pesos de la rúbrica antes de puntuar un guion",
       "area": "verification",
