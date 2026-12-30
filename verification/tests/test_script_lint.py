@@ -832,7 +832,7 @@ class ScriptTests(unittest.TestCase):
 
     def test_each_notice_requires_a_real_decision_and_video_checks_remain_pending(self):
         packet = reviewed()
-        packet["notices"] = ["[story.proof] gancho 1 ≈ 0 s · Mostrá la prueba."]
+        packet["notices"] = ["[story.figure] gancho 1 ≈ 0 s · Comprobá la cifra."]
         refresh(packet)
         self.problem(packet, "kit.1")
         packet["review"]["decisions"] = {"kit.1": "ok"}
@@ -841,6 +841,31 @@ class ScriptTests(unittest.TestCase):
         result = check(packet)
         self.assertEqual(result["errors"], [])
         self.assertEqual(result["pendingVideoChecks"], [8, 9, 10, 11, 12])
+
+    def test_spanish_word_patterns_do_not_replace_the_local_check_of_a_demonstration(self):
+        packet = reviewed()
+        packet["notices"] = [
+            "[story.audience] gancho 1 ≈ 0 s · No detecté a quién le pasa.",
+            "[story.benefit] gancho 1 ≈ 0 s · Traducí una función al cambio concreto.",
+            "[story.proof] gancho 1 ≈ 0 s · No detecté una demostración.",
+            "[story.action] gancho 1 ≈ 5 s · Verificá que quede claro el próximo paso.",
+            "[story.late-audience] gancho 1 ≈ 4 s · Probá abrir con la situación.",
+            "[story.product-first] gancho 1 ≈ 0 s · Probá empezar por el problema.",
+            "[story.cta-first] gancho 1 ≈ 0 s · Probá mostrar qué cambia antes de pedirle algo al público.",
+            "[story.cta-repeat] gancho 1 ≈ 5 s · Revisá si alcanza con una invitación al final.",
+        ]
+        refresh(packet)
+        valid = check(packet)
+        self.assertEqual(valid["errors"], [])
+        self.assertEqual([w for w in valid["warnings"] if w.startswith("[kit.")], [
+            f"[kit.{index}] {notice}" for index, notice in enumerate(packet["notices"], 1)
+        ])
+
+        answer = packet["review"]["openings"][0]["answer"]
+        packet["review"]["proofs"][answer]["quote"] = "Este pasaje no existe en el guion"
+        result = check(packet)
+        self.assertTrue(result["errors"])
+        self.assertFalse(any(error.startswith("[kit.") for error in result["errors"]))
 
     def test_durations_are_specific_to_the_ad_and_do_not_apply_to_other_sellers(self):
         packet = reviewed()
