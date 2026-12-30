@@ -425,6 +425,18 @@ class ObservationTests(unittest.TestCase):
                                places=1, msg=diagnosis)
         self.assertGreater(first["end"], first["start"], diagnosis)
 
+    def test_a_prediction_stays_distinct_from_a_finding_with_the_same_words(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        risk = critique["risk"]
+        critique["blockers"] = [{"at": risk["at"], "quote": risk["quote"], "why": risk["why"], "fix": risk["fix"]}]
+        report = check(packet)
+        self.assertEqual(report["errors"], [])
+        found = [entry for entry in report["reading"]["observations"] if entry["reason"] == risk["why"]]
+        self.assertEqual([(entry["kind"], entry["severity"]) for entry in found],
+                         [("editorial", "blocking"), ("estimate", "advice")],
+                         "Conservá la predicción como tal aunque el dictamen observe el mismo tramo.")
+
     def test_a_shot_observation_does_not_claim_a_speech_interval(self):
         packet = critiqued()
         action = packet["openings"][0]["tomas"][0]["accion"]

@@ -35,7 +35,7 @@ def observations(critique, objection, timelines, locate):
         found.append(_observation(risk, ESTIMATE if risk["basis"] == HYPOTHESIS else EDITORIAL, risk["why"], risk["fix"]))
     unique = {}
     for entry in found:
-        key = (entry["at"], entry["field"], entry["quote"], entry["reason"], entry["fix"])
+        key = (entry["at"], entry["field"], entry["quote"], entry["reason"], entry["fix"], entry["kind"] == ESTIMATE)
         previous = unique.get(key)
         more_severe = entry["severity"] == BLOCKING and (previous is None or previous["severity"] == ADVICE)
         if previous is None or more_severe or entry["kind"] == ERROR:
