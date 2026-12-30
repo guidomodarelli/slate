@@ -217,6 +217,8 @@ class CritiqueTests(unittest.TestCase):
         views["skeptic"]["verdict"] = "objection"
         self.problem(packet, "skeptic")
         views["skeptic"]["fix"] = "Aclarar en B2 que la hora orienta la consulta."
+        self.problem(packet, "skeptic")
+        views["skeptic"]["effect"] = "Alguien podría atribuirle el viaje a otra persona."
         self.assertEqual(check(packet)["errors"], [])
         views["skeptic"]["finding"] = views["viewer"]["finding"]
         self.problem(packet, "skeptic")
@@ -337,6 +339,7 @@ class RubricTests(unittest.TestCase):
         packet = critiqued()
         packet["review"]["critique"].update(scores=scored(10), blockers=[
             {"at": "B3", "quote": "La app arma un borrador", "why": "La demostración nunca muestra ese borrador.",
+             "effect": "No se puede juzgar si el borrador sirve antes de aplicar el método.",
              "fix": "Mostrar el borrador o sacar la frase."}])
         report = check(packet)
         self.assertEqual((report["errors"], report["reading"]["decision"], report["reading"]["approved"]),
@@ -367,10 +370,14 @@ class ObservationTests(unittest.TestCase):
         critique["scores"] = scored(10)
         critique["blockers"] = [
             {"at": "B2", "quote": "las once", "why": "La foto dice las diez.", "fix": "Decir las diez.",
+             "effect": "Quien mira compararía una hora equivocada.",
              "fact": "Foto autorizada, abajo a la derecha."},
-            {"at": "G2", "quote": "una pista", "why": "Anuncia algo que no se muestra.", "fix": "Mostrar la pista."}]
-        critique["perspectives"]["skeptic"].update(verdict="objection", fix="Aclarar que no prueba quién manejaba.")
-        critique["map"][0].update(change="none", fix="Sacar el taller.")
+            {"at": "G2", "quote": "una pista", "why": "Anuncia algo que no se muestra.",
+             "effect": "Queda abierta la pregunta de cuál de las dos horas corresponde.", "fix": "Mostrar la pista."}]
+        critique["perspectives"]["skeptic"].update(verdict="objection", fix="Aclarar que no prueba quién manejaba.",
+                                                  effect="El espectador podría responsabilizar a alguien que no manejaba.")
+        critique["map"][0].update(change="none", fix="Sacar el taller.", why="Se repite lo que ya se dijo del taller.",
+                                    effect="Se demora la comparación sin aportar ningún horario.")
         report = check(packet)
         self.assertEqual(report["errors"], [])
         # the best average does not lift a rejection
@@ -386,19 +393,40 @@ class ObservationTests(unittest.TestCase):
         # how it was checked can name private material
         self.assertNotIn("Foto autorizada", json.dumps(report["reading"], ensure_ascii=False))
 
+    def test_a_blocker_needs_a_consequence_besides_the_observed_difference(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        observed = "La foto muestra las diez y la voz dice las once."
+        effect = "Quien mira reclamaría por la hora equivocada."
+        critique["blockers"] = [
+            {"at": "B2", "quote": "las once", "why": observed, "fix": "Decir las diez.",
+             "fact": "Registro de prueba reservado."}]
+        diagnosis = ("ERROR: se admite un hallazgo sin explicar su consecuencia. POR QUÉ: una diferencia no indica "
+                     "qué cambia para quien mira. CÓMO: exigí effect en el bloqueo y conservalo en reading.observations.")
+        missing = check(packet)
+        self.assertTrue(any("critique.blockers" in issue and "effect" in issue for issue in missing["errors"]), diagnosis)
+        critique["blockers"][0]["effect"] = effect
+        report = check(packet)
+        self.assertEqual(report["errors"], [], diagnosis)
+        blocker = report["reading"]["observations"][0]
+        self.assertIn(observed, blocker["reason"], diagnosis)
+        self.assertIn(effect, blocker["reason"], diagnosis)
+        self.assertNotIn("Registro de prueba reservado", json.dumps(blocker, ensure_ascii=False), diagnosis)
+
     def test_the_same_finding_as_a_blocker_and_an_objection_appears_once(self):
         packet = critiqued()
         critique = packet["review"]["critique"]
         view = critique["perspectives"]["skeptic"]
         fix = "Aclarar qué demuestra la hora de la foto."
-        view.update(verdict="objection", fix=fix)
-        blocker = {"at": view["at"], "quote": view["quote"], "why": view["finding"], "fix": fix}
+        effect = "Se podría atribuir la multa a quien no estaba manejando."
+        view.update(verdict="objection", fix=fix, effect=effect)
+        blocker = {"at": view["at"], "quote": view["quote"], "why": view["finding"], "fix": fix, "effect": effect}
         for extra, kind in (({}, "editorial"), ({"fact": "Foto autorizada, abajo a la derecha."}, "error")):
             with self.subTest(kind=kind):
                 critique["blockers"] = [{**blocker, **extra}]
                 report = check(packet)
                 self.assertEqual(report["errors"], [])
-                found = [entry for entry in report["reading"]["observations"] if entry["reason"] == view["finding"]]
+                found = [entry for entry in report["reading"]["observations"] if entry["reason"] == f"{view['finding']} {effect}"]
                 self.assertEqual([(entry["kind"], entry["severity"]) for entry in found], [(kind, "blocking")],
                                  "Mostrá una sola vez el hallazgo y conservá la gravedad que impide aprobar.")
 
@@ -407,6 +435,7 @@ class ObservationTests(unittest.TestCase):
         critique = packet["review"]["critique"]
         critique["blockers"] = [
             {"at": "B2", "quote": "las once", "why": "La foto dice las diez.", "fix": "Decir las diez.",
+             "effect": "Quien mira compararía una hora equivocada.",
              "fact": "Foto autorizada, abajo a la derecha."}]
         report = check(packet)
         diagnosis = ("ERROR: falta la gravedad o el intervalo de la versión. POR QUÉ: un mismo tramo del cuerpo "
@@ -429,10 +458,11 @@ class ObservationTests(unittest.TestCase):
         packet = critiqued()
         critique = packet["review"]["critique"]
         risk = critique["risk"]
-        critique["blockers"] = [{"at": risk["at"], "quote": risk["quote"], "why": risk["why"], "fix": risk["fix"]}]
+        critique["blockers"] = [{"at": risk["at"], "quote": risk["quote"], "why": risk["why"], "fix": risk["fix"],
+                                "effect": risk["effect"]}]
         report = check(packet)
         self.assertEqual(report["errors"], [])
-        found = [entry for entry in report["reading"]["observations"] if entry["reason"] == risk["why"]]
+        found = [entry for entry in report["reading"]["observations"] if entry["reason"] == f"{risk['why']} {risk['effect']}"]
         self.assertEqual([(entry["kind"], entry["severity"]) for entry in found],
                          [("editorial", "blocking"), ("estimate", "advice")],
                          "Conservá la predicción como tal aunque el dictamen observe el mismo tramo.")
@@ -443,6 +473,7 @@ class ObservationTests(unittest.TestCase):
         packet["review"]["critique"]["blockers"] = [
             {"at": "G1", "field": "shot", "quote": action,
              "why": "El plano no muestra el dato que necesita la comparación.",
+             "effect": "No se puede decidir qué horario corresponde al comprobante.",
              "fix": "Mostrá las dos horas juntas para poder compararlas."}]
         report = check(packet)
         diagnosis = ("ERROR: un hallazgo de cámara tiene tiempo de locución. POR QUÉ: el guion indica la acción "
@@ -456,7 +487,8 @@ class ObservationTests(unittest.TestCase):
         critique = packet["review"]["critique"]
         critique["risk"].update(basis="measured", source="Retención del segundo 4 en la prueba.")
         weak = critique["contrast"][0]
-        weak.update(verdict="insufficient", missing="Falta la hora del comprobante.")
+        weak.update(verdict="insufficient", missing="Falta la hora del comprobante.",
+                    effect="Sin la segunda hora nadie puede comprobar la diferencia.")
         reading = check(packet)["reading"]
         self.assertEqual([entry["kind"] for entry in reading["observations"]], ["editorial", "editorial"])
         self.assertEqual((reading["decision"], reading["observations"][0]["severity"]), ("blocked", "blocking"),
@@ -473,10 +505,13 @@ class ObservationTests(unittest.TestCase):
     def test_observations_that_require_rewriting_or_replanning_block_approval(self):
         fix = "Mostrá en qué caso conviene comparar los dos horarios."
         cases = (
-            ("utility", {"verdict": "remove", "fix": fix}, "rewrite"),
-            ("utility", {"verdict": "replan", "fix": fix}, "replan"),
+            ("utility", {"verdict": "remove", "fix": fix, "effect": "Se gasta tiempo en un paso que no cambia la comparación."},
+             "rewrite"),
+            ("utility", {"verdict": "replan", "fix": fix, "effect": "Quien mira no encuentra una tarea aplicable."},
+             "replan"),
             ("transfer", {"verdict": "stuck", "fix": fix}, "rewrite"),
-            ("map", {"change": "none", "fix": fix}, "rewrite"),
+            ("map", {"change": "none", "fix": fix, "why": "Vuelve a decir dónde estaba el auto.",
+                     "effect": "La hora de la multa sigue sin aparecer."}, "rewrite"),
         )
         for field, change, decision in cases:
             with self.subTest(field=field, decision=decision):
@@ -512,7 +547,8 @@ class ObservationTests(unittest.TestCase):
     def test_an_error_needs_to_say_how_it_was_checked(self):
         packet = critiqued()
         packet["review"]["critique"]["blockers"] = [
-            {"at": "B2", "quote": "las once", "why": "La foto dice las diez.", "fix": "Decir las diez.", "fact": "sí"}]
+            {"at": "B2", "quote": "las once", "why": "La foto dice las diez.", "fix": "Decir las diez.",
+             "effect": "Quien mira compararía una hora equivocada.", "fact": "sí"}]
         report = check(packet)
         self.assertTrue(any("[critique.blockers]" in issue for issue in report["errors"]))
         self.assertNotIn("observations", report["reading"])

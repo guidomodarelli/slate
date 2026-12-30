@@ -160,8 +160,14 @@ class ContrastTests(unittest.TestCase):
         packet["review"]["critique"]["contrast"][0].update(changes)
         return packet, check(packet)
 
+    def test_an_incomplete_contrast_explains_the_consequence_before_it_can_be_shared(self):
+        _, report = self.contrast(verdict="insufficient", missing="La foto ubica el auto a las once.")
+        self.assertTrue(any("critique.contrast" in item and "effect" in item for item in report["errors"]))
+        self.assertNotIn("observations", report["reading"])
+
     def test_an_exact_quote_that_is_not_enough_never_approves(self):
-        packet, report = self.contrast(verdict="insufficient", missing="La foto ubica el auto a las once, no toda la tarde.")
+        packet, report = self.contrast(verdict="insufficient", missing="La foto ubica el auto a las once, no toda la tarde.",
+                                       effect="Podrían dar por probada la ubicación durante una tarde entera.")
         self.assertEqual(report["reading"]["decision"], "blocked")
         self.assertFalse(report["reading"]["approved"])
         notice = next(issue for issue in report["warnings"] if "[critique.contrast]" in issue)
@@ -176,7 +182,8 @@ class ContrastTests(unittest.TestCase):
         for verdicts in (("insufficient", "supports"), ("supports", "insufficient"), ("supports", "supports")):
             packet = critiqued()
             contrast = packet["review"]["critique"]["contrast"]
-            entry = {**contrast[0], "missing": "La foto ubica el auto a las once, no toda la tarde."}
+            entry = {**contrast[0], "missing": "La foto ubica el auto a las once, no toda la tarde.",
+                     "effect": "Queda sin probar dónde estaba el auto el resto de la tarde."}
             contrast[:1] = [{**entry, "verdict": verdict, **({"missing": ""} if verdict == "supports" else {})}
                              for verdict in verdicts]
             with self.subTest(verdicts):
@@ -202,7 +209,8 @@ class ContrastTests(unittest.TestCase):
                          {("B1", 0), ("G1", 0), ("B2", 2), ("B3", 1)})
 
     def test_a_doubt_waits_instead_of_approving_or_blocking(self):
-        self.assertEqual(self.contrast(verdict="unclear", missing="¿La hora del recibo es la de salida?")[1]["reading"]["decision"],
+        self.assertEqual(self.contrast(verdict="unclear", missing="¿La hora del recibo es la de salida?",
+                                       effect="Todavía no se sabe qué dos horas hay que comparar.")[1]["reading"]["decision"],
                          "pending")
 
     def test_the_reader_states_their_own_conclusion_for_every_proof(self):

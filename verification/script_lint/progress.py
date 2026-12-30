@@ -28,8 +28,9 @@ def _map(entries, timelines, locate, reject):
             reject("map", f"En {where} anotá en question qué se sigue preguntando quien mira, o none si ya no queda ninguna.")
         if entry.get("change") == NOTHING:
             idle.append((point.start, entry))
-            if not explained(entry.get("fix")):
-                reject("map", f"En {where} no cambia nada. Proponé sacarlo o adelantar la prueba en fix.")
+            if not all(explained(entry.get(key)) for key in ("why", "effect", "fix")):
+                reject("map", f"En {where} indicá qué se repite en why, qué queda sin entender en effect "
+                              "y qué cambiarías en fix.")
         elif not isinstance(entry.get("change"), str) or entry["change"] not in CHANGES:
             reject("map", f"En {where} indicá qué cambia para quien mira. Elegí entre {', '.join(sorted(CHANGES))} o none.")
         elif not explained(entry.get("lost")):
@@ -173,7 +174,7 @@ def check_application(reply, intention, timelines, locate, reject):
     task = reply.get("utility")
     if (not locate(timelines, task) or task.get("verdict") not in ("useful", "remove", "replan")
             or not all(explained(task.get(key)) for key in ("situation", "without", "why"))
-            or (task["verdict"] != "useful" and not explained(task.get("fix")))):
+            or (task["verdict"] != "useful" and not all(explained(task.get(key)) for key in ("fix", "effect")))):
         reject("utility", "Citá el paso decisivo, la situación real (situation), qué harías sin la herramienta (without) "
-               "y por qué (why). Usá useful, remove o replan en verdict. Para cambiar algo, proponé un fix.")
+               "y qué observaste (why). Usá useful, remove o replan en verdict. Para cambiar algo, indicá effect y fix.")
     return stuck

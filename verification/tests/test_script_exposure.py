@@ -75,7 +75,8 @@ class ExposureTests(unittest.TestCase):
                 for score in critique["scores"].values():
                     score["score"] = 10
                 critique["utility"].update(verdict=verdict, fix="Arrancá por dos opciones reales.",
-                                           why="Inventar el insumo solo sirve para hacer la demostración.")
+                                           why="Inventar el insumo solo sirve para hacer la demostración.",
+                                           effect="Nadie podría repetir la tarea con sus datos reales.")
                 freeze(critique)
                 reading = check(packet)["reading"]
                 self.assertEqual(reading["decision"], decision)
@@ -155,6 +156,8 @@ class ExposureTests(unittest.TestCase):
                 packet["script"]["partes"][0]["texto"] += " " + text
                 critique = critiqued(packet)["review"]["critique"]
                 critique["map"].append({"at": "B1", "quote": text, "change": "none", "question": "¿Qué hora era?",
+                                        "why": "La frase promete lo que viene sin sumar un dato.",
+                                        "effect": "Sigue pendiente la comparación que justificaba quedarse.",
                                         "fix": "Cortá directo al comprobante."})
                 critique["risk"].update(quote=text, why="Se demora la comparación.")
                 reading = check(packet)["reading"]
@@ -210,6 +213,7 @@ class ExposureTests(unittest.TestCase):
             entry["score"] = 10
         changed["blockers"] = [{"at": "B3", "quote": "Ya sabés el precio",
                                 "why": "Los horarios no dicen cuánto cuesta.",
+                                "effect": "Se podría aceptar sin saber el precio final.",
                                 "fact": "Los papeles solo muestran la hora de entrada y de salida.",
                                 "fix": "Conservá la condición sobre la información que falta."}]
         reading = check(packet)["reading"]

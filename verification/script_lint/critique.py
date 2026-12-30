@@ -155,8 +155,9 @@ def _perspectives(critique, timelines, readers, reject):
         findings.setdefault(finding, name)
         if view.get("verdict") not in (CLEAR, OBJECTION):
             reject(key, "Elegí clear si no encontraste un problema u objection si hay algo para corregir.")
-        elif view["verdict"] == OBJECTION and not explained(view.get("fix")):
-            reject(key, "Una objeción necesita en fix un cambio concreto. Si no hay problema, usá clear.")
+        elif view["verdict"] == OBJECTION and not all(explained(view.get(key)) for key in ("fix", "effect")):
+            reject(key, "Una objeción necesita en effect la consecuencia para quien mira y en fix un cambio concreto. "
+                        "Si no hay problema, usá clear.")
 
 
 def _disagreements(critique, timelines, readers, reject):
@@ -234,7 +235,9 @@ def _blockers(critique, timelines, reject):
         return True
     for entry in entries:
         if (not located(timelines, entry) or not explained(entry.get("why")) or not explained(entry.get("fix"))):
-            reject("blockers", "Citá el problema que impide aprobar, por qué importa y qué lo resolvería.")
+            reject("blockers", "Citá el problema que impide aprobar, qué observaste en why y qué lo resolvería en fix.")
+        elif not explained(entry.get("effect")):
+            reject("blockers", "Explicá en effect qué consecuencia tiene el problema para quien mira.")
         elif "fact" in entry and not explained(entry["fact"]):
             reject("blockers", "En fact contá con qué dato o material se comprueba el error. Si es tu opinión, sacalo.")
     return bool(entries)

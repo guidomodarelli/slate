@@ -81,6 +81,8 @@ def check_contrast(critique, review, readers, reject):
             reject("contrast", f"Para {where} elegí supports si alcanza, insufficient si no o unclear si hay una duda.")
         elif entry["verdict"] != SUPPORTS and not explained(entry.get("missing")):
             reject("contrast", f"En missing indicá qué dato le falta a {where} o cómo acotar lo que se afirma.")
+        elif entry["verdict"] != SUPPORTS and not explained(entry.get("effect")):
+            reject("contrast", f"Indicá en effect qué se podría concluir mal o qué decisión queda abierta en {where}.")
         elif entry["verdict"] == SUPPORTS and entry.get("missing"):
             reject("contrast", f"En {where} elegiste supports y completaste missing. Si alcanza, dejalo vacío. Si falta algo, "
                                "cambiá la respuesta.")

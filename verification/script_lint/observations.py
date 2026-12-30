@@ -8,32 +8,36 @@ BLOCKING, ADVICE = "blocking", "advice"
 FIRST_IMPRESSION = ("understood", "expects", "leave")
 
 
-def _observation(point, kind, reason, fix, *, severity=ADVICE):
+def _observation(point, kind, observed, fix, *, severity=ADVICE, effect=None):
+    reason = f"{observed} {effect}" if effect else observed
     return {"at": point["at"], "field": point.get("field", "text"), "quote": point["quote"], "kind": kind,
             "severity": severity, "reason": reason, "fix": fix}
 
 
 def observations(critique, objection, timelines, locate):
-    """Each one with its place and what to change. The evidence and the names of the readers stay in the review."""
-    found = [_observation(entry, ERROR if "fact" in entry else EDITORIAL, entry["why"], entry["fix"], severity=BLOCKING)
-             for entry in critique["blockers"]]
+    """Share what was observed, its consequence and what to change. Private evidence stays in the review."""
+    found = [_observation(entry, ERROR if "fact" in entry else EDITORIAL, entry["why"], entry["fix"],
+                          severity=BLOCKING, effect=entry["effect"]) for entry in critique["blockers"]]
     task = critique["utility"]
     if task["verdict"] != "useful":
-        found.append(_observation(task, EDITORIAL, task["why"], task["fix"], severity=BLOCKING))
+        found.append(_observation(task, EDITORIAL, task["why"], task["fix"], severity=BLOCKING, effect=task["effect"]))
     found += [_observation(entry, EDITORIAL, f"Quien leyó concluyó «{entry['concludes']}».", entry["missing"],
-                           severity=BLOCKING if entry["verdict"] == INSUFFICIENT else ADVICE)
+                           severity=BLOCKING if entry["verdict"] == INSUFFICIENT else ADVICE,
+                           effect=entry["effect"])
               for entry in critique["contrast"] if entry["verdict"] != SUPPORTS]
-    found += [_observation(view, EDITORIAL, view["finding"], view["fix"])
+    found += [_observation(view, EDITORIAL, view["finding"], view["fix"], effect=view["effect"])
               for view in critique["perspectives"].values() if view["verdict"] == objection]
-    found += [_observation(entry, EDITORIAL, "No cambia nada para quien mira.", entry["fix"], severity=BLOCKING)
+    found += [_observation(entry, EDITORIAL, entry["why"], entry["fix"],
+                           severity=BLOCKING, effect=entry["effect"])
               for entry in critique["map"] if entry["change"] == NOTHING]
     transfer = critique["transfer"]
     if transfer.get("verdict") == STUCK:
-        found.append(_observation(transfer, EDITORIAL, f"No alcanza para otro caso. {transfer['answer']}", transfer["fix"],
-                                  severity=BLOCKING))
+        found.append(_observation(transfer, EDITORIAL, transfer["answer"], transfer["fix"],
+                                  severity=BLOCKING, effect="El criterio no alcanza para resolver otro caso."))
     risk = critique["risk"]
     if not risk.get("none"):
-        found.append(_observation(risk, ESTIMATE if risk["basis"] == HYPOTHESIS else EDITORIAL, risk["why"], risk["fix"]))
+        found.append(_observation(risk, ESTIMATE if risk["basis"] == HYPOTHESIS else EDITORIAL, risk["why"], risk["fix"],
+                                  effect=risk["effect"]))
     unique = {}
     for entry in found:
         key = (entry["at"], entry["field"], entry["quote"], entry["reason"], entry["fix"], entry["kind"] == ESTIMATE)

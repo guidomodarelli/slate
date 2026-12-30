@@ -400,6 +400,8 @@ class ProgressTests(unittest.TestCase):
     def test_an_open_question_does_not_hide_a_stretch_where_nothing_changes(self):
         self.assertEqual(self.waits(), [])
         filler = {"at": "B2", "quote": "También conviene", "change": "none", "question": "¿Qué hora dice?",
+                  "why": "Enumera recomendaciones sin mostrar otro horario.",
+                  "effect": "El público sigue esperando un dato para comparar.",
                   "fix": "Sacarlo y mostrar la foto."}
         found = self.waits(FILLER, filler)
         self.assertEqual([issue[:4] for issue in found], ["[G1 ", "[G2 "])
@@ -437,7 +439,8 @@ class ProgressTests(unittest.TestCase):
 
     def test_the_first_risk_is_the_first_stretch_without_change_and_stays_a_hypothesis(self):
         def late(critique):
-            critique["map"][0].update(change="none", fix="Adelantar la foto.")
+            critique["map"][0].update(change="none", fix="Adelantar la foto.", why="La frase repite que estuvo en el taller.",
+                                        effect="Todavía no se entiende qué horarios comparar.")
             critique["risk"].update(at="B3", quote="Compará los horarios")
         self.problem("risk", late)
         self.problem("risk", lambda critique: critique["risk"].update(basis="measured"))
@@ -534,7 +537,9 @@ class ProgressTests(unittest.TestCase):
         critique = packet["review"]["critique"]
         critique["first"]["reactions"]["G1"]["needsImage"] = "Sin ver el recibo no se entiende."
         freeze(critique)
-        critique["blockers"] = [{"at": "B2", "quote": "las once", "why": "Esa hora es inventada.", "fix": "Sacar la hora inventada."}]
+        critique["blockers"] = [{"at": "B2", "quote": "las once", "why": "Esa hora es inventada.",
+                                  "effect": "La persona reclamaría con un dato que nadie comprobó.",
+                                  "fix": "Sacar la hora inventada."}]
         self.assertEqual(check(packet)["reading"]["decision"], "blocked")
 
     def test_malformed_values_are_explained_instead_of_crashing(self):
@@ -691,7 +696,9 @@ class ReportTests(unittest.TestCase):
 
         def blocked(number, critique):
             if number == 2:
-                critique["blockers"] = [{"at": "B2", "quote": "las once", "why": "Esa hora es inventada.", "fix": "Sacar la hora inventada."}]
+                critique["blockers"] = [{"at": "B2", "quote": "las once", "why": "Esa hora es inventada.",
+                                  "effect": "La persona reclamaría con un dato que nadie comprobó.",
+                                  "fix": "Sacar la hora inventada."}]
         versions = self.rounds(8, 9, change=blocked)
         self.assertEqual(script_report.prevailing(versions)["name"], "v1")
         self.assertIn("Versión actual · v2", script_report.write(versions).splitlines()[0])
