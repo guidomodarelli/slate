@@ -142,6 +142,22 @@ class CritiqueTests(unittest.TestCase):
         self.assertEqual(reading["critique"], critique_key(critiqued()["review"]["critique"]))
         self.assertEqual(reading["rubric"], rubric_id())
 
+    def test_bad_editorial_weights_leave_the_reading_pending(self):
+        invalid = (
+            {"hook": 40},
+            {"hook": -5, "idea": 40},
+            {"hook": 120, "idea": -85},
+        )
+        for weights in invalid:
+            with self.subTest(weights=weights), mock.patch.dict(WEIGHTS, weights):
+                result = check(critiqued())
+                self.assertTrue(
+                    any("[critique.weights]" in issue for issue in result["errors"]),
+                    "ERROR: se admitieron pesos editoriales inválidos. POR QUÉ: la nota puede liberar una grabación. "
+                    "CÓMO: verificá los pesos de verification/script_lint/rubric.py antes de evaluar.",
+                )
+                self.assertEqual(result["reading"], {"decision": "pending", "score": None, "approved": False})
+
     def test_other_weights_or_limits_are_another_rubric(self):
         known = {rubric_id()}
         for name, value in (("WEIGHTS", {**WEIGHTS, "hook": 25, "idea": 10}), ("MINIMUMS", {}), ("CANDIDATE_FROM", 9)):

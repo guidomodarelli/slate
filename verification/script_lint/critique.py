@@ -8,7 +8,7 @@ from .evidence import explained, meaningful
 from .observations import first_impressions, observations
 from .progress import check_application, check_progress, complete_step, request_only
 from .reader_copy import passages, reading_version, response_key
-from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, rubric_id, total
+from .rubric import APPROVED, PENDING, REPLAN, REWRITE, WEIGHTS, decide, grade, rubric_id, total, valid_weights
 from .timeline import OPENING, clean
 
 PERSPECTIVES = {
@@ -245,6 +245,10 @@ def check_critique(script, openings, timelines, review, report):
     critique = review.get("critique")
     ready = clean(script.get("estado")) != IN_REVIEW
     reading = report["reading"] = {"decision": PENDING, "score": None, "approved": False}
+    if not valid_weights():
+        report["errors"].append("[critique.weights] Revisá verification/script_lint/rubric.py. "
+                                "Los pesos deben ser enteros entre 0 y 100 y sumar 100.")
+        return
 
     def pending(code, reason):
         report["errors" if ready else "warnings"].append(f"[critique.{code}] {reason}")
