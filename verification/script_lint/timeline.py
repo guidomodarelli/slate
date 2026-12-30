@@ -19,6 +19,11 @@ def clean(value):
     return " ".join(unescape(text).casefold().split())
 
 
+def shot_actions(shots):
+    """Read shot directions in their original order."""
+    return [clean(shot.get("accion")) for shot in shots or [] if isinstance(shot, dict)]
+
+
 def closing_can_show_result(script):
     """Only a fixed closing without a request is shared evidence for every opening."""
     return script["pedido"].get("tipo") == NO_REQUEST and not script.get("cierres_extra")
@@ -112,7 +117,7 @@ class Timeline:
         self.fields[section] = {
             "text": [text],
             "card": [clean(block.get("placa" if section == OPENING else "pantalla"))],
-            "shot": [clean(shot.get("accion")) for shot in block.get("tomas") or [] if isinstance(shot, dict)],
+            "shot": shot_actions(block.get("tomas")),
         }
         if section != DESCRIPTION:
             self.words += word_count(text)

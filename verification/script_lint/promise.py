@@ -2,7 +2,7 @@
 import re
 
 from .patterns import CARDINALS
-from .timeline import OPENING, clean
+from .timeline import OPENING, clean, shot_actions
 
 DAYS_A_WEEK = 7
 DAYS_A_MONTH = 30
@@ -70,8 +70,13 @@ COMMERCIAL_GUARANTEE = re.compile(
 REFUTED_QUOTE = re.compile(
     r'(?:«[^»]+»|“[^”]+”|"[^"]+")\s+(?:es (?:falso|mentira|una (?:mentira|promesa falsa|garantía sin respaldo))|no es cierto)\b'
 )
-DENIED_GUARANTEE = re.compile(r"\b(?:sin|(?:no|nunca)\s+(?:hay|habrá|hubo|existen|existirán|prometo|prometemos|ofrezco|ofrecemos))\s+$")
-COMMERCIAL_SENTENCE = re.compile(r"¿[^?]*[?]?|[^¿.?!]+[.?!]*")
+DENIED_GUARANTEE = re.compile(
+    r"\b(?:sin|(?:no|nunca)\s+(?:(?:te|les?|se|nos)\s+)?"
+    r"(?:hay|habrá|hubo|existen|existirán|son|serán|fueron|prometo|prometemos|ofrezco|ofrecemos))\s+$"
+)
+FOLLOWUP_QUESTION = re.compile(r",\s*¿?\s*(?:te interesa|te sirve|querés|te gustaría|qué decís|no)\b[^,¿.?!]*\?")
+COMMERCIAL_SENTENCE = re.compile(rf"¿[^?]*[?]?|[^¿.?!]+?(?:{FOLLOWUP_QUESTION.pattern}|[.?!]+|(?=¿|$))")
+CONDITIONAL_CLAIM = re.compile(r"^(?:y )?si\b")
 
 
 def check_commercial_guarantees(script, openings, report):
@@ -79,19 +84,30 @@ def check_commercial_guarantees(script, openings, report):
     surfaces = [("titulo", "título", script.get("titulo")), ("D", "descripción", script.get("descripcion"))]
     endings = [script.get("cierre"), *(script.get("cierres_extra") or [])]
     surfaces.extend((f"C{index}", "cierre", ending) for index, ending in enumerate(endings, 1))
+    surfaces.extend(("C1", "toma", shot) for shot in shot_actions(script.get("cierre_tomas")))
     for prefix, blocks, fields in (
         ("G", openings, {"dice": "voz", "placa": "placa"}),
         ("B", script.get("partes") or [], {"texto": "voz", "pantalla": "placa"}),
     ):
         for index, block in enumerate(blocks, 1):
             if isinstance(block, dict):
-                surfaces.extend((f"{prefix}{index}", name, block.get(field)) for field, name in fields.items())
+                label = f"{prefix}{index}"
+                surfaces.extend((label, name, block.get(field)) for field, name in fields.items())
+                surfaces.extend((label, "toma", shot) for shot in shot_actions(block.get("tomas")))
     seen = set()
     for label, field, value in surfaces:
         text = REFUTED_QUOTE.sub("", clean(value))
+        # A follow-up question can accompany a statement. Keep the statement and its condition together.
         for sentence in COMMERCIAL_SENTENCE.finditer(text):
             claim = sentence.group().strip()
-            if claim.startswith("¿") or QUESTION in claim:
+            if claim.startswith("¿"):
+                continue
+            tag = FOLLOWUP_QUESTION.search(claim)
+            if tag:
+                claim = claim[:tag.start()]
+                if CONDITIONAL_CLAIM.match(claim):
+                    claim = claim.partition(",")[2]
+            if QUESTION in claim:
                 continue
             for match in COMMERCIAL_GUARANTEE.finditer(claim):
                 key = (label, field, match.group())

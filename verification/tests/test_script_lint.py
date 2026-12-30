@@ -218,6 +218,18 @@ class ScriptTests(unittest.TestCase):
             ("descripcion", "Sin ventas garantizadas.", None),
             ("descripcion", "“Ventas garantizadas” es una promesa falsa.", None),
             ("descripcion", "Te consigo 20 clientes, ¿te interesa?", "D"),
+            ("descripcion", "Te consigo 20 clientes, te interesa?", "D"),
+            ("descripcion", "Si te consigo 20 clientes, te interesa?", None),
+            ("descripcion", "Si te consigo 20 clientes, ¿te interesa?", None),
+            ("descripcion", "Si contratás hoy, te consigo 20 clientes, te interesa?", "D"),
+            ("descripcion", "Si contratás hoy, te consigo 20 clientes, ¿te interesa?", "D"),
+            ("descripcion", "Mirá el ejemplo, ¿te interesa? Te consigo 20 clientes.", "D"),
+            ("descripcion", "Mirá el ejemplo, te interesa? Te consigo 20 clientes.", "D"),
+            ("descripcion", "Mirá el ejemplo. ¿Te consigo 20 clientes?", None),
+            ("descripcion", "Te consigo 20 clientes?", None),
+            ("descripcion", "No te prometo ventas garantizadas.", None),
+            ("descripcion", "No son ventas garantizadas.", None),
+            ("descripcion", "No son ventas garantizadas. Te consigo 20 clientes.", "D"),
             ("descripcion", "Te garantizo 20 nuevos clientes.", "D"),
             ("descripcion", "Te consigo un cliente.", "D"),
             ("descripcion", "No prometo ventas garantizadas.", None),
@@ -243,6 +255,21 @@ class ScriptTests(unittest.TestCase):
 
                 self.assertEqual([text.split("]")[0] for text in warnings],
                                  [f"[{location} sale.guarantee"] if location else [])
+
+    def test_a_guarantee_only_in_the_camera_directions_has_its_location(self):
+        packet = workshop()
+        packet["openings"][1]["tomas"] = [{"accion": "Mostrá un cartel que dice «Ventas garantizadas»."}]
+        packet["script"]["partes"][0]["tomas"] = [
+            {"accion": "Mostrá un cartel que dice «Ingresos garantizados»."},
+            {"accion": "Mostrá un cartel que dice «No son ventas garantizadas»."},
+        ]
+        packet["script"]["cierre_tomas"] = [{"accion": "Mostrá un cartel que dice «Consultas garantizadas»."}]
+
+        notices = [text for text in check(packet)["warnings"] if "sale.guarantee" in text]
+
+        self.assertEqual([text.split("]")[0] for text in notices],
+                         ["[C1 sale.guarantee", "[G2 sale.guarantee", "[B1 sale.guarantee"])
+        self.assertTrue(all("(toma)" in text for text in notices))
 
     def test_the_same_guarantee_in_voice_and_card_is_visible_in_both_places(self):
         packet = workshop()

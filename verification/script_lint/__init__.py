@@ -216,4 +216,5 @@ def check_caption(packet):
                  "openings": [], "pace": None, "notices": []}
     report = {"fingerprint": _fingerprint(candidate), "errors": [], "warnings": []}
     check_voice(candidate, {}, None, report, lambda code, message: _decision({}, report, code, message))
+    check_commercial_guarantees(candidate["script"], candidate["openings"], report)
     return report
