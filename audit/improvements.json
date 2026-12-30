@@ -4855,6 +4855,23 @@
         "verification/tests/test_script_kit.py",
         "verification/tests/test_script_lint.py"
       ]
+    },
+    {
+      "id": "G233",
+      "title": "Conservá la voz del cliente después de un conector temporal",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "guidomodarelli/slate#139 y guidomodarelli/ekia#173",
+      "date": "2026-12-30",
+      "commit": "5a5ec0d",
+      "evidence": "Al anteponer «después» o «luego» al emisor explícito, la primera persona de la cita se atribuía al narrador. Se conserva la identificación del cliente y se controla la voz antes y después de su intervención.",
+      "verified_by": "En test_author_voice.py fallaron las dos citas con conector antes del cambio. Tras corregirlo pasaron las seis variantes del caso, incluidas las cuatro sin atribución suficiente o con voz propia. La revisión independiente repitió cuatro citas válidas y ocho alertas en dos perfiles.",
+      "files": [
+        "verification/script_lint/voice.py",
+        "verification/script_lint/README.md",
+        "verification/tests/test_author_voice.py"
+      ]
     }
   ],
   "renamed_paths": [
