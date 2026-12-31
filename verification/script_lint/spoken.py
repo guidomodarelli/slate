@@ -9,13 +9,18 @@ CREW_NOTE = re.compile(
     r"[(\[]\s*(?:pausa|corte|zoom|plano|placa|rótulo|mostr(?:ar|á)|señal(?:ar|á)|música|efecto|silencio)\b[^)\]]*[)\]]|"
     r"\b(?:corte a (?:pantalla|cámara|plano|negro)|en edición, (?:poné|mostrá|agregá|sumá))\b"
 )
-CARD_LINES = re.compile(r"<br\s*/?>|[\r\n]+|\s+·\s+|(?<=[.!?…])\s+", re.I)
+CARD_LINES = re.compile(r"<br\s*/?>|[\r\n]+|\s+·\s+", re.I)
 # Screen copy may teach editing. An isolated shot cue is different from a question about it.
 CARD_CREW_NOTE = re.compile(
-    r"^(?:a cámara|corte a (?:pantalla|cámara|plano|negro))(?=$|[.!]|:\s*[0-9])|"
-    r"^en (?:post(?:producción)?|edición)(?: con ia)?\s*[,.:]\s*(?:arriba de|"
+    r"(?:^|(?<=[.!?…]) )"
+    r"(?:"
+    r"(?:a cámara|corte a (?:pantalla|cámara|plano|negro))"
+    r"(?=(?:\s*:\s*(?:[0-9]+:[0-5][0-9]|[0-9]+(?:[,.][0-9]+)?\s*(?:s|segundos?)))?(?:$|[.!](?: |$)))|"
+    r"en (?:post(?:producción)?|edición)(?: con ia)?\s*[,.:]\s*(?:arriba de|"
     r"(?:agregá|poné|sumá) el (?:rótulo|logo))\b|"
-    r"^(?:desde|en) el primer cuadro de cada (?:apertura|gancho)(?=$|[.!])"
+    r"(?:desde|en) el primer cuadro de cada (?:apertura|gancho)(?=$|[.!](?: |$))|"
+    r"(?:placa|rótulo)\s*:|(?:\(pausa\)|\[pausa\])(?=$|[.!](?: |$))"
+    r")"
 )
 MESSAGES = r"(?:mensajes?|consultas?|chats?|conversaci(?:ón|ones)|audios?|comentarios?)"
 MADE_UP = r"(?:inventad[oa]s?|fictici[oa]s?|imaginari[oa]s?|fals[oa]s?|de (?:prueba|mentira|ejemplo)(?! de\b))"

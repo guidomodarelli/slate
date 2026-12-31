@@ -63,6 +63,13 @@ class SpokenTests(unittest.TestCase):
                 "Ejemplo · A cámara. Dejá las placas visibles.",
                 "En postproducción, agregá el rótulo.",
                 "En edición, poné el logo.",
+                "Ejemplo · En edición. Poné el logo.",
+                "Corte a negro: 0:03.",
+                "A cámara: 3 s.",
+                "A cámara: 1 segundo.",
+                "Corte a negro: 3 segundos.",
+                "Placa: Ejemplo.",
+                "(pausa)",
             ):
                 with self.subTest(field=field, text=text):
                     packet = with_line(text, field="pantalla", profile="otra-marca")
@@ -75,11 +82,12 @@ class SpokenTests(unittest.TestCase):
     def test_visible_copy_and_shot_directions_remain_separate(self):
         for text in (
             "Ejemplo · Original y borrador",
-            "Placa: Ejemplo.",
             "Compará las dos ofertas antes de publicar.",
             "Hablá a cámara como si mandaras un audio.",
             "En edición, probá las dos versiones del texto.",
             "Corte a negro: ¿cuándo conviene usarlo?",
+            "Corte a negro: 3 formas de usarlo",
+            "Corte a negro: 3 segundos para comparar los dos finales",
             "¿Qué cambia desde el primer cuadro de cada apertura?",
         ):
             with self.subTest(text=text):
@@ -89,6 +97,20 @@ class SpokenTests(unittest.TestCase):
                 }]
                 refresh(packet)
                 self.assertFalse(any("direction" in issue for issue in check(packet)["errors"]))
+
+    def test_card_instruction_requires_a_correction_or_a_reviewed_reason(self):
+        packet = reviewed()
+        packet["script"]["partes"][-1]["pantalla"] = "Corte a negro."
+        critiqued(packet)
+        code, = [issue.split("]")[0][1:] for issue in check(packet)["errors"] if "card.direction" in issue]
+
+        rejected = check(packet)
+        self.assertEqual((rejected["reading"]["decision"], rejected["reading"]["approved"]), ("pending", False))
+
+        packet["review"]["decisions"] = {code: "Es el título literal de la diapositiva que la audiencia compara."}
+        accepted = check(packet)
+        self.assertFalse(any("card.direction" in issue for issue in accepted["errors"]))
+        self.assertTrue(accepted["reading"]["approved"])
 
     def test_the_viewer_does_not_fabricate_the_material(self):
         for text in ("Inventá cinco mensajes de clientes.", "Simulá una consulta.", "Armá tres chats de prueba.",
