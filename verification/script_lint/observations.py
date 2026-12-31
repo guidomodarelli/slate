@@ -50,9 +50,9 @@ def observations(critique, objection, timelines, locate):
 
 def _intervals(entry, timelines, locate):
     """Time shared text after each opening. Only report clocks that the script provides."""
-    if entry["field"] != "text":
-        return {}
     at = entry["at"]
+    if entry["field"] != "text" or at in timelines[0].alternate_closings:
+        return {}
     intervals = {}
     for opening, timeline in enumerate(timelines, 1):
         label = f"G{opening}"

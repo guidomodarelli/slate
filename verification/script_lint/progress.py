@@ -56,7 +56,7 @@ def _waits(marks, timelines, locate, report):
         # The shared blocks start later after a longer opening, so each version places them on its own clock.
         points = [locate(timelines if entry["at"][0] == "G" else [timeline], entry) for entry in marks
                   if entry["at"] == f"G{number}" or entry["at"][0] != "G"]
-        own = sorted((point.start, point.end) for point in points if point)
+        own = sorted((point.start, point.end) for point in points if point and point.section in timeline.fields)
         cursor = 0
         for start, end in [*own, (timeline.starts[CLOSING] / timeline.pace,) * 2]:
             if start - cursor > GAP_REVIEW_SECONDS:
@@ -137,8 +137,10 @@ def check_transfer(transfer, intention, timelines, locate, reject):
         reject("transfer", "Poné un caso nuevo (case), qué decidirías solo con lo que dice el guion (answer), la frase que te "
                            "lo permite o te deja a mitad de camino y si pudiste (solved) o no (stuck).")
         return False
-    if any(match_quote(value, clean(transfer["case"])) for timeline in timelines
-           for fields in timeline.fields.values() for value in (*fields["text"], *fields["card"])):
+    case = clean(transfer["case"])
+    if any(match_quote(clean(value), case) for timeline in timelines
+           for fields in (*timeline.fields.values(), *timeline.alternate_closings.values())
+           for field in ("text", "card") for value in fields.get(field, [])):
         reject("transfer", "Ese caso ya está resuelto en el guion. Probá con otro que no aparezca.")
     if transfer["verdict"] == STUCK and not explained(transfer.get("fix")):
         reject("transfer", "Si no pudiste resolver el caso nuevo, proponé en fix qué dato o criterio falta.")

@@ -142,6 +142,72 @@ class CritiqueTests(unittest.TestCase):
         self.assertEqual(reading["critique"], critique_key(critiqued()["review"]["critique"]))
         self.assertEqual(reading["rubric"], rubric_id())
 
+    def test_an_alternate_closing_can_keep_its_literally_anchored_observation(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        entry = {"at": "C2", "quote": "Mirá el ejemplo en el enlace.", "change": "none", "question": "none",
+                 "why": "El caso de los horarios ya se mostró.", "effect": "Falta explicar qué aporta el enlace.",
+                 "fix": "Decí qué recurso se encuentra en el enlace."}
+        critique["map"].append(entry)
+
+        report = check(packet)
+
+        self.assertEqual(report["errors"], [], "El cierre alternativo leído debe admitir un hallazgo en su frase.")
+        self.assertEqual(report["reading"]["decision"], "rewrite", "El hallazgo debe pesar sobre el dictamen.")
+        observation, = [item for item in report["reading"]["observations"] if item["at"] == "C2"]
+        self.assertEqual((observation["quote"], observation["intervals"]), (entry["quote"], {}),
+                         "Una opción de cierre conserva su cita sin adjudicarse segundos de una grabación.")
+
+        entry["quote"] = packet["script"]["cierre"]
+        self.problem(packet, "map")
+        entry["quote"] = "Mirá el ejemplo en el enlace."
+        entry["at"] = "C3"
+        self.problem(packet, "map")
+
+    def test_an_alternate_closing_cannot_supply_the_motive_shared_by_all_versions(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        critique["action"].update(at="C2", quote="el ejemplo en el enlace")
+        self.problem(packet, "action")
+
+    def test_an_alternate_closing_does_not_prove_transfer_or_utility(self):
+        for section in ("transfer", "utility"):
+            with self.subTest(section=section):
+                packet = critiqued()
+                critique = packet["review"]["critique"]
+                critique[section].update(at="C2", quote=packet["script"]["cierres_extra"][0])
+                freeze(critique)
+                self.problem(packet, section)
+
+    def test_an_alternate_closing_cannot_support_the_shared_promise_score(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        critique["scores"]["promise"].update(at="C2", quote=packet["script"]["cierres_extra"][0])
+        self.problem(packet, "score.promise")
+
+    def test_the_third_closing_can_have_its_own_finding(self):
+        packet = reviewed()
+        ending = "Abrí el enlace para comparar los dos horarios."
+        packet["script"]["cierres_extra"].append(ending)
+        critique = critiqued(packet)["review"]["critique"]
+        critique["map"].append({"at": "C3", "quote": ending, "change": "none", "question": "none",
+                                "why": "Repite una comparación ya hecha.", "effect": "Falta un motivo para abrirlo.",
+                                "fix": "Decí qué dato se encuentra en el enlace."})
+
+        report = check(packet)
+
+        self.assertEqual(report["errors"], [], "El tercer cierre existe. Citá esa opción con su número.")
+        observation, = [item for item in report["reading"]["observations"] if item["at"] == "C3"]
+        self.assertEqual((observation["quote"], observation["intervals"]), (ending, {}))
+        self.assertFalse(report["reading"]["approved"])
+
+    def test_the_transfer_case_cannot_repeat_an_alternate_closing(self):
+        packet = critiqued()
+        critique = packet["review"]["critique"]
+        critique["transfer"]["case"] = packet["script"]["cierres_extra"][0]
+        freeze(critique)
+        self.problem(packet, "transfer")
+
     def test_bad_editorial_weights_leave_the_reading_pending(self):
         invalid = (
             {"hook": 40},
