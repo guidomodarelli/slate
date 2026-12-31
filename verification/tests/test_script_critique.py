@@ -201,6 +201,18 @@ class CritiqueTests(unittest.TestCase):
         self.assertEqual((observation["quote"], observation["intervals"]), (ending, {}))
         self.assertFalse(report["reading"]["approved"])
 
+    def test_a_clear_perspective_cannot_be_based_only_on_an_unselected_closing(self):
+        packet = critiqued()
+        view = packet["review"]["critique"]["perspectives"]["desire"]
+        view.update(at="C2", quote=packet["script"]["cierres_extra"][0])
+        self.problem(packet, "desire")
+
+        view.update(verdict="objection", effect="El destino no explica qué verá la persona.",
+                    fix="Nombrá lo que va a encontrar en el enlace.")
+        report = check(packet)
+        self.assertEqual(report["errors"], [], "La objeción queda en la opción que sí la contiene.")
+        self.assertTrue(any(item["at"] == "C2" for item in report["reading"]["observations"]))
+
     def test_the_transfer_case_cannot_repeat_an_alternate_closing(self):
         packet = critiqued()
         critique = packet["review"]["critique"]
@@ -301,7 +313,9 @@ class CritiqueTests(unittest.TestCase):
         self.problem(packet, "disagreements")
         entry.update(at="B2", quote="Todos los lectores coincidieron")
         self.problem(packet, "disagreements")
-        entry["quote"] = "La foto es de las once"
+        entry.update(at="C2", quote=packet["script"]["cierres_extra"][0])
+        self.problem(packet, "disagreements")
+        entry.update(at="B2", quote="La foto es de las once")
         self.assertTrue(check(packet)["reading"]["approved"])
         for between in (entry["between"][:1], entry["between"][:1] * 2):
             entry["between"] = between

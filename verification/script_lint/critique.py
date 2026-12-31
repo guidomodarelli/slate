@@ -148,7 +148,7 @@ def _perspectives(critique, timelines, readers, reject):
             continue
         if clean(view.get("by")) not in readers:
             reject(key, f"La mirada de {name} necesita un responsable que haya leído el guion y no lo haya escrito.")
-        if not located_for_review(timelines, view):
+        if not located(timelines, view, review_alternates=view.get("verdict") == OBJECTION):
             reject(key, f"Citá la frase, placa o toma que sostiene la mirada de {name}.")
         if not explained(view.get("finding")):
             reject(key, f"Contá qué se observó en la mirada de {name}.")
@@ -181,8 +181,8 @@ def _disagreements(critique, timelines, readers, reject):
             reject("disagreements", "Por cada desacuerdo indicá el tema y qué sostuvo cada parte. Tienen que ser dos distintas.")
         elif not explained(entry.get("resolution")):
             unresolved = True
-        elif not located_for_review(timelines, entry):
-            reject("disagreements", "Citá la frase, placa o toma que resolvió el desacuerdo. Cuántos opinaron lo mismo no alcanza.")
+        elif not located(timelines, entry):
+            reject("disagreements", "Citá la frase, placa o toma de la versión elegida que resolvió el desacuerdo.")
     return unresolved
 
 
