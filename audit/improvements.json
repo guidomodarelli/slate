@@ -4958,6 +4958,26 @@
         "verification/script_lint/README.md",
         "verification/tests/test_author_voice.py"
       ]
+    },
+    {
+      "id": "V22",
+      "title": "Separá las indicaciones de producción del texto que se muestra",
+      "area": "verification",
+      "impact": "high",
+      "status": "done",
+      "source": "guidomodarelli/slate#206",
+      "date": "2026-12-31",
+      "commit": "8aff741",
+      "evidence": "El guardado admitía órdenes de cámara y posproducción en placa y pantalla. Reloop mostraba literalmente esa indicación en los apoyos de grabación. card.direction marca las instrucciones reconocibles en el tramo exacto y deja la revisión pendiente si falta corregirlas o justificarlas.",
+      "verified_by": "La comprobación previa acepta la muestra en la base. El control nuevo y el guardado efectivo la rechazan con card.direction. Al guardar el contraste, Reloop muestra solo el texto legítimo. Pasaron 221 pruebas y 566 subpruebas. La revisión independiente confirmó títulos didácticos, duraciones y excepciones por tramo.",
+      "files": [
+        "verification/script_lint/spoken.py",
+        "verification/script_lint/__init__.py",
+        "verification/script_lint/README.md",
+        "verification/tests/test_first_draft.py",
+        "skill-rules/preproduccion.md",
+        "skill-rules/revisor-guion.md"
+      ]
     }
   ],
   "renamed_paths": [
