@@ -3,6 +3,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from director_review import check_director_review
 from results import ERROR, OK
@@ -184,6 +186,15 @@ def test_budget_requires_a_completed_review_in_the_same_scope(tmp_path):
         assert cohort([trial])["observed"] == 1100, MESSAGE
         assert cohort([recovered])["per_approved"] == 2200, MESSAGE
         assert not improves([recovered], [trial]), MESSAGE
+
+
+def test_an_unknown_attempt_result_cannot_approve_or_measure_a_delivery(tmp_path):
+    from review_usage import cohort
+
+    stopped = dict(attempt("a", "openai", OPENAI), result="budget-exhausted")
+    assert evaluate(tmp_path, [stopped]).status == ERROR, MESSAGE
+    with pytest.raises(ValueError, match="resultado del intento 1"):
+        cohort([dict(piece="demo", approved=True, attempts=[stopped])])
 
 
 def test_savings_cannot_come_from_a_rejected_piece_with_incomplete_review():
