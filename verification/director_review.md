@@ -138,7 +138,7 @@ Quien coordina guarda en el mismo informe los intentos de toda la pieza, incluid
 }
 ```
 
-Registrá los intentos en orden. Usá `complete` para una revisión terminada y `retry` para un nuevo intento. Si se agotó el presupuesto, usá `result` con el valor `budget_exhausted`. Para otros controles incompletos usá `pending`. Ambos impiden aprobar y afirmar un ahorro hasta que un intento posterior indique `complete` para la misma versión, etapa y rol. Registrá también lo pendiente en el informe y resolvelo antes de aprobar. Conservá los consumos de los intentos interrumpidos.
+Registrá los intentos en orden. Usá `complete` para una revisión terminada y `retry` para contabilizar una llamada que se repitió. `retry` registra consumo y no cambia los controles pendientes. Si se agotó el presupuesto, usá `result` con el valor `budget_exhausted`. Para otros controles incompletos usá `pending`. Ambos impiden aprobar y afirmar un ahorro hasta que un intento posterior indique `complete` para la misma versión, etapa y rol. Registrá también lo pendiente en el informe y resolvelo antes de aprobar. Conservá los consumos de los intentos interrumpidos.
 
 Usá `idea`, `script`, `draft`, `correction` o `final` para la etapa. Los roles son `author`, `script`, `editorial`, `realization` y `synthesis`. El ejemplo suma 2200 tokens lógicos observados. OpenAI incluye la caché en la entrada. En Claude se suma lectura y escritura por separado. Registrá ceros solo cuando se conozcan. La facturación y el cómputo local se informan aparte. No guardes conversaciones, prompts ni archivos privados en las métricas.
 

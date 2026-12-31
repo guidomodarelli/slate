@@ -192,7 +192,8 @@ def test_an_unknown_attempt_result_cannot_approve_or_measure_a_delivery(tmp_path
     from review_usage import cohort
 
     stopped = dict(attempt("a", "openai", OPENAI), result="budget-exhausted")
-    assert evaluate(tmp_path, [stopped]).status == ERROR, MESSAGE
+    report = evaluate(tmp_path, [stopped])
+    assert report.status == ERROR and "resultado del intento 1" in report.detail, MESSAGE
     with pytest.raises(ValueError, match="resultado del intento 1"):
         cohort([dict(piece="demo", approved=True, attempts=[stopped])])
 
