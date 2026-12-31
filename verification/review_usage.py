@@ -7,6 +7,7 @@ from pathlib import Path
 REVIEW_ROLES = {"editorial", "realization", "script"}
 STAGES = {"idea", "script", "draft", "correction", "final"}
 PROVIDERS = {"openai", "claude"}
+ATTEMPT_RESULTS = {"complete", "retry", "budget_exhausted", "pending"}
 
 
 def _count(usage, key):
@@ -78,6 +79,8 @@ def consumption(attempts):
             raise ValueError(f"revisá rol, etapa y proveedor del intento {index}")
         scope = (attempt["version"], attempt["stage"], attempt["role"])
         result = attempt["result"].strip()
+        if result not in ATTEMPT_RESULTS:
+            raise ValueError(f"revisá el resultado del intento {index}: indicá {', '.join(sorted(ATTEMPT_RESULTS))}")
         if result in {"budget_exhausted", "pending"}:
             pending.add(scope)
         elif result == "complete":
