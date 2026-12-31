@@ -45,7 +45,7 @@ def openings_key(openings):
     return hashlib.sha256(json.dumps(shown, ensure_ascii=False).encode()).hexdigest()
 
 
-def located(timelines, point):
+def located(timelines, point, *, review_alternates=False):
     """Find literal evidence. «G2» names the second opening, the other sections are shared."""
     if not isinstance(point, dict) or not isinstance(point.get("at"), str):
         return None
@@ -56,8 +56,13 @@ def located(timelines, point):
             return None
         found = timelines[index].locate({**point, "at": OPENING})
     else:
-        found = None if point["at"] == OPENING else timelines[0].locate(point)
+        found = None if point["at"] == OPENING else timelines[0].locate(point, review_alternates=review_alternates)
     return found if found and any(character.isalnum() for character in found.quote) else None
+
+
+def located_for_review(timelines, point):
+    """Include unselected options when locating an editorial finding."""
+    return located(timelines, point, review_alternates=True)
 
 
 def same_context(first, reply):
@@ -143,7 +148,7 @@ def _perspectives(critique, timelines, readers, reject):
             continue
         if clean(view.get("by")) not in readers:
             reject(key, f"La mirada de {name} necesita un responsable que haya leído el guion y no lo haya escrito.")
-        if not located(timelines, view):
+        if not located(timelines, view, review_alternates=view.get("verdict") == OBJECTION):
             reject(key, f"Citá la frase, placa o toma que sostiene la mirada de {name}.")
         if not explained(view.get("finding")):
             reject(key, f"Contá qué se observó en la mirada de {name}.")
@@ -177,7 +182,7 @@ def _disagreements(critique, timelines, readers, reject):
         elif not explained(entry.get("resolution")):
             unresolved = True
         elif not located(timelines, entry):
-            reject("disagreements", "Citá la frase, placa o toma que resolvió el desacuerdo. Cuántos opinaron lo mismo no alcanza.")
+            reject("disagreements", "Citá la frase, placa o toma de la versión elegida que resolvió el desacuerdo.")
     return unresolved
 
 
@@ -234,7 +239,7 @@ def _blockers(critique, timelines, reject):
         reject("blockers", "Listá los problemas que impiden aprobar. Si no hay, dejá la lista vacía.")
         return True
     for entry in entries:
-        if (not located(timelines, entry) or not explained(entry.get("why")) or not explained(entry.get("fix"))):
+        if (not located_for_review(timelines, entry) or not explained(entry.get("why")) or not explained(entry.get("fix"))):
             reject("blockers", "Citá el problema que impide aprobar, qué observaste en why y qué lo resolvería en fix.")
         elif not explained(entry.get("effect")):
             reject("blockers", "Explicá en effect qué consecuencia tiene el problema para quien mira.")
@@ -294,7 +299,7 @@ def check_critique(script, openings, timelines, review, report):
     blocked = _blockers(critique, timelines, reject)
     insufficient, unclear = check_contrast(critique, review, readers, reject)
     _best(critique, openings, reject)
-    idle = check_progress(critique, timelines, located, report, reject)
+    idle = check_progress(critique, timelines, located_for_review, report, reject)
     stuck = check_application({**critique, "summary": first.get("summary") if isinstance(first, dict) else None},
                               script["intencion"], timelines, located, reject)
     if problems:
@@ -328,7 +333,7 @@ def check_critique(script, openings, timelines, review, report):
     reading["rubric"] = rubric_id()
     reading["approved"] = decision in APPROVED
     reading["pendingScores"] = [key for key in WEIGHTS if scores[key] is None]
-    reading["observations"] = observations(critique, OBJECTION, timelines, located)
+    reading["observations"] = observations(critique, OBJECTION, timelines, located_for_review)
     reading["firstImpressions"] = first_impressions(critique)
     for reader in readers.values():
         if reader["context"] == EXPOSED:

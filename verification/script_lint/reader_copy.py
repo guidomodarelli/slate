@@ -53,10 +53,15 @@ def passages(script):
     close = closing_block(script)
     if any(close.values()):
         yield "C", _sample(close)
-    for number, value in enumerate(script.get("cierres_extra") or [], 2):
-        yield f"C{number}", _sample(value if isinstance(value, dict) else {"texto": value})
+    yield from alternate_closings(script)
     if script.get("descripcion"):
         yield "D", {"text": [script["descripcion"]]}
+
+
+def alternate_closings(script):
+    """Label each closing option with the same passage identifier shown during the reading."""
+    for number, value in enumerate(script.get("cierres_extra") or [], 2):
+        yield f"C{number}", _sample(value if isinstance(value, dict) else {"texto": value})
 
 
 def _sample(part):

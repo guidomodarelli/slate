@@ -5,6 +5,8 @@ import re
 
 from closing_question import NO_REQUEST, SHORT_TEXT_FORMAT, TAG_PATTERN, WORD_PATTERN
 
+from .reader_copy import alternate_closings
+
 OPENING = "G"
 DESCRIPTION = "D"
 CLOSING = "C"
@@ -102,6 +104,7 @@ class Timeline:
         self.fields = {}
         self.starts = {}
         self.words = 0
+        self.alternate_closings = dict(alternate_closings(script))
         self._add(OPENING, opening, "dice")
         for index, part in enumerate(script.get("partes", []), 1):
             self._add(f"B{index}", part, "texto")
@@ -132,17 +135,23 @@ class Timeline:
             return None
         return point
 
-    def locate(self, anchor, *, excluding=()):
-        """Resolve an exact phrase within the indicated block, never in other openings or direction notes."""
+    def locate(self, anchor, *, excluding=(), review_alternates=False):
+        """Resolve a phrase on this timeline. Editorial review can also cite an unselected closing option."""
         if not isinstance(anchor, dict):
             return None
         section, field = anchor.get("at"), anchor.get("field", "text")
         if not isinstance(section, str) or not isinstance(field, str):
             return None
         quote = clean(anchor.get("quote"))
-        for index, text in enumerate(self.fields.get(section, {}).get(field, [])):
+        if review_alternates and section in self.alternate_closings:
+            values = map(clean, self.alternate_closings[section].get(field, []))
+            section_start = self.starts[CLOSING]
+        else:
+            values = self.fields.get(section, {}).get(field, [])
+            section_start = self.starts.get(section)
+        for index, text in enumerate(values):
             for match in _matches(text, quote):
-                start = end = self.starts[section]
+                start = end = section_start
                 if field == "text" and section != DESCRIPTION:
                     start += word_count(text[:match.start()])
                     end += word_count(text[:match.end()])

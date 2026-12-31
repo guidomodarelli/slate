@@ -90,6 +90,8 @@ Cada mirada cita una frase, placa o toma y dice qué observó. Con `verdict: "cl
 
 ## El mapa
 
+Citá el cierre elegido en `C` y sus alternativas en `C2`, `C3` según el orden en que aparecen. Cada crítica queda en la frase de esa opción. Para el avance de la versión que se puede grabar y la prueba de su promesa, usá el cierre elegido. Las alternativas se revisan sin asignarles segundos de esa versión.
+
 Recorré el desarrollo y dejá en `map` una entrada por tramo, con una cita y qué cambia para quien mira (`change`).
 
 | `change` | Qué pasa |
