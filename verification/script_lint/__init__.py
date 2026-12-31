@@ -15,7 +15,7 @@ from .patterns import check_catalog, check_support, selection
 from .promise import check_announcement, check_commercial_guarantees, check_status
 from .purpose import check_change, check_purpose, commercial_close, delegated_publication
 from .rubric import PENDING
-from .spoken import check_spoken
+from .spoken import check_cards, check_spoken
 from .timeline import OPENING, Timeline, clean
 from .variety import compare_openings, compare_previous
 from .voice import check_channel, check_voice
@@ -147,7 +147,8 @@ def check(packet, *, experiences=None):
     prior_errors = len(report["errors"])
     check_voice(packet, current_review, experiences, report,
                 lambda code, reason: _decision(current_review, report, code, reason))
-    invalid_voice = len(report["errors"]) > prior_errors
+    check_cards(script, openings, lambda code, reason: _decision(current_review, report, code, reason))
+    invalid_delivery = len(report["errors"]) > prior_errors
     check_channel(script, openings, lambda code, reason: _decision(current_review, report, code, reason))
     check_spoken(script, openings, lambda code, reason: _decision(current_review, report, code, reason))
     for index, notice in enumerate(packet["notices"], 1):
@@ -196,7 +197,7 @@ def check(packet, *, experiences=None):
     if script.get("profile", review.get("profile")) == GUIDO_PROFILE and len(openings) == FULL_OPENING_COUNT:
         check_exploration(review, openings, report)
     check_critique(script, openings, timelines, review, report)
-    if invalid_voice and report["reading"]["approved"]:
+    if invalid_delivery and report["reading"]["approved"]:
         report["reading"].update(approved=False, decision=PENDING)
     # A shared structure is a cue to reconsider, not evidence of identical emotions.
     if (script.get("profile", review.get("profile")) == GUIDO_PROFILE

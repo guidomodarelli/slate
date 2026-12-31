@@ -2,11 +2,11 @@
 
 > Se genera desde [`improvements.json`](improvements.json) con `python audit/improvements.py`: no se edita a mano. El detalle de la auditoría del 26/11/2026 (hallazgos 1 a 17, con reproducciones) está en [`REPORT.md`](REPORT.md).
 
-**Resumen:** 236 hechas (55 sin commit todavía) · 6 en curso · 7 pendientes (alto 5, medio 4, bajo 4).
+**Resumen:** 237 hechas (55 sin commit todavía) · 6 en curso · 7 pendientes (alto 5, medio 4, bajo 4).
 
 **Cómo se usa:** cada sesión que cambia algo del flujo (transcribir, cortar, renderizar, verificar, subir) suma o actualiza una entrada en `improvements.json`: qué cambió, por qué, cómo se comprobó y en qué commit quedó. Lo que se descubre y no se arregla en el momento entra como pendiente, con la medición o la reproducción que lo muestra. Después: `python audit/improvements.py`.
 
-## Hecho (236)
+## Hecho (237)
 
 | Fecha | Commit | Id | Qué | Cómo se comprobó |
 |---|---|---|---|---|
@@ -246,6 +246,7 @@
 | 2026-12-30 | `8e74af7` | M241 | **Ubicá los hallazgos con su gravedad y el intervalo de cada apertura.** Un contraste insuficiente o una corrección necesaria para grabar podían parecer consejos. El informe conserva la gravedad del hallazgo, estima cada intervalo de voz por apertura y distingue las predicciones de los problemas observados. | test_script_critique contrasta dos aperturas, una toma sin reloj de voz, bloqueos por evidencia, utilidad, aplicación y progreso, y dos duplicados con y sin dato comprobado. Pasaron 230 pruebas de guion y 7 quedaron omitidas por sus condiciones de ejecución. |
 | 2026-12-30 | `3a08b03` | M242 | **Guardá el dato observado y su consecuencia al revisar un guion.** Dos hallazgos sobre la misma frase podían llegar a Reloop con un motivo genérico. La lectura conserva el dato que cambia y su efecto, pide ese efecto en las objeciones y mantiene aparte las fuentes reservadas. | Las pruebas de guion cubren los efectos faltantes. Dos avisos sintéticos sobre la misma cita conservaron datos y efectos distintos en dos aperturas del servidor compilado, también al reabrirlo. La inspección independiente repitió 131 pruebas y 342 subcasos. |
 | 2026-12-30 | `e4039db` | M243 | **Contrastá frases con otras versiones disponibles de la marca.** El control de apertura comparaba solo las alternativas actuales. La revisión privada admite frases de versiones previas de la misma marca y ubica los dos tramos coincidentes. La coincidencia no bloquea una reutilización intencional. | Tres regresiones comprueban marcas distintas, texto ausente, números y operadores. La ejecución del CLI contra un Reloop descartable conservó la huella y la biblioteca. Una prueba independiente reprodujo la coincidencia y la exclusión. |
+| 2026-12-31 | `8aff741` | V22 | **Separá las indicaciones de producción del texto que se muestra.** El guardado admitía órdenes de cámara y posproducción en placa y pantalla. Reloop mostraba literalmente esa indicación en los apoyos de grabación. card.direction marca las instrucciones reconocibles en el tramo exacto y deja la revisión pendiente si falta corregirlas o justificarlas. | La comprobación previa acepta la muestra en la base. El control nuevo y el guardado efectivo la rechazan con card.direction. Al guardar el contraste, Reloop muestra solo el texto legítimo. Pasaron 221 pruebas y 566 subpruebas. La revisión independiente confirmó títulos didácticos, duraciones y excepciones por tramo. |
 
 ## En curso (6)
 

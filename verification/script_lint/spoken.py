@@ -1,4 +1,4 @@
-"""Keep crew directions and busywork for the example out of what the audience hears."""
+"""Keep production instructions out of the lines and cards delivered to the audience."""
 import re
 
 from .timeline import clean
@@ -8,6 +8,19 @@ CREW_NOTE = re.compile(
     r"^en pantalla\s*:|^(?:placa|rótulo|plano|toma|música|efecto|narrador|voz en off)\s*(?::|\d+\s*[:.])|^en edición,|"
     r"[(\[]\s*(?:pausa|corte|zoom|plano|placa|rótulo|mostr(?:ar|á)|señal(?:ar|á)|música|efecto|silencio)\b[^)\]]*[)\]]|"
     r"\b(?:corte a (?:pantalla|cámara|plano|negro)|en edición, (?:poné|mostrá|agregá|sumá))\b"
+)
+CARD_LINES = re.compile(r"<br\s*/?>|[\r\n]+|\s+·\s+", re.I)
+# Screen copy may teach editing. An isolated shot cue is different from a question about it.
+CARD_CREW_NOTE = re.compile(
+    r"(?:^|(?<=[.!?…]) )"
+    r"(?:"
+    r"(?:a cámara|corte a (?:pantalla|cámara|plano|negro))"
+    r"(?=(?:\s*:\s*(?:[0-9]+:[0-5][0-9]|[0-9]+(?:[,.][0-9]+)?\s*(?:s|segundos?)))?(?:$|[.!](?: |$)))|"
+    r"en (?:post(?:producción)?|edición)(?: con ia)?\s*[,.:]\s*(?:arriba de|"
+    r"(?:agregá|poné|sumá) el (?:rótulo|logo))\b|"
+    r"(?:desde|en) el primer cuadro de cada (?:apertura|gancho)(?=$|[.!](?: |$))|"
+    r"(?:placa|rótulo)\s*:|(?:\(pausa\)|\[pausa\])(?=$|[.!](?: |$))"
+    r")"
 )
 MESSAGES = r"(?:mensajes?|consultas?|chats?|conversaci(?:ón|ones)|audios?|comentarios?)"
 MADE_UP = r"(?:inventad[oa]s?|fictici[oa]s?|imaginari[oa]s?|fals[oa]s?|de (?:prueba|mentira|ejemplo)(?! de\b))"
@@ -26,7 +39,7 @@ BUSYWORK = re.compile(
 
 
 def check_spoken(script, openings, flag):
-    """Any profile. Cards, shots and private notes may name the production freely."""
+    """Check the words meant to be read aloud for every profile."""
     spoken = [(f"G{number}", opening.get("dice")) for number, opening in enumerate(openings, 1)]
     spoken += [(f"B{number}", part.get("texto")) for number, part in enumerate(script.get("partes", []), 1)]
     spoken += [(f"C{number}", closing)
@@ -35,7 +48,17 @@ def check_spoken(script, openings, flag):
         text = clean(value)
         if CREW_NOTE.search(text):
             flag(f"{location} spoken.direction", "Se leería en voz alta una indicación de cámara o de edición. "
-                 "Pasala a la toma o a la placa y dejá solo lo que se dice.")
+                 "Pasá la indicación a la toma y dejá solo lo que se dice.")
         if BUSYWORK.search(text):
             flag(f"{location} task.busywork", "Le pedís a quien mira que fabrique material para seguir el ejemplo. Mostralo "
                  "vos o partí de algo que ya tiene. Si el ejercicio le sirve por sí mismo, explicá para qué.")
+
+
+def check_cards(script, openings, flag):
+    """Identify crew instructions in visible text while preserving audience-facing advice."""
+    cards = [(f"G{number}", opening.get("placa")) for number, opening in enumerate(openings, 1)]
+    cards += [(f"B{number}", part.get("pantalla")) for number, part in enumerate(script.get("partes", []), 1)]
+    for location, value in cards:
+        if isinstance(value, str) and any(CARD_CREW_NOTE.search(clean(line)) for line in CARD_LINES.split(value)):
+            flag(f"{location} card.direction", "La placa lleva una indicación de cámara o de edición. "
+                 "Pasá la indicación a la toma y dejá en pantalla solo lo que tiene que leer el público.")

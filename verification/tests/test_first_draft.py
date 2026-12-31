@@ -53,8 +53,64 @@ class SpokenTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertFalse(self.flagged("spoken.direction", text))
 
-    def test_directions_belong_in_the_shot_or_the_card(self):
-        self.assertFalse(self.flagged("spoken.direction", "Placa: Ejemplo.", field="pantalla"))
+    def test_crew_directions_stay_out_of_the_visible_support(self):
+        for field in ("pantalla", "placa"):
+            for text in (
+                "En postproducción con IA, arriba de Guido, dos placas idénticas. Alineá los porcentajes.",
+                "Dos placas lado a lado. Desde el primer cuadro de cada apertura.",
+                "A cámara. Dejá las dos placas visibles.",
+                "Ejemplo<br>Corte a pantalla.",
+                "Ejemplo · A cámara. Dejá las placas visibles.",
+                "En postproducción, agregá el rótulo.",
+                "En edición, poné el logo.",
+                "Ejemplo · En edición. Poné el logo.",
+                "Corte a negro: 0:03.",
+                "A cámara: 3 s.",
+                "A cámara: 1 segundo.",
+                "Corte a negro: 3 segundos.",
+                "Placa: Ejemplo.",
+                "(pausa)",
+            ):
+                with self.subTest(field=field, text=text):
+                    packet = with_line(text, field="pantalla", profile="otra-marca")
+                    if field == "placa":
+                        packet["script"]["partes"][-1]["pantalla"] = ""
+                        packet["openings"][0]["placa"] = text
+                        refresh(packet)
+                    self.assertTrue(any("card.direction" in issue for issue in check(packet)["errors"]))
+
+    def test_visible_copy_and_shot_directions_remain_separate(self):
+        for text in (
+            "Ejemplo · Original y borrador",
+            "Compará las dos ofertas antes de publicar.",
+            "Hablá a cámara como si mandaras un audio.",
+            "En edición, probá las dos versiones del texto.",
+            "Corte a negro: ¿cuándo conviene usarlo?",
+            "Corte a negro: 3 formas de usarlo",
+            "Corte a negro: 3 segundos para comparar los dos finales",
+            "¿Qué cambia desde el primer cuadro de cada apertura?",
+        ):
+            with self.subTest(text=text):
+                packet = with_line(text, field="pantalla")
+                packet["script"]["partes"][-1]["tomas"] = [{
+                    "accion": "En postproducción con IA, arriba de Guido, dos placas idénticas.",
+                }]
+                refresh(packet)
+                self.assertFalse(any("direction" in issue for issue in check(packet)["errors"]))
+
+    def test_card_instruction_requires_a_correction_or_a_reviewed_reason(self):
+        packet = reviewed()
+        packet["script"]["partes"][-1]["pantalla"] = "Corte a negro."
+        critiqued(packet)
+        code, = [issue.split("]")[0][1:] for issue in check(packet)["errors"] if "card.direction" in issue]
+
+        rejected = check(packet)
+        self.assertEqual((rejected["reading"]["decision"], rejected["reading"]["approved"]), ("pending", False))
+
+        packet["review"]["decisions"] = {code: "Es el título literal de la diapositiva que la audiencia compara."}
+        accepted = check(packet)
+        self.assertFalse(any("card.direction" in issue for issue in accepted["errors"]))
+        self.assertTrue(accepted["reading"]["approved"])
 
     def test_the_viewer_does_not_fabricate_the_material(self):
         for text in ("Inventá cinco mensajes de clientes.", "Simulá una consulta.", "Armá tres chats de prueba.",
