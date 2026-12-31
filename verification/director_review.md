@@ -142,6 +142,8 @@ Registrá los intentos en orden. Usá `complete` para una revisión terminada y 
 
 Usá `idea`, `script`, `draft`, `correction` o `final` para la etapa. Los roles son `author`, `script`, `editorial`, `realization` y `synthesis`. El ejemplo suma 2200 tokens lógicos observados. OpenAI incluye la caché en la entrada. En Claude se suma lectura y escritura por separado. Registrá ceros solo cuando se conozcan. La facturación y el cómputo local se informan aparte. No guardes conversaciones, prompts ni archivos privados en las métricas.
 
+En Claude Code, `usage` puede devolver ceros cuando `error_max_budget_usd` interrumpe la revisión, aunque se haya consumido presupuesto. Consultá `modelUsage` para cada modelo. En el primer intento de una sesión, usá los valores acumulados de ese intento. Si reanudaste la sesión, restá el acumulado previo del mismo modelo para registrar solo el nuevo intento. Pasá `inputTokens`, `cacheReadInputTokens`, `cacheCreationInputTokens` y `outputTokens` a `input_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens` y `output_tokens`. Si no podés aislar el consumo de ese intento, registrá `usage: null`. El corte deja la revisión pendiente y el costo de lista informado puede superar el límite indicado.
+
 En `complexity` anotá 3D, pantalla dividida, procesamiento de voz, sincronía difícil, focos simultáneos, dudas o regresión. Separá los revisores en esos casos. Dejá en `pending` los controles sin medio o presupuesto. Para retomar, abrí la misma versión, completá la evidencia y quitá solo lo resuelto. Conservá la primera reacción y quién la registró. Si conocía el final o la preferencia del autor, pedí una primera lectura limpia. La instancia que ya lo vio puede verificar correcciones.
 
 ### Comparación reproducible
